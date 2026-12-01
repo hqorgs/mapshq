@@ -1,0 +1,436 @@
+# Data source licences
+
+- Status: draft decision table, awaiting owner sign-off in #10. Not legal advice.
+- Issue: #10 (M10). Feeds #11 (coverage matrix), #23 to #27 (ingest), #29 (places), #33 (conflation),
+  #44 (attribution output), #87 (customer terms) and #144 (permanent geocoding).
+- Reviewed: 2026-12-01. Every licence page cited below was read on that date unless the row says
+  otherwise.
+
+**Read this first.** This review was written by an engineer, not a lawyer. Statements of what a
+licence says are taken from the licence text and cited. Statements marked **Interpretation** are
+my reading of how that text applies to MapsHQ (a paid public API that returns address results).
+They are not advice and they are the places a lawyer should look first. Where I could not read a
+licence, the row says so and the source is blocked until someone does.
+
+## Summary
+
+| Status | Rows | Meaning |
+|---|---|---|
+| Approved | 4 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
+| Approved with conditions | 26 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Blocked | 8 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
+
+Headline decisions:
+
+1. **Overture addresses** is usable source by source. Its 41 countries are compiled from over 175
+   sources, each under its own terms; there is no single licence for the theme. No address source
+   in Overture is ODbL. Ingest must keep the Overture per-row source so blocked sources can be
+   filtered out and attribution can be produced per result.
+2. **OpenStreetMap** is used only as a separate, never-merged layer for the United Kingdom,
+   Ireland, Sweden, Hungary, Romania, Greece and Bavaria (owner decision, 2026-12-01). Individual
+   API results from that layer carry the OSM credit and do not trigger share-alike; the OSM layer
+   itself is an ODbL Derivative Database that we must be ready to publish under the ODbL. Bavaria
+   does not meet the OSMF "at least a country" size for a regional cut. See
+   [the share-alike question](#openstreetmap-and-the-share-alike-question).
+3. **Overture divisions** (ODbL, OpenStreetMap is its primary source) is **not** used for places or
+   for enriching address records. GeoNames (CC BY 4.0) is the place source for #29.
+4. **Storing results** (#144): no approved source forbids a customer storing individual results.
+   Several sources require the credit, a disclaimer or the licence terms to travel with the data,
+   and the US NAD carries a mailing-list prohibition. The bigger open question is the reverse: our
+   own "temporary use" terms may conflict with CC BY 4.0's ban on extra restrictions. That is
+   question 3 for counsel.
+5. Blocked: Michigan county sources (Kent, Allegan, Muskegon), US local sources whose terms could
+   not be read, Yukon, Liechtenstein, Portugal (no licence found), Northern Ireland postcodes,
+   Overture divisions and the other ODbL Overture themes for the search index.
+
+## Status definitions and columns
+
+- **Licence**: SPDX identifier where one exists. Where none exists a `LicenseRef-` id is proposed
+  for `DataSource.licence` (#18).
+- **Attribution and placement**: the credit line and where it must appear. "Response" means the
+  per-result `sources[]` field and `GET /v1/attribution` (#44); "docs" means the public
+  attributions page; "customer UI" means the customer must show it where results are displayed,
+  which #87 must pass on in the customer terms.
+- **Paid API**: whether the licence permits commercial use and serving the data to third parties
+  through a paid API.
+- **Customer storage**: whether API customers may store and redistribute results (feeds the
+  `allows_permanent_storage` flag in #144), and what must travel with them.
+- **Status** values are the four in the summary. `DataSource.status` uses `approved`,
+  `conditional`, `blocked` and `counsel`; only `approved` and `conditional` are ingested.
+
+## Decision table
+
+Row ids (S01 to S39) are stable so ingest issues can cite them.
+
+### Overture addresses: North America
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S01 | US National Address Database (NAD), as included in Overture | US federal work, not subject to copyright (17 U.S.C. § 105). Proposed `LicenseRef-USGov-PD`. Overture labels it "NAD access and usage licence" | No legal credit requirement. Courtesy credit (Overture's line): "National Address Database (NAD) from the U.S. Department of Transportation". Response and docs. USDOT disclaimer ("as is", no warranty, not a legal description) in docs and customer terms | Yes: "available for re-use without limitation or restriction" | Yes. Customer terms must state that the data "is not intended for use as a mailing list" and is subject to state statutes that prohibit that use | Approved with conditions |
+| S02 | US sources under CC0, PDDL or a public-domain mark: Los Angeles County, Fresno County, Santa Cruz County (CC0 marked "assumed" by Overture), Massachusetts (public domain), New Orleans (CC0), Lackawanna County, Napa County, San Francisco (PDDL) | `CC0-1.0`, `PDDL-1.0`, public domain | None required. Courtesy credit by county or city name in response | Yes | Yes, unrestricted | Approved |
+| S03 | US sources under CC BY 4.0: Nevada County CA, Sacramento County CA, Hillsborough FL, Manatee FL, DeKalb GA, Clarke GA, Boise ID, Waupaca WI | `CC-BY-4.0` | Credit by county or city name, licence name and link. Response, docs. CC BY 4.0 § 3(a)(2) allows a link to a page that carries the full notices | Yes | Yes; the credit and licence notice must travel with shared copies (CC BY 4.0 § 3(a)) | Approved with conditions |
+| S04 | US California (most counties) and Florida (most counties, Florida Department of Revenue files), "public domain by judicial interpretation / decision" per Overture, citing the Harvard state copyright resource | Public domain claim, not a licence. Proposed `LicenseRef-US-State-PD-Judicial` | Courtesy credit by county name (Overture's line, e.g. "Bradford County data from Florida Department of Revenue"). Response | Yes, if the public-domain reading holds. **Interpretation:** Overture relies on case law that county GIS data in these states is a public record without copyright; I did not read the cases | Yes, if the reading holds | Approved with conditions (counsel question 6) |
+| S05 | US Minnesota (MnGeo) | No licence; MnGeo disclaimer. Proposed `LicenseRef-MnGeo-Disclaimer` | Courtesy credit "MnGeo". When data is shared, the sharer is responsible for including "appropriate content, limitation, warranty and liability information": carry the MnGeo disclaimer in docs and customer terms | Yes: users may use the data "for any purpose" | Yes, with the disclaimer passed on | Approved with conditions |
+| S06 | US Michigan county licences: Allegan, Kent, Muskegon | County licence agreements. Proposed `LicenseRef-MI-County-Licence` | "Reproduced with permission granted by …" notice on any derivative work | Unclear. The Muskegon agreement (read) grants a "non-exclusive, limited, and revocable" licence, says "only the County and its agents shall have the right to alter … or otherwise modify the Data", requires indemnity for any third party's use of derivative works, and requires its disclaimer in every downstream use agreement. Kent and Allegan pages returned 403; Overture names them the same kind of "geospatial data license agreement" | No reliable answer: revocable, and modification is reserved to the county | Blocked |
+| S07 | US local sources with their own terms that could not be read: Colorado ("public data", no link), Oregon GeoHub terms (page did not render), Oakland County MI, Mississippi MARIS and DeSoto County, New York City Open Data terms, Carson City NV | Various | Unknown | Unknown | Unknown | Blocked (unread; cheap to unblock: read each page and add a row) |
+| S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
+| S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S10 | Canada, Yukon | Open Government Licence – Yukon. Page returned 403; not read | Unknown | Unknown | Unknown | Blocked (unread) |
+| S11 | Mexico, INEGI | INEGI Términos de Libre Uso. Proposed `LicenseRef-INEGI-Libre-Uso` | Must credit INEGI as author and, where technically possible, "Fuente: INEGI, *product*" with the update date (Overture's credit names "Censos Económicos"). Must tell the end user about any analysis or transformation and not present it as INEGI's. Copies must not alter or remove INEGI's metadata. Response (credit and a "transformed by MapsHQ" note), docs | Yes: commercial exploitation "as an input to generate other products or services" is expressly allowed | Yes; credit and transformation notice should travel. INEGI may change the terms at any time; disputes go to Mexico City federal courts | Approved with conditions |
+
+### Overture addresses: Europe (including Greenland and the Faroe Islands)
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S12 | CC BY 4.0 national and regional registers: Austria, Belgium (Wallonia ICAR, Flanders Adressenregister, Brussels UrbiS), Czechia (ČÚZK), Finland (Syke), Germany (Bremen, Mecklenburg-Vorpommern, Lower Saxony, Schleswig-Holstein), Italy (ANNCSU), Latvia, Lithuania, Norway (Kartverket), Slovenia (GURS) | `CC-BY-4.0` | Credit as Overture lists it, licence link. Czechia additionally: "ČÚZK, *year*", data shared only with its metadata, adaptations described. Schleswig-Holstein: "©GeoBasis-DE/LVermGeo SH". Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S13 | Spain (scne.es, IGN and regional co-producers) | `CC-BY-4.0` under the IGN licence conditions | IGN format: "*product* *date* CC-BY 4.0 scne.es"; for derived data "Obra derivada de …". The credit must be "visible together with the data"; a new web service built on modified data must put the credit in its service description and metadata. Response, `GET /v1/attribution`, docs; customer UI where results are displayed | Yes | Yes, credit travels | Approved with conditions |
+| S14 | Germany, Datenlizenz Deutschland Namensnennung 2.0: Baden-Württemberg, Brandenburg, Hamburg, Rhineland-Palatinate, Saarland, Saxony, Saxony-Anhalt, Thuringia | `DL-DE-BY-2.0` | Provider name as specified, "dl-de/by-2-0" with a link to the licence text, dataset URI if given, and changes marked as such. Response, docs | Yes, including commercial use, merging and passing to third parties | Yes, source note travels | Approved with conditions |
+| S15 | Germany, Datenlizenz Deutschland Zero 2.0: Berlin, Hesse, North Rhine-Westphalia | `DL-DE-ZERO-2.0` | None required. Courtesy credit | Yes | Yes | Approved |
+| S16 | France (Base Adresse Nationale), French Polynesia, New Caledonia | `etalab-2.0` | Name the licensor and the date of last update (a URL that gives the credit suffices). Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S17 | CC0 registers: Netherlands (BAG via PDOK/Kadaster), Estonia (Land Board), Luxembourg, Slovakia (Ministry of Interior) | `CC0-1.0` | None required. Courtesy credit | Yes | Yes | Approved |
+| S18 | Denmark (Styrelsen for Dataforsyning og Infrastruktur, now Klimadatastyrelsen) | Vilkår for brug af frie geografiske data (1 December 2022). Proposed `LicenseRef-DK-Frie-Geodata` | "Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur", plus dataset name and download date or "data service", "in a reasonable place suited to the medium". The agency name must appear on the front page of the service **if other sources are named there**. A copy of (or link to) the terms must be made available to third parties. Response, docs, and the front-page rule | Yes: worldwide, free, commercial and non-commercial, copy, distribute, modify and combine | Yes, but the same terms bind anyone the data is passed to: customer terms must carry the credit and link the Danish terms | Approved with conditions |
+| S19 | Switzerland (swisstopo) | swisstopo terms for free geodata (OGD). Proposed `LicenseRef-swisstopo-OGD` | One of the prescribed credits, e.g. "Federal Office of Topography swisstopo" or "©swisstopo", on outputs and when passing data on. Response, docs | Yes, commercial use and redistribution expressly allowed | Yes, credit travels | Approved with conditions |
+| S20 | Poland (address data under the Geodesy and Cartography Law) | INSPIRE code "no conditions apply". No SPDX id; proposed `LicenseRef-PL-NoConditions` | None required. Courtesy credit (Overture's line) | Yes. **Interpretation:** the INSPIRE code is a metadata statement, not a licence; I am relying on Overture's reading that Polish law releases this data without conditions | Yes | Approved |
+| S21 | Portugal (Instituto Nacional de Estatística) | None stated by Overture; none found | Unknown | Unknown | Unknown | Blocked (no licence found; ask INE or find the dados.gov.pt record) |
+| S22 | Serbia (Republički geodetski zavod via data.gov.rs) | Serbian Open Data Portal data licence. Proposed `LicenseRef-RS-Open-Data` | Name of the publishing body, the download date, the address where the data can be obtained, and any changes clearly indicated. Response (body, date, URL), docs | Yes, commercial use, adaptation and merging allowed | Yes, credit travels | Approved with conditions |
+| S23 | Croatia (Državna geodetska uprava) | Croatian Open Licence (Otvorena dozvola). Proposed `LicenseRef-HR-Open-Licence` | The provider's attribution statement **and the date of its last update**, a link to the dataset URI, and any changes indicated. Default text if the provider gives none: "Contains public sector information licensed under the Open Data Licence" with a link. Response, docs | Yes: reproduce, distribute, combine, integrate into products | Yes, credit travels | Approved with conditions |
+| S24 | Iceland: addresses (Staðfangaskrá, HMS) and postal city names (Byggðastofnun) | Icelandic re-use guidelines under Information Act 140/2012 (modelled on UK OGL v3). Proposed `LicenseRef-IS-Reuse-Guidelines` | State the source, suggested form "Byggir á upplýsingum frá *rights holder*". Byggðastofnun's line: "Byggt á gögnum frá Byggðastofnun". Response, docs | Yes, use "including for profit", copy, distribute, adapt | Yes, credit travels | Approved with conditions (the Byggðastofnun record itself was not read) |
+| S25 | Liechtenstein (OGD v2) | Licence PDF returned 404; not read | Unknown | Unknown | Unknown | Blocked (unread) |
+| S26 | Faroe Islands (Umhvørvisstovan) | Faroese Environment Agency terms. Proposed `LicenseRef-FO-Umhvorvisstovan` | "Data from the Faroese Environment Agency, Umhvørvisstovan", dataset name and download date or webservice; agency on the front page if other sources are named there; copy of or link to the terms for third parties. Response, docs | Yes, commercial use and redistribution allowed | Yes, terms travel | Approved with conditions |
+| S27 | Greenland (Asiaq, Greenland Survey) | Asiaq geodata terms. Proposed `LicenseRef-GL-Asiaq` | "Contains data from Asiaq, Greenland Survey", dataset name and date or data service; Asiaq on the front page if other sources are named there; copy of or link to the terms for third parties. Response, docs | Yes, commercial use and redistribution allowed | Yes, terms travel | Approved with conditions |
+
+### Places, boundaries and other Overture themes
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S28 | Overture divisions (admin areas, localities) | `ODbL-1.0` ("Because it includes OpenStreetMap data, the divisions theme is published under the ODbL"); primary source OSM, plus geoBoundaries | "© OpenStreetMap contributors, Overture Maps Foundation" | Yes in principle, but share-alike applies to any database built from it | Individual results yes; a stored collection may become a Derivative Database | Blocked for places and address enrichment (see [Overture divisions](#overture-divisions-and-base)) |
+| S29 | Overture base, buildings, transportation themes | `ODbL-1.0` (OSM; buildings also Microsoft ML footprints under ODbL) | As S28 | Not needed for the search index | n/a | Blocked for the search index. Use for map tiles is out of scope here |
+| S30 | GeoNames (gazetteer dumps) | `CC-BY-4.0` | "You should give credit to GeoNames when using data or web services with a link or another reference to GeoNames." Response (places), docs | Yes, "commercial usage is allowed". We use the dumps, not the free web service with its credit limits | Yes, credit travels | Approved with conditions |
+
+### OpenStreetMap
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S31 | OSM address layer for gap areas: United Kingdom, Ireland, Sweden, Hungary, Romania, Greece, Bavaria. Separate layer, never merged, deduplicated or matched against other sources | `ODbL-1.0` | Credit "© OpenStreetMap contributors" linked to openstreetmap.org/copyright. "Geocoders that use OpenStreetMap data must credit OpenStreetMap", and so must applications that incorporate the geocoder: response (per result), docs, and customer UI via the customer terms | Yes, with the obligations in [the share-alike section](#openstreetmap-and-the-share-alike-question): we must offer the OSM layer (or the changes from OSM) under the ODbL | Individual results yes, no share-alike on the customer's database. Systematic harvesting of a region is not allowed (it would form a Derivative Database) | Needs counsel (owner decision 2026-12-01 to proceed; lawyer before launch) |
+| S32 | OSM-derived routing (Valhalla graph), later milestone | `ODbL-1.0` | "© OpenStreetMap contributors" on every routing response and in docs (ADR 0006) | Yes. **Interpretation:** the graph is built from OSM alone by algorithm, which the (proposal-stage) Trivial Transformations guideline treats as adding nothing that must be shared; adding non-OSM data to the graph would change that | Route results are Produced Works; no storage restriction beyond credit | Approved with conditions |
+
+### US federal sources used directly
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S33 | USDOT National Address Database, direct download (for rows Overture omits, #23) | As S01 | As S01 | Yes | As S01 (mailing-list prohibition in customer terms) | Approved with conditions |
+| S34 | Census TIGER/Line (street names, address ranges for interpolation) | US federal work, not copyrighted. Proposed `LicenseRef-USGov-PD`. I could not read the TIGER technical documentation's legal chapter (PDF not extractable); secondary copies of it say the files are not copyrighted, "TIGER/Line" is a registered trademark that may not be used in commercial product names, and redistributors are asked to state that boundaries are for statistical purposes and are not legal land descriptions | Courtesy credit "U.S. Census Bureau, TIGER/Line". Do not use "TIGER" in a MapsHQ product or plan name. Interpolated results must be marked as such (#28) | Yes | Yes | Approved with conditions |
+
+### Distributors
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S35 | OpenAddresses as a distributor | OpenAddresses does not relicense: "Individual sources will have their own licenses". Source definitions are `CC0-1.0`, the code `BSD-3-Clause` | Per source; OpenAddresses' licence summaries in the source JSON are best effort and are not authoritative | Per source | Per source | Approved with conditions: a source fetched through OpenAddresses is admitted only with its own row in this table (or a later addition), its licence read at the publisher. Any source flagged share-alike is blocked from conflation (#24, #33) |
+
+### United Kingdom open data
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S36 | OS Open Names (Great Britain: streets, settlements, postcodes; no house-level addresses) | `OGL-UK-3.0` (OS OpenData) | "Contains OS data © Crown copyright and database right *year*". Because the product carries postcodes, also add the Royal Mail line from S37 (**interpretation**: OS lists the Royal Mail line only for Code-Point Open; including it here is the cautious choice). Response, docs | Yes, "in any way and for any purpose" | Yes, attribution travels (OGL v3: "acknowledge the source … by including or linking to any attribution statement") | Approved with conditions |
+| S37 | OS Code-Point Open (GB unit postcode centroids; Northern Ireland not included) | `OGL-UK-3.0` | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and Database right *year*", "Contains National Statistics data © Crown copyright and database right *year*". Response, docs | Yes | Yes, statements travel | Approved with conditions |
+| S38 | ONS postcode products (ONSPD, NSPL), Great Britain postcodes | `OGL-UK-3.0`, derived from Code-Point Open | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and database right *year*", "Source: Office for National Statistics licensed under the Open Government Licence v.3.0". Response, docs | Yes | Yes, statements travel | Approved with conditions |
+| S39 | ONS postcode products, Northern Ireland postcodes (BT) | Northern Ireland End User Licence: internal business use only; commercial use needs a separate Land and Property Services licence | n/a | No | No | Blocked (strip `BT` rows at staging; #26 records NI as not covered unless the OSM layer or a licence covers it) |
+
+## OpenStreetMap and the share-alike question
+
+The issue asks for an explicit answer to whether OSM can be served as a separate regional cut
+without merging, and what a paid API over it requires. This section gives the answer and the
+reasoning. The reasoning rests on the ODbL text and on OSMF community guidelines, which are the
+OSMF's published view and are not binding on a court. It is the main item for counsel.
+
+### What the ODbL says
+
+- A **Derivative Database** is a database based on the original, including one made by extracting
+  or re-using a substantial part of its contents. If it is **publicly used** it must be offered under
+  the ODbL (§ 4.4).
+- A **Produced Work** is a work (an image, text, sounds) that results from using the whole or a
+  substantial part of the database. Publicly using one needs a notice (§ 4.3) and, if it comes from a
+  Derivative Database, triggers § 4.6: recipients must be offered the Derivative Database, or a file
+  describing the changes, in machine-readable form, free over the internet.
+- "Publicly" means anyone other than you or entities you control. Our API customers are the public.
+- A **Collective Database** includes the database unchanged as one part of a collection of
+  independent databases. Share-alike does not extend to the other parts (§ 4.5(a)).
+
+### What the OSMF guidelines add
+
+- **Geocoding guideline** (endorsed 2017-08-24). Individual geocoding results are insubstantial
+  extracts: they may be stored temporarily or permanently, alongside proprietary or third-party
+  data, without share-alike reaching that other data. "Geocoders that use OpenStreetMap data must
+  credit OpenStreetMap", and so must applications that incorporate a geocoder. Geocoding against a
+  modified (derivative) OSM database triggers share-alike on that database but not on the
+  individual results. Systematic reverse-engineering of OSM through repeated queries creates a
+  Derivative Database. A collection of results stays insubstantial only if it holds names,
+  addresses and coordinates and is not a systematic attempt to collect all or substantially all of a
+  feature type in a city-sized or larger area.
+- **Collective Database guideline** (endorsed 2016-06-17). OSM and non-OSM data are independent
+  when, within the same regional cut, each data type is entirely OSM or entirely non-OSM, and the
+  datasets do not reference each other except in ways the guideline allows. Matching or merging
+  duplicates between OSM and non-OSM data is not covered and may put the non-OSM data under
+  share-alike.
+- **Regional Cuts guideline** (endorsed 2014-06-06). Written for 2D maps (Produced Works). A regional
+  cut must have a clear boundary, no holes, and be **at least a country**; smaller areas are "still
+  under discussion"; cherry-picking areas because OSM is good there is discouraged.
+- **Produced Work guideline** (endorsed 2014-06-06). The test is intent: if a published result "is
+  intended for the extraction of the original data", it is a database, not a Produced Work. It does
+  not mention APIs or JSON.
+- **Substantial guideline** (endorsed 2014-06-06). Under 100 features, one-off, is insubstantial;
+  repeated small extractions count as one large extraction.
+
+### Answer
+
+1. **Is an API response a Produced Work or a Derivative Database?** Neither label fits cleanly.
+   **Interpretation:** under the Geocoding guideline, a single typeahead or geocoding response is an
+   insubstantial extract. It needs the OSM credit but does not carry share-alike to the customer's
+   own data. A bulk or batch endpoint that returns a whole region from the OSM layer is the
+   "intended for extraction" case and would be distributing a Derivative Database. So batch,
+   export and permanent-storage features must not return OSM-layer results in bulk (see
+   [Storing results](#storing-results-144)).
+2. **Is the OSM layer itself a Derivative Database?** Yes. **Interpretation:** we normalise,
+   parse and index OSM addresses and attach a MapsHQ id. Some of that is the kind of algorithmic
+   reformatting the Trivial Transformations guideline describes, but that guideline is still at the
+   proposal stage (its own page says so, although the OSMF index lists it among endorsed
+   guidelines), and any manual correction or added non-OSM data is not trivial. We serve results
+   from it publicly, so § 4.6 applies: **we must be ready to offer the OSM-layer database (or a
+   description of our changes) under the ODbL**, free, in machine-readable form. Plan for a
+   published ODbL extract of the OSM layer per release, linked from `GET /v1/attribution`.
+3. **When is share-alike triggered on the rest of MapsHQ?** If OSM data is merged, matched or
+   deduplicated against Overture or any other source, or if non-OSM data is used to correct or fill
+   holes in the OSM layer (the Horizontal Layers guideline lists "adding … from non-OSM sources
+   based on comparison with OSM layers" as triggering share-alike). The owner's rule that the OSM
+   layer is never merged is therefore load-bearing. Concretely:
+   - #33 must not match, dedupe or conflate OSM-layer records against other sources, and must
+     not use the OSM layer to decide which non-OSM records to keep.
+   - Within a gap area, addresses come only from OSM (all-OSM per data type). Do not add Overture
+     or OpenAddresses addresses inside a gap area once OSM is used there.
+   - Locality and postcode fields added to OSM addresses from GeoNames or OS Open Names are a
+     property added wholly from non-OSM data, which the Collective Database guideline allows.
+     **Interpretation:** this is the restaurant phone-number example, but it is the closest call in
+     the design; flag it to counsel.
+4. **Bavaria.** Bavaria is a German Land, not a country, so it does not meet the Regional Cuts
+   guideline's minimum size, and choosing it because Overture lacks it looks like the cherry-picking
+   the guideline warns about. **Interpretation:** the Regional Cuts guideline is about maps; for the
+   search index the better footing is the Collective Database test (all-OSM addresses inside
+   Bavaria, no references to the rest of Germany). Still, counsel should confirm. #25 should first
+   settle whether an open Bavarian house-coordinate source exists: an LDBV 2025 leaflet mentions
+   CC BY 4.0 and CC BY-ND 4.0 open data, and a 2026 Munich appeal court ruling went against the
+   state in a dispute over reuse of central house-coordinate data, but I found no clear statement
+   that Bavarian house coordinates are open. If they are, OSM is not needed there.
+5. **EU gap countries.** Before using OSM in Ireland, Sweden, Hungary, Romania or Greece, #27 should
+   check whether the national address register is now published as an EU high-value dataset
+   (Implementing Regulation (EU) 2023/138 applies from 9 June 2024 and covers geospatial data). I
+   could not read the regulation text (EUR-Lex refused automated access), so I have not confirmed
+   whether it requires a CC BY 4.0-compatible licence for addresses; my understanding is that it
+   does. An open national register would be preferable to OSM in every case.
+6. **What the paid API must do for the OSM layer:** credit OSM on every response that contains an
+   OSM-layer result and in docs; require customers (in #87) to show the OSM credit where they
+   display such results; publish the ODbL extract; keep the layer unmerged; exclude OSM-layer
+   results from bulk export and from any response format intended for extraction.
+
+## Overture divisions and base
+
+The divisions theme is ODbL and OSM is its primary source. Using it to give Overture addresses a
+locality, region or admin hierarchy would put OSM-derived values into otherwise non-OSM address
+records. **Interpretation:** that is the "property derived from OSM" case, and combined with
+matching (point-in-polygon against OSM boundaries) it risks making the address index a Derivative
+Database. Decision: GeoNames alone is the base for places (#29), and admin hierarchy comes from
+GeoNames admin codes and the address sources' own fields. Overture divisions may be reconsidered
+later as a separate, never-joined layer (for example a boundaries endpoint), with its own row.
+geoBoundaries (CC BY 4.0 at theme level) could replace divisions for boundaries, but its
+per-boundary sources include OSM in some countries; it needs its own review before use (#155).
+
+## Attribution design (for #44)
+
+Requirements that drive the design, collected from the rows above:
+
+- **Per-result source.** Every result carries `sources[]` with the source id, the credit line, the
+  licence id and a link. CC BY 4.0 § 3(a)(2) accepts a link to a resource with the full notices,
+  so a per-result id plus `GET /v1/attribution` and a public attributions page meets CC BY,
+  OGL v3 ("you may include a URI or hyperlink to a resource that contains the required attribution
+  statements"), Etalab 2.0 and DL-DE-BY-2.0. **Interpretation:** a per-result source is sufficient
+  for these; it is not sufficient alone for the rows below.
+- **Dates and URLs in the credit:** Croatia (date of last update), Serbia (download date and URL),
+  Denmark, Faroe Islands, Greenland (dataset name and download date), Etalab (date of last update),
+  INEGI (update date), Statistics Canada (reference date). The build must record these per source
+  per release.
+- **Change notices:** DL-DE-BY-2.0, Croatia, Serbia, INEGI, Statistics Canada ("Adapted from …")
+  and IGN ("Obra derivada de …") require that modified data be marked. Normalised addresses are
+  modified data, so the credit says "adapted" or equivalent.
+- **Front-page rule:** Denmark, Faroe Islands and Greenland require the agency on the front page
+  of the service if other sources are named there. Simplest compliance: name no sources on the
+  mapshq.com front page and link "Data sources" from the footer to the attributions page; or, if
+  sources are ever named on the front page, include these three.
+- **Terms that travel:** Denmark, Faroe Islands and Greenland require a copy of or link to their
+  terms for third parties; MnGeo, USDOT and INEGI disclaimers; Statistics Canada's no-identification
+  rule; NAD's mailing-list prohibition. These go into the customer terms (#87) and the attributions
+  page.
+- **Customer UI:** OSM (applications incorporating a geocoder must credit OSM) and IGN Spain
+  (credit "visible together with the data") require the customer to show the credit where results
+  are displayed. #87 must make that a customer obligation; the ts-maps geocoder control can show it
+  automatically.
+- **Overture credit.** Overture asks publications to cite "Overture Maps Foundation,
+  overturemaps.org"; include it on the attributions page.
+
+## Storing results (#144)
+
+- **No approved source prohibits a customer from storing individual results.** For
+  `allows_permanent_storage`, every approved or conditional row in this table may be `true`, with
+  the attribution and pass-through terms in the row travelling with the stored data.
+- **Exceptions and limits:**
+  - S31 (OSM layer): individual results may be stored; a stored collection that systematically
+    covers a city-sized or larger area is a Derivative Database. Permanent and batch responses
+    should include OSM-layer results only per individual lookup, with a customer-terms ban on
+    systematic harvesting. Mark `allows_permanent_storage` true with a `bulk: false` limit, or
+    exclude the OSM layer from `POST /v1/batch` with `permanent=true`.
+  - S01 and S33 (NAD): storage allowed; customer terms must forbid mailing-list use.
+  - S08 (Statistics Canada): storage allowed; customer terms must forbid linking to identify
+    individuals or businesses.
+  - Blocked rows are never served, so they never reach storage.
+- **The reverse problem (important).** CC BY 4.0 § 2(a)(5)(B) forbids imposing "any additional or
+  different terms or conditions" on recipients that restrict the licensed rights, and the ODbL
+  § 4.7(a) has a similar clause (§ 4.7(c) does allow keeping a database behind access control,
+  such as a paid key, as long as licensed rights are not restricted). #144 assumes default results are "temporary use" and that storage is
+  a paid entitlement. **Interpretation:** a contract that stops a customer from storing results
+  derived from CC BY or ODbL data may be read as an additional restriction on that data. Services
+  commonly frame such limits as terms of the API service (rate and caching rules, priced
+  entitlements) rather than as restrictions on the data, but I do not know whether that framing
+  holds. This is counsel question 3, and its answer may change #144's pricing model.
+
+## Overture alpha risk and fallback
+
+Risk, as of 2026-12-01:
+
+- The addresses theme is **alpha**, released monthly. Overture's addresses guide (updated
+  2026-11-18) says attributes vary by source, point placement varies (building centroid, entrance,
+  road point, parcel centroid), IDs change whenever any attribute or location changes, address
+  IDs are not in the GERS registry, and no bridge files exist. The schema has changed before (#10
+  notes this) and can change again.
+- Source lists change between releases: a source can be added, dropped or relicensed without
+  notice, and its licence terms can change (Denmark, INEGI and Statistics Canada all reserve the
+  right to change terms).
+- Some licence links on Overture's attribution page are stale (the Danish link returned 404; the
+  current text is at the agency's new host) and Portugal has no licence listed.
+
+Mitigations and fallback:
+
+1. **Per-source gate each release.** Staging reads the Overture `sources` per row and maps it to a
+   `DataSource` row; any source not in this table (new or renamed) is held back and reported, not
+   ingested. A licence change for an existing source is caught by a monthly check of the Overture
+   attribution page diffed against this table.
+2. **Pin releases.** Build from a pinned Overture release; advance only after the schema check (#21)
+   passes. Keep the last good release's artifacts so a bad release never reaches production.
+3. **Own ids.** Never expose Overture address IDs as MapsHQ ids; derive our own stable ids (#33).
+4. **Fallback to the original publishers.** Almost every Overture address source is an official
+   register or an OpenAddresses-distributed source that we can fetch directly under the same
+   licence (NAD directly, BAN, BAG, Statistics Canada, the German Länder, and so on). If Overture
+   drops the theme, changes it incompatibly, or stalls, the fallback is to ingest the same sources
+   from their publishers, through OpenAddresses where it already has the source definition. The
+   table rows already describe those licences, so the fallback does not need a new licence review,
+   only new mappings. Keep the staging schema source-agnostic (#21) so this stays a mapping job.
+
+## Effect on ingest issues
+
+| Issue | Rows it may use | Notes |
+|---|---|---|
+| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S07 blocked; NAD mailing-list rule into #87 |
+| #24 OpenAddresses, European gaps | S12 to S27 where the same publisher appears, S35 | Each OpenAddresses source still needs its own row; S21 and S25 blocked |
+| #25 Germany and Bavaria | S12, S14, S15, S31 (Bavaria only, after the open-data check) | Research Bavarian house coordinates first |
+| #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
+| #27 IE, SE, HU, RO, GR | S31, unless a national register is found under an approved licence | Check EU high-value address datasets first |
+| #29 Places | S30; S28 blocked | GeoNames only |
+| #33 Conflation | All except S31 | S31 is never matched or merged |
+
+## Questions for counsel
+
+1. **OSM gap layer (S31).** Is our reading right that individual typeahead and geocoding responses
+   from a separate OSM-derived index are insubstantial extracts (credit only), that the index
+   itself is a Derivative Database we must offer under the ODbL, and that share-alike does not
+   reach the Overture-derived index as long as nothing is matched or merged? Does adding locality
+   and postcode fields from GeoNames or OS Open Names to OSM addresses change that?
+2. **Bavaria.** Does using OSM for one German Land (smaller than the "at least a country" regional
+   cut size) while the other Länder use official data create any share-alike exposure for the
+   German official data?
+3. **Temporary-use terms versus CC BY 4.0 and ODbL.** Can our customer terms limit storage of
+   results by default and sell permanent storage as an entitlement (#144) without breaching CC BY
+   4.0 § 2(a)(5)(B) and ODbL § 4.7 for CC BY and ODbL sources?
+4. **Pass-through terms.** Is a link in the customer terms enough to satisfy the Danish, Faroese and
+   Greenlandic requirement to make their terms available to third parties, and the MnGeo and
+   Statistics Canada pass-through conditions?
+5. **US NAD.** Is the USDOT statement that the NAD "is subject to individual state statutes that
+   prohibit its use as a mailing list" a restriction we must impose on customers, and does the
+   indemnity sentence on the disclaimer page bind us when we use the data?
+6. **California and Florida.** Is it safe to treat county address data in California and Florida
+   as public domain on the strength of the case law Overture cites, for a commercial service?
+7. **Michigan counties (S06).** Is there any way to use Kent, Allegan and Muskegon data given
+   revocable licences that reserve modification to the county? (Only worth asking if NAD does not
+   cover these counties.)
+8. **Spain.** Is a per-result credit in the API response plus a customer obligation to display it
+   enough for IGN's requirement that the credit be "visible together with the data"?
+
+## Sources read (2026-12-01)
+
+Overture and OpenAddresses:
+
+- Overture licensing and attribution: https://docs.overturemaps.org/attribution/
+- Overture addresses guide (page updated 2026-11-18): https://docs.overturemaps.org/guides/addresses/
+- Overture divisions guide (page updated 2026-09-23): https://docs.overturemaps.org/guides/divisions/
+- OpenAddresses README, licence section: https://github.com/openaddresses/openaddresses#license
+- OpenAddresses site: https://openaddresses.io/
+
+Licences and terms:
+
+- CC BY 4.0 legal code: https://creativecommons.org/licenses/by/4.0/legalcode.en
+- ODbL 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+- Datenlizenz Deutschland Namensnennung 2.0: https://www.govdata.de/dl-de/by-2-0
+- Licence Ouverte / Etalab 2.0: https://github.com/etalab/licence-ouverte/blob/master/LO.md
+- UK Open Government Licence v3.0: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+- Denmark, Vilkår for brug af frie geografiske data (1 December 2022), at Klimadatastyrelsen's host:
+  https://cdn1.gopublic.dk/klimadatastyrelsen/Media/638052180760639799/Vilk%C3%A5r%20for%20brug%20af%20frie%20geografiske%20data,%20opdateret%20november%202022.pdf
+  (the link on Overture's page, https://dataforsyningen.dk/asset/PDF/rettigheder_vilkaar/Vilk%C3%A5r%20for%20brug%20af%20frie%20geografiske%20data.pdf, returned 404)
+- Switzerland, swisstopo terms for free geodata: https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste
+- Mexico, INEGI Términos de Libre Uso: https://www.inegi.org.mx/contenidos/inegi/doc/terminos_info.pdf
+- Serbia, data.gov.rs licence: https://data.gov.rs/sr/terms/
+- Croatia, Open Licence (English text as published by the Croatian Bureau of Statistics; data.gov.hr/otvorena-dozvola did not render): https://web.dzs.hr/Hrv/about_us/Legals/Open%20Licence.pdf
+- Iceland, Staðfangaskrá metadata record and re-use guidelines: https://gatt.lmi.is/geonetwork/srv/api/records/%7BA879D973-CA98-49D7-AA50-7BC35047E461%7D
+- Czechia, ČÚZK conditions (page updated 2023-06-30): https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx
+- Spain, IGN licence conditions: http://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf
+- Faroe Islands, Umhvørvisstovan terms: https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english
+- Greenland, Asiaq terms: https://www.asiaq.gl/wp-content/uploads/2026/04/DK_Vilkar_for_brug_af_Asiaqs_geodata.pdf
+- Poland, INSPIRE code list value: https://inspire.ec.europa.eu/metadata-codelist/ConditionsApplyingToAccessAndUse/noConditionsApply
+- Statistics Canada Open Licence (page modified 2025-07-10): https://www.statcan.gc.ca/en/reference/licence
+- USDOT NAD disclaimer (direct fetch returned 403; read from the Internet Archive snapshot of
+  2026-11-20, page "last updated" 2026-01-09): https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer
+- NAD catalogue record: https://catalog.data.gov/dataset/national-address-database-nad-text-file
+- MnGeo disclaimer: https://mn.gov/mngeo/gis-data-and-maps/disclaimer.jsp
+- Muskegon County data use agreement: https://maps.muskegoncountygis.com/open_data/documents/MCGIS_Data_Download_Use_Agreement.pdf
+- GeoNames about and terms: https://www.geonames.org/about.html, https://www.geonames.org/export/
+- OS OpenData attribution: https://www.ordnancesurvey.co.uk/opendata
+- OS Open Names documentation: https://docs.os.uk/os-downloads/products/addresses-and-names-portfolio/os-open-names
+- OS Code-Point Open product and documentation: https://www.ordnancesurvey.co.uk/products/code-point-open, https://docs.os.uk/os-downloads/products/areas-and-zones-portfolio/code-point-open
+- ONS geography licences: https://www.ons.gov.uk/methodology/geography/licences
+
+OpenStreetMap:
+
+- OSM copyright page: https://www.openstreetmap.org/copyright
+- OSMF community guidelines index: https://osmfoundation.org/wiki/Licence/Community_Guidelines
+- Geocoding guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Geocoding_-_Guideline
+- Collective Database guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline
+- Regional Cuts guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Regional_Cuts_-_Guideline
+- Horizontal Map Layers guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Horizontal_Map_Layers_-_Guideline
+- Produced Work guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline
+- Substantial guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline
+- Trivial Transformations guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline
+- Attribution guidelines (adopted 2021-06-25): https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
+(https://open.yukon.ca/open-government-licence-yukon, 403), Liechtenstein OGD v2 PDF (404), Kent
+and Allegan County licences (403), NYC Open Data terms, Oregon GeoHub terms, the TIGER/Line legal
+chapter (PDF not extractable; secondary copies only), EUR-Lex text of Regulation (EU) 2023/138.
+Secondary sources used only for context: the LDBV open-data leaflet and netzpolitik.org's 2026
+report on the Munich appeal ruling (Bavaria), and data.europa.eu's note on the high-value datasets
+application date.
