@@ -1,0 +1,111 @@
+/**
+ * Conformance suite every `StreetIndex` adapter must pass (#14).
+ * Not a test file itself: an adapter's test calls `streetIndexContract`.
+ */
+import type { StreetDocument, StreetIndex } from '../../app/Search/StreetIndex'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { IndexUnavailableError } from '../../app/Search/StreetIndex'
+
+export const FIXTURE: StreetDocument[] = [
+  { id: '1', kind: 'street', name: 'pennsylvania ave nw', locality: ['washington'], region: ['dc'], postcodes: ['20500'], country: 'US', location: { lat: 38.8977, lng: -77.0365 }, importance: 900 },
+  { id: '2', kind: 'street', name: 'pennsylvania ave', locality: ['pittsburgh'], region: ['pa'], postcodes: ['15222'], country: 'US', location: { lat: 40.4469, lng: -79.9895 }, importance: 300 },
+  { id: '3', kind: 'street', name: 'pennsylvania st', locality: ['denver'], region: ['co'], postcodes: ['80203'], country: 'US', location: { lat: 39.7337, lng: -104.9817 }, importance: 300 },
+  { id: '4', kind: 'street', name: 'hauptstrasse', name_alt: ['haupt str'], locality: ['berlin'], region: ['berlin'], postcodes: ['10827'], country: 'DE', location: { lat: 52.4857, lng: 13.3540 }, importance: 500 },
+  { id: '5', kind: 'street', name: 'hauptstrasse', name_alt: ['haupt str'], locality: ['heidelberg'], region: ['baden wurttemberg'], postcodes: ['69117'], country: 'DE', location: { lat: 49.4122, lng: 8.7100 }, importance: 400 },
+  { id: '6', kind: 'street', name: 'downing st', locality: ['london'], postcodes: ['sw1a'], country: 'GB', location: { lat: 51.5034, lng: -0.1276 }, importance: 800 },
+  { id: '7', kind: 'street', name: 'rue de rivoli', locality: ['paris'], postcodes: ['75001'], country: 'FR', location: { lat: 48.8606, lng: 2.3376 }, importance: 700 },
+  { id: '8', kind: 'street', name: 'rue de la boetie', locality: ['paris'], postcodes: ['75008'], country: 'FR', location: { lat: 48.8727, lng: 2.3094 }, importance: 500 },
+  { id: '9', kind: 'place', name: 'paris', locality: ['paris'], region: ['ile de france'], country: 'FR', location: { lat: 48.8566, lng: 2.3522 }, importance: 1000 },
+]
+
+export function streetIndexContract(name: string, makeIndex: () => Promise<StreetIndex>): void {
+  describe(`${name}: StreetIndex contract`, () => {
+    let index: StreetIndex
+
+    beforeEach(async () => {
+      index = await makeIndex()
+      await index.createRelease('r1')
+      const result = await index.import('r1', FIXTURE)
+      expect(result).toMatchObject({ imported: FIXTURE.length, failed: 0 })
+      await index.activate('r1')
+    })
+
+    const ids = (hits: { document: { id: string } }[]): string[] => hits.map(h => h.document.id)
+
+    it('matches the last token as a prefix', async () => {
+      const [hits] = await index.search([{ text: 'pennsy' }])
+      expect(ids(hits).sort()).toEqual(['1', '2', '3'])
+    })
+
+    it('does not prefix-match tokens before the last', async () => {
+      const [hits] = await index.search([{ text: 'penn ave' }])
+      expect(hits).toEqual([])
+    })
+
+    it('can switch prefix matching off', async () => {
+      const [hits] = await index.search([{ text: 'pennsy', prefix: false }])
+      expect(hits).toEqual([])
+    })
+
+    it('allows one typo from five characters, never on short tokens or numbers', async () => {
+      expect(ids((await index.search([{ text: 'downimg st', prefix: false }]))[0])).toEqual(['6'])
+      expect((await index.search([{ text: 'rue de rivili', prefix: false }]))[0].map(h => h.typos)).toEqual([1])
+      expect((await index.search([{ text: 'downing sx', prefix: false }]))[0]).toEqual([])
+      expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
+    })
+
+    it('searches across fields (street plus locality, postcode)', async () => {
+      expect(ids((await index.search([{ text: 'haupt str ber' }]))[0])).toEqual(['4'])
+      expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])
+    })
+
+    it('filters by country and kind', async () => {
+      expect(ids((await index.search([{ text: 'pennsylvania', countries: ['DE'] }]))[0])).toEqual([])
+      expect(ids((await index.search([{ text: 'paris', kinds: ['place'] }]))[0])).toEqual(['9'])
+    })
+
+    it('orders by distance within a text-match bucket when given a proximity point', async () => {
+      const [hits] = await index.search([{ text: 'pennsylvania ave', proximity: { lat: 40.44, lng: -79.99 } }])
+      expect(ids(hits)[0]).toBe('2')
+      expect(hits[0].distanceMeters).toBeLessThan(5_000)
+    })
+
+    it('breaks ties by importance without a proximity point', async () => {
+      const [hits] = await index.search([{ text: 'hauptstrasse' }])
+      expect(ids(hits)).toEqual(['4', '5'])
+    })
+
+    it('answers one result list per hypothesis, in order, and honours limit', async () => {
+      const results = await index.search([{ text: 'downing' }, { text: 'pennsy', limit: 2 }])
+      expect(results).toHaveLength(2)
+      expect(ids(results[0])).toEqual(['6'])
+      expect(results[1]).toHaveLength(2)
+    })
+
+    it('switches releases atomically and refuses to drop the active one', async () => {
+      await index.createRelease('r2')
+      await index.import('r2', [{ ...FIXTURE[5], id: '60', name: 'downing street' }])
+      expect(ids((await index.search([{ text: 'downing' }]))[0])).toEqual(['6'])
+      await index.activate('r2')
+      expect(ids((await index.search([{ text: 'downing' }]))[0])).toEqual(['60'])
+      await expect(index.drop('r2')).rejects.toThrow()
+      await index.drop('r1')
+      expect((await index.stats()).releases).toEqual(['r2'])
+    })
+
+    it('rejects importing into the active release', async () => {
+      await expect(index.import('r1', [FIXTURE[0]])).rejects.toThrow()
+    })
+
+    it('reports health and stats', async () => {
+      expect(await index.health()).toMatchObject({ ok: true, ready: true })
+      expect(await index.stats()).toMatchObject({ activeRelease: 'r1', documents: FIXTURE.length })
+    })
+
+    it('fails clearly with no active release', async () => {
+      const empty = await makeIndex()
+      expect(await empty.health()).toMatchObject({ ready: false })
+      await expect(empty.search([{ text: 'paris' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    })
+  })
+}

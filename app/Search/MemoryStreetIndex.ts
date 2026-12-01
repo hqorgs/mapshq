@@ -1,0 +1,148 @@
+import type { ImportResult, IndexHealth, IndexStats, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
+import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+
+/** Token separators match the Typesense collection (`-`, `/`, `'`, `.`, `,`). */
+export function tokenize(text: string): string[] {
+  return text.toLowerCase().split(/[\s\-/'.,]+/).filter(Boolean)
+}
+
+/** Levenshtein distance capped at `max + 1`. */
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let best = i
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      best = Math.min(best, cur[j])
+    }
+    if (best > max) return max + 1
+    prev = cur
+  }
+  return prev[b.length]
+}
+
+/** One typo is allowed from five characters (ADR: num_typos=1, min_len_1typo=5); numbers never get typos. */
+function typoBudget(token: string): number {
+  return token.length >= 5 && !/^\d+$/.test(token) ? 1 : 0
+}
+
+type Match = { kind: 'exact' | 'prefix' | 'typo', weight: number }
+
+function matchToken(token: string, isLast: boolean, prefix: boolean, fieldTokens: Array<{ field: StreetField, token: string }>): Match | null {
+  let best: Match | null = null
+  const consider = (m: Match): void => {
+    const rank = (x: Match): number => (x.kind === 'typo' ? 0 : 1) * 100 + x.weight
+    if (!best || rank(m) > rank(best)) best = m
+  }
+  for (const { field, token: candidate } of fieldTokens) {
+    const weight = DEFAULT_FIELD_WEIGHTS[field]
+    if (candidate === token) consider({ kind: 'exact', weight })
+    else if (isLast && prefix && candidate.startsWith(token)) consider({ kind: 'prefix', weight })
+    else {
+      const budget = typoBudget(token)
+      if (budget > 0) {
+        const target = isLast && prefix && candidate.length > token.length ? candidate.slice(0, token.length) : candidate
+        if (editDistance(token, target, budget) <= budget) consider({ kind: 'typo', weight })
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * Reference implementation of `StreetIndex` for tests and offline local
+ * development. Linear scan: fine for fixtures and a one-county sample, not for
+ * production volumes.
+ */
+export class MemoryStreetIndex implements StreetIndex {
+  readonly engine = 'memory'
+  private releases = new Map<string, StreetDocument[]>()
+  private active: string | null = null
+
+  async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
+    // Read the active release once so a concurrent activate() cannot mix releases within one search.
+    const docs = this.active === null ? undefined : this.releases.get(this.active)
+    if (!docs) throw new IndexUnavailableError()
+    return hypotheses.map((h) => {
+      options.signal?.throwIfAborted()
+      const tokens = tokenize(h.text)
+      if (!tokens.length) return []
+      const fields = h.fields ?? [...STREET_FIELDS]
+      const prefix = h.prefix ?? true
+      const hits: StreetHit[] = []
+      for (const doc of docs) {
+        if (h.countries?.length && !h.countries.includes(doc.country)) continue
+        if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
+        const fieldTokens = fields.flatMap((field) => {
+          const value = doc[field]
+          const values = Array.isArray(value) ? value : value ? [value] : []
+          return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
+        })
+        let score = 0
+        let typos = 0
+        let matched = true
+        for (let i = 0; i < tokens.length; i++) {
+          const m = matchToken(tokens[i], i === tokens.length - 1, prefix, fieldTokens)
+          if (!m) { matched = false; break }
+          if (m.kind === 'typo') typos++
+          score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)
+        }
+        if (!matched) continue
+        const textScore = score / (tokens.length * DEFAULT_FIELD_WEIGHTS.name)
+        hits.push({
+          document: doc,
+          textScore: Math.min(1, textScore),
+          typos,
+          distanceMeters: h.proximity ? haversineMeters(h.proximity, doc.location) : undefined,
+        })
+      }
+      return hits.sort((a, b) => compareHits(a, b)).slice(0, h.limit ?? 30)
+    })
+  }
+
+  async health(): Promise<IndexHealth> {
+    return { ok: true, ready: this.active !== null, detail: this.active ? `release ${this.active}` : 'no active release' }
+  }
+
+  async stats(): Promise<IndexStats> {
+    return {
+      activeRelease: this.active,
+      releases: [...this.releases.keys()].sort(),
+      documents: this.active ? this.releases.get(this.active)!.length : 0,
+    }
+  }
+
+  async createRelease(release: string): Promise<void> {
+    if (this.releases.has(release)) throw new Error(`Release ${release} already exists`)
+    this.releases.set(release, [])
+  }
+
+  async import(release: string, documents: AsyncIterable<StreetDocument> | Iterable<StreetDocument>): Promise<ImportResult> {
+    const target = this.releases.get(release)
+    if (!target) throw new Error(`Release ${release} does not exist`)
+    if (release === this.active) throw new Error(`Release ${release} is active; import into an inactive release`)
+    const result: ImportResult = { imported: 0, failed: 0, errors: [] }
+    for await (const doc of documents) {
+      if (!doc.id || !doc.name || !doc.country) {
+        result.failed++
+        if (result.errors.length < 10) result.errors.push(`invalid document ${JSON.stringify(doc.id ?? null)}`)
+        continue
+      }
+      target.push(doc)
+      result.imported++
+    }
+    return result
+  }
+
+  async activate(release: string): Promise<void> {
+    if (!this.releases.has(release)) throw new Error(`Release ${release} does not exist`)
+    this.active = release
+  }
+
+  async drop(release: string): Promise<void> {
+    if (release === this.active) throw new Error(`Release ${release} is active and cannot be dropped`)
+    if (!this.releases.delete(release)) throw new Error(`Release ${release} does not exist`)
+  }
+}

@@ -1,0 +1,140 @@
+/**
+ * The Tier 1 search contract (ADR 0004, #14).
+ *
+ * Tier 1 holds one document per street-in-locality, plus places and postcode
+ * areas. Every engine (Typesense first, Meilisearch as fallback, the degraded
+ * on-disk index from ADR 0002, and the in-memory index for tests) implements
+ * this interface and passes `tests/search/street-index.contract.ts`.
+ */
+
+/** Searchable fields, in the default weight order. */
+export const STREET_FIELDS = ['name', 'name_alt', 'locality', 'postcodes', 'region'] as const
+export type StreetField = typeof STREET_FIELDS[number]
+
+/** Default per-field weights (ADR: query_by_weights 8,6,4,4,2). */
+export const DEFAULT_FIELD_WEIGHTS: Record<StreetField, number> = { name: 8, name_alt: 6, locality: 4, postcodes: 4, region: 2 }
+
+export type StreetKind = 'street' | 'place' | 'postcode'
+
+export interface LatLng { lat: number, lng: number }
+
+/** A Tier 1 document. Searchable text is already folded by the shared normalizer (#31). */
+export interface StreetDocument {
+  /** Stable uint64 street key as a decimal string; the same id keys Tier 2. */
+  id: string
+  kind: StreetKind
+  name: string
+  name_alt?: string[]
+  locality: string[]
+  region?: string[]
+  postcodes?: string[]
+  /** ISO 3166-1 alpha-2, upper case. */
+  country: string
+  location: LatLng
+  /** Higher is more important; the final tie-break. */
+  importance: number
+  /** Stored, not indexed: display strings for the formatter. */
+  display?: { street?: string, locality?: string, region?: string, postcode?: string }
+  bbox?: [number, number, number, number]
+  /** Number of address points on the street (Tier 2), 0 for places. */
+  addresses?: number
+}
+
+/** One way of reading the user's query, produced by the hypothesis builder (#48). */
+export interface StreetHypothesis {
+  /** Folded query text for Tier 1 (house number and unit already removed). */
+  text: string
+  /** Fields to search; defaults to every field. */
+  fields?: StreetField[]
+  /** Whether the last token is matched as a prefix (true while typing). Default true. */
+  prefix?: boolean
+  /** Restrict to these countries (upper-case ISO codes). */
+  countries?: string[]
+  /** Restrict to these kinds. */
+  kinds?: StreetKind[]
+  /** Bias ranking toward this point (ties within a text-match bucket break by distance). */
+  proximity?: LatLng
+  /** Maximum hits for this hypothesis. Default 30. */
+  limit?: number
+}
+
+export interface StreetHit {
+  document: StreetDocument
+  /** 0 to 1, comparable within one engine only. */
+  textScore: number
+  /** Present when the hypothesis had a proximity point. */
+  distanceMeters?: number
+  /** Number of query tokens matched with a typo. */
+  typos: number
+}
+
+export interface SearchOptions {
+  signal?: AbortSignal
+  /** Engine-side time budget; engines that support it stop early and return what they have. */
+  cutoffMs?: number
+}
+
+export interface IndexHealth {
+  /** The engine process answers. */
+  ok: boolean
+  /** A release is active and searchable. */
+  ready: boolean
+  detail?: string
+}
+
+export interface IndexStats {
+  activeRelease: string | null
+  releases: string[]
+  documents: number
+  /** Resident memory used by the index, when the engine reports it. */
+  memoryBytes?: number
+}
+
+export interface ImportResult { imported: number, failed: number, errors: string[] }
+
+/** Thrown by `search` when no release is active. */
+export class IndexUnavailableError extends Error {
+  constructor(message = 'No index release is active') {
+    super(message)
+    this.name = 'IndexUnavailableError'
+  }
+}
+
+export interface StreetIndex {
+  readonly engine: string
+  /** One result list per hypothesis, in order. */
+  search: (hypotheses: StreetHypothesis[], options?: SearchOptions) => Promise<StreetHit[][]>
+  health: () => Promise<IndexHealth>
+  stats: () => Promise<IndexStats>
+  /** Create an empty, inactive release. Fails if it exists. */
+  createRelease: (release: string) => Promise<void>
+  /** Stream documents into an inactive release. */
+  import: (release: string, documents: AsyncIterable<StreetDocument> | Iterable<StreetDocument>) => Promise<ImportResult>
+  /** Make a release the one `search` reads. Atomic: a search sees the old or the new release, never a mix. */
+  activate: (release: string) => Promise<void>
+  /** Remove an inactive release. Dropping the active release fails. */
+  drop: (release: string) => Promise<void>
+}
+
+/** Great-circle distance in metres. */
+export function haversineMeters(a: LatLng, b: LatLng): number {
+  const rad = Math.PI / 180
+  const dLat = (b.lat - a.lat) * rad
+  const dLng = (b.lng - a.lng) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2
+  return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/**
+ * The shared ranking rule (ADR 0004 search parameters): text-match bucket
+ * first, then distance when there is a proximity point, then importance.
+ * Engines that rank natively must produce the same order; this is what the
+ * contract suite checks against.
+ */
+export function compareHits(a: StreetHit, b: StreetHit, buckets = 6): number {
+  const bucket = (s: number): number => Math.min(buckets - 1, Math.floor(s * buckets))
+  return bucket(b.textScore) - bucket(a.textScore)
+    || (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0)
+    || b.document.importance - a.document.importance
+    || a.document.id.localeCompare(b.document.id)
+}
