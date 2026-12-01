@@ -1,0 +1,40 @@
+import { defineModel } from '@stacksjs/orm'
+import { schema } from '@stacksjs/validation/runtime'
+import { BUILD_STATUSES } from '../Data/BuildState'
+
+/** One run of the index build, from staging to publication (#19). Transitions live in app/Data/BuildState.ts. */
+export default defineModel({
+  name: 'IndexBuild',
+  table: 'index_builds',
+  primaryKey: 'id',
+  autoIncrement: true,
+  hasMany: ['BuildArtifact', 'CountryCoverage'],
+
+  belongsToMany: {
+    sourceReleases: {
+      model: 'SourceRelease',
+      table: 'index_build_source_releases',
+      foreignKey: 'index_build_id',
+      relatedKey: 'source_release_id',
+      pivot: { timestamps: true, uniques: [['index_build_id', 'source_release_id']] },
+    },
+  },
+
+  traits: {
+    useTimestamps: true,
+    useSeeder: { count: 3 },
+  },
+
+  indexes: [{ name: 'index_builds_release_unique', columns: ['release'], unique: true }],
+
+  attributes: {
+    release: { required: true, fillable: true, unique: true, validation: { rule: schema.string().max(64) }, factory: faker => `${faker.date.recent().toISOString().slice(0, 10)}.${faker.number.int({ min: 0, max: 9 })}` },
+    status: { required: true, fillable: true, default: 'queued', validation: { rule: schema.enum([...BUILD_STATUSES]) }, factory: () => 'queued' },
+    startedAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
+    finishedAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
+    schemaVersion: { required: true, fillable: true, default: '1', validation: { rule: schema.string().max(32) }, factory: () => '1' },
+    error: { required: false, fillable: true, validation: { rule: schema.string().max(10000) }, factory: () => null },
+    // Progress per country and step: { "FR": { "staging": "done", "normalizing": "running" }, ... }
+    steps: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => JSON.stringify({}) },
+  },
+} as const)
