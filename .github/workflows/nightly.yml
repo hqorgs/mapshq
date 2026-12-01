@@ -1,0 +1,78 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  engine:
+    name: Engine-backed suites
+    runs-on: ubuntu-latest
+
+    services:
+      typesense:
+        image: typesense/typesense:30.2
+        env:
+          TYPESENSE_API_KEY: nightly-test-key
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108:8108
+
+    env:
+      TYPESENSE_HOST: localhost
+      TYPESENSE_PORT: '8108'
+      TYPESENSE_PROTOCOL: http
+      TYPESENSE_API_KEY: nightly-test-key
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set Application Key
+        run: bun buddy key:generate
+
+      - name: Migrate the database
+        run: bun buddy migrate
+
+      - name: Wait for Typesense
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8108/health && exit 0
+            sleep 2
+          done
+          echo "Typesense did not become healthy" && exit 1
+
+      - name: Test
+        run: bun buddy test
+
+  report:
+    name: Report failure
+    needs: [engine]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search 'in:title "Nightly run failing"' --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" -b "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Nightly run failing" --label bug -b "The nightly engine-backed run failed: $RUN_URL"
+          fi
