@@ -9,12 +9,12 @@ import { env } from '@stacksjs/env'
  * you have any questions, feel free to reach out via Discord or GitHub Discussions.
  */
 export default {
-  name: env.APP_NAME ?? 'Mapshq',
+  name: env.APP_NAME ?? 'MapsHQ',
   // Shown on the starter page, the coming-soon page, and any page that sets
   // no description of its own.
   description: '',
   env: env.APP_ENV ?? 'local',
-  url: env.APP_URL ?? 'stacks.localhost',
+  url: env.APP_URL ?? 'mapshq.org',
   redirectUrls: [],
   debug: env.DEBUG ?? false,
   key: env.APP_KEY,

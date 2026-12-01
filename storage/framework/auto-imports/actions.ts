@@ -5,7 +5,6 @@
 // resolves. Values are paths rather than import thunks on purpose: thunks
 // would make every compilation that touches a name resolve every module.
 export const actions = {
-  'Actions/NotifyUser': '../../../app/Actions/NotifyUser.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
   'Actions/AI/AskAction': '@stacksjs/defaults/app/Actions/AI/AskAction.ts',
   'Actions/AI/CompleteAction': '@stacksjs/defaults/app/Actions/AI/CompleteAction.ts',
@@ -743,6 +742,7 @@ export const actions = {
   'Actions/Monitoring/ErrorTimelineAction': '@stacksjs/defaults/app/Actions/Monitoring/ErrorTimelineAction.ts',
   'Actions/Monitoring/ErrorUnresolveAction': '@stacksjs/defaults/app/Actions/Monitoring/ErrorUnresolveAction.ts',
   'Actions/Monitoring/error-provider': '@stacksjs/defaults/app/Actions/Monitoring/error-provider.ts',
+  'Actions/NotifyUser': '@stacksjs/defaults/app/Actions/NotifyUser.ts',
   'Actions/Password/PasswordResetAction': '@stacksjs/defaults/app/Actions/Password/PasswordResetAction.ts',
   'Actions/Password/SendPasswordResetEmailAction': '@stacksjs/defaults/app/Actions/Password/SendPasswordResetEmailAction.ts',
   'Actions/Password/VerifyResetTokenAction': '@stacksjs/defaults/app/Actions/Password/VerifyResetTokenAction.ts',

@@ -1,4 +1,4 @@
-import { response, route } from '@stacksjs/router'
+// import { route } from '@stacksjs/router'
 
 /**
  * This file is the entry point for your application's API routes.
@@ -18,8 +18,6 @@ import { response, route } from '@stacksjs/router'
  * @see https://docs.stacksjs.com/routing
  */
 
-// Your custom routes go here. This one answers `GET /api/hello`:
-route.get('/hello', () => response.text('hello world'))
 
 // `/coming-soon` is served as an STX view from
 // `storage/framework/defaults/resources/views/coming-soon.stx`. The
