@@ -15,7 +15,7 @@ interface Options {
 
 async function duckdb<T>(sql: string): Promise<T[]> {
   const bin = path.projectPath('pantry/.bin/duckdb')
-  const proc = Bun.spawn([bin, '-json', '-c', `INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2'; ${sql}`], { stdout: 'pipe', stderr: 'pipe' })
+  const proc = Bun.spawn([bin, '-json', '-c', `INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2'; SET preserve_insertion_order=false; SET temp_directory='${path.projectPath('storage/framework/cache/duckdb')}'; ${sql}`], { stdout: 'pipe', stderr: 'pipe' })
   const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   if (code !== 0)
     throw new Error(`duckdb exited ${code}: ${err.trim()}`)

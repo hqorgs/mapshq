@@ -61,7 +61,7 @@ WITH a AS (
 SELECT
   country,
   count(*) AS addresses,
-  approx_count_distinct(country || '|' || region || '|' || locality || '|' || street_fold) FILTER (WHERE street IS NOT NULL AND street <> '') AS street_keys,
+  count(DISTINCT country || '|' || region || '|' || locality || '|' || street_fold) FILTER (WHERE street IS NOT NULL AND street <> '') AS street_keys,
   count(*) FILTER (WHERE street IS NULL OR street = '') AS no_street,
   count(*) FILTER (WHERE number IS NULL OR number = '') AS no_number
 FROM a
@@ -89,9 +89,9 @@ WITH a AS (
   WHERE country = '${country.replace(/[^A-Z]/g, '')}' AND street IS NOT NULL AND street <> ''
 )
 SELECT
-  approx_count_distinct(k) AS keys,
-  approx_count_distinct(k || '#' || ${cell(1.5)}) AS keys_fine,
-  approx_count_distinct(k || '#' || ${cell(6)}) AS keys_coarse
+  count(DISTINCT k) AS keys,
+  count(DISTINCT k || '#' || ${cell(1.5)}) AS keys_fine,
+  count(DISTINCT k || '#' || ${cell(6)}) AS keys_coarse
 FROM a`
 }
 
@@ -121,7 +121,7 @@ export function renderReport(input: { release: string, counts: CountryCount[], s
     `- 1.5 km split factor, measured on ${split.country}: between **${lower.toFixed(3)}** (6 km cells) and **${upper.toFixed(3)}** (1.5 km cells).`,
     `- Tier 1 street documents: **${fmt(raw * lower)} to ${fmt(raw * upper)}**, against the gate of 35,000,000: **${raw * upper <= 35e6 ? 'PASS' : raw * lower <= 35e6 ? 'PASS at the lower bound only, recheck with #34' : 'FAIL, reopen #3'}**.`,
     '',
-    'Distinct counts use DuckDB `approx_count_distinct` (HyperLogLog, about 2% error), which is precise enough for a sizing gate.',
+    'Distinct counts are exact (`count(DISTINCT ...)`). DuckDB\'s `approx_count_distinct` was tried first and was off by up to 15% on these keys, so it is not used.',
     '',
     '## Measured countries',
     '',
