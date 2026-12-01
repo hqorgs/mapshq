@@ -12,7 +12,6 @@ export const routeNames = {
   'email.subscribe': '/api/email/subscribe',
   'email.unsubscribe': '/api/email/unsubscribe',
   'email.unsubscribe.oneclick': '/api/email/unsubscribe',
-  'feedback.store': '/api/feedback/{token}',
 } as const
 
 // Every `route.redirect()` and `route.permanentRedirect()` on a page path. The

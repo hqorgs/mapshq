@@ -159,6 +159,20 @@ declare module '@stacksjs/database' {
       archived: number
       team_id: number
     }
+    build_artifacts: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      kind: "streets" | "addr" | "places" | "prefix" | "manifest"
+      shard: string
+      path: string
+      bytes: number
+      sha256: string
+      rows: number
+      content_hash: string
+      index_build_id: number
+    }
     campaign_sends: {
       // columns
       id: number
@@ -466,6 +480,21 @@ declare module '@stacksjs/database' {
       occurred_at: string
       team_id: number
     }
+    country_coverages: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      country: string
+      address_points: number
+      streets: number
+      places: number
+      postcodes: number
+      level: "rooftop" | "street" | "place"
+      sources: unknown
+      delta_from_previous: number
+      index_build_id: number
+    }
     coupons: {
       // columns
       id: number
@@ -534,6 +563,25 @@ declare module '@stacksjs/database' {
       status: "Active" | "Inactive"
       avatar: string
       user_id: number
+    }
+    data_sources: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      slug: string
+      name: string
+      country: string
+      region: string
+      provider: "overture" | "nad" | "openaddresses" | "national" | "osm" | "geonames" | "tiger"
+      tier: "address" | "street" | "place" | "postcode"
+      license_spdx: string
+      license_name: string
+      license_url: string
+      attribution_text: string
+      share_alike: number
+      status: "approved" | "conditional" | "blocked" | "pending"
+      notes: string
     }
     dead_letter_jobs: {
       // columns
@@ -831,6 +879,27 @@ declare module '@stacksjs/database' {
       last_used_date: string
       template_id: string
       customer_id: number
+    }
+    index_build_source_releases: {
+      // columns
+      id: number
+      index_build_id: number
+      source_release_id: number
+      created_at: string
+      updated_at: string | null
+    }
+    index_builds: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      release: string
+      status: "queued" | "staging" | "normalizing" | "conflating" | "clustering" | "emitting" | "gating" | "uploaded" | "published" | "failed" | "rolled_back"
+      started_at: string
+      finished_at: string
+      schema_version: string
+      error: string
+      steps: unknown
     }
     job_batches: {
       // columns
@@ -1694,6 +1763,19 @@ declare module '@stacksjs/database' {
       image_url: string
       external_id: string
       user_id: number
+    }
+    source_releases: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      version: string
+      url: string
+      fetched_at: string
+      row_count: number
+      checksum: string
+      schema_version: string
+      data_source_id: number
     }
     storage_item_tasks: {
       // columns
