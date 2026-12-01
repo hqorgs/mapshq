@@ -1,0 +1,40 @@
+# ADR 0002: Availability on a single box
+
+- Status: accepted (decision by Chris, 2026-12-01). Restart timings to be filled in from benchmark B4 (#7).
+- Issue: #9
+
+## Context
+
+MapsHQ serves typeahead from one EC2 box. Typesense keeps the street index in RAM and rebuilds it
+from disk on every start; for the planned index (21 to 32 million street documents) the cold start
+is estimated at 20 to 70 minutes, during which Typesense answers nothing. The Tier 2 store (house
+numbers, postcodes, reverse cells) is read-only SQLite on disk and is available immediately.
+
+## Decision
+
+**Planned events** (index refresh, Typesense upgrade, OS patching) use a **replacement instance**:
+a second box is launched, imports with no traffic, is canaried, takes over the address, and the old
+box is terminated. No user-visible downtime. Mechanism: stacksjs/ts-cloud#261 (C12), used by #41.
+
+**Unplanned restarts** (crash, host failure, reboot) use **degraded mode**: while Typesense is not
+ready, `/v1/suggest` and `/v1/search` are answered from an on-disk street-prefix index built from
+the same release artifacts, and responses carry `X-MapsHQ-Degraded: 1`.
+
+## Options considered
+
+| Option | Extra monthly cost | Effort | Failure modes | Latency |
+|---|---|---|---|---|
+| A. Accept the outage | $0 | none | every unplanned restart is a 20 to 70 minute outage | unchanged |
+| **B. Degraded mode (chosen)** | $0 (about 2 to 3 GB more disk) | medium: one more artifact and a fallback path | lower quality while degraded: prefix only, no typo tolerance, simpler ranking | degraded answers are SQLite reads, expected within the p95 target |
+| C. Warm standby box | about $120 (a second m7g.xlarge) | medium: health checks, address switch | two boxes to keep in step | unchanged |
+
+## Consequences
+
+- The release build (#37, #39) emits one more artifact per release: `prefix-<release>.sqlite`, an
+  FTS5 table over folded street and place names with the same ids as Tier 1, so results resolve
+  through the same Tier 2 lookups and formatter.
+- The search core (#46, #53) routes through the `StreetIndex` interface (#14); the degraded index
+  is a second implementation of it that passes the same conformance suite, minus typo cases.
+- Readiness (#68) reports `degraded` rather than `down` while Typesense loads; StatusHQ (#106,
+  #107) shows the API as degraded, not down.
+- SLOs and runbooks (#111) state the degraded window and quality; the restart time is taken from B4.
