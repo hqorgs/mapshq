@@ -12,6 +12,22 @@ relevant `SKILL.md` before doing non-trivial work in that area rather than guess
 
 ---
 
+## MapsHQ rules (mandatory)
+
+MapsHQ is an HQ app of the Stacks ecosystem: an address typeahead and geocoding API that grows into a
+maps platform. The plan lives in this repository's issues, one epic per milestone
+(https://github.com/stacksjs/mapshq/issues?q=is%3Aissue+label%3Aepic). Read an issue in full before
+working on it; each lists scope, dependencies, acceptance criteria and how to verify.
+
+- **Stacks-native only.** Models via `defineModel`, actions, jobs, routes, buddy commands, `config/*.ts`.
+- **No workarounds.** When Stacks, ts-cloud, stx, Craft or ts-maps lacks something, fix it in that
+  repository (stacksjs/stacks, stacksjs/ts-cloud, stacksjs/stx, craft-native/craft, stacksjs/ts-maps),
+  or link or file the upstream issue there, instead of patching around it here. Issues needing such
+  a fix carry the `upstream-blocked` label.
+- **Map tiles stay where they are.** They are served from the existing R2 bucket behind the tiles
+  Worker declared in stacksjs/wildloop; MapsHQ adds `tiles.mapshq.org` as a hostname, never a copy.
+- **Conventional commits, straight to `main`.** Reference the issue (`Closes #N`) in the commit.
+
 ## Project conventions (mandatory)
 
 ### Linting

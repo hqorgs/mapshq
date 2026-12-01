@@ -1,6 +1,29 @@
-# Mapshq
+# MapsHQ
 
-A [Stacks](https://stacksjs.com) application.
+Address typeahead, geocoding and maps APIs for North America and Europe, built on open data and
+[Stacks](https://stacksjs.com). MapsHQ is one of the Stacks HQ apps, alongside BugHQ, LogHQ,
+AnalyticsHQ, CommsHQ and StatusHQ.
+
+The whole plan is tracked as issues in this repository, one epic per milestone:
+
+| Milestone | Epic |
+|---|---|
+| 0 Foundations | #204 |
+| 1 Data pipeline | #205 |
+| 2 Search core | #206 |
+| 3 Accounts, keys, billing | #207 |
+| 4 Infrastructure | #208 |
+| 5 HQ integration and operations | #209 |
+| 6 Web UIs | #210 |
+| 7 Native apps | #211 |
+| 8 Geocoding depth | #212 |
+| 9 Maps platform | #213 |
+| 10 Routing and navigation | #214 |
+| 11 Data platform | #215 |
+| 12 SDKs and ecosystem | #216 |
+| 13 Enterprise | #217 |
+
+See `DEPLOY.md` for how it runs and `AGENTS.md` for the working rules.
 
 ## Getting started
 

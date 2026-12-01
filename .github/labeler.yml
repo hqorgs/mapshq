@@ -148,3 +148,14 @@ ci:
   - changed-files:
       - any-glob-to-any-file:
           - '.github/**'
+
+search:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Search/**'
+
+data:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Data/**'
+          - 'database/seeders/**'
