@@ -552,6 +552,27 @@ const envSchema = defineEnv({
     default: 50,
   },
 
+  // Ranking weights (#51, config/maps.ts `rank`; defaults match DEFAULT_RANK_WEIGHTS).
+  MAPS_RANK_WEIGHT_NUMBER: {
+    validation: schema.number(),
+    default: 0.5,
+  },
+
+  MAPS_RANK_WEIGHT_DISTANCE: {
+    validation: schema.number(),
+    default: 0.3,
+  },
+
+  MAPS_RANK_WEIGHT_IMPORTANCE: {
+    validation: schema.number(),
+    default: 0.2,
+  },
+
+  MAPS_RANK_DISTANCE_HALF_KM: {
+    validation: schema.number(),
+    default: 25,
+  },
+
   // House-number interpolation reach (#50, config/maps.ts `resolve`).
   MAPS_RESOLVE_MAX_GAP_METERS: {
     validation: schema.number(),

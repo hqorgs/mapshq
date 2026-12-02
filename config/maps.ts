@@ -21,6 +21,20 @@ export default {
     timeoutMs: env.MAPS_STORE_TIMEOUT_MS,
   },
 
+  /**
+   * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
+   * tier, the blend of house-number hit, closeness and importance orders
+   * results; the defaults are `DEFAULT_RANK_WEIGHTS`.
+   */
+  rank: {
+    number: env.MAPS_RANK_WEIGHT_NUMBER,
+    distance: env.MAPS_RANK_WEIGHT_DISTANCE,
+    importance: env.MAPS_RANK_WEIGHT_IMPORTANCE,
+    distanceHalfKm: env.MAPS_RANK_DISTANCE_HALF_KM,
+    importanceCeiling: 1_000_000,
+    buckets: 6,
+  },
+
   /** House-number resolution (#50, `app/Search/resolveHouseNumber.ts`). */
   resolve: {
     /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */
