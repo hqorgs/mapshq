@@ -3,7 +3,7 @@
 MapsHQ is a **processor** for the queries its customers' end users type, and a
 **controller** for its own customers' account data. This page lists what is kept, where, why,
 for how long, and who can read it. Retention values live in one place:
-`config/maps.ts` → `privacy.retention`. Implementation: `app/Support/privacy.ts` (#112).
+`config/mapshq.ts` → `privacy.retention`. Implementation: `app/Support/privacy.ts` (#112).
 
 Hosting region: everything below is stored in AWS **us-east-1** (N. Virginia, USA). EU customers'
 end-user queries are therefore processed in the United States until the EU-only endpoint

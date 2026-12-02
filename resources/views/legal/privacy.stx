@@ -2,16 +2,16 @@
 /**
  * Privacy policy (#87). DRAFT pending legal review. It describes what
  * docs/privacy/data-inventory.md (#112) lists, and every retention period is
- * read from `config.maps.privacy.retention`, so the policy cannot drift from
+ * read from `config.config.mapshq.privacy.retention`, so the policy cannot drift from
  * what the prune jobs delete.
  */
-import maps from '~/config/maps'
+import { config } from '@stacksjs/config'
 
 const pageTitle = 'Privacy policy'
 const pageDescription = 'What personal data MapsHQ handles, why, for how long and who receives it. Draft pending legal review.'
 const canonicalPath = '/legal/privacy'
 
-const r = maps.privacy.retention
+const r = config.mapshq.privacy.retention
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`
 const retention = {
   requestLogs: plural(r.requestLogsDays, 'day'),

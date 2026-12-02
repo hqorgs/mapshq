@@ -3,7 +3,7 @@
  * Terms of service (#87). DRAFT pending legal review. Matches ADR 0004 (API
  * v1), ADR 0005 (plans and billing), ADR 0002 (availability) and
  * docs/legal/data-licences.md (what customers inherit from the sources).
- * Raising its version is `legal.termsVersion` in config/maps.ts.
+ * Raising its version is `legal.termsVersion` in config/mapshq.ts.
  */
 const pageTitle = 'Terms of service'
 const pageDescription = 'The terms that govern use of the MapsHQ API, website and dashboard. Draft pending legal review.'

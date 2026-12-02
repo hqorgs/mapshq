@@ -1,13 +1,13 @@
 /**
  * Terms of service acceptance (#87).
  *
- * A team records the `legal.termsVersion` (config/maps.ts) it accepted and
+ * A team records the `legal.termsVersion` (config/mapshq.ts) it accepted and
  * when. Signup records it when the team is created; raising the version makes
  * every team accept again, which EnsureTermsAccepted enforces on signed-in
  * requests. The columns are not fillable, so only this module writes them.
  */
 
-import maps from '../../config/maps'
+import { config } from '@stacksjs/config'
 import Team from '../Models/Team'
 
 export interface TermsStatus {
@@ -23,7 +23,7 @@ export interface TermsStatus {
 
 /** The terms version currently in force. */
 export function currentTermsVersion(): string {
-  return maps.legal.termsVersion
+  return config.mapshq.legal.termsVersion
 }
 
 /** Whether a team that accepted `accepted` must accept the current version. */

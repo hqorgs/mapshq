@@ -2,17 +2,17 @@
 /**
  * Data processing addendum (#87). DRAFT pending legal review. Processing
  * details follow docs/privacy/data-inventory.md (#112); retention periods are
- * read from `config.maps.privacy.retention`; the subprocessor list is
+ * read from `config.config.mapshq.privacy.retention`; the subprocessor list is
  * SUBPROCESSORS in app/Legal/documents.ts.
  */
-import maps from '~/config/maps'
+import { config } from '@stacksjs/config'
 import { SUBPROCESSORS } from '~/app/Legal/documents'
 
 const pageTitle = 'Data processing addendum'
 const pageDescription = 'The terms under which MapsHQ processes personal data for its customers. Draft pending legal review.'
 const canonicalPath = '/legal/dpa'
 
-const r = maps.privacy.retention
+const r = config.mapshq.privacy.retention
 const subprocessors = SUBPROCESSORS.map(s => s.name).join(', ')
 </script>
 

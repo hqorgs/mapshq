@@ -32,7 +32,7 @@ import { parseHouseNumber, toDegrees } from './tier2/codec'
 /** `properties.confidence` (ADR 0004, ts-maps `AddressConfidence`). */
 export type Confidence = ResultConfidence
 
-/** The `config.maps.resolve.maxInterpolationGapMeters` default: about two city blocks. */
+/** The `config.mapshq.resolve.maxInterpolationGapMeters` default: about two city blocks. */
 export const DEFAULT_MAX_INTERPOLATION_GAP_METERS = 300
 /** `properties.accuracy` (ADR 0004). */
 export type Accuracy = ResultAccuracy

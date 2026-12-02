@@ -10,7 +10,6 @@
 import type { BuildStatus } from './BuildState'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
-import { env } from '@stacksjs/env'
 import { path } from '@stacksjs/path'
 import { setJobProgress } from '@stacksjs/queue'
 import IndexBuild from '../Models/IndexBuild'
@@ -26,22 +25,12 @@ export function buildProgressId(buildId: number): string {
   return `index-build:${buildId}`
 }
 
-interface BuildConfig { dir: string, overtureRelease: string }
-
-/**
- * `config.maps.build`. App config namespaces load once the installed Stacks
- * includes stacksjs/stacks#3582; until then the same env variables that
- * config/maps.ts reads are the values.
- */
-export function buildConfig(): BuildConfig {
-  const fromConfig = (config as unknown as { maps?: { build?: Partial<BuildConfig> } }).maps?.build
-  return {
-    dir: fromConfig?.dir ?? env.MAPS_BUILD_DIR ?? 'storage/maps/builds',
-    overtureRelease: fromConfig?.overtureRelease ?? env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
-  }
+/** `config.mapshq.build`: the builds directory and the pinned Overture release. */
+export function buildConfig(): { dir: string, overtureRelease: string } {
+  return config.mapshq.build
 }
 
-/** The working directory of a build: `<config.maps.build.dir>/<release>`. */
+/** The working directory of a build: `<config.mapshq.build.dir>/<release>`. */
 export function buildDir(release: string): string {
   if (!/^[\w.-]+$/.test(release))
     throw new Error(`Bad build release id: ${release}`)

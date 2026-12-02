@@ -1,0 +1,164 @@
+import { env } from '@stacksjs/env'
+
+/**
+ * **MapsHQ** (#16): every search, data and API setting the app reads, as
+ * `config.mapshq`.
+ *
+ * This is the server's own configuration. `config/maps.ts` belongs to the
+ * framework (stacksjs/stacks#3564) and says which provider an app's maps
+ * client calls, so MapsHQ keeps its settings in their own namespace
+ * (stacksjs/stacks#3582). Application code reads `config.mapshq.*`, never
+ * `process.env.MAPS_*`; tests/config/no-stray-env.test.ts holds that line.
+ */
+const mapshq = {
+  /** Launch countries (North America and Europe, ADR 0003), upper-case ISO 3166-1 alpha-2. */
+  countries: [
+    'US', 'CA', 'MX', 'GL',
+    'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'HR', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'PT', 'RS', 'SI', 'SK',
+    'GB', 'IE', 'SE', 'HU', 'RO', 'GR',
+  ] as string[],
+
+  /**
+   * The Tier 1 street index behind `StreetIndex` (#14). `memory` holds the
+   * documents in process (tests and the offline sample); `typesense` and
+   * `meilisearch` are the production engines (#46).
+   */
+  engine: env.MAPS_ENGINE ?? 'memory',
+
+  /** Build artifacts (#39): the local copy, and where releases are published. */
+  artifacts: {
+    /** Local directory holding downloaded or built releases. */
+    path: env.MAPS_ARTIFACTS_PATH ?? 'storage/maps/releases',
+    /** Bucket the builder publishes releases to; empty means local only. */
+    bucket: env.MAPS_ARTIFACTS_BUCKET ?? '',
+    /** Key prefix of releases inside the bucket. */
+    prefix: env.MAPS_ARTIFACTS_PREFIX ?? 'releases',
+  },
+
+  /** The active release (#41): a file naming the release both tiers serve. */
+  release: {
+    /** Path of the release pointer file. */
+    pointer: env.MAPS_RELEASE_POINTER ?? 'storage/maps/current.json',
+  },
+
+  /** `GET /v1/suggest` (#53, `app/Search/suggest.ts`). */
+  suggest: {
+    /** Shorter queries (after trimming) return no results rather than an error. */
+    minLength: 2,
+    /** Longest accepted `q`, in characters (ADR 0004). */
+    maxLength: 200,
+    /** Budget for one request; Tier 1 gets what is left of it. */
+    deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 50,
+    /** Tier 1 hits fetched per reading of the query, before ranking. */
+    candidatesPerHypothesis: 20,
+    /** Streets probed in Tier 2 per reading that carries a house number. */
+    probeStreets: 10,
+  },
+
+  /** Billing sessions (ADR 0004): suggests sharing a `session_token`. */
+  session: {
+    /** Suggest calls in one session; the next one starts a new session. */
+    maxSuggests: 50,
+    /** A session ends after this long without a call. */
+    idleSeconds: 120,
+  },
+
+  /**
+   * The Tier 2 address store reader (#49, `app/Search/AddressStore.ts`): where
+   * the active release lives, how many workers hold its read-only handles, and
+   * how long a request may wait for them before it degrades to street level.
+   */
+  store: {
+    /** A release directory of `addr-<shard>.sqlite` files with their manifests, or one such file. */
+    path: env.MAPS_STORE_PATH ?? 'storage/maps/current',
+    /** Workers holding read-only SQLite handles. Lookups never run on the main thread. */
+    workers: env.MAPS_STORE_WORKERS ?? 2,
+    /** SQLite `mmap_size` per handle; 0 reads through the page cache with pread. */
+    mmapBytes: env.MAPS_STORE_MMAP_BYTES ?? 0,
+    /** Budget for one request's lookups before the result is `unavailable`. */
+    timeoutMs: env.MAPS_STORE_TIMEOUT_MS ?? 50,
+  },
+
+  /** Shared `/v1` request parameters (#57, `app/Search/params.ts`). */
+  params: {
+    maxCountries: 10,
+    maxLimit: 10,
+    defaultLimit: 5,
+  },
+
+  /**
+   * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
+   * tier, the blend of house-number hit, closeness and importance orders
+   * results; the defaults are `DEFAULT_RANK_WEIGHTS`.
+   */
+  rank: {
+    number: env.MAPS_RANK_WEIGHT_NUMBER ?? 0.5,
+    distance: env.MAPS_RANK_WEIGHT_DISTANCE ?? 0.3,
+    importance: env.MAPS_RANK_WEIGHT_IMPORTANCE ?? 0.2,
+    distanceHalfKm: env.MAPS_RANK_DISTANCE_HALF_KM ?? 25,
+    importanceCeiling: 1_000_000,
+    buckets: 6,
+  },
+
+  /**
+   * Privacy (#112, docs/privacy/data-inventory.md). Queries are stored only as
+   * `redactQuery` output keyed by `queryHashKey`; retention is in days.
+   */
+  privacy: {
+    queryHashKey: env.MAPS_QUERY_HASH_KEY ?? '',
+    retention: {
+      requestLogsDays: 30,
+      suggestSessionsHours: 24,
+      connectCodesMinutes: 15,
+      batchFilesDays: 7,
+      closedAccountDays: 30,
+      auditLogDays: 365,
+    },
+  },
+
+  /**
+   * Golden-query suite (#59, `app/Search/golden.ts`): minimum recall@1 on clean
+   * full addresses and on one-typo variants, and how far a country may fall
+   * below its committed baseline (tests/golden/baseline.json) before failing.
+   */
+  golden: {
+    thresholds: { clean: 0.95, typo: 0.85 },
+    tolerance: 0.01,
+  },
+
+  /** House-number resolution (#50, `app/Search/resolveHouseNumber.ts`). */
+  resolve: {
+    /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */
+    maxInterpolationGapMeters: env.MAPS_RESOLVE_MAX_GAP_METERS ?? 300,
+  },
+
+  /**
+   * The index build (#21, #37): `dir` holds one working directory per build
+   * (`<dir>/<release>/stage`, `.../conflate`, `.../streets`); `overtureRelease`
+   * pins the Overture release every Overture source is staged from (#22).
+   */
+  build: {
+    dir: env.MAPS_BUILD_DIR ?? 'storage/maps/builds',
+    overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
+  },
+
+  /**
+   * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
+   * `termsVersion` asks every team to accept the terms again at its next
+   * signed-in request (app/Middleware/EnsureTermsAccepted.ts). Raise it only
+   * for a material change.
+   */
+  legal: {
+    termsVersion: '0.1-draft',
+  },
+}
+
+export type MapshqConfig = typeof mapshq
+
+declare module '@stacksjs/types' {
+  interface ConfigNamespaces {
+    mapshq: MapshqConfig
+  }
+}
+
+export default mapshq

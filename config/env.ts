@@ -531,7 +531,7 @@ const envSchema = defineEnv({
     default: '',
   },
 
-  // MapsHQ Tier 2 address store reader (#49, config/maps.ts `store`).
+  // MapsHQ Tier 2 address store reader (#49, config/mapshq.ts `store`).
   MAPS_STORE_PATH: {
     validation: schema.string(),
     default: 'storage/maps/current',
@@ -552,7 +552,7 @@ const envSchema = defineEnv({
     default: 50,
   },
 
-  // Ranking weights (#51, config/maps.ts `rank`; defaults match DEFAULT_RANK_WEIGHTS).
+  // Ranking weights (#51, config/mapshq.ts `rank`; defaults match DEFAULT_RANK_WEIGHTS).
   MAPS_RANK_WEIGHT_NUMBER: {
     validation: schema.number(),
     default: 0.5,
@@ -573,20 +573,20 @@ const envSchema = defineEnv({
     default: 25,
   },
 
-  // Key for the query hashes stored in place of raw queries (#112, config/maps.ts `privacy`).
+  // Key for the query hashes stored in place of raw queries (#112, config/mapshq.ts `privacy`).
   // Required in production; rotating it only breaks repeat-counting across the change.
   MAPS_QUERY_HASH_KEY: {
     validation: schema.string(),
     default: '',
   },
 
-  // House-number interpolation reach (#50, config/maps.ts `resolve`).
+  // House-number interpolation reach (#50, config/mapshq.ts `resolve`).
   MAPS_RESOLVE_MAX_GAP_METERS: {
     validation: schema.number(),
     default: 300,
   },
 
-  // Index build working directory and the pinned Overture release (#21, #22, config/maps.ts `build`).
+  // Index build working directory and the pinned Overture release (#21, #22, config/mapshq.ts `build`).
   MAPS_BUILD_DIR: {
     validation: schema.string(),
     default: 'storage/maps/builds',
@@ -595,6 +595,39 @@ const envSchema = defineEnv({
   MAPS_OVERTURE_RELEASE: {
     validation: schema.string(),
     default: '2026-11-18.0',
+  },
+
+  // Tier 1 engine (#14, config/mapshq.ts `engine`).
+  MAPS_ENGINE: {
+    validation: schema.enum(['typesense', 'meilisearch', 'memory']),
+    default: 'memory',
+  },
+
+  // Release artifacts and the active-release pointer (#39, #41, config/mapshq.ts `artifacts`, `release`).
+  MAPS_ARTIFACTS_PATH: {
+    validation: schema.string(),
+    default: 'storage/maps/releases',
+  },
+
+  MAPS_ARTIFACTS_BUCKET: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  MAPS_ARTIFACTS_PREFIX: {
+    validation: schema.string(),
+    default: 'releases',
+  },
+
+  MAPS_RELEASE_POINTER: {
+    validation: schema.string(),
+    default: 'storage/maps/current.json',
+  },
+
+  // Suggest request budget (#53, config/mapshq.ts `suggest`).
+  MAPS_SUGGEST_DEADLINE_MS: {
+    validation: schema.number(),
+    default: 50,
   },
 })
 

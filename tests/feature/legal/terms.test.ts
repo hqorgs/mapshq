@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { actingAs } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import maps from '../../../config/maps'
+import { config } from '@stacksjs/config'
 import Team from '../../../app/Models/Team'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
 
-const originalVersion = maps.legal.termsVersion
+const originalVersion = config.mapshq.legal.termsVersion
 let carol: { id: number }
 let carolTeam: { id: number }
 
@@ -20,7 +20,7 @@ describe('terms of service acceptance (#87)', () => {
   }, 60_000)
 
   afterEach(() => {
-    maps.legal.termsVersion = originalVersion
+    config.mapshq.legal.termsVersion = originalVersion
   })
 
   it('reports that a new team must accept the current terms', async () => {
@@ -55,7 +55,7 @@ describe('terms of service acceptance (#87)', () => {
   })
 
   it('asks again when legal.termsVersion is raised', async () => {
-    maps.legal.termsVersion = `${originalVersion}.next`
+    config.mapshq.legal.termsVersion = `${originalVersion}.next`
     const res = await actingAs(carol).post('/api/projects', { name: 'Signup' })
     expect(res.status).toBe(403)
     const status = await (await actingAs(carol).get('/api/legal/terms')).json() as { data: { required: boolean, accepted: string } }

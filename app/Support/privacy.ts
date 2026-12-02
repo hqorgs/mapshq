@@ -25,7 +25,7 @@ export interface RedactedQuery {
 /** What a query may be stored as. The key is a deployment secret, so hashes are not reversible by dictionary. */
 export function redactQuery(query: string, key: string): RedactedQuery {
   if (!key)
-    throw new Error('redactQuery needs a non-empty key (config.maps.privacy.queryHashKey)')
+    throw new Error('redactQuery needs a non-empty key (config.config.mapshq.privacy.queryHashKey)')
   const trimmed = query.trim()
   const folded = foldText(trimmed)
   const hash = createHmac('sha256', key).update(folded).digest('hex').slice(0, 16)

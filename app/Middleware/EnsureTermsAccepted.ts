@@ -8,7 +8,7 @@ import Team from '../Models/Team'
  * Re-acceptance of the terms of service (#87).
  *
  * After `auth` and `team`: when the current team has not accepted the version
- * in `legal.termsVersion` (config/maps.ts), a page request is redirected to
+ * in `legal.termsVersion` (config/mapshq.ts), a page request is redirected to
  * /legal/accept, which shows the terms and comes back here once accepted, and
  * any other request is refused with 403 and `code: terms_not_accepted`, which
  * the dashboard turns into the same prompt.

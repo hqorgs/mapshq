@@ -29,7 +29,7 @@
  */
 
 export const IMPORTANCE_VERSION = 1
-/** Matches `config.maps.rank.importanceCeiling`. */
+/** Matches `config.mapshq.rank.importanceCeiling`. */
 export const IMPORTANCE_MAX = 1_000_000
 export const PEOPLE_PER_ADDRESS = 2
 

@@ -1,7 +1,7 @@
 # Address pipeline: staging to Tier 1 documents
 
 The build steps one country goes through, in order, with where each one's rules live. Every step
-writes into the build's working directory (`config.maps.build.dir`, default `storage/maps/builds`,
+writes into the build's working directory (`config.mapshq.build.dir`, default `storage/maps/builds`,
 one directory per release), records its state per country in `IndexBuild.steps`, skips a country it
 has already finished, and deletes its intermediate files as soon as the next query has read them.
 

@@ -35,8 +35,8 @@ display. `unknown` placement means the source does not say: Overture carries no 
 ## Layout
 
 ```
-<config.maps.build.dir>/<release>/stage/country=FR/overture-addresses.parquet
-<config.maps.build.dir>/<release>/stage/country=FR/overture-addresses.json
+<config.mapshq.build.dir>/<release>/stage/country=FR/overture-addresses.parquet
+<config.mapshq.build.dir>/<release>/stage/country=FR/overture-addresses.json
 ```
 
 One file per country and mapping. The JSON report holds the source version, the input path, the

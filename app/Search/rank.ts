@@ -9,7 +9,7 @@
  *    on a strictly stronger text bucket.
  * 2. Inside that tier, a weighted blend of the house-number hit (exact over
  *    interpolated over none), closeness to the proximity point, and
- *    importance. Weights come from `config.maps.rank`.
+ *    importance. Weights come from `config.mapshq.rank`.
  * 3. The candidate id, so equal scores always come out in the same order.
  *
  * `relevance` encodes the tier and the blend in one number in 0..1, so it is
@@ -36,7 +36,7 @@ export interface RankWeights {
   buckets: number
 }
 
-/** The documented default set (`config.maps.rank`). */
+/** The documented default set (`config.mapshq.rank`). */
 export const DEFAULT_RANK_WEIGHTS: RankWeights = {
   number: 0.5,
   distance: 0.3,

@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { config } from '@stacksjs/config'
 import { canonicalStreet, canonicalText } from '../../../../app/Search/CountryProfile'
 import { PROFILE_COUNTRIES, PROFILES, profileFor } from '../../../../app/Search/profiles'
 
-/**
- * The launch countries (North America and Europe). `config/maps.ts` (#16)
- * will carry this list as `countries`; until it lands the registry is
- * checked against the list written out here.
- */
-const LAUNCH = [
-  'US', 'CA', 'MX', 'GL',
-  'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'HR', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'PT', 'RS', 'SI', 'SK',
-  'GB', 'IE', 'SE', 'HU', 'RO', 'GR',
-]
+/** The launch countries (North America and Europe), from `config.mapshq.countries` (#16). */
+const LAUNCH = config.mapshq.countries
 
 const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU']
 

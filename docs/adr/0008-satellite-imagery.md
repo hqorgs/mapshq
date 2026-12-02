@@ -82,7 +82,7 @@ own.**
 
 ## Consequences
 
-- `config/maps.ts` keeps the imagery source unset until a step is accepted; `/v1/styles` lists
+- `config/mapshq.ts` keeps the imagery source unset until a step is accepted; `/v1/styles` lists
   hybrid with `imagery: "customer"` (#162 references this ADR).
 - ts-maps change (upstream): update `ESRI_WORLD_IMAGERY_ATTRIBUTION` to Esri's current credit and
   reword the docs that imply bundled imagery.

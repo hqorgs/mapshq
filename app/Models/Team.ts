@@ -79,7 +79,7 @@ export default defineModel({
       factory: faker => faker.helpers.arrayElement(['active', 'inactive']),
     },
 
-    // The `legal.termsVersion` (config/maps.ts) the team last accepted.
+    // The `legal.termsVersion` (config/mapshq.ts) the team last accepted.
     termsVersion: {
       order: 5,
       fillable: false,
