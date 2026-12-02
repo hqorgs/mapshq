@@ -11,3 +11,4 @@ dependencies:
   sqlite: ^3.47.2
   github.com/mail-os/mail: ^0.3.2
   duckdb.org: ^1.4.0
+  typesense.org: ^30.2.0

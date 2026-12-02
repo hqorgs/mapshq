@@ -46,11 +46,11 @@ export default defineCommand((cli) => {
         })
         await Bun.write(path.projectPath(options.out), report)
         log.success(`Wrote ${options.out}`)
-        process.exit(ExitCode.Success)
+        { process.exitCode = ExitCode.Success; return }
       }
       catch (error) {
         log.error(error instanceof Error ? error.message : String(error))
-        process.exit(ExitCode.FatalError)
+        process.exitCode = ExitCode.FatalError
       }
     })
 })

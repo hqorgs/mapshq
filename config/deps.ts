@@ -44,6 +44,8 @@ export const config: PantryConfig = {
     'github.com/mail-os/mail': '^0.3.2',
     // Benchmarks and the address build query Overture GeoParquet with DuckDB.
     'duckdb.org': '^1.4.0',
+    // Tier 1 search engine (ADR 0002, 0004); the version ts-cloud provisions in production.
+    'typesense.org': '^30.2.0',
     // Craft's SDK is managed as craft-native in package.json. Desktop builds
     // also need its native CLI on PATH, installed separately with pantry install craft.
     // Browser and mobile projects do not require that desktop tool here.
