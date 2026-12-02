@@ -1,0 +1,167 @@
+{
+  "lastVerified": "2026-12-01",
+  "reviewEvery": "quarter",
+  "notes": "Competitor facts for the comparison pages (#117) and the pricing calculator. Every claim carries a source id; every source carries the date it was read. Quote only the vendor's own pages. Re-verify each quarter and update lastVerified.",
+  "scenarios": [
+    { "key": "hobby", "label": "Hobby", "sessions": 10000, "requests": 10000 },
+    { "key": "growing", "label": "Growing", "sessions": 100000, "requests": 100000 },
+    { "key": "large", "label": "Large", "sessions": 1000000, "requests": 1000000 }
+  ],
+  "vendors": {
+    "mapbox": {
+      "name": "Mapbox",
+      "product": "Mapbox Search Box API and Geocoding API",
+      "sources": [
+        { "id": "mb-pricing", "title": "Mapbox pricing", "url": "https://www.mapbox.com/pricing", "read": "2026-12-01" },
+        { "id": "mb-searchbox", "title": "Search Box API docs (session billing)", "url": "https://docs.mapbox.com/api/search/search-box/", "read": "2026-12-01" },
+        { "id": "mb-geocoding", "title": "Geocoding API docs (batch, permanent)", "url": "https://docs.mapbox.com/api/search/geocoding/", "read": "2026-12-01" },
+        { "id": "mb-terms", "title": "Mapbox Product Terms (October 20, 2026)", "url": "https://www.mapbox.com/legal/product-terms", "read": "2026-12-01" }
+      ],
+      "sessionPricing": [
+        {
+          "key": "standard",
+          "label": "Search Box sessions, standard pricing",
+          "source": "mb-pricing",
+          "tiers": [
+            { "upTo": 2500, "perThousand": 0 },
+            { "upTo": 100000, "perThousand": 11.5 },
+            { "upTo": 200000, "perThousand": 10.0 },
+            { "upTo": 500000, "perThousand": 8.4 },
+            { "upTo": 1000000, "perThousand": 6.6 },
+            { "upTo": null, "perThousand": null }
+          ]
+        },
+        {
+          "key": "preview",
+          "label": "Search Box sessions, introductory preview pricing",
+          "source": "mb-pricing",
+          "tiers": [
+            { "upTo": 500, "perThousand": 0 },
+            { "upTo": 100000, "perThousand": 3.0 },
+            { "upTo": 500000, "perThousand": 2.75 },
+            { "upTo": 1000000, "perThousand": 2.5 },
+            { "upTo": null, "perThousand": null }
+          ]
+        }
+      ],
+      "requestPricing": {
+        "key": "geocoding-temporary",
+        "label": "Geocoding API, temporary results",
+        "source": "mb-pricing",
+        "tiers": [
+          { "upTo": 100000, "perThousand": 0 },
+          { "upTo": 500000, "perThousand": 0.75 },
+          { "upTo": 1000000, "perThousand": 0.6 },
+          { "upTo": 5000000, "perThousand": 0.45 },
+          { "upTo": null, "perThousand": null }
+        ]
+      },
+      "session": { "text": "A session is up to 50 /suggest calls and a /retrieve sharing a session_token; it also ends 180 seconds after a /suggest with no /retrieve, and is billed either way.", "source": "mb-searchbox" },
+      "features": {
+        "typeahead": { "value": "Yes (Search Box, sessions)", "source": "mb-pricing" },
+        "forwardReverse": { "value": "Yes (Geocoding API)", "source": "mb-pricing" },
+        "verification": { "value": "No separate address-verification product listed on the pricing page", "source": "mb-pricing" },
+        "batch": { "value": "Yes: batch geocoding, each query in a batch billed as one request", "source": "mb-geocoding" },
+        "storage": { "value": "Only for Permanent Geocodes, $5.00 per 1,000 with no free tier; temporary results may not be stored or cached", "source": "mb-terms" },
+        "sessionBilling": { "value": "Yes, 2,500 sessions free (standard)", "source": "mb-pricing" },
+        "tiles": { "value": "Yes: vector, raster, static and satellite", "source": "mb-pricing" },
+        "routing": { "value": "Yes: directions (traffic- and incident-aware), matrix, isochrones, map matching", "source": "mb-pricing" },
+        "traffic": { "value": "Yes", "source": "mb-pricing" },
+        "satellite": { "value": "Yes", "source": "mb-pricing" },
+        "sdks": { "value": "Mapbox GL JS, mobile SDKs, Search SDKs", "source": "mb-pricing" }
+      },
+      "terms": [
+        { "topic": "Storing results", "text": "Temporary Geocodes may not be exported, stored or cached; their latitudes and longitudes may not be shown to end users. Permanent Geocodes may be stored, for internal use or as an ancillary feature, with one request per end-user account.", "source": "mb-terms", "section": "2.7.1 to 2.7.3" },
+        { "topic": "Search Box results", "text": "Search Box data is for temporary use; storing position data needs a contract with Mapbox sales.", "source": "mb-searchbox", "section": "Search Box API" },
+        { "topic": "Use with other maps", "text": "POI results may only be used in conjunction with a Mapbox Map. Studio styles may only be used on a Mapbox Map.", "source": "mb-terms", "section": "2.7.5, 2.11" },
+        { "topic": "Attribution", "text": "The Mapbox logo, a linked \"© Mapbox\" and a linked \"© OpenStreetMap\"; on a Mapbox Map, an \"Improve this map\" link.", "source": "mb-terms", "section": "1.4" },
+        { "topic": "Caching map content", "text": "Map content may be cached on the requesting device for up to 30 days, and not redistributed by proxying.", "source": "mb-terms", "section": "2.8.1" }
+      ],
+      "strengths": [
+        "Global geocoding and POI search coverage; MapsHQ covers North America and Europe only.",
+        "Satellite imagery, live traffic and traffic-aware routing, which MapsHQ does not offer.",
+        "A permanent-storage geocoding option today; MapsHQ's is planned (#144).",
+        "Larger free allowances on some request APIs: 100,000 free temporary geocoding requests a month against MapsHQ Free's 10,000."
+      ]
+    },
+    "google": {
+      "name": "Google Maps Platform",
+      "product": "Places API (New) Autocomplete and Place Details, and Geocoding API",
+      "sources": [
+        { "id": "g-pricing", "title": "Google Maps Platform pricing", "url": "https://developers.google.com/maps/billing-and-pricing/pricing", "read": "2026-12-01" },
+        { "id": "g-session", "title": "Places API session pricing", "url": "https://developers.google.com/maps/documentation/places/web-service/session-pricing", "read": "2026-12-01" },
+        { "id": "g-tos", "title": "Google Maps Platform Terms of Service (last modified August 26, 2026)", "url": "https://cloud.google.com/maps-platform/terms", "read": "2026-12-01" },
+        { "id": "g-sst", "title": "Google Maps Platform Service Specific Terms (last modified November 24, 2026)", "url": "https://cloud.google.com/maps-platform/terms/maps-service-terms", "read": "2026-12-01" },
+        { "id": "g-places-policies", "title": "Places API policies", "url": "https://developers.google.com/maps/documentation/places/web-service/policies", "read": "2026-12-01" },
+        { "id": "g-routes", "title": "Routes API usage and billing", "url": "https://developers.google.com/maps/documentation/routes/usage-and-billing", "read": "2026-12-01" }
+      ],
+      "assumptions": {
+        "autocompleteRequestsPerSession": 5,
+        "text": "Google bills a session's first 12 Autocomplete requests individually when it ends in Place Details Essentials. We assume 5 Autocomplete requests per session (a user typing a few characters before choosing); this is our assumption, not a Google figure. Sessions that end in Place Details Pro or Enterprise make every Autocomplete request free but bill the closing request at the Place Details Enterprise + Atmosphere rate."
+      },
+      "autocompletePricing": {
+        "label": "Autocomplete Requests",
+        "source": "g-pricing",
+        "tiers": [
+          { "upTo": 10000, "perThousand": 0 },
+          { "upTo": 100000, "perThousand": 2.83 },
+          { "upTo": 500000, "perThousand": 2.27 },
+          { "upTo": 1000000, "perThousand": 1.7 },
+          { "upTo": 5000000, "perThousand": 0.85 },
+          { "upTo": null, "perThousand": 0.21 }
+        ]
+      },
+      "detailsPricing": {
+        "label": "Place Details Essentials",
+        "source": "g-pricing",
+        "tiers": [
+          { "upTo": 10000, "perThousand": 0 },
+          { "upTo": 100000, "perThousand": 5.0 },
+          { "upTo": 500000, "perThousand": 4.0 },
+          { "upTo": 1000000, "perThousand": 3.0 },
+          { "upTo": 5000000, "perThousand": 1.5 },
+          { "upTo": null, "perThousand": 0.38 }
+        ]
+      },
+      "requestPricing": {
+        "key": "geocoding",
+        "label": "Geocoding API",
+        "source": "g-pricing",
+        "tiers": [
+          { "upTo": 10000, "perThousand": 0 },
+          { "upTo": 100000, "perThousand": 5.0 },
+          { "upTo": 500000, "perThousand": 4.0 },
+          { "upTo": 1000000, "perThousand": 3.0 },
+          { "upTo": 5000000, "perThousand": 1.5 },
+          { "upTo": null, "perThousand": 0.38 }
+        ]
+      },
+      "session": { "text": "A session starts with the first Autocomplete (New) request carrying a session token and ends with a Place Details (New) or Address Validation request using it. Requests 13 and later in a session are free.", "source": "g-session" },
+      "features": {
+        "typeahead": { "value": "Yes (Places Autocomplete, sessions)", "source": "g-session" },
+        "forwardReverse": { "value": "Yes (Geocoding API)", "source": "g-pricing" },
+        "verification": { "value": "Yes (Address Validation: 5,000 free, then $17.00 per 1,000 for Pro)", "source": "g-pricing" },
+        "batch": { "value": "No batch endpoint listed on the pricing page", "source": "g-pricing" },
+        "storage": { "value": "Place IDs indefinitely; latitude and longitude for up to 30 days, or indefinitely for Geocoding results tied to one end user", "source": "g-sst" },
+        "sessionBilling": { "value": "Yes, but the first 12 Autocomplete requests are billed individually when the session ends in Place Details Essentials", "source": "g-session" },
+        "tiles": { "value": "Yes (Map Tiles API, Dynamic Maps)", "source": "g-pricing" },
+        "routing": { "value": "Yes (Routes API)", "source": "g-routes" },
+        "traffic": { "value": "Yes: traffic-aware routing is billed as Compute Routes Pro", "source": "g-routes" },
+        "satellite": { "value": "Yes", "source": "g-pricing" },
+        "sdks": { "value": "Maps JavaScript API, Android and iOS SDKs, Places UI Kit", "source": "g-pricing" }
+      },
+      "terms": [
+        { "topic": "Use with other maps", "text": "Places API and Geocoding API content must not be used in conjunction with a non-Google map. Places UI Kit is the exception and may be used with any map.", "source": "g-sst", "section": "15.2, 6.2, 16.1" },
+        { "topic": "Use with other maps (general)", "text": "Google Maps Core Services must not be used \"with or near a non-Google Map\".", "source": "g-tos", "section": "3.2.3(e)" },
+        { "topic": "Storing results", "text": "Place IDs may be stored indefinitely. Latitude and longitude from the Places API may be cached for up to 30 consecutive calendar days. Geocoding API results may be cached indefinitely only for the end user that requested them.", "source": "g-sst", "section": "15.3, 6.3" },
+        { "topic": "Attribution", "text": "The Google Maps logo where possible, or the text \"Google Maps\" where space is limited, plus any third-party attributions returned.", "source": "g-places-policies", "section": "Attribution" }
+      ],
+      "strengths": [
+        "Global coverage, including every country MapsHQ lists as street- or place-level.",
+        "Rich place details (opening hours, ratings, photos) and an Address Validation product.",
+        "Satellite imagery, Street View, live traffic and traffic-aware routing, which MapsHQ does not offer.",
+        "Places UI Kit can be used with any map, including a non-Google one."
+      ]
+    }
+  }
+}

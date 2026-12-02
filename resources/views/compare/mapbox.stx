@@ -1,0 +1,200 @@
+<script server>
+/**
+ * MapsHQ versus Mapbox Search (#117). Competitor facts come from
+ * content/compare/competitors.json, MapsHQ prices from the plans in ADR 0005;
+ * resources/data/compare.ts computes every figure from those two files.
+ */
+import { comparison, lastVerified, mapshqPlans, usd } from '~/resources/data/compare'
+
+const pageTitle = 'MapsHQ vs Mapbox Search'
+const pageDescription = 'MapsHQ and Mapbox Search Box compared: session pricing at three volumes, features, coverage, storage and attribution terms. Every Mapbox figure is dated and sourced.'
+const canonicalPath = '/compare/mapbox'
+
+const page = comparison('mapbox')
+const growing = page.sessionRows[1]
+const growingVolume = growing.volume
+const growingMapsHQ = growing.mapshq
+const growingStandard = growing.theirs[0].cost
+const growingPreview = growing.theirs[1].cost
+const plans = mapshqPlans.map(plan => ({
+  ...plan,
+  priceText: plan.price === 0 ? 'Free' : `${usd(plan.price)} a month`,
+  sessionText: plan.sessions.toLocaleString('en-US'),
+  overageText: plan.sessionOverage === null ? 'Hard cap, then 429' : `${usd(plan.sessionOverage)} per 1,000 sessions`,
+}))
+</script>
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <PageHeader eyebrow="Compare" title="MapsHQ vs Mapbox Search" description="Address typeahead and geocoding for North America and Europe, priced per session like Mapbox Search Box, at a fraction of the cost. Where Mapbox is the better choice, this page says so.">
+    <p class="text-fg-muted text-sm">Last verified {{ lastVerified }}</p>
+  </PageHeader>
+
+  <Section id="summary" title="In short" width="prose">
+    <ul class="pl-5 space-y-2 list-disc text-fg">
+      <li>Both bill typeahead per session. A MapsHQ session is up to 50 suggestions and one retrieve; so is a Mapbox Search Box session.</li>
+      <li>At {{ growingVolume }} sessions a month MapsHQ costs {{ growingMapsHQ }}; Mapbox Search Box costs {{ growingStandard }} at standard pricing and {{ growingPreview }} at its introductory preview pricing.</li>
+      <li>MapsHQ results can be shown on any map. Mapbox requires its attribution, and its POI results may only be used with a Mapbox map.</li>
+      <li>Mapbox covers the world and offers satellite imagery, traffic and routing. MapsHQ covers North America and Europe and does not offer those yet.</li>
+    </ul>
+  </Section>
+
+  <Section id="pricing" title="Typeahead price at three volumes" description="Monthly cost of address typeahead sessions. MapsHQ uses the cheapest plan for the volume.">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Usage</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Sessions a month</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            @foreach(page.sessionColumns as column)
+              <th scope="col" class="pr-4 py-2 font-medium">Mapbox: {{ column }}</th>
+            @endforeach
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.sessionRows as row)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.volume }}</td>
+              <td class="pr-4 py-2">{{ row.mapshq }} <span class="text-fg-muted">({{ row.mapshqPlan }})</span></td>
+              @foreach(row.theirs as cell)
+                <td class="pr-4 py-2">{{ cell.cost }}</td>
+              @endforeach
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">Mapbox figures: graduated tiers from <a class="text-link underline" href="{{ page.sessionPricingSource.url }}">{{ page.sessionPricingSource.title }}</a>, read {{ lastVerified }}. The pricing page lists both standard and introductory preview pricing; check which applies to your account. {{ page.session.text }} (<a class="text-link underline" href="{{ page.session.sourceUrl }}">{{ page.session.sourceTitle }}</a>)</p>
+  </Section>
+
+  <Section id="requests" title="Geocoding requests at three volumes" description="Monthly cost of forward or reverse geocoding requests that are not stored.">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Usage</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Requests a month</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Mapbox: {{ page.requestLabel }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.requestRows as row)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.volume }}</td>
+              <td class="pr-4 py-2">{{ row.mapshq }} <span class="text-fg-muted">({{ row.mapshqPlan }})</span></td>
+              <td class="pr-4 py-2">{{ row.theirs }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">Mapbox gives 100,000 temporary geocoding requests a month free, more than MapsHQ Free's 10,000: below that volume Mapbox geocoding is cheaper. Source: <a class="text-link underline" href="{{ page.requestPricingSource.url }}">{{ page.requestPricingSource.title }}</a>, read {{ lastVerified }}.</p>
+  </Section>
+
+  <Section id="plans" title="MapsHQ plans">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Plan</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Price</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Sessions included</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Beyond that</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(plans as plan)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ plan.name }}</th>
+              <td class="pr-4 py-2">{{ plan.priceText }}</td>
+              <td class="pr-4 py-2">{{ plan.sessionText }}</td>
+              <td class="pr-4 py-2">{{ plan.overageText }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">The Free plan requires a visible "Powered by MapsHQ" credit. Enterprise is priced by contract. See <a class="text-link underline" href="/pricing">pricing</a>.</p>
+  </Section>
+
+  <Section id="features" title="Features">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Feature</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Mapbox</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.features as row)
+            <tr class="border-b border-line align-top">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.mapshq }}</td>
+              <td class="pr-4 py-2">{{ row.theirs }} <a class="text-link text-xs underline" href="{{ row.sourceUrl }}">source</a></td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  </Section>
+
+  <Section id="coverage" title="Coverage" width="prose">
+    <p class="text-fg">MapsHQ covers North America and Europe. Most of it resolves to the house number, but not all of it:</p>
+    <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
+      <li><strong>Street and postcode level:</strong> Great Britain, where no open national address register exists.</li>
+      <li><strong>City and town level for now:</strong> Ireland, Sweden, Hungary, Romania, Greece, Bavaria, Northern Ireland, Bulgaria, Cyprus, Malta, Portugal and Liechtenstein, until an approved open address source is added for each.</li>
+      <li><strong>Not covered:</strong> the rest of the world. Australia, New Zealand, Brazil, Japan and other countries with open address data are on the <a class="text-link underline" href="/coverage">coverage roadmap</a>.</li>
+    </ul>
+    <p class="mt-3 text-fg">Mapbox Search covers the world, including points of interest. If you need addresses outside North America and Europe today, Mapbox is the better fit.</p>
+  </Section>
+
+  <Section id="terms" title="Terms that matter" width="prose">
+    <h3 class="font-semibold text-fg">MapsHQ</h3>
+    <ul class="mt-2 pl-5 space-y-2 list-disc text-fg">
+      <li><strong>Use with any map:</strong> results may be shown on any map library or none.</li>
+      <li><strong>Storing results:</strong> not offered at launch; a permanent-storage option is planned (#144).</li>
+      <li><strong>Attribution:</strong> "Powered by MapsHQ" on the Free plan only. Data-source credits (for example OpenStreetMap, where a result comes from it) apply on every plan and are returned by the API.</li>
+    </ul>
+    <h3 class="mt-6 font-semibold text-fg">Mapbox</h3>
+    <ul class="mt-2 pl-5 space-y-2 list-disc text-fg">
+      @foreach(page.terms as term)
+        <li><strong>{{ term.topic }}:</strong> {{ term.text }} <span class="text-fg-muted">(<a class="text-link underline" href="{{ term.sourceUrl }}">{{ term.sourceTitle }}</a>, {{ term.section }})</span></li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="stronger" title="Where Mapbox is stronger" width="prose">
+    <ul class="pl-5 space-y-2 list-disc text-fg">
+      @foreach(page.strengths as strength)
+        <li>{{ strength }}</li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="latency" title="Latency" width="prose">
+    <p class="text-fg">We publish MapsHQ latency only from our own benchmark method, and only once it is measured on production hardware. We do not quote competitor latency.</p>
+  </Section>
+
+  <Section id="migrate" title="Moving from Mapbox Search Box" width="prose">
+    <p class="text-fg">MapsHQ's <code>/v1/suggest</code> and <code>/v1/retrieve</code> follow the Search Box session model, so most integrations change a base URL, a key and a few field names.</p>
+    <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
+      <li><a class="text-link underline" href="/docs">Migration guide from Mapbox Search Box</a> (the ts-maps guide covers suggest, retrieve, session tokens, parameters and result fields).</li>
+      <li>A Mapbox-compatible endpoint is planned so existing clients can switch by base URL alone.</li>
+    </ul>
+  </Section>
+
+  <Section id="sources" title="Sources" description="Every Mapbox figure on this page comes from these pages, read on the date shown." width="prose">
+    <ul class="space-y-1 text-sm">
+      @foreach(page.sources as source)
+        <li><a class="text-link underline" href="{{ source.url }}">{{ source.title }}</a> <span class="text-fg-muted">(read {{ source.read }})</span></li>
+      @endforeach
+    </ul>
+  </Section>
+</div>
+@endsection

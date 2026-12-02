@@ -1,0 +1,199 @@
+<script server>
+/**
+ * MapsHQ versus Google Places (#117). Competitor facts come from
+ * content/compare/competitors.json, MapsHQ prices from the plans in ADR 0005;
+ * resources/data/compare.ts computes every figure from those two files.
+ */
+import { comparison, lastVerified, mapshqPlans, usd } from '~/resources/data/compare'
+
+const pageTitle = 'MapsHQ vs Google Places'
+const pageDescription = 'MapsHQ and Google Places Autocomplete compared: session pricing at three volumes, features, coverage, storage terms and use with non-Google maps. Every Google figure is dated and sourced.'
+const canonicalPath = '/compare/google'
+
+const page = comparison('google')
+const growing = page.sessionRows[1]
+const growingVolume = growing.volume
+const growingMapsHQ = growing.mapshq
+const growingGoogle = growing.theirs[0].cost
+const plans = mapshqPlans.map(plan => ({
+  ...plan,
+  priceText: plan.price === 0 ? 'Free' : `${usd(plan.price)} a month`,
+  sessionText: plan.sessions.toLocaleString('en-US'),
+  overageText: plan.sessionOverage === null ? 'Hard cap, then 429' : `${usd(plan.sessionOverage)} per 1,000 sessions`,
+}))
+</script>
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <PageHeader eyebrow="Compare" title="MapsHQ vs Google Places" description="Address typeahead and geocoding for North America and Europe, on any map you like, with one price per session. Where Google is the better choice, this page says so.">
+    <p class="text-fg-muted text-sm">Last verified {{ lastVerified }}</p>
+  </PageHeader>
+
+  <Section id="summary" title="In short" width="prose">
+    <ul class="pl-5 space-y-2 list-disc text-fg">
+      <li>A MapsHQ session is one price: up to 50 suggestions and one retrieve. Google bills a session's first 12 Autocomplete requests one by one, plus the Place Details request that closes it.</li>
+      <li>At {{ growingVolume }} sessions a month MapsHQ costs {{ growingMapsHQ }}; Google Places costs about {{ growingGoogle }} under the assumption stated below the table.</li>
+      <li>MapsHQ results can be shown on any map. Google's terms forbid using Places and Geocoding results with a non-Google map.</li>
+      <li>Google covers the world and offers rich place details, address validation, satellite imagery, Street View and traffic. MapsHQ covers North America and Europe and focuses on addresses.</li>
+    </ul>
+  </Section>
+
+  <Section id="pricing" title="Typeahead price at three volumes" description="Monthly cost of address typeahead sessions. MapsHQ uses the cheapest plan for the volume.">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Usage</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Sessions a month</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            @foreach(page.sessionColumns as column)
+              <th scope="col" class="pr-4 py-2 font-medium">Google: {{ column }}</th>
+            @endforeach
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.sessionRows as row)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.volume }}</td>
+              <td class="pr-4 py-2">{{ row.mapshq }} <span class="text-fg-muted">({{ row.mapshqPlan }})</span></td>
+              @foreach(row.theirs as cell)
+                <td class="pr-4 py-2">{{ cell.cost }}</td>
+              @endforeach
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">{{ page.assumption }} Free monthly caps are applied to the first events of the month and volume tiers to the month's total, as laid out on <a class="text-link underline" href="{{ page.sessionPricingSource.url }}">{{ page.sessionPricingSource.title }}</a>, read {{ lastVerified }}. {{ page.session.text }} (<a class="text-link underline" href="{{ page.session.sourceUrl }}">{{ page.session.sourceTitle }}</a>)</p>
+  </Section>
+
+  <Section id="requests" title="Geocoding requests at three volumes" description="Monthly cost of forward or reverse geocoding requests.">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Usage</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Requests a month</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Google: {{ page.requestLabel }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.requestRows as row)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.volume }}</td>
+              <td class="pr-4 py-2">{{ row.mapshq }} <span class="text-fg-muted">({{ row.mapshqPlan }})</span></td>
+              <td class="pr-4 py-2">{{ row.theirs }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">Source: <a class="text-link underline" href="{{ page.requestPricingSource.url }}">{{ page.requestPricingSource.title }}</a>, read {{ lastVerified }}.</p>
+  </Section>
+
+  <Section id="plans" title="MapsHQ plans">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Plan</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Price</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Sessions included</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Beyond that</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(plans as plan)
+            <tr class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ plan.name }}</th>
+              <td class="pr-4 py-2">{{ plan.priceText }}</td>
+              <td class="pr-4 py-2">{{ plan.sessionText }}</td>
+              <td class="pr-4 py-2">{{ plan.overageText }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-fg-muted text-sm">The Free plan requires a visible "Powered by MapsHQ" credit. Enterprise is priced by contract. See <a class="text-link underline" href="/pricing">pricing</a>.</p>
+  </Section>
+
+  <Section id="features" title="Features">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th scope="col" class="pr-4 py-2 font-medium">Feature</th>
+            <th scope="col" class="pr-4 py-2 font-medium">MapsHQ</th>
+            <th scope="col" class="pr-4 py-2 font-medium">Google</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(page.features as row)
+            <tr class="border-b border-line align-top">
+              <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.label }}</th>
+              <td class="pr-4 py-2">{{ row.mapshq }}</td>
+              <td class="pr-4 py-2">{{ row.theirs }} <a class="text-link text-xs underline" href="{{ row.sourceUrl }}">source</a></td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  </Section>
+
+  <Section id="coverage" title="Coverage" width="prose">
+    <p class="text-fg">MapsHQ covers North America and Europe. Most of it resolves to the house number, but not all of it:</p>
+    <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
+      <li><strong>Street and postcode level:</strong> Great Britain, where no open national address register exists.</li>
+      <li><strong>City and town level for now:</strong> Ireland, Sweden, Hungary, Romania, Greece, Bavaria, Northern Ireland, Bulgaria, Cyprus, Malta, Portugal and Liechtenstein, until an approved open address source is added for each.</li>
+      <li><strong>Not covered:</strong> the rest of the world. Australia, New Zealand, Brazil, Japan and other countries with open address data are on the <a class="text-link underline" href="/coverage">coverage roadmap</a>.</li>
+    </ul>
+    <p class="mt-3 text-fg">Google Places covers the world, including businesses and landmarks. If you need addresses outside North America and Europe today, Google is the better fit.</p>
+  </Section>
+
+  <Section id="terms" title="Terms that matter" width="prose">
+    <h3 class="font-semibold text-fg">MapsHQ</h3>
+    <ul class="mt-2 pl-5 space-y-2 list-disc text-fg">
+      <li><strong>Use with any map:</strong> results may be shown on any map library or none.</li>
+      <li><strong>Storing results:</strong> not offered at launch; a permanent-storage option is planned (#144).</li>
+      <li><strong>Attribution:</strong> "Powered by MapsHQ" on the Free plan only. Data-source credits (for example OpenStreetMap, where a result comes from it) apply on every plan and are returned by the API.</li>
+    </ul>
+    <h3 class="mt-6 font-semibold text-fg">Google</h3>
+    <ul class="mt-2 pl-5 space-y-2 list-disc text-fg">
+      @foreach(page.terms as term)
+        <li><strong>{{ term.topic }}:</strong> {{ term.text }} <span class="text-fg-muted">(<a class="text-link underline" href="{{ term.sourceUrl }}">{{ term.sourceTitle }}</a>, {{ term.section }})</span></li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="stronger" title="Where Google is stronger" width="prose">
+    <ul class="pl-5 space-y-2 list-disc text-fg">
+      @foreach(page.strengths as strength)
+        <li>{{ strength }}</li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="latency" title="Latency" width="prose">
+    <p class="text-fg">We publish MapsHQ latency only from our own benchmark method, and only once it is measured on production hardware. We do not quote competitor latency.</p>
+  </Section>
+
+  <Section id="migrate" title="Moving from Google Places Autocomplete" width="prose">
+    <p class="text-fg">Replace the Autocomplete and Place Details calls with MapsHQ's <code>/v1/suggest</code> and <code>/v1/retrieve</code>, sharing one session token, and show the results on the map of your choice.</p>
+    <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
+      <li><a class="text-link underline" href="/docs">MapsHQ docs</a>: keys, sessions, the geocoder controls and one snippet per framework binding.</li>
+      <li>A migration guide for Google Places and a Places-compatible endpoint are planned.</li>
+    </ul>
+  </Section>
+
+  <Section id="sources" title="Sources" description="Every Google figure on this page comes from these pages, read on the date shown." width="prose">
+    <ul class="space-y-1 text-sm">
+      @foreach(page.sources as source)
+        <li><a class="text-link underline" href="{{ source.url }}">{{ source.title }}</a> <span class="text-fg-muted">(read {{ source.read }})</span></li>
+      @endforeach
+    </ul>
+  </Section>
+</div>
+@endsection
