@@ -22,6 +22,7 @@ import type { StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
+import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { buildHypotheses } from './Query/hypotheses'
 import { tokenize } from './Query/tokenize'
@@ -210,11 +211,15 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const results: ResultCandidate[] = ranked.map((r) => {
     const res = r.resolution
     const hit = res && res.numberHit !== 'none'
+    const doc = r.hit.document
+    const id = hit && res.houseNumber
+      ? encodeFeatureId({ kind: 'address', id: doc.id, number: res.houseNumber })
+      : encodeFeatureId({ kind: doc.kind, id: doc.id })
     const source = res?.sources[0] ?? r.hit.document.source ?? 'mapshq'
     sources.add(source)
     return {
-      document: r.hit.document,
-      id: r.id,
+      document: doc,
+      id,
       relevance: r.relevance,
       source,
       ...(hit ? { houseNumber: res.houseNumber ?? null } : {}),

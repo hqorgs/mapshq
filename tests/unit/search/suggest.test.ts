@@ -30,6 +30,7 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties).toMatchObject({ house_number: '1600', confidence: 'rooftop', accuracy: 'rooftop', source: 'sample' })
     expect(top.text).toContain('Pennsylvania')
     expect(top.text).toContain('Washington')
+    expect(top.id).toBe('mhq:address:1001:1600')
     expect(body.results.map(r => r.text).some(n => n.includes('Pittsburgh'))).toBe(true)
   })
 
@@ -49,6 +50,7 @@ describe('suggest pipeline (#53)', () => {
     const top = (await run('75008 rue de')).body.results[0]!
     expect(top.text).toContain('Rue de Miromesnil')
     expect(top.properties!.confidence).toBe('street')
+    expect(top.id).toBe('mhq:street:4001')
   })
 
   it('returns street-level results when Tier 2 is unavailable', async () => {
