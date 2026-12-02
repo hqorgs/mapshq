@@ -15,7 +15,8 @@ export default defineModel({
 
   traits: {
     useTimestamps: true,
-    useSeeder: { count: 5 },
+    // No factory rows: the registry is real data, seeded from the coverage matrix by
+    // database/seeders/DataSourceSeeder.ts (#20).
   },
 
   indexes: [{ name: 'data_sources_slug_unique', columns: ['slug'], unique: true }],
