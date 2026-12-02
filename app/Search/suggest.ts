@@ -1,0 +1,237 @@
+/**
+ * The suggest pipeline (#53): one typed query to ranked, formatted results.
+ *
+ *   tokenize (#47) → hypotheses (#48, at most two) → Tier 1 search (#46)
+ *   → Tier 2 house-number probe (#49) → resolution (#50) → ranking (#51)
+ *   → formatting (#52)
+ *
+ * Deadlines: the whole request has `deadlineMs`. Tier 1 gets what is left;
+ * if it cannot answer in time the request is `unavailable` (503), because
+ * there is nothing to show. Tier 2 only adds precision, so when it times
+ * out or is down the results come back at street level instead.
+ *
+ * The function is engine-agnostic (any `StreetIndex`) and holds no state,
+ * so `SuggestAction`, `/v1/search` and the tests all drive the same code.
+ */
+
+import type { GeoParams } from './params'
+import type { RankCandidate, RankWeights } from './rank'
+import type { Resolution } from './resolveHouseNumber'
+import type { StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import type { StreetLookup, StreetRef } from './AddressStore'
+import type { ResultCandidate } from './format'
+import type { ResultEnvelope } from './types'
+import { ApiError } from '../Support/ApiError'
+import { formatResults } from './format'
+import { buildHypotheses } from './Query/hypotheses'
+import { tokenize } from './Query/tokenize'
+import { rank } from './rank'
+import { resolveHouseNumber } from './resolveHouseNumber'
+
+export interface SuggestConfig {
+  /** Queries shorter than this (after trimming) return no results, not an error. */
+  minLength: number
+  /** Budget for the whole request. */
+  deadlineMs: number
+  /** Tier 1 hits fetched per hypothesis, before ranking. */
+  candidatesPerHypothesis: number
+  /** Streets probed in Tier 2 per hypothesis that carries a house number. */
+  probeStreets: number
+  maxInterpolationGapMeters: number
+  rank?: Partial<RankWeights>
+}
+
+export const DEFAULT_SUGGEST_CONFIG: SuggestConfig = {
+  minLength: 2,
+  deadlineMs: 50,
+  candidatesPerHypothesis: 20,
+  probeStreets: 10,
+  maxInterpolationGapMeters: 300,
+}
+
+export interface SuggestDeps {
+  index: StreetIndex
+  /** The Tier 2 store; absent or unavailable means street-level results. */
+  store?: { lookupStreets: (ids: ReadonlyArray<StreetRef>) => Promise<StreetLookup> } | null
+  /** Credit lines for the sources behind the results (#44). */
+  attribution: (sources: readonly string[]) => string
+  /** Clock, for tests. */
+  now?: () => number
+}
+
+export interface SuggestRequest {
+  q: string
+  params: GeoParams
+  /** Attach ranking score parts (secret keys only; the action decides). */
+  debug?: boolean
+}
+
+export type SuggestStage = 'parse' | 'tier1' | 'tier2' | 'rank' | 'format'
+
+export interface SuggestOutcome {
+  body: ResultEnvelope
+  /** Milliseconds per stage, for `Server-Timing`. */
+  timings: Partial<Record<SuggestStage, number>>
+  /** True when Tier 2 could not answer and house numbers were not resolved. */
+  degraded: boolean
+  /** Tier 2 release that answered, when it did. */
+  release?: string
+}
+
+/** `types` to Tier 1 kinds: addresses and streets are both street documents. */
+function kindsFor(types: GeoParams['types']): StreetKind[] | undefined {
+  if (!types)
+    return undefined
+  const kinds = new Set<StreetKind>()
+  for (const t of types) kinds.add(t === 'address' ? 'street' : t)
+  return [...kinds]
+}
+
+function inBbox(hit: StreetHit, bbox: NonNullable<GeoParams['bbox']>): boolean {
+  const [w, s, e, n] = bbox
+  const { lat, lng } = hit.document.location
+  if (lat < s || lat > n)
+    return false
+  return w <= e ? lng >= w && lng <= e : lng >= w || lng <= e
+}
+
+export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
+  const now = deps.now ?? (() => performance.now())
+  const start = now()
+  const timings: SuggestOutcome['timings'] = {}
+  let mark = start
+  const lap = (stage: SuggestStage): void => {
+    const t = now()
+    timings[stage] = t - mark
+    mark = t
+  }
+  const empty = (): SuggestOutcome => ({ body: { results: [], attribution: deps.attribution([]) }, timings, degraded: false })
+
+  const q = request.q.trim()
+  if (q.length < config.minLength)
+    return empty()
+  const { params } = request
+
+  // 1. Parse into at most two readings.
+  const hypotheses = buildHypotheses(tokenize(q), {
+    ...(params.countries ? { countries: params.countries } : {}),
+    ...(params.proximity ? { proximity: params.proximity } : {}),
+    ...(params.biasCountry ? { ipCountry: params.biasCountry } : {}),
+    limit: config.candidatesPerHypothesis,
+  })
+  lap('parse')
+  if (!hypotheses.length)
+    return empty()
+
+  const kinds = kindsFor(params.types)
+  const searches: StreetHypothesis[] = hypotheses.map(h => ({
+    ...h.search,
+    limit: config.candidatesPerHypothesis,
+    ...(kinds ? { kinds } : {}),
+    ...(params.proximity ? { proximity: params.proximity } : {}),
+  }))
+
+  // 2. Tier 1, within what is left of the deadline.
+  const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
+  const signal = AbortSignal.timeout(remaining())
+  let hitLists: StreetHit[][]
+  try {
+    hitLists = await deps.index.search(searches, { signal, cutoffMs: remaining() })
+  }
+  catch (error) {
+    if (signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
+      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
+    throw error
+  }
+  if (params.bbox)
+    hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
+  lap('tier1')
+
+  // 3. Tier 2: probe the top streets of each reading that has a number.
+  const probes: StreetRef[] = []
+  const probeKey = (id: string, hn: string): string => `${id}\u0000${hn}`
+  const seen = new Set<string>()
+  hypotheses.forEach((h, i) => {
+    const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
+    if (!hn)
+      return
+    for (const hit of (hitLists[i] ?? []).filter(x => x.document.kind === 'street').slice(0, config.probeStreets)) {
+      const key = probeKey(hit.document.id, hn)
+      if (seen.has(key))
+        continue
+      seen.add(key)
+      probes.push({ id: hit.document.id, country: hit.document.country, houseNumber: hn })
+    }
+  })
+  const matches = new Map<string, NonNullable<StreetLookup & { status: 'ok' }>['streets'][number]>()
+  let degraded = false
+  let release: string | undefined
+  if (probes.length) {
+    const lookup = deps.store ? await deps.store.lookupStreets(probes) : { status: 'unavailable' as const, reason: 'closed' as const }
+    if (lookup.status === 'ok') {
+      release = lookup.release
+      lookup.streets.forEach((s, i) => matches.set(probeKey(s.id, probes[i]!.houseNumber!), s))
+    }
+    else {
+      degraded = true
+    }
+  }
+  lap('tier2')
+
+  // 4. Resolve and rank everything together.
+  const candidates: RankCandidate[] = []
+  hypotheses.forEach((h, i) => {
+    const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
+    for (const hit of hitLists[i] ?? []) {
+      let resolution: Resolution | undefined
+      if (hn && hit.document.kind === 'street') {
+        const found = matches.get(probeKey(hit.document.id, hn))
+        resolution = resolveHouseNumber({
+          match: found?.found ? found.match ?? null : null,
+          houseNumber: hn,
+          street: hit.document.location,
+          maxInterpolationGapMeters: config.maxInterpolationGapMeters,
+        })
+      }
+      candidates.push({ hit, ...(resolution ? { resolution } : {}) })
+    }
+  })
+  const ranked = rank(candidates, {
+    hasNumber: hypotheses.some(h => !!h.houseNumber),
+    hasProximity: !!params.proximity,
+    limit: params.limit,
+    ...(config.rank ? { weights: config.rank } : {}),
+    ...(request.debug ? { debug: true } : {}),
+  })
+  lap('rank')
+
+  // 5. Format with each result's own country profile.
+  const sources = new Set<string>()
+  const results: ResultCandidate[] = ranked.map((r) => {
+    const res = r.resolution
+    const hit = res && res.numberHit !== 'none'
+    const source = res?.sources[0] ?? r.hit.document.source ?? 'mapshq'
+    sources.add(source)
+    return {
+      document: r.hit.document,
+      id: r.id,
+      relevance: r.relevance,
+      source,
+      ...(hit ? { houseNumber: res.houseNumber ?? null } : {}),
+      ...(hit && res.location ? { location: res.location } : {}),
+      ...(hit && res.postcode ? { postcode: res.postcode } : {}),
+      ...(res ? { confidence: res.confidence, accuracy: res.accuracy } : {}),
+    }
+  })
+  const body = formatResults(results, deps.attribution([...sources]), { bbox: false, ...(params.language ? { language: params.language } : {}) })
+  if (request.debug)
+    (body as ResultEnvelope & { debug?: unknown }).debug = ranked.map(r => ({ id: r.id, ...r.parts }))
+  lap('format')
+
+  return { body, timings, degraded, ...(release ? { release } : {}) }
+}
+
+/** `Server-Timing` header value from stage timings. */
+export function serverTiming(timings: SuggestOutcome['timings']): string {
+  return Object.entries(timings).map(([stage, ms]) => `${stage};dur=${(ms as number).toFixed(1)}`).join(', ')
+}

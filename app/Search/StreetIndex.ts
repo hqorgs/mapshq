@@ -38,6 +38,8 @@ export interface StreetDocument {
   bbox?: [number, number, number, number]
   /** Number of address points on the street (Tier 2), 0 for places. */
   addresses?: number
+  /** Slug of the primary data source behind the document (ADR 0003), for `properties.source` when no house number was resolved. */
+  source?: string
 }
 
 /** One way of reading the user's query, produced by the hypothesis builder (#48). */
