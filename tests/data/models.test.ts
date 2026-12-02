@@ -4,10 +4,6 @@ import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
 import SourceRelease from '../../app/Models/SourceRelease'
 
-// Wrapped in an async function so a synchronous throw from create() (stacksjs/stacks issue filed
-// alongside this test) still reaches `.rejects`.
-const attempt = (fn: () => unknown): Promise<unknown> => (async () => fn())()
-
 const unique = (): string => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
 describe('data pipeline models', () => {
@@ -24,9 +20,10 @@ describe('data pipeline models', () => {
   it('refuses a duplicate source slug and a duplicate release version', async () => {
     const slug = `dup-${unique()}`
     const source = await DataSource.create({ slug, name: 'One', country: 'US', provider: 'nad', tier: 'address', status: 'pending' })
-    await expect(attempt(() => DataSource.create({ slug, name: 'Two', country: 'US', provider: 'nad', tier: 'address', status: 'pending' }))).rejects.toThrow()
+    // Model writes are synchronous and throw where the call stands (Stacks ORM design).
+    expect(() => DataSource.create({ slug, name: 'Two', country: 'US', provider: 'nad', tier: 'address', status: 'pending' })).toThrow()
     await SourceRelease.create({ dataSourceId: source.id, version: 'r19' })
-    await expect(attempt(() => SourceRelease.create({ dataSourceId: source.id, version: 'r19' }))).rejects.toThrow()
+    expect(() => SourceRelease.create({ dataSourceId: source.id, version: 'r19' })).toThrow()
   })
 
   it('creates a build that starts queued', async () => {
