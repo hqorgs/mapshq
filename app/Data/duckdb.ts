@@ -28,14 +28,16 @@ export const DUCKDB_MAX_TEMP = '2GB'
  * build directory; with a limit DuckDB spills to `temp_directory` instead,
  * where `DUCKDB_MAX_TEMP` bounds it.
  */
-export const DUCKDB_MEMORY_LIMIT = '4GB'
+export const DUCKDB_MEMORY_LIMIT = '2GB'
+/** Worker threads per DuckDB process; fewer threads hold fewer buffers at once. */
+export const DUCKDB_THREADS = 4
 
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
   mkdirSync(tmp, { recursive: true })
   const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; SET s3_region=\'us-west-2\'; ' : ''
   // json reads the NDJSON id maps Bun writes for the builders.
-  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; `
+  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; SET threads=${DUCKDB_THREADS}; `
 }
 
 function binary(): string {
