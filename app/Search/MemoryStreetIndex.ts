@@ -14,13 +14,14 @@ function editDistance(a: string, b: string, max: number): number {
     const cur = [i]
     let best = i
     for (let j = 1; j <= b.length; j++) {
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-      best = Math.min(best, cur[j])
+      const d = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+      cur[j] = d
+      best = Math.min(best, d)
     }
     if (best > max) return max + 1
     prev = cur
   }
-  return prev[b.length]
+  return prev[b.length]!
 }
 
 /** One typo is allowed from five characters (ADR: num_typos=1, min_len_1typo=5); numbers never get typos. */
@@ -84,7 +85,7 @@ export class MemoryStreetIndex implements StreetIndex {
         let typos = 0
         let matched = true
         for (let i = 0; i < tokens.length; i++) {
-          const m = matchToken(tokens[i], i === tokens.length - 1, prefix, fieldTokens)
+          const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
           if (!m) { matched = false; break }
           if (m.kind === 'typo') typos++
           score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)

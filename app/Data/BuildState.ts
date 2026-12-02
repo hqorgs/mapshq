@@ -7,18 +7,19 @@ export type BuildStatus = typeof BUILD_STATUSES[number]
 
 const PIPELINE: BuildStatus[] = ['queued', 'staging', 'normalizing', 'conflating', 'clustering', 'emitting', 'gating', 'uploaded', 'published']
 
+function nextStatuses(status: BuildStatus): readonly BuildStatus[] {
+  const i = PIPELINE.indexOf(status)
+  const next: BuildStatus[] = []
+  if (i >= 0 && i < PIPELINE.length - 1) next.push(PIPELINE[i + 1]!, 'failed')
+  if (status === 'published') next.push('rolled_back')
+  // A failed build resumes from its last completed step (#37), so it may re-enter any running step.
+  if (status === 'failed') next.push(...PIPELINE.slice(1, -1))
+  return next
+}
+
 /** Allowed next statuses. Any running step may fail; only a published build may be rolled back. */
-export const TRANSITIONS: Record<BuildStatus, readonly BuildStatus[]> = Object.fromEntries(
-  BUILD_STATUSES.map((status) => {
-    const i = PIPELINE.indexOf(status)
-    const next: BuildStatus[] = []
-    if (i >= 0 && i < PIPELINE.length - 1) next.push(PIPELINE[i + 1], 'failed')
-    if (status === 'published') next.push('rolled_back')
-    // A failed build resumes from its last completed step (#37), so it may re-enter any running step.
-    if (status === 'failed') next.push(...PIPELINE.slice(1, -1))
-    return [status, next]
-  }),
-) as Record<BuildStatus, readonly BuildStatus[]>
+export const TRANSITIONS = {} as Record<BuildStatus, readonly BuildStatus[]>
+for (const status of BUILD_STATUSES) TRANSITIONS[status] = nextStatuses(status)
 
 export class InvalidBuildTransition extends Error {
   constructor(readonly from: BuildStatus, readonly to: BuildStatus) {

@@ -36,6 +36,8 @@ export default defineCommand((cli) => {
         const counts = (await duckdb<CountryCount>(query)).map(c => ({ ...c, addresses: Number(c.addresses), street_keys: Number(c.street_keys), no_street: Number(c.no_street), no_number: Number(c.no_number) }))
         log.info(`Measuring split bounds on ${options.splitCountry}...`)
         const [split] = await duckdb<Omit<SplitBounds, 'country'>>(splitQuery)
+        if (!split)
+          throw new Error(`No split bounds returned for ${options.splitCountry}`)
         const report = renderReport({
           release: options.release,
           counts,
