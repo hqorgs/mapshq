@@ -1476,6 +1476,17 @@ declare module '@stacksjs/database' {
       category_id: number
       manufacturer_id: number
     }
+    projects: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      name: string
+      slug: string
+      archived_at: string
+      team_id: number
+    }
     quarantined_files: {
       // columns
       id: number
@@ -1841,6 +1852,8 @@ declare module '@stacksjs/database' {
       trial_ends_at: string
       ends_at: string
       last_used_at: string
+      owner_type: string
+      owner_id: string
       user_id: number
     }
     taggable_models: {
@@ -1932,6 +1945,8 @@ declare module '@stacksjs/database' {
       description: string
       member_count: number
       status: string
+      terms_version: string
+      terms_accepted_at: string
     }
     transactions: {
       // columns
