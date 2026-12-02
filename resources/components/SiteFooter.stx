@@ -1,0 +1,38 @@
+{{-- The site footer (#114): product, developer and legal links, with the
+  status page, docs and changelog among them. "Data sources" goes to the
+  attributions page rather than naming sources here, which keeps the front
+  page clear of the Danish, Faroese and Greenlandic front-page credit rule
+  (docs/legal/data-licences.md, attribution design). --}}
+<script server>
+import { footerGroups } from '~/resources/data/navigation'
+
+export const groups = footerGroups
+export const year = new Date().getFullYear()
+</script>
+
+<footer class="bg-content border-line border-t">
+  <div class="grid gap-8 grid-cols-2 md:grid-cols-4 mx-auto px-4 py-12 sm:px-6 max-w-6xl">
+    <div class="flex col-span-2 flex-col gap-3 md:col-span-1">
+      <Logo size="sm" />
+      <p class="max-w-xs text-fg-muted text-sm">Address autocomplete and geocoding for North America and Europe.</p>
+    </div>
+    @foreach(groups as group)
+      <nav aria-label="{{ group.label }}">
+        <h2 class="font-semibold text-fg text-sm">{{ group.label }}</h2>
+        <ul class="flex flex-col gap-2 mt-3">
+          @foreach(group.links as link)
+            <li>
+              <a href="{{ link.href }}" class="text-fg-muted text-sm underline-offset-4 hover:text-fg hover:underline" @if(link.external)rel="noopener"@endif>{{ link.label }}</a>
+            </li>
+          @endforeach
+        </ul>
+      </nav>
+    @endforeach
+  </div>
+  <div class="border-line border-t">
+    <div class="flex flex-wrap gap-x-6 gap-y-2 items-center justify-between mx-auto px-4 py-6 sm:px-6 max-w-6xl text-fg-soft text-sm">
+      <p>&copy; {{ year }} MapsHQ</p>
+      <ThemeToggle />
+    </div>
+  </div>
+</footer>

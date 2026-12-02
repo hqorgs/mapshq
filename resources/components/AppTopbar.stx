@@ -1,0 +1,134 @@
+{{-- The top bar of the dashboard and admin layouts (#114): the menu button
+  that opens the navigation drawer below 1024 px, the command palette, the
+  theme toggle and the user menu.
+
+  Props: `area` ("dashboard" or "admin"), `active` (the current page's href),
+  `team` and `teams` for the team switcher (names; the switcher is shown in
+  the dashboard only), and `user` ({ name, email }). --}}
+<script server>
+import { adminGroups, dashboardGroups } from '~/resources/data/navigation'
+
+export const area = $props.area === 'admin' ? 'admin' : 'dashboard'
+export const active = $props.active || ''
+export const team = $props.team || ''
+export const teams = Array.isArray($props.teams) ? $props.teams : []
+const user = $props.user || {}
+export const userName = user.name || 'Account'
+export const userEmail = user.email || ''
+export const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?'
+
+// Every page the sidebar links to is a command; the palette filters them as
+// the query is typed.
+export const commands = (area === 'admin' ? adminGroups : dashboardGroups)
+  .flatMap(group => group.links.map(link => ({ label: link.label, href: link.href, group: group.label, search: `${link.label} ${group.label}`.toLowerCase() })))
+</script>
+
+<script client>
+const navOpen = state(false)
+const paletteOpen = state(false)
+const query = state('')
+const commandList = {{ commands }}
+
+const matches = derived(() => commandList.filter(command => isMatch(command.search)))
+
+function isMatch(text) {
+  const q = query().trim().toLowerCase()
+  return q === '' || text.includes(q)
+}
+
+function openPalette() {
+  query.set('')
+  paletteOpen.set(true)
+}
+
+function go(href) {
+  paletteOpen.set(false)
+  navigate(href)
+}
+
+useHotkey(['meta+k', 'ctrl+k'], (event) => {
+  event.preventDefault()
+  if (paletteOpen()) paletteOpen.set(false)
+  else openPalette()
+})
+</script>
+
+<header class="flex sticky top-0 z-30 gap-2 items-center px-4 sm:px-6 h-16 bg-page border-b border-line">
+  <button
+    type="button"
+    class="inline-flex lg:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control"
+    aria-label="Open navigation"
+    aria-controls="app-navigation"
+    :aria-expanded="navOpen() ? 'true' : 'false'"
+    @click="navOpen.set(true)"
+  >
+    <span class="size-5 i-hugeicons-sidebar-left" aria-hidden="true"></span>
+  </button>
+
+  <div class="lg:hidden">
+    <Logo size="sm" :wordmark="false" :href="area === 'admin' ? '/admin' : '/dashboard'" :label="area === 'admin' ? 'Admin' : ''" />
+  </div>
+
+  <button
+    type="button"
+    class="flex flex-1 gap-2 items-center px-3 h-9 max-w-md text-fg-soft text-left text-sm bg-field border border-line rounded-control hover:border-line-strong"
+    aria-haspopup="dialog"
+    @click="openPalette()"
+  >
+    <span class="shrink-0 size-4 i-hugeicons-search-01" aria-hidden="true"></span>
+    <span class="flex-1 truncate">Search or jump to</span>
+    <kbd class="hidden sm:inline-block px-1.5 text-fg-soft text-xs border border-line rounded-control">⌘K</kbd>
+  </button>
+
+  <div class="flex gap-1 items-center ml-auto">
+    <ThemeToggle variant="button" />
+
+    <Dropdown className="relative">
+      <DropdownButton className="inline-flex gap-2 items-center p-1 hover:bg-surface-hover rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span class="inline-flex items-center justify-center size-8 font-semibold text-accent-soft-ink text-xs bg-accent-soft rounded-pill" aria-hidden="true">{{ initials }}</span>
+        <span class="sr-only">Open user menu</span>
+      </DropdownButton>
+      <DropdownItems className="right-0 w-56">
+        <div class="px-4 py-3">
+          <p class="font-medium text-fg text-sm truncate">{{ userName }}</p>
+          @if(userEmail)
+            <p class="text-fg-soft text-xs truncate">{{ userEmail }}</p>
+          @endif
+        </div>
+        <div class="py-1">
+          <DropdownItem as="a" href="/dashboard/account" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Account</DropdownItem>
+          @if(area === 'admin')
+            <DropdownItem as="a" href="/dashboard" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Customer dashboard</DropdownItem>
+          @endif
+          <DropdownItem as="a" href="/docs" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Docs</DropdownItem>
+        </div>
+        <div class="py-1">
+          <DropdownItem as="a" href="/logout" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Sign out</DropdownItem>
+        </div>
+      </DropdownItems>
+    </Dropdown>
+  </div>
+
+  <Drawer id="app-navigation" :open="navOpen()" @close="navOpen.set(false)" position="left" size="sm" title="Navigation">
+    <div class="flex flex-col gap-6 p-4">
+      @if(area === 'dashboard' && team)
+        <TeamSwitcher :team="team" :teams="teams" />
+      @endif
+      <AppSidebar :area="area" :active="active" />
+    </div>
+  </Drawer>
+
+  {{-- Mounted while open rather than driven by :open, which CommandPalette
+    reads only once (stacksjs/stx#2327). --}}
+  <template :if="paletteOpen()">
+    <CommandPalette :open="true" @close="paletteOpen.set(false)" @query="query.set($event)" @select="go($event)">
+      @foreach(commands as command)
+        <CommandPaletteItem :value="command.href" :show="isMatch('{{ command.search }}')">
+          <span class="flex-1">{{ command.label }}</span>
+          <span class="text-xs opacity-75">{{ command.group }}</span>
+        </CommandPaletteItem>
+      @endforeach
+      <p :if="matches().length === 0" class="px-4 py-6 text-center text-fg-soft text-sm">No matching pages.</p>
+    </CommandPalette>
+  </template>
+</header>

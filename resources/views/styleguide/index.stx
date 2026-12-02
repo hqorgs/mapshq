@@ -1,0 +1,281 @@
+<script server>
+/**
+ * The development-only style guide (#114): every design token and shared
+ * component, in light and dark. The `development` middleware answers 404
+ * outside local and development environments.
+ */
+definePageMeta({ middleware: ['development'] })
+
+const pageTitle = 'Style guide'
+const noindex = true
+
+// Literal class names, so the utility scanner generates each one.
+const surfaces = [
+  { role: 'page', swatch: 'bg-page' },
+  { role: 'content', swatch: 'bg-content' },
+  { role: 'panel', swatch: 'bg-panel' },
+  { role: 'field', swatch: 'bg-field' },
+  { role: 'surface-raised', swatch: 'bg-surface-raised' },
+  { role: 'surface-sunken', swatch: 'bg-surface-sunken' },
+  { role: 'surface-hover', swatch: 'bg-surface-hover' },
+  { role: 'inverse', swatch: 'bg-inverse' },
+]
+const text = [
+  { role: 'fg', sample: 'text-fg' },
+  { role: 'fg-strong', sample: 'text-fg-strong' },
+  { role: 'fg-muted', sample: 'text-fg-muted' },
+  { role: 'fg-soft', sample: 'text-fg-soft' },
+  { role: 'fg-subtle (decorative only)', sample: 'text-fg-subtle' },
+  { role: 'link', sample: 'text-link' },
+]
+const tones = [
+  { role: 'accent', solid: 'bg-accent-solid text-accent-ink', soft: 'bg-accent-soft text-accent-soft-ink' },
+  { role: 'info', solid: 'bg-info-solid text-info-ink', soft: 'bg-info-soft text-info-soft-ink' },
+  { role: 'success', solid: 'bg-success-solid text-success-ink', soft: 'bg-success-soft text-success-soft-ink' },
+  { role: 'warning', solid: 'bg-warning-solid text-warning-ink', soft: 'bg-warning-soft text-warning-soft-ink' },
+  { role: 'danger', solid: 'bg-danger-solid text-danger-ink', soft: 'bg-danger-soft text-danger-soft-ink' },
+  { role: 'secondary', solid: 'bg-secondary-solid text-secondary-ink', soft: 'bg-secondary-soft text-secondary-soft-ink' },
+]
+const lines = [
+  { role: 'line', sample: 'border-line' },
+  { role: 'line-strong', sample: 'border-line-strong' },
+]
+const typeScale = [
+  { name: 'text-5xl', sample: 'text-5xl' },
+  { name: 'text-4xl', sample: 'text-4xl' },
+  { name: 'text-3xl', sample: 'text-3xl' },
+  { name: 'text-2xl', sample: 'text-2xl' },
+  { name: 'text-xl', sample: 'text-xl' },
+  { name: 'text-lg', sample: 'text-lg' },
+  { name: 'text-base', sample: 'text-base' },
+  { name: 'text-sm', sample: 'text-sm' },
+  { name: 'text-xs', sample: 'text-xs' },
+]
+const radii = [
+  { name: 'rounded-control', sample: 'rounded-control' },
+  { name: 'rounded-panel', sample: 'rounded-panel' },
+  { name: 'rounded-pill', sample: 'rounded-pill' },
+]
+const shadows = [
+  { name: 'shadow-xs', sample: 'shadow-xs' },
+  { name: 'shadow-sm', sample: 'shadow-sm' },
+  { name: 'shadow-md', sample: 'shadow-md' },
+  { name: 'shadow-lg', sample: 'shadow-lg' },
+  { name: 'shadow-xl', sample: 'shadow-xl' },
+]
+const spacing = [
+  { name: '1 (0.25rem)', sample: 'w-1' },
+  { name: '2 (0.5rem)', sample: 'w-2' },
+  { name: '4 (1rem)', sample: 'w-4' },
+  { name: '6 (1.5rem)', sample: 'w-6' },
+  { name: '8 (2rem)', sample: 'w-8' },
+  { name: '12 (3rem)', sample: 'w-12' },
+  { name: '16 (4rem)', sample: 'w-16' },
+]
+const layouts = [
+  { name: 'Default (marketing)', href: '/', description: 'Site header, page, site footer.' },
+  { name: 'Docs', href: '/styleguide/docs-layout', description: 'Site header marked Docs, navigation column, reading column.' },
+  { name: 'Dashboard', href: '/styleguide/dashboard-layout', description: 'Sidebar, team switcher, command palette, user menu, toast outlet.' },
+  { name: 'Admin', href: '/styleguide/admin-layout', description: 'The dashboard shell with the violet accent and the Admin marker.' },
+]
+</script>
+
+@extends('default')
+@section('content')
+<script client>
+const dialogOpen = state(false)
+const toastShown = state(false)
+</script>
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <PageHeader eyebrow="Development only" title="Style guide" description="Every design token and shared component. Values live in resources/assets/styles/tokens.css; switch the theme to check both modes.">
+    <ThemeToggle />
+  </PageHeader>
+
+  <Section id="layouts" title="Layouts">
+    <ul class="grid gap-4 sm:grid-cols-2">
+      @foreach(layouts as layout)
+        <li class="p-4 bg-panel border border-line rounded-panel">
+          <a href="{{ layout.href }}" class="font-medium text-link underline-offset-4 hover:text-link-hover hover:underline">{{ layout.name }}</a>
+          <p class="mt-1 text-fg-muted text-sm">{{ layout.description }}</p>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="surfaces" title="Surfaces" description="Backgrounds, from the page behind everything to the inverse block.">
+    <ul class="grid gap-4 grid-cols-2 sm:grid-cols-4">
+      @foreach(surfaces as item)
+        <li>
+          <div class="h-16 border border-line rounded-panel {{ item.swatch }}"></div>
+          <p class="mt-2 font-mono text-fg-muted text-xs">{{ item.role }}</p>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="text" title="Text">
+    <ul class="flex flex-col gap-2 p-4 bg-panel border border-line rounded-panel">
+      @foreach(text as item)
+        <li class="flex flex-wrap gap-x-4 items-baseline justify-between">
+          <span class="text-base {{ item.sample }}">The quick brown fox finds 1600 Pennsylvania Avenue</span>
+          <span class="font-mono text-fg-soft text-xs">{{ item.role }}</span>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="tones" title="Tones" description="Each tone has a solid fill with its ink, and a soft fill with its ink.">
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      @foreach(tones as tone)
+        <li class="flex flex-col gap-2">
+          <div class="px-4 py-3 text-sm font-medium rounded-control {{ tone.solid }}">{{ tone.role }} solid</div>
+          <div class="px-4 py-3 text-sm font-medium rounded-control {{ tone.soft }}">{{ tone.role }} soft</div>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="lines" title="Lines">
+    <ul class="grid gap-4 sm:grid-cols-2">
+      @foreach(lines as item)
+        <li class="p-4 border-2 rounded-panel bg-panel {{ item.sample }}"><span class="font-mono text-fg-muted text-xs">{{ item.role }}</span></li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="type" title="Type" description="Geist and Geist Mono, self-hosted. A minor-third scale from a 16 px body.">
+    <ul class="flex flex-col gap-3">
+      @foreach(typeScale as item)
+        <li class="flex flex-wrap gap-x-4 items-baseline">
+          <span class="shrink-0 w-24 font-mono text-fg-soft text-xs">{{ item.name }}</span>
+          <span class="font-semibold tracking-tight {{ item.sample }}">Typeahead</span>
+        </li>
+      @endforeach
+      <li class="flex flex-wrap gap-x-4 items-baseline">
+        <span class="shrink-0 w-24 font-mono text-fg-soft text-xs">font-mono</span>
+        <code class="text-sm">GET /v1/suggest?q=1600+penn</code>
+      </li>
+    </ul>
+  </Section>
+
+  <Section id="shape" title="Radius, elevation and spacing">
+    <div class="grid gap-8 lg:grid-cols-3">
+      <ul class="flex flex-col gap-3">
+        @foreach(radii as item)
+          <li class="flex gap-3 items-center">
+            <span class="size-12 bg-accent-soft border border-line {{ item.sample }}"></span>
+            <span class="font-mono text-fg-muted text-xs">{{ item.name }}</span>
+          </li>
+        @endforeach
+      </ul>
+      <ul class="flex flex-col gap-4">
+        @foreach(shadows as item)
+          <li class="px-4 py-3 rounded-panel bg-panel {{ item.sample }}"><span class="font-mono text-fg-muted text-xs">{{ item.name }}</span></li>
+        @endforeach
+      </ul>
+      <ul class="flex flex-col gap-3">
+        @foreach(spacing as item)
+          <li class="flex gap-3 items-center">
+            <span class="h-4 rounded-control bg-accent-solid {{ item.sample }}"></span>
+            <span class="font-mono text-fg-muted text-xs">{{ item.name }}</span>
+          </li>
+        @endforeach
+      </ul>
+    </div>
+  </Section>
+
+  <Section id="brand" title="Logo">
+    <div class="flex flex-wrap gap-8 items-center p-6 bg-panel border border-line rounded-panel">
+      <Logo />
+      <Logo size="sm" />
+      <Logo size="sm" :wordmark="false" />
+      <Logo label="Docs" />
+    </div>
+  </Section>
+
+  <Section id="buttons" title="Buttons and badges" description="From @stacksjs/components, drawn from the role tokens.">
+    <div class="flex flex-col gap-6 p-6 bg-panel border border-line rounded-panel">
+      <div class="flex flex-wrap gap-3 items-center">
+        <Button>Primary</Button>
+        <Button variant="secondary">Secondary</Button>
+        <Button variant="outline">Outline</Button>
+        <Button variant="ghost">Ghost</Button>
+        <Button variant="danger">Delete key</Button>
+        <Button size="sm">Small</Button>
+        <Button disabled>Disabled</Button>
+        <Button loading>Saving</Button>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <Badge>Default</Badge>
+        <Badge variant="primary">Primary</Badge>
+        <Badge variant="success" dot>Operational</Badge>
+        <Badge variant="warning" dot>Degraded</Badge>
+        <Badge variant="danger" dot>Down</Badge>
+        <Badge variant="secondary">Beta</Badge>
+      </div>
+    </div>
+  </Section>
+
+  <Section id="overlays" title="Dialog, dropdown and tooltip">
+    <div class="flex flex-wrap gap-4 items-center p-6 bg-panel border border-line rounded-panel">
+      <Button variant="outline" @click="dialogOpen.set(true)">Open dialog</Button>
+      <Dropdown className="relative">
+        <DropdownButton className="inline-flex gap-2 items-center px-4 py-2 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line rounded-control">
+          Options <span class="size-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+        </DropdownButton>
+        <DropdownItems className="left-0 w-48">
+          <div class="py-1">
+            <DropdownItem className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Rotate key</DropdownItem>
+            <DropdownItem className="block px-4 py-2 text-danger-fg text-sm hover:bg-surface-hover">Revoke key</DropdownItem>
+          </div>
+        </DropdownItems>
+      </Dropdown>
+      <Tooltip content="Publishable keys may be used in the browser">
+        <span class="text-fg-muted text-sm underline underline-offset-4 decoration-dotted" tabindex="0">What is a publishable key?</span>
+      </Tooltip>
+    </div>
+    <Dialog :open="dialogOpen()" @close="dialogOpen.set(false)">
+      <DialogBackdrop />
+      <DialogPanel className="max-w-md">
+        <DialogTitle>Revoke this key?</DialogTitle>
+        <DialogDescription>Requests signed with it stop working at once. This cannot be undone.</DialogDescription>
+        <div class="flex gap-3 justify-end mt-6">
+          <Button variant="secondary" @click="dialogOpen.set(false)">Cancel</Button>
+          <Button variant="danger" @click="dialogOpen.set(false)">Revoke</Button>
+        </div>
+      </DialogPanel>
+    </Dialog>
+  </Section>
+
+  <Section id="tabs" title="Tabs">
+    <div class="p-6 bg-panel border border-line rounded-panel">
+      <Tabs>
+        <TabPanel label="Suggest"><p class="pt-4 text-fg-muted text-sm">Typeahead suggestions while typing, billed per session.</p></TabPanel>
+        <TabPanel label="Search"><p class="pt-4 text-fg-muted text-sm">One-shot forward geocoding, billed per request.</p></TabPanel>
+        <TabPanel label="Reverse"><p class="pt-4 text-fg-muted text-sm">Coordinates to the nearest address, billed per request.</p></TabPanel>
+      </Tabs>
+    </div>
+  </Section>
+
+  <Section id="states" title="Empty and loading states">
+    <div class="grid gap-6 lg:grid-cols-2">
+      <EmptyState icon="i-hugeicons-key-01" title="No API keys yet" description="Create a publishable key for the browser and a secret key for your server." />
+      <div class="flex flex-col gap-4 p-6 bg-panel border border-line rounded-panel">
+        <Skeleton variant="text" :count="3" />
+        <div class="flex gap-4 items-center">
+          <Skeleton circle width="3rem" height="3rem" />
+          <div class="flex-1"><Skeleton variant="text" :count="2" /></div>
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Section id="notification" title="Notification">
+    <Button variant="outline" @click="toastShown.set(true)">Show a notification</Button>
+    {{-- Mounted while shown: Notification reads :show only once (stacksjs/stx#2327). --}}
+    <template :if="toastShown()">
+      <Notification :duration="4000" position="bottom-right" type="success" title="Key created" message="Copy it now; it is shown once." @close="toastShown.set(false)" />
+    </template>
+  </Section>
+</div>
+@endsection

@@ -1,0 +1,18 @@
+<script server>
+/** A preview of the docs layout (#114), development only. */
+definePageMeta({ middleware: ['development'] })
+
+const pageTitle = 'Docs layout'
+const docsActive = '/docs/quickstart'
+</script>
+
+@extends('docs')
+@section('content')
+<p class="font-medium text-accent text-sm">Getting started</p>
+<h1 class="mt-1 font-semibold text-3xl text-fg tracking-tight">Quickstart</h1>
+<p class="mt-4 text-base text-fg-muted">Create a key, call <code class="px-1 text-sm bg-surface-sunken rounded-control">/v1/suggest</code> as the user types, and <code class="px-1 text-sm bg-surface-sunken rounded-control">/v1/retrieve</code> when they choose a result.</p>
+<pre class="overflow-x-auto mt-6 p-4 text-sm bg-surface-raised border border-line rounded-panel"><code>curl -H "X-MapsHQ-Key: $MAPSHQ_KEY" \
+  "https://api.mapshq.org/v1/suggest?q=1600+penn&amp;session_token=$SESSION"</code></pre>
+<h2 class="mt-10 font-semibold text-fg text-xl tracking-tight">Sessions</h2>
+<p class="mt-3 text-base text-fg-muted">A session is up to 50 suggest calls and one retrieve sharing a session token. It is billed once.</p>
+@endsection

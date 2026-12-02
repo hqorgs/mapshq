@@ -1,0 +1,40 @@
+{{-- The docs layout (#114): the site header marked "Docs", a navigation
+  column from 1024 px up (a drawer below that), and a reading column.
+
+  Pages fill the content section and may declare pageTitle,
+  pageDescription, canonicalPath and docsActive (the href of the current
+  page, marked in the navigation). The API reference itself is built by
+  bunpress from docs/; this layout is for docs pages served by the app.
+
+  Directive names are spelled without their at sign in this comment on
+  purpose: stx reads directives inside comments too. --}}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('head')
+  </head>
+  <body class="flex flex-col min-h-screen antialiased text-fg bg-page">
+    <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">Skip to content</a>
+    <SiteHeader label="Docs" active="/docs" />
+    <div class="flex flex-1 gap-10 mx-auto px-4 sm:px-6 max-w-6xl w-full">
+      <aside class="hidden lg:block overflow-y-auto sticky top-16 shrink-0 py-8 h-[calc(100vh-4rem)] w-56">
+        <AppSidebar area="docs" :active="typeof docsActive !== 'undefined' ? docsActive : ''" />
+      </aside>
+      <main id="main" tabindex="-1" class="flex-1 py-8 min-w-0">
+        <details class="lg:hidden mb-6">
+          <summary class="px-3 py-2 font-medium text-fg text-sm bg-panel border border-line rounded-control cursor-pointer">Documentation menu</summary>
+          <div class="mt-2 p-3 bg-panel border border-line rounded-panel">
+            <AppSidebar area="docs" :active="typeof docsActive !== 'undefined' ? docsActive : ''" />
+          </div>
+        </details>
+        <article class="max-w-3xl">
+          @yield('content')
+        </article>
+      </main>
+    </div>
+    <SiteFooter />
+    @stack('scripts')
+  </body>
+</html>

@@ -1,0 +1,28 @@
+{{-- The MapsHQ mark: a pin on a rounded square, with the wordmark beside it.
+
+  Props: `href` (default "/"), `size` ("sm" or "md"), `wordmark` (default
+  true) and `label`, a marker shown after the wordmark such as "Admin" or
+  "Docs". The colours are the accent roles, so the admin area's violet accent
+  reaches the mark too. --}}
+<script server>
+export const href = $props.href || '/'
+export const size = $props.size === 'sm' ? 'sm' : 'md'
+export const wordmark = $bool($props.wordmark, true)
+export const label = $props.label || ''
+export const markClasses = size === 'sm' ? 'size-6' : 'size-8'
+export const textClasses = size === 'sm' ? 'text-base' : 'text-lg'
+</script>
+
+<a href="{{ href }}" class="inline-flex gap-2 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="MapsHQ home">
+  <svg class="{{ markClasses }} shrink-0 text-accent-solid" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect width="64" height="64" rx="14" fill="currentColor" />
+    <path class="text-accent-ink" fill="currentColor" d="M32 11c-8.6 0-15.5 6.7-15.5 15.1C16.5 37.4 32 53 32 53s15.5-15.6 15.5-26.9C47.5 17.7 40.6 11 32 11z" />
+    <circle cx="32" cy="26" r="5.75" fill="currentColor" />
+  </svg>
+  @if(wordmark)
+    <span class="{{ textClasses }} font-semibold tracking-tight text-fg">Maps<span class="text-accent">HQ</span></span>
+  @endif
+  @if(label)
+    <span class="px-1.5 py-0.5 font-medium text-accent-soft-ink text-xs tracking-wide uppercase bg-accent-soft rounded-control">{{ label }}</span>
+  @endif
+</a>

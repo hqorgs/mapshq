@@ -1,0 +1,43 @@
+{{-- The navigation column of the dashboard, admin and docs layouts (#114).
+
+  Props: `area` ("dashboard", "admin" or "docs") picks the link groups, and
+  `active` is the href of the current page so its link is marked. The
+  layouts render it twice: in a fixed column from 1024 px up, and inside a
+  <Drawer> below that. --}}
+<script server>
+import { adminGroups, dashboardGroups, docsGroups } from '~/resources/data/navigation'
+
+const area = $props.area || 'dashboard'
+const active = $props.active || ''
+const source = area === 'admin' ? adminGroups : area === 'docs' ? docsGroups : dashboardGroups
+
+export const groups = source.map(group => ({
+  label: group.label,
+  links: group.links.map(link => ({ ...link, icon: link.icon || '', current: link.href === active })),
+}))
+export const label = area === 'admin' ? 'Admin navigation' : area === 'docs' ? 'Documentation' : 'Dashboard navigation'
+</script>
+
+<nav aria-label="{{ label }}" class="flex flex-col gap-6">
+  @foreach(groups as group)
+    <div>
+      <h2 class="px-3 font-semibold text-fg-soft text-xs tracking-wide uppercase">{{ group.label }}</h2>
+      <ul class="flex flex-col gap-0.5 mt-2">
+        @foreach(group.links as link)
+          <li>
+            <a
+              href="{{ link.href }}"
+              class="flex gap-3 items-center px-3 py-2 text-sm font-medium rounded-control {{ link.current ? 'bg-accent-soft text-accent-soft-ink' : 'text-fg-muted hover:bg-surface-hover hover:text-fg' }}"
+              @if(link.current)aria-current="page"@endif
+            >
+              @if(link.icon)
+                <span class="{{ link.icon }} size-5 shrink-0" aria-hidden="true"></span>
+              @endif
+              <span class="truncate">{{ link.label }}</span>
+            </a>
+          </li>
+        @endforeach
+      </ul>
+    </div>
+  @endforeach
+</nav>

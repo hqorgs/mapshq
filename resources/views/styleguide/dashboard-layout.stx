@@ -1,0 +1,32 @@
+<script server>
+/** A preview of the dashboard layout with sample data (#114), development only. */
+definePageMeta({ middleware: ['development'] })
+
+const pageTitle = 'Dashboard layout'
+const navActive = '/dashboard'
+const shell = {
+  team: 'Acme Logistics',
+  teams: [
+    { name: 'Acme Logistics', href: '/styleguide/dashboard-layout' },
+    { name: 'Personal', href: '/styleguide/dashboard-layout' },
+  ],
+  user: { name: 'Ada Lovelace', email: 'ada@example.com' },
+}
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Overview" description="This month's sessions and requests, and the keys that made them.">
+  <Button>Create API key</Button>
+</PageHeader>
+<Section title="Usage" description="Charts arrive with the usage page (#118).">
+  <div class="grid gap-4 sm:grid-cols-3">
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+  </div>
+</Section>
+<Section title="API keys">
+  <EmptyState icon="i-hugeicons-key-01" title="No API keys yet" description="Create a publishable key for the browser and a secret key for your server." />
+</Section>
+@endsection

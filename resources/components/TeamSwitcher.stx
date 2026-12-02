@@ -1,0 +1,31 @@
+{{-- The team switcher in the dashboard sidebar (#114).
+
+  Props: `team`, the current team's name, and `teams`, every team the user
+  belongs to as { name, href }. Switching is a link per team; the route that
+  changes the current team lands with the accounts work (#76 onward). --}}
+<script server>
+export const team = $props.team || ''
+export const teams = Array.isArray($props.teams) ? $props.teams : []
+export const initial = (team[0] || '?').toUpperCase()
+</script>
+
+<Dropdown className="relative w-full">
+  <DropdownButton className="flex gap-3 items-center px-2 py-2 w-full text-left bg-panel hover:bg-surface-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+    <span class="inline-flex items-center justify-center shrink-0 size-8 font-semibold text-accent-ink text-sm bg-accent-solid rounded-control" aria-hidden="true">{{ initial }}</span>
+    <span class="flex-1 min-w-0">
+      <span class="block text-fg-soft text-xs">Team</span>
+      <span class="block font-medium text-fg text-sm truncate">{{ team }}</span>
+    </span>
+    <span class="shrink-0 size-4 text-fg-soft i-hugeicons-unfold-more" aria-hidden="true"></span>
+  </DropdownButton>
+  <DropdownItems className="left-0 w-full">
+    <div class="py-1">
+      @foreach(teams as item)
+        <DropdownItem as="a" href="{{ item.href }}" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">{{ item.name }}</DropdownItem>
+      @endforeach
+    </div>
+    <div class="py-1">
+      <DropdownItem as="a" href="/dashboard/teams/new" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Create a team</DropdownItem>
+    </div>
+  </DropdownItems>
+</Dropdown>

@@ -1,0 +1,23 @@
+{{-- A titled block of page content (#114).
+
+  Props: `title`, `description`, `id` (for in-page links) and `width`
+  ("content" for the 72rem page column, the default, or "prose" for the
+  narrower reading column). The default slot is the section's body. --}}
+<script server>
+export const title = $props.title || ''
+export const description = $props.description || ''
+export const id = $props.id || ''
+export const widthClasses = $props.width === 'prose' ? 'max-w-3xl' : 'max-w-6xl'
+</script>
+
+<section @if(id)id="{{ id }}"@endif class="py-8 mx-auto w-full {{ widthClasses }}" @if(title && id)aria-labelledby="{{ id }}-title"@endif>
+  @if(title)
+    <div class="mb-6">
+      <h2 @if(id)id="{{ id }}-title"@endif class="font-semibold text-fg text-xl tracking-tight">{{ title }}</h2>
+      @if(description)
+        <p class="mt-1 text-fg-muted text-sm">{{ description }}</p>
+      @endif
+    </div>
+  @endif
+  <slot />
+</section>

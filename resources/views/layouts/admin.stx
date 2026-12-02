@@ -1,0 +1,45 @@
+{{-- The admin layout (#114): the dashboard shell with a violet accent, an
+  "Admin" marker beside the logo, and the operations navigation, so it can
+  never be mistaken for a customer's dashboard. It has no team switcher.
+
+  Pages fill the content section and may declare in their server script:
+  pageTitle, navActive (the href of the current page), and shell, an object
+  { user: { name, email } } describing the signed-in operator. Admin pages
+  are never indexed.
+
+  Directive names are spelled without their at sign in this comment on
+  purpose: stx reads directives inside comments too. --}}
+<!DOCTYPE html>
+<html lang="en" data-area="admin">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('head', { noindex: true })
+  </head>
+  <body class="min-h-screen antialiased text-fg bg-page">
+    <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">Skip to content</a>
+    <aside class="hidden lg:flex fixed inset-y-0 left-0 z-20 flex-col w-64 bg-content border-line border-r">
+      <div class="flex items-center px-4 h-16 border-b border-line">
+        <Logo href="/admin" label="Admin" />
+      </div>
+      <div class="flex overflow-y-auto flex-1 flex-col gap-6 p-4">
+        <AppSidebar area="admin" :active="typeof navActive !== 'undefined' ? navActive : ''" />
+      </div>
+    </aside>
+    <div class="flex flex-col lg:pl-64 min-h-screen">
+      <AppTopbar
+        area="admin"
+        :active="typeof navActive !== 'undefined' ? navActive : ''"
+        :user="typeof shell !== 'undefined' ? shell.user : {}"
+      />
+      <main id="main" tabindex="-1" class="flex-1 mx-auto px-4 py-8 sm:px-6 max-w-6xl w-full">
+        @yield('content')
+      </main>
+    </div>
+    {{-- The toast outlet: one Notification pages and actions open through its
+      exposed open(). A queued toast API any page can reach is
+      stacksjs/stx#2328. --}}
+    <Notification :show="false" position="bottom-right" />
+    @stack('scripts')
+  </body>
+</html>

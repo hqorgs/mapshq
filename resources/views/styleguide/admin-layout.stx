@@ -1,0 +1,27 @@
+<script server>
+/** A preview of the admin layout with sample data (#114), development only. */
+definePageMeta({ middleware: ['development'] })
+
+const pageTitle = 'Admin layout'
+const navActive = '/admin'
+const shell = {
+  user: { name: 'Grace Hopper', email: 'grace@example.com' },
+}
+</script>
+
+@extends('admin')
+@section('content')
+<PageHeader title="Operations" description="The live release, index health and the next scheduled refresh.">
+  <Button>Publish release</Button>
+</PageHeader>
+<Section title="Index health" description="Release and node status arrive with the admin pages.">
+  <div class="grid gap-4 sm:grid-cols-3">
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+    <div class="p-4 bg-panel border border-line rounded-panel"><Skeleton variant="text" :count="2" /></div>
+  </div>
+</Section>
+<Section title="API keys">
+  <EmptyState icon="i-hugeicons-key-01" title="No API keys yet" description="Create a publishable key for the browser and a secret key for your server." />
+</Section>
+@endsection

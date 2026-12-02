@@ -12,11 +12,17 @@ export default {
     siteName: 'MapsHQ',
     title: 'MapsHQ - Address typeahead and maps APIs',
     description,
-    image: 'https://mapshq.org/og.png',
+    image: 'https://mapshq.org/images/og-default.png',
     favicon: '/favicon.svg',
     locale: 'en_US',
     type: 'website',
     twitter: 'stacksjs',
+  },
+  // The browser chrome colour per mode: the page background tokens in
+  // resources/assets/styles/tokens.css. The colour mode itself is
+  // config/ui.ts `app.colorMode`.
+  theme: {
+    colors: { light: '#f6f8fa', dark: '#0b1015' },
   },
   pages: {},
 }
