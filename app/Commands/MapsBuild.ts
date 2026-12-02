@@ -6,12 +6,14 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig } from '../Data/BuildProgress'
 import { SOURCE_MAPPINGS } from '../Data/sources'
+import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
+import ConflateCountryJob from '../Jobs/ConflateCountryJob'
 import StageSourceJob, { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import SourceRelease from '../Models/SourceRelease'
 
-export const BUILD_STEPS = ['stage'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'cluster'] as const
 type Step = typeof BUILD_STEPS[number]
 
 interface Options { release?: string, countries: string, only?: string }
@@ -61,6 +63,12 @@ export default defineCommand((cli) => {
         log.info(`Build ${release} (#${build.id}), Overture ${version}, countries ${countries.join(', ')}`)
         for (const step of steps) {
           if (step === 'stage') await stage(build.id as number, countries, version)
+          if (step === 'conflate') {
+            for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: build.id as number, country })
+          }
+          if (step === 'cluster') {
+            for (const country of countries) await ClusterStreetsJob.dispatchNow({ indexBuildId: build.id as number, country, emitCountries: countries })
+          }
         }
         log.success(`Done: ${steps.join(', ')}`)
         process.exitCode = ExitCode.Success

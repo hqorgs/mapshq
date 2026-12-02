@@ -1,0 +1,518 @@
+/**
+ * Street clustering (#34): conflated addresses into Tier 1 street
+ * documents, plus the Tier 2 staging rows keyed by the same ids.
+ *
+ *   <build>/cluster/country=<CC>/streets.jsonl.zst   documents, sorted by id
+ *   <build>/cluster/country=<CC>/split-keys.parquet  ids of split streets (collision check)
+ *   <build>/cluster/country=<CC>/report.json
+ *   <build>/addresses/country=<CC>.parquet          Tier 2 input (StagedAddressRow)
+ *   <build>/streets/streets-<shard>.jsonl.zst       the emitted shards, see `emitShards`
+ *
+ * One document per street key (`country|region|locality|street`). A key
+ * whose points fall into clusters more than about `SPLIT_KM` apart becomes
+ * one document per cluster: points are binned into a grid of `SPLIT_KM`
+ * cells, occupied cells that touch (including diagonally) form a cluster,
+ * so two clusters always have at least one empty cell between them. The
+ * largest cluster keeps the street id; every other cluster takes the id of
+ * `key#cx:cy`, its lowest cell, which stays put while that cluster does.
+ *
+ * Addresses without a street name (villages addressed by house number
+ * only) have an empty street part; their document is named after the
+ * locality, so the village is findable by its name.
+ *
+ * Streets without address points come from street sources (TIGER ranges,
+ * #28; OS Open Names, #26). None is staged yet; when one is, its rows carry
+ * no number and the document gets `n_addr: 0`.
+ */
+
+import type { StreetImportDocument } from './StreetDocument'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { foldText } from '../Search/normalize'
+import { canonicalStreet } from '../Search/CountryProfile'
+import { profileFor } from '../Search/profiles'
+import { conflatedFile, streetKeysFile } from './Conflation'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { IMPORTANCE_VERSION, streetImportance } from './Importance'
+import { coarsePostcode, compactPostcode } from './PostcodePatterns'
+import { assertCountry, quoteSql, sha256File } from './Staging'
+import { StreetIdRegistry } from './StreetKey'
+
+/** Bump when documents change for the same conflated input. */
+export const CLUSTERING_VERSION = 1
+
+/** Clusters of one street name farther apart than about this are separate documents. */
+export const SPLIT_KM = 1.5
+
+/** Regional shards of the Tier 1 import (four to six, #34). Every launch country is in exactly one. */
+export const SHARDS: Readonly<Record<string, readonly string[]>> = {
+  'na-us': ['US'],
+  'na-other': ['CA', 'MX', 'GL'],
+  'eu-west': ['FR', 'BE', 'NL', 'LU', 'ES', 'PT', 'GB', 'IE'],
+  'eu-central': ['DE', 'AT', 'CH', 'LI', 'CZ', 'SK', 'PL', 'HU'],
+  'eu-north': ['DK', 'NO', 'SE', 'FI', 'IS', 'FO', 'EE', 'LV', 'LT'],
+  'eu-south': ['IT', 'SI', 'HR', 'RS', 'GR', 'RO', 'BG', 'CY', 'MT'],
+}
+
+export function shardOf(country: string): string {
+  const shard = Object.entries(SHARDS).find(([, cs]) => cs.includes(country))?.[0]
+  if (!shard)
+    throw new Error(`Country ${country} is in no shard; add it to SHARDS in app/Data/Clustering.ts`)
+  return shard
+}
+
+export const clusterDir = (buildDir: string, country: string): string => join(buildDir, 'cluster', `country=${assertCountry(country)}`)
+export const countryDocsFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'streets.jsonl.zst')
+export const splitKeysFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'split-keys.parquet')
+export const clusterReportFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'report.json')
+export const tier2InputFile = (buildDir: string, country: string): string => join(buildDir, 'addresses', `country=${assertCountry(country)}.parquet`)
+export const shardFile = (buildDir: string, shard: string): string => join(buildDir, 'streets', `streets-${shard}.jsonl.zst`)
+
+/** Grid cell of a point, as DuckDB expressions. */
+const CELL_DEG = SPLIT_KM / 111.32
+const cellY = (lat = 'lat'): string => `CAST(floor(${lat} / ${CELL_DEG}) AS INTEGER)`
+const cellX = (lat = 'lat', lon = 'lon'): string => `CAST(floor(${lon} * cos(radians(${lat})) / ${CELL_DEG}) AS INTEGER)`
+
+/** Occupied cells per street, with the street's key. */
+export function cellsSql(conflated: string, keys: string): string {
+  return `SELECT CAST(c.street_id AS VARCHAR) AS id, any_value(k.street_key) AS key, ${cellX('c.lat', 'c.lon')} AS cx, ${cellY('c.lat')} AS cy, count(*) AS n
+FROM read_parquet(${quoteSql(conflated)}) c
+JOIN read_parquet(${quoteSql(keys)}) k ON k.street_id = c.street_id
+WHERE NOT c.duplicate
+GROUP BY c.street_id, cx, cy
+ORDER BY c.street_id, cx, cy`
+}
+
+export interface Cell { cx: number, cy: number, n: number }
+
+/** Clusters of touching cells (8-neighbourhood), largest first, ties by lowest cell. */
+export function clusterCells(cells: readonly Cell[]): Cell[][] {
+  const index = new Map(cells.map((c, i) => [`${c.cx}:${c.cy}`, i]))
+  const parent = cells.map((_, i) => i)
+  const find = (i: number): number => {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]!]!; i = parent[i]! }
+    return i
+  }
+  for (const [i, c] of cells.entries()) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const j = index.get(`${c.cx + dx}:${c.cy + dy}`)
+        if (j !== undefined) parent[find(i)] = find(j)
+      }
+    }
+  }
+  const groups = new Map<number, Cell[]>()
+  for (const [i, c] of cells.entries()) {
+    const r = find(i)
+    const g = groups.get(r) ?? []
+    g.push(c)
+    groups.set(r, g)
+  }
+  const lowest = (g: Cell[]): Cell => g.reduce((a, b) => (b.cx < a.cx || (b.cx === a.cx && b.cy < a.cy)) ? b : a)
+  const size = (g: Cell[]): number => g.reduce((s, c) => s + c.n, 0)
+  return [...groups.values()].sort((a, b) => size(b) - size(a) || lowest(a).cx - lowest(b).cx || lowest(a).cy - lowest(b).cy).map(g => g.sort((a, b) => a.cx - b.cx || a.cy - b.cy))
+}
+
+/** The key of a split cluster: the street key and the cluster's lowest cell. */
+export function splitKey(streetKey: string, cluster: readonly Cell[]): string {
+  return `${streetKey}#${cluster[0]!.cx}:${cluster[0]!.cy}`
+}
+
+/** Per-document aggregates; `cellmap` maps split streets' cells to their document ids. */
+export function documentsSql(conflated: string, cellmap: string): string {
+  return `WITH m AS (
+  SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
+  FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
+),
+a AS (
+  SELECT c.*, coalesce(m.doc_id, c.street_id) AS doc_id
+  FROM read_parquet(${quoteSql(conflated)}) c
+  LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
+  WHERE NOT c.duplicate
+),
+loc AS (SELECT country, locality_fold, count(*) AS n FROM a GROUP BY ALL)
+SELECT
+  CAST(a.doc_id AS VARCHAR) AS id,
+  any_value(a.country) AS country,
+  mode(a.street) AS street,
+  mode(a.locality) AS locality,
+  mode(a.region) AS region,
+  mode(a.postcode) AS postcode,
+  list(DISTINCT a.locality) FILTER (WHERE a.locality IS NOT NULL) AS localities,
+  list(DISTINCT a.postal_city) FILTER (WHERE a.postal_city IS NOT NULL) AS postal_cities,
+  list(DISTINCT a.district) FILTER (WHERE a.district IS NOT NULL) AS districts,
+  list(DISTINCT a.region) FILTER (WHERE a.region IS NOT NULL) AS regions,
+  list(DISTINCT a.postcode) FILTER (WHERE a.postcode IS NOT NULL) AS postcodes,
+  count(a.number) AS n_addr,
+  avg(a.lat) AS lat, avg(a.lon) AS lon,
+  min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
+  max(loc.n) AS locality_addresses
+FROM a
+JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
+GROUP BY a.doc_id
+ORDER BY a.doc_id`
+}
+
+/** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
+export function tier2InputSql(conflated: string, cellmap: string, out: string): string {
+  // Tier 2 has no `unknown` placement: an unstated placement is stored as `rooftop`, the level of
+  // detail Overture's registers give (ADR 0003, decision 9); a parcel or range stays what it is.
+  return `COPY (
+  WITH m AS (
+    SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
+    FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
+  )
+  SELECT
+    coalesce(m.doc_id, c.street_id) AS street_id,
+    c.number AS house_number,
+    c.unit,
+    c.postcode,
+    CAST(round(c.lat * 1e6) AS INTEGER) AS lat_e6,
+    CAST(round(c.lon * 1e6) AS INTEGER) AS lng_e6,
+    CASE WHEN c.placement = 'unknown' THEN 'rooftop' ELSE c.placement END AS placement,
+    c.source_slug AS source,
+    CAST(NULL AS INTEGER) AS range_end,
+    CAST(NULL AS VARCHAR) AS range_parity,
+    CAST(NULL AS INTEGER) AS range_end_lat_e6,
+    CAST(NULL AS INTEGER) AS range_end_lng_e6
+  FROM read_parquet(${quoteSql(conflated)}) c
+  LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
+  WHERE NOT c.duplicate AND c.number IS NOT NULL
+  ORDER BY street_id, house_number, unit, source, lat_e6, lng_e6
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
+}
+
+export interface DocumentRow {
+  id: string
+  country: string
+  street: string | null
+  locality: string | null
+  region: string | null
+  postcode: string | null
+  localities: string[] | null
+  postal_cities: string[] | null
+  districts: string[] | null
+  regions: string[] | null
+  postcodes: string[] | null
+  n_addr: number
+  lat: number
+  lon: number
+  min_lon: number
+  min_lat: number
+  max_lon: number
+  max_lat: number
+  locality_addresses: number
+}
+
+const round6 = (v: number): number => Math.round(v * 1e6) / 1e6
+
+/** Folds, drops empties and duplicates, keeps `first` in front and sorts the rest. */
+function foldedList(values: Iterable<string | null | undefined>, first?: string): string[] {
+  const out = new Set<string>()
+  for (const v of values) {
+    const f = v ? foldText(v) : ''
+    if (f) out.add(f)
+  }
+  const head = first ? foldText(first) : ''
+  const rest = [...out].filter(v => v !== head).sort()
+  return head && out.has(head) ? [head, ...rest] : rest
+}
+
+/** Bilingual names written `A / B` or `A - B` (Brussels, South Tyrol, Basque Country) give each half. */
+function bilingualHalves(raw: string): string[] {
+  const parts = raw.split(/\s+[/–-]\s+/)
+  return parts.length > 1 ? parts : []
+}
+
+/** Builds one document from its aggregate row. */
+export function toDocument(row: DocumentRow): StreetImportDocument {
+  const profile = profileFor(row.country)
+  const display = (row.street ?? '').trim()
+  const village = display === ''
+  const dLocality = row.locality ?? row.postal_cities?.[0] ?? ''
+  let name: string
+  let alt: string[]
+  if (village) {
+    name = foldText(dLocality)
+    alt = []
+  }
+  else if (profile) {
+    const c = canonicalStreet(display, profile)
+    name = c.name
+    alt = c.alt
+  }
+  else {
+    name = foldText(display)
+    alt = []
+  }
+  const altSet = new Set(alt)
+  for (const half of bilingualHalves(display)) {
+    const f = profile ? canonicalStreet(half, profile).name : foldText(half)
+    if (f) altSet.add(f)
+  }
+  altSet.delete(name)
+  altSet.delete('')
+
+  const postcodes = new Set<string>()
+  for (const pc of row.postcodes ?? []) {
+    const full = compactPostcode(pc)
+    if (!full) continue
+    postcodes.add(full)
+    const coarse = coarsePostcode(row.country, pc)
+    if (coarse) postcodes.add(coarse)
+  }
+
+  return {
+    id: row.id,
+    name: name || foldText(dLocality),
+    name_alt: [...altSet].sort(),
+    locality: foldedList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? [])], dLocality),
+    region: foldedList(row.regions ?? [], row.region ?? undefined),
+    postcodes: [...postcodes].sort(),
+    country: row.country,
+    location: [round6(row.lat), round6(row.lon)],
+    bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
+    importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), name: name || foldText(dLocality) }),
+    n_addr: Number(row.n_addr),
+    d_street: village ? dLocality : display,
+    d_locality: dLocality,
+    d_region: row.region ?? '',
+    d_postcode: row.postcode ?? '',
+  }
+}
+
+/** Uncompressed bytes per zstd frame. Frames concatenate into one valid stream. */
+export const ZSTD_FRAME_BYTES = 8 * 1024 * 1024
+
+/**
+ * Writes lines as zstd while hashing the uncompressed text. Frames are cut
+ * at fixed uncompressed sizes, so the same lines always give the same bytes
+ * (a streaming compressor's frame boundaries follow write timing).
+ */
+export async function writeZstdLines(lines: AsyncIterable<string>, out: string): Promise<{ sha256: string, lines: number, bytes: number }> {
+  const hasher = new Bun.CryptoHasher('sha256')
+  const writer = Bun.file(out).writer()
+  const encoder = new TextEncoder()
+  let parts: string[] = []
+  let size = 0
+  let count = 0
+  const flush = (): void => {
+    if (size === 0) return
+    writer.write(Bun.zstdCompressSync(encoder.encode(parts.join('')), { level: 9 }))
+    parts = []
+    size = 0
+  }
+  for await (const line of lines) {
+    const text = `${line}\n`
+    hasher.update(text)
+    parts.push(text)
+    size += text.length
+    count++
+    if (size >= ZSTD_FRAME_BYTES) flush()
+  }
+  flush()
+  await writer.end()
+  return { sha256: hasher.digest('hex'), lines: count, bytes: Bun.file(out).size }
+}
+
+export interface ClusterReport {
+  clusteringVersion: number
+  importanceVersion: number
+  country: string
+  conflatedSha256: string
+  streetKeys: number
+  splitStreets: number
+  documents: number
+  villageDocuments: number
+  addresses: number
+  docsFile: string
+  docsBytes: number
+  /** SHA-256 of the uncompressed JSONL. */
+  contentHash: string
+  tier2File: string
+  tier2Bytes: number
+  tier2Rows: number
+  seconds: number
+  clusteredAt: string
+}
+
+export interface ClusterOptions {
+  buildDir: string
+  country: string
+  onProgress?: (percent: number, message: string) => void | Promise<void>
+}
+
+export async function readClusterReport(buildDir: string, country: string): Promise<ClusterReport | undefined> {
+  const f = clusterReportFile(buildDir, country)
+  return existsSync(f) ? await Bun.file(f).json() as ClusterReport : undefined
+}
+
+/** Clusters one country. A country whose report exists is skipped. */
+export async function clusterCountry(options: ClusterOptions): Promise<{ report: ClusterReport, skipped: boolean }> {
+  const country = assertCountry(options.country)
+  const { buildDir } = options
+  const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
+  const existing = await readClusterReport(buildDir, country)
+  if (existing && existsSync(existing.docsFile) && existsSync(existing.tier2File))
+    return { report: existing, skipped: true }
+
+  const started = performance.now()
+  const conflated = conflatedFile(buildDir, country)
+  const keys = streetKeysFile(buildDir, country)
+  if (!existsSync(conflated))
+    throw new Error(`${country}: not conflated (${conflated} is missing)`)
+  const dir = clusterDir(buildDir, country)
+  mkdirSync(dir, { recursive: true })
+  mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+  const cellmap = join(dir, 'cellmap.tmp.ndjson')
+  const splitText = join(dir, 'split-keys.tmp.ndjson')
+  const docsOut = countryDocsFile(buildDir, country)
+  const docsTmp = `${docsOut}.tmp`
+  const splitOut = splitKeysFile(buildDir, country)
+  const tier2Out = tier2InputFile(buildDir, country)
+  const tier2Tmp = `${tier2Out}.tmp`
+
+  let streetKeys = 0
+  let splitStreets = 0
+  let documents = 0
+  let villages = 0
+  let addresses = 0
+  try {
+    await progress(5, `${country}: clustering points by street`)
+    const registry = new StreetIdRegistry()
+    const mapWriter = Bun.file(cellmap).writer()
+    const splitWriter = Bun.file(splitText).writer()
+    let currentId = ''
+    let currentKey = ''
+    let cells: Cell[] = []
+    const flush = (): void => {
+      if (!currentId) return
+      streetKeys++
+      registry.addKey(currentKey)
+      const clusters = clusterCells(cells)
+      if (clusters.length > 1) {
+        splitStreets++
+        for (const cluster of clusters.slice(1)) {
+          const key = splitKey(currentKey, cluster)
+          const doc = registry.addKey(key).toString()
+          splitWriter.write(`${JSON.stringify({ id: doc, key })}\n`)
+          for (const c of cluster) mapWriter.write(`${JSON.stringify({ id: currentId, cx: c.cx, cy: c.cy, doc })}\n`)
+        }
+      }
+    }
+    for await (const row of duckdbRows<{ id: string, key: string, cx: number, cy: number, n: number }>(cellsSql(conflated, keys))) {
+      if (row.id !== currentId) {
+        flush()
+        currentId = row.id
+        currentKey = row.key
+        cells = []
+      }
+      cells.push({ cx: row.cx, cy: row.cy, n: Number(row.n) })
+    }
+    flush()
+    // An empty map still has to be readable as NDJSON with the declared columns.
+    if (splitStreets === 0) mapWriter.write(`${JSON.stringify({ id: '0', cx: 0, cy: 0, doc: '0' })}\n`)
+    await mapWriter.end()
+    await splitWriter.end()
+    const splitRows = splitStreets === 0 ? 'SELECT CAST(NULL AS BIGINT) AS street_id, CAST(NULL AS VARCHAR) AS street_key WHERE false' : `SELECT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(splitText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'})`
+    await duckdbExec(`COPY (${splitRows} ORDER BY street_id) TO ${quoteSql(splitOut)} (FORMAT parquet, COMPRESSION zstd);`)
+    rmSync(splitText, { force: true })
+
+    await progress(35, `${country}: writing documents`)
+    async function* lines(): AsyncGenerator<string> {
+      for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap))) {
+        const doc = toDocument(row)
+        documents++
+        addresses += doc.n_addr
+        if (!(row.street ?? '').trim()) villages++
+        yield JSON.stringify(doc)
+      }
+    }
+    const written = await writeZstdLines(lines(), docsTmp)
+
+    await progress(75, `${country}: writing Tier 2 input`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${tier2InputSql(conflated, cellmap, tier2Tmp)};`)
+    rmSync(cellmap, { force: true })
+    const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(tier2Tmp)})`))
+    renameSync(docsTmp, docsOut)
+    renameSync(tier2Tmp, tier2Out)
+
+    const report: ClusterReport = {
+      clusteringVersion: CLUSTERING_VERSION,
+      importanceVersion: IMPORTANCE_VERSION,
+      country,
+      conflatedSha256: await sha256File(conflated),
+      streetKeys,
+      splitStreets,
+      documents,
+      villageDocuments: villages,
+      addresses,
+      docsFile: docsOut,
+      docsBytes: written.bytes,
+      contentHash: written.sha256,
+      tier2File: tier2Out,
+      tier2Bytes: Bun.file(tier2Out).size,
+      tier2Rows: Number(t2!.n),
+      seconds: Math.round((performance.now() - started) / 1000),
+      clusteredAt: new Date().toISOString(),
+    }
+    await Bun.write(clusterReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
+    return { report, skipped: false }
+  }
+  finally {
+    for (const f of [cellmap, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
+  }
+}
+
+export interface ShardManifest {
+  shard: string
+  file: string
+  countries: string[]
+  documents: number
+  bytes: number
+  sha256: string
+  /** SHA-256 over the countries' content hashes in order: equal when the content is equal. */
+  contentHash: string
+  importanceVersion: number
+}
+
+/**
+ * Concatenates the clustered countries of each shard (zstd frames
+ * concatenate into one valid stream) into `streets-<shard>.jsonl.zst`, in
+ * country order. Shards with no clustered country are not written.
+ */
+export async function emitShards(buildDir: string, countries: readonly string[]): Promise<ShardManifest[]> {
+  mkdirSync(join(buildDir, 'streets'), { recursive: true })
+  const out: ShardManifest[] = []
+  for (const [shard, members] of Object.entries(SHARDS)) {
+    const reports: ClusterReport[] = []
+    for (const c of [...members].sort()) {
+      if (!countries.includes(c)) continue
+      const r = await readClusterReport(buildDir, c)
+      if (!r) throw new Error(`${c}: not clustered`)
+      reports.push(r)
+    }
+    if (reports.length === 0) continue
+    const file = shardFile(buildDir, shard)
+    const tmp = `${file}.tmp`
+    const writer = Bun.file(tmp).writer()
+    for (const r of reports) {
+      for await (const chunk of Bun.file(r.docsFile).stream()) writer.write(chunk)
+    }
+    await writer.end()
+    renameSync(tmp, file)
+    const manifest: ShardManifest = {
+      shard,
+      file,
+      countries: reports.map(r => r.country),
+      documents: reports.reduce((s, r) => s + r.documents, 0),
+      bytes: Bun.file(file).size,
+      sha256: await sha256File(file),
+      contentHash: new Bun.CryptoHasher('sha256').update(reports.map(r => r.contentHash).join('\n')).digest('hex'),
+      importanceVersion: IMPORTANCE_VERSION,
+    }
+    await Bun.write(`${file.replace(/\.jsonl\.zst$/, '')}.manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`)
+    out.push(manifest)
+  }
+  return out
+}

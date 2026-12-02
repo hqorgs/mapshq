@@ -1,0 +1,82 @@
+import { join } from 'node:path'
+import { log } from '@stacksjs/logging'
+import { Job } from '@stacksjs/queue'
+import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
+import { clusterCountry, emitShards } from '../Data/Clustering'
+import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
+import { readStageReport } from '../Data/Staging'
+import BuildArtifact from '../Models/BuildArtifact'
+import CountryCoverage from '../Models/CountryCoverage'
+import matrix from '../../database/data/coverage-matrix.json'
+
+export interface ClusterStreetsPayload {
+  indexBuildId: number
+  country: string
+  /** Countries whose shards are re-emitted afterwards; defaults to every clustered country passed so far in this run. */
+  emitCountries?: string[]
+}
+
+/** B0 street keys per country (docs/benchmarks/b0.md) from the coverage matrix. */
+function b0StreetKeys(country: string): number | undefined {
+  const c = (matrix as { countries: Array<{ code: string, b0?: { streetKeys: number, estimated: boolean } }> }).countries.find(x => x.code === country)
+  return c?.b0 && !c.b0.estimated ? c.b0.streetKeys : undefined
+}
+
+/**
+ * Clusters one country's conflated addresses into Tier 1 street documents
+ * and the Tier 2 input (#34), checks ids of split streets against the whole
+ * build, writes the country's counts to `CountryCoverage`, and emits the
+ * regional shards with their content hashes as `BuildArtifact` rows.
+ */
+export default new Job({
+  name: 'ClusterStreetsJob',
+  description: 'Cluster one country into Tier 1 street documents and emit the shards',
+  queue: 'builds',
+  tries: 2,
+  backoff: [60],
+  timeout: 4 * 60 * 60,
+
+  async handle(payload: ClusterStreetsPayload) {
+    const build = loadBuild(payload.indexBuildId)
+    const country = payload.country.toUpperCase()
+    const dir = buildDir(build.release as string)
+
+    await enterStatus(build, 'clustering')
+    await markStep(build, country, 'clustering', 'running')
+    try {
+      const { report, skipped } = await clusterCountry({
+        buildDir: dir,
+        country,
+        onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
+      })
+      const ids = await assertNoBuildCollisions(dir, [join(dir, 'cluster', 'country=*', 'split-keys.parquet')])
+      await markStep(build, country, 'clustering', 'done')
+
+      const b0 = b0StreetKeys(country)
+      const vsB0 = b0 ? `, ${((report.documents / b0 - 1) * 100).toFixed(1)}% against B0's ${b0.toLocaleString()} street keys` : ''
+      log.info(`[job] ClusterStreetsJob ${country}${skipped ? ' (already clustered, skipped)' : ''}: ${report.documents.toLocaleString()} documents from ${report.streetKeys.toLocaleString()} street keys (${report.splitStreets.toLocaleString()} split, ${report.villageDocuments.toLocaleString()} villages)${vsB0}; ${report.addresses.toLocaleString()} addresses; ${ids.toLocaleString()} ids in the build, no collision`)
+
+      const conflated = await readConflateReport(dir, country)
+      const staged = await readStageReport(dir, country, 'overture-addresses')
+      const coverage = { index_build_id: build.id as number, country, addressPoints: conflated?.addresses ?? report.addresses, streets: report.documents, level: (report.addresses > 0 ? 'rooftop' : 'street') as 'rooftop' | 'street', sources: JSON.stringify(Object.keys(staged?.sources ?? {})) }
+      const existing = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
+      if (existing) await existing.update(coverage)
+      else await CountryCoverage.create(coverage)
+
+      await enterStatus(loadBuild(build.id as number), 'emitting')
+      const countries = [...new Set([...(payload.emitCountries ?? []), country])]
+      for (const shard of await emitShards(dir, countries)) {
+        const row = { index_build_id: build.id as number, kind: 'streets' as const, shard: shard.shard, path: shard.file, bytes: shard.bytes, sha256: shard.sha256, rows: shard.documents, contentHash: shard.contentHash }
+        const prior = BuildArtifact.where('index_build_id', build.id).where('kind', 'streets').where('shard', shard.shard).first()
+        if (prior) await prior.update(row)
+        else await BuildArtifact.create(row)
+        log.info(`[job] ClusterStreetsJob shard ${shard.shard} (${shard.countries.join(', ')}): ${shard.documents.toLocaleString()} documents, ${(shard.bytes / 1e6).toFixed(1)} MB, content ${shard.contentHash.slice(0, 16)}`)
+      }
+    }
+    catch (error) {
+      await markStep(build, country, 'clustering', 'failed')
+      await failBuild(build, error)
+      throw error
+    }
+  },
+})

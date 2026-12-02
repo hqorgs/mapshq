@@ -1,0 +1,100 @@
+/**
+ * The Tier 1 street document as it is written to `streets-<shard>.jsonl.zst`
+ * (#34) and imported into the search engine's `streets` collection (#45,
+ * ADR 0001). One JSON object per line.
+ *
+ * Searchable text (`name`, `name_alt`, `locality`, `region`, `postcodes`)
+ * is folded by the shared normalizer (#31); `d_*` fields are display text
+ * as the source wrote it, stored but not indexed. `toSearchDocument` turns
+ * a line into the engine-neutral `StreetDocument` of app/Search/StreetIndex.ts.
+ */
+
+import type { StreetDocument as SearchDocument } from '../Search/StreetIndex'
+
+export interface StreetImportDocument {
+  /** Street id (63-bit, app/Data/StreetKey.ts) as a decimal string; also the Tier 2 key. */
+  id: string
+  name: string
+  name_alt: string[]
+  /** Postal city, municipality, district: folded, distinct. */
+  locality: string[]
+  region: string[]
+  /** Full postcodes plus their coarse prefixes (#30), compact and folded. */
+  postcodes: string[]
+  /** ISO 3166-1 alpha-2, upper case. */
+  country: string
+  /** `[lat, lng]`, the engine's geopoint order. */
+  location: [number, number]
+  /** `[minLng, minLat, maxLng, maxLat]`. */
+  bbox: [number, number, number, number]
+  importance: number
+  n_addr: number
+  d_street: string
+  d_locality: string
+  d_region: string
+  d_postcode: string
+}
+
+const FOLDED = /^[a-z0-9]+(?: [a-z0-9]+)*$/
+
+/** Problems with one parsed line; empty when it is a valid document. */
+export function streetDocumentProblems(doc: unknown): string[] {
+  const p: string[] = []
+  if (typeof doc !== 'object' || doc === null) return ['not an object']
+  const d = doc as Record<string, unknown>
+  const str = (k: string, folded = false, allowEmpty = false): void => {
+    const v = d[k]
+    if (typeof v !== 'string') p.push(`${k} is not a string`)
+    else if (!allowEmpty && v === '') p.push(`${k} is empty`)
+    else if (folded && v !== '' && !FOLDED.test(v)) p.push(`${k} is not folded: ${JSON.stringify(v)}`)
+  }
+  const list = (k: string, folded: boolean): void => {
+    const v = d[k]
+    if (!Array.isArray(v)) { p.push(`${k} is not an array`); return }
+    for (const item of v) {
+      if (typeof item !== 'string' || item === '' || (folded && !FOLDED.test(item))) p.push(`${k} has a bad entry: ${JSON.stringify(item)}`)
+    }
+    if (new Set(v).size !== v.length) p.push(`${k} has duplicates`)
+  }
+  if (typeof d.id !== 'string' || !/^[1-9]\d{0,18}$/.test(d.id) || BigInt(d.id) >= 1n << 63n) p.push('id is not a 63-bit decimal string')
+  str('name', true)
+  list('name_alt', true)
+  list('locality', true)
+  list('region', true)
+  list('postcodes', true)
+  if (typeof d.country !== 'string' || !/^[A-Z]{2}$/.test(d.country)) p.push('country is not an upper-case ISO code')
+  const loc = d.location
+  if (!Array.isArray(loc) || loc.length !== 2 || typeof loc[0] !== 'number' || typeof loc[1] !== 'number' || Math.abs(loc[0]) > 90 || Math.abs(loc[1]) > 180) p.push('location is not [lat, lng]')
+  const bbox = d.bbox
+  if (!Array.isArray(bbox) || bbox.length !== 4 || bbox.some(v => typeof v !== 'number') || (bbox[0] as number) > (bbox[2] as number) || (bbox[1] as number) > (bbox[3] as number)) p.push('bbox is not [minLng, minLat, maxLng, maxLat]')
+  if (!Number.isInteger(d.importance) || (d.importance as number) < 0 || (d.importance as number) > 2 ** 31 - 1) p.push('importance is not a non-negative int32')
+  if (!Number.isInteger(d.n_addr) || (d.n_addr as number) < 0) p.push('n_addr is not a non-negative integer')
+  str('d_street')
+  str('d_locality', false, true)
+  str('d_region', false, true)
+  str('d_postcode', false, true)
+  return p
+}
+
+export function isStreetDocument(doc: unknown): doc is StreetImportDocument {
+  return streetDocumentProblems(doc).length === 0
+}
+
+/** The engine-neutral document (app/Search/StreetIndex.ts) for an import line. */
+export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
+  return {
+    id: doc.id,
+    kind: 'street',
+    name: doc.name,
+    name_alt: doc.name_alt,
+    locality: doc.locality,
+    region: doc.region,
+    postcodes: doc.postcodes,
+    country: doc.country,
+    location: { lat: doc.location[0], lng: doc.location[1] },
+    importance: doc.importance,
+    display: { street: doc.d_street, locality: doc.d_locality, region: doc.d_region, postcode: doc.d_postcode },
+    bbox: doc.bbox,
+    addresses: doc.n_addr,
+  }
+}
