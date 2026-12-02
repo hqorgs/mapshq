@@ -1,0 +1,250 @@
+/**
+ * How addresses are written in one country (#32): house-number position,
+ * postcode format, street-type vocabulary, compound splitting, unit
+ * designators, region codes and the display template. Used by the build
+ * when it writes street documents, by the query parser and by the result
+ * formatter, so all three agree.
+ */
+
+import type { PostcodePattern } from '../Data/PostcodePatterns'
+import type { Language } from './profiles/languages'
+import { formatPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
+import { foldText, foldWords } from './normalize'
+import {
+  COMPOUND_SUFFIXES,
+  MIN_COMPOUND_STEM,
+  NUMBER_MARKERS,
+  NUMBER_SUFFIXES,
+  STREET_TYPES,
+  UNIT_DESIGNATORS,
+  WORD_FORMS,
+} from './profiles/languages'
+
+/** `first`: `10 Downing Street`. `last`: `Hauptstraße 12`. */
+export type NumberPosition = 'first' | 'last'
+
+export interface CountryProfile {
+  /** ISO 3166-1 alpha-2, upper case. */
+  readonly code: string
+  readonly name: string
+  /** Languages of street names, the canonical one first (it wins where two disagree). */
+  readonly languages: readonly Language[]
+  readonly numberPosition: NumberPosition
+  readonly postcode: PostcodePattern
+  /** Folded street-type form to canonical form; forms may span two words. */
+  readonly streetTypes: ReadonlyMap<string, string>
+  /** Canonical street type to its written-out word, for the expanded `name_alt`. */
+  readonly expansions: ReadonlyMap<string, string>
+  /** Street-type forms written glued to the name, longest first. */
+  readonly compoundSuffixes: readonly string[]
+  /** Other shortened words (`saint` to `st`, `north` to `n`). */
+  readonly words: ReadonlyMap<string, string>
+  readonly units: ReadonlySet<string>
+  readonly numberMarkers: ReadonlySet<string>
+  readonly numberSuffixes: ReadonlySet<string>
+  /** Region code (upper case) to name. */
+  readonly regions: Readonly<Record<string, string>>
+  /** Folded region code to region code. */
+  readonly regionCodes: ReadonlyMap<string, string>
+  /**
+   * Display template for one address line. Placeholders: `{number}`,
+   * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
+   * the separators around them are dropped.
+   */
+  readonly template: string
+}
+
+export interface ProfileDefinition {
+  code: string
+  name: string
+  languages: Language[]
+  numberPosition: NumberPosition
+  template: string
+  regions?: Record<string, string>
+  /** Extra shortened words for this country only. */
+  words?: Record<string, string>
+}
+
+export function defineProfile(def: ProfileDefinition): CountryProfile {
+  const postcode = POSTCODE_PATTERNS[def.code]
+  if (!postcode)
+    throw new Error(`No postcode pattern for ${def.code}`)
+
+  const streetTypes = new Map<string, string>()
+  const expansions = new Map<string, string>()
+  for (const language of def.languages) {
+    for (const type of STREET_TYPES) {
+      const forms = type.forms[language]
+      if (!forms)
+        continue
+      if (!expansions.has(type.canonical))
+        expansions.set(type.canonical, forms[0]!)
+      for (const form of forms) {
+        if (!streetTypes.has(form))
+          streetTypes.set(form, type.canonical)
+      }
+    }
+  }
+  // A canonical form reads as itself, so canonicalising twice changes nothing.
+  for (const canonical of expansions.keys()) {
+    if (!streetTypes.has(canonical))
+      streetTypes.set(canonical, canonical)
+  }
+
+  const words = new Map<string, string>()
+  for (const [form, canonical] of Object.entries(def.words ?? {}))
+    words.set(form, canonical)
+  for (const language of def.languages) {
+    for (const [form, canonical] of Object.entries(WORD_FORMS[language] ?? {})) {
+      if (!words.has(form))
+        words.set(form, canonical)
+    }
+  }
+
+  const gather = (table: Partial<Record<Language, readonly string[]>>): string[] =>
+    [...new Set(def.languages.flatMap(language => table[language] ?? []))]
+
+  const compoundSuffixes = gather(COMPOUND_SUFFIXES).sort((a, b) => b.length - a.length)
+  for (const suffix of compoundSuffixes) {
+    if (!streetTypes.has(suffix))
+      throw new Error(`${def.code}: compound suffix ${suffix} is not a street type`)
+  }
+
+  const regions = def.regions ?? {}
+  const regionCodes = new Map<string, string>()
+  for (const code of Object.keys(regions))
+    regionCodes.set(foldText(code), code)
+
+  return {
+    code: def.code,
+    name: def.name,
+    languages: def.languages,
+    numberPosition: def.numberPosition,
+    postcode,
+    streetTypes,
+    expansions,
+    compoundSuffixes,
+    words,
+    units: new Set(gather(UNIT_DESIGNATORS)),
+    numberMarkers: new Set(gather(NUMBER_MARKERS)),
+    numberSuffixes: new Set(gather(NUMBER_SUFFIXES)),
+    regions,
+    regionCodes,
+    template: def.template,
+  }
+}
+
+/** The canonical form of one word: a street type, a shortened word, or split compound parts. */
+function canonicalWord(word: string, profile: CountryProfile): string[] {
+  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word)
+  if (mapped !== undefined)
+    return [mapped]
+  for (const suffix of profile.compoundSuffixes) {
+    if (word.length - suffix.length >= MIN_COMPOUND_STEM && word.endsWith(suffix))
+      return [...canonicalWord(word.slice(0, -suffix.length), profile), profile.streetTypes.get(suffix)!]
+  }
+  return [word]
+}
+
+export interface CanonicalOptions {
+  /**
+   * Leave the last word exactly as typed. The query side sets this while
+   * the last word is still being typed: it is matched as a prefix and must
+   * not be read as a complete street type yet.
+   */
+  keepLast?: boolean
+}
+
+/**
+ * Canonicalise folded words: street types and shortened words to their
+ * canonical form, glued street types split off. The same function runs on
+ * the index side and the query side, and is idempotent.
+ */
+export function canonicalWords(words: readonly string[], profile: CountryProfile, options: CanonicalOptions = {}): string[] {
+  const last = options.keepLast ? words.length - 1 : words.length
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!
+    if (i >= last) {
+      out.push(word)
+      continue
+    }
+    if (i + 1 < last) {
+      const pair = profile.streetTypes.get(`${word} ${words[i + 1]}`)
+      if (pair !== undefined) {
+        out.push(pair)
+        i++
+        continue
+      }
+    }
+    out.push(...canonicalWord(word, profile))
+  }
+  return out
+}
+
+/** Canonicalise raw text (folds it first). */
+export function canonicalText(text: string, profile: CountryProfile, options: CanonicalOptions = {}): string {
+  return canonicalWords(foldWords(text), profile, options).join(' ')
+}
+
+export interface CanonicalStreet {
+  /** The indexed `name`. */
+  name: string
+  /** Extra spellings for `name_alt`: as written, written out, and glued. */
+  alt: string[]
+}
+
+/**
+ * Index-side street name: the canonical form for `name` plus the forms a
+ * prefix search needs in `name_alt` (the name as written, with street types
+ * written out, and glued for compound languages), so a query matches
+ * whether the user types `hauptstr`, `hauptstrasse` or `haupt str`.
+ */
+export function canonicalStreet(raw: string, profile: CountryProfile): CanonicalStreet {
+  const folded = foldWords(raw)
+  const canonical = canonicalWords(folded, profile)
+  const name = canonical.join(' ')
+  const expanded = canonical.map(word => profile.expansions.get(word) ?? word)
+  const alt = new Set<string>([folded.join(' '), expanded.join(' ')])
+
+  const lastCanonical = canonical.at(-1)
+  const lastExpanded = expanded.at(-1)
+  if (canonical.length > 1 && lastCanonical && lastExpanded && profile.compoundSuffixes.includes(lastExpanded)) {
+    const head = expanded.slice(0, -2)
+    const stem = canonical.at(-2)!
+    alt.add([...head, stem + lastExpanded].join(' '))
+  }
+
+  alt.delete(name)
+  alt.delete('')
+  return { name, alt: [...alt] }
+}
+
+export interface AddressParts {
+  number?: string | null
+  street?: string | null
+  unit?: string | null
+  postcode?: string | null
+  city?: string | null
+  state?: string | null
+}
+
+/**
+ * One display line in the country's conventional order. A postcode that is
+ * valid for the country is shown in its display form (`SW1A 2AA`,
+ * `1012 AB`, `00-950`).
+ */
+export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
+  const value = (key: keyof AddressParts): string => {
+    const v = parts[key]?.trim() ?? ''
+    if (key === 'postcode' && v)
+      return formatPostcode(profile.code, v).trim()
+    return v
+  }
+  const line = profile.template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
+  return line
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ,/g, ',')
+    .replace(/,(?: ?,)+/g, ',')
+    .replace(/^[ ,]+|[ ,]+$/g, '')
+}
