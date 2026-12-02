@@ -1,0 +1,82 @@
+import type { ParamOptions } from '../../../app/Search/params'
+import { describe, expect, it } from 'bun:test'
+import { parseGeoParams } from '../../../app/Search/params'
+import { ApiError } from '../../../app/Support/ApiError'
+
+const OPTIONS: ParamOptions = { covered: ['US', 'CA', 'FR', 'DE'], maxCountries: 3, maxLimit: 10, defaultLimit: 5 }
+
+const parse = (query: string, options: Partial<ParamOptions> = {}) => {
+  const q = new URLSearchParams(query)
+  return parseGeoParams(name => q.get(name), { ...OPTIONS, ...options })
+}
+
+function refused(query: string, param: string, options: Partial<ParamOptions> = {}): void {
+  let error: unknown
+  try {
+    parse(query, options)
+  }
+  catch (e) {
+    error = e
+  }
+  expect(error).toBeInstanceOf(ApiError)
+  expect({ code: (error as ApiError).code, param: (error as ApiError).param }).toEqual({ code: 'invalid_parameter', param })
+}
+
+describe('request parameters (#57)', () => {
+  it('defaults the limit and leaves everything else unset', () => {
+    expect(parse('')).toEqual({ limit: 5 })
+  })
+
+  it('proximity: lat,lng or the Gazetteer lat and lng pair', () => {
+    expect(parse('proximity=38.8977,-77.0365').proximity).toEqual({ lat: 38.8977, lng: -77.0365 })
+    expect(parse('lat=38.8977&lng=-77.0365').proximity).toEqual({ lat: 38.8977, lng: -77.0365 })
+    refused('proximity=91,0', 'proximity')
+    refused('proximity=1e1,2', 'proximity')
+    refused('proximity=1,2,3', 'proximity')
+    refused('lat=10', 'lng')
+    refused('lng=10', 'lat')
+    refused('lat=0&lng=181', 'lng')
+    refused('proximity=1,2&lat=1&lng=2', 'proximity')
+  })
+
+  it('bbox: west,south,east,north, antimeridian allowed', () => {
+    expect(parse('bbox=-77.1,38.8,-77.0,38.9').bbox).toEqual([-77.1, 38.8, -77.0, 38.9])
+    expect(parse('bbox=170,-10,-170,10').bbox).toEqual([170, -10, -170, 10])
+    refused('bbox=1,2,3', 'bbox')
+    refused('bbox=0,10,1,5', 'bbox')
+    refused('bbox=0,0,0,1', 'bbox')
+    refused('bbox=0,0,1,95', 'bbox')
+  })
+
+  it('countries: any case, upper-cased, capped, covered only', () => {
+    expect(parse('countries=us,Ca,US').countries).toEqual(['US', 'CA'])
+    refused('countries=us,ca,fr,de', 'countries')
+    refused('countries=usa', 'countries')
+    refused('countries=gb', 'countries')
+  })
+
+  it('language: a BCP 47 tag, lower-cased', () => {
+    expect(parse('language=fr-CA').language).toBe('fr-ca')
+    refused('language=french!', 'language')
+  })
+
+  it('types: a subset of address, street, place, postcode', () => {
+    expect(parse('types=street,PLACE,street').types).toEqual(['street', 'place'])
+    refused('types=street,poi', 'types')
+  })
+
+  it('limit: 1 to the maximum', () => {
+    expect(parse('limit=10').limit).toBe(10)
+    refused('limit=0', 'limit')
+    refused('limit=11', 'limit')
+    refused('limit=2.5', 'limit')
+  })
+
+  it('biases by CF-IPCountry only when verified and nothing more specific was sent', () => {
+    expect(parse('', { originVerified: true, ipCountry: 'fr' }).biasCountry).toBe('FR')
+    expect(parse('', { originVerified: false, ipCountry: 'FR' }).biasCountry).toBeUndefined()
+    expect(parse('', { originVerified: true, ipCountry: 'GB' }).biasCountry).toBeUndefined()
+    expect(parse('countries=us', { originVerified: true, ipCountry: 'FR' }).biasCountry).toBeUndefined()
+    expect(parse('lat=1&lng=2', { originVerified: true, ipCountry: 'FR' }).biasCountry).toBeUndefined()
+  })
+})

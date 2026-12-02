@@ -21,6 +21,13 @@ export default {
     timeoutMs: env.MAPS_STORE_TIMEOUT_MS,
   },
 
+  /** Shared `/v1` request parameters (#57, `app/Search/params.ts`). */
+  params: {
+    maxCountries: 10,
+    maxLimit: 10,
+    defaultLimit: 5,
+  },
+
   /**
    * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
    * tier, the blend of house-number hit, closeness and importance orders

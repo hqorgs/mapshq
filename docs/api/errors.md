@@ -1,0 +1,35 @@
+# Errors
+
+Every `/v1` error is `application/problem+json` (ADR 0004). The `code` is stable; `detail` is
+for people and may change.
+
+```json
+{ "type": "https://mapshq.org/errors/invalid_parameter", "title": "Invalid parameter", "status": 400,
+  "code": "invalid_parameter", "detail": "limit must be an integer from 1 to 10", "param": "limit",
+  "request_id": "req_..." }
+```
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `invalid_parameter` | A parameter is malformed or out of range; `param` names it |
+| 401 | `missing_key` | No `X-MapsHQ-Key` |
+| 401 | `invalid_key` | Unknown, revoked or expired key |
+| 403 | `origin_not_allowed` | A publishable key used from an origin it is not restricted to |
+| 403 | `scope_not_allowed` | The key's scopes do not include this endpoint |
+| 403 | `secret_key_in_url` | A secret key sent as a query parameter |
+| 404 | `not_found` | Unknown id, or a retired id after its grace period |
+| 410 | `gone` | A retired id within its grace period |
+| 422 | `unprocessable` | Verify or batch input that parses but cannot be used |
+| 429 | `rate_limited` | Too many requests; `Retry-After` says when to retry |
+| 429 | `quota_exceeded` | Free-plan hard cap; `upgrade_url` says where to upgrade |
+| 500 | `internal_error` | An unexpected failure; the body carries no detail, quote `request_id` to support |
+| 503 | `unavailable` | No index release is loaded; `Retry-After` is set |
+
+## Headers
+
+- `X-Request-Id` is on every response. A client may send its own (8 to 200 characters of
+  letters, digits, `_`, `.`, `:` or `-`); it is echoed and attached to log lines and error reports.
+- `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and `Retry-After` on 429.
+- `X-HQ-Usage` on successful responses.
+
+Implementation: `app/Support/ApiError.ts` (catalogue, mapping, renderer).
