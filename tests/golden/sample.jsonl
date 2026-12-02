@@ -1,0 +1,9 @@
+{"q":"1600 pennsy","class":"clean","country":"US","expectId":"mhq:address:1001:1600","pinned":true}
+{"q":"hauptstr 12 ber","class":"clean","country":"DE","expectText":"Hauptstraße 12","pinned":true}
+{"q":"10 downing st","class":"clean","country":"GB","proximity":{"lat":51.5,"lng":-0.12},"expectText":"10 Downing Street","pinned":true}
+{"q":"75008 rue de","class":"clean","country":"FR","expectId":"mhq:street:4001","pinned":true}
+{"q":"1600 pennsylvania avenue nw washington","class":"clean","country":"US","expectId":"mhq:address:1001:1600"}
+{"q":"100 pennsylvania avenue pittsburgh","class":"clean","country":"US","expectId":"mhq:address:1002:100"}
+{"q":"hauptstrasse 14 berlin","class":"clean","country":"DE","expectId":"mhq:address:2001:14"}
+{"q":"11 downing street london","class":"clean","country":"GB","expectId":"mhq:address:3001:11"}
+{"q":"8 rue de miromesnil paris","class":"clean","country":"FR","expectId":"mhq:address:4001:8"}

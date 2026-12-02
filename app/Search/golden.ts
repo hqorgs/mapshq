@@ -1,0 +1,216 @@
+/**
+ * The golden-query suite (#59): does search find what it should?
+ *
+ * A golden row names a query and what must come back (a feature id, or
+ * text the result must contain) within a maximum rank. Rows come in three
+ * classes per country: `clean` full addresses, `prefix` (the address cut
+ * while typing) and `typo` (one deterministic edit). `evaluateGolden` runs
+ * every row through any `search` function (the in-process pipeline or the
+ * HTTP API) and reports recall@1, recall@5 and the median keystrokes a
+ * person needs before the expected result reaches the top five.
+ *
+ * Pure apart from the `search` callback, so the CI job on the sample data,
+ * the builder's release gate (#40) and `buddy maps:golden` share it.
+ */
+
+export type GoldenClass = 'clean' | 'prefix' | 'typo'
+
+export interface GoldenRow {
+  q: string
+  class: GoldenClass
+  /** Upper-case ISO country the row belongs to. */
+  country: string
+  proximity?: { lat: number, lng: number }
+  countries?: string[]
+  /** The feature id that must come back… */
+  expectId?: string
+  /** …or text the result's `text` must contain (case-insensitive). */
+  expectText?: string
+  /** Highest acceptable rank, 1-based. Default 1. */
+  maxRank?: number
+  /** Must pass regardless of thresholds (the ADR reference queries). */
+  pinned?: boolean
+}
+
+export interface GoldenHit { id?: string, text: string }
+export type GoldenSearch = (row: { q: string, proximity?: GoldenRow['proximity'], countries?: string[] }) => Promise<GoldenHit[]>
+
+export interface ClassScore { rows: number, recallAt1: number, recallAt5: number }
+
+export interface GoldenReport {
+  country: string
+  byClass: Partial<Record<GoldenClass, ClassScore>>
+  /** Median characters typed before the expected result is in the top five, over clean rows. */
+  medianKeystrokes: number | null
+  failures: Array<{ q: string, class: GoldenClass, rank: number | null, pinned: boolean }>
+  pinnedFailures: number
+}
+
+export interface GoldenThresholds {
+  /** Minimum recall@1 on clean rows (0..1). */
+  clean: number
+  /** Minimum recall@1 on one-typo rows (0..1). */
+  typo: number
+}
+
+export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 0.85 }
+
+function matches(hit: GoldenHit, row: GoldenRow): boolean {
+  if (row.expectId)
+    return hit.id === row.expectId
+  return !!row.expectText && hit.text.toLowerCase().includes(row.expectText.toLowerCase())
+}
+
+/** 1-based rank of the expected result, or null when absent. */
+export function rankOf(hits: readonly GoldenHit[], row: GoldenRow): number | null {
+  const i = hits.findIndex(h => matches(h, row))
+  return i < 0 ? null : i + 1
+}
+
+// --- deterministic typo variants --------------------------------------------
+
+/** A small seeded PRNG (mulberry32), so a seed always gives the same variants. */
+function prng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
+
+/**
+ * One edit (substitute, delete, insert or swap adjacent letters) inside a
+ * word of five or more letters, the length from which ADR 0001 allows one
+ * typo. House numbers and postcodes are never edited. Returns null when the
+ * query has no such word.
+ */
+export function typoVariant(q: string, seed: number): string | null {
+  const words = q.split(' ')
+  const eligible = words.map((w, i) => ({ w, i })).filter(({ w }) => /^\p{L}{5,}$/u.test(w))
+  if (!eligible.length)
+    return null
+  const rand = prng(seed)
+  const { w, i } = eligible[Math.floor(rand() * eligible.length)]!
+  // Never touch the first letter: prefix search keys on it.
+  const pos = 1 + Math.floor(rand() * (w.length - 1))
+  const letter = LETTERS[Math.floor(rand() * LETTERS.length)]!
+  const op = Math.floor(rand() * 4)
+  let edited: string
+  if (op === 0) edited = w.slice(0, pos) + (letter === w[pos] ? (letter === 'a' ? 'b' : 'a') : letter) + w.slice(pos + 1)
+  else if (op === 1) edited = w.slice(0, pos) + w.slice(pos + 1)
+  else if (op === 2) edited = w.slice(0, pos) + letter + w.slice(pos)
+  else edited = pos < w.length - 1 ? w.slice(0, pos) + w[pos + 1] + w[pos] + w.slice(pos + 2) : w.slice(0, pos - 1) + w[pos] + w[pos - 1]
+  if (edited === w)
+    edited = `${w}${letter}`
+  const out = [...words]
+  out[i] = edited
+  return out.join(' ')
+}
+
+/** Expand clean rows into prefix and typo rows (seeded), keeping the clean ones. */
+export function expandRows(clean: readonly GoldenRow[], seed = 1): GoldenRow[] {
+  const out: GoldenRow[] = []
+  clean.forEach((row, n) => {
+    out.push(row)
+    if (row.class !== 'clean')
+      return
+    const words = row.q.split(' ')
+    if (words.length > 2)
+      out.push({ ...row, class: 'prefix', q: `${words.slice(0, -1).join(' ')} ${words.at(-1)!.slice(0, Math.max(1, Math.ceil(words.at(-1)!.length / 2)))}`, maxRank: Math.max(row.maxRank ?? 1, 5), pinned: false })
+    const typo = typoVariant(row.q, seed * 100_003 + n)
+    if (typo)
+      out.push({ ...row, class: 'typo', q: typo, pinned: false })
+  })
+  return out
+}
+
+// --- evaluation ---------------------------------------------------------------
+
+async function keystrokesToTop5(row: GoldenRow, search: GoldenSearch): Promise<number | null> {
+  // Binary search over the typed prefix length: once the result is in the top
+  // five it is assumed to stay there as more is typed.
+  let lo = 1
+  let hi = row.q.length
+  let found: number | null = null
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const hits = await search({ q: row.q.slice(0, mid), proximity: row.proximity, countries: row.countries })
+    const rank = rankOf(hits, row)
+    if (rank !== null && rank <= 5) {
+      found = mid
+      hi = mid - 1
+    }
+    else {
+      lo = mid + 1
+    }
+  }
+  return found
+}
+
+export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenSearch, options: { keystrokes?: boolean } = {}): Promise<GoldenReport[]> {
+  const byCountry = new Map<string, GoldenRow[]>()
+  for (const row of rows) byCountry.set(row.country, [...(byCountry.get(row.country) ?? []), row])
+  const reports: GoldenReport[] = []
+  for (const [country, list] of [...byCountry.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const tally: Partial<Record<GoldenClass, { rows: number, at1: number, at5: number }>> = {}
+    const failures: GoldenReport['failures'] = []
+    const keystrokes: number[] = []
+    for (const row of list) {
+      const hits = await search({ q: row.q, proximity: row.proximity, countries: row.countries })
+      const rank = rankOf(hits, row)
+      const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
+      t.rows++
+      if (rank === 1) t.at1++
+      if (rank !== null && rank <= 5) t.at5++
+      if (rank === null || rank > (row.maxRank ?? 1))
+        failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned })
+      if (options.keystrokes && row.class === 'clean') {
+        const k = await keystrokesToTop5(row, search)
+        if (k !== null) keystrokes.push(k)
+      }
+    }
+    const byClass: GoldenReport['byClass'] = {}
+    for (const [cls, t] of Object.entries(tally) as Array<[GoldenClass, { rows: number, at1: number, at5: number }]>)
+      byClass[cls] = { rows: t.rows, recallAt1: t.at1 / t.rows, recallAt5: t.at5 / t.rows }
+    keystrokes.sort((a, b) => a - b)
+    reports.push({
+      country,
+      byClass,
+      medianKeystrokes: keystrokes.length ? keystrokes[Math.floor((keystrokes.length - 1) / 2)]! : null,
+      failures,
+      pinnedFailures: failures.filter(f => f.pinned).length,
+    })
+  }
+  return reports
+}
+
+export interface GoldenVerdict { ok: boolean, reasons: string[] }
+
+/**
+ * Pass or fail: thresholds on clean and typo recall@1, every pinned row,
+ * and no drop below the committed baseline by more than `tolerance`.
+ */
+export function judgeGolden(reports: readonly GoldenReport[], thresholds: GoldenThresholds = DEFAULT_GOLDEN_THRESHOLDS, baseline: Record<string, Partial<Record<GoldenClass, number>>> = {}, tolerance = 0.01): GoldenVerdict {
+  const reasons: string[] = []
+  for (const r of reports) {
+    if (r.pinnedFailures)
+      reasons.push(`${r.country}: ${r.pinnedFailures} pinned row(s) failed`)
+    const clean = r.byClass.clean?.recallAt1
+    const typo = r.byClass.typo?.recallAt1
+    if (clean !== undefined && clean < thresholds.clean)
+      reasons.push(`${r.country}: clean recall@1 ${(clean * 100).toFixed(1)}% < ${(thresholds.clean * 100).toFixed(0)}%`)
+    if (typo !== undefined && typo < thresholds.typo)
+      reasons.push(`${r.country}: typo recall@1 ${(typo * 100).toFixed(1)}% < ${(thresholds.typo * 100).toFixed(0)}%`)
+    for (const [cls, base] of Object.entries(baseline[r.country] ?? {}) as Array<[GoldenClass, number]>) {
+      const now = r.byClass[cls]?.recallAt1
+      if (now !== undefined && now < base - tolerance)
+        reasons.push(`${r.country}: ${cls} recall@1 dropped from ${(base * 100).toFixed(1)}% to ${(now * 100).toFixed(1)}%`)
+    }
+  }
+  return { ok: reasons.length === 0, reasons }
+}

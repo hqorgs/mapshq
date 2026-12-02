@@ -58,6 +58,16 @@ export default {
     },
   },
 
+  /**
+   * Golden-query suite (#59, `app/Search/golden.ts`): minimum recall@1 on clean
+   * full addresses and on one-typo variants, and how far a country may fall
+   * below its committed baseline (tests/golden/baseline.json) before failing.
+   */
+  golden: {
+    thresholds: { clean: 0.95, typo: 0.85 },
+    tolerance: 0.01,
+  },
+
   /** House-number resolution (#50, `app/Search/resolveHouseNumber.ts`). */
   resolve: {
     /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */
