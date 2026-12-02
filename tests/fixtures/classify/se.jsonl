@@ -1,0 +1,2 @@
+{"q": "Drottninggatan 1, 111 51 Stockholm", "tokens": [["drottninggatan", "word", "drottning gata"], ["1", "number", "1|"], ["111 51", "postcode", "11151"], ["stockholm", "word"]]}
+{"q": "sveavagen 44 lgh 1201 ", "tokens": [["sveavagen", "word", "svea vej"], ["44", "number", "44|"], ["lgh", "unit", "1201"], ["1201", "unit", "1201"]]}

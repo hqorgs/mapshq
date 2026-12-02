@@ -1,0 +1,2 @@
+{"q": "Karl Johans gate 1, 0154 Oslo", "tokens": [["karl", "word"], ["johans", "word"], ["gate", "streetType", "gata"], ["1", "number", "1|"], ["0154", "postcode", "0154"], ["oslo", "word"]]}
+{"q": "bogstadveien 12 ", "tokens": [["bogstadveien", "word", "bogstad vej"], ["12", "number", "12|"]]}

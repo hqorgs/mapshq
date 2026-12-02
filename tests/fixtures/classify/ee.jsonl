@@ -1,0 +1,2 @@
+{"q": "Pärnu mnt 10, 10148 Tallinn", "tokens": [["parnu", "word"], ["mnt", "streetType", "mnt"], ["10", "number", "10|"], ["10148", "postcode", "10148"], ["tallinn", "word"]], "also": {"10148": ["number"]}}
+{"q": "viru tn 5 ", "tokens": [["viru", "word"], ["tn", "streetType", "tn"], ["5", "number", "5|"]]}

@@ -1,0 +1,2 @@
+{"q": "ul. Marszałkowska 10/3, 00-950 Warszawa", "tokens": [["ul", "streetType", "ul"], ["marszalkowska", "word"], ["10/3", "number", "10|/3"], ["00-950", "postcode", "00950"], ["warszawa", "word"]]}
+{"q": "al jerozolimskie 65 m 3 ", "tokens": [["al", "streetType", "allee"], ["jerozolimskie", "word"], ["65", "number", "65|"], ["m", "unit", "3"], ["3", "unit", "3"]]}

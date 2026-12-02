@@ -1,0 +1,2 @@
+{"q": "Budapest, Andrássy út 60, 1062", "tokens": [["budapest", "word"], ["andrassy", "word"], ["ut", "streetType", "ut"], ["60", "number", "60|"], ["1062", "postcode", "1062"]], "also": {"1062": ["number"]}}
+{"q": "vaci u 12 ", "tokens": [["vaci", "word"], ["u", "streetType", "u"], ["12", "number", "12|"]]}

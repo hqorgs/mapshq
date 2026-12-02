@@ -1,0 +1,2 @@
+{"q": "Gedimino pr. 1, LT-01103 Vilnius", "tokens": [["gedimino", "word"], ["pr", "streetType", "pr"], ["1", "number", "1|"], ["lt-01103", "postcode", "01103"], ["vilnius", "word"]]}
+{"q": "pilies g 5 ", "tokens": [["pilies", "word"], ["g", "streetType", "g"], ["5", "number", "5|"]]}

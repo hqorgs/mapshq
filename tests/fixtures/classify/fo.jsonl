@@ -1,0 +1,2 @@
+{"q": "Niels Finsens gøta 1, 100 Tórshavn", "tokens": [["niels", "word"], ["finsens", "word"], ["gota", "streetType", "gata"], ["1", "number", "1|"], ["100", "postcode", "100"], ["torshavn", "word"]], "also": {"100": ["number"]}}
+{"q": "FO-100 torshavn", "tokens": [["fo-100", "postcode", "100"], ["torshavn", "word"]]}

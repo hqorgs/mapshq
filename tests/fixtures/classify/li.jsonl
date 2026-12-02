@@ -1,0 +1,2 @@
+{"q": "Städtle 1, 9490 Vaduz", "tokens": [["stadtle", "word"], ["1", "number", "1|"], ["9490", "postcode", "9490"], ["vaduz", "word"]], "also": {"9490": ["number"]}}
+{"q": "aulestrasse 5 ", "tokens": [["aulestrasse", "word", "aule str"], ["5", "number", "5|"]]}

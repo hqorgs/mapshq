@@ -1,0 +1,2 @@
+{"q": "Ilica 1, 10000 Zagreb", "tokens": [["ilica", "word"], ["1", "number", "1|"], ["10000", "postcode", "10000"], ["zagreb", "word"]], "also": {"10000": ["number"]}}
+{"q": "frankopanska ulica 5 ", "tokens": [["frankopanska", "word"], ["ulica", "streetType", "ul"], ["5", "number", "5|"]]}

@@ -1,0 +1,3 @@
+{"q": "Bahnhofstrasse 1, 8001 Zürich", "tokens": [["bahnhofstrasse", "word", "bahnhof str"], ["1", "number", "1|"], ["8001", "postcode", "8001"], ["zurich", "word"]], "also": {"8001": ["number"]}}
+{"q": "rue du rhone 48 ", "tokens": [["rue", "streetType", "rue"], ["du", "word"], ["rhone", "word"], ["48", "number", "48|"]]}
+{"q": "p.zza della riforma 1", "tokens": [["p zza", "streetType", "pl"], ["della", "word"], ["riforma", "word"], ["1", "number", "1|"]]}

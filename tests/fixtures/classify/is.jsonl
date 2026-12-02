@@ -1,0 +1,2 @@
+{"q": "Laugavegur 1, 101 Reykjavík", "tokens": [["laugavegur", "word", "lauga vej"], ["1", "number", "1|"], ["101", "postcode", "101"], ["reykjavik", "word"]], "also": {"101": ["number"]}}
+{"q": "austurstraeti 12 ", "tokens": [["austurstraeti", "word", "austur str"], ["12", "number", "12|"]]}

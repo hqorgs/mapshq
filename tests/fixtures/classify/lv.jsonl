@@ -1,0 +1,2 @@
+{"q": "Brīvības iela 1, Rīga, LV-1050", "tokens": [["brivibas", "word"], ["iela", "streetType", "iela"], ["1", "number", "1|"], ["riga", "word"], ["lv-1050", "postcode", "1050"]]}
+{"q": "raina bulv 19 dz 4 ", "tokens": [["raina", "word"], ["bulv", "streetType", "blvd"], ["19", "number", "19|"], ["dz", "unit", "4"], ["4", "unit", "4"]]}

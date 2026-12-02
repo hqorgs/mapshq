@@ -1,0 +1,3 @@
+{"q": "Rue de la Loi 16, 1000 Bruxelles", "tokens": [["rue", "streetType", "rue"], ["de", "word"], ["la", "word"], ["loi", "word"], ["16", "number", "16|"], ["1000", "postcode", "1000"], ["bruxelles", "word"]], "also": {"1000": ["number"]}}
+{"q": "veldstraat 3 bus 2 ", "tokens": [["veldstraat", "word", "veld str"], ["3", "number", "3|"], ["bus", "unit", "2"], ["2", "unit", "2"]]}
+{"q": "wetstraat 16", "tokens": [["wetstraat", "word", "wet str"], ["16", "number", "16|"]]}

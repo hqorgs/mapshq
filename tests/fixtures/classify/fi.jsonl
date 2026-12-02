@@ -1,0 +1,2 @@
+{"q": "Mannerheimintie 1, 00100 Helsinki", "tokens": [["mannerheimintie", "word", "mannerheimin vej"], ["1", "number", "1|"], ["00100", "postcode", "00100"], ["helsinki", "word"]]}
+{"q": "hameenkatu 5 as 12 ", "tokens": [["hameenkatu", "word", "hameen gata"], ["5", "number", "5|"], ["as", "unit", "12"], ["12", "unit", "12"]]}

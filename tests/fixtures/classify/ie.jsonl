@@ -1,0 +1,2 @@
+{"q": "1 O'Connell Street, Dublin, D01 F5P2", "tokens": [["1", "number", "1|"], ["o", "word"], ["connell", "word"], ["street", "streetType", "st"], ["dublin", "word"], ["d01 f5p2", "postcode", "d01f5p2"]]}
+{"q": "grafton st ", "tokens": [["grafton", "word"], ["st", "streetType", "st"]]}

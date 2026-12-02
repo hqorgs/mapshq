@@ -1,0 +1,2 @@
+{"q": "Str. Lipscani nr. 5, București 030031", "tokens": [["str", "streetType", "str"], ["lipscani", "word"], ["nr", "number"], ["5", "number", "5|"], ["bucuresti", "word"], ["030031", "postcode", "030031"]]}
+{"q": "bd unirii 12 bl a1 ap 4 ", "tokens": [["bd", "streetType", "blvd"], ["unirii", "word"], ["12", "number", "12|"], ["bl", "unit", "a1"], ["a1", "unit", "a1"], ["ap", "unit", "4"], ["4", "unit", "4"]]}

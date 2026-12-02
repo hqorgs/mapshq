@@ -1,0 +1,2 @@
+{"q": "1 Rue de la Gare, L-1009 Luxembourg", "tokens": [["1", "number", "1|"], ["rue", "streetType", "rue"], ["de", "word"], ["la", "word"], ["gare", "word"], ["l-1009", "postcode", "1009"], ["luxembourg", "word"]]}
+{"q": "12 bd royal ", "tokens": [["12", "number", "12|"], ["bd", "streetType", "blvd"], ["royal", "word"]]}

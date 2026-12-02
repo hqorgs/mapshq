@@ -1,0 +1,4 @@
+{"q": "hauptstr 12 ber", "tokens": [["hauptstr", "word", "haupt str"], ["12", "number", "12|"], ["ber", "word", "ber"]]}
+{"q": "Hauptstraße 12 a, 10115 Berlin", "tokens": [["hauptstrasse", "word", "haupt str"], ["12 a", "number", "12|a"], ["10115", "postcode", "10115"], ["berlin", "word"]], "also": {"10115": ["number"]}}
+{"q": "D-10115 berlin", "tokens": [["d-10115", "postcode", "10115"], ["berlin", "word"]]}
+{"q": "unter den linden 77 ", "tokens": [["unter", "word"], ["den", "word"], ["linden", "word"], ["77", "number", "77|"]]}

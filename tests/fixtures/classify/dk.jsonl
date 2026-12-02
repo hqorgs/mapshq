@@ -1,0 +1,2 @@
+{"q": "Vesterbrogade 1, 1620 København V", "tokens": [["vesterbrogade", "word", "vesterbro gata"], ["1", "number", "1|"], ["1620", "postcode", "1620"], ["kobenhavn", "word"], ["v", "word"]], "also": {"1620": ["number"]}}
+{"q": "jagtvej 3 ", "tokens": [["jagtvej", "word", "jagt vej"], ["3", "number", "3|"]]}

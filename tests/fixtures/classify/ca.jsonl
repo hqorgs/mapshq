@@ -1,0 +1,5 @@
+{"q": "24 Sussex Dr, Ottawa ON K1M 1M4", "tokens": [["24", "number", "24|"], ["sussex", "word"], ["dr", "streetType", "dr"], ["ottawa", "word"], ["on", "regionCode", "ON"], ["k1m 1m4", "postcode", "k1m1m4"]], "also": {"on": ["word"]}}
+{"q": "24 sussex dr, ottawa on ", "tokens": [["24", "number", "24|"], ["sussex", "word"], ["dr", "streetType", "dr"], ["ottawa", "word"], ["on", "regionCode", "ON"]], "also": {"on": ["word"]}}
+{"q": "1000 rue de la gauchetiere ouest", "tokens": [["1000", "number", "1000|"], ["rue", "streetType", "rue"], ["de", "word"], ["la", "word"], ["gauchetiere", "word"], ["ouest", "word"]]}
+{"q": "k1a 0b", "tokens": [["k1a 0b", "postcode", "k1a0b"]]}
+{"q": "123 boul rene levesque est, montreal qc", "tokens": [["123", "number", "123|"], ["boul", "streetType", "blvd"], ["rene", "word"], ["levesque", "word"], ["est", "word"], ["montreal", "word"], ["qc", "word"]], "also": {"qc": ["regionCode"]}}

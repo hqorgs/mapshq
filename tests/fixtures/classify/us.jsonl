@@ -1,0 +1,6 @@
+{"q": "1600 pennsy", "tokens": [["1600", "number", "1600|"], ["pennsy", "word", "pennsy"]]}
+{"q": "1600 Pennsylvania Ave NW, Washington, DC 20500", "tokens": [["1600", "number", "1600|"], ["pennsylvania", "word"], ["ave", "streetType", "ave"], ["nw", "word"], ["washington", "word"], ["dc", "regionCode", "DC"], ["20500", "postcode", "20500"]], "also": {"20500": ["number"], "dc": ["word"]}}
+{"q": "350 5th Ave Apt 5 ", "tokens": [["350", "number", "350|"], ["5th", "word"], ["ave", "streetType", "ave"], ["apt", "unit", "5"], ["5", "unit", "5"]], "also": {"5": ["number"]}}
+{"q": "12 1/2 Main St ", "tokens": [["12 1/2", "number", "12| 1/2"], ["main", "word"], ["st", "streetType", "st"]]}
+{"q": "742 Evergreen Ter # 4", "tokens": [["742", "number", "742|"], ["evergreen", "word"], ["ter", "streetType", "ter"], ["#", "unit", "4"], ["4", "unit", "4"]]}
+{"q": "20500-0003", "tokens": [["20500-0003", "postcode", "205000003"]]}

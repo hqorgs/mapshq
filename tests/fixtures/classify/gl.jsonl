@@ -1,0 +1,2 @@
+{"q": "Aqqusinersuaq 4, 3900 Nuuk", "tokens": [["aqqusinersuaq", "word"], ["4", "number", "4|"], ["3900", "postcode", "3900"], ["nuuk", "word"]], "also": {"3900": ["number"]}}
+{"q": "hans egedesvej 12 ", "tokens": [["hans", "word"], ["egedesvej", "word", "egedes vej"], ["12", "number", "12|"]]}

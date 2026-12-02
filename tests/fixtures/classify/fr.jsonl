@@ -1,0 +1,4 @@
+{"q": "75008 rue de", "tokens": [["75008", "postcode", "75008"], ["rue", "streetType", "rue"], ["de", "word", "de"]], "also": {"75008": ["number"]}}
+{"q": "12 bis rue de la paix", "tokens": [["12 bis", "number", "12|bis"], ["rue", "streetType", "rue"], ["de", "word"], ["la", "word"], ["paix", "word"]]}
+{"q": "1 av des champs elysees ", "tokens": [["1", "number", "1|"], ["av", "streetType", "ave"], ["des", "word"], ["champs", "word"], ["elysees", "word"]]}
+{"q": "F-75008 paris", "tokens": [["f-75008", "postcode", "75008"], ["paris", "word"]]}

@@ -1,0 +1,2 @@
+{"q": "Кнез Михаилова 1, 11000 Београд", "tokens": [["knez", "word"], ["mihailova", "word"], ["1", "number", "1|"], ["11000", "postcode", "11000"], ["beograd", "word"]], "also": {"11000": ["number"]}}
+{"q": "bulevar kralja aleksandra 73 ", "tokens": [["bulevar", "streetType", "blvd"], ["kralja", "word"], ["aleksandra", "word"], ["73", "number", "73|"]]}
