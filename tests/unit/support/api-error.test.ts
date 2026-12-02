@@ -30,3 +30,10 @@ describe('API error model (#63)', () => {
     expect(text).not.toContain('sk_live')
   })
 })
+
+describe('the OpenAPI skeleton matches the code', () => {
+  it('lists exactly the error catalogue', async () => {
+    const spec = await Bun.file(new URL('../../../docs/openapi/v1.skeleton.json', import.meta.url)).json() as { components: { schemas: { Problem: { properties: { code: { enum: string[] } } } } } }
+    expect([...spec.components.schemas.Problem.properties.code.enum].sort()).toEqual(Object.keys(API_ERRORS).sort())
+  })
+})

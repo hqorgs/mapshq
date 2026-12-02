@@ -53,6 +53,16 @@
             }
           },
           {
+            "name": "proximity",
+            "in": "query",
+            "required": false,
+            "description": "Bias point as lat,lng. Alternative to the lat and lng pair; sending both is invalid.",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?$"
+            }
+          },
+          {
             "name": "lat",
             "in": "query",
             "required": false,
@@ -244,6 +254,16 @@
             "description": "Comma-separated ISO 3166-1 alpha-2 codes",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "proximity",
+            "in": "query",
+            "required": false,
+            "description": "Bias point as lat,lng. Alternative to the lat and lng pair; sending both is invalid.",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?$"
             }
           },
           {
@@ -868,7 +888,17 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "enum": [
+                  "rooftop",
+                  "entrance",
+                  "parcel",
+                  "range",
+                  "interpolated",
+                  "centroid",
+                  null
+                ],
+                "description": "Finer location quality (ADR 0004); new values may be added within /v1."
               },
               "source": {
                 "type": [
@@ -1015,9 +1045,11 @@
               "scope_not_allowed",
               "secret_key_in_url",
               "not_found",
+              "gone",
               "unprocessable",
               "rate_limited",
               "quota_exceeded",
+              "internal_error",
               "unavailable"
             ]
           },
@@ -1030,6 +1062,10 @@
           "upgrade_url": {
             "type": "string",
             "format": "uri"
+          },
+          "param": {
+            "type": "string",
+            "description": "The request parameter at fault, for invalid_parameter."
           }
         }
       }
