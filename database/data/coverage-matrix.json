@@ -1,0 +1,3634 @@
+{
+  "version": 1,
+  "decision": "docs/adr/0003-data-sources.md",
+  "licenceReview": "docs/legal/data-licences.md",
+  "overtureRelease": "2026-11-18.0",
+  "reviewed": "2026-12-01",
+  "creditPlaceholders": {
+    "{year}": "year of the source release",
+    "{updated}": "date the publisher last updated the dataset",
+    "{downloaded}": "date MapsHQ fetched the dataset"
+  },
+  "countries": [
+    {
+      "blockedSources": [
+        "overture-ca-yt"
+      ],
+      "place": {
+        "sources": [
+          "geonames-ca"
+        ]
+      },
+      "code": "CA",
+      "name": "Canada",
+      "group": "north-america",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-ca-statcan",
+          "overture-ca-qc"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-ca-statcan",
+          "overture-ca-qc"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-ca-statcan",
+          "overture-ca-qc"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "The Yukon civic address source is blocked (licence not read); Yukon relies on the national register's rows.",
+        "No open source of Canadian postal codes is in the licence review: postcodes come only from address rows that carry one, expected to be sparse. Check at staging (#30)."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 16946268,
+        "streetKeys": 417703,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-StatCan-Open-Licence"
+      ],
+      "licenceRows": [
+        "S08",
+        "S09",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-mx"
+        ]
+      },
+      "code": "MX",
+      "name": "Mexico",
+      "group": "north-america",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-mx-inegi"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-mx-inegi"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-mx-inegi"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "15.7M of 30.7M Overture rows have no house number (B0), so about half of Mexican results resolve at street level."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 30726687,
+        "streetKeys": 698496,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-INEGI-Libre-Uso"
+      ],
+      "licenceRows": [
+        "S11",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [
+        "overture-us-mi-counties",
+        "overture-us-unread-local"
+      ],
+      "place": {
+        "sources": [
+          "geonames-us"
+        ]
+      },
+      "code": "US",
+      "name": "United States",
+      "group": "north-america",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-us-nad",
+          "overture-us-public-domain",
+          "overture-us-cc-by",
+          "overture-us-ca-fl-public-record",
+          "overture-us-mn",
+          "nad-us"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-us-nad",
+          "overture-us-public-domain",
+          "overture-us-cc-by",
+          "overture-us-ca-fl-public-record",
+          "overture-us-mn",
+          "nad-us",
+          "tiger-us"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-us-nad",
+          "nad-us",
+          "tiger-us"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "Overture describes US coverage as partial: the NAD plus county sources in a limited set of states. Per-state shortfall is measured in #23.",
+        "Allegan, Kent and Muskegon counties (MI) and the local sources with unread terms (CO, OR, Oakland County MI, MS, NYC, Carson City NV) are blocked and filtered out; those areas rely on the NAD where it has rows.",
+        "Where no address point exists, TIGER address ranges give interpolated numbers (#28); TIGER is not used for house points.",
+        "NAD point placement varies (rooftop, parcel centroid, entrance); parcel centroids must not be reported as rooftop (#23)."
+      ],
+      "owners": [
+        "M22",
+        "M23",
+        "M28",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 126202222,
+        "streetKeys": 5325647,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-MnGeo-Disclaimer",
+        "LicenseRef-PublicDomain",
+        "LicenseRef-US-State-PD-Judicial",
+        "LicenseRef-USGov-PD"
+      ],
+      "licenceRows": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S30",
+        "S33",
+        "S34"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-at"
+        ]
+      },
+      "code": "AT",
+      "name": "Austria",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-at"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-at"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-at"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 2523030,
+        "streetKeys": 135216,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-be"
+        ]
+      },
+      "code": "BE",
+      "name": "Belgium",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-be-wallonia",
+          "overture-be-flanders",
+          "overture-be-brussels"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-be-wallonia",
+          "overture-be-flanders",
+          "overture-be-brussels"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-be-wallonia",
+          "overture-be-flanders",
+          "overture-be-brussels"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 7007981,
+        "streetKeys": 143781,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-hr"
+        ]
+      },
+      "code": "HR",
+      "name": "Croatia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-hr"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-hr"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-hr"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 1683274,
+        "streetKeys": 62090,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-HR-Open-Licence"
+      ],
+      "licenceRows": [
+        "S23",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-cz"
+        ]
+      },
+      "code": "CZ",
+      "name": "Czechia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-cz"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-cz"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-cz"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "1.44M of 3.02M rows have no street (house numbers in villages without street names, B0); those resolve by locality and number."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 3022663,
+        "streetKeys": 86667,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-dk"
+        ]
+      },
+      "code": "DK",
+      "name": "Denmark",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-dk"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-dk"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-dk"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 3933282,
+        "streetKeys": 111950,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-DK-Frie-Geodata"
+      ],
+      "licenceRows": [
+        "S18",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-ee"
+        ]
+      },
+      "code": "EE",
+      "name": "Estonia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-ee"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-ee"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-ee"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "0.96M of 2.28M rows have no street (farm and village addresses by name, B0)."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 2279604,
+        "streetKeys": 19694,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "CC0-1.0"
+      ],
+      "licenceRows": [
+        "S17",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-fo"
+        ]
+      },
+      "code": "FO",
+      "name": "Faroe Islands",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-fo"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-fo"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-fo"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "Not named in #11; included because Overture covers it and B0 counted it."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 26489,
+        "streetKeys": 1793,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-FO-Umhvorvisstovan"
+      ],
+      "licenceRows": [
+        "S26",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-fi"
+        ]
+      },
+      "code": "FI",
+      "name": "Finland",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-fi"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-fi"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-fi"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 3670323,
+        "streetKeys": 281143,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-fr"
+        ]
+      },
+      "code": "FR",
+      "name": "France",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-fr"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-fr"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-fr"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 26055980,
+        "streetKeys": 2192108,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "etalab-2.0"
+      ],
+      "licenceRows": [
+        "S16",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-de"
+        ]
+      },
+      "code": "DE",
+      "name": "Germany",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-de-bw",
+          "overture-de-bb",
+          "overture-de-hh",
+          "overture-de-rp",
+          "overture-de-sl",
+          "overture-de-sn",
+          "overture-de-st",
+          "overture-de-th",
+          "overture-de-be",
+          "overture-de-he",
+          "overture-de-nw",
+          "overture-de-hb",
+          "overture-de-mv",
+          "overture-de-ni",
+          "overture-de-sh",
+          "osm-de-by"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-de-bw",
+          "overture-de-bb",
+          "overture-de-hh",
+          "overture-de-rp",
+          "overture-de-sl",
+          "overture-de-sn",
+          "overture-de-st",
+          "overture-de-th",
+          "overture-de-be",
+          "overture-de-he",
+          "overture-de-nw",
+          "overture-de-hb",
+          "overture-de-mv",
+          "overture-de-ni",
+          "overture-de-sh",
+          "osm-de-by"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-de-bw",
+          "overture-de-bb",
+          "overture-de-hh",
+          "overture-de-rp",
+          "overture-de-sl",
+          "overture-de-sn",
+          "overture-de-st",
+          "overture-de-th",
+          "overture-de-be",
+          "overture-de-he",
+          "overture-de-nw",
+          "overture-de-hb",
+          "overture-de-mv",
+          "overture-de-ni",
+          "overture-de-sh"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "Bavaria has no Overture source. It is served from the separate OSM gap layer (pending counsel) if #25 finds no open Bavarian house-coordinate source; until then Bavaria is at place level.",
+        "Overture describes German coverage as partial without saying where; #25 measures each Land against household counts."
+      ],
+      "owners": [
+        "M22",
+        "M25",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 19300594,
+        "streetKeys": 1004502,
+        "estimated": false
+      },
+      "regions": [
+        {
+          "code": "DE-BW",
+          "name": "Baden-Württemberg",
+          "address": {
+            "sources": [
+              "overture-de-bw"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-BY",
+          "name": "Bavaria",
+          "address": {
+            "sources": [
+              "osm-de-by"
+            ]
+          },
+          "expectedLevel": "place",
+          "note": "Not in Overture. Guaranteed level is place (GeoNames). The OSM gap layer adds streets and house numbers where OSM has them, after counsel review and only if #25 finds no open Bavarian source."
+        },
+        {
+          "code": "DE-BE",
+          "name": "Berlin",
+          "address": {
+            "sources": [
+              "overture-de-be"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-BB",
+          "name": "Brandenburg",
+          "address": {
+            "sources": [
+              "overture-de-bb"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-HB",
+          "name": "Bremen",
+          "address": {
+            "sources": [
+              "overture-de-hb"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-HH",
+          "name": "Hamburg",
+          "address": {
+            "sources": [
+              "overture-de-hh"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-HE",
+          "name": "Hesse",
+          "address": {
+            "sources": [
+              "overture-de-he"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-MV",
+          "name": "Mecklenburg-Vorpommern",
+          "address": {
+            "sources": [
+              "overture-de-mv"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-NI",
+          "name": "Lower Saxony",
+          "address": {
+            "sources": [
+              "overture-de-ni"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-NW",
+          "name": "North Rhine-Westphalia",
+          "address": {
+            "sources": [
+              "overture-de-nw"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-RP",
+          "name": "Rhineland-Palatinate",
+          "address": {
+            "sources": [
+              "overture-de-rp"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-SL",
+          "name": "Saarland",
+          "address": {
+            "sources": [
+              "overture-de-sl"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-SN",
+          "name": "Saxony",
+          "address": {
+            "sources": [
+              "overture-de-sn"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-ST",
+          "name": "Saxony-Anhalt",
+          "address": {
+            "sources": [
+              "overture-de-st"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-SH",
+          "name": "Schleswig-Holstein",
+          "address": {
+            "sources": [
+              "overture-de-sh"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        },
+        {
+          "code": "DE-TH",
+          "name": "Thuringia",
+          "address": {
+            "sources": [
+              "overture-de-th"
+            ]
+          },
+          "expectedLevel": "rooftop"
+        }
+      ],
+      "licences": [
+        "CC-BY-4.0",
+        "DL-DE-BY-2.0",
+        "DL-DE-ZERO-2.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S14",
+        "S15",
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-gl"
+        ]
+      },
+      "code": "GL",
+      "name": "Greenland",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-gl"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-gl"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-gl"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "Not named in #11; included because Overture covers it and B0 counted it."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 20297,
+        "streetKeys": 800,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-GL-Asiaq"
+      ],
+      "licenceRows": [
+        "S27",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-is"
+        ]
+      },
+      "code": "IS",
+      "name": "Iceland",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-is"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-is"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-is",
+          "overture-is-postal-cities"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 139777,
+        "streetKeys": 20356,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-IS-Reuse-Guidelines"
+      ],
+      "licenceRows": [
+        "S24",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-it"
+        ]
+      },
+      "code": "IT",
+      "name": "Italy",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-it"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-it"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-it"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 26841754,
+        "streetKeys": 1040229,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-lv"
+        ]
+      },
+      "code": "LV",
+      "name": "Latvia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-lv"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-lv"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-lv"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "0.23M of 0.55M rows have no street (B0)."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 550972,
+        "streetKeys": 18060,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [
+        "overture-li"
+      ],
+      "place": {
+        "sources": [
+          "geonames-li"
+        ]
+      },
+      "code": "LI",
+      "name": "Liechtenstein",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "street": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "The only address source (OGD v2) is blocked until its licence is read; places only."
+      ],
+      "owners": [
+        "M22",
+        "M24",
+        "M29"
+      ],
+      "b0": {
+        "addresses": 12966,
+        "streetKeys": 946,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-lt"
+        ]
+      },
+      "code": "LT",
+      "name": "Lithuania",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-lt"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-lt"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-lt"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 1131398,
+        "streetKeys": 57898,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-lu"
+        ]
+      },
+      "code": "LU",
+      "name": "Luxembourg",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-lu"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-lu"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-lu"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 179699,
+        "streetKeys": 8737,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "CC0-1.0"
+      ],
+      "licenceRows": [
+        "S17",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-nl"
+        ]
+      },
+      "code": "NL",
+      "name": "Netherlands",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-nl"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-nl"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-nl"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 9997689,
+        "streetKeys": 246482,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "CC0-1.0"
+      ],
+      "licenceRows": [
+        "S17",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-no"
+        ]
+      },
+      "code": "NO",
+      "name": "Norway",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-no"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-no"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-no"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 3592681,
+        "streetKeys": 114731,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-pl"
+        ]
+      },
+      "code": "PL",
+      "name": "Poland",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-pl"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-pl"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-pl"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "3.08M of 8.64M rows have no street (village addressing, B0); those resolve by locality and number."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 8638513,
+        "streetKeys": 280162,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-PL-NoConditions"
+      ],
+      "licenceRows": [
+        "S20",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [
+        "overture-pt"
+      ],
+      "place": {
+        "sources": [
+          "geonames-pt"
+        ]
+      },
+      "code": "PT",
+      "name": "Portugal",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "street": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "The only source is blocked in the licence review."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Overture lists Portugal (5.6M rows) but no licence for its INE source, so it is blocked; places only until a licence is found (#24 or a dados.gov.pt record)."
+      ],
+      "owners": [
+        "M22",
+        "M24",
+        "M29"
+      ],
+      "b0": {
+        "addresses": 5607450,
+        "streetKeys": 445086,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-rs"
+        ]
+      },
+      "code": "RS",
+      "name": "Serbia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-rs"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-rs"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-rs"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 2681230,
+        "streetKeys": 106497,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-RS-Open-Data"
+      ],
+      "licenceRows": [
+        "S22",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-sk"
+        ]
+      },
+      "code": "SK",
+      "name": "Slovakia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-sk"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-sk"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-sk"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [
+        "0.94M of 1.70M rows have no street (B0)."
+      ],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 1704346,
+        "streetKeys": 27904,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "CC0-1.0"
+      ],
+      "licenceRows": [
+        "S17",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-si"
+        ]
+      },
+      "code": "SI",
+      "name": "Slovenia",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-si"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-si"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-si"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 580377,
+        "streetKeys": 16477,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S12",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-es"
+        ]
+      },
+      "code": "ES",
+      "name": "Spain",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-es"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-es"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-es"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 15627615,
+        "streetKeys": 996119,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S13",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-ch"
+        ]
+      },
+      "code": "CH",
+      "name": "Switzerland",
+      "group": "europe-overture",
+      "inOverture": true,
+      "address": {
+        "sources": [
+          "overture-ch"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-ch"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-ch"
+        ]
+      },
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
+      "owners": [
+        "M22",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 3306298,
+        "streetKeys": 197153,
+        "estimated": false
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "LicenseRef-swisstopo-OGD"
+      ],
+      "licenceRows": [
+        "S19",
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-bg"
+        ]
+      },
+      "code": "BG",
+      "name": "Bulgaria",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [],
+        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+      },
+      "street": {
+        "sources": [],
+        "notAvailable": "No approved street source."
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "No approved postcode source."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+      ],
+      "owners": [
+        "M27",
+        "M29"
+      ],
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-cy"
+        ]
+      },
+      "code": "CY",
+      "name": "Cyprus",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [],
+        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+      },
+      "street": {
+        "sources": [],
+        "notAvailable": "No approved street source."
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "No approved postcode source."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+      ],
+      "owners": [
+        "M27",
+        "M29"
+      ],
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-gr"
+        ]
+      },
+      "code": "GR",
+      "name": "Greece",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-gr"
+        ]
+      },
+      "street": {
+        "sources": [
+          "osm-gr"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "osm-gr"
+        ]
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
+      ],
+      "owners": [
+        "M27",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 6000000,
+        "streetKeys": 260348,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-hu"
+        ]
+      },
+      "code": "HU",
+      "name": "Hungary",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-hu"
+        ]
+      },
+      "street": {
+        "sources": [
+          "osm-hu"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "osm-hu"
+        ]
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
+      ],
+      "owners": [
+        "M27",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 4500000,
+        "streetKeys": 195261,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-ie"
+        ]
+      },
+      "code": "IE",
+      "name": "Ireland",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-ie"
+        ]
+      },
+      "street": {
+        "sources": [
+          "osm-ie"
+        ]
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "Eircode is not open and no approved postcode source exists."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first.",
+        "Eircode (the national postcode database) is not open; postcodes are not available."
+      ],
+      "owners": [
+        "M27",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 2200000,
+        "streetKeys": 95461,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-mt"
+        ]
+      },
+      "code": "MT",
+      "name": "Malta",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [],
+        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+      },
+      "street": {
+        "sources": [],
+        "notAvailable": "No approved street source."
+      },
+      "postcode": {
+        "sources": [],
+        "notAvailable": "No approved postcode source."
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+      ],
+      "owners": [
+        "M27",
+        "M29"
+      ],
+      "licences": [
+        "CC-BY-4.0"
+      ],
+      "licenceRows": [
+        "S30"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-ro"
+        ]
+      },
+      "code": "RO",
+      "name": "Romania",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-ro"
+        ]
+      },
+      "street": {
+        "sources": [
+          "osm-ro"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "osm-ro"
+        ]
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
+      ],
+      "owners": [
+        "M27",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 9000000,
+        "streetKeys": 390522,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [],
+      "place": {
+        "sources": [
+          "geonames-se"
+        ]
+      },
+      "code": "SE",
+      "name": "Sweden",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-se"
+        ]
+      },
+      "street": {
+        "sources": [
+          "osm-se"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "osm-se"
+        ]
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
+      ],
+      "owners": [
+        "M27",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 4500000,
+        "streetKeys": 195261,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31"
+      ]
+    },
+    {
+      "blockedSources": [
+        "ons-postcodes-ni"
+      ],
+      "place": {
+        "sources": [
+          "geonames-gb"
+        ]
+      },
+      "code": "GB",
+      "name": "United Kingdom",
+      "group": "europe-gap",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "osm-gb"
+        ]
+      },
+      "street": {
+        "sources": [
+          "os-open-names-gb"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "os-code-point-open-gb",
+          "ons-postcodes-gb"
+        ]
+      },
+      "expectedLevel": "street",
+      "knownGaps": [
+        "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
+        "House numbers come only from the separate OSM gap layer, where OSM has them, after counsel review; they are never merged with OS data.",
+        "Northern Ireland: OS Open Names and Code-Point Open cover Great Britain only and NI postcodes (BT) are blocked, so NI is place level unless the OSM layer covers it."
+      ],
+      "owners": [
+        "M26",
+        "M29",
+        "M30"
+      ],
+      "b0": {
+        "addresses": 30000000,
+        "streetKeys": 1301741,
+        "estimated": true
+      },
+      "licences": [
+        "CC-BY-4.0",
+        "ODbL-1.0",
+        "OGL-UK-3.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31",
+        "S36",
+        "S37",
+        "S38"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "shareAlike": false,
+      "slug": "overture-us-nad",
+      "name": "Overture addresses: United States, National Address Database",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S01",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-USGov-PD",
+      "licenseName": "US federal work, not subject to copyright (NAD Access and Usage Licence)",
+      "licenseUrl": "https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer",
+      "attributionText": "National Address Database (NAD) from the U.S. Department of Transportation",
+      "notes": "Courtesy credit only. USDOT \"as is\" disclaimer goes in docs and customer terms; customer terms must state the data is not intended for use as a mailing list."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-public-domain",
+      "name": "Overture addresses: United States, public-domain county and city sources",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S02",
+      "status": "approved",
+      "licenseSpdx": "LicenseRef-PublicDomain",
+      "licenseName": "Public domain dedications per source (CC0 1.0, PDDL 1.0, public domain mark)",
+      "licenseUrl": "https://docs.overturemaps.org/attribution/",
+      "attributionText": "Address data from Los Angeles County, Fresno County, Santa Cruz County, Napa County and San Francisco (California), Massachusetts, New Orleans and Lackawanna County",
+      "notes": "Grouped row for the Overture US sources under CC0, PDDL or a public-domain mark. Courtesy credit by county or city name."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-cc-by",
+      "name": "Overture addresses: United States, CC BY 4.0 county and city sources",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S03",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Address data from Nevada County CA, Sacramento County CA, Hillsborough County FL, Manatee County FL, DeKalb County GA, Clarke County GA, City of Boise ID and Waupaca County WI, licensed under CC BY 4.0",
+      "notes": "Grouped row; the per-result credit should name the county or city (#44)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-ca-fl-public-record",
+      "name": "Overture addresses: United States, California and Florida county records",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S04",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-US-State-PD-Judicial",
+      "licenseName": "Public domain by judicial interpretation (public record), per Overture",
+      "licenseUrl": "https://docs.overturemaps.org/attribution/",
+      "attributionText": "County address data from California counties and the Florida Department of Revenue",
+      "notes": "Rests on case law Overture cites; counsel question 6 in the licence review."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-mn",
+      "name": "Overture addresses: United States, Minnesota (MnGeo)",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S05",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-MnGeo-Disclaimer",
+      "licenseName": "MnGeo disclaimer (no licence)",
+      "licenseUrl": "https://mn.gov/mngeo/gis-data-and-maps/disclaimer.jsp",
+      "attributionText": "MnGeo",
+      "region": "US-MN",
+      "notes": "The MnGeo disclaimer must be carried in docs and customer terms."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-mi-counties",
+      "name": "Overture addresses: United States, Michigan counties (Allegan, Kent, Muskegon)",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S06",
+      "status": "blocked",
+      "licenseSpdx": "LicenseRef-MI-County-Licence",
+      "licenseName": "County geospatial data licence agreements",
+      "licenseUrl": "https://maps.muskegoncountygis.com/open_data/documents/MCGIS_Data_Download_Use_Agreement.pdf",
+      "attributionText": "Reproduced with permission granted by Allegan, Kent and Muskegon counties",
+      "region": "US-MI",
+      "notes": "Revocable licences that reserve modification to the county. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-us-unread-local",
+      "name": "Overture addresses: United States, local sources with unread terms",
+      "country": "US",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S07",
+      "status": "blocked",
+      "licenseName": "Various local terms (not read)",
+      "attributionText": "Address data from Colorado, Oregon, Oakland County MI, Mississippi MARIS and DeSoto County, New York City and Carson City NV",
+      "notes": "Blocked until each publisher's terms are read and given its own row. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "nad-us",
+      "name": "National Address Database (direct download)",
+      "country": "US",
+      "provider": "nad",
+      "tier": "address",
+      "licenceRow": "S33",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-USGov-PD",
+      "licenseName": "US federal work, not subject to copyright (NAD Access and Usage Licence)",
+      "licenseUrl": "https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer",
+      "attributionText": "National Address Database (NAD) from the U.S. Department of Transportation",
+      "notes": "For NAD rows Overture omits (#23). Same conditions as the Overture NAD row."
+    },
+    {
+      "shareAlike": false,
+      "slug": "tiger-us",
+      "name": "Census TIGER/Line street names and address ranges",
+      "country": "US",
+      "provider": "tiger",
+      "tier": "street",
+      "licenceRow": "S34",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-USGov-PD",
+      "licenseName": "US federal work, not subject to copyright (17 U.S.C. 105)",
+      "licenseUrl": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+      "attributionText": "U.S. Census Bureau, TIGER/Line",
+      "notes": "\"TIGER\" must not appear in a MapsHQ product or plan name. Interpolated results must be marked as such (#28)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-ca-statcan",
+      "name": "Overture addresses: Canada, Statistics Canada National Address Register",
+      "country": "CA",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S08",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-StatCan-Open-Licence",
+      "licenseName": "Statistics Canada Open Licence",
+      "licenseUrl": "https://www.statcan.gc.ca/en/reference/licence",
+      "attributionText": "Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product.",
+      "notes": "Customer terms must pass on the ban on linking the data with other databases to identify individuals, businesses or organisations."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-ca-qc",
+      "name": "Overture addresses: Canada, Québec",
+      "country": "CA",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S09",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Government of Le ministère des Ressources naturelles et des Forêts, licensed under CC BY 4.0",
+      "region": "CA-QC"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-ca-yt",
+      "name": "Overture addresses: Canada, Yukon",
+      "country": "CA",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S10",
+      "status": "blocked",
+      "licenseName": "Open Government Licence - Yukon (not read)",
+      "licenseUrl": "https://open.yukon.ca/open-government-licence-yukon",
+      "attributionText": "Yukon data from Government of Yukon",
+      "region": "CA-YT",
+      "notes": "Licence page returned 403; blocked until read. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-mx-inegi",
+      "name": "Overture addresses: Mexico, INEGI",
+      "country": "MX",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S11",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-INEGI-Libre-Uso",
+      "licenseName": "Términos de Libre Uso de la Información del INEGI",
+      "licenseUrl": "https://www.inegi.org.mx/contenidos/inegi/doc/terminos_info.pdf",
+      "attributionText": "Fuente: INEGI, Censos Económicos, {updated}. Transformed by MapsHQ; not an INEGI product.",
+      "notes": "INEGI may change its terms at any time."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-at",
+      "name": "Overture addresses: Austria",
+      "country": "AT",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "© Austrian Address Register, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-be-wallonia",
+      "name": "Overture addresses: Belgium, Wallonia (ICAR)",
+      "country": "BE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Wallonia data from ICAR, licensed under CC BY 4.0",
+      "region": "BE-WAL"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-be-flanders",
+      "name": "Overture addresses: Belgium, Flanders (Adressenregister)",
+      "country": "BE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Flanders data from AR (Adressenregister), licensed under CC BY 4.0",
+      "region": "BE-VLG"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-be-brussels",
+      "name": "Overture addresses: Belgium, Brussels (UrbiS)",
+      "country": "BE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Brussels data from UrbiS, licensed under CC BY 4.0",
+      "region": "BE-BRU"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-cz",
+      "name": "Overture addresses: Czechia (ČÚZK)",
+      "country": "CZ",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx",
+      "attributionText": "ČÚZK, {year}. Contains data from Český úřad zeměměřický a katastrální, licensed under CC BY 4.0, adapted by MapsHQ",
+      "notes": "Share only with its metadata; describe adaptations."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-fi",
+      "name": "Overture addresses: Finland (Syke)",
+      "country": "FI",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Syke, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-hb",
+      "name": "Overture addresses: Germany, Bremen",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Landesamt GeoInformation Bremen, licensed under CC BY 4.0",
+      "region": "DE-HB"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-mv",
+      "name": "Overture addresses: Germany, Mecklenburg-Vorpommern",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Landesamt für innere Verwaltung Mecklenburg-Vorpommern, licensed under CC BY 4.0",
+      "region": "DE-MV"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-ni",
+      "name": "Overture addresses: Germany, Lower Saxony",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Landesamt für Geoinformation und Landesvermessung Niedersachsen, licensed under CC BY 4.0",
+      "region": "DE-NI"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-sh",
+      "name": "Overture addresses: Germany, Schleswig-Holstein",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://geodaten.schleswig-holstein.de/gaialight-sh/_apps/dladownload/lizenz.html",
+      "attributionText": "©GeoBasis-DE/LVermGeo SH, licensed under CC BY 4.0",
+      "region": "DE-SH"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-it",
+      "name": "Overture addresses: Italy (ANNCSU)",
+      "country": "IT",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU), licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-lv",
+      "name": "Overture addresses: Latvia",
+      "country": "LV",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Valsts zemes dienests, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-lt",
+      "name": "Overture addresses: Lithuania",
+      "country": "LT",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "State Enterprise Centre of Registers, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-no",
+      "name": "Overture addresses: Norway (Kartverket)",
+      "country": "NO",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Kartverket, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-si",
+      "name": "Overture addresses: Slovenia (GURS)",
+      "country": "SI",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S12",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GURS, licensed under CC BY 4.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-es",
+      "name": "Overture addresses: Spain (scne.es)",
+      "country": "ES",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S13",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "CC BY 4.0 under the IGN licence conditions",
+      "licenseUrl": "http://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf",
+      "attributionText": "Obra derivada de datos de direcciones {updated} CC-BY 4.0 scne.es",
+      "notes": "The credit must be visible together with the data: customers must show it where results are displayed (#87)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-bw",
+      "name": "Overture addresses: Germany, Baden-Württemberg",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL), dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-BW"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-bb",
+      "name": "Overture addresses: Germany, Brandenburg",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "GeoBasis-DE/LGB, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-BB"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-hh",
+      "name": "Overture addresses: Germany, Hamburg",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-HH"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-rp",
+      "name": "Overture addresses: Germany, Rhineland-Palatinate",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "GeoBasis-DE/LVermGeo RP, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-RP"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-sl",
+      "name": "Overture addresses: Germany, Saarland",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "GeoBasis-DE/LVermGeo SL, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-SL"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-sn",
+      "name": "Overture addresses: Germany, Saxony",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "Staatsbetrieb Geobasisinformation und Vermessung Sachsen, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-SN"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-st",
+      "name": "Overture addresses: Germany, Saxony-Anhalt",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "GeoBasis-DE/LVermGeo ST, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-ST"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-th",
+      "name": "Overture addresses: Germany, Thuringia",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S14",
+      "status": "conditional",
+      "licenseSpdx": "DL-DE-BY-2.0",
+      "licenseName": "Datenlizenz Deutschland Namensnennung 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "attributionText": "Freistaat Thüringen, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), data modified by MapsHQ",
+      "region": "DE-TH"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-be",
+      "name": "Overture addresses: Germany, Berlin",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S15",
+      "status": "approved",
+      "licenseSpdx": "DL-DE-ZERO-2.0",
+      "licenseName": "Datenlizenz Deutschland Zero 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+      "attributionText": "Geoportal Berlin",
+      "region": "DE-BE",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-he",
+      "name": "Overture addresses: Germany, Hesse",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S15",
+      "status": "approved",
+      "licenseSpdx": "DL-DE-ZERO-2.0",
+      "licenseName": "Datenlizenz Deutschland Zero 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+      "attributionText": "Hessische Verwaltung für Bodenmanagement und Geoinformation",
+      "region": "DE-HE",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-de-nw",
+      "name": "Overture addresses: Germany, North Rhine-Westphalia",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S15",
+      "status": "approved",
+      "licenseSpdx": "DL-DE-ZERO-2.0",
+      "licenseName": "Datenlizenz Deutschland Zero 2.0",
+      "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+      "attributionText": "Geobasis NRW",
+      "region": "DE-NW",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-fr",
+      "name": "Overture addresses: France (Base Adresse Nationale)",
+      "country": "FR",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S16",
+      "status": "conditional",
+      "licenseSpdx": "etalab-2.0",
+      "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "licenseUrl": "https://github.com/etalab/licence-ouverte/blob/master/LO.md",
+      "attributionText": "Base Adresse Nationale (adresse.data.gouv.fr), last updated {updated}, Licence Ouverte 2.0"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-nl",
+      "name": "Overture addresses: Netherlands (BAG)",
+      "country": "NL",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S17",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "BAG (Basisregistratie Adressen en Gebouwen) from PDOK, sourced from Kadaster",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-ee",
+      "name": "Overture addresses: Estonia (Land Board)",
+      "country": "EE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S17",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Estonian Land Board (Maa-amet)",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-lu",
+      "name": "Overture addresses: Luxembourg",
+      "country": "LU",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S17",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "The Luxembourg open data platform (data.public.lu)",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-sk",
+      "name": "Overture addresses: Slovakia (Ministry of Interior)",
+      "country": "SK",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S17",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Ministry of Interior of the Slovak Republic",
+      "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-dk",
+      "name": "Overture addresses: Denmark",
+      "country": "DK",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S18",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-DK-Frie-Geodata",
+      "licenseName": "Vilkår for brug af frie geografiske data (1 December 2022)",
+      "licenseUrl": "https://cdn1.gopublic.dk/klimadatastyrelsen/Media/638052180760639799/Vilk%C3%A5r%20for%20brug%20af%20frie%20geografiske%20data,%20opdateret%20november%202022.pdf",
+      "attributionText": "Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur, adressedata, {downloaded}",
+      "notes": "Front-page rule: name the agency on the front page if other sources are named there. Customer terms must link the Danish terms."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-ch",
+      "name": "Overture addresses: Switzerland (swisstopo)",
+      "country": "CH",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S19",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-swisstopo-OGD",
+      "licenseName": "swisstopo terms of use for free geodata (OGD)",
+      "licenseUrl": "https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste",
+      "attributionText": "©swisstopo"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-pl",
+      "name": "Overture addresses: Poland",
+      "country": "PL",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S20",
+      "status": "approved",
+      "licenseSpdx": "LicenseRef-PL-NoConditions",
+      "licenseName": "No conditions apply (Polish Law on Geodesy and Cartography; INSPIRE code)",
+      "licenseUrl": "https://inspire.ec.europa.eu/metadata-codelist/ConditionsApplyingToAccessAndUse/noConditionsApply",
+      "attributionText": "Poland data from the Polish Law on Geodesy and Cartography",
+      "notes": "No credit required; courtesy credit (Overture's line)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-pt",
+      "name": "Overture addresses: Portugal (Instituto Nacional de Estatística)",
+      "country": "PT",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S21",
+      "status": "blocked",
+      "licenseName": "None stated by Overture; none found",
+      "attributionText": "Instituto Nacional de Estatística",
+      "notes": "No licence found. Ask INE or find the dados.gov.pt record. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-rs",
+      "name": "Overture addresses: Serbia (Republički geodetski zavod)",
+      "country": "RS",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S22",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-RS-Open-Data",
+      "licenseName": "Serbian Open Data Portal data licence",
+      "licenseUrl": "https://data.gov.rs/sr/terms/",
+      "attributionText": "Republički geodetski zavod, data.gov.rs, downloaded {downloaded}, modified by MapsHQ"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-hr",
+      "name": "Overture addresses: Croatia (Državna geodetska uprava)",
+      "country": "HR",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S23",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-HR-Open-Licence",
+      "licenseName": "Otvorena dozvola (Croatian Open Licence)",
+      "licenseUrl": "https://data.gov.hr/otvorena-dozvola",
+      "attributionText": "Državna geodetska uprava, last updated {updated}, Open Licence (data.gov.hr/otvorena-dozvola), modified by MapsHQ"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-is",
+      "name": "Overture addresses: Iceland, Staðfangaskrá (HMS)",
+      "country": "IS",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S24",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-IS-Reuse-Guidelines",
+      "licenseName": "Icelandic guidelines on the reuse of public information (Information Act 140/2012)",
+      "licenseUrl": "https://gatt.lmi.is/geonetwork/srv/api/records/%7BA879D973-CA98-49D7-AA50-7BC35047E461%7D",
+      "attributionText": "Byggir á upplýsingum frá Húsnæðis-, mannvirkja- og skipulagsstofnun (HMS)"
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-is-postal-cities",
+      "name": "Overture addresses: Iceland, postal city names (Byggðastofnun)",
+      "country": "IS",
+      "provider": "overture",
+      "tier": "postcode",
+      "licenceRow": "S24",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-IS-Reuse-Guidelines",
+      "licenseName": "Byggðastofnun terms of use (Icelandic reuse guidelines)",
+      "licenseUrl": "https://gatt.lmi.is/geonetwork/srv/ice/catalog.search#/metadata/22e98d21-a86b-4b62-ad58-a6d17703b612",
+      "attributionText": "Byggt á gögnum frá Byggðastofnun",
+      "notes": "The Byggðastofnun record itself was not read (licence review S24)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-li",
+      "name": "Overture addresses: Liechtenstein",
+      "country": "LI",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S25",
+      "status": "blocked",
+      "licenseName": "OGD v2 (licence PDF returned 404; not read)",
+      "licenseUrl": "https://service.geo.llv.li/download//officialAdress/AbiOGDLizenz.pdf",
+      "attributionText": "Liechtensteinische Landesverwaltung",
+      "notes": "Blocked until the licence is read. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-fo",
+      "name": "Overture addresses: Faroe Islands (Umhvørvisstovan)",
+      "country": "FO",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S26",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-FO-Umhvorvisstovan",
+      "licenseName": "Faroese Environment Agency terms and conditions",
+      "licenseUrl": "https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english",
+      "attributionText": "Data from the Faroese Environment Agency, Umhvørvisstovan, address data, {downloaded}",
+      "notes": "Front-page rule and terms that travel, as Denmark."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-gl",
+      "name": "Overture addresses: Greenland (Asiaq)",
+      "country": "GL",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S27",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-GL-Asiaq",
+      "licenseName": "Terms of use for Asiaq geodata",
+      "licenseUrl": "https://www.asiaq.gl/wp-content/uploads/2026/04/EN_Terms_of_use_for_Asiaq_geodata.pdf",
+      "attributionText": "Contains data from Asiaq, Greenland Survey, address data, {downloaded}",
+      "notes": "Front-page rule and terms that travel, as Denmark."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-gb",
+      "name": "OpenStreetMap gap layer: United Kingdom",
+      "country": "GB",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-ie",
+      "name": "OpenStreetMap gap layer: Ireland",
+      "country": "IE",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-se",
+      "name": "OpenStreetMap gap layer: Sweden",
+      "country": "SE",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-hu",
+      "name": "OpenStreetMap gap layer: Hungary",
+      "country": "HU",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-ro",
+      "name": "OpenStreetMap gap layer: Romania",
+      "country": "RO",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-gr",
+      "name": "OpenStreetMap gap layer: Greece",
+      "country": "GR",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-de-by",
+      "name": "OpenStreetMap gap layer: Germany, Bavaria",
+      "country": "DE",
+      "region": "DE-BY",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "os-open-names-gb",
+      "name": "OS Open Names (Great Britain)",
+      "country": "GB",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S36",
+      "status": "conditional",
+      "licenseSpdx": "OGL-UK-3.0",
+      "licenseName": "Open Government Licence v3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attributionText": "Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}.",
+      "notes": "Streets, settlements and postcodes for Great Britain; no house-level addresses, no Northern Ireland."
+    },
+    {
+      "shareAlike": false,
+      "slug": "os-code-point-open-gb",
+      "name": "OS Code-Point Open (Great Britain)",
+      "country": "GB",
+      "provider": "national",
+      "tier": "postcode",
+      "licenceRow": "S37",
+      "status": "conditional",
+      "licenseSpdx": "OGL-UK-3.0",
+      "licenseName": "Open Government Licence v3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attributionText": "Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}. Contains National Statistics data © Crown copyright and database right {year}.",
+      "notes": "Unit postcode centroids for Great Britain; Northern Ireland not included."
+    },
+    {
+      "shareAlike": false,
+      "slug": "ons-postcodes-gb",
+      "name": "ONS postcode products (ONSPD, NSPL), Great Britain",
+      "country": "GB",
+      "provider": "national",
+      "tier": "postcode",
+      "licenceRow": "S38",
+      "status": "conditional",
+      "licenseSpdx": "OGL-UK-3.0",
+      "licenseName": "Open Government Licence v3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attributionText": "Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}. Source: Office for National Statistics licensed under the Open Government Licence v.3.0.",
+      "notes": "Great Britain rows only; BT rows are covered by ons-postcodes-ni and stripped at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "ons-postcodes-ni",
+      "name": "ONS postcode products, Northern Ireland (BT)",
+      "country": "GB",
+      "region": "GB-NIR",
+      "provider": "national",
+      "tier": "postcode",
+      "licenceRow": "S39",
+      "status": "blocked",
+      "licenseSpdx": "LicenseRef-NI-End-User-Licence",
+      "licenseName": "Northern Ireland End User Licence (internal business use only)",
+      "licenseUrl": "https://www.ons.gov.uk/methodology/geography/licences",
+      "attributionText": "Contains Land and Property Services data © Crown copyright and database right {year}",
+      "notes": "Commercial use needs a separate Land and Property Services licence. Strip BT rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-us",
+      "name": "GeoNames: United States",
+      "country": "US",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ca",
+      "name": "GeoNames: Canada",
+      "country": "CA",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-mx",
+      "name": "GeoNames: Mexico",
+      "country": "MX",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-at",
+      "name": "GeoNames: Austria",
+      "country": "AT",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-be",
+      "name": "GeoNames: Belgium",
+      "country": "BE",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-hr",
+      "name": "GeoNames: Croatia",
+      "country": "HR",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-cz",
+      "name": "GeoNames: Czechia",
+      "country": "CZ",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-dk",
+      "name": "GeoNames: Denmark",
+      "country": "DK",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ee",
+      "name": "GeoNames: Estonia",
+      "country": "EE",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-fi",
+      "name": "GeoNames: Finland",
+      "country": "FI",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-fr",
+      "name": "GeoNames: France",
+      "country": "FR",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-de",
+      "name": "GeoNames: Germany",
+      "country": "DE",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-is",
+      "name": "GeoNames: Iceland",
+      "country": "IS",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-it",
+      "name": "GeoNames: Italy",
+      "country": "IT",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-lv",
+      "name": "GeoNames: Latvia",
+      "country": "LV",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-li",
+      "name": "GeoNames: Liechtenstein",
+      "country": "LI",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-lt",
+      "name": "GeoNames: Lithuania",
+      "country": "LT",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-lu",
+      "name": "GeoNames: Luxembourg",
+      "country": "LU",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-nl",
+      "name": "GeoNames: Netherlands",
+      "country": "NL",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-no",
+      "name": "GeoNames: Norway",
+      "country": "NO",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-pl",
+      "name": "GeoNames: Poland",
+      "country": "PL",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-pt",
+      "name": "GeoNames: Portugal",
+      "country": "PT",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-rs",
+      "name": "GeoNames: Serbia",
+      "country": "RS",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-sk",
+      "name": "GeoNames: Slovakia",
+      "country": "SK",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-si",
+      "name": "GeoNames: Slovenia",
+      "country": "SI",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-es",
+      "name": "GeoNames: Spain",
+      "country": "ES",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ch",
+      "name": "GeoNames: Switzerland",
+      "country": "CH",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-fo",
+      "name": "GeoNames: Faroe Islands",
+      "country": "FO",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-gl",
+      "name": "GeoNames: Greenland",
+      "country": "GL",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-gb",
+      "name": "GeoNames: United Kingdom",
+      "country": "GB",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ie",
+      "name": "GeoNames: Ireland",
+      "country": "IE",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-se",
+      "name": "GeoNames: Sweden",
+      "country": "SE",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-hu",
+      "name": "GeoNames: Hungary",
+      "country": "HU",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ro",
+      "name": "GeoNames: Romania",
+      "country": "RO",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-gr",
+      "name": "GeoNames: Greece",
+      "country": "GR",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-bg",
+      "name": "GeoNames: Bulgaria",
+      "country": "BG",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-cy",
+      "name": "GeoNames: Cyprus",
+      "country": "CY",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-mt",
+      "name": "GeoNames: Malta",
+      "country": "MT",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
+      "notes": "Gazetteer dumps, not the web service."
+    }
+  ]
+}
