@@ -2,6 +2,7 @@ import type { CoverageMatrix, CoverageSource } from '../../database/data/coverag
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import DataSource from '../../app/Models/DataSource'
+import { loadSourceCredits } from '../../app/Search/attribution'
 import matrixJson from '../../database/data/coverage-matrix.json'
 import DataSourceSeeder, { missingAttribution, NO_ATTRIBUTION_LICENCES } from '../../database/seeders/DataSourceSeeder'
 
@@ -18,6 +19,13 @@ describe('source registry seeder', () => {
     await refreshDatabase()
     await new DataSourceSeeder().run()
   }, 60_000)
+
+  it('loads every source that is not blocked for attribution (#44)', async () => {
+    const credits = await loadSourceCredits()
+    const expected = matrix.sources.filter(s => s.status !== 'blocked').map(s => s.slug).sort()
+    expect([...credits.keys()].sort()).toEqual(expected)
+    expect(credits.get('overture-us-nad')?.attributionText).toBe('National Address Database (NAD) from the U.S. Department of Transportation')
+  })
 
   it('seeds one row per matrix source', async () => {
     const seeded = await rows()
