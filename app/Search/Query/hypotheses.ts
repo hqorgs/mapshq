@@ -1,0 +1,347 @@
+/**
+ * Hypothesis builder and country-profile selection (#48).
+ *
+ * From a query, pick the country profile to read it with and produce one
+ * or two hypotheses. A hypothesis fixes which token is the house number,
+ * which is the postcode, the folded text that goes to Tier 1 and the
+ * countries to filter on. House numbers and units never reach Tier 1; they
+ * are resolved from Tier 2 (#50).
+ *
+ * Pure: the only data it reads is the profile registry and the bundled
+ * country shapes, both loaded once at start.
+ */
+
+import type { CountryProfile } from '../CountryProfile'
+import type { Language } from '../profiles/languages'
+import type { LatLng, StreetHypothesis } from '../StreetIndex'
+import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
+import { PROFILES, profileFor } from '../profiles'
+import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
+import { classify } from './classify'
+import { countryAt } from './countryAt'
+import { tokenize } from './tokenize'
+
+/** Never more than this many hypotheses for one query. */
+export const MAX_HYPOTHESES = 2
+
+/** Profile used when nothing in the request or the query points elsewhere. */
+export const DEFAULT_COUNTRY = 'US'
+
+export interface HypothesisContext {
+  /** Explicit `countries` parameter: a filter, and the only profiles considered. */
+  countries?: string[]
+  /** `lat`/`lng`: a ranking bias; its country picks the profile. */
+  proximity?: LatLng
+  /** `CF-IPCountry`, passed only when the request demonstrably came through Cloudflare (#57, #93). */
+  ipCountry?: string
+  /** Maximum Tier 1 hits per hypothesis. */
+  limit?: number
+}
+
+/** How the profile was chosen, strongest first. */
+export type ProfileSource = 'countries' | 'proximity' | 'ip' | 'language' | 'default'
+
+export interface ProfileChoice {
+  profile: CountryProfile
+  source: ProfileSource
+}
+
+export interface Hypothesis {
+  /** Country profile the query was read with (upper-case ISO code). */
+  country: string
+  source: ProfileSource
+  /** What goes to Tier 1. */
+  search: StreetHypothesis
+  houseNumber?: HouseNumber
+  /** Compact postcode; it also stays in `search.text`. */
+  postcode?: string
+  unit?: { designator: string, value: string }
+  /** Region code (upper case) typed in the query; it also stays in `search.text`. */
+  regionCode?: string
+  /**
+   * Why this reading exists: the `primary` one, the leading number read as
+   * a postcode instead (`postcode-not-number`), or a second profile that
+   * reads the query differently (`other-profile`).
+   */
+  reason: 'primary' | 'postcode-not-number' | 'other-profile'
+  classified: ClassifiedQuery
+}
+
+/** Street-type form to the languages that use it. */
+const FORM_LANGUAGES: ReadonlyMap<string, readonly Language[]> = (() => {
+  const map = new Map<string, Language[]>()
+  for (const type of STREET_TYPES) {
+    for (const [language, forms] of Object.entries(type.forms) as Array<[Language, readonly string[]]>) {
+      for (const form of forms) {
+        const list = map.get(form) ?? []
+        if (!list.includes(language))
+          list.push(language)
+        map.set(form, list)
+      }
+    }
+  }
+  return map
+})()
+
+/** Glued street-type suffix to the languages that glue it, longest first. */
+const COMPOUND_LANGUAGES: ReadonlyArray<[string, readonly Language[]]> = (() => {
+  const map = new Map<string, Language[]>()
+  for (const [language, suffixes] of Object.entries(COMPOUND_SUFFIXES) as Array<[Language, readonly string[]]>) {
+    for (const suffix of suffixes)
+      map.set(suffix, [...(map.get(suffix) ?? []), language])
+  }
+  return [...map.entries()].sort((a, b) => b[0].length - a[0].length)
+})()
+
+/** Languages in the order their main country appears in the registry, for breaking ties. */
+const LANGUAGE_ORDER: readonly Language[] = [...new Set(PROFILES.flatMap(p => p.languages))]
+
+/**
+ * Which language the street words of the query are in, if any: each
+ * street-type form counts for the languages that use it, weighted by how
+ * specific it is (`rue` is French only; `pl` is shared by many). A word
+ * still being typed counts half.
+ */
+export function queryLanguage(query: TokenizedQuery): Language | undefined {
+  const scores = new Map<Language, number>()
+  const add = (languages: readonly Language[], weight: number): void => {
+    for (const language of languages)
+      scores.set(language, (scores.get(language) ?? 0) + weight / languages.length)
+  }
+  for (const token of query.tokens) {
+    if (token.shape !== 'word')
+      continue
+    const weight = token.partial ? 0.5 : 1
+    const languages = FORM_LANGUAGES.get(token.text)
+    if (languages) {
+      add(languages, weight)
+      continue
+    }
+    if (token.partial)
+      continue
+    const compound = COMPOUND_LANGUAGES.find(([suffix]) => token.text.length - suffix.length >= MIN_COMPOUND_STEM && token.text.endsWith(suffix))
+    if (compound)
+      add(compound[1], weight)
+  }
+  let best: Language | undefined
+  let bestScore = 0
+  for (const language of LANGUAGE_ORDER) {
+    const score = scores.get(language) ?? 0
+    if (score > bestScore) {
+      best = language
+      bestScore = score
+    }
+  }
+  return best
+}
+
+/** The profile that speaks a language as its canonical language, else the first that speaks it. */
+function profileForLanguage(language: Language): CountryProfile | undefined {
+  return PROFILES.find(p => p.languages[0] === language) ?? PROFILES.find(p => p.languages.includes(language))
+}
+
+/**
+ * Candidate profiles, best first, at most two. Order of authority:
+ * explicit `countries`, the country containing the proximity point,
+ * `CF-IPCountry`, then the language implied by a street-type word. A
+ * language that the chosen country does not speak adds its own profile as
+ * a second candidate.
+ */
+export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
+  const language = queryLanguage(query)
+  const explicit = (context.countries ?? []).map(c => profileFor(c)).filter((p): p is CountryProfile => !!p)
+
+  if (explicit.length) {
+    const rank = (p: CountryProfile): number => (!language ? 0 : p.languages[0] === language ? 0 : p.languages.includes(language) ? 1 : 2)
+    return explicit
+      .map((profile, order) => ({ profile, order }))
+      .sort((a, b) => rank(a.profile) - rank(b.profile) || a.order - b.order)
+      .slice(0, MAX_HYPOTHESES)
+      .map(({ profile }) => ({ profile, source: 'countries' as const }))
+  }
+
+  const choices: ProfileChoice[] = []
+  const near = context.proximity ? countryAt(context.proximity) : null
+  const nearProfile = near ? profileFor(near) : undefined
+  const ipProfile = context.ipCountry ? profileFor(context.ipCountry) : undefined
+  if (nearProfile)
+    choices.push({ profile: nearProfile, source: 'proximity' })
+  else if (ipProfile)
+    choices.push({ profile: ipProfile, source: 'ip' })
+
+  const spoken = language ? profileForLanguage(language) : undefined
+  if (spoken && language && !choices[0]?.profile.languages.includes(language))
+    choices.push({ profile: spoken, source: 'language' })
+
+  if (!choices.length)
+    choices.push({ profile: profileFor(DEFAULT_COUNTRY)!, source: 'default' })
+  return choices.slice(0, MAX_HYPOTHESES)
+}
+
+interface Reading {
+  houseNumber?: { token: number, value: HouseNumber }
+  postcode?: number
+  /** The leading house number could also be the postcode: a second reading. */
+  alternative?: 'postcode-not-number'
+}
+
+const top = (token: ClassifiedToken): string => token.candidates[0]!.class
+const numberOf = (token: ClassifiedToken): HouseNumber | undefined => token.candidates.find(c => c.class === 'number' && c.houseNumber)?.houseNumber
+function isFullPostcode(token: ClassifiedToken, profile: CountryProfile): boolean {
+  const candidate = token.candidates.find(c => c.class === 'postcode')
+  return !!candidate?.value && profile.postcode.full.test(candidate.value)
+}
+
+/** Decide which token is the house number and which is the postcode under one profile. */
+function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
+  const tokens = classified.tokens
+  const reading: Reading = {}
+  const firstIndex = tokens.findIndex(t => top(t) !== 'unit')
+  const first = tokens[firstIndex]
+
+  // A leading number: the house number in number-first countries, the postcode in
+  // number-last ones and where a five-digit leading code cannot be a house number.
+  if (first && numberOf(first) && first.shape !== 'word') {
+    const postcode = isFullPostcode(first, profile) && first.shape === 'number'
+    if (profile.numberPosition === 'first') {
+      if (postcode && first.text.length >= 5 && profile.code !== 'US') {
+        reading.postcode = firstIndex
+      }
+      else {
+        reading.houseNumber = { token: firstIndex, value: numberOf(first)! }
+        if (postcode)
+          reading.alternative = 'postcode-not-number'
+      }
+    }
+    else if (postcode) {
+      reading.postcode = firstIndex
+    }
+  }
+
+  // A house number after the street words: the last one in the street's segment.
+  if (!reading.houseNumber) {
+    const streetSegment = tokens.find(t => top(t) === 'word' || top(t) === 'streetType')?.segment
+    let chosen: number | undefined
+    let seenWord = false
+    tokens.forEach((token, i) => {
+      if (token.segment !== streetSegment || i === reading.postcode)
+        return
+      if (top(token) === 'word' || top(token) === 'streetType')
+        seenWord = true
+      else if (seenWord && top(token) === 'number' && numberOf(token))
+        chosen = i
+    })
+    if (chosen === undefined && first && reading.postcode === undefined && top(first) === 'number' && numberOf(first))
+      chosen = firstIndex
+    if (chosen !== undefined)
+      reading.houseNumber = { token: chosen, value: numberOf(tokens[chosen]!)! }
+  }
+
+  if (reading.postcode === undefined) {
+    const index = tokens.findIndex((t, i) => i !== reading.houseNumber?.token && top(t) === 'postcode' && isFullPostcode(t, profile))
+    if (index >= 0)
+      reading.postcode = index
+  }
+  return reading
+}
+
+function hypothesisFrom(
+  classified: ClassifiedQuery,
+  profile: CountryProfile,
+  reading: Reading,
+  choice: ProfileChoice,
+  reason: Hypothesis['reason'],
+  context: HypothesisContext,
+): Hypothesis {
+  const words: string[] = []
+  let lastInText: ClassifiedToken | undefined
+  let unit: Hypothesis['unit']
+  let regionCode: string | undefined
+  let postcode: string | undefined
+
+  classified.tokens.forEach((token, i) => {
+    if (i === reading.houseNumber?.token)
+      return
+    const best = token.candidates[0]!
+    if (best.class === 'unit') {
+      if (best.role === 'designator')
+        unit = { designator: token.text, value: best.value ?? '' }
+      else if (unit && !unit.value)
+        unit.value = token.text
+      return
+    }
+    if (best.class === 'number' && best.role === 'marker')
+      return
+    if (i === reading.postcode) {
+      postcode = token.candidates.find(c => c.class === 'postcode')!.value!
+      words.push(postcode)
+    }
+    else if (best.class === 'regionCode') {
+      regionCode = best.value
+      words.push(token.text)
+    }
+    else if ((best.class === 'word' || best.class === 'streetType') && !token.partial) {
+      words.push(best.value ?? token.text)
+    }
+    else {
+      words.push(token.text)
+    }
+    lastInText = token
+  })
+
+  const search: StreetHypothesis = {
+    text: words.join(' '),
+    prefix: !!lastInText?.partial,
+  }
+  const countries = (context.countries ?? []).map(c => c.toUpperCase()).filter(c => profileFor(c))
+  if (countries.length)
+    search.countries = countries
+  if (context.proximity)
+    search.proximity = context.proximity
+  if (context.limit)
+    search.limit = context.limit
+
+  const hypothesis: Hypothesis = { country: profile.code, source: choice.source, search, reason, classified }
+  if (reading.houseNumber)
+    hypothesis.houseNumber = reading.houseNumber.value
+  if (postcode)
+    hypothesis.postcode = postcode
+  if (unit)
+    hypothesis.unit = unit
+  if (regionCode)
+    hypothesis.regionCode = regionCode
+  return hypothesis
+}
+
+const key = (h: Hypothesis): string => JSON.stringify([h.search.text, h.houseNumber ?? null, h.postcode ?? null])
+
+/**
+ * One or two hypotheses for a query. The second exists only when the first
+ * is ambiguous: a leading number that could be the postcode, or a second
+ * profile that reads the query differently. Never more than two.
+ */
+export function buildHypotheses(input: TokenizedQuery | string, context: HypothesisContext = {}): Hypothesis[] {
+  const query = typeof input === 'string' ? tokenize(input) : input
+  if (!query.tokens.length)
+    return []
+
+  const [primary, secondary] = selectProfiles(query, context)
+  const out: Hypothesis[] = []
+  const add = (h: Hypothesis): void => {
+    if (out.length < MAX_HYPOTHESES && !out.some(o => key(o) === key(h)))
+      out.push(h)
+  }
+
+  const classified = classify(query, primary!.profile)
+  const reading = read(classified, primary!.profile)
+  add(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context))
+
+  if (reading.alternative === 'postcode-not-number' && reading.houseNumber)
+    add(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context))
+
+  if (secondary) {
+    const other = classify(query, secondary.profile)
+    add(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context))
+  }
+  return out
+}

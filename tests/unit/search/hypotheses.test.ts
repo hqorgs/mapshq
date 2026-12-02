@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'bun:test'
+import { buildHypotheses, MAX_HYPOTHESES, queryLanguage, selectProfiles } from '../../../app/Search/Query/hypotheses'
+import { tokenize } from '../../../app/Search/Query/tokenize'
+import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
+
+const BERLIN = { lat: 52.52, lng: 13.4 }
+const LONDON = { lat: 51.5, lng: -0.12 }
+const PARIS = { lat: 48.86, lng: 2.35 }
+
+describe('reference queries from the architecture ADR', () => {
+  it('1600 pennsy: house number 1600, Tier 1 query pennsy', () => {
+    const [h, ...rest] = buildHypotheses('1600 pennsy')
+    expect(rest).toEqual([])
+    expect(h!.country).toBe('US')
+    expect(h!.houseNumber).toEqual({ number: '1600', suffix: '' })
+    expect(h!.search).toMatchObject({ text: 'pennsy', prefix: true })
+    expect(h!.postcode).toBeUndefined()
+  })
+
+  it('hauptstr 12 ber: house number 12, query haupt str ber under a number-last profile', () => {
+    const [h, ...rest] = buildHypotheses('hauptstr 12 ber')
+    expect(rest).toEqual([])
+    expect(h!.country).toBe('DE')
+    expect(h!.houseNumber).toEqual({ number: '12', suffix: '' })
+    expect(h!.search).toMatchObject({ text: 'haupt str ber', prefix: true })
+  })
+
+  it('10 downing st: house number 10, query downing st', () => {
+    for (const context of [{}, { proximity: LONDON }, { countries: ['GB'] }]) {
+      const [h, ...rest] = buildHypotheses('10 downing st', context)
+      expect(rest).toEqual([])
+      expect(h!.houseNumber).toEqual({ number: '10', suffix: '' })
+      expect(h!.search.text).toBe('downing st')
+    }
+    expect(buildHypotheses('10 downing st', { proximity: LONDON })[0]!.country).toBe('GB')
+  })
+
+  it('75008 rue de: postcode 75008 stays in the query, no house number', () => {
+    for (const context of [{}, { proximity: PARIS }, { countries: ['FR'] }]) {
+      const [h, ...rest] = buildHypotheses('75008 rue de', context)
+      expect(rest).toEqual([])
+      expect(h!.country).toBe('FR')
+      expect(h!.postcode).toBe('75008')
+      expect(h!.houseNumber).toBeUndefined()
+      expect(h!.search.text).toBe('75008 rue de')
+    }
+  })
+})
+
+describe('country selection order', () => {
+  it('uses the explicit countries parameter first, as a filter', () => {
+    const [h] = buildHypotheses('hauptstr 12 ber', { countries: ['at', 'de'], proximity: PARIS, ipCountry: 'US' })
+    expect(h!.source).toBe('countries')
+    expect(['AT', 'DE']).toContain(h!.country)
+    expect(h!.search.countries).toEqual(['AT', 'DE'])
+  })
+
+  it('then the country containing the proximity point', () => {
+    const [choice] = selectProfiles(tokenize('12 main'), { proximity: BERLIN, ipCountry: 'US' })
+    expect(choice).toMatchObject({ source: 'proximity' })
+    expect(choice!.profile.code).toBe('DE')
+  })
+
+  it('then CF-IPCountry', () => {
+    const [choice] = selectProfiles(tokenize('12 main'), { ipCountry: 'gb' })
+    expect(choice).toMatchObject({ source: 'ip' })
+    expect(choice!.profile.code).toBe('GB')
+  })
+
+  it('then the language implied by a street-type word', () => {
+    expect(selectProfiles(tokenize('rue de rivoli'))[0]!.profile.code).toBe('FR')
+    expect(selectProfiles(tokenize('via roma 1'))[0]!.profile.code).toBe('IT')
+    expect(selectProfiles(tokenize('hauptstrasse 5'))[0]!.profile.code).toBe('DE')
+    // Spanish is the canonical language of Mexico and Spain; registry order picks Mexico.
+    expect(selectProfiles(tokenize('calle mayor 5'))[0]!.profile.languages[0]).toBe('es')
+    expect(queryLanguage(tokenize('rue de'))).toBe('fr')
+  })
+
+  it('falls back to the default profile', () => {
+    expect(selectProfiles(tokenize('1600 pennsy'))).toMatchObject([{ source: 'default' }])
+  })
+
+  it('never filters by proximity or IP country, only biases', () => {
+    const [h] = buildHypotheses('10 downing st', { proximity: LONDON, ipCountry: 'GB' })
+    expect(h!.search.countries).toBeUndefined()
+    expect(h!.search.proximity).toEqual(LONDON)
+  })
+
+  it('ignores countries outside the launch set', () => {
+    const [h] = buildHypotheses('1600 pennsy', { countries: ['BR', 'us'] })
+    expect(h!.search.countries).toEqual(['US'])
+  })
+})
+
+describe('number position', () => {
+  it('reads a leading number as the house number in number-first profiles', () => {
+    expect(buildHypotheses('221b baker st', { countries: ['GB'] })[0]!.houseNumber).toEqual({ number: '221', suffix: 'b' })
+    expect(buildHypotheses('12 rue de la paix', { countries: ['FR'] })[0]!.houseNumber).toEqual({ number: '12', suffix: '' })
+  })
+
+  it('reads the number after the street words as the house number in number-last profiles', () => {
+    const [h] = buildHypotheses('straße des 17. juni 31', { countries: ['DE'] })
+    expect(h!.houseNumber).toEqual({ number: '31', suffix: '' })
+    expect(h!.search.text).toBe('str des 17 juni')
+    expect(buildHypotheses('kalverstraat 1 ', { countries: ['NL'] })[0]!.houseNumber).toEqual({ number: '1', suffix: '' })
+  })
+
+  it('reads a leading five-digit token in a French or German context as the postcode', () => {
+    for (const [q, country] of [['75008 rue de', 'FR'], ['10115 berlin', 'DE']] as const) {
+      const hypotheses = buildHypotheses(q, { countries: [country] })
+      expect(hypotheses).toHaveLength(1)
+      expect(hypotheses[0]!.postcode).toBe(q.slice(0, 5))
+      expect(hypotheses[0]!.houseNumber).toBeUndefined()
+    }
+  })
+
+  it('keeps house-number suffixes', () => {
+    expect(buildHypotheses('hauptstr 12 a', { countries: ['DE'] })[0]!.houseNumber).toEqual({ number: '12', suffix: 'a' })
+    expect(buildHypotheses('12 bis rue de la paix', { countries: ['FR'] })[0]!.houseNumber).toEqual({ number: '12', suffix: 'bis' })
+  })
+})
+
+describe('query-side canonicalization', () => {
+  it('splits compounds and canonicalises street types like the index side', () => {
+    expect(buildHypotheses('hauptstrasse 12 ', { countries: ['DE'] })[0]!.search.text).toBe('haupt str')
+    expect(buildHypotheses('1 avenue des champs elysees ', { countries: ['FR'] })[0]!.search.text).toBe('ave des champs elysees')
+    expect(buildHypotheses('1600 pennsylvania avenue northwest ', { countries: ['US'] })[0]!.search.text).toBe('pennsylvania ave nw')
+  })
+
+  it('treats the last token as a prefix and never as a complete street type or region code while typing', () => {
+    const [typing] = buildHypotheses('10 downing stree', { countries: ['GB'] })
+    expect(typing!.search).toMatchObject({ text: 'downing stree', prefix: true })
+    const [done] = buildHypotheses('10 downing street ', { countries: ['GB'] })
+    expect(done!.search).toMatchObject({ text: 'downing st', prefix: false })
+    const [region] = buildHypotheses('1600 pennsylvania ave nw washington dc', { countries: ['US'] })
+    expect(region!.regionCode).toBeUndefined()
+    expect(buildHypotheses('1600 pennsylvania ave nw washington dc ', { countries: ['US'] })[0]!.regionCode).toBe('DC')
+  })
+
+  it('keeps postcodes in the query in compact form and removes units', () => {
+    const [h] = buildHypotheses('10 downing st, london sw1a 2aa', { countries: ['GB'] })
+    expect(h!.postcode).toBe('sw1a2aa')
+    expect(h!.search.text).toBe('downing st london sw1a2aa')
+    const [unit] = buildHypotheses('350 5th ave apt 5 ', { countries: ['US'] })
+    expect(unit!.unit).toEqual({ designator: 'apt', value: '5' })
+    expect(unit!.search.text).toBe('5th ave')
+  })
+
+  it('drops house-number markers', () => {
+    const [h] = buildHypotheses('str lipscani nr 5 ', { countries: ['RO'] })
+    expect(h!.houseNumber).toEqual({ number: '5', suffix: '' })
+    expect(h!.search.text).toBe('str lipscani')
+  })
+})
+
+describe('ambiguity rules', () => {
+  it('adds a postcode reading when a leading number could be either', () => {
+    const hypotheses = buildHypotheses('20500 pennsylvania', { countries: ['US'] })
+    expect(hypotheses).toHaveLength(2)
+    expect(hypotheses[0]).toMatchObject({ reason: 'primary', houseNumber: { number: '20500' } })
+    expect(hypotheses[1]).toMatchObject({ reason: 'postcode-not-number', postcode: '20500' })
+    expect(hypotheses[1]!.houseNumber).toBeUndefined()
+    expect(hypotheses[1]!.search.text).toBe('20500 pennsylvania')
+  })
+
+  it('adds a second profile when the IP country and the street language disagree', () => {
+    const hypotheses = buildHypotheses('hauptstr 12 ber', { ipCountry: 'US' })
+    expect(hypotheses.map(h => [h.country, h.reason])).toEqual([['US', 'primary'], ['DE', 'other-profile']])
+    expect(hypotheses[1]!.search.text).toBe('haupt str ber')
+  })
+
+  it('does not add a second profile when the country speaks the street language', () => {
+    expect(buildHypotheses('rue sherbrooke 12', { ipCountry: 'CA' })).toHaveLength(1)
+    expect(buildHypotheses('bahnhofstrasse 1', { proximity: { lat: 47.37, lng: 8.54 } })).toHaveLength(1)
+  })
+
+  it('drops a second hypothesis that reads the same as the first', () => {
+    expect(buildHypotheses('main 12', { countries: ['DE', 'AT'] })).toHaveLength(1)
+  })
+
+  it('never produces more than two hypotheses', () => {
+    const queries = ['20500 hauptstrasse 12', '12345 rue de la paix 3, 75008', '1 2 3 4 5', 'apt 5 # 6 12 bis', 'sw1a 2aa 10 downing st', '00-950 ul marszalkowska 10/3']
+    const contexts = [{}, { ipCountry: 'US' }, { proximity: BERLIN }, { countries: PROFILE_COUNTRIES.slice() }, { countries: ['US', 'DE', 'FR'] }]
+    for (const q of queries) {
+      for (const context of contexts)
+        expect(buildHypotheses(q, context).length).toBeLessThanOrEqual(MAX_HYPOTHESES)
+    }
+  })
+
+  it('returns nothing for an empty query', () => {
+    expect(buildHypotheses('')).toEqual([])
+    expect(buildHypotheses('  , ')).toEqual([])
+  })
+})
