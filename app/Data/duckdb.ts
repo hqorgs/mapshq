@@ -1,0 +1,63 @@
+/**
+ * The project's DuckDB (`pantry/.bin/duckdb`), driven as a child process.
+ *
+ * `duckdbExec` runs statements for their effect (COPY, CREATE); `duckdbRows`
+ * streams a query's rows as objects without holding the result in memory,
+ * which is how the builders read tens of millions of rows. BIGINT columns
+ * that may exceed 2^53 (street ids) must be cast to VARCHAR in the query:
+ * rows arrive as JSON.
+ */
+
+import { mkdirSync } from 'node:fs'
+import { path } from '@stacksjs/path'
+
+export interface DuckDbOptions {
+  /** Load httpfs and point it at Overture's bucket region. Default false. */
+  s3?: boolean
+}
+
+function prelude(options: DuckDbOptions): string {
+  const tmp = path.projectPath('storage/framework/cache/duckdb')
+  mkdirSync(tmp, { recursive: true })
+  const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; SET s3_region=\'us-west-2\'; ' : ''
+  return `${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; `
+}
+
+function binary(): string {
+  return path.projectPath('pantry/.bin/duckdb')
+}
+
+/** Run statements; throws with DuckDB's message on failure. */
+export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Promise<void> {
+  const proc = Bun.spawn([binary(), '-c', prelude(options) + sql], { stdout: 'ignore', stderr: 'pipe' })
+  const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
+  if (code !== 0)
+    throw new Error(`duckdb exited ${code}: ${err.trim()}`)
+}
+
+/** Stream the rows of one query. */
+export async function* duckdbRows<T>(sql: string, options: DuckDbOptions = {}): AsyncGenerator<T> {
+  // The prelude's SETs print nothing in jsonlines mode, so stdout is the query's rows only.
+  const proc = Bun.spawn([binary(), '-jsonlines', '-c', prelude(options) + sql], { stdout: 'pipe', stderr: 'pipe' })
+  const stderr = new Response(proc.stderr).text()
+  const decoder = new TextDecoder()
+  let rest = ''
+  let finished = false
+  try {
+    for await (const chunk of proc.stdout) {
+      const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
+      rest = lines.pop() ?? ''
+      for (const line of lines) {
+        if (line) yield JSON.parse(line) as T
+      }
+    }
+    if (rest.trim()) yield JSON.parse(rest) as T
+    finished = true
+  }
+  finally {
+    if (!finished) proc.kill()
+    const code = await proc.exited
+    if (finished && code !== 0)
+      throw new Error(`duckdb exited ${code}: ${(await stderr).trim()}`)
+  }
+}

@@ -1,0 +1,113 @@
+# Tier 2 address store, format version 1
+
+The Tier 2 store holds every house number of a shard (one country, or part of one) in a read-only
+SQLite file, `addr-<shard>.sqlite`, with one row per street. House numbers never enter RAM-resident
+search structures: a lookup is one primary-key read, a decode and a binary search (ADR 0001, #35).
+
+- Encoder, decoder and search: `app/Search/tier2/codec.ts`
+- Builder: `app/Search/tier2/build.ts`, run by `app/Jobs/BuildAddressStoreJob.ts`
+- Street id: `app/Data/StreetKey.ts`
+- Tests: `tests/data/tier2-codec.test.ts`
+
+Measured on all of France (Overture `2026-11-18.0`): 26,051,677 addresses on 2,189,190 streets in
+224.8 MB, **8.63 bytes per address** including SQLite overhead; every address decoded identically
+after encoding. Benchmark B5 (#8) has the full measurement.
+
+## File
+
+```sql
+CREATE TABLE street (id INTEGER PRIMARY KEY, hn BLOB NOT NULL);
+CREATE TABLE source (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE);
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+```
+
+- `street.id` is the street id: XXH64 (seed 0) of the canonical key
+  `COUNTRY|region|locality|street` (each part folded by `foldText`, #31) with the top bit cleared.
+  It is the Tier 1 document id as a decimal string. 63 bits keep it a positive SQLite integer.
+- `street.hn` is the house-number blob below.
+- `source` is the store's global source table: blobs refer to sources by `source.id`, and the
+  resolved address reports `source.slug`.
+- `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
+  `release`, `streets` and `addresses`.
+- `PRAGMA user_version` is the format version and `PRAGMA application_id` is `0x4D485132` ("MHQ2").
+- Page size 4096. Rows are inserted in ascending id order into an empty table, so leaf pages are
+  full without a VACUUM. The file is left in rollback-journal mode so a read-only open needs no
+  `-wal` or `-shm` file.
+
+Next to the file, `addr-<shard>.manifest.json` records the format and normalization versions,
+shard, release, byte size, SHA-256, page size, street and address counts, the source table, and the
+`PRAGMA quick_check` result and duration measured at build time. The reader (#49) refuses a file
+whose manifest does not match it and does not repeat the check on every start.
+
+## Blob
+
+All integers are unsigned LEB128 varints unless noted; "zigzag" is a varint of
+`n >= 0 ? 2n : -2n - 1`. Coordinates are integers in millionths of a degree (1e-6), which is the
+precision the store guarantees to round-trip.
+
+```text
+blob     := version:u8 entryCount:varint strings sources entry*
+strings  := count:varint (byteLength:varint utf8:bytes)*
+sources  := count:varint globalSourceId:varint*
+```
+
+`version` is 1. A decoder refuses any other value. The string table holds every suffix, postcode
+and unit used by the blob, each once, in first-use order. The source table maps the blob's local
+source indexes to `source.id`.
+
+```text
+entry    := flags:u8 numberDelta:varint
+            [suffix:varint]                       if flags.hasSuffix
+            dLat:zigzag dLng:zigzag
+            [sourceIndex:varint]                  if flags.source = 7
+            [postcode:varint]                     if flags.postcodeChanges
+            [rangeSpan:varint rangeDLat:zigzag rangeDLng:zigzag]   if placement = range
+            [unitHeader:varint unit*]             if flags.hasUnits
+unit     := string:varint dLat:zigzag dLng:zigzag
+```
+
+| Flag bits | Meaning |
+|---|---|
+| 0-1 | placement: 0 rooftop, 1 entrance, 2 parcel, 3 range |
+| 2 | has units |
+| 3 | has suffix |
+| 4 | postcode changes |
+| 5-7 | local source index 0 to 6; 7 means the index follows as a varint |
+
+- **Order.** Entries are sorted by (number, suffix), suffix in code-unit order.
+  `numberDelta` is the difference from the previous entry's number (the first is from 0).
+- **House number.** The numeric part is the leading digits (no leading zero, at most nine digits)
+  and the suffix is everything after it, verbatim: `12bis` is 12 and `bis`, `12 1/2` is 12 and
+  ` 1/2`, `45/56` is 45 and `/56`. A value that does not fit that shape (`S/N`, `A12`, `012`) is
+  stored with number 0 and a suffix of U+0000 followed by the whole value, so every house number
+  round-trips exactly.
+- **Point.** The delta is from a prediction: the point of the last entry whose number has the same
+  parity (the same side of the street in most countries), or the previous entry's point when no
+  entry of that parity came before; the first entry is relative to (0, 0).
+- **Postcode.** Each entry has the postcode of the previous entry unless the flag is set; then the
+  varint is 0 for none or a string-table index plus 1.
+- **Range.** A TIGER address range (#28) for a street without points: `rangeSpan` is
+  `(end - number) * 4 + parity` with parity 0 all, 1 odd, 2 even; the range runs from the entry's
+  point to the end point, given as a delta from the entry's point. A span is at most 10,000.
+- **Units.** Secondary addresses at one number hang off a base entry. `unitHeader` is
+  `count * 2 + isAddress`: `isAddress` is 0 when the base number has no unit-less address and the
+  entry only carries its units. Each unit's point is a delta from the base entry's point. Units
+  inherit the base entry's postcode, source and placement; addresses that differ in any of those are
+  separate entries at the same number.
+
+The decoder checks every count against the bytes left and every index against its table, so a
+corrupt blob fails with `Tier2FormatError` instead of allocating or reading out of bounds.
+
+## Lookup
+
+`findHouseNumber(decodeStreet(blob), "12bis")` binary-searches the decoded entries and returns the
+exact entries (suffix compared without case or surrounding spaces), the nearest same-parity entries
+below and above, and a covering range. `scanHouseNumber(blob, ...)` returns the same without
+decoding past the target. Placement is kept explicit so confidence (#50) can map it without a
+rebuild: an exact rooftop or entrance point is `rooftop`; a parcel centroid, a covering range or a
+same-parity bracket is `interpolated`; otherwise the result falls back to the street.
+
+## Changing the format
+
+Any change to the byte layout bumps `TIER2_FORMAT_VERSION` in `codec.ts`, this document's title,
+and the manifest. Releases built with another version are rebuilt, never read.

@@ -1,0 +1,337 @@
+/**
+ * Writes a Tier 2 address store, `addr-<shard>.sqlite`, and its manifest
+ * (#35, docs/data/tier2-format.md).
+ *
+ * The input is one street at a time in ascending street id order, which is
+ * what lets SQLite append every row to the right edge of the table b-tree
+ * and leave the pages full: no VACUUM, no index rebuild. A repeated or
+ * descending id stops the build, which is also the last line of defence
+ * against a street id collision (#33).
+ *
+ * A data artifact, not an application database: it is written and read with
+ * `bun:sqlite` directly. Opening it through a framework connection is
+ * stacksjs/stacks#3574 (S30).
+ */
+
+import type { AddressInput, Placement, RangeSpan } from './codec'
+import { Database } from 'bun:sqlite'
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { NORMALIZATION_VERSION } from '../normalize'
+import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses } from './codec'
+
+/** `PRAGMA application_id` of every Tier 2 file: 'MHQ2'. */
+export const TIER2_APPLICATION_ID = 0x4D485132
+export const TIER2_FORMAT = 'mapshq-tier2'
+
+/**
+ * 4 KiB pages: one page per point read, matching the OS page size, so a cold
+ * lookup costs one leaf read plus a contiguous overflow chain for long
+ * streets. Larger pages trim per-page overhead but multiply cold reads.
+ */
+export const TIER2_PAGE_SIZE = 4096
+
+/** One address as the builder receives it: a codec input with its source slug. */
+export interface AddressRecord {
+  houseNumber: string
+  unit?: string | null
+  latE6: number
+  lngE6: number
+  postcode?: string | null
+  /** Source slug, e.g. `fr/75/statewide` or `ban`. */
+  source: string
+  placement: Placement
+  range?: RangeSpan
+}
+
+export interface StreetAddresses {
+  id: bigint
+  addresses: AddressRecord[]
+}
+
+export interface BuildAddressStoreOptions {
+  /** Directory that receives `addr-<shard>.sqlite` and `addr-<shard>.manifest.json`. */
+  outDir: string
+  /** Shard name, e.g. a country code (`fr`). */
+  shard: string
+  /** Release id recorded in the manifest. */
+  release?: string
+  /** Decode every blob after encoding and compare it with the input (the lossless check). Default true. */
+  verify?: boolean
+  /** Called every `progressEvery` streets. */
+  onProgress?: (streets: number, addresses: number) => void
+  progressEvery?: number
+}
+
+/** Written next to the store; the reader (#49) and the publisher (#41) trust it. */
+export interface AddressStoreManifest {
+  format: typeof TIER2_FORMAT
+  formatVersion: number
+  normalizationVersion: number
+  shard: string
+  release: string | null
+  file: string
+  bytes: number
+  sha256: string
+  pageSize: number
+  streets: number
+  addresses: number
+  sources: string[]
+  quickCheck: string
+  quickCheckMs: number
+  builtAt: string
+}
+
+export interface BuildAddressStoreResult {
+  manifest: AddressStoreManifest
+  path: string
+  manifestPath: string
+  /** Size of every blob, in street id order (for size distributions). */
+  blobSizes: Uint32Array
+  blobBytes: number
+  /** Addresses compared after a round trip (0 when `verify` was off). */
+  verified: number
+}
+
+export class AddressStoreBuildError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AddressStoreBuildError'
+  }
+}
+
+export function storeFileName(shard: string): string {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(shard))
+    throw new AddressStoreBuildError(`bad shard name: ${shard}`)
+  return `addr-${shard}.sqlite`
+}
+
+export function manifestFileName(shard: string): string {
+  return `addr-${shard}.manifest.json`
+}
+
+const MAX_SQLITE_ID = (1n << 63n) - 1n
+
+function canonical(a: AddressInput): string {
+  const r = a.range ? `${a.range.end}/${a.range.parity}/${a.range.endLatE6}/${a.range.endLngE6}` : ''
+  return [a.houseNumber, a.unit ?? '', a.latE6, a.lngE6, a.postcode ?? '', a.sourceId, a.placement, r].join('\u0001')
+}
+
+/** Throws unless `decoded` holds exactly the addresses of `input`, in any order. */
+export function assertSameAddresses(id: bigint, input: readonly AddressInput[], decoded: readonly AddressInput[]): void {
+  const a = input.map(canonical).sort()
+  const b = decoded.map(canonical).sort()
+  if (a.length !== b.length)
+    throw new AddressStoreBuildError(`street ${id}: ${a.length} addresses in, ${b.length} decoded`)
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i])
+      throw new AddressStoreBuildError(`street ${id}: round trip changed ${JSON.stringify(a[i])} into ${JSON.stringify(b[i])}`)
+  }
+}
+
+async function sha256(file: string): Promise<string> {
+  const hasher = new Bun.CryptoHasher('sha256')
+  for await (const chunk of Bun.file(file).stream()) hasher.update(chunk)
+  return hasher.digest('hex')
+}
+
+/** Build one store file. Replaces an existing file of the same shard. */
+export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> | Iterable<StreetAddresses>, options: BuildAddressStoreOptions): Promise<BuildAddressStoreResult> {
+  const verify = options.verify ?? true
+  const file = storeFileName(options.shard)
+  const path = join(options.outDir, file)
+  const manifestPath = join(options.outDir, manifestFileName(options.shard))
+  mkdirSync(dirname(path), { recursive: true })
+  for (const f of [path, `${path}-journal`, manifestPath]) {
+    if (existsSync(f)) rmSync(f)
+  }
+
+  const db = new Database(path, { create: true, readwrite: true, strict: true })
+  const sources: string[] = []
+  const sourceIds = new Map<string, number>()
+  const sourceId = (slug: string): number => {
+    let id = sourceIds.get(slug)
+    if (id === undefined) {
+      id = sources.length
+      sources.push(slug)
+      sourceIds.set(slug, id)
+    }
+    return id
+  }
+
+  let streetCount = 0
+  let addressCount = 0
+  let verified = 0
+  let blobBytes = 0
+  let sizes = new Uint32Array(1 << 16)
+  try {
+    db.run(`PRAGMA page_size = ${TIER2_PAGE_SIZE}`)
+    db.run('PRAGMA journal_mode = OFF')
+    db.run('PRAGMA synchronous = OFF')
+    db.run('PRAGMA locking_mode = EXCLUSIVE')
+    db.run('PRAGMA cache_size = -65536')
+    db.run('CREATE TABLE street (id INTEGER PRIMARY KEY, hn BLOB NOT NULL)')
+    db.run('CREATE TABLE source (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE)')
+    db.run('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID')
+    const insert = db.prepare('INSERT INTO street (id, hn) VALUES (?, ?)')
+
+    let lastId = -1n
+    let batch = 0
+    const every = options.progressEvery ?? 100_000
+    db.run('BEGIN')
+    for await (const street of streets) {
+      if (street.id <= lastId)
+        throw new AddressStoreBuildError(`street ids must be strictly ascending: ${street.id} after ${lastId} (a repeat is an id collision or unsorted input)`)
+      if (street.id < 0n || street.id > MAX_SQLITE_ID)
+        throw new AddressStoreBuildError(`street id ${street.id} is outside 0..2^63-1`)
+      if (!street.addresses.length)
+        throw new AddressStoreBuildError(`street ${street.id} has no addresses`)
+      lastId = street.id
+      const input: AddressInput[] = street.addresses.map(a => ({
+        houseNumber: a.houseNumber,
+        unit: a.unit ?? null,
+        latE6: a.latE6,
+        lngE6: a.lngE6,
+        postcode: a.postcode ?? null,
+        sourceId: sourceId(a.source),
+        placement: a.placement,
+        ...(a.range ? { range: a.range } : {}),
+      }))
+      const blob = encodeStreet(input)
+      if (verify) {
+        assertSameAddresses(street.id, input, toAddresses(decodeStreet(blob).entries))
+        verified += input.length
+      }
+      insert.run(street.id, blob)
+      if (streetCount === sizes.length) {
+        const grown = new Uint32Array(sizes.length * 2)
+        grown.set(sizes)
+        sizes = grown
+      }
+      sizes[streetCount] = blob.length
+      blobBytes += blob.length
+      streetCount++
+      addressCount += input.length
+      if (++batch === 20_000) {
+        db.run('COMMIT')
+        db.run('BEGIN')
+        batch = 0
+      }
+      if (options.onProgress && streetCount % every === 0)
+        options.onProgress(streetCount, addressCount)
+    }
+    db.run('COMMIT')
+
+    const addSource = db.prepare('INSERT INTO source (id, slug) VALUES (?, ?)')
+    const addMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)')
+    db.transaction(() => {
+      sources.forEach((slug, id) => addSource.run(id, slug))
+      const meta: Record<string, string> = {
+        format: TIER2_FORMAT,
+        format_version: String(TIER2_FORMAT_VERSION),
+        normalization_version: String(NORMALIZATION_VERSION),
+        shard: options.shard,
+        release: options.release ?? '',
+        streets: String(streetCount),
+        addresses: String(addressCount),
+      }
+      for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
+    })()
+    insert.finalize()
+    addSource.finalize()
+    addMeta.finalize()
+    db.run(`PRAGMA user_version = ${TIER2_FORMAT_VERSION}`)
+    db.run(`PRAGMA application_id = ${TIER2_APPLICATION_ID}`)
+    // Leave the file in rollback-journal mode so a read-only open needs no -wal or -shm.
+    db.run('PRAGMA journal_mode = DELETE')
+  }
+  catch (error) {
+    db.close(false)
+    rmSync(path, { force: true })
+    throw error
+  }
+  db.close(true)
+
+  const check = new Database(path, { readonly: true })
+  const started = performance.now()
+  const quickCheck = (check.query('PRAGMA quick_check').all() as Array<{ quick_check: string }>).map(r => r.quick_check).join('; ')
+  const quickCheckMs = performance.now() - started
+  check.close()
+  if (quickCheck !== 'ok')
+    throw new AddressStoreBuildError(`PRAGMA quick_check failed on ${file}: ${quickCheck}`)
+
+  const manifest: AddressStoreManifest = {
+    format: TIER2_FORMAT,
+    formatVersion: TIER2_FORMAT_VERSION,
+    normalizationVersion: NORMALIZATION_VERSION,
+    shard: options.shard,
+    release: options.release ?? null,
+    file,
+    bytes: statSync(path).size,
+    sha256: await sha256(path),
+    pageSize: TIER2_PAGE_SIZE,
+    streets: streetCount,
+    addresses: addressCount,
+    sources,
+    quickCheck,
+    quickCheckMs: Math.round(quickCheckMs),
+    builtAt: new Date().toISOString(),
+  }
+  await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  return { manifest, path, manifestPath, blobSizes: sizes.slice(0, streetCount), blobBytes, verified }
+}
+
+/** One row of the staging contract the job reads (one address, already keyed by street id). */
+export interface StagedAddressRow {
+  street_id: string
+  house_number: string
+  unit: string | null
+  postcode: string | null
+  lat_e6: number
+  lng_e6: number
+  placement: Placement
+  source: string
+  range_end: number | null
+  range_parity: RangeSpan['parity'] | null
+  range_end_lat_e6: number | null
+  range_end_lng_e6: number | null
+}
+
+/** Group staged rows (sorted by street id) into streets. */
+export async function* groupStagedRows(rows: AsyncIterable<StagedAddressRow> | Iterable<StagedAddressRow>): AsyncGenerator<StreetAddresses> {
+  let current: StreetAddresses | undefined
+  let currentKey = ''
+  for await (const row of rows) {
+    if (row.street_id !== currentKey) {
+      if (current) yield current
+      currentKey = row.street_id
+      current = { id: BigInt(row.street_id), addresses: [] }
+    }
+    current!.addresses.push({
+      houseNumber: row.house_number,
+      unit: row.unit,
+      latE6: row.lat_e6,
+      lngE6: row.lng_e6,
+      postcode: row.postcode,
+      source: row.source,
+      placement: row.placement,
+      ...(row.range_end !== null && row.range_parity !== null
+        ? { range: { end: row.range_end, parity: row.range_parity, endLatE6: row.range_end_lat_e6 ?? row.lat_e6, endLngE6: row.range_end_lng_e6 ?? row.lng_e6 } }
+        : {}),
+    })
+  }
+  if (current) yield current
+}
+
+const quote = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
+
+/**
+ * The query that streams a staging Parquet (`street_id BIGINT` plus the
+ * `StagedAddressRow` columns) in street id order.
+ */
+export function stagedRowsSql(input: string): string {
+  // Ordered by the BIGINT column, not the VARCHAR alias the rows carry.
+  return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6
+FROM read_parquet(${quote(input)}) s
+ORDER BY s.street_id`
+}
