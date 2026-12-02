@@ -8,7 +8,9 @@
  * binary search) with the page cache warm, cold, and partly warm.
  */
 
+import type { Confidence } from '../../Search/resolveHouseNumber'
 import type { HouseNumberMatch } from '../../Search/tier2/codec'
+import { DEFAULT_MAX_INTERPOLATION_GAP_METERS, resolveHouseNumber } from '../../Search/resolveHouseNumber'
 import { overturePath } from './streets'
 
 /** Overture addresses in the launch countries (docs/benchmarks/b0.md). */
@@ -108,19 +110,11 @@ export function percentiles(values: ArrayLike<number>): Percentiles {
   return { p50: at(0.5), p95: at(0.95), p99: at(0.99), max: sorted[n - 1]!, mean: sum / n, n }
 }
 
-export type Confidence = 'rooftop' | 'interpolated' | 'street'
+export type { Confidence }
 
-/**
- * Confidence as #50 is expected to assign it, enough to classify the
- * benchmark's lookups: an exact rooftop or entrance point is `rooftop`; an
- * exact parcel centroid, a covering range or a same-parity bracket is
- * `interpolated`; anything else falls back to the street.
- */
-export function confidenceOf(match: HouseNumberMatch): Confidence {
-  const exact = match.exact.find(e => e.isAddress && e.placement !== 'range')
-  if (exact) return exact.placement === 'parcel' ? 'interpolated' : 'rooftop'
-  if (match.range || (match.below && match.above)) return 'interpolated'
-  return 'street'
+/** Confidence for one benchmark lookup, from the same resolver the API uses (#50). */
+export function confidenceOf(match: HouseNumberMatch, houseNumber: string): Confidence {
+  return resolveHouseNumber({ match, houseNumber, maxInterpolationGapMeters: DEFAULT_MAX_INTERPOLATION_GAP_METERS }).confidence
 }
 
 export interface SizeModel {

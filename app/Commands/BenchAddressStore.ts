@@ -142,7 +142,7 @@ function timeLookups(db: Database, probes: Probe[], mode: 'decode' | 'scan' = 'd
     const t = performance.now()
     const row = get.get(p.id) as { hn: Uint8Array }
     const match = mode === 'decode' ? findHouseNumber(decodeStreet(row.hn), p.houseNumber) : scanHouseNumber(row.hn, p.houseNumber)
-    const conf = confidenceOf(match)
+    const conf = confidenceOf(match, p.houseNumber)
     out[i] = performance.now() - t
     if (tally) tally[conf]++
   }

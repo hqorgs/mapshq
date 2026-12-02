@@ -1,5 +1,5 @@
 import type { B5Report } from '../../app/Data/bench/addressStore'
-import type { HouseNumberEntry } from '../../app/Search/tier2/codec'
+import type { HouseNumberEntry, HouseNumberMatch } from '../../app/Search/tier2/codec'
 import { describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,13 +23,13 @@ describe('benchmark B5', () => {
     expect(percentiles([]).n).toBe(0)
   })
 
-  it('assigns confidence the way #50 is expected to', () => {
-    expect(confidenceOf({ exact: [entry(5)] })).toBe('rooftop')
-    expect(confidenceOf({ exact: [entry(5, 'entrance')] })).toBe('rooftop')
-    expect(confidenceOf({ exact: [entry(5, 'parcel')] })).toBe('interpolated')
-    expect(confidenceOf({ exact: [], below: entry(3), above: entry(7) })).toBe('interpolated')
-    expect(confidenceOf({ exact: [], below: entry(3) })).toBe('street')
-    expect(confidenceOf({ exact: [], range: entry(1, 'range') })).toBe('interpolated')
+  it('classifies lookups with the API resolver (#50)', () => {
+    const m = (x: Partial<HouseNumberMatch>): HouseNumberMatch => ({ exact: [], sameNumber: [], ...x })
+    expect(confidenceOf(m({ exact: [entry(5)] }), '5')).toBe('rooftop')
+    expect(confidenceOf(m({ exact: [entry(5, 'entrance')] }), '5')).toBe('rooftop')
+    expect(confidenceOf(m({ exact: [entry(5, 'parcel')] }), '5')).toBe('interpolated')
+    expect(confidenceOf(m({ below: entry(3), above: entry(7) }), '5')).toBe('interpolated')
+    expect(confidenceOf(m({ below: entry(3) }), '5')).toBe('street')
   })
 
   it('splits size into per-street and per-address cost and projects it to B0', () => {

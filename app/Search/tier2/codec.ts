@@ -554,6 +554,8 @@ export function toAddresses(entries: readonly HouseNumberEntry[]): AddressInput[
 export interface HouseNumberMatch {
   /** Entries at exactly this number and suffix (several when sources disagree or units differ). */
   exact: HouseNumberEntry[]
+  /** Every point entry at this number, whatever its suffix (`12`, `12a`, `12-14`), for falling back from a suffix the data lacks. */
+  sameNumber: HouseNumberEntry[]
   /** The nearest entry below the number with the same parity, for interpolation. */
   below?: HouseNumberEntry
   /** The nearest entry above the number with the same parity. */
@@ -562,7 +564,30 @@ export interface HouseNumberMatch {
   range?: HouseNumberEntry
 }
 
-const sameSuffix = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+/**
+ * The comparable form of a house-number suffix, so the ways one suffix is
+ * written match each other (#50): `a`, ` A`, `-a`, `/a` and `.a` give `a`;
+ * ` bis` and `bis` give `bis`; a fraction written apart (` 1/2`) gives
+ * `_1/2`; a compound second number keeps its separator (`-14`, `/3`) so it
+ * never collides with a letter suffix. A verbatim value is only lower-cased.
+ */
+export function canonicalSuffix(suffix: string): string {
+  if (suffix.startsWith(VERBATIM))
+    return suffix.toLowerCase()
+  const s = suffix.normalize('NFKC').toLowerCase()
+  let m = /^[\s.\-/]*(\p{L}+)\.?$/u.exec(s)
+  if (m)
+    return m[1]!
+  m = /^\s+(\d+)\s*\/\s*(\d+)$/.exec(s)
+  if (m)
+    return `_${m[1]}/${m[2]}`
+  m = /^\s*([\-\u2013\/])\s*(\d+)\s*(\p{L}*)$/u.exec(s)
+  if (m)
+    return `${m[1] === '/' ? '/' : '-'}${m[2]}${m[3]}`
+  return s.replace(/\s+/g, '')
+}
+
+const sameSuffix = (a: string, b: string): boolean => canonicalSuffix(a) === canonicalSuffix(b)
 
 function covers(e: HouseNumberEntry, n: number): boolean {
   const r = e.range
@@ -585,18 +610,19 @@ function lowerBound(entries: readonly HouseNumberEntry[], n: number): number {
 
 /**
  * Find a house number in a decoded street by binary search. The suffix is
- * compared without case or surrounding spaces (`12 BIS` finds `12bis` only
- * if the source wrote `12 bis`; full suffix normalization belongs to #50).
+ * compared in its canonical form (`canonicalSuffix`), so `12 A`, `12-a`
+ * and `12a` find each other.
  */
 export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntry[], houseNumber: string): HouseNumberMatch {
   const entries = Array.isArray(street) ? street as readonly HouseNumberEntry[] : (street as DecodedStreet).entries
   const { number, suffix } = parseHouseNumber(houseNumber)
-  const match: HouseNumberMatch = { exact: [] }
+  const match: HouseNumberMatch = { exact: [], sameNumber: [] }
   const start = lowerBound(entries, number)
   let end = start
   for (; end < entries.length && entries[end]!.number === number; end++) {
     const e = entries[end]!
     if (sameSuffix(e.suffix, suffix)) match.exact.push(e)
+    if (e.placement !== 'range') match.sameNumber.push(e)
     if (number !== 0 && !match.range && covers(e, number)) match.range = e
   }
   if (number === 0)
@@ -627,7 +653,7 @@ export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntr
  */
 export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): HouseNumberMatch {
   const { number, suffix } = parseHouseNumber(houseNumber)
-  const match: HouseNumberMatch = { exact: [] }
+  const match: HouseNumberMatch = { exact: [], sameNumber: [] }
   for (const e of walk(blob, sources)) {
     if (e.number > number) {
       if (number === 0)
@@ -639,6 +665,7 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
       continue
     }
     if (e.number === number && sameSuffix(e.suffix, suffix)) match.exact.push(e)
+    if (e.number === number && e.placement !== 'range') match.sameNumber.push(e)
     if (number === 0) continue
     if (!match.range && covers(e, number)) match.range = e
     if (e.placement !== 'range' && e.number < number && e.number % 2 === number % 2) match.below = e

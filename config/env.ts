@@ -551,6 +551,12 @@ const envSchema = defineEnv({
     validation: schema.number(),
     default: 50,
   },
+
+  // House-number interpolation reach (#50, config/maps.ts `resolve`).
+  MAPS_RESOLVE_MAX_GAP_METERS: {
+    validation: schema.number(),
+    default: 300,
+  },
 })
 
 export default envSchema
