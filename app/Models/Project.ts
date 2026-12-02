@@ -1,0 +1,29 @@
+import { defineModel } from '@stacksjs/orm'
+import { schema } from '@stacksjs/validation/runtime'
+
+/**
+ * A project under a team (#69): what API keys belong to and usage is
+ * reported by. Archiving keeps the row and its usage history; the keys it
+ * owns are disabled (with the ApiKey model, stacksjs/stacks#3555).
+ */
+export default defineModel({
+  name: 'Project',
+  table: 'projects',
+  primaryKey: 'id',
+  autoIncrement: true,
+  belongsTo: ['Team'],
+
+  traits: {
+    useUuid: true,
+    useTimestamps: true,
+    useSeeder: { count: 3 },
+  },
+
+  indexes: [{ name: 'projects_team_slug_unique', columns: ['team_id', 'slug'], unique: true }],
+
+  attributes: {
+    name: { required: true, fillable: true, validation: { rule: schema.string().min(1).max(100) }, factory: faker => faker.commerce.productName() },
+    slug: { required: true, fillable: true, validation: { rule: schema.string().min(1).max(100) }, factory: faker => faker.helpers.slugify(faker.lorem.words(2)).toLowerCase() },
+    archivedAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
+  },
+} as const)
