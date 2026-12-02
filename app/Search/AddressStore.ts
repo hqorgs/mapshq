@@ -1,0 +1,378 @@
+/**
+ * The Tier 2 address store, read from the API process (#49).
+ *
+ * `bun:sqlite` is synchronous, and a page-cache miss on the main thread
+ * would stall every request in flight. So the read-only handles live in a
+ * small pool of Bun workers (`address-store.worker.ts`); this facade sends
+ * each request's lookups as one message to one worker and gets decoded
+ * entries back.
+ *
+ * - A release is the set of `addr-<shard>.sqlite` files in one directory
+ *   (or one file), each with the manifest the builder wrote (#35). Opening
+ *   checks the manifest (format and normalization versions, the build-time
+ *   `quick_check`, the byte size) instead of re-checking the file per start.
+ * - `switchRelease` opens the new files in every worker, then moves the
+ *   pointer; requests already sent finish on the old handles, which close
+ *   once they drain (#41 drives it).
+ * - A timeout or a worker failure resolves to `{ status: 'unavailable' }`,
+ *   never a rejection, so the caller degrades to street confidence.
+ */
+
+import type { HouseNumberEntry, HouseNumberMatch } from './tier2/codec'
+import type { AddressStoreManifest } from './tier2/build'
+import type { LagMonitor, LagSnapshot } from './EventLoopLag'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { assertNormalizationVersion } from './normalize'
+import { lagMonitor } from './EventLoopLag'
+import { TIER2_FORMAT, manifestFileName } from './tier2/build'
+import { TIER2_FORMAT_VERSION } from './tier2/codec'
+
+export interface AddressStoreOptions {
+  /** A release directory holding `addr-<shard>.sqlite` files, or one such file. */
+  path: string
+  /** Worker count. Default 2. */
+  workers?: number
+  /** SQLite `mmap_size` per handle; 0 reads through the page cache with pread. Default 0. */
+  mmapBytes?: number
+  /** Per-request budget before the result is `unavailable`. Default 50 ms. */
+  timeoutMs?: number
+  /** Require and check each file's manifest. Default true. */
+  verifyManifest?: boolean
+  /** Run an event-loop lag monitor and report it in `stats()`. Default false. */
+  monitorLag?: boolean
+}
+
+/** A street to look up: its id, optionally the country (routes to that shard) and a house number to search. */
+export interface StreetRef {
+  id: bigint | string
+  country?: string
+  houseNumber?: string
+}
+
+export interface StreetResult {
+  id: string
+  found: boolean
+  shard?: string
+  /** Entries on the street. */
+  addresses?: number
+  /** Every entry, when no house number was asked for. */
+  entries?: HouseNumberEntry[]
+  /** The search result, when a house number was asked for. */
+  match?: HouseNumberMatch
+}
+
+export type UnavailableReason = 'timeout' | 'worker-failed' | 'closed' | 'error'
+
+export interface Unavailable {
+  status: 'unavailable'
+  reason: UnavailableReason
+  detail?: string
+}
+
+export type StreetLookup = { status: 'ok', release: string, streets: StreetResult[] } | Unavailable
+
+export interface PostcodeHit {
+  code: string
+  country: string
+  shard: string
+  /** The `postcode` table row (#30): `code`, `lat`, `lon`, `locality_id`. */
+  row: Record<string, unknown>
+}
+
+export type PostcodeLookup = { status: 'ok', release: string, hit: PostcodeHit | null } | Unavailable
+
+export interface AddressStoreStats {
+  release: string | null
+  draining: string[]
+  workers: number
+  /** Messages sent to each worker since open. */
+  messages: number[]
+  inFlight: number
+  timeouts: number
+  workerFailures: number
+  eventLoopLag?: LagSnapshot
+}
+
+// --- worker protocol ---------------------------------------------------------
+
+export type WorkerRequest =
+  | { type: 'open', req: number, release: number, shards: Array<{ name: string, file: string }>, mmapBytes: number }
+  | { type: 'close', req: number, release: number }
+  | { type: 'lookup', req: number, release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }> }
+  | { type: 'postcode', req: number, release: number, code: string, country: string }
+  | { type: 'pause', req: number, ms: number }
+
+export type WorkerReply =
+  | { type: 'opened' | 'closed' | 'paused', req: number }
+  | { type: 'streets', req: number, streets: StreetResult[] }
+  | { type: 'postcode', req: number, hit: PostcodeHit | null }
+  | { type: 'error', req: number, message: string }
+
+export class AddressStoreError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AddressStoreError'
+  }
+}
+
+interface Release {
+  seq: number
+  label: string
+  shards: Array<{ name: string, file: string }>
+  inFlight: number
+}
+
+interface Pending {
+  resolve: (reply: WorkerReply | Unavailable) => void
+  timer?: ReturnType<typeof setTimeout>
+  release?: Release
+}
+
+interface Slot {
+  worker: Worker
+  pending: Map<number, Pending>
+  messages: number
+  alive: boolean
+}
+
+/** Read and check the release at `path`: one shard per `addr-<shard>.sqlite`. */
+export function readRelease(path: string, verifyManifest = true): { label: string, shards: Array<{ name: string, file: string, manifest?: AddressStoreManifest }> } {
+  if (!existsSync(path)) throw new AddressStoreError(`no address store at ${path}`)
+  const files = statSync(path).isDirectory()
+    ? readdirSync(path).filter(f => /^addr-[a-z0-9][a-z0-9-]*\.sqlite$/.test(f)).sort().map(f => join(path, f))
+    : [path]
+  if (!files.length) throw new AddressStoreError(`no addr-<shard>.sqlite files in ${path}`)
+  const shards = files.map((file) => {
+    const name = basename(file).replace(/^addr-/, '').replace(/\.sqlite$/, '')
+    if (!verifyManifest) return { name, file }
+    const manifestPath = join(dirname(file), manifestFileName(name))
+    if (!existsSync(manifestPath)) throw new AddressStoreError(`${file} has no manifest (${basename(manifestPath)})`)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as AddressStoreManifest
+    if (manifest.format !== TIER2_FORMAT || manifest.formatVersion !== TIER2_FORMAT_VERSION)
+      throw new AddressStoreError(`${file}: format ${manifest.format} v${manifest.formatVersion}, this build reads ${TIER2_FORMAT} v${TIER2_FORMAT_VERSION}`)
+    assertNormalizationVersion(manifest.normalizationVersion, file)
+    if (manifest.quickCheck !== 'ok')
+      throw new AddressStoreError(`${file}: quick_check at publish time was "${manifest.quickCheck}"`)
+    const bytes = statSync(file).size
+    if (bytes !== manifest.bytes)
+      throw new AddressStoreError(`${file}: ${bytes} bytes on disk, manifest says ${manifest.bytes}`)
+    return { name, file, manifest }
+  })
+  const releases = new Set(shards.map(s => s.manifest?.release).filter(Boolean))
+  return { label: releases.size === 1 ? String([...releases][0]) : path, shards }
+}
+
+export class AddressStore {
+  private slots: Slot[] = []
+  private current?: Release
+  private readonly live = new Map<number, Release>()
+  private seq = 0
+  private req = 0
+  private next = 0
+  private timeouts = 0
+  private failures = 0
+  private closed = false
+  private monitor?: LagMonitor
+
+  private constructor(private readonly options: Required<Omit<AddressStoreOptions, 'path'>>) {}
+
+  /** Start the workers and open the release at `options.path`. */
+  static async open(options: AddressStoreOptions): Promise<AddressStore> {
+    const store = new AddressStore({
+      workers: Math.max(1, Math.floor(options.workers ?? 2)),
+      mmapBytes: options.mmapBytes ?? 0,
+      timeoutMs: options.timeoutMs ?? 50,
+      verifyManifest: options.verifyManifest ?? true,
+      monitorLag: options.monitorLag ?? false,
+    })
+    for (let i = 0; i < store.options.workers; i++) store.slots.push(store.spawn())
+    try {
+      await store.switchRelease(options.path)
+    }
+    catch (error) {
+      await store.close()
+      throw error
+    }
+    if (store.options.monitorLag) store.monitor = lagMonitor()
+    return store
+  }
+
+  private spawn(): Slot {
+    const worker = new Worker(new URL('./address-store.worker.ts', import.meta.url).href)
+    const slot: Slot = { worker, pending: new Map(), messages: 0, alive: true }
+    worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+      const p = slot.pending.get(event.data.req)
+      if (!p) return // already timed out
+      slot.pending.delete(event.data.req)
+      this.settle(p, event.data)
+    }
+    const fail = (detail: string): void => this.workerFailed(slot, detail)
+    worker.onerror = event => fail(event.message || 'worker error')
+    worker.addEventListener('close', () => fail('worker exited'))
+    return slot
+  }
+
+  private settle(p: Pending, reply: WorkerReply | Unavailable): void {
+    if (p.timer) clearTimeout(p.timer)
+    if (p.release) this.release(p.release)
+    p.resolve(reply)
+  }
+
+  /** Fail what the worker held and replace it, re-opening every live release. */
+  private workerFailed(slot: Slot, detail: string): void {
+    if (!slot.alive) return
+    slot.alive = false
+    this.failures++
+    for (const p of slot.pending.values()) this.settle(p, { status: 'unavailable', reason: 'worker-failed', detail })
+    slot.pending.clear()
+    slot.worker.terminate()
+    if (this.closed) return
+    const index = this.slots.indexOf(slot)
+    const fresh = this.spawn()
+    this.slots[index] = fresh
+    for (const r of this.live.values()) {
+      void this.send(fresh, { type: 'open', req: 0, release: r.seq, shards: r.shards, mmapBytes: this.options.mmapBytes }, 30_000)
+    }
+  }
+
+  private send(slot: Slot, msg: WorkerRequest, timeoutMs: number, release?: Release): Promise<WorkerReply | Unavailable> {
+    return new Promise((resolve) => {
+      if (!slot.alive) {
+        resolve({ status: 'unavailable', reason: 'worker-failed' })
+        return
+      }
+      const req = ++this.req
+      const pending: Pending = { resolve, release }
+      if (release) release.inFlight++
+      pending.timer = setTimeout(() => {
+        if (!slot.pending.delete(req)) return
+        this.timeouts++
+        this.settle(pending, { status: 'unavailable', reason: 'timeout', detail: `no answer within ${timeoutMs} ms` })
+      }, timeoutMs)
+      slot.pending.set(req, pending)
+      slot.messages++
+      slot.worker.postMessage({ ...msg, req })
+    })
+  }
+
+  /** The least busy live worker, round-robin among equals. */
+  private pick(): Slot | undefined {
+    let best: Slot | undefined
+    for (let i = 0; i < this.slots.length; i++) {
+      const slot = this.slots[(this.next + i) % this.slots.length]!
+      if (slot.alive && (!best || slot.pending.size < best.pending.size)) best = slot
+    }
+    this.next = (this.next + 1) % this.slots.length
+    return best
+  }
+
+  private release(r: Release): void {
+    r.inFlight--
+    if (r.inFlight === 0 && r !== this.current && this.live.has(r.seq)) this.retire(r)
+  }
+
+  private retire(r: Release): void {
+    this.live.delete(r.seq)
+    for (const slot of this.slots) void this.send(slot, { type: 'close', req: 0, release: r.seq }, 30_000)
+  }
+
+  /**
+   * Open the release at `path` in every worker, then make it current. The
+   * previous release keeps serving the requests already sent to it and is
+   * closed when the last one returns.
+   */
+  async switchRelease(path: string): Promise<void> {
+    if (this.closed) throw new AddressStoreError('address store is closed')
+    const { label, shards } = readRelease(path, this.options.verifyManifest)
+    const release: Release = { seq: ++this.seq, label, shards: shards.map(s => ({ name: s.name, file: s.file })), inFlight: 0 }
+    const replies = await Promise.all(this.slots.map(slot => this.send(slot, { type: 'open', req: 0, release: release.seq, shards: release.shards, mmapBytes: this.options.mmapBytes }, 30_000)))
+    const failed = replies.find(r => 'status' in r || r.type !== 'opened')
+    if (failed) {
+      for (const slot of this.slots) void this.send(slot, { type: 'close', req: 0, release: release.seq }, 30_000)
+      const why = 'status' in failed ? failed.detail ?? failed.reason : failed.type === 'error' ? failed.message : failed.type
+      throw new AddressStoreError(`could not open ${path}: ${why}`)
+    }
+    const previous = this.current
+    this.live.set(release.seq, release)
+    this.current = release
+    if (previous && previous.inFlight === 0) this.retire(previous)
+  }
+
+  /** Send one lookup or postcode request to the least busy worker, on the current release. */
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+    if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
+    const slot = this.pick()
+    if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
+    const release = this.current
+    const reply = await this.send(slot, { ...msg, req: 0, release: release.seq }, this.options.timeoutMs, release)
+    if ('status' in reply) return reply
+    if (reply.type === 'error') return { status: 'unavailable', reason: 'error', detail: reply.message }
+    return { release, reply }
+  }
+
+  /**
+   * Look up streets by id, in one message to one worker. With
+   * `houseNumbers` (one per id, or one for all) the worker searches each
+   * street and returns only the match, not every entry.
+   */
+  async lookupStreets(ids: ReadonlyArray<bigint | string | StreetRef>, options: { houseNumbers?: string | ReadonlyArray<string | undefined> } = {}): Promise<StreetLookup> {
+    const streets = ids.map((ref, i) => {
+      const r: StreetRef = typeof ref === 'object' ? ref : { id: ref }
+      const hn = r.houseNumber ?? (typeof options.houseNumbers === 'string' ? options.houseNumbers : options.houseNumbers?.[i])
+      return { id: String(r.id), ...(r.country ? { country: r.country } : {}), ...(hn !== undefined ? { houseNumber: hn } : {}) }
+    })
+    if (!streets.length) return { status: 'ok', release: this.current?.label ?? '', streets: [] }
+    const result = await this.request({ type: 'lookup', streets })
+    if ('status' in result) return result
+    if (result.reply.type !== 'streets') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    return { status: 'ok', release: result.release.label, streets: result.reply.streets }
+  }
+
+  /** A full unit postcode (#30) from the country's shard, matched without spaces. */
+  async lookupPostcode(code: string, country: string): Promise<PostcodeLookup> {
+    const result = await this.request({ type: 'postcode', code, country })
+    if ('status' in result) return result
+    if (result.reply.type !== 'postcode') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    return { status: 'ok', release: result.release.label, hit: result.reply.hit }
+  }
+
+  /** Diagnostics: keep every worker busy for `ms`, as a stalled disk would (tests, load harness). */
+  async pauseWorkers(ms: number): Promise<void> {
+    await Promise.all(this.slots.map(slot => this.send(slot, { type: 'pause', req: 0, ms }, ms + 30_000)))
+  }
+
+  /** Diagnostics: kill one worker as a crash would. It is replaced and its requests resolve as unavailable. */
+  crashWorker(index = 0): void {
+    const slot = this.slots[index % this.slots.length]
+    if (slot) this.workerFailed(slot, 'crashed on request')
+  }
+
+  stats(): AddressStoreStats {
+    return {
+      release: this.current?.label ?? null,
+      draining: [...this.live.values()].filter(r => r !== this.current).map(r => r.label),
+      workers: this.slots.length,
+      messages: this.slots.map(s => s.messages),
+      inFlight: this.slots.reduce((n, s) => n + s.pending.size, 0),
+      timeouts: this.timeouts,
+      workerFailures: this.failures,
+      ...(this.monitor ? { eventLoopLag: this.monitor.snapshot() } : {}),
+    }
+  }
+
+  /** Stop the workers. Pending lookups resolve as unavailable. */
+  async close(): Promise<void> {
+    if (this.closed) return
+    this.closed = true
+    this.monitor?.stop()
+    for (const slot of this.slots) {
+      slot.alive = false
+      for (const p of slot.pending.values()) this.settle(p, { status: 'unavailable', reason: 'closed' })
+      slot.pending.clear()
+      slot.worker.terminate()
+    }
+    this.live.clear()
+    this.current = undefined
+  }
+}

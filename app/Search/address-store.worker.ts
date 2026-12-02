@@ -1,0 +1,110 @@
+/**
+ * Address-store worker (#49): holds read-only handles on the Tier 2 files of
+ * every live release, prepares its statements once, and answers batched
+ * lookups with decoded entries. `bun:sqlite` is synchronous, so this is the
+ * only place a page-cache miss may block.
+ *
+ * Files are opened by `openStoreFile` (`tier2/reader.ts`).
+ */
+
+import type { PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
+import type { StoreFile } from './tier2/reader'
+import { decodeStreet, findHouseNumber } from './tier2/codec'
+import { openStoreFile } from './tier2/reader'
+
+declare const self: Worker
+
+interface Shard extends StoreFile {
+  name: string
+}
+
+const releases = new Map<number, Shard[]>()
+
+function openShard(name: string, file: string, mmapBytes: number): Shard {
+  return { name, ...openStoreFile(file, mmapBytes) }
+}
+
+function closeRelease(release: number): void {
+  for (const shard of releases.get(release) ?? []) shard.close()
+  releases.delete(release)
+}
+
+function shardsFor(release: number): Shard[] {
+  const shards = releases.get(release)
+  if (!shards) throw new Error(`release ${release} is not open in this worker`)
+  return shards
+}
+
+function lookup(release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }>): StreetResult[] {
+  const shards = shardsFor(release)
+  return streets.map(({ id, country, houseNumber }) => {
+    const key = BigInt(id)
+    const preferred = country ? shards.filter(s => s.name === country.toLowerCase()) : []
+    for (const shard of preferred.length ? preferred : shards) {
+      const row = shard.street.get(key) as { hn: Uint8Array } | null
+      if (!row) continue
+      const street = decodeStreet(row.hn, shard.sources)
+      return houseNumber === undefined
+        ? { id, found: true, shard: shard.name, addresses: street.entries.length, entries: street.entries }
+        : { id, found: true, shard: shard.name, addresses: street.entries.length, match: findHouseNumber(street, houseNumber) }
+    }
+    return { id, found: false }
+  })
+}
+
+function postcode(release: number, code: string, country: string): PostcodeHit | null {
+  const normalized = code.replace(/\s+/g, '').toUpperCase()
+  for (const shard of shardsFor(release)) {
+    if (shard.name !== country.toLowerCase() || !shard.postcode) continue
+    const row = shard.postcode.get(normalized) as Record<string, unknown> | null
+    if (row) return { code: normalized, country: country.toUpperCase(), shard: shard.name, row: Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'bigint' ? Number(v) : v])) }
+  }
+  return null
+}
+
+function reply(message: WorkerReply): void {
+  self.postMessage(message)
+}
+
+self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  const msg = event.data
+  try {
+    switch (msg.type) {
+      case 'open': {
+        if (!releases.has(msg.release)) {
+          const opened: Shard[] = []
+          try {
+            for (const s of msg.shards) opened.push(openShard(s.name, s.file, msg.mmapBytes))
+          }
+          catch (error) {
+            for (const s of opened) s.close()
+            throw error
+          }
+          releases.set(msg.release, opened)
+        }
+        reply({ type: 'opened', req: msg.req })
+        break
+      }
+      case 'close':
+        closeRelease(msg.release)
+        reply({ type: 'closed', req: msg.req })
+        break
+      case 'lookup':
+        reply({ type: 'streets', req: msg.req, streets: lookup(msg.release, msg.streets) })
+        break
+      case 'postcode':
+        reply({ type: 'postcode', req: msg.req, hit: postcode(msg.release, msg.code, msg.country) })
+        break
+      case 'pause': {
+        // Diagnostics: hold this worker busy, as a stalled disk would.
+        const until = performance.now() + msg.ms
+        while (performance.now() < until) { /* busy */ }
+        reply({ type: 'paused', req: msg.req })
+        break
+      }
+    }
+  }
+  catch (error) {
+    reply({ type: 'error', req: msg.req, message: error instanceof Error ? error.message : String(error) })
+  }
+}

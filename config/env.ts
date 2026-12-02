@@ -530,6 +530,27 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+
+  // MapsHQ Tier 2 address store reader (#49, config/maps.ts `store`).
+  MAPS_STORE_PATH: {
+    validation: schema.string(),
+    default: 'storage/maps/current',
+  },
+
+  MAPS_STORE_WORKERS: {
+    validation: schema.number(),
+    default: 2,
+  },
+
+  MAPS_STORE_MMAP_BYTES: {
+    validation: schema.number(),
+    default: 0,
+  },
+
+  MAPS_STORE_TIMEOUT_MS: {
+    validation: schema.number(),
+    default: 50,
+  },
 })
 
 export default envSchema
