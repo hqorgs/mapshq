@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "decision": "docs/roadmap/coverage.md",
+  "overtureRelease": "2026-11-18.0",
+  "measured": "2026-12-01",
+  "slopes": { "tier1BytesPerDocument": 171, "tier2BytesPerAddress": 8.63, "splitFactor": [1.056, 1.216] },
+  "planned": [
+    { "code": "NC", "name": "New Caledonia", "step": 1, "status": "planned", "targetTier": "M", "licenceRow": "S16", "licence": "etalab-2.0", "addresses": 51702, "streetKeys": 2412 },
+    { "code": "PF", "name": "French Polynesia", "step": 1, "status": "planned", "targetTier": "M", "licenceRow": "S16", "licence": "etalab-2.0", "addresses": 2000, "streetKeys": 193 },
+    { "code": "AU", "name": "Australia", "step": 2, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "Open G-NAF End User Licence Agreement", "addresses": 15739608, "streetKeys": 532106 },
+    { "code": "NZ", "name": "New Zealand", "step": 2, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC-BY-4.0", "addresses": 2433794, "streetKeys": 81138 },
+    { "code": "SG", "name": "Singapore", "step": 3, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "Singapore Open Data Licence", "addresses": 142210, "streetKeys": 3981 },
+    { "code": "HK", "name": "Hong Kong", "step": 3, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "Hong Kong Digital Policy Office Terms and Conditions of Use", "addresses": 176772, "streetKeys": 4907 },
+    { "code": "BR", "name": "Brazil", "step": 4, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC0-1.0", "addresses": 89887635, "streetKeys": 2778633 },
+    { "code": "CL", "name": "Chile", "step": 4, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC-BY-4.0", "addresses": 4199023, "streetKeys": 133308 },
+    { "code": "UY", "name": "Uruguay", "step": 4, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "Licencia de Datos Abiertos - Uruguay", "addresses": 1052295, "streetKeys": 29172 },
+    { "code": "CO", "name": "Colombia", "step": 5, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC-BY-4.0", "addresses": 7786046, "streetKeys": 235633 },
+    { "code": "TW", "name": "Taiwan", "step": 6, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC-BY-4.0", "addresses": 10188991, "streetKeys": 224518 },
+    { "code": "JP", "name": "Japan", "step": 7, "status": "planned", "targetTier": "M", "licenceRow": null, "licence": "CC-BY-4.0", "addresses": 19587926, "streetKeys": 157293 }
+  ],
+  "tiers": {
+    "S": { "instance": "m7g.large", "ramGiB": 8, "usdPerHour": 0.0816, "usdPerMonth": 59.57 },
+    "M": { "instance": "m7g.xlarge", "ramGiB": 16, "usdPerHour": 0.1632, "usdPerMonth": 119.14 },
+    "L": { "instance": "r7g.xlarge", "ramGiB": 32, "usdPerHour": 0.2142, "usdPerMonth": 156.37 },
+    "XL": { "instance": "r7g.2xlarge", "ramGiB": 64, "usdPerHour": 0.4284, "usdPerMonth": 312.73 },
+    "priceSource": "AWS EC2 on-demand, Linux, us-east-1, price list published 2026-12-01T19:55:09Z, 730 hours a month"
+  }
+}
