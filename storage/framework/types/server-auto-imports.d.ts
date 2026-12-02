@@ -178,6 +178,7 @@ declare global {
   const Websocket: typeof import('@stacksjs/defaults/app/Models/realtime/Websocket.ts')['default']
   const BuildAddressStoreJob: typeof import('../../../app/Jobs/BuildAddressStoreJob')['default']
   const SendWelcomeEmail: typeof import('../../../app/Jobs/SendWelcomeEmail')['default']
+  const StageSourceJob: typeof import('../../../app/Jobs/StageSourceJob')['default']
   const ExampleJob: typeof import('@stacksjs/defaults/app/Jobs/ExampleJob.ts')['default']
   const ExampleTwoJob: typeof import('@stacksjs/defaults/app/Jobs/ExampleTwoJob.ts')['default']
   const GenerateStoragePreviewJob: typeof import('@stacksjs/defaults/app/Jobs/GenerateStoragePreviewJob.ts')['default']

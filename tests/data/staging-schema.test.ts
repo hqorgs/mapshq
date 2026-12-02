@@ -1,0 +1,164 @@
+import type { SourceMapping } from '../../app/Data/sources'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { insideCountry, insideCountrySql } from '../../app/Data/CountryBounds'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { checkOvertureSchemaVersion, resolveSourceSlug, SOURCE_MAPPINGS } from '../../app/Data/sources'
+import { overtureAddressesPath } from '../../app/Data/sources/overture'
+import { MixedReleaseError, renderMappingSql, stageCountry, stagedFile } from '../../app/Data/Staging'
+import { columnProblems, STAGING_COLUMN_NAMES, StagingSchemaError } from '../../app/Data/StagingSchema'
+
+const overture = SOURCE_MAPPINGS['overture-addresses']!
+const SCHEMA_V2 = JSON.stringify({ 'overture-schema-system': '2.0.0.post3' })
+
+/** One Overture-shaped row: (id, country, street, number, levels, dataset, lon, lat). */
+type Row = [string, string, string | null, string | null, string[], string, number, number]
+
+const ROWS: Row[] = [
+  ['a1', 'FR', 'Rue de la Paix', '1', ['Paris'], 'fr/75/statewide', 2.3315, 48.8690],
+  ['a2', 'FR', 'Rue de la Paix', '3', ['Paris'], 'fr/75/statewide', 2.3317, 48.8691],
+  ['a3', 'FR', 'Impasse de la Cime', '15', ['Saint-Barthélemy'], 'fr/bl/statewide', -62.7916, 17.9042],
+  ['a4', 'FR', 'Rue Fantôme', '2', ['Paris'], 'fr/75/statewide', 0, 0], // outside France
+  ['a5', 'FR', null, '7', [], 'fr/75/statewide', 2.35, 48.85], // no street, no locality
+  ['a6', 'FR', null, '9', ['Lieu-dit Village'], 'fr/29/statewide', -4.1, 48.2], // village without street: kept
+  ['a7', 'FR', 'Rue Bloquée', '4', ['Brest'], 'fr/blocked/test', -4.48, 48.39], // blocked source
+  ['b1', 'DE', 'Hauptstraße', '1', ['Berlin', 'Mitte', 'Berlin'], 'de/be/berlin', 13.4, 52.5], // other country
+]
+
+const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
+
+async function writeOverture(file: string, rows: Row[], options: { dropColumn?: string, schema?: string } = {}): Promise<void> {
+  const values = rows.map(([id, country, street, number, levels, dataset, lon, lat]) =>
+    `(${lit(id)}, ${lit(country)}, ${lit(street)}, ${lit(number)}, NULL::VARCHAR, '75001', NULL::VARCHAR, [${levels.map(l => `{'value': ${lit(l)}}`).join(', ')}]::STRUCT(value VARCHAR)[], [{'property': '', 'dataset': ${lit(dataset)}, 'license': 'etalab-2.0', 'record_id': ${lit(id)}}]::STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR)[], {'xmin': ${lon}, 'xmax': ${lon}, 'ymin': ${lat}, 'ymax': ${lat}}::STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE))`).join(',\n')
+  const select = options.dropColumn ? `SELECT * EXCLUDE (${options.dropColumn}) FROM t` : 'SELECT * FROM t'
+  await duckdbExec(`CREATE TABLE t AS SELECT * FROM (VALUES ${values}) v(id, country, street, number, unit, postcode, postal_city, address_levels, sources, bbox);
+COPY (${select}) TO '${file}' (FORMAT parquet, KV_METADATA {schema_versions: '${options.schema ?? SCHEMA_V2}'});`)
+}
+
+const mapping: SourceMapping = {
+  ...overture,
+  sourceSlugs: country => country === 'FR'
+    ? [{ pattern: 'fr/blocked/*', slug: 'overture-fr-blocked' }, { pattern: 'fr/*', slug: 'overture-fr' }]
+    : [{ pattern: 'de/*', slug: 'overture-de-be' }],
+}
+
+let root: string
+let input: string
+const base = { mapping, country: 'FR', version: '2026-11-18.0', blockedSlugs: ['overture-fr-blocked'] }
+
+describe('staging schema (#21)', () => {
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'mapshq-stage-'))
+    input = join(root, 'overture.parquet')
+    await writeOverture(input, ROWS)
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('names every missing or mistyped column', () => {
+    const problems = columnProblems([{ column_name: 'lat', column_type: 'VARCHAR' }], { lat: 'DOUBLE', street: 'VARCHAR' })
+    expect(problems).toEqual(['staging output column "lat" is VARCHAR, expected DOUBLE', 'staging output is missing required column "street" (VARCHAR)'])
+  })
+
+  it('substitutes placeholders as literals and rejects unknown ones', () => {
+    expect(renderMappingSql('{{input}} {{country}}', { input: 'a\'b', country: 'FR' })).toBe('\'a\'\'b\' \'FR\'')
+    expect(() => renderMappingSql('{{nope}}', { input: 'x', country: 'FR' })).toThrow('{{nope}}')
+    expect(() => renderMappingSql('{{country}}', { input: 'x', country: 'FR\' --' })).toThrow()
+  })
+
+  it('maps datasets with ordered rules, first match wins', () => {
+    const rules = mapping.sourceSlugs('FR')
+    expect(resolveSourceSlug(rules, 'fr/75/statewide')).toBe('overture-fr')
+    expect(resolveSourceSlug(rules, 'fr/blocked/test')).toBe('overture-fr-blocked')
+    expect(resolveSourceSlug(rules, 'de/be/berlin')).toBeUndefined()
+    expect(resolveSourceSlug(rules, null)).toBeUndefined()
+  })
+
+  it('accepts Overture schema 2.x only and says why', () => {
+    expect(checkOvertureSchemaVersion({ schema_versions: SCHEMA_V2 })).toBe('2.0.0.post3')
+    expect(() => checkOvertureSchemaVersion({ schema_versions: JSON.stringify({ 'overture-schema-system': '1.9.0' }) })).toThrow('not supported')
+    expect(() => checkOvertureSchemaVersion({})).toThrow('no schema_versions')
+  })
+
+  it('keeps a release change to one value', () => {
+    expect(overtureAddressesPath('2026-12-17.0')).toBe('s3://overturemaps-us-west-2/release/2026-12-17.0/theme=addresses/type=address/*')
+    expect(() => overtureAddressesPath('latest')).toThrow()
+  })
+
+  it('checks points against every part of a country', async () => {
+    expect(insideCountry('FR', 2.35, 48.85)).toBe(true)
+    expect(insideCountry('FR', -62.79, 17.90)).toBe(true) // Saint-Barthélemy
+    expect(insideCountry('FR', 0, 0)).toBe(false)
+    const [row] = await Array.fromAsync(duckdbRows<{ inside: boolean }>(`SELECT ${insideCountrySql('FR', '55.45', '-21.1')} AS inside`))
+    expect(row!.inside).toBe(true) // Réunion
+  })
+
+  it('stages one country with the filters applied and counted', async () => {
+    const dir = join(root, 'build-a')
+    const { report, skipped } = await stageCountry({ ...base, buildDir: dir, input })
+    expect(skipped).toBe(false)
+    expect(report.rowsBefore).toBe(7)
+    expect(report.rowsStaged).toBe(4)
+    expect(report.dropped).toEqual({ blocked: 1, retired: 0, outside_country: 1, no_street_or_locality: 1 })
+    expect(report.sources).toEqual({ 'overture-fr': 4 })
+    expect(report.schemaVersion).toBe('2.0.0.post3')
+
+    const file = stagedFile(dir, 'FR', 'overture-addresses')
+    const cols = await Array.fromAsync(duckdbRows<{ column_name: string, column_type: string }>(`DESCRIBE SELECT * FROM '${file}'`))
+    expect(cols.map(c => c.column_name)).toEqual(STAGING_COLUMN_NAMES)
+    const rows = await Array.fromAsync(duckdbRows<{ source_id: string, locality: string | null, region: string | null, street: string | null, placement: string }>(`SELECT source_id, locality, region, street, placement FROM '${file}'`))
+    expect(rows.map(r => r.source_id)).toEqual(['a1', 'a2', 'a3', 'a6'])
+    expect(rows[0]).toEqual({ source_id: 'a1', locality: 'Paris', region: null, street: 'Rue de la Paix', placement: 'unknown' })
+    expect(rows[3]!.street).toBeNull()
+  })
+
+  it('produces byte-identical Parquet when staged twice', async () => {
+    const a = await stageCountry({ ...base, buildDir: join(root, 'build-b1'), input })
+    const b = await stageCountry({ ...base, buildDir: join(root, 'build-b2'), input })
+    expect(a.report.sha256).toBe(b.report.sha256)
+    expect(Buffer.compare(readFileSync(a.report.file), readFileSync(b.report.file))).toBe(0)
+  })
+
+  it('maps three address levels to region, district and locality', async () => {
+    const { report } = await stageCountry({ ...base, country: 'DE', buildDir: join(root, 'build-de'), input, blockedSlugs: [] })
+    const [row] = await Array.fromAsync(duckdbRows<{ region: string, district: string, locality: string }>(`SELECT region, district, locality FROM '${report.file}'`))
+    expect(row).toEqual({ region: 'Berlin', district: 'Mitte', locality: 'Berlin' })
+  })
+
+  it('is resumable: a staged country is skipped on rerun', async () => {
+    const dir = join(root, 'build-c')
+    const first = await stageCountry({ ...base, buildDir: dir, input })
+    const again = await stageCountry({ ...base, buildDir: dir, input: join(root, 'does-not-exist.parquet') })
+    expect(again.skipped).toBe(true)
+    expect(again.report.sha256).toBe(first.report.sha256)
+  })
+
+  it('refuses to mix two releases of one source in a build', async () => {
+    const dir = join(root, 'build-d')
+    await stageCountry({ ...base, buildDir: dir, input })
+    expect(stageCountry({ ...base, country: 'DE', version: '2026-12-17.0', buildDir: dir, input })).rejects.toBeInstanceOf(MixedReleaseError)
+  })
+
+  it('fails naming a required column missing from the source file', async () => {
+    const broken = join(root, 'no-street.parquet')
+    await writeOverture(broken, ROWS, { dropColumn: 'street' })
+    expect(stageCountry({ ...base, buildDir: join(root, 'build-e'), input: broken })).rejects.toThrow('missing required column "street"')
+    expect(stageCountry({ ...base, buildDir: join(root, 'build-e'), input: broken })).rejects.toBeInstanceOf(StagingSchemaError)
+  })
+
+  it('fails on an unsupported Overture schema version', async () => {
+    const old = join(root, 'schema-v1.parquet')
+    await writeOverture(old, ROWS, { schema: JSON.stringify({ 'overture-schema-system': '1.12.0' }) })
+    expect(stageCountry({ ...base, buildDir: join(root, 'build-f'), input: old })).rejects.toThrow('1.12.0 is not supported')
+  })
+
+  it('fails on a dataset that no rule maps, naming it', async () => {
+    const unmapped: SourceMapping = { ...mapping, sourceSlugs: () => [{ pattern: 'fr/75/*', slug: 'overture-fr' }] }
+    expect(stageCountry({ ...base, mapping: unmapped, buildDir: join(root, 'build-g'), input })).rejects.toThrow('fr/bl/statewide')
+  })
+
+  it('fails when a mapped slug is not in DataSource', async () => {
+    expect(stageCountry({ ...base, buildDir: join(root, 'build-h'), input, knownSlugs: new Set(['overture-fr-blocked']) })).rejects.toThrow('not in DataSource: overture-fr')
+  })
+})

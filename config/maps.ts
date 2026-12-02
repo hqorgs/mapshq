@@ -63,4 +63,14 @@ export default {
     /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */
     maxInterpolationGapMeters: env.MAPS_RESOLVE_MAX_GAP_METERS,
   },
+
+  /**
+   * The index build (#21, #37): `dir` holds one working directory per build
+   * (`<dir>/<release>/stage`, `.../conflate`, `.../streets`); `overtureRelease`
+   * pins the Overture release every Overture source is staged from (#22).
+   */
+  build: {
+    dir: env.MAPS_BUILD_DIR,
+    overtureRelease: env.MAPS_OVERTURE_RELEASE,
+  },
 }

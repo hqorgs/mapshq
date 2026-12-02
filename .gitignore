@@ -91,6 +91,8 @@ storage/framework/defaults/views/dashboard/.discovered-models.json
 storage/framework/down
 storage/framework/coming-soon
 storage/cloud/
+# Index build working directories and active releases (config/maps.ts `build`, `store`)
+/storage/maps/
 
 # Database dumps from `buddy db:backup`, which writes here by default. A dump is
 # every row the database holds, so committing one publishes the application's
@@ -219,3 +221,6 @@ docs/erd.md
 # The framework defaults: a link to node_modules/@stacksjs/defaults, made on
 # boot. `buddy publish:defaults` replaces it with a copy you commit instead.
 /storage/framework/defaults
+
+# Source mappings are SQL files (#21); keep them even where a global ignore drops *.sql
+!app/Data/sources/*.sql

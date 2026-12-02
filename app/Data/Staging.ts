@@ -1,0 +1,305 @@
+/**
+ * Staging (#21): one source release, one country, into the common staging
+ * schema (docs/data/staging-schema.md) as a Parquet file in the build's
+ * working directory:
+ *
+ *   <build>/stage/country=<CC>/<mapping>.parquet
+ *   <build>/stage/country=<CC>/<mapping>.json   (the run's report)
+ *
+ * The run checks the input's columns and schema version, counts rows per
+ * source and per filter, refuses unknown per-record sources, drops blocked
+ * sources and the filtered rows, and writes the file sorted by
+ * `(source_slug, source_id)` so the same input always gives the same bytes.
+ * A country whose report exists is skipped, which makes the step resumable.
+ */
+
+import type { DescribedColumn } from './StagingSchema'
+import type { SourceMapping } from './sources'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { insideCountrySql } from './CountryBounds'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
+import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
+
+/** Bump when the staged output changes for the same input. */
+export const STAGING_VERSION = 1
+
+export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
+
+export function assertCountry(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code))
+    throw new Error(`Not an ISO 3166-1 alpha-2 code: ${code}`)
+  return code
+}
+
+export function stageDir(buildDir: string, country: string): string {
+  return join(buildDir, 'stage', `country=${assertCountry(country)}`)
+}
+
+export function stagedFile(buildDir: string, country: string, mapping: string): string {
+  return join(stageDir(buildDir, country), `${mapping}.parquet`)
+}
+
+export function stageReportFile(buildDir: string, country: string, mapping: string): string {
+  return join(stageDir(buildDir, country), `${mapping}.json`)
+}
+
+/** Substitutes `{{input}}` and `{{country}}` as quoted literals. Unknown placeholders are an error. */
+export function renderMappingSql(sql: string, vars: { input: string, country: string }): string {
+  return sql.replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
+    if (name === 'input') return quoteSql(vars.input)
+    if (name === 'country') return quoteSql(assertCountry(vars.country))
+    throw new SourceMappingError(`Unknown placeholder {{${name}}} in mapping SQL`)
+  })
+}
+
+/** Why a row is not staged, in the order the reasons are tested. */
+export const DROP_REASONS = ['blocked', 'retired', 'outside_country', 'no_street_or_locality'] as const
+export type DropReason = typeof DROP_REASONS[number]
+
+/** Reasons decided in SQL; `blocked` is decided per source key from the slug. */
+const ROW_REASONS = ['retired', 'outside_country', 'no_street_or_locality'] as const
+
+const blank = (col: string): string => `(${col} IS NULL OR trim(${col}) = '')`
+
+/** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
+export function classifiedSql(mappingSql: string, country: string): string {
+  return `WITH mapped AS (
+${mappingSql.trim().replace(/;\s*$/, '')}
+)
+SELECT
+  m.*,
+  CASE
+    WHEN m.retired THEN 'retired'
+    WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'
+    WHEN ${blank('m.street')} AND ${blank('m.locality')} THEN 'no_street_or_locality'
+  END AS drop_reason
+FROM mapped m`
+}
+
+export interface SourceKeyCount {
+  source_key: string | null
+  rows: number
+  kept: number
+  retired: number
+  outside_country: number
+  no_street_or_locality: number
+  bad_placement: number
+}
+
+/** Rows per source key and row-level drop reason, read without writing anything. */
+export function countsSql(classified: string): string {
+  return `SELECT
+  source_key, count(*) AS rows,
+  count(*) FILTER (WHERE drop_reason IS NULL) AS kept,
+  ${ROW_REASONS.map(r => `count(*) FILTER (WHERE drop_reason = '${r}') AS ${r}`).join(',\n  ')},
+  count(*) FILTER (WHERE drop_reason IS NULL AND (placement IS NULL OR placement NOT IN (${PLACEMENT_VALUES.map(quoteSql).join(', ')}))) AS bad_placement
+FROM (${classified})
+GROUP BY source_key
+ORDER BY source_key`
+}
+
+/**
+ * The staged file: kept rows of the staged source keys, `source_slug`
+ * resolved, staging columns only, in a fixed order.
+ */
+export function copySql(classified: string, keySlugs: ReadonlyMap<string, string>, out: string): string {
+  const values = [...keySlugs].map(([k, s]) => `(${quoteSql(k)}, ${quoteSql(s)})`).join(', ')
+  const slugs = keySlugs.size
+    ? `SELECT * FROM (VALUES ${values}) t(source_key, source_slug)`
+    : 'SELECT CAST(NULL AS VARCHAR) AS source_key, CAST(NULL AS VARCHAR) AS source_slug WHERE false'
+  return `COPY (
+  WITH slugs AS (${slugs})
+  SELECT ${STAGING_COLUMN_NAMES.join(', ')}
+  FROM (${classified}) c
+  JOIN slugs s USING (source_key)
+  WHERE c.drop_reason IS NULL
+  ORDER BY source_slug, source_id, lat, lon
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
+}
+
+export interface StageReport {
+  stagingVersion: number
+  mapping: string
+  country: string
+  version: string
+  input: string
+  schemaVersion: string | null
+  file: string
+  bytes: number
+  sha256: string
+  rowsBefore: number
+  rowsStaged: number
+  dropped: Record<DropReason, number>
+  /** Rows staged per `DataSource` slug. */
+  sources: Record<string, number>
+  seconds: number
+  stagedAt: string
+}
+
+export interface StageOptions {
+  buildDir: string
+  mapping: SourceMapping
+  country: string
+  /** Source release version, e.g. `2026-11-18.0`. */
+  version: string
+  /** Override the mapping's input (tests and local files). */
+  input?: string
+  /** Slugs whose rows are dropped (status not `approved` or `conditional`). */
+  blockedSlugs: readonly string[]
+  /** Slugs that exist in `DataSource`; a mapped slug outside it fails the run. Omit to skip the check. */
+  knownSlugs?: ReadonlySet<string>
+  /** Called between the steps of the run. */
+  onProgress?: (percent: number, message: string) => void | Promise<void>
+}
+
+async function rows<T>(sql: string, s3: boolean): Promise<T[]> {
+  return Array.fromAsync(duckdbRows<T>(sql, { s3 }))
+}
+
+export async function sha256File(file: string): Promise<string> {
+  const hasher = new Bun.CryptoHasher('sha256')
+  for await (const chunk of Bun.file(file).stream()) hasher.update(chunk)
+  return hasher.digest('hex')
+}
+
+export async function readStageReport(buildDir: string, country: string, mapping: string): Promise<StageReport | undefined> {
+  const file = stageReportFile(buildDir, country, mapping)
+  return existsSync(file) ? await Bun.file(file).json() as StageReport : undefined
+}
+
+/** The version every staged report of `mapping` in the build was made from. */
+export async function stagedVersions(buildDir: string, mapping: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const root = join(buildDir, 'stage')
+  if (!existsSync(root)) return out
+  for await (const file of new Bun.Glob(`country=*/${mapping}.json`).scan({ cwd: root })) {
+    const report = await Bun.file(join(root, file)).json() as StageReport
+    out.set(report.country, report.version)
+  }
+  return out
+}
+
+export class MixedReleaseError extends Error {
+  constructor(mapping: string, wanted: string, existing: Map<string, string>) {
+    super(`Build already holds ${mapping} rows from ${[...new Set(existing.values())].join(', ')} (${[...existing.keys()].join(', ')}); refusing to mix in ${wanted}`)
+    this.name = 'MixedReleaseError'
+  }
+}
+
+/**
+ * Stages one country. Returns the existing report without doing anything
+ * when the country is already staged from the same version.
+ */
+export async function stageCountry(options: StageOptions): Promise<{ report: StageReport, skipped: boolean }> {
+  const { mapping, buildDir, version } = options
+  const country = assertCountry(options.country)
+  const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
+
+  const versions = await stagedVersions(buildDir, mapping.name)
+  const others = new Map([...versions].filter(([, v]) => v !== version))
+  if (others.size > 0)
+    throw new MixedReleaseError(mapping.name, version, others)
+
+  const existing = await readStageReport(buildDir, country, mapping.name)
+  if (existing && existsSync(existing.file))
+    return { report: existing, skipped: true }
+
+  const started = performance.now()
+  const input = options.input ?? mapping.input(version)
+  const s3 = input.startsWith('s3://')
+
+  await progress(5, `${country}: checking input columns`)
+  const described = await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(input)})`, s3)
+  assertColumns(described, mapping.inputColumns, { allowExtra: true, what: `${mapping.name} input` })
+
+  let schemaVersion: string | null = null
+  if (mapping.checkSchemaVersion) {
+    const [first] = await rows<{ file: string }>(`SELECT file FROM glob(${quoteSql(input)}) ORDER BY file LIMIT 1`, s3)
+    if (!first)
+      throw new SourceMappingError(`No input files match ${input}`)
+    const kv = await rows<{ k: string, v: string }>(`SELECT decode(key) AS k, decode(value) AS v FROM parquet_kv_metadata(${quoteSql(first.file)})`, s3)
+    schemaVersion = mapping.checkSchemaVersion(Object.fromEntries(kv.map(r => [r.k, r.v])))
+  }
+
+  const mappingSql = renderMappingSql(readMappingSql(mapping.name), { input, country })
+  const mappedColumns = await rows<DescribedColumn>(`DESCRIBE ${mappingSql.trim().replace(/;\s*$/, '')}`, s3)
+  assertColumns(mappedColumns, { source_key: 'VARCHAR' }, { allowExtra: true, what: `${mapping.name} mapping` })
+  assertStagingColumns([{ column_name: 'source_slug', column_type: 'VARCHAR' }, ...mappedColumns.filter(c => c.column_name !== 'source_key')])
+
+  const classified = classifiedSql(mappingSql, country)
+
+  await progress(20, `${country}: counting rows per source`)
+  const counts = (await rows<SourceKeyCount>(countsSql(classified), s3)).map(c => ({
+    ...c,
+    rows: Number(c.rows),
+    kept: Number(c.kept),
+    retired: Number(c.retired),
+    outside_country: Number(c.outside_country),
+    no_street_or_locality: Number(c.no_street_or_locality),
+    bad_placement: Number(c.bad_placement),
+  }))
+  const rules = mapping.sourceSlugs(country)
+  const resolved = counts.map(c => ({ ...c, slug: resolveSourceSlug(rules, c.source_key) }))
+  const unknown = resolved.filter(c => c.slug === undefined)
+  if (unknown.length > 0)
+    throw new SourceMappingError(`${country}: ${mapping.name} rows from sources with no DataSource mapping: ${unknown.map(c => `${c.source_key ?? '(none)'} (${c.rows} rows)`).join(', ')}; map them in app/Data/sources after the licence review`)
+  if (options.knownSlugs) {
+    const missing = [...new Set(resolved.map(c => c.slug!).filter(s => !options.knownSlugs!.has(s)))]
+    if (missing.length > 0)
+      throw new SourceMappingError(`${country}: mapped slugs not in DataSource: ${missing.join(', ')}; run the DataSource seeder`)
+  }
+  const blocked = new Set(options.blockedSlugs)
+  const staged = resolved.filter(c => !blocked.has(c.slug!))
+  const badPlacement = staged.reduce((s, c) => s + c.bad_placement, 0)
+  if (badPlacement > 0)
+    throw new StagingSchemaError(`${country}: ${badPlacement} rows have a placement outside ${PLACEMENT_VALUES.join(', ')}`)
+  const keySlugs = new Map(staged.filter(c => c.source_key !== null).map(c => [c.source_key!, c.slug!]))
+
+  const out = stagedFile(buildDir, country, mapping.name)
+  const tmp = `${out}.tmp`
+  mkdirSync(dirname(out), { recursive: true })
+  rmSync(tmp, { force: true })
+  await progress(40, `${country}: writing staged rows`)
+  try {
+    await duckdbExec(`SET preserve_insertion_order=true; ${copySql(classified, keySlugs, tmp)};`, { s3 })
+    // Validate what was written, not only what was planned.
+    const written = await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(tmp)})`, false)
+    assertStagingColumns(written)
+    renameSync(tmp, out)
+  }
+  finally {
+    rmSync(tmp, { force: true })
+  }
+
+  await progress(90, `${country}: checksumming`)
+  const blockedRows = resolved.filter(c => blocked.has(c.slug!)).reduce((s, c) => s + c.rows, 0)
+  const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, no_street_or_locality: 0 }
+  for (const c of staged) {
+    for (const r of ROW_REASONS) dropped[r] += c[r]
+  }
+  const sources: Record<string, number> = {}
+  for (const c of staged) {
+    if (c.kept > 0) sources[c.slug!] = (sources[c.slug!] ?? 0) + c.kept
+  }
+  const report: StageReport = {
+    stagingVersion: STAGING_VERSION,
+    mapping: mapping.name,
+    country,
+    version,
+    input,
+    schemaVersion,
+    file: out,
+    bytes: Bun.file(out).size,
+    sha256: await sha256File(out),
+    rowsBefore: counts.reduce((s, c) => s + c.rows, 0),
+    rowsStaged: staged.reduce((s, c) => s + c.kept, 0),
+    dropped,
+    sources: Object.fromEntries(Object.entries(sources).sort(([a], [b]) => a.localeCompare(b))),
+    seconds: Math.round((performance.now() - started) / 1000),
+    stagedAt: new Date().toISOString(),
+  }
+  await Bun.write(stageReportFile(buildDir, country, mapping.name), `${JSON.stringify(report, null, 2)}\n`)
+  return { report, skipped: false }
+}

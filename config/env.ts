@@ -585,6 +585,17 @@ const envSchema = defineEnv({
     validation: schema.number(),
     default: 300,
   },
+
+  // Index build working directory and the pinned Overture release (#21, #22, config/maps.ts `build`).
+  MAPS_BUILD_DIR: {
+    validation: schema.string(),
+    default: 'storage/maps/builds',
+  },
+
+  MAPS_OVERTURE_RELEASE: {
+    validation: schema.string(),
+    default: '2026-11-18.0',
+  },
 })
 
 export default envSchema
