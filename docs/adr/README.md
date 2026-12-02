@@ -2,6 +2,7 @@
 
 | ADR | Decision | Issue |
 |---|---|---|
+| 0001 | Two-tier search: streets and places in Typesense, house numbers in on-disk SQLite; 16 GiB recommended, 8 GiB pending B2/B5 | #3 |
 | 0002 | Availability on a single box: replacement instance for planned events, degraded mode for unplanned restarts | #9 |
 | 0003 | Data sources and per-country coverage matrix: Overture source by source, a separate OSM gap layer, GeoNames for places | #11 |
 | 0004 | API v1: endpoints, result shape, keys, sessions, errors, versioning | #12 |
