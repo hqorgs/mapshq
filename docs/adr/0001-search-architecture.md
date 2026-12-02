@@ -1,6 +1,6 @@
 # ADR 0001: Search architecture
 
-- Status: accepted. Memory figures measured in B0 (#4) and B1 (#5); the Tier 2 store size (B5, #8) and latency (B2, #6) are still to be measured and will replace the estimates marked below.
+- Status: accepted. Memory figures measured in B0 (#4), B1 (#5) and B5 (#8); latency (B2, #6) is still to be measured.
 - Issue: #3
 
 ## Context
@@ -42,6 +42,10 @@ its conformance suite (#14).
 | Typesense first-import overhead | ~235 MB | B1 |
 | **Tier 1 at the B0 upper bound** | **3.71 GB** | B1 |
 | Import throughput | 28,000 to 42,000 documents/s | B1 |
+| Tier 2 size per address | 8.63 bytes (France, 26M addresses, lossless round trip) | B5 |
+| **Tier 2 for NA + EU** | **2.39 GB (Overture countries), 2.83 GB with the gap countries** | B5 |
+| Tier 2 lookup p95, hot / cold | 0.041 ms / 1.47 ms | B5 |
+| Event-loop stall, lookups in the worker pool | 2.33 ms (122 ms on the main thread) | B5 |
 
 ## Memory budget
 
@@ -52,17 +56,18 @@ its conformance suite (#14).
 | Bun sites, worker, scheduler (estimate) | 0.8 GB | 0.8 GB |
 | Postgres and Redis (estimate) | 0.8 GB | 0.6 GB |
 | OS (estimate) | 0.4 GB | 0.4 GB |
-| **Left for page cache (Tier 2, degraded-mode index)** | **~9.8 GB** | **~2.0 GB** |
+| **Left for page cache (Tier 2, degraded-mode index)**|**~9.8 GB** | **~2.0 GB** |
 
-Tier 2 is estimated at about 4.3 GB hot (to be measured in B5, #8).
+Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75% of it cached.
 
 - **16 GiB is the recommended size.** Tier 2 stays fully cached, with room for growth and for POIs
   (#145).
 - **8 GiB is a candidate, not yet supported.** Tier 1 fits with room, which the planning estimates
-  did not show. Whether it is acceptable depends on how house-number lookups behave with about 2 GB
-  of page cache: B5 (#8) measures the store and B2 (#6) measures p95 latency on both instance types
-  with a cold and a warm cache. If B2 passes on `m7g.large` with Tier 2 partly uncached, 8 GiB
-  becomes supported and the cost drops by about $40 a month.
+  did not show. With about 2 GB of page cache, 71 to 84% of Tier 2 stays cached: B5 measured p95
+  around 0.6 to 0.8 ms at that level on a local SSD, under the 1 ms target but with no margin, and
+  with five streets probed per suggestion most requests would touch at least one uncached page.
+  B2 (#6) decides it on `m7g.large` with the store on gp3. If it passes, 8 GiB becomes supported
+  and the box costs about $40 a month less.
 
 ## Decision rule
 
