@@ -53,6 +53,16 @@ describe('projects (#69)', () => {
     expect((await actingAs(alice).patch(`/api/projects/${project!.uuid}`, { name: 'Again' })).status).toBe(409)
   })
 
+  it('records project changes in the activity feed with the acting user (#85)', async () => {
+    const { db } = await import('@stacksjs/database')
+    const project = await Project.where('team_id', aliceTeam.id).first()
+    const feed = await db.selectFrom('activities').selectAll().where('subject_type', '=', 'Project').where('subject_id', '=', project!.id).execute() as Array<{ type: string, causer: string | null }>
+    // The rename and the archive are instance updates, which the framework's trail does not
+    // record yet (stacksjs/stacks#3591); this becomes created, updated, updated with that fix.
+    expect(feed.map(f => f.type)[0]).toBe('project.created')
+    expect(feed[0]!.causer).toBe(`User:${alice.id}`)
+  })
+
   it('hides another team\'s project (404) and requires sign-in (401)', async () => {
     const project = await Project.where('team_id', aliceTeam.id).first()
     expect((await actingAs(bob).patch(`/api/projects/${project!.uuid}`, { name: 'Mine now' })).status).toBe(404)

@@ -17,6 +17,9 @@ export default defineModel({
     useUuid: true,
     useTimestamps: true,
     useSeeder: { count: 3 },
+    // Who changed which project (#85). The old/new diff trail (`useAudit`) joins once the
+    // framework creates its table (stacksjs/stacks#3591).
+    useActivityLog: true,
   },
 
   indexes: [{ name: 'projects_team_slug_unique', columns: ['team_id', 'slug'], unique: true }],
