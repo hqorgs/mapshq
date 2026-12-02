@@ -13,10 +13,10 @@
  * | exact number + suffix, rooftop point          | `rooftop`      | `rooftop`      |
  * | exact number + suffix, entrance point         | `rooftop`      | `entrance`     |
  * | exact number + suffix, parcel centroid        | `interpolated` | `parcel`       |
- * | suffix the data lacks, the plain number found | `interpolated` | `parcel` / `number` |
+ * | suffix the data lacks, the plain number found | `interpolated` | that point's placement |
  * | a TIGER-style range covering the number       | `interpolated` | `range`        |
  * | same-parity neighbours within the gap         | `interpolated` | `interpolated` |
- * | anything else                                 | `street`       | `street`       |
+ * | anything else                                 | `street`       | `centroid`     |
  *
  * A parcel centroid is never `rooftop`; interpolation never mixes parities
  * and never spans more than `maxInterpolationGapMeters`. The function is
@@ -25,14 +25,17 @@
 
 import type { HouseNumberEntry, HouseNumberMatch, Placement } from './tier2/codec'
 import type { LatLng } from './StreetIndex'
+import type { ResultAccuracy, ResultConfidence } from './types'
 import { haversineMeters } from './StreetIndex'
 import { parseHouseNumber, toDegrees } from './tier2/codec'
 
-export type Confidence = 'rooftop' | 'interpolated' | 'street'
+/** `properties.confidence` (ADR 0004, ts-maps `AddressConfidence`). */
+export type Confidence = ResultConfidence
 
 /** The `config.maps.resolve.maxInterpolationGapMeters` default: about two city blocks. */
 export const DEFAULT_MAX_INTERPOLATION_GAP_METERS = 300
-export type Accuracy = 'rooftop' | 'entrance' | 'parcel' | 'number' | 'range' | 'interpolated' | 'street'
+/** `properties.accuracy` (ADR 0004). */
+export type Accuracy = ResultAccuracy
 /** What the reranker (#51) reads: did the street have the number? */
 export type NumberHit = 'exact' | 'interpolated' | 'none'
 
@@ -83,7 +86,7 @@ function best(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefine
 }
 
 function streetFallback(input: ResolveInput): Resolution {
-  return { confidence: 'street', accuracy: 'street', numberHit: 'none', location: input.street ?? null, sources: [], ...(input.houseNumber ? { houseNumber: input.houseNumber } : {}) }
+  return { confidence: 'street', accuracy: 'centroid', numberHit: 'none', location: input.street ?? null, sources: [], ...(input.houseNumber ? { houseNumber: input.houseNumber } : {}) }
 }
 
 /** A point `t` of the way from `a` to `b` (short spans, so linear in degrees is within centimetres). */
@@ -123,7 +126,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     if (plain) {
       return {
         confidence: 'interpolated',
-        accuracy: plain.placement === 'parcel' ? 'parcel' : 'number',
+        accuracy: plain.placement as Accuracy,
         numberHit: 'interpolated',
         location: point(plain),
         entry: plain,

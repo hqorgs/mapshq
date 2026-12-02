@@ -12,7 +12,7 @@ export type { GeocodingResult }
 export type ResultConfidence = 'rooftop' | 'interpolated' | 'street'
 
 /** The finer location quality (ADR 0004); new values may be added within `/v1`. */
-export type ResultAccuracy = 'rooftop' | 'entrance' | 'parcel' | 'range' | 'centroid'
+export type ResultAccuracy = 'rooftop' | 'entrance' | 'parcel' | 'range' | 'interpolated' | 'centroid'
 
 /** `placeType` values MapsHQ emits. */
 export type ResultPlaceType = 'address' | 'place' | 'postcode' | 'region' | 'district' | 'country'
