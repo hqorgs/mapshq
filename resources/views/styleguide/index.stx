@@ -272,10 +272,7 @@ const toastShown = state(false)
 
   <Section id="notification" title="Notification">
     <Button variant="outline" @click="toastShown.set(true)">Show a notification</Button>
-    {{-- Mounted while shown: Notification reads :show only once (stacksjs/stx#2327). --}}
-    <template :if="toastShown()">
-      <Notification :duration="4000" position="bottom-right" type="success" title="Key created" message="Copy it now; it is shown once." @close="toastShown.set(false)" />
-    </template>
+    <Notification :show="toastShown()" :duration="4000" position="bottom-right" type="success" title="Key created" message="Copy it now; it is shown once." @close="toastShown.set(false)" />
   </Section>
 </div>
 @endsection

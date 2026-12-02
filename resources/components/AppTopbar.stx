@@ -118,17 +118,13 @@ useHotkey(['meta+k', 'ctrl+k'], (event) => {
     </div>
   </Drawer>
 
-  {{-- Mounted while open rather than driven by :open, which CommandPalette
-    reads only once (stacksjs/stx#2327). --}}
-  <template :if="paletteOpen()">
-    <CommandPalette :open="true" @close="paletteOpen.set(false)" @query="query.set($event)" @select="go($event)">
-      @foreach(commands as command)
-        <CommandPaletteItem :value="command.href" :show="isMatch('{{ command.search }}')">
-          <span class="flex-1">{{ command.label }}</span>
-          <span class="text-xs opacity-75">{{ command.group }}</span>
-        </CommandPaletteItem>
-      @endforeach
-      <p :if="matches().length === 0" class="px-4 py-6 text-center text-fg-soft text-sm">No matching pages.</p>
-    </CommandPalette>
-  </template>
+  <CommandPalette :open="paletteOpen()" @close="paletteOpen.set(false)" @query="query.set($event)" @select="go($event)">
+    @foreach(commands as command)
+      <CommandPaletteItem :value="command.href" :show="isMatch('{{ command.search }}')">
+        <span class="flex-1">{{ command.label }}</span>
+        <span class="text-xs opacity-75">{{ command.group }}</span>
+      </CommandPaletteItem>
+    @endforeach
+    <p :if="matches().length === 0" class="px-4 py-6 text-center text-fg-soft text-sm">No matching pages.</p>
+  </CommandPalette>
 </header>

@@ -36,10 +36,8 @@
         @yield('content')
       </main>
     </div>
-    {{-- The toast outlet: one Notification pages and actions open through its
-      exposed open(). A queued toast API any page can reach is
-      stacksjs/stx#2328. --}}
-    <Notification :show="false" position="bottom-right" />
+    {{-- Toasts from useToast() and withToast() render here. --}}
+    <ToastOutlet />
     @stack('scripts')
   </body>
 </html>
