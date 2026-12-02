@@ -83,4 +83,14 @@ export default {
     dir: env.MAPS_BUILD_DIR,
     overtureRelease: env.MAPS_OVERTURE_RELEASE,
   },
+
+  /**
+   * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
+   * `termsVersion` asks every team to accept the terms again at its next
+   * signed-in request (app/Middleware/EnsureTermsAccepted.ts). Raise it only
+   * for a material change.
+   */
+  legal: {
+    termsVersion: '0.1-draft',
+  },
 }

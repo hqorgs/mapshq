@@ -1,0 +1,84 @@
+<script server>
+/**
+ * Privacy policy (#87). DRAFT pending legal review. It describes what
+ * docs/privacy/data-inventory.md (#112) lists, and every retention period is
+ * read from `config.maps.privacy.retention`, so the policy cannot drift from
+ * what the prune jobs delete.
+ */
+import maps from '~/config/maps'
+
+const pageTitle = 'Privacy policy'
+const pageDescription = 'What personal data MapsHQ handles, why, for how long and who receives it. Draft pending legal review.'
+const canonicalPath = '/legal/privacy'
+
+const r = maps.privacy.retention
+const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`
+const retention = {
+  requestLogs: plural(r.requestLogsDays, 'day'),
+  sessions: plural(r.suggestSessionsHours, 'hour'),
+  connectCodes: plural(r.connectCodesMinutes, 'minute'),
+  batchFiles: plural(r.batchFilesDays, 'day'),
+  closedAccount: plural(r.closedAccountDays, 'day'),
+  auditLog: plural(r.auditLogDays, 'day'),
+}
+</script>
+
+@extends('default')
+@section('content')
+<LegalDocument slug="privacy">
+  <p>This policy explains how <mark>[MapsHQ legal entity]</mark> ("MapsHQ", "we") handles personal data. MapsHQ plays two roles:</p>
+  <ul>
+    <li>For the addresses and searches that people type into our customers' applications, we are a <strong>processor</strong>: we handle that data on our customer's behalf and under their instructions, as set out in the <a href="/legal/dpa">data processing addendum</a>. If you typed an address into a website that uses MapsHQ, that website is responsible for your data, and you should contact it first.</li>
+    <li>For our customers' accounts, billing and use of our website, we are the <strong>controller</strong>.</li>
+  </ul>
+
+  <h2 id="queries">1. Searches sent to the API</h2>
+  <p>To answer a request we receive the text typed (for example a partial address), optional location hints (coordinates, a bounding box, country codes), the requesting IP address and the API key. We use them only to return results, bill the customer, keep the Service secure and fix faults.</p>
+  <ul>
+    <li><strong>We never store search text as it was typed.</strong> Request logs keep a keyed one-way hash of the normalised query, its length and the shape of its words (letters, digits, punctuation), which lets us spot abuse and repeated queries without being able to read them back.</li>
+    <li><strong>IP addresses</strong> are used in memory for rate limiting and for a country hint when the request gives none, and are stored only shortened (IPv4 to the first three octets, IPv6 to the first 48 bits) with the request log.</li>
+    <li>Request logs are deleted after <strong>{{ retention.requestLogs }}</strong>.</li>
+    <li>Session tokens, which group the keystrokes of one search for billing, are random values created by the customer's application and are not linked to a person. They are kept for <strong>{{ retention.sessions }}</strong>.</li>
+    <li>Files uploaded for batch geocoding, and their results, are deleted <strong>{{ retention.batchFiles }}</strong> after the job completes.</li>
+  </ul>
+
+  <h2 id="accounts">2. Customer accounts</h2>
+  <p>When you create an account we keep your name, email address, password (as a one-way hash), team and project names, team membership and roles, API key metadata (keys themselves are stored only as hashes and shown once), the terms version your team accepted and when, and your usage counts. We use them to run your account, bill you, send service and security email, and answer support requests. The legal basis is the contract with you and, for security, our legitimate interest in protecting the Service.</p>
+  <p>Changes to keys, plans, projects and members are recorded in an activity log that your team's owners and admins can read. Entries are deleted after <strong>{{ retention.auditLog }}</strong>.</p>
+  <p>When an account is closed we delete or anonymise its data within <strong>{{ retention.closedAccount }}</strong>, except invoices and payment records, which we keep for as long as tax law requires. One-time codes for connecting another Stacks app expire after <strong>{{ retention.connectCodes }}</strong>.</p>
+
+  <h2 id="payments">3. Payments</h2>
+  <p>Card payments are handled by Stripe. We do not receive or store card numbers; Stripe tells us the card brand, its last four digits and its expiry, and we keep invoices. Stripe processes payment data under its own privacy policy as well as on our behalf.</p>
+
+  <h2 id="website">4. Our website and dashboard</h2>
+  <ul>
+    <li><strong>Analytics without cookies.</strong> We count page views with AnalyticsHQ, which sets no cookies and records no search text and no account identifiers.</li>
+    <li><strong>Cookies.</strong> The dashboard uses only cookies needed to keep you signed in and to protect forms (a session cookie and a CSRF cookie). Your light or dark theme choice is kept in your browser's local storage and never sent to us. We use no advertising or tracking cookies, so we show no cookie banner.</li>
+    <li><strong>Fonts and assets</strong> are served from our own domain; loading our pages makes no requests to third-party font or tracking services.</li>
+  </ul>
+
+  <h2 id="email">5. Email</h2>
+  <p>We send service email (sign-in links, receipts, usage warnings at 80% and 100% of your allowance, security notices and changes to these documents) through <mark>[CommsHQ]</mark>. We do not send marketing email without your consent, and every marketing email has an unsubscribe link.</p>
+
+  <h2 id="errors">6. Error reports and logs</h2>
+  <p>When something fails we send an error report to BugHQ, with request data reduced to the same fields as the request log (no search text, shortened IP addresses). Error reports are kept for <mark>[BugHQ's retention period]</mark>.</p>
+
+  <h2 id="recipients">7. Who receives data</h2>
+  <p>Our staff who operate the Service, and the subprocessors on the <a href="/legal/subprocessors">subprocessors page</a>, which says what each one receives and where. We do not sell personal data and do not share it for advertising. We disclose data to authorities only when the law requires it, and tell the affected customer unless the law forbids that.</p>
+
+  <h2 id="transfers">8. Where data is stored</h2>
+  <p>The Service runs in Amazon Web Services' us-east-1 region (northern Virginia, United States), so data from the European Economic Area, the United Kingdom and Switzerland is processed in the United States. <mark>[Transfer mechanism, for example the EU Standard Contractual Clauses and the UK addendum, to be confirmed in legal review.]</mark> An EU-only endpoint is planned; this policy will say when it is available.</p>
+
+  <h2 id="rights">9. Your rights</h2>
+  <p>Depending on where you live you may have the right to access, correct, delete or export your data, to object to or restrict its use, and to complain to a data protection authority. Account holders can export their data and close their account in the dashboard. For anything else, or to reach us about privacy, write to <mark>[privacy@mapshq.org]</mark>. We answer within 30 days. For searches made through a customer's application, we pass your request to that customer and help them answer it.</p>
+
+  <h2 id="security">10. Security</h2>
+  <p>Data is encrypted in transit with TLS and at rest on encrypted disks. API keys and passwords are stored only as hashes, search text is never stored, access to production is limited to the staff who operate it, and account changes are logged. The <a href="/legal/dpa">data processing addendum</a> describes our measures in more detail.</p>
+
+  <h2 id="children">11. Children</h2>
+  <p>The Service is for businesses and developers and is not directed at children.</p>
+
+  <h2 id="changes">12. Changes</h2>
+  <p>We will post changes here with a new version and date, and email account holders about material changes before they take effect.</p>
+</LegalDocument>
+@endsection

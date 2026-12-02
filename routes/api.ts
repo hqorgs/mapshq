@@ -33,9 +33,17 @@
 import { route } from '@stacksjs/router'
 
 // Projects of the current team (#69). Each action scopes by the requester's
-// team, so another team's project answers 404.
-route.group({ prefix: '/projects', middleware: ['auth', 'team'] }, () => {
+// team, so another team's project answers 404. `terms` holds the dashboard
+// until the team has accepted the terms in force (#87).
+route.group({ prefix: '/projects', middleware: ['auth', 'team', 'terms'] }, () => {
   route.post('/', 'Actions/Project/CreateProjectAction')
   route.patch('/{project}', 'Actions/Project/UpdateProjectAction')
   route.post('/{project}/archive', 'Actions/Project/ArchiveProjectAction')
+})
+
+// Terms of service acceptance for the current team (#87). Not behind `terms`,
+// or a team that must accept could never reach the endpoint that accepts.
+route.group({ prefix: '/legal/terms', middleware: ['auth', 'team'] }, () => {
+  route.get('/', 'Actions/Legal/TermsStatusAction')
+  route.post('/accept', 'Actions/Legal/AcceptTermsAction')
 })

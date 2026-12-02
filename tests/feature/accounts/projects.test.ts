@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { actingAs, featureTest } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
+import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
 
 // Framework models, as shipped (#69 uses them unchanged).
@@ -16,6 +17,8 @@ async function member(name: string, teamName: string) {
   const user = await User.create({ name, email: `${name.toLowerCase()}@example.test`, password: 'correct horse battery staple' })
   const team = await Team.create({ name: teamName })
   await TeamMember.create({ team_id: team.id, user_id: user.id, role: 'owner', status: 'active' })
+  // Project routes sit behind `terms` (#87).
+  await recordTermsAcceptance(team.id, currentTermsVersion())
   return { user, team }
 }
 

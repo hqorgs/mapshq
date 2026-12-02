@@ -50,5 +50,6 @@ export default defineMiddleware({
   'csrf': 'Csrf',
   'compress': 'Compress',
   'development': 'DevelopmentOnly',
+  'terms': 'EnsureTermsAccepted',
   // Add more middleware aliases here
 })

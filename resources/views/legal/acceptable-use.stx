@@ -1,0 +1,64 @@
+<script server>
+/**
+ * Acceptable use policy (#87). DRAFT pending legal review. It is the
+ * contractual basis for abuse detection (#67) and for the storage rules that
+ * separate temporary from permanent geocoding (#144).
+ */
+const pageTitle = 'Acceptable use policy'
+const pageDescription = 'What you may not do with the MapsHQ API, and what happens if you do. Draft pending legal review.'
+const canonicalPath = '/legal/acceptable-use'
+</script>
+
+@extends('default')
+@section('content')
+<LegalDocument slug="acceptable-use">
+  <p>This policy is part of the <a href="/legal/terms">terms of service</a>. It exists to keep the Service fast and affordable for everyone and to respect the licences of the open data it is built on. It applies to you, your team and anyone using your keys.</p>
+
+  <h2 id="extraction">1. No extraction of the dataset</h2>
+  <p>MapsHQ answers individual lookups. You may not use the Service to copy the data behind it. In particular, do not:</p>
+  <ul>
+    <li>extract, download or reconstruct all or a substantial part of the address, street or place data for any area, by any method, including many small requests over time;</li>
+    <li>systematically enumerate queries, such as stepping through every prefix of a street or place name, every house number on a street, every postcode, or a grid of coordinates for reverse geocoding;</li>
+    <li>use results to build, train or improve a geocoding, address or map dataset or service that is offered to others, or that replaces MapsHQ;</li>
+    <li>keep results beyond what the <a href="/legal/terms#results">storage terms</a> allow.</li>
+  </ul>
+  <p>Results from our OpenStreetMap layer are licensed to us under the Open Database License; collecting them systematically would create a database that licence governs, which is another reason this is not allowed.</p>
+
+  <h2 id="resale">2. No reselling</h2>
+  <p>Do not sell, sublicense or redistribute raw results, or offer the API to others as a geocoding service of your own. Building an application that uses results to serve its own users is what the Service is for.</p>
+
+  <h2 id="limits">3. Rate limits and quotas</h2>
+  <ul>
+    <li>Each key may send up to the rate in its plan (10 requests per second on Free, 50 on Pro, 200 on Business). Requests above it are answered with <code>429</code> and should be retried after the time in the <code>RateLimit-Reset</code> header.</li>
+    <li>The Free plan stops at its monthly allowance. Do not get around a rate limit or allowance by spreading traffic over several keys, accounts or teams, by rotating IP addresses, or by any other means.</li>
+    <li>Use one session token per user search, as the documentation describes. Do not reuse tokens to make many searches look like one session, or split one search into many sessions.</li>
+  </ul>
+
+  <h2 id="keys">4. Keys and access</h2>
+  <ul>
+    <li>Keep secret keys on your servers. Do not publish them or embed them in client applications.</li>
+    <li>Do not use another team's keys, probe or scan the Service for vulnerabilities without our written permission, or interfere with its operation.</li>
+  </ul>
+
+  <h2 id="lawful">5. Lawful and fair use</h2>
+  <ul>
+    <li>Do not use the Service to locate, track, stalk or harass people, or to build profiles of individuals without a lawful basis.</li>
+    <li>Do not use United States National Address Database results to build or enrich mailing lists, or link Statistics Canada results with other data to identify individuals, businesses or organisations.</li>
+    <li>Follow the attribution and pass-through terms in <a href="/legal/terms#attribution">section 6 of the terms</a>.</li>
+    <li>Do not send personal data through the Service that it does not need: addresses and search text, yes; names, phone numbers or other identifiers, no.</li>
+  </ul>
+
+  <h2 id="enforcement">6. What happens if this policy is broken</h2>
+  <p>We watch for traffic that breaks this policy, such as enumeration patterns and quota evasion. Depending on how serious and how deliberate it is, we may:</p>
+  <ol>
+    <li>contact the team owner and ask for the traffic to stop;</li>
+    <li>lower a key's rate limit or block the traffic;</li>
+    <li>suspend keys or the account, with notice where we can give it;</li>
+    <li>end the account under the terms of service, and charge for usage that went beyond the plan.</li>
+  </ol>
+  <p>Where we act without notice to protect the Service or its data, we tell you afterwards what we did and why. If you think we got it wrong, write to <mark>[abuse@mapshq.org]</mark> and we will review it.</p>
+
+  <h2 id="report">7. Reporting abuse</h2>
+  <p>To report misuse of MapsHQ, or a vulnerability, write to <mark>[abuse@mapshq.org]</mark> or <mark>[security@mapshq.org]</mark>.</p>
+</LegalDocument>
+@endsection

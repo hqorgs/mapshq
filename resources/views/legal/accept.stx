@@ -1,0 +1,38 @@
+<script server>
+/**
+ * The re-acceptance prompt (#87). EnsureTermsAccepted sends a signed-in team
+ * here when `legal.termsVersion` is newer than the version it accepted; the
+ * form posts to AcceptTermsAction and returns to `return`.
+ */
+import { currentTermsVersion } from '~/app/Legal/terms'
+
+const pageTitle = 'Accept the updated terms'
+const noindex = true
+const version = currentTermsVersion()
+const requested = typeof query !== 'undefined' && query && typeof query.return === 'string' ? query.return : ''
+// Only a path on this site; AcceptTermsAction checks it again.
+const returnPath = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/dashboard'
+</script>
+
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-16 sm:px-6 max-w-xl">
+  <h1 class="font-semibold text-2xl text-fg tracking-tight">Our terms have changed</h1>
+  <p class="mt-3 text-fg-muted">To keep using the MapsHQ dashboard, someone on your team needs to accept version <strong class="text-fg">{{ version }}</strong> of the terms of service. Your API keys keep working in the meantime.</p>
+  <ul class="flex flex-col gap-1 mt-6 text-sm">
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/terms">Terms of service</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/acceptable-use">Acceptable use policy</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/privacy">Privacy policy</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/dpa">Data processing addendum</a></li>
+  </ul>
+  <form method="post" action="/api/legal/terms/accept" class="flex flex-col gap-4 mt-8 p-6 bg-panel border border-line rounded-panel">
+    <input type="hidden" name="version" value="{{ version }}">
+    <input type="hidden" name="return" value="{{ returnPath }}">
+    <label class="flex gap-3 items-start text-fg text-sm">
+      <input type="checkbox" name="agree" required class="mt-0.5 size-4">
+      <span>I have read the terms of service and accept them for my team.</span>
+    </label>
+    <button type="submit" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Accept and continue</button>
+  </form>
+</div>
+@endsection

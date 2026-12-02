@@ -1,0 +1,97 @@
+<script server>
+/**
+ * Terms of service (#87). DRAFT pending legal review. Matches ADR 0004 (API
+ * v1), ADR 0005 (plans and billing), ADR 0002 (availability) and
+ * docs/legal/data-licences.md (what customers inherit from the sources).
+ * Raising its version is `legal.termsVersion` in config/maps.ts.
+ */
+const pageTitle = 'Terms of service'
+const pageDescription = 'The terms that govern use of the MapsHQ API, website and dashboard. Draft pending legal review.'
+const canonicalPath = '/legal/terms'
+</script>
+
+@extends('default')
+@section('content')
+<LegalDocument slug="terms">
+  <p>These terms are an agreement between you (the person or organisation that creates a MapsHQ account, "you") and <mark>[MapsHQ legal entity, registered address]</mark> ("MapsHQ", "we"). They cover the MapsHQ API at <code>api.mapshq.org</code>, the map tiles at <code>tiles.mapshq.org</code>, the website and the dashboard (together, "the Service"). The <a href="/legal/acceptable-use">acceptable use policy</a>, the <a href="/legal/privacy">privacy policy</a> and, where you process personal data through the Service, the <a href="/legal/dpa">data processing addendum</a> form part of these terms.</p>
+
+  <h2 id="accounts">1. Accounts and teams</h2>
+  <p>An account belongs to a team. The person who accepts these terms for a team confirms that they may bind it. The team is responsible for everything done with its account and keys, including by its members and by the applications its keys are used in.</p>
+  <p>We record the version of these terms a team accepted and when. When we change them materially we raise the version, tell you by email at least 30 days before the change takes effect where we reasonably can, and ask you to accept the new version the next time a team member signs in. Use of the API with existing keys continues during that time.</p>
+
+  <h2 id="keys">2. API keys</h2>
+  <ul>
+    <li><strong>Publishable keys</strong> (<code>mapshq_pk_…</code>) may be used in browsers and apps. They are limited to the origins you configure and to read endpoints, and you are responsible for keeping that list accurate.</li>
+    <li><strong>Secret keys</strong> (<code>mapshq_sk_…</code>) must stay on your servers. We reject them in URLs. If a secret key is exposed, revoke it in the dashboard; usage on a key before you revoke it is yours.</li>
+    <li>Keys are for your team's own applications. Do not share, sell or publish them.</li>
+  </ul>
+
+  <h2 id="plans">3. Plans, usage and billing</h2>
+  <p>Usage is measured in two units:</p>
+  <ul>
+    <li>a <strong>session</strong>: up to 50 <code>/v1/suggest</code> calls and one <code>/v1/retrieve</code> sharing a session token, ending at the retrieve, at the 51st suggest or after 120 seconds without a call. A session that ends without a retrieve still counts as one session;</li>
+    <li>a <strong>request</strong>: each call to <code>/v1/search</code>, <code>/v1/reverse</code> and <code>/v1/verify</code>, and each row of a batch job.</li>
+  </ul>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Plan</th><th>Price</th><th>Included each month</th><th>Beyond the allowance</th><th>Rate limit</th></tr></thead>
+      <tbody>
+        <tr><td>Free</td><td>$0</td><td>10,000 sessions and 10,000 requests</td><td>Refused with <code>429</code> until the next period</td><td>10 requests per second per key</td></tr>
+        <tr><td>Pro</td><td>$29 a month or $290 a year</td><td>100,000 sessions and 100,000 requests</td><td>$1.50 per 1,000 sessions, $0.75 per 1,000 requests</td><td>50 per second per key</td></tr>
+        <tr><td>Business</td><td>$199 a month or $1,990 a year</td><td>1,000,000 sessions and 1,000,000 requests</td><td>$1.00 per 1,000 sessions, $0.50 per 1,000 requests</td><td>200 per second per key</td></tr>
+        <tr><td>Enterprise</td><td>By contract</td><td>By contract</td><td>By contract</td><td>By contract</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Paid plans are billed in advance for the period and in arrears for usage beyond the allowance. We email the team's billing contacts at 80% and 100% of the allowance, and you can set a spend cap in the dashboard; when a cap is reached, further usage is refused rather than billed. Prices exclude taxes, which we add where the law requires. Payments are processed by Stripe. Fees already paid are not refunded except where the law requires or these terms say so. If a payment fails we will tell you and may move the team to the Free plan after <mark>[14]</mark> days.</p>
+  <p>The Free plan requires a visible "Powered by MapsHQ" credit wherever its results are shown. Data-source credits (section 6) apply on every plan.</p>
+  <p>We may change prices for future periods with at least 30 days' notice. A change never applies to a period you have already paid for.</p>
+
+  <h2 id="results">4. Using and storing results</h2>
+  <p>You may show results to your users, use them to complete the task they were requested for (filling in an address form, placing a point on a map, validating a delivery address), and keep them for as long as that task needs.</p>
+  <p>You may cache results temporarily to display them again and to avoid repeat requests. Building a lasting database or index of results, beyond the records your users create through your application, needs a plan that includes permanent storage. Permanent storage is not offered at launch; until it is, keep cached results no longer than <mark>[30]</mark> days.</p>
+  <p>Whatever you keep, keep the source credits and the pass-through terms in section 6 with it.</p>
+
+  <h2 id="data">5. The data</h2>
+  <p>MapsHQ results are built from open address, street and place data published by public bodies and open-data projects, normalised and indexed by us. Data comes as it is published: addresses can be missing, out of date or misplaced, and an interpolated result is an estimate between known numbers and is marked as such. Results are not legal descriptions of property and must not be the only basis for a decision where an error could cause injury, such as emergency dispatch, unless you have verified them for that use.</p>
+
+  <h2 id="attribution">6. Attribution and pass-through terms</h2>
+  <p>Our sources' licences put conditions on everyone who receives their data, including you. By using results you agree to the following.</p>
+  <ul>
+    <li><strong>Credits.</strong> Each result names its source in <code>properties.source</code>, and <code>GET /v1/attribution</code> and our <a href="/attributions">data sources page</a> give the credit line, licence and link for every source. Where you show results, show the credit lines for the sources they came from, or a link labelled "Data sources" to a page that lists them. Do not remove or alter credits or licence notices.</li>
+    <li><strong>OpenStreetMap.</strong> Results from our OpenStreetMap layer (currently the United Kingdom, Ireland, Sweden, Hungary, Romania, Greece and Bavaria) must be shown with "© OpenStreetMap contributors" linked to <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>.</li>
+    <li><strong>Spain.</strong> Results from the Spanish national register must be shown with its credit visible together with the data.</li>
+    <li><strong>United States National Address Database.</strong> This data is not intended for use as a mailing list and is subject to state laws that prohibit that use. Do not use it to build or enrich a mailing list.</li>
+    <li><strong>Statistics Canada.</strong> Do not merge or link results from Statistics Canada with other data to identify individuals, businesses or organisations.</li>
+    <li><strong>Denmark, the Faroe Islands and Greenland.</strong> These sources' terms bind anyone the data is passed to; they are linked from the data sources page and apply to your use.</li>
+    <li><strong>Disclaimers.</strong> The disclaimers of the US Department of Transportation, MnGeo and INEGI, linked from the data sources page, apply to results from those sources. Results from INEGI have been transformed by MapsHQ and are not presented as INEGI's own.</li>
+  </ul>
+  <p>If you pass results on to your own customers, pass these conditions on with them.</p>
+
+  <h2 id="acceptable-use">7. Acceptable use and limits</h2>
+  <p>Use of the Service must follow the <a href="/legal/acceptable-use">acceptable use policy</a>, which forbids, among other things, extracting or reconstructing the address dataset, systematically enumerating prefixes or house numbers, reselling raw results and getting around rate limits or quotas. We enforce it as that policy describes.</p>
+
+  <h2 id="availability">8. Availability and changes to the API</h2>
+  <p>We run the Service to be available and fast, but on the Free, Pro and Business plans we make no availability commitment and offer no service credits; availability commitments are offered only in an Enterprise contract. During maintenance or after a failure the API may answer from a reduced index with lower result quality, and marks those responses with the <code>X-MapsHQ-Degraded</code> header. The status page at <a href="https://status.mapshq.org">status.mapshq.org</a> reports incidents.</p>
+  <p>Within <code>/v1</code> we make only additive changes: new endpoints, new optional parameters, new response fields and new values in documented lists. Your client must ignore fields it does not know. Anything else is a new version, and <code>/v1</code> stays available for at least 12 months after the next version ships, announced in the changelog and with <code>Deprecation</code> and <code>Sunset</code> headers.</p>
+
+  <h2 id="ip">9. Ownership</h2>
+  <p>We own the Service, its software and our compilation of the data, subject to our sources' licences. You own your applications and the data you send us. You give us the rights we need to run the Service on that data, as the <a href="/legal/privacy">privacy policy</a> and the <a href="/legal/dpa">data processing addendum</a> describe. Feedback you give us we may use without obligation.</p>
+
+  <h2 id="suspension">10. Suspension and termination</h2>
+  <p>You may close your team's account at any time in the dashboard; paid plans end at the end of the paid period. We may suspend keys or an account without notice where needed to stop a breach of the acceptable use policy, a security threat or non-payment, and will tell you why. We may end these terms for a material breach that is not fixed within <mark>[14]</mark> days of notice, or with <mark>[90]</mark> days' notice if we stop offering the Service, in which case we refund the unused part of any prepaid period. Sections 4 to 6, 9 and 11 to 13 survive termination.</p>
+
+  <h2 id="warranty">11. Disclaimer</h2>
+  <p>Except as stated in these terms, the Service and the data are provided "as is" and "as available", without warranties of any kind, including fitness for a particular purpose, accuracy and non-infringement, to the extent the law allows.</p>
+
+  <h2 id="liability">12. Liability</h2>
+  <p><mark>[Limitation of liability, exclusions and any indemnity to be drafted in legal review. Proposed basis: each party's total liability capped at the fees paid in the 12 months before the claim (USD 100 for the Free plan), no liability for indirect or consequential loss, and no cap for fraud, death or personal injury caused by negligence, or anything the law does not allow to be limited.]</mark></p>
+
+  <h2 id="general">13. General</h2>
+  <p>These terms are governed by the laws of <mark>[jurisdiction]</mark>, and disputes go to the courts of <mark>[venue]</mark>, except where the law of your country gives you the right to bring a claim at home. Notices to you go to the team owner's email address; notices to us go to <mark>[legal@mapshq.org]</mark>. If a provision is unenforceable the rest still applies. You may not transfer these terms without our consent; we may transfer them with the business that runs the Service.</p>
+
+  <aside>
+    <p><strong>Notes for the legal reviewer.</strong> Open questions are listed in docs/legal/data-licences.md, "Questions for counsel". The ones that bear on this document: whether the storage limits in section 4 are compatible with CC BY 4.0 § 2(a)(5)(B) and ODbL § 4.7 (question 3); whether a link satisfies the Danish, Faroese and Greenlandic pass-through requirement (question 4); whether the NAD mailing-list sentence must be imposed on customers (question 5); and whether a per-result credit plus a customer display obligation meets IGN Spain's "visible together with the data" rule (question 8).</p>
+  </aside>
+</LegalDocument>
+@endsection

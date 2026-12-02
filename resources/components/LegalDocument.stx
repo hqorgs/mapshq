@@ -1,0 +1,75 @@
+{{-- The frame of every legal page (#87): title, version, effective date, the
+  draft notice, links to the other documents, and the document body in the
+  default slot.
+
+  Props: `slug`, one of the documents in app/Legal/documents.ts. A document
+  with no effective date is a draft awaiting legal review, and says so above
+  its first line. Text in a <mark> is a fact still to be confirmed. --}}
+<script server>
+import { LEGAL_DOCUMENTS } from '~/app/Legal/documents'
+
+const slug = $props.slug || 'terms'
+const doc = LEGAL_DOCUMENTS.find(d => d.slug === slug) ?? LEGAL_DOCUMENTS[0]
+
+export const title = doc.title
+export const version = doc.version
+export const effective = doc.effective
+export const updated = doc.updated
+export const isDraft = doc.effective === null
+export const others = LEGAL_DOCUMENTS.map(d => ({ title: d.title, href: `/legal/${d.slug}`, current: d.slug === doc.slug }))
+</script>
+
+<div class="flex flex-col gap-10 lg:flex-row mx-auto px-4 py-12 sm:px-6 max-w-6xl">
+  <nav aria-label="Legal documents" class="shrink-0 lg:w-56">
+    <h2 class="font-semibold text-fg-soft text-xs tracking-wide uppercase">Legal</h2>
+    <ul class="flex flex-wrap gap-x-4 gap-y-1 lg:flex-col mt-3">
+      @foreach(others as item)
+        <li>
+          <a href="{{ item.href }}" class="text-sm {{ item.current ? 'font-medium text-fg' : 'text-fg-muted hover:text-fg' }}" @if(item.current)aria-current="page"@endif>{{ item.title }}</a>
+        </li>
+      @endforeach
+    </ul>
+  </nav>
+
+  <article class="flex-1 max-w-3xl min-w-0">
+    <header class="pb-6 border-b border-line">
+      <h1 class="font-semibold text-3xl text-fg tracking-tight">{{ title }}</h1>
+      <dl class="flex flex-wrap gap-x-6 gap-y-1 mt-3 text-fg-muted text-sm">
+        <div class="flex gap-1"><dt>Version</dt><dd class="font-medium text-fg">{{ version }}</dd></div>
+        <div class="flex gap-1"><dt>Effective</dt><dd class="font-medium text-fg">{{ effective ?? 'not yet in effect' }}</dd></div>
+        <div class="flex gap-1"><dt>Last updated</dt><dd class="font-medium text-fg">{{ updated }}</dd></div>
+      </dl>
+    </header>
+
+    @if(isDraft)
+      <div role="note" class="mt-6 p-4 text-warning-soft-ink bg-warning-soft border border-line rounded-panel">
+        <p class="font-semibold">Draft pending legal review</p>
+        <p class="mt-1 text-sm">This document has been drafted to match how MapsHQ works, but it has not yet been reviewed by a qualified lawyer and is not in effect. It does not form part of any agreement until it is published with an effective date. Highlighted passages are facts still to be confirmed.</p>
+      </div>
+    @endif
+
+    <div class="mt-8 legal-prose">
+      <slot />
+    </div>
+  </article>
+</div>
+
+<style>
+.legal-prose { color: var(--mhq-color-fg-muted); font-size: var(--mhq-text-base); line-height: var(--mhq-leading-base); }
+.legal-prose h2 { color: var(--mhq-color-fg); font-size: var(--mhq-text-xl); line-height: var(--mhq-leading-xl); font-weight: 600; margin-top: 2.5rem; }
+.legal-prose h3 { color: var(--mhq-color-fg); font-size: var(--mhq-text-base); font-weight: 600; margin-top: 1.5rem; }
+.legal-prose p, .legal-prose ul, .legal-prose ol, .legal-prose table { margin-top: 0.75rem; }
+.legal-prose ul { list-style: disc; padding-left: 1.25rem; }
+.legal-prose ol { list-style: decimal; padding-left: 1.25rem; }
+.legal-prose li + li { margin-top: 0.375rem; }
+.legal-prose a { color: var(--mhq-color-link); text-decoration: underline; text-underline-offset: 3px; }
+.legal-prose a:hover { color: var(--mhq-color-link-hover); }
+.legal-prose strong { color: var(--mhq-color-fg); font-weight: 600; }
+.legal-prose code { font-size: var(--mhq-text-sm); background: var(--mhq-color-surface-sunken); border-radius: var(--mhq-radius-control); padding: 0 0.25rem; }
+.legal-prose mark { background: var(--mhq-color-warning-soft); color: var(--mhq-color-warning-soft-ink); border-radius: 0.25rem; padding: 0 0.25rem; }
+.legal-prose .table-wrap { overflow-x: auto; }
+.legal-prose table { width: 100%; border-collapse: collapse; font-size: var(--mhq-text-sm); line-height: var(--mhq-leading-sm); }
+.legal-prose th { color: var(--mhq-color-fg); font-weight: 600; text-align: left; }
+.legal-prose th, .legal-prose td { border-bottom: 1px solid var(--mhq-color-line); padding: 0.5rem 0.75rem 0.5rem 0; vertical-align: top; }
+.legal-prose aside { margin-top: 2.5rem; padding: 1rem; border: 1px solid var(--mhq-color-line); border-radius: var(--mhq-radius-panel); background: var(--mhq-color-surface-raised); font-size: var(--mhq-text-sm); }
+</style>

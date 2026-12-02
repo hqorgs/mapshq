@@ -1,0 +1,33 @@
+<script server>
+/** Subprocessors (#87). DRAFT pending legal review. The list is SUBPROCESSORS in app/Legal/documents.ts. */
+import { SUBPROCESSORS } from '~/app/Legal/documents'
+
+const pageTitle = 'Subprocessors'
+const pageDescription = 'The companies that process personal data for MapsHQ, what they receive and where. Draft pending legal review.'
+const canonicalPath = '/legal/subprocessors'
+const rows = SUBPROCESSORS
+</script>
+
+@extends('default')
+@section('content')
+<LegalDocument slug="subprocessors">
+  <p>These are the companies that process personal data on behalf of MapsHQ to provide the Service, as described in the <a href="/legal/dpa">data processing addendum</a>. The data sources whose open data we use do not receive any data from us and are not subprocessors; they are listed on the <a href="/attributions">data sources page</a>.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Subprocessor</th><th>Purpose</th><th>Data</th><th>Location</th></tr></thead>
+      <tbody>
+        @foreach(rows as row)
+          <tr>
+            <td><strong>{{ row.name }}</strong>@if(row.confirm)<br><mark>[confirm {{ row.confirm }}]</mark>@endif</td>
+            <td>{{ row.purpose }}</td>
+            <td>{{ row.data }}</td>
+            <td>{{ row.location }}</td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+  </div>
+  <h2 id="changes">Changes to this list</h2>
+  <p>We give customers who have accepted the data processing addendum at least 30 days' notice by email before a new subprocessor starts processing their personal data. A customer may object on reasonable data protection grounds within that time; if we cannot address the objection, the customer may end the affected service and receive a refund of any prepaid fees for it.</p>
+</LegalDocument>
+@endsection
