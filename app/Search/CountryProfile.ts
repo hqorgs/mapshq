@@ -8,7 +8,7 @@
 
 import type { PostcodePattern } from '../Data/PostcodePatterns'
 import type { Language } from './profiles/languages'
-import { formatPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
+import { formatPostcode, isPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { foldText, foldWords } from './normalize'
 import {
   COMPOUND_SUFFIXES,
@@ -232,13 +232,15 @@ export interface AddressParts {
 /**
  * One display line in the country's conventional order. A postcode that is
  * valid for the country is shown in its display form (`SW1A 2AA`,
- * `1012 AB`, `00-950`).
+ * `1012 AB`, `00-950`); any other postcode text is shown as given.
  */
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
   const value = (key: keyof AddressParts): string => {
     const v = parts[key]?.trim() ?? ''
-    if (key === 'postcode' && v)
-      return formatPostcode(profile.code, v).trim()
+    // A valid postcode is shown in its display form; anything else (an outward
+    // code, a partial area code) is shown as given.
+    if (key === 'postcode' && v && isPostcode(profile.code, v))
+      return formatPostcode(profile.code, v)
     return v
   }
   const line = profile.template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
