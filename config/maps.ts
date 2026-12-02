@@ -42,6 +42,22 @@ export default {
     buckets: 6,
   },
 
+  /**
+   * Privacy (#112, docs/privacy/data-inventory.md). Queries are stored only as
+   * `redactQuery` output keyed by `queryHashKey`; retention is in days.
+   */
+  privacy: {
+    queryHashKey: env.MAPS_QUERY_HASH_KEY,
+    retention: {
+      requestLogsDays: 30,
+      suggestSessionsHours: 24,
+      connectCodesMinutes: 15,
+      batchFilesDays: 7,
+      closedAccountDays: 30,
+      auditLogDays: 365,
+    },
+  },
+
   /** House-number resolution (#50, `app/Search/resolveHouseNumber.ts`). */
   resolve: {
     /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */

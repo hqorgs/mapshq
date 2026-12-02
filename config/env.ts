@@ -573,6 +573,13 @@ const envSchema = defineEnv({
     default: 25,
   },
 
+  // Key for the query hashes stored in place of raw queries (#112, config/maps.ts `privacy`).
+  // Required in production; rotating it only breaks repeat-counting across the change.
+  MAPS_QUERY_HASH_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // House-number interpolation reach (#50, config/maps.ts `resolve`).
   MAPS_RESOLVE_MAX_GAP_METERS: {
     validation: schema.number(),
