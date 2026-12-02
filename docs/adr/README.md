@@ -10,3 +10,4 @@
 | 0006 | Routing engine (Valhalla) built on a temporary machine and served from an 8 GB box | #172 |
 | 0007 | Terrain (proposed): Copernicus GLO-30, Terrarium PNG, one PMTiles archive in the existing R2 bucket behind the tiles Worker | #166 |
 | 0008 | Satellite imagery (proposed): none at launch; then EOxCloudless z0-13 if licensable, NAIP and national orthophotos at high zooms | #167 |
+| 0009 | Traffic (proposed): no traffic at launch, revisit with a licensed feed or customer probe data | #179 |
