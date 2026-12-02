@@ -16,7 +16,7 @@
         "@stacksjs/components": "0.2.969",
         "better-dx": "^0.2.41",
         "bun-plugin-stx": "0.2.969",
-        "ts-maps": "^0.5.10",
+        "ts-maps": "^0.5.12",
       },
     },
     "storage/framework": {
@@ -451,7 +451,7 @@
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "https://registry.pantry.dev/npm/ts-jpeg/-/ts-jpeg-0.3.6.tgz", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 
-    "ts-maps": ["ts-maps@0.5.10", "", {}, "sha512-G2qVE/b3k8jSdor8Tbv1VufiIeEaxI5hfOkfwNDf8Tqg9MQuyYJkHPeB4Q11wQK3VQHUG2z1uQbFVin0BAFW9w=="],
+    "ts-maps": ["ts-maps@0.5.12", "", {}, "sha512-RHi8OGq9DbjKRs0jagHtWlwTq2VGOCSpXUK+4aoN6/1oBSkgMqIUT8lztdKWbka0VftqZ9HFC7uwMpTSb0Suzg=="],
 
     "ts-medium-editor": ["ts-medium-editor@0.2.2", "https://registry.pantry.dev/npm/ts-medium-editor/-/ts-medium-editor-0.2.2.tgz", { "hasInstallScript": true }, "sha512-pyDslgF/rBLsaG3GpRpaZMPDCulwnpGhCCUqwPRvp988NG/t2Q+sbIwodAYNhaA5nWwxeHh6N+sz876hDj1AMg=="],
 
