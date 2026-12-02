@@ -115,7 +115,7 @@ export function copySql(classified: string, keySlugs: ReadonlyMap<string, string
   FROM (${classified}) c
   JOIN slugs s USING (source_key)
   WHERE c.drop_reason IS NULL
-  ORDER BY source_slug, source_id, lat, lon
+  ORDER BY source_slug, locality, street, number, unit, source_id, lat, lon
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
 }
 

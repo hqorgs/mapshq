@@ -1,0 +1,108 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { assertNoBuildCollisions, BuildIdCollisionError, conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { sourceTable } from '../../app/Data/SourcePriority'
+import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { streetId } from '../../app/Data/StreetKey'
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+/** (slug, id, locality, postcode, street, number, lat, lon, placement) */
+type Row = [string, string, string, string | null, string | null, string | null, number, number, string]
+
+const ROWS: Row[] = [
+  // The same address from a register (unknown placement) and OpenAddresses (rooftop), 10 m apart.
+  ['reg-fr', 'r1', 'Paris', '75002', 'Rue de la Paix', '1', 48.86900, 2.33150, 'unknown'],
+  ['oa-fr', 'o1', 'Paris', '75002', 'Rue de la Paix', '1', 48.86909, 2.33150, 'rooftop'],
+  // Same key, 2 km away: kept, both flagged ambiguous.
+  ['reg-fr', 'r2', 'Paris', '75002', 'Rue de la Paix', '3', 48.86900, 2.33200, 'unknown'],
+  ['reg-fr', 'r3', 'Paris', '75002', 'RUE DE LA PAIX', '3', 48.88700, 2.33200, 'unknown'],
+  // Same register twice, a parcel centroid and a rooftop: the rooftop wins.
+  ['reg-fr', 'r4', 'Paris', '75002', 'Rue de la Paix', '5', 48.86920, 2.33160, 'parcel'],
+  ['reg-fr', 'r5', 'Paris', '75002', 'Rue de la Paix', '5', 48.86921, 2.33161, 'rooftop'],
+  // The OSM gap layer duplicates address 1 exactly: never merged with anything else.
+  ['osm-fr', 'w1', 'Paris', '75002', 'Rue de la Paix', '1', 48.86900, 2.33150, 'unknown'],
+  // A village without street names.
+  ['reg-fr', 'v1', 'Kerlouan', '29890', null, '12', 48.6450, -4.3660, 'unknown'],
+]
+
+const SOURCES = sourceTable([
+  { slug: 'reg-fr', provider: 'national' },
+  { slug: 'oa-fr', provider: 'openaddresses' },
+  { slug: 'osm-fr', provider: 'osm' },
+])
+
+const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
+
+async function writeStaged(dir: string): Promise<void> {
+  const stage = join(dir, 'stage', 'country=FR')
+  mkdirSync(stage, { recursive: true })
+  const values = ROWS.map(([slug, id, loc, pc, street, num, lat, lon, placement]) =>
+    `(${lit(slug)}, ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false)`).join(', ')
+  await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+}
+
+interface Out { source_id: string, street_id: string, duplicate: boolean, ambiguous: boolean, anchor_slug: string }
+
+let root: string
+
+describe('conflation (#33)', () => {
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'mapshq-conflate-'))
+    await writeStaged(join(root, 'a'))
+    await writeStaged(join(root, 'b'))
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('collapses duplicates by priority, keeps far pairs as ambiguous, and reports per pair', async () => {
+    const { report } = await conflateCountry({ buildDir: join(root, 'a'), country: 'FR', sources: SOURCES })
+    const rows = await Array.fromAsync(duckdbRows<Out>(`SELECT source_id, CAST(street_id AS VARCHAR) AS street_id, duplicate, ambiguous, anchor_slug FROM '${conflatedFile(join(root, 'a'), 'FR')}' ORDER BY source_id`))
+    const by = Object.fromEntries(rows.map(r => [r.source_id, r]))
+    expect(by.o1!.duplicate).toBe(false) // rooftop beats unknown placement
+    expect(by.r1!.duplicate).toBe(true)
+    expect(by.r1!.anchor_slug).toBe('oa-fr')
+    expect([by.r2!.duplicate, by.r2!.ambiguous, by.r3!.duplicate, by.r3!.ambiguous]).toEqual([false, true, false, true])
+    expect([by.r4!.duplicate, by.r5!.duplicate]).toEqual([true, false])
+    expect(by.w1!.duplicate).toBe(false) // separate layer
+    expect(report).toMatchObject({ rowsIn: 8, duplicatesRemoved: 2, ambiguous: 2, addresses: 6 })
+    expect(report.duplicateRate).toBeCloseTo(0.25)
+    expect(report.pairs).toEqual([{ kept: 'oa-fr', removed: 'reg-fr', rows: 1 }, { kept: 'reg-fr', removed: 'reg-fr', rows: 1 }])
+  })
+
+  it('never merges a do-not-merge source into another record', async () => {
+    const rows = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM '${conflatedFile(join(root, 'a'), 'FR')}' WHERE (source_slug = 'osm-fr' OR anchor_slug = 'osm-fr') AND source_slug <> anchor_slug`))
+    expect(Number(rows[0]!.n)).toBe(0)
+  })
+
+  it('keys streets with the shared street key, the same on every run', async () => {
+    await conflateCountry({ buildDir: join(root, 'b'), country: 'FR', sources: SOURCES })
+    const ids = async (dir: string): Promise<string[]> => (await Array.fromAsync(duckdbRows<{ id: string }>(`SELECT CAST(street_id AS VARCHAR) AS id FROM '${streetKeysFile(dir, 'FR')}' ORDER BY 1`))).map(r => r.id)
+    const a = await ids(join(root, 'a'))
+    expect(a).toEqual(await ids(join(root, 'b')))
+    expect(a).toContain(streetId({ country: 'FR', locality: 'Paris', street: 'Rue de la Paix' }).toString())
+    expect(a).toContain(streetId({ country: 'FR', locality: 'Kerlouan', street: '' }).toString())
+    expect(a.length).toBe(2) // spelling variants share one key
+  })
+
+  it('skips a conflated country on rerun', async () => {
+    const again = await conflateCountry({ buildDir: join(root, 'a'), country: 'FR', sources: SOURCES })
+    expect(again.skipped).toBe(true)
+  })
+
+  it('fails the build on an id collision', async () => {
+    const dir = join(root, 'a')
+    expect(await assertNoBuildCollisions(dir)).toBe(2)
+    const fake = join(root, 'fake-keys.parquet')
+    const id = streetId({ country: 'FR', locality: 'Paris', street: 'Rue de la Paix' })
+    await duckdbExec(`COPY (SELECT ${id}::BIGINT AS street_id, 'XX|other|key|' AS street_key) TO '${fake}' (FORMAT parquet)`)
+    expect(assertNoBuildCollisions(dir, [fake])).rejects.toBeInstanceOf(BuildIdCollisionError)
+  })
+
+  it('refuses a source without a priority', () => {
+    expect(() => sourceTable([{ slug: 'x', provider: 'mystery' }])).toThrow('No source priority')
+  })
+})

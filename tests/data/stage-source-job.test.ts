@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,9 @@ import StageSourceJob from '../../app/Jobs/StageSourceJob'
 import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
 import SourceRelease from '../../app/Models/SourceRelease'
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
 
 let root: string
 let input: string

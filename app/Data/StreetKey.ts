@@ -60,7 +60,11 @@ export class StreetIdRegistry {
 
   /** The id for `parts`; throws `StreetIdCollisionError` when another key already owns it. */
   add(parts: StreetKeyParts): bigint {
-    const key = canonicalStreetKey(parts)
+    return this.addKey(canonicalStreetKey(parts))
+  }
+
+  /** The id for an already canonical key (such as a split street's `key#cell`); same collision rule. */
+  addKey(key: string): bigint {
     const id = streetIdOfKey(key)
     const seen = this.keys.get(id)
     if (seen === undefined)

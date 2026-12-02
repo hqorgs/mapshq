@@ -1,0 +1,274 @@
+/**
+ * Conflation (#33): every staged row of one country, from every source,
+ * into one deduplicated address set with stable street ids.
+ *
+ *   <build>/conflate/country=<CC>/addresses.parquet   conflated addresses
+ *   <build>/conflate/country=<CC>/street-keys.parquet (street_id, street_key)
+ *   <build>/conflate/country=<CC>/report.json
+ *
+ * Street ids. The canonical key `COUNTRY|region|locality|street` is built
+ * and hashed in Bun by `app/Data/StreetKey.ts`, so the fold is the shared
+ * `foldText` (#31) and never a SQL imitation of it. DuckDB lists the
+ * distinct raw (region, locality, street) tuples, Bun keys them through a
+ * `StreetIdRegistry` (which fails on a collision), and DuckDB joins the ids
+ * back. Locality is the staged locality, or the postal city when a source
+ * has no locality.
+ *
+ * Duplicates. Two rows are the same address when they share
+ * `(cut, country, postcode or folded locality, folded street, number, unit)`
+ * and lie within `DUPLICATE_RADIUS_M` of the group's best row (the anchor,
+ * chosen by app/Data/SourcePriority.ts); they collapse into the anchor.
+ * Rows of the same key farther away are kept and flagged `ambiguous`, as is
+ * their anchor. `cut` is `merged` for ordinary sources and the slug itself
+ * for a separate layer (the OSM gap layer), so such a layer never
+ * contributes to a merged record.
+ */
+
+import type { SourceTable } from './SourcePriority'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { placementRankSql, sourceTableSql } from './SourcePriority'
+import { assertCountry, quoteSql, sha256File } from './Staging'
+import { canonicalStreetKey, StreetIdRegistry } from './StreetKey'
+import { foldText } from '../Search/normalize'
+
+/** Bump when conflated output changes for the same staged input. */
+export const CONFLATION_VERSION = 1
+
+/** Rows of one duplicate key within this distance of the anchor are one address. */
+export const DUPLICATE_RADIUS_M = 75
+
+export function conflateDir(buildDir: string, country: string): string {
+  return join(buildDir, 'conflate', `country=${assertCountry(country)}`)
+}
+
+export const conflatedFile = (buildDir: string, country: string): string => join(conflateDir(buildDir, country), 'addresses.parquet')
+export const streetKeysFile = (buildDir: string, country: string): string => join(conflateDir(buildDir, country), 'street-keys.parquet')
+export const conflateReportFile = (buildDir: string, country: string): string => join(conflateDir(buildDir, country), 'report.json')
+
+/** The staged files of one country (every mapping). */
+export function stagedGlob(buildDir: string, country: string): string {
+  return join(buildDir, 'stage', `country=${assertCountry(country)}`, '*.parquet')
+}
+
+/** Street-key locality of a staged row: the locality, else the postal city. */
+const KEY_LOCALITY = `coalesce(locality, postal_city, '')`
+
+/** Distinct raw key tuples, numbered, for keying in Bun. */
+export function keyTuplesSql(staged: string, out: string): string {
+  return `COPY (
+  SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
+  FROM (SELECT DISTINCT coalesce(region, '') AS region, ${KEY_LOCALITY} AS locality, coalesce(street, '') AS street FROM read_parquet(${quoteSql(staged)}))
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
+}
+
+/** Compact form of a house number or unit for the duplicate key: lower case, no spaces. */
+const compact = (col: string): string => `lower(replace(coalesce(${col}, ''), ' ', ''))`
+
+/**
+ * The conflation query. `keys` is the numbered tuple Parquet, `ids` the
+ * NDJSON Bun wrote: `{ k, id, sf, lf }` (street id, folded street, folded
+ * locality).
+ */
+export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string }): string {
+  return `COPY (
+WITH src AS (${sourceTableSql(input.sources)}),
+ids AS (SELECT k, CAST(id AS BIGINT) AS street_id, sf AS street_fold, lf AS locality_fold FROM read_json(${quoteSql(input.ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})),
+keyed AS (
+  SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
+  FROM read_parquet(${quoteSql(input.staged)}) s
+  JOIN read_parquet(${quoteSql(input.keys)}) t
+    ON t.region = coalesce(s.region, '') AND t.locality = coalesce(s.locality, s.postal_city, '') AND t.street = coalesce(s.street, '')
+  JOIN ids i ON i.k = t.k
+  JOIN src ON src.source_slug = s.source_slug
+),
+ranked AS (
+  SELECT *,
+    lower(replace(coalesce(postcode, ''), ' ', '')) AS pc,
+    ${compact('number')} AS num,
+    ${compact('unit')} AS un,
+    row_number() OVER w AS pos,
+    first_value(lat) OVER w AS a_lat,
+    first_value(lon) OVER w AS a_lon,
+    first_value(source_slug) OVER w AS a_slug
+  FROM keyed
+  WINDOW w AS (
+    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN lower(replace(postcode, ' ', '')) ELSE locality_fold END, street_fold, ${compact('number')}, ${compact('unit')}
+    ORDER BY ${placementRankSql()}, source_rank, source_slug, source_id
+  )
+),
+measured AS (
+  SELECT *,
+    6371008.8 * sqrt(power(radians(lat - a_lat), 2) + power(radians(lon - a_lon) * cos(radians((lat + a_lat) / 2)), 2)) AS d
+  FROM ranked
+),
+flagged AS (
+  SELECT *,
+    pos > 1 AND d <= ${DUPLICATE_RADIUS_M} AS duplicate,
+    max(CASE WHEN d > ${DUPLICATE_RADIUS_M} THEN 1 ELSE 0 END) OVER (PARTITION BY cut, country, CASE WHEN pc <> '' THEN pc ELSE locality_fold END, street_fold, num, un) = 1 AS ambiguous
+  FROM measured
+)
+SELECT
+  street_id, source_slug, source_id, a_slug AS anchor_slug, duplicate,
+  ambiguous AND NOT duplicate AS ambiguous,
+  cut, country, region, district, locality, postal_city, postcode, street, number, unit, lat, lon, placement,
+  street_fold, locality_fold
+FROM flagged
+ORDER BY locality_fold, street_fold, street_id, number, unit, source_slug, source_id, lat, lon
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
+}
+
+export interface PairCount { kept: string, removed: string, rows: number }
+
+export interface ConflateReport {
+  conflationVersion: number
+  country: string
+  stagedSha256: Record<string, string>
+  rowsIn: number
+  duplicatesRemoved: number
+  duplicateRate: number
+  ambiguous: number
+  addresses: number
+  streets: number
+  /** Duplicates removed per (kept source, removed source). */
+  pairs: PairCount[]
+  file: string
+  bytes: number
+  sha256: string
+  seconds: number
+  conflatedAt: string
+}
+
+export interface ConflateOptions {
+  buildDir: string
+  country: string
+  sources: SourceTable
+  /** Ids of other countries already keyed in this build; collisions across countries fail too. */
+  registry?: StreetIdRegistry
+  onProgress?: (percent: number, message: string) => void | Promise<void>
+}
+
+export async function readConflateReport(buildDir: string, country: string): Promise<ConflateReport | undefined> {
+  const file = conflateReportFile(buildDir, country)
+  return existsSync(file) ? await Bun.file(file).json() as ConflateReport : undefined
+}
+
+/**
+ * Conflates one country. A country whose report exists is skipped. The
+ * intermediate key files are deleted as soon as the join has used them,
+ * and the input stays untouched.
+ */
+export async function conflateCountry(options: ConflateOptions): Promise<{ report: ConflateReport, skipped: boolean }> {
+  const country = assertCountry(options.country)
+  const { buildDir } = options
+  const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
+  const existing = await readConflateReport(buildDir, country)
+  if (existing && existsSync(existing.file))
+    return { report: existing, skipped: true }
+
+  const started = performance.now()
+  const staged = stagedGlob(buildDir, country)
+  const dir = conflateDir(buildDir, country)
+  mkdirSync(dir, { recursive: true })
+  const keys = join(dir, 'keys.tmp.parquet')
+  const ids = join(dir, 'ids.tmp.ndjson')
+  const out = conflatedFile(buildDir, country)
+  const tmp = `${out}.tmp`
+  const keysOut = streetKeysFile(buildDir, country)
+  const keysTmp = `${keysOut}.tmp`
+  const keyText = join(dir, 'street-keys.tmp.ndjson')
+
+  const stagedSha256: Record<string, string> = {}
+  for await (const f of new Bun.Glob('*.parquet').scan({ cwd: join(buildDir, 'stage', `country=${country}`) }))
+    stagedSha256[f] = await sha256File(join(buildDir, 'stage', `country=${country}`, f))
+  if (Object.keys(stagedSha256).length === 0)
+    throw new Error(`${country}: nothing staged under ${staged}`)
+
+  try {
+    await progress(5, `${country}: listing street keys`)
+    await duckdbExec(`${keyTuplesSql(staged, keys)};`)
+
+    await progress(15, `${country}: hashing street keys`)
+    const registry = options.registry ?? new StreetIdRegistry()
+    const idWriter = Bun.file(ids).writer()
+    const keyWriter = Bun.file(keyText).writer()
+    const seen = new Set<bigint>()
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string }>(`SELECT k, region, locality, street FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+      const parts = { country, region: row.region, locality: row.locality, street: row.street }
+      const id = registry.add(parts)
+      idWriter.write(`${JSON.stringify({ k: row.k, id: id.toString(), sf: foldText(row.street), lf: foldText(row.locality) })}\n`)
+      if (!seen.has(id)) {
+        seen.add(id)
+        keyWriter.write(`${JSON.stringify({ id: id.toString(), key: canonicalStreetKey(parts) })}\n`)
+      }
+    }
+    await idWriter.end()
+    await keyWriter.end()
+
+    await duckdbExec(`COPY (SELECT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'}) ORDER BY street_id) TO ${quoteSql(keysTmp)} (FORMAT parquet, COMPRESSION zstd);`)
+    rmSync(keyText, { force: true })
+
+    await progress(30, `${country}: deduplicating`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp })};`)
+    rmSync(keys, { force: true })
+    rmSync(ids, { force: true })
+    renameSync(keysTmp, keysOut)
+    renameSync(tmp, out)
+  }
+  finally {
+    for (const f of [keys, ids, tmp, keysTmp, keyText]) rmSync(f, { force: true })
+  }
+
+  await progress(85, `${country}: counting`)
+  const [totals] = await Array.fromAsync(duckdbRows<{ rows: number, dup: number, amb: number, streets: number }>(
+    `SELECT count(*) AS rows, count(*) FILTER (WHERE duplicate) AS dup, count(*) FILTER (WHERE ambiguous) AS amb, count(DISTINCT street_id) FILTER (WHERE NOT duplicate) AS streets FROM read_parquet(${quoteSql(out)})`,
+  ))
+  const pairs = (await Array.fromAsync(duckdbRows<PairCount>(
+    `SELECT anchor_slug AS kept, source_slug AS removed, count(*) AS rows FROM read_parquet(${quoteSql(out)}) WHERE duplicate GROUP BY ALL ORDER BY rows DESC, kept, removed`,
+  ))).map(p => ({ ...p, rows: Number(p.rows) }))
+  const rowsIn = Number(totals!.rows)
+  const duplicatesRemoved = Number(totals!.dup)
+  const report: ConflateReport = {
+    conflationVersion: CONFLATION_VERSION,
+    country,
+    stagedSha256,
+    rowsIn,
+    duplicatesRemoved,
+    duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
+    ambiguous: Number(totals!.amb),
+    addresses: rowsIn - duplicatesRemoved,
+    streets: Number(totals!.streets),
+    pairs,
+    file: out,
+    bytes: Bun.file(out).size,
+    sha256: await sha256File(out),
+    seconds: Math.round((performance.now() - started) / 1000),
+    conflatedAt: new Date().toISOString(),
+  }
+  await Bun.write(conflateReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
+  return { report, skipped: false }
+}
+
+export class BuildIdCollisionError extends Error {
+  constructor(readonly collisions: Array<{ id: string, keys: string[] }>) {
+    super(`Street id collision in the build: ${collisions.slice(0, 5).map(c => `${c.id} is ${c.keys.join(' and ')}`).join('; ')}`)
+    this.name = 'BuildIdCollisionError'
+  }
+}
+
+/**
+ * Checks every keyed country of the build together: no id may stand for two
+ * keys. Throws `BuildIdCollisionError` naming the first collisions.
+ */
+export async function assertNoBuildCollisions(buildDir: string, extraFiles: readonly string[] = []): Promise<number> {
+  const glob = join(buildDir, 'conflate', 'country=*', 'street-keys.parquet')
+  const files = [glob, ...extraFiles].map(quoteSql).join(', ')
+  const collisions = await Array.fromAsync(duckdbRows<{ id: string, keys: string[] }>(
+    `SELECT CAST(street_id AS VARCHAR) AS id, list(DISTINCT street_key ORDER BY street_key) AS keys FROM read_parquet([${files}]) GROUP BY street_id HAVING count(DISTINCT street_key) > 1 LIMIT 20`,
+  ))
+  if (collisions.length > 0)
+    throw new BuildIdCollisionError(collisions)
+  const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(DISTINCT street_id) AS n FROM read_parquet([${files}])`))
+  return Number(row!.n)
+}

@@ -1,5 +1,5 @@
 import type { SourceMapping } from '../../app/Data/sources'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +9,9 @@ import { checkOvertureSchemaVersion, resolveSourceSlug, SOURCE_MAPPINGS } from '
 import { overtureAddressesPath } from '../../app/Data/sources/overture'
 import { MixedReleaseError, renderMappingSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { columnProblems, STAGING_COLUMN_NAMES, StagingSchemaError } from '../../app/Data/StagingSchema'
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
 
 const overture = SOURCE_MAPPINGS['overture-addresses']!
 const SCHEMA_V2 = JSON.stringify({ 'overture-schema-system': '2.0.0.post3' })
@@ -108,9 +111,9 @@ describe('staging schema (#21)', () => {
     const cols = await Array.fromAsync(duckdbRows<{ column_name: string, column_type: string }>(`DESCRIBE SELECT * FROM '${file}'`))
     expect(cols.map(c => c.column_name)).toEqual(STAGING_COLUMN_NAMES)
     const rows = await Array.fromAsync(duckdbRows<{ source_id: string, locality: string | null, region: string | null, street: string | null, placement: string }>(`SELECT source_id, locality, region, street, placement FROM '${file}'`))
-    expect(rows.map(r => r.source_id)).toEqual(['a1', 'a2', 'a3', 'a6'])
-    expect(rows[0]).toEqual({ source_id: 'a1', locality: 'Paris', region: null, street: 'Rue de la Paix', placement: 'unknown' })
-    expect(rows[3]!.street).toBeNull()
+    expect(rows.map(r => r.source_id)).toEqual(['a6', 'a1', 'a2', 'a3'])
+    expect(rows[1]).toEqual({ source_id: 'a1', locality: 'Paris', region: null, street: 'Rue de la Paix', placement: 'unknown' })
+    expect(rows[0]!.street).toBeNull()
   })
 
   it('produces byte-identical Parquet when staged twice', async () => {

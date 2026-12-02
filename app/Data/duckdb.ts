@@ -16,11 +16,18 @@ export interface DuckDbOptions {
   s3?: boolean
 }
 
+/**
+ * Cap on DuckDB's spill files. A query that would spill more fails instead
+ * of filling the disk; the build machine's working set is sized for it.
+ */
+export const DUCKDB_MAX_TEMP = '2GB'
+
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
   mkdirSync(tmp, { recursive: true })
   const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; SET s3_region=\'us-west-2\'; ' : ''
-  return `${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; `
+  // json reads the NDJSON id maps Bun writes for the builders.
+  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; `
 }
 
 function binary(): string {

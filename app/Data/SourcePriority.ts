@@ -1,0 +1,82 @@
+/**
+ * Which record wins when sources overlap (#33), and which sources may not
+ * be merged with any other (#10, docs/legal/data-licences.md).
+ *
+ * Starting values, to be tuned against the sampled QA in #43:
+ *
+ * 1. Placement class: a point placed on the building or its entrance
+ *    (`rooftop`, `entrance`) beats one whose placement is not stated
+ *    (`unknown`), which beats a parcel centroid, which beats a point on an
+ *    address range.
+ * 2. Source rank from `DataSource.provider`: a national register first
+ *    (Overture's address sources are national and regional registers
+ *    republished, so they rank with them), then the US National Address
+ *    Database, then OpenAddresses, then TIGER ranges, then OpenStreetMap.
+ * 3. Slug, then record id, so the choice never depends on row order.
+ */
+
+import { quoteSql } from './Staging'
+
+/** Lower is better. */
+export const PROVIDER_RANK: Readonly<Record<string, number>> = {
+  national: 1,
+  overture: 1,
+  nad: 2,
+  openaddresses: 3,
+  tiger: 4,
+  geonames: 5,
+  osm: 6,
+}
+
+/** Lower is better. */
+export const PLACEMENT_RANK: Readonly<Record<string, number>> = {
+  rooftop: 0,
+  entrance: 0,
+  unknown: 1,
+  parcel: 2,
+  range: 3,
+}
+
+/**
+ * Providers whose rows form their own cut: deduplicated only among their
+ * own rows and never merged, matched or collapsed with another source.
+ * The OpenStreetMap gap layer (S31) is the only one.
+ */
+export const SEPARATE_PROVIDERS: ReadonlySet<string> = new Set(['osm'])
+
+export interface SourceInfo {
+  slug: string
+  provider: string
+}
+
+export interface SourceTable {
+  /** slug to rank (lower wins). */
+  rank: Map<string, number>
+  /** slug to cut: `merged` for sources that conflate together, the slug itself for a separate layer. */
+  cut: Map<string, string>
+}
+
+export function sourceTable(sources: readonly SourceInfo[]): SourceTable {
+  const rank = new Map<string, number>()
+  const cut = new Map<string, string>()
+  for (const s of sources) {
+    const r = PROVIDER_RANK[s.provider]
+    if (r === undefined)
+      throw new Error(`No source priority for provider ${s.provider} (${s.slug}); add it to app/Data/SourcePriority.ts`)
+    rank.set(s.slug, r)
+    cut.set(s.slug, SEPARATE_PROVIDERS.has(s.provider) ? s.slug : 'merged')
+  }
+  return { rank, cut }
+}
+
+/** A DuckDB table `(source_slug, source_rank, cut)` for the given sources. */
+export function sourceTableSql(table: SourceTable): string {
+  if (table.rank.size === 0)
+    return 'SELECT CAST(NULL AS VARCHAR) AS source_slug, CAST(NULL AS INTEGER) AS source_rank, CAST(NULL AS VARCHAR) AS cut WHERE false'
+  return `SELECT * FROM (VALUES ${[...table.rank].map(([slug, rank]) => `(${quoteSql(slug)}, ${rank}, ${quoteSql(table.cut.get(slug)!)})`).join(', ')}) t(source_slug, source_rank, cut)`
+}
+
+/** A DuckDB expression ranking a placement column. */
+export function placementRankSql(column = 'placement'): string {
+  return `CASE ${column} ${Object.entries(PLACEMENT_RANK).map(([p, r]) => `WHEN '${p}' THEN ${r}`).join(' ')} ELSE 9 END`
+}

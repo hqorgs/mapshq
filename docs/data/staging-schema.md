@@ -45,7 +45,7 @@ reason, rows per `DataSource` slug, the file's size and SHA-256. Its presence ma
 staged: a rerun skips it, so the step resumes after a failure. A build never mixes two versions of
 one mapping; staging a second version into the same build fails.
 
-Rows are written sorted by `(source_slug, source_id, lat, lon)` with insertion order preserved, so
+Rows are written sorted by `(source_slug, locality, street, number, unit, source_id, lat, lon)` (sorting by place keeps the text columns compressible) with insertion order preserved, so
 staging the same input twice gives byte-identical Parquet.
 
 ## Filters
