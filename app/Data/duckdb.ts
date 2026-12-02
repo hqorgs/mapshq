@@ -22,12 +22,20 @@ export interface DuckDbOptions {
  */
 export const DUCKDB_MAX_TEMP = '2GB'
 
+/**
+ * Memory per DuckDB process. Left to DuckDB's default (80% of RAM) a large
+ * sort pushes the OS into swap, and swap files take free disk outside the
+ * build directory; with a limit DuckDB spills to `temp_directory` instead,
+ * where `DUCKDB_MAX_TEMP` bounds it.
+ */
+export const DUCKDB_MEMORY_LIMIT = '4GB'
+
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
   mkdirSync(tmp, { recursive: true })
   const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; SET s3_region=\'us-west-2\'; ' : ''
   // json reads the NDJSON id maps Bun writes for the builders.
-  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; `
+  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; `
 }
 
 function binary(): string {
