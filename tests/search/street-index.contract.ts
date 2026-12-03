@@ -54,6 +54,18 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
     })
 
+    it('drops trailing tokens that match nothing only when asked, scoring such hits lower', async () => {
+      expect((await index.search([{ text: 'rue de rivoli pari', prefix: false }]))[0]).toEqual([])
+      const [hits] = await index.search([{ text: 'rue de rivoli pari', prefix: false, dropTokens: true }])
+      expect(ids(hits)).toEqual(['7'])
+      expect(hits[0]!.droppedTokens).toBe(1)
+      const [full] = await index.search([{ text: 'rue de rivoli paris', prefix: false, dropTokens: true }])
+      expect(full[0]!.droppedTokens ?? 0).toBe(0)
+      expect(full[0]!.textScore).toBeGreaterThan(hits[0]!.textScore)
+      // Kept tokens are complete words: no prefix match after a drop.
+      expect((await index.search([{ text: 'penn zzzz', dropTokens: true }]))[0]).toEqual([])
+    })
+
     it('searches across fields (street plus locality, postcode)', async () => {
       expect(ids((await index.search([{ text: 'haupt str ber' }]))[0])).toEqual(['4'])
       expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])

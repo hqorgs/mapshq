@@ -14,7 +14,7 @@ import { ExitCode } from '@stacksjs/types'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { sampleGoldenRows } from '../Search/goldenSampler'
 import { readPointer } from '../Search/release'
-import { suggestConfig, suggestDeps } from '../Search/runtime'
+import { closeRuntime, suggestConfig, suggestDeps } from '../Search/runtime'
 import { suggest } from '../Search/suggest'
 
 export const GOLDEN_DIR = 'tests/golden'
@@ -99,6 +99,9 @@ export default defineCommand((cli) => {
       catch (error) {
         log.error(error instanceof Error ? error.message : String(error))
         process.exitCode = ExitCode.FatalError
+      }
+      finally {
+        await closeRuntime()
       }
     })
 })

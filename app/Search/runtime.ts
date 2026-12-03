@@ -155,3 +155,17 @@ export function suggestConfig(): SuggestConfig {
     rank,
   }
 }
+
+/**
+ * Stop the Tier 2 workers. A server never needs this; a command that ran
+ * queries in-process (`maps:golden`) calls it, or the workers keep the
+ * process alive after its work is done.
+ */
+export async function closeRuntime(): Promise<void> {
+  const open = await store
+  store = undefined
+  release = undefined
+  tier1 = undefined
+  if (open && 'close' in open && typeof open.close === 'function')
+    await open.close()
+}

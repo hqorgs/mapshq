@@ -292,6 +292,9 @@ function hypothesisFrom(
   const search: StreetHypothesis = {
     text: words.join(' '),
     prefix: !!lastInText?.partial,
+    // People mistype the words after the street (`pari`, `arrodissement`): a
+    // trailing word that matches nothing must not empty the suggestions (#59).
+    dropTokens: true,
   }
   const countries = (context.countries ?? []).map(c => c.toUpperCase()).filter(c => profileFor(c))
   if (countries.length)

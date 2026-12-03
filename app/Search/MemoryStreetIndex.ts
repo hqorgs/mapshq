@@ -71,36 +71,47 @@ export class MemoryStreetIndex implements StreetIndex {
       const tokens = tokenize(h.text)
       if (!tokens.length) return []
       const fields = h.fields ?? [...STREET_FIELDS]
-      const prefix = h.prefix ?? true
-      const hits: StreetHit[] = []
-      for (const doc of docs) {
-        if (h.countries?.length && !h.countries.includes(doc.country)) continue
-        if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
-        const fieldTokens = fields.flatMap((field) => {
-          const value = doc[field]
-          const values = Array.isArray(value) ? value : value ? [value] : []
-          return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
-        })
-        let score = 0
-        let typos = 0
-        let matched = true
-        for (let i = 0; i < tokens.length; i++) {
-          const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
-          if (!m) { matched = false; break }
-          if (m.kind === 'typo') typos++
-          score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)
-        }
-        if (!matched) continue
-        const textScore = score / (tokens.length * DEFAULT_FIELD_WEIGHTS.name)
-        hits.push({
-          document: doc,
-          textScore: Math.min(1, textScore),
-          typos,
-          distanceMeters: h.proximity ? haversineMeters(h.proximity, doc.location) : undefined,
-        })
+      const attempts = h.dropTokens ? tokens.length : 1
+      for (let dropped = 0; dropped < attempts; dropped++) {
+        const hits = this.scan(docs, h, tokens.slice(0, tokens.length - dropped), fields, dropped === 0 ? (h.prefix ?? true) : false, dropped, tokens.length)
+        if (hits.length || dropped === attempts - 1)
+          return hits.sort((a, b) => compareHits(a, b)).slice(0, h.limit ?? 30)
       }
-      return hits.sort((a, b) => compareHits(a, b)).slice(0, h.limit ?? 30)
+      return []
     })
+  }
+
+  /** Documents matching every one of `tokens`; scores are scaled by the share of the query's `total` tokens kept. */
+  private scan(docs: StreetDocument[], h: StreetHypothesis, tokens: string[], fields: StreetField[], prefix: boolean, dropped: number, total: number): StreetHit[] {
+    const hits: StreetHit[] = []
+    for (const doc of docs) {
+      if (h.countries?.length && !h.countries.includes(doc.country)) continue
+      if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
+      const fieldTokens = fields.flatMap((field) => {
+        const value = doc[field]
+        const values = Array.isArray(value) ? value : value ? [value] : []
+        return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
+      })
+      let score = 0
+      let typos = 0
+      let matched = true
+      for (let i = 0; i < tokens.length; i++) {
+        const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
+        if (!m) { matched = false; break }
+        if (m.kind === 'typo') typos++
+        score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)
+      }
+      if (!matched) continue
+      const textScore = score / (total * DEFAULT_FIELD_WEIGHTS.name)
+      hits.push({
+        document: doc,
+        textScore: Math.min(1, textScore),
+        typos,
+        ...(dropped ? { droppedTokens: dropped } : {}),
+        distanceMeters: h.proximity ? haversineMeters(h.proximity, doc.location) : undefined,
+      })
+    }
+    return hits
   }
 
   async health(): Promise<IndexHealth> {

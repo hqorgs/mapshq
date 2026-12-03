@@ -1,0 +1,12 @@
+# Golden queries
+
+`<cc>.jsonl` holds clean rows for one country; `buddy maps:golden` expands them into prefix and
+one-typo variants and checks recall against `config.mapshq.golden` and `baseline.json`.
+
+- `sample.jsonl`: hand-written reference rows (the four ADR queries), run by the unit tests on the
+  in-memory fixture.
+- `fr.jsonl`: 200 addresses sampled with `buddy maps:golden --country FR --sample 200` from the Paris
+  release `buddy maps:sample` builds. Data: Base Adresse Nationale (adresse.data.gouv.fr), Licence
+  Ouverte 2.0, via Overture Maps.
+
+Run against the sample release: `buddy maps:sample --load && buddy maps:golden --country FR`.

@@ -58,6 +58,15 @@ export interface StreetHypothesis {
   proximity?: LatLng
   /** Maximum hits for this hypothesis. Default 30. */
   limit?: number
+  /**
+   * When no document matches every token, try again without the last token,
+   * then the last two, keeping at least one (Typesense `drop_tokens_threshold: 1`,
+   * `drop_tokens_mode: right_to_left`). A word that matches nothing, such as a
+   * mistyped short locality (`pari`), then narrows nothing instead of emptying
+   * the result. Tokens left after a drop are complete words, so none is matched
+   * as a prefix. Default false.
+   */
+  dropTokens?: boolean
 }
 
 export interface StreetHit {
@@ -68,6 +77,8 @@ export interface StreetHit {
   distanceMeters?: number
   /** Number of query tokens matched with a typo. */
   typos: number
+  /** Trailing query tokens dropped to find this hit (`dropTokens`); 0 or absent when every token matched. */
+  droppedTokens?: number
 }
 
 export interface SearchOptions {
