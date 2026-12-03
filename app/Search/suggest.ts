@@ -65,6 +65,11 @@ export interface SuggestRequest {
   params: GeoParams
   /** Attach ranking score parts (secret keys only; the action decides). */
   debug?: boolean
+  /**
+   * The query is finished, not being typed (`/v1/search`): its last word is
+   * matched whole, never as a prefix.
+   */
+  complete?: boolean
 }
 
 export type SuggestStage = 'parse' | 'tier1' | 'tier2' | 'rank' | 'format'
@@ -120,6 +125,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...(params.biasCountry ? { ipCountry: params.biasCountry } : {}),
     limit: config.candidatesPerHypothesis,
   })
+  if (request.complete) {
+    for (const h of hypotheses) h.search.prefix = false
+  }
   lap('parse')
   if (!hypotheses.length)
     return empty()
