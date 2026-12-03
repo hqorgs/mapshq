@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bu
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import process from 'node:process'
+import { config } from '@stacksjs/config'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { parseSteps } from '../../app/Data/BuildProgress'
 import { duckdbExec } from '../../app/Data/duckdb'
@@ -17,12 +17,15 @@ setDefaultTimeout(60_000)
 
 let root: string
 let input: string
+let savedDir: string
 
 describe('StageSourceJob (#21)', () => {
   beforeAll(async () => {
     await refreshDatabase()
     root = mkdtempSync(join(tmpdir(), 'mapshq-stage-job-'))
-    process.env.MAPS_BUILD_DIR = root
+    // The job reads config.mapshq.build.dir; point it at a scratch directory for this file.
+    savedDir = config.mapshq.build.dir
+    config.mapshq.build.dir = root
     input = join(root, 'overture.parquet')
     await duckdbExec(`COPY (
   SELECT * FROM (VALUES
@@ -32,7 +35,10 @@ describe('StageSourceJob (#21)', () => {
   ) v(id, country, street, number, unit, postcode, postal_city, address_levels, sources, bbox)
 ) TO '${input}' (FORMAT parquet, KV_METADATA {schema_versions: '{"overture-schema-system": "2.0.0"}'})`)
   })
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  afterAll(() => {
+    config.mapshq.build.dir = savedDir
+    rmSync(root, { recursive: true, force: true })
+  })
 
   it('stages a release, records counts on it and progress on the build, and resumes', async () => {
     const source = await DataSource.create({ slug: 'overture-fr', name: 'Overture addresses: France', country: 'FR', provider: 'overture', tier: 'address', status: 'conditional' })
