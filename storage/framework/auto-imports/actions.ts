@@ -19,6 +19,7 @@ export const actions = {
   'Actions/Legal/TermsStatusAction': '../../../app/Actions/Legal/TermsStatusAction.ts',
   'Actions/Project/ArchiveProjectAction': '../../../app/Actions/Project/ArchiveProjectAction.ts',
   'Actions/Project/CreateProjectAction': '../../../app/Actions/Project/CreateProjectAction.ts',
+  'Actions/Project/RestoreProjectAction': '../../../app/Actions/Project/RestoreProjectAction.ts',
   'Actions/Project/UpdateProjectAction': '../../../app/Actions/Project/UpdateProjectAction.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
   'Actions/AI/AskAction': '@stacksjs/defaults/app/Actions/AI/AskAction.ts',

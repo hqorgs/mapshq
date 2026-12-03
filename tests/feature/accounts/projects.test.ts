@@ -71,5 +71,45 @@ describe('projects (#69)', () => {
     expect((await actingAs(bob).patch(`/api/projects/${project!.uuid}`, { name: 'Mine now' })).status).toBe(404)
     expect((await actingAs(bob).post(`/api/projects/${project!.uuid}/archive`)).status).toBe(404)
     expect((await featureTest().post('/api/projects', { name: 'Anon' })).status).toBe(401)
+    expect((await actingAs(bob).post(`/api/projects/${project!.uuid}/restore`)).status).toBe(404)
+  })
+
+  it('restores an archived project, which then accepts changes again', async () => {
+    const project = await Project.where('team_id', aliceTeam.id).where('slug', 'signup').first()
+    expect((await Project.find(project!.id))?.archivedAt).toBeTruthy()
+    expect((await actingAs(alice).post(`/api/projects/${project!.uuid}/restore`)).status).toBe(200)
+    expect((await Project.find(project!.id))?.archivedAt).toBeFalsy()
+    expect((await actingAs(alice).patch(`/api/projects/${project!.uuid}`, { name: 'Signup Again' })).status).toBe(200)
+  })
+
+  it('gives a new user a personal team they can create a project in', async () => {
+    const { register } = await import('@stacksjs/auth')
+    await register({ email: 'carol@example.test', password: 'correct horse battery staple', name: 'Carol' })
+    const carol = await User.where('email', 'carol@example.test').first()
+    const membership = await TeamMember.where('user_id', carol.id).first()
+    expect(membership?.role).toBe('owner')
+    const team = await Team.find(membership.team_id)
+    expect(team?.name).toBe('Carol\'s Team')
+    // The dashboard asks a new team to accept the terms first (#87).
+    expect((await actingAs(carol).post('/api/legal/terms/accept', { version: currentTermsVersion() })).status).toBe(200)
+    const created = await actingAs(carol).post('/api/projects', { name: 'First' })
+    expect(created.status).toBe(201)
+    expect((await Project.where('team_id', membership.team_id).first())?.slug).toBe('first')
+  })
+
+  it('creates projects in the team a member switched to', async () => {
+    // Alice joins Bob's team as well, then switches to it.
+    const bobTeam = (await TeamMember.where('user_id', bob.id).first())!
+    await TeamMember.create({ team_id: bobTeam.team_id, user_id: alice.id, role: 'member', status: 'active' })
+    const switched = await actingAs(alice).post(`/api/teams/${bobTeam.team_id}/switch`)
+    expect(switched.status).toBe(200)
+    const cookie = switched.headers.get('set-cookie') ?? ''
+    expect(cookie).toContain('=')
+    const created = await actingAs(alice).withHeaders({ cookie: cookie.split(';')[0]! }).post('/api/projects', { name: 'Shared' })
+    expect(created.status).toBe(201)
+    expect((await Project.where('slug', 'shared').first())?.team_id).toBe(bobTeam.team_id)
+    // A team she is not in cannot be switched to.
+    const other = await Team.create({ name: 'Elsewhere' })
+    expect((await actingAs(alice).post(`/api/teams/${other.id}/switch`)).status).toBe(403)
   })
 })

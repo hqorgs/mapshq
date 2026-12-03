@@ -39,6 +39,7 @@ route.group({ prefix: '/projects', middleware: ['auth', 'team', 'terms'] }, () =
   route.post('/', 'Actions/Project/CreateProjectAction')
   route.patch('/{project}', 'Actions/Project/UpdateProjectAction')
   route.post('/{project}/archive', 'Actions/Project/ArchiveProjectAction')
+  route.post('/{project}/restore', 'Actions/Project/RestoreProjectAction')
 
   // API keys of a project (#70).
   route.get('/{project}/keys', 'Actions/ApiKey/ListApiKeysAction')

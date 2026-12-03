@@ -130,6 +130,14 @@ export default {
   },
 
   /**
+   * Registration. Every account owner is a team (#69): a new user gets a
+   * personal team, with them as owner, in the registration's transaction.
+   */
+  registration: {
+    personalTeams: true,
+  },
+
+  /**
    * The token abilities that are granted by default.
    */
   defaultAbilities: ['*'],
