@@ -1,11 +1,17 @@
+import type { RouteRegistry } from '@stacksjs/router'
+
 /**
  * Route Registry
  *
- * This file re-exports the default route registry.
- * Customize this file to add your own route files.
+ * The key becomes the URL prefix: `routes/api.ts` answers under `/api`
+ * (dashboard and account routes), `routes/v1.ts` under `/v1` (the public
+ * API, ADR 0004). See DEPLOY.md for how `api.mapshq.org` maps onto them.
  *
  * @see https://docs.stacksjs.com/routing
  */
+export type { RouteDefinition, RouteRegistry } from '@stacksjs/router'
 
-export * from '@stacksjs/defaults/app/Routes.ts'
-export { default } from '@stacksjs/defaults/app/Routes.ts'
+export default {
+  api: 'api',
+  v1: 'v1',
+} satisfies RouteRegistry

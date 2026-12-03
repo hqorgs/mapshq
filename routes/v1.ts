@@ -1,9 +1,8 @@
-// import { route } from '@stacksjs/router'
+import { route } from '@stacksjs/router'
 
 /**
- * API v1 Routes
- *
- * All routes here are prefixed with /v1
+ * The public API, v1 (ADR 0004). Every route here is mounted under `/v1`
+ * by the `v1` entry in `app/Routes.ts`.
  */
 
-// Add your v1 routes here
+route.get('/suggest', 'Actions/Geocode/SuggestAction')

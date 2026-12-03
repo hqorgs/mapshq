@@ -1,0 +1,80 @@
+import type { GeocodingResult } from '../../../app/Search/types'
+import { beforeAll, describe, expect, it } from 'bun:test'
+import { http } from '@stacksjs/testing'
+import { refreshDatabase } from '@stacksjs/testing/database'
+import { streetIndex } from '../../../app/Search/engine'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { setAddressStore } from '../../../app/Search/runtime'
+import { sampleDocuments, sampleStore } from '../../fixtures/sample'
+
+interface Body { results: GeocodingResult[], attribution: string }
+
+const suggest = (q: string, query: Record<string, string> = {}) => http.get('/v1/suggest', { query: { q, ...query } })
+
+describe('GET /v1/suggest (#53)', () => {
+  beforeAll(async () => {
+    await refreshDatabase()
+    const index = streetIndex()
+    if (!(index instanceof MemoryStreetIndex))
+      throw new Error('feature tests run on the memory engine (MAPS_ENGINE=memory)')
+    await index.createRelease('sample')
+    await index.import('sample', sampleDocuments())
+    await index.activate('sample')
+    setAddressStore(sampleStore())
+  }, 60_000)
+
+  it.each([
+    ['1600 pennsy', 'Pennsylvania', '1600'],
+    ['hauptstr 12 ber', 'Hauptstraße 12', '12'],
+    ['10 downing st', 'Downing Street', '10'],
+  ])('%s returns the expected top result', async (q, text, number) => {
+    const res = await suggest(q)
+    expect(res.status).toBe(200)
+    const body = await res.json<Body>()
+    expect(body.results[0]!.text).toContain(text)
+    expect(body.results[0]!.properties!.house_number).toBe(number)
+    expect(typeof body.attribution).toBe('string')
+  })
+
+  it('75008 rue de: a street in the 8th arrondissement', async () => {
+    const body = await (await suggest('75008 rue de')).json<Body>()
+    expect(body.results[0]!.text).toContain('Rue de Miromesnil')
+  })
+
+  it('lists every pipeline stage in Server-Timing', async () => {
+    const res = await suggest('1600 pennsy')
+    const timing = res.headers.get('server-timing') ?? ''
+    for (const stage of ['parse', 'tier1', 'tier2', 'rank', 'format'])
+      expect(timing).toContain(`${stage};dur=`)
+  })
+
+  it('answers an empty or too-short query with no results, not an error', async () => {
+    for (const q of ['', 'a', '   ']) {
+      const res = await suggest(q)
+      expect(res.status).toBe(200)
+      expect((await res.json<Body>()).results).toEqual([])
+    }
+  })
+
+  it('a Tier 2 timeout still answers 200 at street level', async () => {
+    setAddressStore({ lookupStreets: async () => ({ status: 'unavailable', reason: 'timeout' }) as never })
+    try {
+      const res = await suggest('1600 pennsy')
+      expect(res.status).toBe(200)
+      expect(res.headers.get('x-mapshq-degraded')).toBe('tier2')
+      const top = (await res.json<Body>()).results[0]!
+      expect(top.text).toContain('Pennsylvania')
+      expect(top.properties!.confidence).toBe('street')
+    }
+    finally {
+      setAddressStore(sampleStore())
+    }
+  })
+
+  it('rejects a bad parameter with a problem body', async () => {
+    const res = await suggest('1600 pennsy', { limit: '0' })
+    expect(res.status).toBe(400)
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    expect(await res.json()).toMatchObject({ param: 'limit' })
+  })
+})

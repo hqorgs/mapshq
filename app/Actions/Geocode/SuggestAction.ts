@@ -1,0 +1,62 @@
+import { Action } from '@stacksjs/actions/runtime'
+import { config } from '@stacksjs/config'
+import { schema } from '@stacksjs/validation/runtime'
+import { parseGeoParams } from '../../Search/params'
+import { suggestConfig, suggestDeps } from '../../Search/runtime'
+import { serverTiming, suggest } from '../../Search/suggest'
+import { invalidParameter, problemResponse } from '../../Support/ApiError'
+
+/**
+ * `GET /v1/suggest` (#53): typeahead over the active release.
+ *
+ * An empty or too-short `q` is not an error: it answers `{ results: [] }`, so
+ * a widget can call on every keystroke. When Tier 2 cannot answer in time the
+ * results come back at street level with 200; when the engine cannot, the
+ * request fails with 503 (`unavailable`). Every answer carries a
+ * `Server-Timing` header with the duration of each pipeline stage.
+ *
+ * Keys and limits (#74), sessions (#54) and caching (#60, #62) wrap this
+ * action; it does not know about them.
+ */
+export default new Action({
+  name: 'SuggestAction',
+  description: 'Address and street suggestions for a partial query',
+  method: 'GET',
+
+  validations: {
+    q: {
+      rule: schema.string().max(config.mapshq.suggest.maxLength),
+      message: `q must be at most ${config.mapshq.suggest.maxLength} characters.`,
+    },
+  },
+
+  async handle(request) {
+    try {
+      const q = String(request.get('q') ?? '')
+      if (q.length > config.mapshq.suggest.maxLength)
+        throw invalidParameter('q', `q must be at most ${config.mapshq.suggest.maxLength} characters`)
+
+      const { params: limits, countries } = config.mapshq
+      const params = parseGeoParams(name => request.get(name) as string | null | undefined, {
+        covered: countries,
+        maxCountries: limits.maxCountries,
+        maxLimit: limits.maxLimit,
+        defaultLimit: limits.defaultLimit,
+        // `CF-IPCountry` is trusted only behind the origin check (#93).
+        originVerified: false,
+        ipCountry: request.headers.get('cf-ipcountry'),
+      })
+
+      const outcome = await suggest({ q, params }, await suggestDeps(), suggestConfig())
+      const headers = new Headers({ 'Content-Type': 'application/json', 'Server-Timing': serverTiming(outcome.timings) })
+      if (outcome.release)
+        headers.set('X-MapsHQ-Release', outcome.release)
+      if (outcome.degraded)
+        headers.set('X-MapsHQ-Degraded', 'tier2')
+      return new Response(JSON.stringify(outcome.body), { status: 200, headers })
+    }
+    catch (error) {
+      return problemResponse(error, request.headers.get('x-request-id') ?? undefined)
+    }
+  },
+})

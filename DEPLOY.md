@@ -15,6 +15,15 @@ Worker declared in stacksjs/wildloop, which also answers on `tiles.mapshq.org`.
 
 To be written by #89 (`config/cloud.ts`) and #90 (first deploy).
 
+## Public API paths
+
+The `api` site runs the Stacks API server on port 3008 and serves every route file from the root,
+with the prefix its key in `app/Routes.ts` gives it: `routes/v1.ts` answers under `/v1`,
+`routes/api.ts` (dashboard and account routes) under `/api`. Once `api.mapshq.org` points at that
+site (#89, #93), a route reaches customers at the same path, so `route.get('/suggest', ...)` in
+`routes/v1.ts` is `https://api.mapshq.org/v1/suggest`, the path ADR 0004 promises. Locally it is
+`http://localhost:3008/v1/suggest`.
+
 ## DNS and Cloudflare
 
 To be written by #91 (delegation and records), #92 (`tiles.mapshq.org`) and #93 (proxy, TLS,
