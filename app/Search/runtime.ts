@@ -10,7 +10,7 @@
  * every `CREDITS_TTL_MS`, so an edited credit shows without a rebuild.
  */
 
-import type { SourceCredit } from './attribution'
+import type { SourceCredit, SourceDates } from './attribution'
 import type { SuggestConfig, SuggestDeps } from './suggest'
 import { existsSync } from 'node:fs'
 import { config } from '@stacksjs/config'
@@ -19,7 +19,7 @@ import { AddressStore, readRelease } from './AddressStore'
 import { creditLine, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
-import { loadRelease, readPointer } from './release'
+import { loadRelease, readPointer, readReleaseInfo } from './release'
 
 type Store = NonNullable<SuggestDeps['store']>
 
@@ -30,6 +30,8 @@ export const CREDITS_TTL_MS = 60_000
 export interface ActiveRelease {
   id: string
   sources: ReadonlySet<string>
+  /** Per source, the dates its credit line is filled with (`release.json`). */
+  dates?: ReadonlyMap<string, SourceDates>
 }
 
 let store: Promise<Store | null> | undefined
@@ -77,7 +79,9 @@ function readActiveRelease(): ActiveRelease | null {
     return null
   try {
     const { label, shards } = readRelease(path)
-    return { id: pointer?.release ?? label, sources: new Set(shards.flatMap(s => s.manifest?.sources ?? [])) }
+    const info = readReleaseInfo(path)
+    const dates = new Map(Object.entries(info?.sources ?? {}))
+    return { id: pointer?.release ?? label, sources: new Set([...shards.flatMap(s => s.manifest?.sources ?? []), ...dates.keys()]), dates }
   }
   catch (error) {
     log.error(`[search] could not read the release at ${path}`, error)
@@ -135,7 +139,7 @@ export async function suggestDeps(): Promise<SuggestDeps> {
   return {
     index: streetIndex(),
     store,
-    attribution: sources => creditLine(sources, credits),
+    attribution: sources => creditLine(sources, credits, activeRelease()?.dates),
   }
 }
 

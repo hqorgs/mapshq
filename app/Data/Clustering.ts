@@ -39,7 +39,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdRegistry } from './StreetKey'
 
 /** Bump when documents change for the same conflated input. */
-export const CLUSTERING_VERSION = 1
+export const CLUSTERING_VERSION = 2
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -146,7 +146,9 @@ SELECT
   count(a.number) AS n_addr,
   avg(a.lat) AS lat, avg(a.lon) AS lon,
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
-  max(loc.n) AS locality_addresses
+  max(loc.n) AS locality_addresses,
+  -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
+  mode(a.source_slug) AS source
 FROM a
 JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
 GROUP BY a.doc_id
@@ -202,6 +204,7 @@ export interface DocumentRow {
   max_lon: number
   max_lat: number
   locality_addresses: number
+  source: string
 }
 
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6
@@ -278,6 +281,7 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     d_locality: dLocality,
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
+    source: row.source,
   }
 }
 
@@ -347,13 +351,14 @@ export async function readClusterReport(buildDir: string, country: string): Prom
   return existsSync(f) ? await Bun.file(f).json() as ClusterReport : undefined
 }
 
-/** Clusters one country. A country whose report exists is skipped. */
+/** Clusters one country. A country already clustered by this version of the code is skipped; an older report is rebuilt. */
 export async function clusterCountry(options: ClusterOptions): Promise<{ report: ClusterReport, skipped: boolean }> {
   const country = assertCountry(options.country)
   const { buildDir } = options
   const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
   const existing = await readClusterReport(buildDir, country)
-  if (existing && existsSync(existing.docsFile) && existsSync(existing.tier2File))
+  const current = existing?.clusteringVersion === CLUSTERING_VERSION && existing.importanceVersion === IMPORTANCE_VERSION
+  if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File))
     return { report: existing, skipped: true }
 
   const started = performance.now()

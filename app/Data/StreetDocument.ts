@@ -33,6 +33,8 @@ export interface StreetImportDocument {
   d_locality: string
   d_region: string
   d_postcode: string
+  /** `DataSource` slug behind most of the street's addresses: the credit of a street-level result (#44). */
+  source: string
 }
 
 const FOLDED = /^[a-z0-9]+(?: [a-z0-9]+)*$/
@@ -73,6 +75,7 @@ export function streetDocumentProblems(doc: unknown): string[] {
   str('d_locality', false, true)
   str('d_region', false, true)
   str('d_postcode', false, true)
+  str('source')
   return p
 }
 
@@ -96,5 +99,6 @@ export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
     display: { street: doc.d_street, locality: doc.d_locality, region: doc.d_region, postcode: doc.d_postcode },
     bbox: doc.bbox,
     addresses: doc.n_addr,
+    source: doc.source,
   }
 }

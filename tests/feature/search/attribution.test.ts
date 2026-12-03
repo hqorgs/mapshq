@@ -67,6 +67,15 @@ describe('GET /v1/attribution (#44)', () => {
     expect(sourceCredits(1_000 + CREDITS_TTL_MS)).not.toBe(first)
   })
 
+  it('fills the dates a credit line asks for from the release (#44)', async () => {
+    const source = await DataSource.where('slug', 'us-nad').first()
+    await source!.update({ attributionText: 'NAD, updated {updated}' })
+    setAddressStore(sampleStore(), { id: 'r-2026-12', sources: new Set(['fr-ban', 'us-nad']), dates: new Map([['us-nad', { version: '2026-11-18.0', updated: '2026-10-30T08:00:00Z' }]]) })
+    reloadCredits()
+    const body = await (await attribution({ countries: 'US' })).json<Body>()
+    expect(body.attribution).toBe('NAD, updated 2026-10-30')
+  })
+
   it('rejects an uncovered country with a problem body', async () => {
     const res = await attribution({ countries: 'ZZ' })
     expect(res.status).toBe(400)

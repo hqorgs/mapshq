@@ -29,20 +29,49 @@ export interface CountryAttribution {
   sources: Array<{ slug: string, name: string, license: string | null, licenseUrl: string | null, credit: string }>
 }
 
-const creditOf = (s: SourceCredit): string => (s.attributionText?.trim() || s.name).trim()
+/**
+ * The dates a source release gives its credit line (ADR 0003): the release
+ * version it came from, the publisher's last update, and when it was fetched.
+ * Recorded per release by the build (`release.json`, app/Search/release.ts).
+ */
+export interface SourceDates {
+  version?: string
+  /** ISO date or timestamp of the publisher's last update. */
+  updated?: string
+  /** ISO date or timestamp of the download. */
+  downloaded?: string
+}
+
+const isoDay = (v: string | undefined): string | undefined => /^\d{4}-\d{2}-\d{2}/.exec(v ?? '')?.[0]
+
+/**
+ * Fill a credit line's `{year}`, `{updated}` and `{downloaded}` from the
+ * release's dates. A date the release does not record falls back to the
+ * source version's date, then to `n.d.`: a raw placeholder is never shown.
+ */
+export function fillCredit(text: string, dates: SourceDates = {}): string {
+  const versionDay = isoDay(dates.version)
+  const updated = isoDay(dates.updated) ?? versionDay
+  const downloaded = isoDay(dates.downloaded) ?? versionDay
+  const values: Record<string, string | undefined> = { updated, downloaded, year: (updated ?? downloaded)?.slice(0, 4) }
+  return text.replace(/\{(year|updated|downloaded)\}/g, (_, name: string) => values[name] ?? 'n.d.')
+}
+
+const creditOf = (s: SourceCredit, dates?: ReadonlyMap<string, SourceDates>): string =>
+  fillCredit((s.attributionText?.trim() || s.name).trim(), dates?.get(s.slug))
 
 /** One line for a response: the distinct credits of these sources, sorted, joined with `; `. Unknown slugs are skipped. */
-export function creditLine(slugs: Iterable<string>, credits: ReadonlyMap<string, SourceCredit>): string {
+export function creditLine(slugs: Iterable<string>, credits: ReadonlyMap<string, SourceCredit>, dates?: ReadonlyMap<string, SourceDates>): string {
   const lines = new Set<string>()
   for (const slug of slugs) {
     const s = credits.get(slug)
-    if (s) lines.add(creditOf(s))
+    if (s) lines.add(creditOf(s, dates))
   }
   return [...lines].sort((a, b) => a.localeCompare(b)).join('; ')
 }
 
 /** The `/v1/attribution` body: sources grouped by country, optionally limited to some countries and to those in the active release. */
-export function groupByCountry(credits: Iterable<SourceCredit>, options: { countries?: readonly string[], present?: ReadonlySet<string> } = {}): CountryAttribution[] {
+export function groupByCountry(credits: Iterable<SourceCredit>, options: { countries?: readonly string[], present?: ReadonlySet<string>, dates?: ReadonlyMap<string, SourceDates> } = {}): CountryAttribution[] {
   const byCountry = new Map<string, CountryAttribution>()
   for (const s of credits) {
     const country = s.country.toUpperCase()
@@ -51,7 +80,7 @@ export function groupByCountry(credits: Iterable<SourceCredit>, options: { count
     if (options.present && !options.present.has(s.slug))
       continue
     const entry = byCountry.get(country) ?? { country, sources: [] }
-    entry.sources.push({ slug: s.slug, name: s.name, license: s.licenseSpdx ?? s.licenseName ?? null, licenseUrl: s.licenseUrl ?? null, credit: creditOf(s) })
+    entry.sources.push({ slug: s.slug, name: s.name, license: s.licenseSpdx ?? s.licenseName ?? null, licenseUrl: s.licenseUrl ?? null, credit: creditOf(s, options.dates) })
     byCountry.set(country, entry)
   }
   const out = [...byCountry.values()].sort((a, b) => a.country.localeCompare(b.country))

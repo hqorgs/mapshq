@@ -12,11 +12,12 @@ import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '
 import { conflateCountry } from '../Data/Conflation'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
 import { sourceTable } from '../Data/SourcePriority'
-import { SOURCE_MAPPINGS } from '../Data/sources'
+import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
+import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
-import { releaseDir, writePointer } from '../Search/release'
+import { releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
@@ -44,6 +45,14 @@ export function extractSql(input: string, country: string, bbox: readonly number
   WHERE country = ${quoteSql(country)}
     AND bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd${kv ? `, KV_METADATA {${kv}}` : ''})`
+}
+
+/** Per Overture dataset, the latest update its records carry: the publisher's last update a credit line names. */
+export function datasetDatesSql(input: string): string {
+  return `SELECT s.dataset AS dataset, max(s.update_time)::VARCHAR AS updated
+FROM (SELECT unnest(sources) AS s FROM read_parquet(${quoteSql(input)}))
+WHERE s.dataset IS NOT NULL
+GROUP BY ALL`
 }
 
 export default defineCommand((cli) => {
@@ -103,6 +112,18 @@ export default defineCommand((cli) => {
         const shard = shardOf(country)
         copyFileSync(shardFile(buildDir, shard), join(outDir, `streets-${shard}.jsonl.zst`))
         const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release }) // Tier 2 shards are per country
+
+        // What the release was built from, for credit-line dates (#44).
+        const downloaded = new Date().toISOString().slice(0, 10)
+        const dates: Record<string, { version: string, updated?: string, downloaded: string }> = {}
+        for await (const { dataset, updated } of duckdbRows<{ dataset: string, updated: string | null }>(datasetDatesSql(input))) {
+          const slug = resolveSourceSlug(OVERTURE_DATASETS[country] ?? [], dataset)
+          if (!slug)
+            continue
+          const prev = dates[slug]?.updated
+          dates[slug] = { version, downloaded, ...(updated && (!prev || updated > prev) ? { updated } : prev ? { updated: prev } : {}) }
+        }
+        writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
 
         if (options.load)
           writePointer(options.release, outDir)

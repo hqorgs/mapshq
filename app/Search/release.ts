@@ -5,12 +5,14 @@
  *
  *   <artifacts>/<release>/streets-<shard>.jsonl[.zst]   Tier 1 documents
  *   <artifacts>/<release>/addr-<shard>.sqlite (+ manifest)   Tier 2 store
+ *   <artifacts>/<release>/release.json   the sources it was built from, with their dates
  *
  * The release pointer (`config.mapshq.release.pointer`) names the one both
  * tiers serve. It is written atomically (temp file, then rename), so a
  * reader sees the old pointer or the new one, never half of either.
  */
 
+import type { SourceDates } from './attribution'
 import type { StreetDocument, StreetIndex } from './StreetIndex'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -33,6 +35,31 @@ export class ReleaseError extends Error {
     super(message)
     this.name = 'ReleaseError'
   }
+}
+
+/** `release.json`: what a release was built from, so credit lines can carry the dates their licences ask for (ADR 0003, #44). */
+export interface ReleaseInfo {
+  release: string
+  builtAt: string
+  /** Per `DataSource` slug: the source version and its dates. */
+  sources: Record<string, SourceDates>
+}
+
+export const RELEASE_INFO_FILE = 'release.json'
+
+export function writeReleaseInfo(dir: string, info: ReleaseInfo): void {
+  writeFileSync(join(dir, RELEASE_INFO_FILE), `${JSON.stringify(info, null, 2)}\n`)
+}
+
+/** The release's `release.json`, or null when it has none. */
+export function readReleaseInfo(dir: string): ReleaseInfo | null {
+  const file = join(dir, RELEASE_INFO_FILE)
+  if (!existsSync(file))
+    return null
+  const info = JSON.parse(readFileSync(file, 'utf8')) as Partial<ReleaseInfo>
+  if (typeof info.release !== 'string' || typeof info.sources !== 'object' || info.sources === null)
+    throw new ReleaseError(`${file} is not a release info file`)
+  return { release: info.release, builtAt: String(info.builtAt ?? ''), sources: info.sources }
 }
 
 /** The directory of release `id` under the local artifacts path. */

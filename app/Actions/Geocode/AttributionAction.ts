@@ -34,8 +34,8 @@ export default new Action({
       const release = activeRelease()
       const credits = await sourceCredits()
       const present = release?.sources ?? new Set<string>()
-      const grouped = groupByCountry(credits.values(), { present, ...(countries ? { countries } : {}) })
-      const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits)
+      const grouped = groupByCountry(credits.values(), { present, ...(release?.dates ? { dates: release.dates } : {}), ...(countries ? { countries } : {}) })
+      const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits, release?.dates)
 
       const body = format === 'text'
         ? text

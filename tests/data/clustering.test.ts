@@ -1,10 +1,10 @@
 import type { StreetImportDocument } from '../../app/Data/StreetDocument'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import { clusterCells, clusterCountry, emitShards, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
+import { clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, emitShards, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { sourceTable } from '../../app/Data/SourcePriority'
@@ -80,6 +80,7 @@ describe('street clustering (#34)', () => {
     const { report } = await clusterCountry({ buildDir: join(root, 'a'), country: 'FR' })
     const docs = readDocs(report.docsFile)
     for (const d of docs) expect(streetDocumentProblems(d)).toEqual([])
+    for (const d of docs) expect(d.source).toBe('reg-fr') // the credit of a street-level result (#44)
     expect(docs.map(d => BigInt(d.id))).toEqual(docs.map(d => BigInt(d.id)).sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)))
 
     const eglise = docs.filter(d => d.d_street === 'Rue de l\'Église')
@@ -118,5 +119,16 @@ describe('street clustering (#34)', () => {
     expect(a!.contentHash).toBe(b!.contentHash)
     expect(a!.sha256).toBe(b!.sha256)
     expect(readDocs(a!.file).length).toBe(4)
+  })
+
+  it('skips a country it already clustered, and rebuilds one clustered by an older version', async () => {
+    const dir = join(root, 'a')
+    expect((await clusterCountry({ buildDir: dir, country: 'FR' })).skipped).toBe(true)
+    const file = clusterReportFile(dir, 'FR')
+    const report = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ ...report, clusteringVersion: CLUSTERING_VERSION - 1 }))
+    const again = await clusterCountry({ buildDir: dir, country: 'FR' })
+    expect(again.skipped).toBe(false)
+    expect(again.report.clusteringVersion).toBe(CLUSTERING_VERSION)
   })
 })

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { loadRelease, readPointer, readStreetDocuments, ReleaseError, releaseDir, writePointer } from '../../../app/Search/release'
+import { loadRelease, readPointer, readReleaseInfo, readStreetDocuments, ReleaseError, releaseDir, writePointer, writeReleaseInfo } from '../../../app/Search/release'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { sampleDocuments } from '../../fixtures/sample'
 
@@ -31,6 +31,7 @@ function importLine(d: StreetDocument): StreetImportDocument {
     d_locality: d.display?.locality ?? '',
     d_region: d.display?.region ?? '',
     d_postcode: d.display?.postcode ?? '',
+    source: d.source ?? 'sample',
   }
 }
 
@@ -64,6 +65,14 @@ describe('releases (#15)', () => {
     expect(await loadRelease(index, 'live', dir)).toEqual({ documents: sampleDocuments().length })
     const { body } = await suggest({ q: 'hauptstr 12 ber', params: { limit: 5 } }, { index, store: null, attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 2000 })
     expect(body.results[0]!.text).toContain('Hauptstraße')
+  })
+
+  it('writes and reads release.json, the sources and dates credit lines need', () => {
+    const dir = join(root, 'info')
+    mkdirSync(dir, { recursive: true })
+    expect(readReleaseInfo(dir)).toBeNull()
+    writeReleaseInfo(dir, { release: 'r1', builtAt: '2026-12-03T00:00:00Z', sources: { 'overture-fr': { version: '2026-11-18.0', updated: '2026-11-02' } } })
+    expect(readReleaseInfo(dir)!.sources['overture-fr']).toEqual({ version: '2026-11-18.0', updated: '2026-11-02' })
   })
 
   it('refuses a release id that is not a plain name', () => {
