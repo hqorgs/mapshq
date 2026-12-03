@@ -28,7 +28,8 @@ export interface ReleasePointer {
 }
 
 const RELEASE_ID = /^[\w.-]{1,100}$/
-const STREET_FILE = /^streets-[a-z0-9][a-z0-9-]*\.jsonl(?:\.zst)?$/
+/** Tier 1 files: street documents (#34) and place documents (#29), one JSON object per line. */
+const STREET_FILE = /^(?:streets|places)-[a-z0-9][a-z0-9-]*\.jsonl(?:\.zst)?$/
 
 export class ReleaseError extends Error {
   constructor(message: string) {

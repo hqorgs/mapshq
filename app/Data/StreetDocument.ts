@@ -14,6 +14,8 @@ import type { StreetDocument as SearchDocument } from '../Search/StreetIndex'
 export interface StreetImportDocument {
   /** Street id (63-bit, app/Data/StreetKey.ts) as a decimal string; also the Tier 2 key. */
   id: string
+  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts). */
+  kind?: 'street' | 'place'
   name: string
   name_alt: string[]
   /** Postal city, municipality, district: folded, distinct. */
@@ -76,6 +78,7 @@ export function streetDocumentProblems(doc: unknown): string[] {
   str('d_region', false, true)
   str('d_postcode', false, true)
   str('source')
+  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place') p.push('kind is not street or place')
   return p
 }
 
@@ -87,7 +90,7 @@ export function isStreetDocument(doc: unknown): doc is StreetImportDocument {
 export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
   return {
     id: doc.id,
-    kind: 'street',
+    kind: doc.kind ?? 'street',
     name: doc.name,
     name_alt: doc.name_alt,
     locality: doc.locality,

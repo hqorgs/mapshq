@@ -250,3 +250,16 @@ export function formatAddress(parts: AddressParts, profile: CountryProfile): str
     .replace(/,(?: ?,)+/g, ',')
     .replace(/^[ ,]+|[ ,]+$/g, '')
 }
+
+/**
+ * Every form a non-street name (a locality, a place) must be findable by: the
+ * canonical form the query side produces (`saint etienne` is searched as
+ * `st etienne`), then the folded forms. Without a profile, the folded name.
+ */
+export function nameForms(raw: string, profile: CountryProfile | undefined): string[] {
+  const folded = foldText(raw)
+  if (!folded) return []
+  if (!profile) return [folded]
+  const c = canonicalStreet(raw, profile)
+  return [...new Set([c.name, ...c.alt, folded].filter(Boolean))]
+}

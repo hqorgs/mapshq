@@ -1,0 +1,118 @@
+/**
+ * Places and localities (#29): GeoNames populated places as Tier 1 documents.
+ *
+ * GeoNames `citiesN` tables (CC BY 4.0) are read with the ts-maps parser and
+ * kept for the launch countries. Each place becomes one document of kind
+ * `place` in the same JSONL format as the street documents (#34), so the
+ * engine imports both through one path and suggest answers "paris" or
+ * "bruxelles" with the place itself.
+ *
+ * - Ids are 63-bit hashes of `place|geonames|<id>`, in the same space as
+ *   street ids and stable across releases.
+ * - `name_alt` keeps the alternate names that fold to Latin script, so
+ *   bilingual places (Bruxelles / Brussel, Biel / Bienne) answer to both;
+ *   capped, since a capital can have hundreds of names in other scripts.
+ * - Importance comes from population and the GeoNames feature code
+ *   (capital, seat of a division, other place) through `placeImportance`.
+ */
+
+import type { GeoNamesPlace } from 'ts-maps/gazetteer'
+import type { AdminLevel } from './Importance'
+import type { StreetImportDocument } from './StreetDocument'
+import { nameForms } from '../Search/CountryProfile'
+import { foldText } from '../Search/normalize'
+import { profileFor } from '../Search/profiles'
+import { placeImportance } from './Importance'
+import { streetIdOfKey } from './StreetKey'
+
+/** Alternate names kept per place. */
+export const MAX_ALTERNATES = 12
+
+const FOLDED = /^[a-z0-9]+(?: [a-z0-9]+)*$/
+
+/** The 63-bit Tier 1 id of a GeoNames place. */
+export function placeId(geonameId: number): string {
+  return streetIdOfKey(`place|geonames|${geonameId}`).toString()
+}
+
+/** The admin level a place weighs as, from its feature code and population. */
+export function placeLevel(feature: string, population: number): AdminLevel {
+  if (feature === 'PPLC' || feature === 'PPLA' || population >= 100_000) return 'city'
+  if (/^PPLA[2-4]$/.test(feature) || population >= 10_000) return 'town'
+  return 'village'
+}
+
+/** Folded alternate names in Latin script, distinct from the name, at most `MAX_ALTERNATES`, shortest first. */
+export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>): string[] {
+  const name = foldText(place.name)
+  const out = new Set<string>()
+  for (const raw of [place.ascii, ...place.alternates]) {
+    const f = foldText(raw)
+    if (f && f !== name && f.length <= 40 && FOLDED.test(f)) out.add(f)
+  }
+  return [...out].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, MAX_ALTERNATES)
+}
+
+/** One place as a Tier 1 document. `region` is the display name of its first-level division. */
+export function toPlaceDocument(place: GeoNamesPlace, region: string | undefined, source: string): StreetImportDocument {
+  // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
+  const forms = nameForms(place.name, profileFor(place.country))
+  const name = forms[0] ?? foldText(place.name)
+  const lat = Math.round(place.lat * 1e6) / 1e6
+  const lng = Math.round(place.lng * 1e6) / 1e6
+  const regionFolded = region ? foldText(region) : ''
+  return {
+    id: placeId(place.id),
+    kind: 'place',
+    name,
+    name_alt: [...new Set([...forms.slice(1), ...placeAlternates(place)])].filter(a => a !== name),
+    locality: forms.length ? forms : [name],
+    region: regionFolded ? [regionFolded] : [],
+    postcodes: [],
+    country: place.country,
+    location: [lat, lng],
+    bbox: [lng, lat, lng, lat],
+    importance: placeImportance({ population: place.population, level: placeLevel(place.feature, place.population) }),
+    n_addr: 0,
+    d_street: place.name,
+    d_locality: place.name,
+    d_region: region ?? '',
+    d_postcode: '',
+    source,
+  }
+}
+
+export interface PlacesResult {
+  documents: StreetImportDocument[]
+  /** Places kept per country. */
+  counts: Record<string, number>
+}
+
+/**
+ * Place documents for `countries` from GeoNames tables. `sourceFor` names the
+ * `DataSource` slug of a country's GeoNames source, or undefined when that
+ * source may not be ingested (the country is then left out).
+ */
+export function placeDocuments(
+  places: readonly GeoNamesPlace[],
+  admin1: ReadonlyMap<string, string>,
+  countries: readonly string[],
+  sourceFor: (country: string) => string | undefined,
+): PlacesResult {
+  const wanted = new Set(countries.map(c => c.toUpperCase()))
+  const documents: StreetImportDocument[] = []
+  const counts: Record<string, number> = {}
+  const seen = new Set<string>()
+  for (const place of places) {
+    if (!wanted.has(place.country) || !/^PPL/.test(place.feature)) continue
+    const source = sourceFor(place.country)
+    if (!source) continue
+    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source)
+    if (!doc.name || seen.has(doc.id)) continue
+    seen.add(doc.id)
+    documents.push(doc)
+    counts[place.country] = (counts[place.country] ?? 0) + 1
+  }
+  documents.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0))
+  return { documents, counts }
+}

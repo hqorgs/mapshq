@@ -25,11 +25,12 @@
  * no number and the document gets `n_addr: 0`.
  */
 
+import type { CountryProfile } from '../Search/CountryProfile'
 import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
-import { canonicalStreet } from '../Search/CountryProfile'
+import { canonicalStreet, nameForms } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -39,7 +40,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdRegistry } from './StreetKey'
 
 /** Bump when documents change for the same conflated input. */
-export const CLUSTERING_VERSION = 2
+export const CLUSTERING_VERSION = 3
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -221,6 +222,18 @@ function foldedList(values: Iterable<string | null | undefined>, first?: string)
   return head && out.has(head) ? [head, ...rest] : rest
 }
 
+/**
+ * Like `foldedList`, with each name's canonical form too (`nameForms`): the
+ * query side canonicalizes every word (`saint` to `st`), so a locality must
+ * be findable in that form as well as folded. `first`'s forms lead.
+ */
+function localityList(values: Iterable<string | null | undefined>, profile: CountryProfile | undefined, first?: string): string[] {
+  const out = new Set<string>()
+  for (const v of values) for (const f of v ? nameForms(v, profile) : []) out.add(f)
+  const head = first ? nameForms(first, profile).filter(f => out.has(f)) : []
+  return [...head, ...[...out].filter(v => !head.includes(v)).sort()]
+}
+
 /** Bilingual names written `A / B` or `A - B` (Brussels, South Tyrol, Basque Country) give each half. */
 function bilingualHalves(raw: string): string[] {
   const parts = raw.split(/\s+[/–-]\s+/)
@@ -236,8 +249,10 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
   let name: string
   let alt: string[]
   if (village) {
-    name = foldText(dLocality)
-    alt = []
+    // A village without street names is found by its locality name, in every form.
+    const forms = nameForms(dLocality, profile)
+    name = forms[0] ?? ''
+    alt = forms.slice(1)
   }
   else if (profile) {
     const c = canonicalStreet(display, profile)
@@ -269,7 +284,7 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     id: row.id,
     name: name || foldText(dLocality),
     name_alt: [...altSet].sort(),
-    locality: foldedList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? [])], dLocality),
+    locality: localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? [])], profile, dLocality),
     region: foldedList(row.regions ?? [], row.region ?? undefined),
     postcodes: [...postcodes].sort(),
     country: row.country,

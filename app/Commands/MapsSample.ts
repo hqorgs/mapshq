@@ -15,6 +15,7 @@ import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
+import { buildPlaces } from '../Jobs/BuildPlacesJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
 import { releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
@@ -111,6 +112,9 @@ export default defineCommand((cli) => {
         mkdirSync(outDir, { recursive: true })
         const shard = shardOf(country)
         copyFileSync(shardFile(buildDir, shard), join(outDir, `streets-${shard}.jsonl.zst`))
+        // The country's places (#29), so "paris" or "lyon" answers with the place itself.
+        const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames') })
+        copyFileSync(places.file, join(outDir, `places-${shard}.jsonl.zst`))
         const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release }) // Tier 2 shards are per country
 
         // What the release was built from, for credit-line dates (#44).
@@ -123,11 +127,13 @@ export default defineCommand((cli) => {
           const prev = dates[slug]?.updated
           dates[slug] = { version, downloaded, ...(updated && (!prev || updated > prev) ? { updated } : prev ? { updated: prev } : {}) }
         }
+        for (const slug of new Set(Object.keys(places.counts).map(c => `geonames-${c.toLowerCase()}`)))
+          dates[slug] = { version: downloaded, downloaded }
         writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
 
         if (options.load)
           writePointer(options.release, outDir)
-        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
+        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
         process.exitCode = ExitCode.Success
       }
       catch (error) {
