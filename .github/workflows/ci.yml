@@ -114,6 +114,11 @@ jobs:
       - name: Set Application Key
         run: bun buddy key:generate
 
+      # The data tests run DuckDB as the build does, from pantry/.bin/duckdb
+      # (config/deps.ts); a fresh checkout has no project packages installed.
+      - name: Install DuckDB
+        run: pantry install duckdb.org
+
       # Feature tests query real tables, and a fresh checkout has no database
       # file at all: it is gitignored, being machine-local state. Without this
       # the suite fails in beforeAll with "no such table", which reads like a
