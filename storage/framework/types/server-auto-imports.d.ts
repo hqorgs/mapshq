@@ -177,6 +177,7 @@ declare global {
   const FormSubmission: typeof import('@stacksjs/defaults/app/Models/Forms/FormSubmission.ts')['default']
   const Websocket: typeof import('@stacksjs/defaults/app/Models/realtime/Websocket.ts')['default']
   const BuildAddressStoreJob: typeof import('../../../app/Jobs/BuildAddressStoreJob')['default']
+  const BuildPlacesJob: typeof import('../../../app/Jobs/BuildPlacesJob')['default']
   const ClusterStreetsJob: typeof import('../../../app/Jobs/ClusterStreetsJob')['default']
   const ConflateCountryJob: typeof import('../../../app/Jobs/ConflateCountryJob')['default']
   const SendWelcomeEmail: typeof import('../../../app/Jobs/SendWelcomeEmail')['default']
