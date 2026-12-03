@@ -97,6 +97,9 @@ jobs:
         with:
           version: '0.11.231'
           install: 'false'
+          # The StreetIndex contract runs against a real Typesense (#46); the service
+          # exports TYPESENSE_HOST, _PORT, _PROTOCOL and _API_KEY for config/search-engine.ts.
+          services: 'typesense@30.2'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
