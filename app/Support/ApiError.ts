@@ -22,6 +22,7 @@ export const API_ERRORS = {
   origin_not_allowed: { status: 403, title: 'Origin not allowed for this key' },
   scope_not_allowed: { status: 403, title: 'Key scope does not allow this endpoint' },
   secret_key_in_url: { status: 403, title: 'Secret keys must not be sent in the URL' },
+  ip_not_allowed: { status: 403, title: 'Address not allowed for this key' },
   not_found: { status: 404, title: 'Not found' },
   gone: { status: 410, title: 'Gone' },
   unprocessable: { status: 422, title: 'Unprocessable input' },

@@ -5,11 +5,13 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { setAddressStore } from '../../../app/Search/runtime'
+import { testKey } from '../../fixtures/keys'
 import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
 interface Body { results: GeocodingResult[], attribution: string }
 
-const suggest = (q: string, query: Record<string, string> = {}) => http.get('/v1/suggest', { query: { q, ...query } })
+let auth: Record<string, string> = {}
+const suggest = (q: string, query: Record<string, string> = {}) => http.get('/v1/suggest', { query: { q, ...query }, headers: auth })
 
 describe('GET /v1/suggest (#53)', () => {
   beforeAll(async () => {
@@ -21,6 +23,7 @@ describe('GET /v1/suggest (#53)', () => {
     await index.import('sample', sampleDocuments())
     await index.activate('sample')
     setAddressStore(sampleStore())
+    auth = (await testKey()).headers
   }, 60_000)
 
   it.each([
@@ -86,7 +89,7 @@ describe('GET /v1/suggest (#53)', () => {
   })
 
   it('names the response X-Request-ID in the problem body, keeping a well-formed client id', async () => {
-    const res = await http.get('/v1/suggest', { query: { q: 'x', limit: '99' }, headers: { 'X-Request-Id': 'req_test-12345' } })
+    const res = await http.get('/v1/suggest', { query: { q: 'x', limit: '99' }, headers: { ...auth, 'X-Request-Id': 'req_test-12345' } })
     expect(res.headers.get('x-request-id')).toBe('req_test-12345')
     expect(await res.json()).toMatchObject({ request_id: 'req_test-12345' })
   })

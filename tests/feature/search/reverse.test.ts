@@ -8,6 +8,7 @@ import { placeDocuments } from '../../../app/Data/Places'
 import { toSearchDocument } from '../../../app/Data/StreetDocument'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { testKey } from '../../fixtures/keys'
 
 interface Body { results: GeocodingResult[], attribution: string }
 
@@ -20,7 +21,8 @@ const PLACES = [
   place(2996944, 'Lyon', 45.74846, 4.84671, 522_969, 'PPLA'),
 ]
 
-const reverse = (query: Record<string, string>) => http.get('/v1/reverse', { query })
+let auth: Record<string, string> = {}
+const reverse = (query: Record<string, string>) => http.get('/v1/reverse', { query, headers: auth })
 let server: ReturnType<typeof Bun.serve>
 
 describe('GET /v1/reverse (#56)', () => {
@@ -33,12 +35,13 @@ describe('GET /v1/reverse (#56)', () => {
     await index.createRelease('reverse-sample')
     await index.import('reverse-sample', documents.map(toSearchDocument))
     await index.activate('reverse-sample')
+    auth = (await testKey()).headers
     // ts-maps' provider talks HTTP; forward its requests to the app's router.
     server = Bun.serve({
       port: 0,
       fetch: async (req) => {
         const url = new URL(req.url)
-        const res = await http.get(url.pathname, { query: Object.fromEntries(url.searchParams) })
+        const res = await http.get(url.pathname, { query: Object.fromEntries(url.searchParams), headers: Object.fromEntries(req.headers) })
         return new Response(await res.text(), { status: res.status, headers: res.headers })
       },
     })
@@ -76,7 +79,7 @@ describe('GET /v1/reverse (#56)', () => {
   })
 
   it('works through ts-maps\' GazetteerGeocoder.reverse', async () => {
-    const geocoder = new GazetteerGeocoder({ baseUrl: `http://localhost:${server.port}/v1` })
+    const geocoder = new GazetteerGeocoder({ baseUrl: `http://localhost:${server.port}/v1`, headers: auth })
     const results = await geocoder.reverse({ lat: 45.76, lng: 4.84 }, { limit: 1 })
     expect(results[0]!.text).toBe('Lyon, Île-de-France')
   })

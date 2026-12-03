@@ -198,4 +198,18 @@ export default {
    * @default []
    */
   admins: [],
+
+  /**
+   * API keys (#70, ADR 0004): sent as `X-MapsHQ-Key`, prefixed so a leaked key is
+   * recognisable (`mapshq_pk_` publishable, `mapshq_sk_` secret). Lookups are cached
+   * per process for 30 s, which bounds how long a revoked key keeps working
+   * elsewhere; `last_used_at` is written in batches.
+   */
+  apiKeys: {
+    header: 'X-MapsHQ-Key',
+    prefixes: { publishable: 'mapshq_pk_', secret: 'mapshq_sk_' },
+    cacheTtlSeconds: 30,
+    negativeCacheTtlSeconds: 30,
+    usageFlushSeconds: 60,
+  },
 } satisfies AuthConfig

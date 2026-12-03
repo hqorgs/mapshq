@@ -1044,6 +1044,7 @@
               "origin_not_allowed",
               "scope_not_allowed",
               "secret_key_in_url",
+              "ip_not_allowed",
               "not_found",
               "gone",
               "unprocessable",

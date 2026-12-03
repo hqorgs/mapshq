@@ -4,12 +4,14 @@ import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import DataSource from '../../../app/Models/DataSource'
 import { CREDITS_TTL_MS, reloadCredits, setAddressStore, sourceCredits } from '../../../app/Search/runtime'
+import { testKey } from '../../fixtures/keys'
 import { sampleStore } from '../../fixtures/sample'
 
 interface Body { release: string | null, attribution: string, countries: CountryAttribution[] }
 
+let auth: Record<string, string> = {}
 const attribution = (query: Record<string, string> = {}, headers: Record<string, string> = {}) =>
-  http.get('/v1/attribution', { query, headers })
+  http.get('/v1/attribution', { query, headers: { ...auth, ...headers } })
 
 describe('GET /v1/attribution (#44)', () => {
   beforeAll(async () => {
@@ -19,6 +21,7 @@ describe('GET /v1/attribution (#44)', () => {
     await DataSource.create({ slug: 'de-absent', name: 'Not in this release', country: 'DE', provider: 'overture', tier: 'address', shareAlike: false, status: 'approved' })
     setAddressStore(sampleStore(), { id: 'r-2026-12', sources: new Set(['fr-ban', 'us-nad']) })
     reloadCredits()
+    auth = (await testKey()).headers
   }, 60_000)
 
   it('lists the sources in the active release, and none that are absent', async () => {

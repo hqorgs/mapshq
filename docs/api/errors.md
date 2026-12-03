@@ -17,6 +17,7 @@ for people and may change.
 | 403 | `origin_not_allowed` | A publishable key used from an origin it is not restricted to |
 | 403 | `scope_not_allowed` | The key's scopes do not include this endpoint |
 | 403 | `secret_key_in_url` | A secret key sent as a query parameter |
+| 403 | `ip_not_allowed` | A secret key used from an address outside its allowed IP ranges |
 | 404 | `not_found` | Unknown id, or a retired id after its grace period |
 | 410 | `gone` | A retired id within its grace period |
 | 422 | `unprocessable` | Verify or batch input that parses but cannot be used |
