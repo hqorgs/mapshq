@@ -28,10 +28,15 @@ See `DEPLOY.md` for how it runs and `AGENTS.md` for the working rules.
 ## Getting started
 
 ```bash
+bun install
+./buddy migrate
+./buddy seed --only-seeders DataSourceSeeder --skip-models
+./buddy maps:sample --load
 ./buddy dev
 ```
 
-`./buddy doctor` checks your setup if anything does not start.
+That ends with `/v1/suggest` answering from a small real release (Paris 8e); see
+`docs/development.md`. `./buddy doctor` checks your setup if anything does not start.
 
 ## Everyday commands
 

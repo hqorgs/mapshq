@@ -1,0 +1,61 @@
+# Developing MapsHQ locally
+
+From a fresh clone to a working `GET /v1/suggest`, with real data. Network is needed only for the
+install and the one-time sample download; after that, `./buddy dev` and `./buddy test` run offline.
+
+## Setup
+
+```bash
+bun install
+./buddy migrate
+./buddy seed --only-seeders DataSourceSeeder --skip-models
+./buddy maps:sample --load
+./buddy dev
+```
+
+Then:
+
+```bash
+curl -i 'http://localhost:3008/v1/suggest?q=8%20rue%20de%20miromesnil'
+curl 'http://localhost:3008/v1/attribution?format=text'
+```
+
+The first answer is `8 Rue de Miromesnil, 75008 Paris 8e Arrondissement` at rooftop confidence, with
+a `Server-Timing` header for each pipeline stage.
+
+## What each step does
+
+| Step | What it does |
+|---|---|
+| `./buddy seed --only-seeders DataSourceSeeder --skip-models` | Loads the source registry (`database/data/coverage-matrix.json`): licences, credit lines, which sources may be ingested |
+| `./buddy maps:sample --load` | Cuts Paris 8e out of the pinned Overture release (about 8,000 addresses, a few MB), runs the same stage, conflate and cluster steps as `maps:build`, writes both tiers to `storage/maps/releases/sample/`, and makes it the active release |
+| `./buddy maps:load --release <id>` | Checks a release in `storage/maps/releases/<id>/` and points the API at it |
+| `./buddy dev` | Starts the servers; the API is on port 3008 |
+
+Another area: `./buddy maps:sample --bbox west,south,east,north --release my-area --load`. The source
+must be approved in the registry; today that is France (`OVERTURE_DATASETS` in
+`app/Data/sources/overture.ts`).
+
+## How the API finds its data
+
+- `storage/maps/current.json`, the release pointer, names the active release directory.
+- That directory holds `streets-<shard>.jsonl.zst` (Tier 1), `addr-<country>.sqlite` with its
+  manifest (Tier 2) and `release.json` (sources and their dates, for credit lines).
+- With `MAPS_ENGINE=memory`, the default, the API imports the Tier 1 documents into memory on the
+  first request; restart `./buddy dev` after `maps:load` to serve a different release. Typesense
+  (`MAPS_ENGINE=typesense`) arrives with #46.
+- With no release loaded, `/v1/suggest` answers 503.
+
+Everything under `storage/maps/` is git-ignored.
+
+## Tests
+
+`./buddy test` needs no network and no release: the search tests use an in-memory sample
+(`tests/fixtures/sample.ts`). See `docs/testing.md`.
+
+## Not yet covered
+
+- Typesense locally (#46): `typesense.org` is declared in `config/deps.ts`; its adapter is not built.
+- A seeded development team, project and API key: API keys wait for #70.
+- Unit-level addresses: the French data has none. A sample with units needs a source that has them
+  (US registers via #23).
