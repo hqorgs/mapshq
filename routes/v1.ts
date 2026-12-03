@@ -7,3 +7,4 @@ import { route } from '@stacksjs/router'
 
 route.get('/suggest', 'Actions/Geocode/SuggestAction')
 route.get('/attribution', 'Actions/Geocode/AttributionAction')
+route.get('/reverse', 'Actions/Geocode/ReverseAction')

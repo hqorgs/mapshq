@@ -1,4 +1,4 @@
-import type { ImportResult, IndexHealth, IndexStats, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
+import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
 import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
 /** Token separators match the Typesense collection (`-`, `/`, `'`, `.`, `,`). */
@@ -79,6 +79,22 @@ export class MemoryStreetIndex implements StreetIndex {
       }
       return []
     })
+  }
+
+  async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
+    const docs = this.active === null ? undefined : this.releases.get(this.active)
+    if (!docs) throw new IndexUnavailableError()
+    options.signal?.throwIfAborted()
+    const hits: StreetHit[] = []
+    for (const doc of docs) {
+      if (query.kinds?.length && !query.kinds.includes(doc.kind)) continue
+      if (query.countries?.length && !query.countries.includes(doc.country)) continue
+      const distanceMeters = haversineMeters(query.point, doc.location)
+      if (query.maxMeters !== undefined && distanceMeters > query.maxMeters) continue
+      hits.push({ document: doc, textScore: 0, typos: 0, distanceMeters })
+    }
+    return hits.sort((a, b) => a.distanceMeters! - b.distanceMeters! || b.document.importance - a.document.importance || a.document.id.localeCompare(b.document.id))
+      .slice(0, query.limit ?? 5)
   }
 
   /** Documents matching every one of `tokens`; scores are scaled by the share of the query's `total` tokens kept. */

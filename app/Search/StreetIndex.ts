@@ -113,10 +113,23 @@ export class IndexUnavailableError extends Error {
   }
 }
 
+/** A geo query: documents nearest a point (reverse geocoding, #56). */
+export interface NearestQuery {
+  point: LatLng
+  kinds?: StreetKind[]
+  countries?: string[]
+  /** Only documents within this distance. */
+  maxMeters?: number
+  /** Default 5. */
+  limit?: number
+}
+
 export interface StreetIndex {
   readonly engine: string
   /** One result list per hypothesis, in order. */
   search: (hypotheses: StreetHypothesis[], options?: SearchOptions) => Promise<StreetHit[][]>
+  /** Documents nearest `point`, closest first, each with `distanceMeters` (Typesense: geo sort on `location`). */
+  nearest: (query: NearestQuery, options?: SearchOptions) => Promise<StreetHit[]>
   health: () => Promise<IndexHealth>
   stats: () => Promise<IndexStats>
   /** Create an empty, inactive release. Fails if it exists. */

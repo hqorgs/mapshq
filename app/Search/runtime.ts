@@ -125,6 +125,9 @@ function ensureTier1(): Promise<void> {
     const pointer = readPointer()
     if (!(index instanceof MemoryStreetIndex) || !pointer)
       return
+    // A release imported into this process already (a test, a command) wins over the pointer.
+    if ((await index.stats()).activeRelease)
+      return
     const { documents } = await loadRelease(index, pointer.release, pointer.dir)
     log.info(`[search] loaded release ${pointer.release} into the memory engine: ${documents} streets`)
   })().catch((error) => {
@@ -168,4 +171,10 @@ export async function closeRuntime(): Promise<void> {
   tier1 = undefined
   if (open && 'close' in open && typeof open.close === 'function')
     await open.close()
+}
+
+/** What `reverse()` needs: the engine (loaded from the release) and credits. */
+export async function reverseDeps(): Promise<import('./reverse').ReverseDeps> {
+  const [, credits] = await Promise.all([ensureTier1(), sourceCredits()])
+  return { index: streetIndex(), attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
 }

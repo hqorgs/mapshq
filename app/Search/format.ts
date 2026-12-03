@@ -133,7 +133,9 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
       city: city || null,
       state: state || null,
       country_code: foldText(doc.country),
-      confidence,
+      // Confidence is how precisely an address or street was resolved (ADR 0004);
+      // a place has no such grade, so it is left out rather than reported as `street`.
+      ...(doc.kind === 'street' ? { confidence } : {}),
       accuracy,
       source: candidate.source,
     },

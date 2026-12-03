@@ -6,6 +6,7 @@
 // would make every compilation that touches a name resolve every module.
 export const actions = {
   'Actions/Geocode/AttributionAction': '../../../app/Actions/Geocode/AttributionAction.ts',
+  'Actions/Geocode/ReverseAction': '../../../app/Actions/Geocode/ReverseAction.ts',
   'Actions/Geocode/SuggestAction': '../../../app/Actions/Geocode/SuggestAction.ts',
   'Actions/Legal/AcceptTermsAction': '../../../app/Actions/Legal/AcceptTermsAction.ts',
   'Actions/Legal/TermsStatusAction': '../../../app/Actions/Legal/TermsStatusAction.ts',

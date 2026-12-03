@@ -66,6 +66,14 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: 'penn zzzz', dropTokens: true }]))[0]).toEqual([])
     })
 
+    it('answers the documents nearest a point, closest first, within a distance and kind', async () => {
+      const near = await index.nearest({ point: { lat: 48.857, lng: 2.352 }, limit: 3 })
+      expect(ids(near)).toEqual(['9', '7', '8'])
+      expect(near[0]!.distanceMeters).toBeLessThan(100)
+      expect(ids(await index.nearest({ point: { lat: 48.857, lng: 2.352 }, kinds: ['street'], limit: 1 }))).toEqual(['7'])
+      expect(await index.nearest({ point: { lat: 40.0, lng: -40.0 }, maxMeters: 50_000 })).toEqual([])
+    })
+
     it('searches across fields (street plus locality, postcode)', async () => {
       expect(ids((await index.search([{ text: 'haupt str ber' }]))[0])).toEqual(['4'])
       expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])
