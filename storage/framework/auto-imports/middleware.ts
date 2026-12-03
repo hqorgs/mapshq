@@ -7,6 +7,7 @@
 export const middleware = {
   'DevelopmentOnly': '../../../app/Middleware/DevelopmentOnly.ts',
   'EnsureTermsAccepted': '../../../app/Middleware/EnsureTermsAccepted.ts',
+  'RequireMapsKey': '../../../app/Middleware/RequireMapsKey.ts',
   'Abilities': '@stacksjs/defaults/app/Middleware/Abilities.ts',
   'Api': '@stacksjs/defaults/app/Middleware/Api.ts',
   'Auth': '@stacksjs/defaults/app/Middleware/Auth.ts',
