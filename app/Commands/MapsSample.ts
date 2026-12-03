@@ -1,0 +1,118 @@
+// `buddy maps:sample`: build a small local release from real data, for development (#15).
+// Cuts one area out of the pinned Overture release, runs the same stage, conflate
+// and cluster steps as `maps:build`, builds the Tier 2 store, and writes both tiers
+// to <artifacts>/<release>. Needs network once; `buddy maps:load` then serves it.
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
+import { defineCommand, log } from '@stacksjs/cli'
+import { ExitCode } from '@stacksjs/types'
+import { buildConfig } from '../Data/BuildProgress'
+import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '../Data/Clustering'
+import { conflateCountry } from '../Data/Conflation'
+import { duckdbExec, duckdbRows } from '../Data/duckdb'
+import { sourceTable } from '../Data/SourcePriority'
+import { SOURCE_MAPPINGS } from '../Data/sources'
+import { quoteSql, stageCountry } from '../Data/Staging'
+import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
+import DataSource from '../Models/DataSource'
+import { releaseDir, writePointer } from '../Search/release'
+import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
+
+/** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
+export const DEFAULT_SAMPLE_BBOX: [number, number, number, number] = [2.295, 48.866, 2.327, 48.884]
+
+interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean }
+
+export function parseBbox(raw: string): [number, number, number, number] {
+  const parts = raw.split(',').map(Number)
+  if (parts.length !== 4 || parts.some(n => !Number.isFinite(n)) || parts[0]! >= parts[2]! || parts[1]! >= parts[3]!)
+    throw new Error(`--bbox must be west,south,east,north, got ${raw}`)
+  return parts as [number, number, number, number]
+}
+
+/**
+ * The Overture rows of `country` inside `bbox`, copied once to a local Parquet
+ * file. The release's file metadata goes with them (staging reads Overture's
+ * `schema_versions` from it to pick the mapping).
+ */
+export function extractSql(input: string, country: string, bbox: readonly number[], out: string, metadata: Readonly<Record<string, string>> = {}): string {
+  const [w, s, e, n] = bbox
+  const kv = Object.entries(metadata).map(([k, v]) => `${k}: ${quoteSql(v)}`).join(', ')
+  return `COPY (
+  SELECT * FROM read_parquet(${quoteSql(input)}, hive_partitioning = 1)
+  WHERE country = ${quoteSql(country)}
+    AND bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd${kv ? `, KV_METADATA {${kv}}` : ''})`
+}
+
+export default defineCommand((cli) => {
+  cli
+    .command('maps:sample', 'Build a small local index release from real data, for development')
+    .option('--country <code>', 'ISO alpha-2 country of the area', { default: 'FR' })
+    .option('--bbox <w,s,e,n>', 'Area to cut out (default: Paris 8e)')
+    .option('--release <id>', 'Release id to write under the artifacts path', { default: 'sample' })
+    .option('--overture <version>', 'Overture release (default: config.mapshq.build.overtureRelease)')
+    .option('--load', 'Make it the active release afterwards (like buddy maps:load)')
+    .option('--fresh', 'Discard an earlier sample build and start again')
+    .action(async (options: Options) => {
+      try {
+        const country = options.country.toUpperCase()
+        const bbox = options.bbox ? parseBbox(options.bbox) : DEFAULT_SAMPLE_BBOX
+        const version = options.overture ?? buildConfig().overtureRelease
+        const mapping = SOURCE_MAPPINGS['overture-addresses']!
+        const buildDir = join(buildConfig().dir, `sample-${options.release}`)
+        const outDir = releaseDir(options.release)
+        if (options.fresh)
+          rmSync(buildDir, { recursive: true, force: true })
+        mkdirSync(join(buildDir, 'input'), { recursive: true })
+
+        const sources = DataSource.all()
+        if (!sources.some(s => s.provider === 'overture' && s.country === country && (INGESTED_STATUSES as readonly string[]).includes(s.status as string)))
+          throw new Error(`no approved Overture source for ${country} in DataSource; run the DataSource seeder first`)
+
+        // 1. Cut the area out of the release, once.
+        const input = join(buildDir, 'input', `overture-${version}.parquet`)
+        if (!existsSync(input)) {
+          log.info(`Extracting ${country} ${bbox.join(',')} from Overture ${version}`)
+          const kv = await Array.fromAsync(duckdbRows<{ v: string }>(`SELECT decode(value) AS v FROM parquet_kv_metadata(${quoteSql(mapping.input(version))}) WHERE decode(key) = 'schema_versions' LIMIT 1`, { s3: true }))
+          await duckdbExec(extractSql(mapping.input(version), country, bbox, input, kv[0] ? { schema_versions: kv[0].v } : {}), { s3: true })
+        }
+        const n = (await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::INTEGER AS n FROM read_parquet(${quoteSql(input)})`)))[0]?.n ?? 0
+        if (!n)
+          throw new Error(`no Overture addresses of ${country} inside ${bbox.join(',')}`)
+        log.info(`${n.toLocaleString()} addresses in the area`)
+
+        // 2. The build steps, as maps:build runs them.
+        await stageCountry({
+          buildDir,
+          mapping,
+          country,
+          version,
+          input,
+          blockedSlugs: sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string),
+          knownSlugs: new Set(sources.map(s => s.slug as string)),
+        })
+        await conflateCountry({ buildDir, country, sources: sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string }))) })
+        await clusterCountry({ buildDir, country })
+        await emitShards(buildDir, [country])
+
+        // 3. Both tiers into the release directory.
+        rmSync(outDir, { recursive: true, force: true })
+        mkdirSync(outDir, { recursive: true })
+        const shard = shardOf(country)
+        copyFileSync(shardFile(buildDir, shard), join(outDir, `streets-${shard}.jsonl.zst`))
+        const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release }) // Tier 2 shards are per country
+
+        if (options.load)
+          writePointer(options.release, outDir)
+        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
+        process.exitCode = ExitCode.Success
+      }
+      catch (error) {
+        log.error(error instanceof Error ? error.message : String(error))
+        process.exitCode = ExitCode.FatalError
+      }
+    })
+})
+
