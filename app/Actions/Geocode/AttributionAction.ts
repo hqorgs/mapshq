@@ -1,0 +1,59 @@
+import { createHash } from 'node:crypto'
+import { Action } from '@stacksjs/actions/runtime'
+import { config } from '@stacksjs/config'
+import { creditLine, groupByCountry } from '../../Search/attribution'
+import { parseCountries } from '../../Search/params'
+import { activeRelease, sourceCredits } from '../../Search/runtime'
+import { invalidParameter, problemResponse } from '../../Support/ApiError'
+
+/**
+ * `GET /v1/attribution` (#44): the credit lines for the data behind the
+ * active release, grouped by country, with each source's licence.
+ *
+ * Only sources the release was built from are listed. `countries` narrows
+ * the list; `format=text` answers the compact one-line form for a map corner
+ * or a form footer. Credits come from `DataSource`, so an edited credit line
+ * shows here without a rebuild. Responses are cacheable and carry an ETag
+ * over the body, so a cache revalidates cheaply once a release or a credit
+ * line changes.
+ */
+export default new Action({
+  name: 'AttributionAction',
+  description: 'Credit lines and licences for the data behind the active release',
+  method: 'GET',
+
+  async handle(request) {
+    try {
+      const get = (name: string) => request.get(name) as string | null | undefined
+      const countries = parseCountries(get, { covered: config.mapshq.countries, maxCountries: config.mapshq.params.maxCountries })
+      const format = String(get('format') ?? 'json').trim().toLowerCase() || 'json'
+      if (format !== 'json' && format !== 'text')
+        throw invalidParameter('format', 'format must be json or text')
+
+      const release = activeRelease()
+      const credits = await sourceCredits()
+      const present = release?.sources ?? new Set<string>()
+      const grouped = groupByCountry(credits.values(), { present, ...(countries ? { countries } : {}) })
+      const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits)
+
+      const body = format === 'text'
+        ? text
+        : JSON.stringify({ release: release?.id ?? null, attribution: text, countries: grouped })
+      const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"`
+      const headers = new Headers({
+        'Content-Type': format === 'text' ? 'text/plain; charset=utf-8' : 'application/json',
+        'Cache-Control': 'public, max-age=3600',
+        'ETag': etag,
+        'Vary': 'Accept-Encoding',
+      })
+      if (release)
+        headers.set('X-MapsHQ-Release', release.id)
+      if (request.headers.get('if-none-match') === etag)
+        return new Response(null, { status: 304, headers })
+      return new Response(body, { status: 200, headers })
+    }
+    catch (error) {
+      return problemResponse(error, request.headers.get('x-request-id') ?? undefined)
+    }
+  },
+})

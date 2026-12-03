@@ -100,7 +100,8 @@ function parseBbox(get: Getter): GeoParams['bbox'] {
   return [w, s, e, n]
 }
 
-function parseCountries(get: Getter, options: ParamOptions): string[] | undefined {
+/** `countries`: comma-separated ISO 3166-1 alpha-2 codes, upper-cased, capped and limited to covered countries. */
+export function parseCountries(get: Getter, options: Pick<ParamOptions, 'covered' | 'maxCountries'>): string[] | undefined {
   const raw = present(get, 'countries')
   if (!raw)
     return undefined
