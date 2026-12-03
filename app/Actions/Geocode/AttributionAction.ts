@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
+import { getTraceId } from '@stacksjs/router'
 import { creditLine, groupByCountry } from '../../Search/attribution'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
@@ -53,7 +54,8 @@ export default new Action({
       return new Response(body, { status: 200, headers })
     }
     catch (error) {
-      return problemResponse(error, request.headers.get('x-request-id') ?? undefined)
+      // The router's id: the client's `X-Request-Id` when well-formed, else its own (#63).
+      return problemResponse(error, getTraceId())
     }
   },
 })

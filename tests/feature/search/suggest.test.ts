@@ -77,4 +77,10 @@ describe('GET /v1/suggest (#53)', () => {
     expect(res.headers.get('content-type')).toContain('application/problem+json')
     expect(await res.json()).toMatchObject({ param: 'limit' })
   })
+
+  it('names the response X-Request-ID in the problem body, keeping a well-formed client id', async () => {
+    const res = await http.get('/v1/suggest', { query: { q: 'x', limit: '99' }, headers: { 'X-Request-Id': 'req_test-12345' } })
+    expect(res.headers.get('x-request-id')).toBe('req_test-12345')
+    expect(await res.json()).toMatchObject({ request_id: 'req_test-12345' })
+  })
 })
