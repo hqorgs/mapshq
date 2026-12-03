@@ -77,9 +77,9 @@ Readings that need care:
 
 ## Language and script work per region
 
-Effort is an **estimate** in engineer-weeks for one engineer, covering a country profile (#32,
-#47), normalizer rules (#31), parser tests and a golden-query set; it excludes ingest plumbing,
-which the source-agnostic staging (#21) already provides.
+Effort is an **estimate** in engineer-weeks for one engineer, covering a country profile
+(#32, #47), normalizer rules (#31), parser tests and a golden-query set; it excludes ingest
+plumbing, which the source-agnostic staging (#21) already provides.
 
 | Region | Script and format work | Effort (estimate) |
 |---|---|---|
