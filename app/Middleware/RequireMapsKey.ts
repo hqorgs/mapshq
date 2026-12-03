@@ -37,7 +37,8 @@ function refuse(code: ApiErrorCode, detail: string): never {
  */
 export default new Middleware({
   name: 'RequireMapsKey',
-  priority: 2,
+  // Before throttle (2), so the limit is the key's own budget.
+  priority: 1,
 
   async handle(request) {
     if (request.method === 'OPTIONS')

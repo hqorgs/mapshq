@@ -4,6 +4,7 @@ import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
+import { parseSessionToken, suggestCall } from '../../Search/Session'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -40,6 +41,8 @@ export default new Action({
     'Server-Timing': { description: 'Duration of each pipeline stage: parse, tier1, tier2, rank, format' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
+    'X-MapsHQ-Billable': { description: '`session` (this call starts a billable session), `none` (part of one) or `request` (no session_token)' },
+    'X-MapsHQ-Session': { description: '`new` when a session_token with history started a new billable session' },
   },
 
   async handle(request) {
@@ -59,12 +62,19 @@ export default new Action({
         ipCountry: request.headers.get('cf-ipcountry'),
       })
 
+      const token = parseSessionToken(request.get('session_token'))
       const outcome = await suggest({ q, params }, await suggestDeps(), suggestConfig())
+      // Counted once the answer is known: a failed request is never billed (#75).
+      const billing = await suggestCall(token)
+      Object.assign(request, { _billable: billing.unit })
       const headers = new Headers({ 'Content-Type': 'application/json', 'Server-Timing': serverTiming(outcome.timings) })
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)
         headers.set('X-MapsHQ-Degraded', '1') // ADR 0004
+      headers.set('X-MapsHQ-Billable', billing.unit)
+      if (billing.restarted)
+        headers.set('X-MapsHQ-Session', 'new') // the token's limit was reached, it was closed by a retrieve, or it went idle
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })
     }
     catch (error) {

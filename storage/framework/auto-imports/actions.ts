@@ -5,7 +5,13 @@
 // resolves. Values are paths rather than import thunks on purpose: thunks
 // would make every compilation that touches a name resolve every module.
 export const actions = {
+  'Actions/ApiKey/CreateApiKeyAction': '../../../app/Actions/ApiKey/CreateApiKeyAction.ts',
+  'Actions/ApiKey/ListApiKeysAction': '../../../app/Actions/ApiKey/ListApiKeysAction.ts',
+  'Actions/ApiKey/RevokeApiKeyAction': '../../../app/Actions/ApiKey/RevokeApiKeyAction.ts',
+  'Actions/ApiKey/RotateApiKeyAction': '../../../app/Actions/ApiKey/RotateApiKeyAction.ts',
+  'Actions/ApiKey/UpdateApiKeyAction': '../../../app/Actions/ApiKey/UpdateApiKeyAction.ts',
   'Actions/Geocode/AttributionAction': '../../../app/Actions/Geocode/AttributionAction.ts',
+  'Actions/Geocode/RetrieveAction': '../../../app/Actions/Geocode/RetrieveAction.ts',
   'Actions/Geocode/ReverseAction': '../../../app/Actions/Geocode/ReverseAction.ts',
   'Actions/Geocode/SearchAction': '../../../app/Actions/Geocode/SearchAction.ts',
   'Actions/Geocode/SuggestAction': '../../../app/Actions/Geocode/SuggestAction.ts',

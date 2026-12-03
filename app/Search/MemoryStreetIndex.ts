@@ -101,6 +101,14 @@ export class MemoryStreetIndex implements StreetIndex {
     })
   }
 
+  async get(ids: readonly string[], options: SearchOptions = {}): Promise<StreetDocument[]> {
+    const docs = this.active === null ? undefined : this.releases.get(this.active)
+    if (!docs) throw new IndexUnavailableError()
+    options.signal?.throwIfAborted()
+    const byId = new Map(docs.map(d => [d.id, d]))
+    return ids.map(id => byId.get(id)).filter((d): d is StreetDocument => !!d)
+  }
+
   async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
     const docs = this.active === null ? undefined : this.releases.get(this.active)
     if (!docs) throw new IndexUnavailableError()

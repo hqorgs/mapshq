@@ -630,6 +630,12 @@ const envSchema = defineEnv({
     default: 50,
   },
 
+  // Requests per second per API key on /v1 (#74, config/mapshq.ts `rateLimit`).
+  MAPS_RATE_LIMIT_RPS: {
+    validation: schema.number(),
+    default: 50,
+  },
+
   // Typesense request budget (#46, config/mapshq.ts `typesense`).
   MAPS_TYPESENSE_TIMEOUT_MS: {
     validation: schema.number(),

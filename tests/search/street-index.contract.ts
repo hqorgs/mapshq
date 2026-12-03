@@ -74,6 +74,12 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(await index.nearest({ point: { lat: 40.0, lng: -40.0 }, maxMeters: 50_000 })).toEqual([])
     })
 
+    it('gets documents by id in the order asked, leaving out ids it does not have', async () => {
+      expect((await index.get(['8', '404', '1'])).map(d => d.id)).toEqual(['8', '1'])
+      expect((await index.get(['7']))[0]).toMatchObject({ name: 'rue de rivoli', country: 'FR', location: { lat: 48.8606, lng: 2.3376 } })
+      expect(await index.get([])).toEqual([])
+    })
+
     it('searches across fields (street plus locality, postcode)', async () => {
       expect(ids((await index.search([{ text: 'haupt str ber' }]))[0])).toEqual(['4'])
       expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])

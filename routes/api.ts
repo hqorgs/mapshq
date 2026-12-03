@@ -39,6 +39,13 @@ route.group({ prefix: '/projects', middleware: ['auth', 'team', 'terms'] }, () =
   route.post('/', 'Actions/Project/CreateProjectAction')
   route.patch('/{project}', 'Actions/Project/UpdateProjectAction')
   route.post('/{project}/archive', 'Actions/Project/ArchiveProjectAction')
+
+  // API keys of a project (#70).
+  route.get('/{project}/keys', 'Actions/ApiKey/ListApiKeysAction')
+  route.post('/{project}/keys', 'Actions/ApiKey/CreateApiKeyAction')
+  route.patch('/{project}/keys/{key}', 'Actions/ApiKey/UpdateApiKeyAction')
+  route.post('/{project}/keys/{key}/rotate', 'Actions/ApiKey/RotateApiKeyAction')
+  route.post('/{project}/keys/{key}/revoke', 'Actions/ApiKey/RevokeApiKeyAction')
 })
 
 // Terms of service acceptance for the current team (#87). Not behind `terms`,

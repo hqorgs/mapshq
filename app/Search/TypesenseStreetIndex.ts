@@ -209,6 +209,22 @@ export class TypesenseStreetIndex implements StreetIndex {
     })
   }
 
+  async get(ids: readonly string[], options: SearchOptions = {}): Promise<StreetDocument[]> {
+    const collection = this.requireActive()
+    if (!ids.length) return []
+    const { results } = await this.guarded('get', signal => this.driver.multiSearch([{
+      index: collection,
+      q: '*',
+      query_by: 'name',
+      limit: ids.length,
+      filter_by: `id:=[${ids.map(id => `\`${id}\``).join(',')}]`,
+    }], {}, { signal }), options.signal)
+    const result = results[0]
+    if (!result || result.error) throw new Error(`Typesense get failed: ${result?.error?.message ?? 'no result'}`)
+    const byId = new Map((result.hits as Array<Record<string, any>>).map(({ _meta, ...raw }) => [String(raw.id), fromEngine(raw)]))
+    return ids.map(id => byId.get(id)).filter((d): d is StreetDocument => !!d)
+  }
+
   async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
     const collection = this.requireActive()
     const filters: string[] = []

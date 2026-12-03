@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { createApiKey, revokeApiKey } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
@@ -63,5 +64,25 @@ describe('API keys on /v1 (#74)', () => {
   it('lets a preflight through without a key', async () => {
     const res = await http.options('/v1/suggest', { headers: { 'Origin': 'https://shop.example', 'Access-Control-Request-Method': 'GET' } })
     expect(res.status).toBeLessThan(400)
+  })
+
+  it('limits each key to its own budget, answering 429 rate_limited with Retry-After', async () => {
+    const limiters = (config.security as { rateLimiters: Record<string, { limit: unknown }> }).rateLimiters
+    const before = limiters.v1!.limit
+    limiters.v1!.limit = { max: 2, per: 'second' }
+    try {
+      const burst = (await createApiKey({ owner, name: 'Burst', kind: 'secret', scopes: ['geocode'] })).plaintext
+      const other = (await createApiKey({ owner, name: 'Other', kind: 'secret', scopes: ['geocode'] })).plaintext
+      expect((await suggest({ 'X-MapsHQ-Key': burst })).status).toBe(200)
+      expect((await suggest({ 'X-MapsHQ-Key': burst })).status).toBe(200)
+      const refused = await suggest({ 'X-MapsHQ-Key': burst })
+      await problem(refused, 429, 'rate_limited')
+      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+      expect(refused.headers.get('ratelimit-limit')).toBe('2')
+      expect((await suggest({ 'X-MapsHQ-Key': other })).status).toBe(200) // its own budget
+    }
+    finally {
+      limiters.v1!.limit = before
+    }
   })
 })

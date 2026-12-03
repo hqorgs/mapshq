@@ -128,6 +128,8 @@ export interface StreetIndex {
   readonly engine: string
   /** One result list per hypothesis, in order. */
   search: (hypotheses: StreetHypothesis[], options?: SearchOptions) => Promise<StreetHit[][]>
+  /** Documents of the active release by id, in the order asked; missing ids are left out (`/v1/retrieve`, #54). */
+  get: (ids: readonly string[], options?: SearchOptions) => Promise<StreetDocument[]>
   /** Documents nearest `point`, closest first, each with `distanceMeters` (Typesense: geo sort on `location`). */
   nearest: (query: NearestQuery, options?: SearchOptions) => Promise<StreetHit[]>
   health: () => Promise<IndexHealth>

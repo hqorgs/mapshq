@@ -1,5 +1,12 @@
 import { defineEvents } from '@stacksjs/events'
 
+declare module '@stacksjs/events' {
+  interface AppEvents {
+    /** A project's API key was replaced (#70); the old one works until `oldKeyValidUntil`. */
+    'key:rotated': { projectId: number | undefined, previous: string | null, current: string | null, oldKeyValidUntil: string }
+  }
+}
+
 /**
  * **Events Configuration**
  *
@@ -15,4 +22,6 @@ import { defineEvents } from '@stacksjs/events'
 export default defineEvents({
   // eventName: ['Listener1', 'Listener2'] -> listeners resolve from ./app/Listeners/*, then ./app/Actions/*
   'user:registered': ['SendWelcomeEmail'],
+  // A project's API key was rotated (#70); mail (#105) and customer webhooks (#86) listen.
+  'key:rotated': [],
 })
