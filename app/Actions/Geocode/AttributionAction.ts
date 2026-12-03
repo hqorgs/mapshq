@@ -5,7 +5,7 @@ import { getTraceId } from '@stacksjs/router'
 import { creditLine, groupByCountry } from '../../Search/attribution'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
-import { invalidParameter, problemResponse } from '../../Support/ApiError'
+import { invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
 /**
  * `GET /v1/attribution` (#44): the credit lines for the data behind the
@@ -22,6 +22,16 @@ export default new Action({
   name: 'AttributionAction',
   description: 'Credit lines and licences for the data behind the active release',
   method: 'GET',
+
+  responses: {
+    200: { description: 'Credits by country (`{ release, attribution, countries }`), or one line with `format=text`' },
+    304: { description: 'Unchanged since the ETag sent in If-None-Match' },
+    ...problemResponses('invalid_parameter', 'internal_error'),
+  },
+  responseHeaders: {
+    'ETag': { description: 'Validator over the body' },
+    'X-MapsHQ-Release': { description: 'The data release the credits describe' },
+  },
 
   async handle(request) {
     try {

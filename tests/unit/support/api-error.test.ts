@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
-import { API_ERRORS, ApiError, problemResponse, toApiError } from '../../../app/Support/ApiError'
+import { API_ERRORS, ApiError, problemResponse, problemResponses, toApiError, validationProblem } from '../../../app/Support/ApiError'
 
 describe('API error model (#63)', () => {
   for (const [code, { status, title }] of Object.entries(API_ERRORS)) {
@@ -28,6 +28,23 @@ describe('API error model (#63)', () => {
     expect(text).not.toContain('SQLITE')
     expect(text).not.toContain('/srv')
     expect(text).not.toContain('sk_live')
+  })
+})
+
+describe('framework validation and OpenAPI (#63)', () => {
+  it('renders a validation failure as invalid_parameter naming the first parameter', async () => {
+    const res = validationProblem({ q: ['q must be at most 200 characters.'], limit: ['bad'] }, 'req-1')
+    expect(res.status).toBe(400)
+    expect(res.headers.get('content-type')).toBe('application/problem+json')
+    expect(await res.json()).toMatchObject({ code: 'invalid_parameter', param: 'q', detail: 'q must be at most 200 characters.', request_id: 'req-1' })
+  })
+
+  it('documents each status once, as a problem body, naming every code it can carry', () => {
+    const r = problemResponses('missing_key', 'invalid_key', 'unavailable')
+    expect(Object.keys(r)).toEqual(['401', '503'])
+    expect(r[401]!.description).toBe('API key required (missing_key); invalid_key')
+    expect(r[503]!.contentType).toBe('application/problem+json')
+    expect((r[503]!.schema.properties as any).code.enum).toEqual(Object.keys(API_ERRORS))
   })
 })
 

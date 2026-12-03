@@ -5,7 +5,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { serverTiming, suggest } from '../../Search/suggest'
-import { invalidParameter, problemResponse } from '../../Support/ApiError'
+import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
 /**
  * `GET /v1/suggest` (#53): typeahead over the active release.
@@ -31,6 +31,17 @@ export default new Action({
     },
   },
 
+  validationResponse: errors => validationProblem(errors, getTraceId()),
+  responses: {
+    200: { description: 'Suggestions: `{ results, attribution }` with ts-maps `GeocodingResult` items' },
+    ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
+  },
+  responseHeaders: {
+    'Server-Timing': { description: 'Duration of each pipeline stage: parse, tier1, tier2, rank, format' },
+    'X-MapsHQ-Release': { description: 'The data release that answered' },
+    'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
+  },
+
   async handle(request) {
     try {
       const q = String(request.get('q') ?? '')
@@ -53,7 +64,7 @@ export default new Action({
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)
-        headers.set('X-MapsHQ-Degraded', 'tier2')
+        headers.set('X-MapsHQ-Degraded', '1') // ADR 0004
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })
     }
     catch (error) {

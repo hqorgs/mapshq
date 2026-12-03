@@ -106,3 +106,40 @@ export function problemResponse(thrown: unknown, requestId?: string): Response {
     headers.set('Retry-After', String(error.retryAfter))
   return new Response(JSON.stringify(problemBody(error, requestId)), { status: error.status, headers })
 }
+
+/**
+ * A framework validation failure (an action's `validations`) as the catalogue
+ * renders it: `invalid_parameter` naming the first failing parameter. Pass it
+ * as an action's `validationResponse` so /v1 never answers in another shape.
+ */
+export function validationProblem(errors: Record<string, string[]>, requestId?: string): Response {
+  const [param, messages] = Object.entries(errors)[0] ?? ['request', ['The request is not valid']]
+  return problemResponse(invalidParameter(param, messages[0] ?? `${param} is not valid`), requestId)
+}
+
+/** The JSON schema of a problem body, for OpenAPI. */
+export const PROBLEM_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  required: ['type', 'title', 'status', 'code'],
+  properties: {
+    type: { type: 'string', format: 'uri' },
+    title: { type: 'string' },
+    status: { type: 'integer' },
+    code: { type: 'string', enum: Object.keys(API_ERRORS) },
+    detail: { type: 'string' },
+    request_id: { type: 'string' },
+    param: { type: 'string' },
+    upgrade_url: { type: 'string', format: 'uri' },
+  },
+}
+
+/** Error responses every /v1 search endpoint can give, for an action's `responses`. */
+export function problemResponses(...codes: ApiErrorCode[]): Record<number, { description: string, schema: Record<string, unknown>, contentType: string }> {
+  const out: Record<number, { description: string, schema: Record<string, unknown>, contentType: string }> = {}
+  for (const code of codes) {
+    const { status, title } = API_ERRORS[code]
+    const prev = out[status]
+    out[status] = { description: prev ? `${prev.description}; ${code}` : `${title} (${code})`, schema: PROBLEM_SCHEMA, contentType: 'application/problem+json' }
+  }
+  return out
+}

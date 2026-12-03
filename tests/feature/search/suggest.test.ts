@@ -61,7 +61,7 @@ describe('GET /v1/suggest (#53)', () => {
     try {
       const res = await suggest('1600 pennsy')
       expect(res.status).toBe(200)
-      expect(res.headers.get('x-mapshq-degraded')).toBe('tier2')
+      expect(res.headers.get('x-mapshq-degraded')).toBe('1')
       const top = (await res.json<Body>()).results[0]!
       expect(top.text).toContain('Pennsylvania')
       expect(top.properties!.confidence).toBe('street')
@@ -76,6 +76,13 @@ describe('GET /v1/suggest (#53)', () => {
     expect(res.status).toBe(400)
     expect(res.headers.get('content-type')).toContain('application/problem+json')
     expect(await res.json()).toMatchObject({ param: 'limit' })
+  })
+
+  it('renders a framework validation failure in the catalogue shape', async () => {
+    const res = await suggest('x'.repeat(201))
+    expect(res.status).toBe(400)
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    expect(await res.json()).toMatchObject({ code: 'invalid_parameter', param: 'q' })
   })
 
   it('names the response X-Request-ID in the problem body, keeping a well-formed client id', async () => {
