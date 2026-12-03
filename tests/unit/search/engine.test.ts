@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { createStreetIndex, EngineUnavailableError, streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 const original = config.mapshq.engine
 
@@ -21,9 +22,12 @@ describe('Tier 1 engine selection (#14)', () => {
     expect(streetIndex()).toBe(first)
   })
 
+  it('builds the Typesense adapter (#46)', () => {
+    expect(createStreetIndex('typesense')).toBeInstanceOf(TypesenseStreetIndex)
+  })
+
   it('refuses an engine whose adapter has not landed, naming why', () => {
-    expect(() => createStreetIndex('typesense')).toThrow(EngineUnavailableError)
-    expect(() => createStreetIndex('typesense')).toThrow(/#46/)
+    expect(() => createStreetIndex('meilisearch')).toThrow(EngineUnavailableError)
     expect(() => createStreetIndex('elastic')).toThrow(/MAPS_ENGINE must be/)
   })
 })

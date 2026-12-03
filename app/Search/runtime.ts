@@ -19,6 +19,7 @@ import { AddressStore, readRelease } from './AddressStore'
 import { creditLine, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
+import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import { loadRelease, readPointer, readReleaseInfo } from './release'
 
 type Store = NonNullable<SuggestDeps['store']>
@@ -123,7 +124,14 @@ function ensureTier1(): Promise<void> {
   tier1 ??= (async () => {
     const index = streetIndex()
     const pointer = readPointer()
-    if (!(index instanceof MemoryStreetIndex) || !pointer)
+    if (!pointer)
+      return
+    // Typesense holds its releases itself (`buddy maps:load` imported them): serve the one the pointer names.
+    if (index instanceof TypesenseStreetIndex) {
+      await index.activate(pointer.release)
+      return
+    }
+    if (!(index instanceof MemoryStreetIndex))
       return
     // A release imported into this process already (a test, a command) wins over the pointer.
     if ((await index.stats()).activeRelease)
@@ -131,7 +139,8 @@ function ensureTier1(): Promise<void> {
     const { documents } = await loadRelease(index, pointer.release, pointer.dir)
     log.info(`[search] loaded release ${pointer.release} into the memory engine: ${documents} streets`)
   })().catch((error) => {
-    log.error('[search] could not load the active release into the memory engine', error)
+    tier1 = undefined // try again on the next request
+    log.error('[search] could not make the active release searchable', error)
   })
   return tier1
 }

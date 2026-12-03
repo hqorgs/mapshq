@@ -55,6 +55,33 @@ const mapshq = {
     probeStreets: 10,
   },
 
+  /**
+   * Tier 1 on Typesense (#46, `app/Search/TypesenseStreetIndex.ts`): the search
+   * parameters of ADR 0001, here so tuning needs no code change. Field weights
+   * follow `query_by` (name, name_alt, locality, postcodes, region).
+   */
+  typesense: {
+    queryByWeights: [8, 6, 4, 4, 2],
+    numTypos: 1,
+    minLen1Typo: 5,
+    typoTokensThreshold: 1,
+    maxCandidates: 8,
+    perPage: 30,
+    /**
+     * Typesense's own cutoff; 0 sends none. Typesense 30.2 answers a search that reaches it
+     * with HTTP 408 and no results (seen with `highlight_fields: none`), not the partial
+     * results it documents, so the latency bound is `timeoutMs` until that changes.
+     */
+    searchCutoffMs: 0,
+    textMatchType: 'max_weight' as 'max_weight' | 'sum_score',
+    /** Text-match bands before distance and importance break ties. */
+    buckets: 6,
+    /** Distances within this many km of each other sort as equal, so importance can decide. */
+    geoPrecisionKm: 3,
+    /** Budget for one request to Typesense before the engine is reported unavailable. */
+    timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 100,
+  },
+
   /** Billing sessions (ADR 0004): suggests sharing a `session_token`. */
   session: {
     /** Suggest calls in one session; the next one starts a new session. */

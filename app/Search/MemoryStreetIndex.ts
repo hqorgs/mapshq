@@ -53,6 +53,26 @@ function matchToken(token: string, isLast: boolean, prefix: boolean, fieldTokens
 }
 
 /**
+ * How a document matches query tokens under the contract's rules: null when
+ * a token matches nothing, else how many tokens needed a typo. Engines that
+ * match natively (Typesense) use it to report `typos` the way this one does.
+ */
+export function tokenTypos(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): number | null {
+  const fieldTokens = fields.flatMap((field) => {
+    const value = doc[field]
+    const values = Array.isArray(value) ? value : value ? [value] : []
+    return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
+  })
+  let typos = 0
+  for (let i = 0; i < tokens.length; i++) {
+    const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
+    if (!m) return null
+    if (m.kind === 'typo') typos++
+  }
+  return typos
+}
+
+/**
  * Reference implementation of `StreetIndex` for tests and offline local
  * development. Linear scan: fine for fixtures and a one-county sample, not for
  * production volumes.

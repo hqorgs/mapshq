@@ -1,0 +1,173 @@
+{
+  "default_sorting_field": "importance",
+  "token_separators": [
+    "-",
+    "/",
+    "'",
+    ".",
+    ","
+  ],
+  "symbols_to_index": [],
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "name_alt",
+      "type": "string[]",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "locality",
+      "type": "string[]",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "region",
+      "type": "string[]",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "postcodes",
+      "type": "string[]",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "country",
+      "type": "string",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "location",
+      "type": "geopoint",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "importance",
+      "type": "int32",
+      "index": true,
+      "optional": false,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "d_street",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "d_locality",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "d_region",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "d_postcode",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "bbox",
+      "type": "float[]",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "n_addr",
+      "type": "int32",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    }
+  ]
+}

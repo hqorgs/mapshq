@@ -10,6 +10,7 @@
 import type { StreetIndex } from './StreetIndex'
 import { config } from '@stacksjs/config'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
+import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 
 export type EngineName = 'typesense' | 'meilisearch' | 'memory'
 
@@ -26,7 +27,7 @@ export function createStreetIndex(engine: EngineName | string): StreetIndex {
     case 'memory':
       return new MemoryStreetIndex()
     case 'typesense':
-      throw new EngineUnavailableError(engine, 'the Typesense adapter lands with stacksjs/mapshq#46; set MAPS_ENGINE=memory until then')
+      return new TypesenseStreetIndex()
     case 'meilisearch':
       throw new EngineUnavailableError(engine, 'no Meilisearch adapter yet; it is the fallback ADR 0001 names if Typesense misses the benchmarks')
     default:
