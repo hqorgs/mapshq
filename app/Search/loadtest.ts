@@ -1,0 +1,132 @@
+/**
+ * Load testing the suggest endpoint (#61): what people type, replayed at a
+ * fixed rate, measured against the latency budget (p50 < 20 ms, p95 < 60 ms).
+ *
+ * - `prefixStreams` turns full addresses into what a typeahead sends: every
+ *   prefix from three characters, with a share of them carrying one typo.
+ * - `runLoad` is open-loop: requests start on a fixed schedule whatever the
+ *   previous ones are doing, so a slow server shows up as latency, not as a
+ *   quietly lower request rate.
+ * - `summarize` reports percentiles, the error rate and, from `Server-Timing`,
+ *   where the time went per pipeline stage.
+ */
+
+import { typoVariant } from './golden'
+
+export interface LoadQuery { q: string, proximity?: { lat: number, lng: number }, countries?: string[] }
+
+export interface LoadSample {
+  ms: number
+  status: number
+  /** Stage durations parsed from `Server-Timing`. */
+  stages: Record<string, number>
+}
+
+export interface Percentiles { p50: number, p95: number, p99: number }
+
+export interface LoadReport {
+  requests: number
+  rps: { target: number, achieved: number }
+  latency: Percentiles
+  errorRate: number
+  stages: Record<string, Percentiles>
+}
+
+/** Every prefix of each address from three characters; `typoRate` of them carry one typo. */
+export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRate?: number, seed?: number, minLength?: number } = {}): LoadQuery[] {
+  const typoRate = options.typoRate ?? 0.07
+  const seed = options.seed ?? 1
+  const min = options.minLength ?? 3
+  const out: LoadQuery[] = []
+  let n = 0
+  for (const a of addresses) {
+    for (let len = min; len <= a.q.length; len++) {
+      const prefix = a.q.slice(0, len)
+      if (prefix.endsWith(' '))
+        continue
+      n++
+      // A deterministic share, spread evenly: every round(1/rate)-th query.
+      const typo = typoRate > 0 && n % Math.max(1, Math.round(1 / typoRate)) === 0 ? typoVariant(prefix, seed * 7919 + n) : null
+      out.push({ ...a, q: typo ?? prefix })
+    }
+  }
+  return out
+}
+
+/** `Server-Timing: parse;dur=1.2, tier1;dur=5.0` as `{ parse: 1.2, tier1: 5 }`. */
+export function parseServerTiming(header: string | null): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const part of (header ?? '').split(',')) {
+    const [name, ...params] = part.trim().split(';')
+    const dur = params.map(p => p.trim()).find(p => p.startsWith('dur='))
+    if (name && dur) {
+      const v = Number(dur.slice(4))
+      if (Number.isFinite(v)) out[name] = v
+    }
+  }
+  return out
+}
+
+function percentile(sorted: readonly number[], p: number): number {
+  if (!sorted.length) return 0
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!
+}
+
+function percentiles(values: number[]): Percentiles {
+  const s = [...values].sort((a, b) => a - b)
+  return { p50: percentile(s, 0.5), p95: percentile(s, 0.95), p99: percentile(s, 0.99) }
+}
+
+export function summarize(samples: readonly LoadSample[], targetRps: number, elapsedMs: number): LoadReport {
+  const stageNames = [...new Set(samples.flatMap(s => Object.keys(s.stages)))]
+  return {
+    requests: samples.length,
+    rps: { target: targetRps, achieved: elapsedMs > 0 ? samples.length / (elapsedMs / 1000) : 0 },
+    latency: percentiles(samples.map(s => s.ms)),
+    errorRate: samples.length ? samples.filter(s => s.status === 0 || s.status >= 500).length / samples.length : 0,
+    stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
+  }
+}
+
+export interface RunOptions {
+  queries: readonly LoadQuery[]
+  rps: number
+  durationSec: number
+  /** Sends one query and answers status and the `Server-Timing` header; status 0 for a network failure. */
+  send: (query: LoadQuery) => Promise<{ status: number, serverTiming: string | null }>
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+}
+
+/** Open-loop run: one request every `1000 / rps` ms for `durationSec`, cycling through `queries`. */
+export async function runLoad(options: RunOptions): Promise<LoadReport> {
+  const now = options.now ?? (() => performance.now())
+  const sleep = options.sleep ?? (ms => new Promise<void>(r => setTimeout(r, ms)))
+  if (!options.queries.length) throw new Error('no queries to replay')
+  const total = Math.max(1, Math.round(options.rps * options.durationSec))
+  const interval = 1000 / options.rps
+  const start = now()
+  const inFlight: Array<Promise<LoadSample>> = []
+  for (let i = 0; i < total; i++) {
+    const due = start + i * interval
+    const wait = due - now()
+    if (wait > 0) await sleep(wait)
+    const query = options.queries[i % options.queries.length]!
+    const sent = now()
+    inFlight.push(options.send(query).then(
+      r => ({ ms: now() - sent, status: r.status, stages: parseServerTiming(r.serverTiming) }),
+      () => ({ ms: now() - sent, status: 0, stages: {} }),
+    ))
+  }
+  const samples = await Promise.all(inFlight)
+  return summarize(samples, options.rps, now() - start)
+}
+
+/** Reasons the run misses the budget; empty when it holds. */
+export function budgetFailures(report: LoadReport, budget: { p50: number, p95: number, errorRate?: number }): string[] {
+  const out: string[] = []
+  if (report.latency.p50 >= budget.p50) out.push(`p50 ${report.latency.p50.toFixed(1)} ms >= ${budget.p50} ms`)
+  if (report.latency.p95 >= budget.p95) out.push(`p95 ${report.latency.p95.toFixed(1)} ms >= ${budget.p95} ms`)
+  if (report.errorRate > (budget.errorRate ?? 0.001)) out.push(`error rate ${(report.errorRate * 100).toFixed(2)}% > ${((budget.errorRate ?? 0.001) * 100).toFixed(2)}%`)
+  return out
+}

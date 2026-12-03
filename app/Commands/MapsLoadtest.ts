@@ -1,0 +1,82 @@
+// `buddy maps:loadtest --base-url <url>`: replay typeahead traffic against a running
+// API and check the latency budget (#61). Queries are every prefix of the golden
+// addresses (tests/golden/<cc>.jsonl) with a share of typos; profiles set the rate.
+import type { LoadQuery } from '../Search/loadtest'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
+import { defineCommand, log } from '@stacksjs/cli'
+import { ExitCode } from '@stacksjs/types'
+import { budgetFailures, prefixStreams, runLoad } from '../Search/loadtest'
+import { GOLDEN_DIR, readGoldenFile } from './MapsGolden'
+
+export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: number }>> = {
+  smoke: { rps: 5, durationSec: 20 },
+  20: { rps: 20, durationSec: 120 },
+  50: { rps: 50, durationSec: 120 },
+  100: { rps: 100, durationSec: 120 },
+}
+
+/** The latency budget of ADR 0001: p50 under 20 ms, p95 under 60 ms. */
+export const LATENCY_BUDGET = { p50: 20, p95: 60 }
+
+interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string }
+
+export default defineCommand((cli) => {
+  cli
+    .command('maps:loadtest', 'Replay typeahead traffic against a running API and check the latency budget')
+    .option('--base-url <url>', 'The API to load, e.g. http://localhost:3008')
+    .option('--profile <name>', `Rate and duration: ${Object.keys(LOAD_PROFILES).join(', ')}`, { default: 'smoke' })
+    .option('--rps <n>', 'Override the profile rate')
+    .option('--duration <s>', 'Override the profile duration, in seconds')
+    .option('--key <key>', 'X-MapsHQ-Key to send (an internal, non-billable key)')
+    .option('--country <code>', 'Only this country\'s golden addresses')
+    .option('--json', 'Print the report as JSON')
+    .action(async (options: Options) => {
+      try {
+        if (!options.baseUrl) throw new Error('--base-url is required')
+        const profile = LOAD_PROFILES[options.profile]
+        if (!profile) throw new Error(`unknown profile ${options.profile}; one of ${Object.keys(LOAD_PROFILES).join(', ')}`)
+        const rps = options.rps ? Number(options.rps) : profile.rps
+        const durationSec = options.duration ? Number(options.duration) : profile.durationSec
+
+        const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!options.country || f === `${options.country.toLowerCase()}.jsonl`))
+        const addresses: LoadQuery[] = files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
+          .map(r => ({ q: r.q, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) }))
+        const queries = prefixStreams(addresses)
+        if (!queries.length) throw new Error(`no golden addresses in ${GOLDEN_DIR}`)
+
+        const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
+        const report = await runLoad({
+          queries,
+          rps,
+          durationSec,
+          send: async (query) => {
+            const url = new URL('/v1/suggest', options.baseUrl)
+            url.searchParams.set('q', query.q)
+            if (query.proximity) url.searchParams.set('proximity', `${query.proximity.lat},${query.proximity.lng}`)
+            if (query.countries) url.searchParams.set('countries', query.countries.join(','))
+            const res = await fetch(url, { headers })
+            await res.arrayBuffer()
+            return { status: res.status, serverTiming: res.headers.get('server-timing') }
+          },
+        })
+        const failures = budgetFailures(report, LATENCY_BUDGET)
+
+        if (options.json) {
+          console.log(JSON.stringify({ profile: options.profile, budget: LATENCY_BUDGET, report, failures }, null, 2))
+        }
+        else {
+          const ms = (v: number): string => `${v.toFixed(1)} ms`
+          log.info(`${report.requests} requests at ${report.rps.achieved.toFixed(1)}/s (target ${rps}/s): p50 ${ms(report.latency.p50)}, p95 ${ms(report.latency.p95)}, p99 ${ms(report.latency.p99)}, errors ${(report.errorRate * 100).toFixed(2)}%`)
+          for (const [stage, p] of Object.entries(report.stages)) log.info(`  ${stage}: p50 ${ms(p.p50)}, p95 ${ms(p.p95)}`)
+          for (const f of failures) log.error(f)
+        }
+        process.exitCode = failures.length ? ExitCode.FatalError : ExitCode.Success
+      }
+      catch (error) {
+        log.error(error instanceof Error ? error.message : String(error))
+        process.exitCode = ExitCode.FatalError
+      }
+    })
+})
