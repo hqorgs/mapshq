@@ -69,7 +69,7 @@ const mapshq = {
    * how long a request may wait for them before it degrades to street level.
    */
   store: {
-    /** A release directory of `addr-<shard>.sqlite` files with their manifests, or one such file. */
+    /** A release directory of `addr-<shard>.sqlite` files with their manifests, or one such file; used only when the release pointer names no release (`buddy maps:load`). */
     path: env.MAPS_STORE_PATH ?? 'storage/maps/current',
     /** Workers holding read-only SQLite handles. Lookups never run on the main thread. */
     workers: env.MAPS_STORE_WORKERS ?? 2,

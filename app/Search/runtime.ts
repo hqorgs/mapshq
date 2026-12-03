@@ -18,6 +18,8 @@ import { log } from '@stacksjs/logging'
 import { AddressStore, readRelease } from './AddressStore'
 import { creditLine, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
+import { MemoryStreetIndex } from './MemoryStreetIndex'
+import { loadRelease, readPointer } from './release'
 
 type Store = NonNullable<SuggestDeps['store']>
 
@@ -32,10 +34,17 @@ export interface ActiveRelease {
 
 let store: Promise<Store | null> | undefined
 let release: ActiveRelease | null | undefined
+let tier1: Promise<void> | undefined
 let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefined
 
+/** Where Tier 2 lives: the active release's directory when the pointer names one, else `config.mapshq.store.path`. */
+function storePath(): string {
+  return readPointer()?.dir ?? config.mapshq.store.path
+}
+
 async function openStore(): Promise<Store | null> {
-  const { path, workers, mmapBytes, timeoutMs } = config.mapshq.store
+  const { workers, mmapBytes, timeoutMs } = config.mapshq.store
+  const path = storePath()
   if (!existsSync(path)) {
     log.warn(`[search] no Tier 2 release at ${path}; results are street level until one is installed`)
     return null
@@ -62,12 +71,13 @@ export function setAddressStore(next: Store | null, nextRelease?: ActiveRelease 
 }
 
 function readActiveRelease(): ActiveRelease | null {
-  const { path } = config.mapshq.store
+  const pointer = readPointer()
+  const path = pointer?.dir ?? config.mapshq.store.path
   if (!existsSync(path))
     return null
   try {
     const { label, shards } = readRelease(path)
-    return { id: label, sources: new Set(shards.flatMap(s => s.manifest?.sources ?? [])) }
+    return { id: pointer?.release ?? label, sources: new Set(shards.flatMap(s => s.manifest?.sources ?? [])) }
   }
   catch (error) {
     log.error(`[search] could not read the release at ${path}`, error)
@@ -100,9 +110,28 @@ export function reloadCredits(): void {
   credits = undefined
 }
 
+/**
+ * The in-memory engine holds nothing until something imports into it: on
+ * first use it loads the release the pointer names (`buddy maps:load`).
+ * Engines with their own storage (Typesense) were loaded by `maps:load`.
+ */
+function ensureTier1(): Promise<void> {
+  tier1 ??= (async () => {
+    const index = streetIndex()
+    const pointer = readPointer()
+    if (!(index instanceof MemoryStreetIndex) || !pointer)
+      return
+    const { documents } = await loadRelease(index, pointer.release, pointer.dir)
+    log.info(`[search] loaded release ${pointer.release} into the memory engine: ${documents} streets`)
+  })().catch((error) => {
+    log.error('[search] could not load the active release into the memory engine', error)
+  })
+  return tier1
+}
+
 /** Everything `suggest()` needs, from this process's engine, store and credits. */
 export async function suggestDeps(): Promise<SuggestDeps> {
-  const [store, credits] = await Promise.all([addressStore(), sourceCredits()])
+  const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
   return {
     index: streetIndex(),
     store,
