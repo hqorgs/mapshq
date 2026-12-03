@@ -112,7 +112,7 @@ export function parseCountries(get: Getter, options: Pick<ParamOptions, 'covered
     if (!/^[A-Z]{2}$/.test(code))
       throw invalidParameter('countries', `${code} is not an ISO 3166-1 alpha-2 code`)
     if (!options.covered.includes(code))
-      throw invalidParameter('countries', `${code} is not covered`)
+      throw invalidParameter('countries', `${code} is not covered; GET /v1/attribution lists the covered countries and their sources`)
   }
   return codes
 }

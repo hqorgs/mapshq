@@ -53,6 +53,7 @@ describe('request parameters (#57)', () => {
     refused('countries=us,ca,fr,de', 'countries')
     refused('countries=usa', 'countries')
     refused('countries=gb', 'countries')
+    expect(() => parse('countries=gb')).toThrow(/GET \/v1\/attribution lists the covered countries/)
   })
 
   it('language: a BCP 47 tag, lower-cased', () => {
