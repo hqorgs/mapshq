@@ -3,12 +3,17 @@ import { verifyApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { getTraceId, Middleware } from '@stacksjs/router'
 import type { ApiErrorCode } from '../Support/ApiError'
+import type { MapsEntitlements } from '../Billing/entitlements'
+import { entitlementsFor } from '../Billing/entitlements'
 import { ApiError, problemResponse } from '../Support/ApiError'
+import { projectTeamId } from '../Support/projects'
 
-/** The verified key and its project, for actions, metering (#75) and logging. */
+/** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
 export interface MapsKeyContext {
   key: ApiKeyRecord
   projectId: number
+  teamId: number
+  entitlements: MapsEntitlements
 }
 
 const FAILURE_CODES = {
@@ -63,7 +68,12 @@ export default new Middleware({
     if (fromQuery && verification.key.kind !== 'publishable')
       refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
 
-    const context: MapsKeyContext = { key: verification.key, projectId: Number(verification.key.ownerId) }
+    const projectId = Number(verification.key.ownerId)
+    // A key outlives nothing: one whose project is gone is no key at all.
+    const teamId = verification.key.ownerType === 'Project' ? await projectTeamId(projectId) : null
+    if (teamId === null)
+      refuse('invalid_key', 'This key belongs to no project; create a new one')
+    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements: await entitlementsFor(teamId) }
     Object.assign(request, { _apiKey: verification.key, _apiKeyOwner: { type: verification.key.ownerType, id: verification.key.ownerId }, _maps: context })
   },
 })

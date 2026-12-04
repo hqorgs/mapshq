@@ -1,13 +1,15 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { createApiKey, revokeApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
+import { invalidateEntitlements } from '@stacksjs/payments'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { featureProject, testProject } from '../../fixtures/keys'
 import { sampleDocuments } from '../../fixtures/sample'
 
-const owner = { type: 'Project', id: 1 }
+let owner = { type: 'Project', id: 0 }
 const keys: Record<string, string> = {}
 
 const suggest = (headers: Record<string, string> = {}, query: Record<string, string> = {}) =>
@@ -30,6 +32,7 @@ describe('API keys on /v1 (#74)', () => {
       await index.import('keys-sample', sampleDocuments())
       await index.activate('keys-sample')
     }
+    owner = { type: 'Project', id: (await featureProject()).projectId }
     keys.secret = (await createApiKey({ owner, name: 'Server', kind: 'secret', scopes: ['geocode'] })).plaintext
     keys.tiles = (await createApiKey({ owner, name: 'Tiles', kind: 'secret', scopes: ['tiles'] })).plaintext
     keys.web = (await createApiKey({ owner, name: 'Web', kind: 'publishable', scopes: ['geocode'], allowedOrigins: ['https://shop.example'] })).plaintext
@@ -66,13 +69,22 @@ describe('API keys on /v1 (#74)', () => {
     expect(res.status).toBeLessThan(400)
   })
 
-  it('limits each key to its own budget, answering 429 rate_limited with Retry-After', async () => {
-    const limiters = (config.security as { rateLimiters: Record<string, { limit: unknown }> }).rateLimiters
-    const before = limiters.v1!.limit
-    limiters.v1!.limit = { max: 2, per: 'second' }
+  it('refuses a key whose project is gone (401 invalid_key)', async () => {
+    const orphan = (await createApiKey({ owner: { type: 'Project', id: 999_999 }, name: 'Orphan', kind: 'secret', scopes: ['geocode'] })).plaintext
+    await problem(await suggest({ 'X-MapsHQ-Key': orphan }), 401, 'invalid_key')
+  })
+
+  it('limits each key to its own budget, sized by the team\'s plan, answering 429 rate_limited with Retry-After', async () => {
+    // The plan's `ratePerSecond` in config/saas.ts is the limit: changing it there changes enforcement (#76).
+    const free = (config.saas as { plans: Array<{ key?: string, limits?: Record<string, number | null> }> }).plans.find(plan => plan.key === 'free')!
+    const before = free.limits!.ratePerSecond
+    free.limits!.ratePerSecond = 2
+    invalidateEntitlements()
     try {
-      const burst = (await createApiKey({ owner, name: 'Burst', kind: 'secret', scopes: ['geocode'] })).plaintext
-      const other = (await createApiKey({ owner, name: 'Other', kind: 'secret', scopes: ['geocode'] })).plaintext
+      // A team with no subscription is on Free, whose limit is the one changed above.
+      const onFree = { type: 'Project', id: (await testProject('Free Plan')).projectId }
+      const burst = (await createApiKey({ owner: onFree, name: 'Burst', kind: 'secret', scopes: ['geocode'] })).plaintext
+      const other = (await createApiKey({ owner: onFree, name: 'Other', kind: 'secret', scopes: ['geocode'] })).plaintext
       expect((await suggest({ 'X-MapsHQ-Key': burst })).status).toBe(200)
       expect((await suggest({ 'X-MapsHQ-Key': burst })).status).toBe(200)
       const refused = await suggest({ 'X-MapsHQ-Key': burst })
@@ -82,7 +94,8 @@ describe('API keys on /v1 (#74)', () => {
       expect((await suggest({ 'X-MapsHQ-Key': other })).status).toBe(200) // its own budget
     }
     finally {
-      limiters.v1!.limit = before
+      free.limits!.ratePerSecond = before!
+      invalidateEntitlements()
     }
   })
 })

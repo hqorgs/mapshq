@@ -57,11 +57,11 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
-    "@stacksjs/actions": "^0.75.766",
-    "@stacksjs/env": "^0.75.766",
-    "@stacksjs/path": "^0.75.766",
+    "@stacksjs/actions": "^0.75.770",
+    "@stacksjs/env": "^0.75.770",
+    "@stacksjs/path": "^0.75.770",
     "@stacksjs/stx": "0.2.1000",
-    "stacks": "^0.75.766"
+    "stacks": "^0.75.770"
   },
   "workspaces": [
     "storage/framework",

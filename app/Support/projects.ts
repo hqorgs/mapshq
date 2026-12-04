@@ -31,6 +31,26 @@ export async function findTeamProject(request: TeamAuthRequest, uuid: string) {
   return project
 }
 
+const teamOfProject = new Map<number, number>()
+
+/**
+ * The team a project belongs to, for the `/v1` hot path (#74), or null when
+ * there is no such project. A project never changes team, so the answer is
+ * remembered for the life of the process.
+ */
+export async function projectTeamId(projectId: number): Promise<number | null> {
+  const known = teamOfProject.get(projectId)
+  if (known !== undefined)
+    return known
+  const project = await Project.find(projectId)
+  if (!project)
+    return null
+  const teamId = Number(project.team_id)
+  if (teamOfProject.size >= 100_000) teamOfProject.clear()
+  teamOfProject.set(projectId, teamId)
+  return teamId
+}
+
 /** A slug not yet used by another project of the team: `name`, `name-2`, `name-3`, ... */
 export async function uniqueSlug(teamId: number, name: string, exceptId?: number): Promise<string> {
   const base = projectSlug(name)

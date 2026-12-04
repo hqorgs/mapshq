@@ -1,149 +1,78 @@
 import type { SaasConfig } from '@stacksjs/types'
-import { env } from '@stacksjs/env'
-
-// Plan and product names are what customers see at checkout and on invoices,
-// so they follow the app's name rather than naming the framework.
-const appName = env.APP_NAME || 'Stacks'
 
 /**
- * **Payment Configuration**
+ * **Plans, prices and allowances** (#76), as decided in ADR 0005 (#13).
  *
- * This configuration defines all of your Payment options. Because Stacks is fully-typed,
- * you may hover any of the options below and the definitions will be provided. In case
- * you have any questions, feel free to reach out via Discord or GitHub Discussions.
+ * This file is the only place a plan number lives: `app/Billing/entitlements.ts`
+ * reads it through the framework's `entitlements()` (stacksjs/stacks#3561),
+ * and the rate limiter, quotas (#80), overage billing (#79), the usage
+ * endpoint (#83) and the pricing page (#116) read that.
+ *
+ * Billing units: **sessions** are typeahead sessions (up to 50 suggests and one
+ * retrieve sharing a token, #54); **requests** are search, reverse, verify and
+ * each batch row. Plan keys (`free`, `pro`, `business`) are part of the API:
+ * they appear in `GET /v1/usage`.
+ *
+ * Prices are in cents. Overage is metered per unit, so $1.50 per 1,000
+ * sessions is `0.15` a session (stacksjs/stacks fractional unit amounts).
+ * `buddy stripe:setup` creates the products, prices and billing meters and is
+ * safe to re-run.
  */
 export default {
+  billing: {
+    // Subscriptions belong to a team, never to the user who paid (#69).
+    owner: 'team',
+  },
+
   plans: [
     {
-      productName: `${appName} Hobby`,
-      description: `All the ${appName} features.`,
-      pricing: [
-        {
-          key: 'stacks_hobby_early_monthly',
-          price: 1900,
-          interval: 'month',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_hobby_launch_monthly',
-          price: 2900,
-          interval: 'month',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_hobby_monthly',
-          price: 3900,
-          interval: 'month',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_hobby_yearly',
-          price: 37900,
-          interval: 'year',
-          currency: 'usd',
-        },
-      ],
-      metadata: {
-        createdBy: 'admin',
-        version: '1.0.0',
-      },
+      key: 'free',
+      free: true,
+      productName: 'MapsHQ Free',
+      description: 'Address autocomplete and geocoding for side projects, with MapsHQ attribution.',
+      pricing: [],
+      // A hard cap: past these the API answers 429 with an upgrade link (#80).
+      limits: { sessions: 10_000, requests: 10_000, ratePerSecond: 10, seats: 1 },
+      features: [],
     },
     {
-      productName: `${appName} Pro`,
-      description: `All the ${appName} features, including being able to invite team members.`,
+      key: 'pro',
+      productName: 'MapsHQ Pro',
+      description: 'For production apps: higher allowances, overage instead of a cap, no attribution badge.',
       pricing: [
-        {
-          key: 'stacks_pro_early_monthly',
-          price: 3900,
-          interval: 'month',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_monthly',
-          price: 5900,
-          interval: 'month',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_yearly',
-          price: 57900,
-          interval: 'year',
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_early_yearly',
-          price: 39000, // Early bird pricing for yearly
-          interval: 'year',
-          currency: 'usd',
-        },
+        { key: 'mapshq_pro_monthly', price: 2900, interval: 'month', currency: 'usd' },
+        { key: 'mapshq_pro_yearly', price: 29000, interval: 'year', currency: 'usd' },
+        // $1.50 per 1,000 sessions and $0.75 per 1,000 requests past the allowance.
+        { key: 'mapshq_pro_sessions_overage', price: 0.15, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
+        { key: 'mapshq_pro_requests_overage', price: 0.075, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
       ],
-      metadata: {
-        createdBy: 'admin',
-        version: '1.0.0',
+      limits: { sessions: 100_000, requests: 100_000, ratePerSecond: 50, seats: 5 },
+      overage: {
+        sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_pro_sessions_overage' },
+        requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
       },
+      features: ['unbranded'],
     },
     {
-      productName: `${appName} Lifetime`,
-      description: `One-time lifetime access to all ${appName} features.`,
+      key: 'business',
+      productName: 'MapsHQ Business',
+      description: 'For high-volume products and teams: the largest allowances and lowest overage rates.',
       pricing: [
-        {
-          key: 'stacks_hobby_early_lifetime',
-          price: 17900,
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_hobby_launch_lifetime',
-          price: 27900,
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_hobby_lifetime',
-          price: 47900,
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_early_lifetime',
-          price: 27900,
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_launch_lifetime',
-          price: 37900,
-          currency: 'usd',
-        },
-        {
-          key: 'stacks_pro_lifetime',
-          price: 74900,
-          currency: 'usd',
-        },
+        { key: 'mapshq_business_monthly', price: 19900, interval: 'month', currency: 'usd' },
+        { key: 'mapshq_business_yearly', price: 199000, interval: 'year', currency: 'usd' },
+        // $1.00 per 1,000 sessions and $0.50 per 1,000 requests past the allowance.
+        { key: 'mapshq_business_sessions_overage', price: 0.1, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
+        { key: 'mapshq_business_requests_overage', price: 0.05, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
       ],
-      metadata: {
-        createdBy: 'admin',
-        version: '1.0.0',
+      limits: { sessions: 1_000_000, requests: 1_000_000, ratePerSecond: 200, seats: 20 },
+      overage: {
+        sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_business_sessions_overage' },
+        requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
       },
+      features: ['unbranded'],
     },
   ],
-  webhook: {
-    endpoint: 'your-webhook-endpoint',
-    secret: 'your-webhook-secret',
-  },
+
   currencies: ['usd'],
   coupons: [],
-  products: [
-    {
-      name: `${appName} Hobby`,
-      description: `All the ${appName} features.`,
-      images: ['image-url'],
-    },
-    {
-      name: `${appName} Pro`,
-      description: `All the ${appName} features, including team invites.`,
-      images: ['image-url'],
-    },
-    {
-      name: `${appName} Lifetime`,
-      description: `Lifetime access to ${appName} features.`,
-      images: ['image-url'],
-    },
-  ],
 } satisfies SaasConfig

@@ -82,11 +82,6 @@ const mapshq = {
     timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 100,
   },
 
-  /** Requests per second per API key on `/v1` (#74) until plans set it (#76). */
-  rateLimit: {
-    requestsPerSecond: env.MAPS_RATE_LIMIT_RPS ?? 50,
-  },
-
   /** API keys (#70): how long a rotated key keeps working, so clients move without an outage. */
   keys: {
     rotationOverlapSeconds: 24 * 60 * 60,
