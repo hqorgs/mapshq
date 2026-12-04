@@ -3,8 +3,15 @@
  * showed. The id names the Tier 1 document and, for an address, the house
  * number; the number is resolved in Tier 2 as suggest resolved it, so the
  * feature retrieved is the one the suggestion showed.
+ *
+ * An id from an older release that this one no longer serves is looked up in
+ * the release's redirects (#58). A merged feature answers as its successor,
+ * with the successor's id in the body and in `X-MapsHQ-Current-Id`; an
+ * address follows its street and keeps its number. A removed feature answers
+ * 410 `gone`. An id no release ever issued answers 404.
  */
 
+import type { FeatureRef } from './FeatureId'
 import type { ResultCandidate } from './format'
 import type { SuggestDeps } from './suggest'
 import type { ResultEnvelope } from './types'
@@ -19,6 +26,8 @@ export interface RetrieveOutcome {
   /** True when Tier 2 could not answer and the house number was not resolved. */
   degraded: boolean
   release?: string
+  /** The id the feature has now, when the requested one was redirected (#58). */
+  currentId?: string
 }
 
 export async function retrieve(id: string, deps: SuggestDeps, options: { maxInterpolationGapMeters: number }): Promise<RetrieveOutcome> {
@@ -29,7 +38,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     return { body, degraded: false }
   }
 
-  let ref
+  let ref: FeatureRef
   try {
     ref = decodeFeatureId(id)
   }
@@ -37,7 +46,22 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     if (error instanceof FeatureIdError) throw new ApiError('not_found', `No feature has the id ${id}`)
     throw error
   }
-  const [doc] = await deps.index.get([ref.id])
+
+  let [doc] = await deps.index.get([ref.id])
+  let redirected = false
+  if (!doc) {
+    const moved = deps.store?.redirect ? await deps.store.redirect(ref.id) : null
+    if (moved?.status === 'ok' && moved.found) {
+      if (moved.successor === null)
+        throw new ApiError('gone', `The feature ${id} was removed from the data`)
+      ;[doc] = await deps.index.get([moved.successor])
+      // The table only names documents its release serves; a miss means the index and Tier 2 are out of step.
+      if (!doc)
+        throw new ApiError('unavailable', 'The search index and the address store are on different releases', { retryAfter: 1 })
+      ref = { ...ref, id: moved.successor }
+      redirected = true
+    }
+  }
   if (!doc || (ref.kind !== 'address' && doc.kind !== ref.kind) || (ref.kind === 'address' && doc.kind !== 'street'))
     throw new ApiError('not_found', `No feature has the id ${id} in the current release`)
 
@@ -52,8 +76,11 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     if (lookup.status === 'ok') release = lookup.release
     else degraded = true
     const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, street: doc.location, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
-    if (lookup.status === 'ok' && res.numberHit === 'none')
+    if (lookup.status === 'ok' && res.numberHit === 'none') {
+      // The street merged into one without this number: the address is gone, not unknown.
+      if (redirected) throw new ApiError('gone', `The address ${id} is not in the current data`)
       throw new ApiError('not_found', `No address ${ref.number} on this street in the current release`)
+    }
     candidate = {
       ...candidate,
       id: encodeFeatureId(ref),
@@ -66,5 +93,5 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     }
   }
   const body = formatResults([candidate], deps.attribution([candidate.source]))
-  return { body, degraded, ...(release ? { release } : {}) }
+  return { body, degraded, ...(release ? { release } : {}), ...(redirected && candidate.id ? { currentId: candidate.id } : {}) }
 }

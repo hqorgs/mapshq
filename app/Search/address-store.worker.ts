@@ -9,6 +9,8 @@
 
 import type { PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
 import type { StoreFile } from './tier2/reader'
+import type { RedirectFile } from './redirects'
+import { openRedirects } from './redirects'
 import { decodeStreet, findHouseNumber } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
@@ -19,6 +21,7 @@ interface Shard extends StoreFile {
 }
 
 const releases = new Map<number, Shard[]>()
+const redirectFiles = new Map<number, RedirectFile>()
 
 function openShard(name: string, file: string, mmapBytes: number): Shard {
   return { name, ...openStoreFile(file, mmapBytes) }
@@ -27,6 +30,8 @@ function openShard(name: string, file: string, mmapBytes: number): Shard {
 function closeRelease(release: number): void {
   for (const shard of releases.get(release) ?? []) shard.close()
   releases.delete(release)
+  redirectFiles.get(release)?.close()
+  redirectFiles.delete(release)
 }
 
 function shardsFor(release: number): Shard[] {
@@ -75,6 +80,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           const opened: Shard[] = []
           try {
             for (const s of msg.shards) opened.push(openShard(s.name, s.file, msg.mmapBytes))
+            if (msg.redirects) redirectFiles.set(msg.release, openRedirects(msg.redirects))
           }
           catch (error) {
             for (const s of opened) s.close()
@@ -95,6 +101,12 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       case 'postcode':
         reply({ type: 'postcode', req: msg.req, hit: postcode(msg.release, msg.code, msg.country) })
         break
+      case 'redirect': {
+        shardsFor(msg.release)
+        const successor = redirectFiles.get(msg.release)?.get(msg.id)
+        reply({ type: 'redirect', req: msg.req, found: successor !== undefined, successor: successor ?? null })
+        break
+      }
       case 'pause': {
         // Diagnostics: hold this worker busy, as a stalled disk would.
         const until = performance.now() + msg.ms

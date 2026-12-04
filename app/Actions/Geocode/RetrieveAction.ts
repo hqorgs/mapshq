@@ -17,10 +17,11 @@ export default new Action({
 
   responses: {
     200: { description: 'The feature: `{ results: [GeocodingResult], attribution }`' },
-    ...problemResponses('invalid_parameter', 'not_found', 'unavailable', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'not_found', 'gone', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'X-MapsHQ-Billable': { description: '`session`, `none` (part of a session already counted) or `request`' },
+    'X-MapsHQ-Current-Id': { description: 'The id the feature has now, when the requested id is from an older release and the feature merged into another (#58)' },
   },
 
   async handle(request) {
@@ -32,6 +33,7 @@ export default new Action({
       const headers = new Headers({ 'Content-Type': 'application/json', 'X-MapsHQ-Billable': billing.unit })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
+      if (outcome.currentId) headers.set('X-MapsHQ-Current-Id', outcome.currentId)
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })
     }
     catch (error) {

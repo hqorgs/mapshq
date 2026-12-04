@@ -32,6 +32,11 @@ a `Server-Timing` header for each pipeline stage.
 | `./buddy maps:load --release <id>` | Checks a release in `storage/maps/releases/<id>/` and points the API at it |
 | `./buddy dev` | Starts the servers; the API is on port 3008 |
 
+Rebuilding an area as a new release writes id redirects against the active one (or `--previous <id>`),
+so ids from the old release still retrieve; `./buddy maps:ids --from <old> --to <new>` measures how many
+ids survive, following those redirects, and records it on the new release's `IndexBuild` when there is
+one (#58).
+
 Another area: `./buddy maps:sample --bbox west,south,east,north --release my-area --load`. The source
 must be approved in the registry; today that is France (`OVERTURE_DATASETS` in
 `app/Data/sources/overture.ts`).

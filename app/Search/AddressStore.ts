@@ -25,6 +25,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { assertNormalizationVersion } from './normalize'
 import { lagMonitor } from './EventLoopLag'
+import { REDIRECTS_FILE } from './redirects'
 import { TIER2_FORMAT, manifestFileName } from './tier2/build'
 import { TIER2_FORMAT_VERSION } from './tier2/codec'
 
@@ -82,6 +83,9 @@ export interface PostcodeHit {
 
 export type PostcodeLookup = { status: 'ok', release: string, hit: PostcodeHit | null } | Unavailable
 
+/** What an id this release does not serve became (#58): `found` false when the release knows nothing of it. */
+export type RedirectLookup = { status: 'ok', release: string, found: boolean, successor: string | null } | Unavailable
+
 export interface AddressStoreStats {
   release: string | null
   draining: string[]
@@ -97,16 +101,18 @@ export interface AddressStoreStats {
 // --- worker protocol ---------------------------------------------------------
 
 export type WorkerRequest =
-  | { type: 'open', req: number, release: number, shards: Array<{ name: string, file: string }>, mmapBytes: number }
+  | { type: 'open', req: number, release: number, shards: Array<{ name: string, file: string }>, redirects?: string, mmapBytes: number }
   | { type: 'close', req: number, release: number }
   | { type: 'lookup', req: number, release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }> }
   | { type: 'postcode', req: number, release: number, code: string, country: string }
+  | { type: 'redirect', req: number, release: number, id: string }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
   | { type: 'opened' | 'closed' | 'paused', req: number }
   | { type: 'streets', req: number, streets: StreetResult[] }
   | { type: 'postcode', req: number, hit: PostcodeHit | null }
+  | { type: 'redirect', req: number, found: boolean, successor: string | null }
   | { type: 'error', req: number, message: string }
 
 export class AddressStoreError extends Error {
@@ -120,6 +126,8 @@ interface Release {
   seq: number
   label: string
   shards: Array<{ name: string, file: string }>
+  /** The release's id redirects (#58), when it ships them. */
+  redirects?: string
   inFlight: number
 }
 
@@ -136,10 +144,12 @@ interface Slot {
   alive: boolean
 }
 
-/** Read and check the release at `path`: one shard per `addr-<shard>.sqlite`. */
-export function readRelease(path: string, verifyManifest = true): { label: string, shards: Array<{ name: string, file: string, manifest?: AddressStoreManifest }> } {
+/** Read and check the release at `path`: one shard per `addr-<shard>.sqlite`, and its id redirects (#58) when present. */
+export function readRelease(path: string, verifyManifest = true): { label: string, shards: Array<{ name: string, file: string, manifest?: AddressStoreManifest }>, redirects?: string } {
   if (!existsSync(path)) throw new AddressStoreError(`no address store at ${path}`)
-  const files = statSync(path).isDirectory()
+  const isDir = statSync(path).isDirectory()
+  const redirects = isDir && existsSync(join(path, REDIRECTS_FILE)) ? join(path, REDIRECTS_FILE) : undefined
+  const files = isDir
     ? readdirSync(path).filter(f => /^addr-[a-z0-9][a-z0-9-]*\.sqlite$/.test(f)).sort().map(f => join(path, f))
     : [path]
   if (!files.length) throw new AddressStoreError(`no addr-<shard>.sqlite files in ${path}`)
@@ -160,7 +170,7 @@ export function readRelease(path: string, verifyManifest = true): { label: strin
     return { name, file, manifest }
   })
   const releases = new Set(shards.map(s => s.manifest?.release).filter(Boolean))
-  return { label: releases.size === 1 ? String([...releases][0]) : path, shards }
+  return { label: releases.size === 1 ? String([...releases][0]) : path, shards, ...(redirects ? { redirects } : {}) }
 }
 
 export class AddressStore {
@@ -232,7 +242,7 @@ export class AddressStore {
     const fresh = this.spawn()
     this.slots[index] = fresh
     for (const r of this.live.values()) {
-      void this.send(fresh, { type: 'open', req: 0, release: r.seq, shards: r.shards, mmapBytes: this.options.mmapBytes }, 30_000)
+      void this.send(fresh, { type: 'open', req: 0, release: r.seq, shards: r.shards, ...(r.redirects ? { redirects: r.redirects } : {}), mmapBytes: this.options.mmapBytes }, 30_000)
     }
   }
 
@@ -284,9 +294,9 @@ export class AddressStore {
    */
   async switchRelease(path: string): Promise<void> {
     if (this.closed) throw new AddressStoreError('address store is closed')
-    const { label, shards } = readRelease(path, this.options.verifyManifest)
-    const release: Release = { seq: ++this.seq, label, shards: shards.map(s => ({ name: s.name, file: s.file })), inFlight: 0 }
-    const replies = await Promise.all(this.slots.map(slot => this.send(slot, { type: 'open', req: 0, release: release.seq, shards: release.shards, mmapBytes: this.options.mmapBytes }, 30_000)))
+    const { label, shards, redirects } = readRelease(path, this.options.verifyManifest)
+    const release: Release = { seq: ++this.seq, label, shards: shards.map(s => ({ name: s.name, file: s.file })), ...(redirects ? { redirects } : {}), inFlight: 0 }
+    const replies = await Promise.all(this.slots.map(slot => this.send(slot, { type: 'open', req: 0, release: release.seq, shards: release.shards, ...(release.redirects ? { redirects: release.redirects } : {}), mmapBytes: this.options.mmapBytes }, 30_000)))
     const failed = replies.find(r => 'status' in r || r.type !== 'opened')
     if (failed) {
       for (const slot of this.slots) void this.send(slot, { type: 'close', req: 0, release: release.seq }, 30_000)
@@ -300,7 +310,7 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'redirect', id: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
@@ -335,6 +345,18 @@ export class AddressStore {
     if ('status' in result) return result
     if (result.reply.type !== 'postcode') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, hit: result.reply.hit }
+  }
+
+  /**
+   * What a document id the current release does not serve became (#58): its
+   * successor, a tombstone (`successor: null`), or nothing known
+   * (`found: false`, also when the release ships no redirects).
+   */
+  async redirect(id: string): Promise<RedirectLookup> {
+    const result = await this.request({ type: 'redirect', id })
+    if ('status' in result) return result
+    if (result.reply.type !== 'redirect') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    return { status: 'ok', release: result.release.label, found: result.reply.found, successor: result.reply.successor }
   }
 
   /** Diagnostics: keep every worker busy for `ms`, as a stalled disk would (tests, load harness). */

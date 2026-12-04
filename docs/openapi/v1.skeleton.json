@@ -172,7 +172,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Result id from suggest",
+            "description": "Result id from suggest or search; ids from earlier releases are redirected or answer 410 (#58)",
             "schema": {
               "type": "string"
             }
@@ -197,6 +197,14 @@
                   "$ref": "#/components/schemas/GeocodingResult"
                 }
               }
+            },
+            "headers": {
+              "X-MapsHQ-Current-Id": {
+                "description": "The id the feature has now, when the requested id is from an older release and the feature merged into another (#58)",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "404": {
@@ -215,6 +223,9 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "410": {
             "$ref": "#/components/responses/Problem"
           }
         }

@@ -900,6 +900,7 @@ declare module '@stacksjs/database' {
       schema_version: string
       error: string
       steps: unknown
+      id_stability: unknown
     }
     job_batches: {
       // columns

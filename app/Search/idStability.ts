@@ -4,11 +4,15 @@
  *
  * Street ids come from the Tier 1 documents; address ids are a street id plus
  * the house number as stored, read from every Tier 2 store of the release.
- * Redirects for merged ids (#33) count as kept once releases carry them.
+ * An id the newer release redirects to a document it serves (#58) counts as
+ * kept: a client holding it still gets the feature.
  */
 
 import { readdirSync } from 'node:fs'
+import { config } from '@stacksjs/config'
 import { join } from 'node:path'
+import type { RedirectCounts, RedirectMap, RedirectRow } from './redirects'
+import { computeRedirects, readRedirects, writeRedirects } from './redirects'
 import { readStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
@@ -49,12 +53,43 @@ export function releaseIds(dir: string): IdSet {
   return { streets, addresses }
 }
 
-function part(before: ReadonlySet<string>, after: ReadonlySet<string>): StabilityPart {
+function part(before: ReadonlySet<string>, after: ReadonlySet<string>, follows: (id: string) => string | undefined): StabilityPart {
   let kept = 0
-  for (const id of before) if (after.has(id)) kept++
-  return { before: before.size, kept, added: after.size - kept, share: before.size ? kept / before.size : 1 }
+  let present = 0
+  for (const id of before) {
+    if (after.has(id)) {
+      kept++
+      present++
+      continue
+    }
+    const successor = follows(id)
+    if (successor !== undefined && after.has(successor))
+      kept++
+  }
+  return { before: before.size, kept, added: after.size - present, share: before.size ? kept / before.size : 1 }
 }
 
-export function idStability(before: IdSet, after: IdSet): IdStability {
-  return { streets: part(before.streets, after.streets), addresses: part(before.addresses, after.addresses) }
+/** Stability from `before` to `after`, following `redirects` (the newer release's table) for ids it no longer serves. */
+export function idStability(before: IdSet, after: IdSet, redirects: ReadonlyMap<string, RedirectRow> = new Map()): IdStability {
+  const street = (id: string): string | undefined => redirects.get(id)?.successor ?? undefined
+  const address = (id: string): string | undefined => {
+    const colon = id.indexOf(':')
+    const successor = street(id.slice(0, colon))
+    return successor === undefined ? undefined : `${successor}${id.slice(colon)}`
+  }
+  return { streets: part(before.streets, after.streets, street), addresses: part(before.addresses, after.addresses, address) }
+}
+
+/** Build `toDir`'s redirect table against the release in `fromDir`, carrying `fromDir`'s own table forward. */
+export function buildRedirects(fromDir: string, toDir: string, meta: { release: string, previous: string, today?: string }): RedirectCounts {
+  const options = { today: meta.today ?? new Date().toISOString().slice(0, 10), tombstoneDays: config.mapshq.ids.tombstoneDays }
+  const { redirects, counts } = computeRedirects(readStreetDocuments(fromDir), readStreetDocuments(toDir), readRedirects(fromDir), options)
+  writeRedirects(toDir, redirects, meta)
+  return counts
+}
+
+/** Stability between two release directories, following the newer one's redirects. */
+export function releaseStability(fromDir: string, toDir: string): IdStability {
+  const redirects: RedirectMap = readRedirects(toDir)
+  return idStability(releaseIds(fromDir), releaseIds(toDir), redirects)
 }

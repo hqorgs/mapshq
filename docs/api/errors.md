@@ -18,8 +18,8 @@ for people and may change.
 | 403 | `scope_not_allowed` | The key's scopes do not include this endpoint |
 | 403 | `secret_key_in_url` | A secret key sent as a query parameter |
 | 403 | `ip_not_allowed` | A secret key used from an address outside its allowed IP ranges |
-| 404 | `not_found` | Unknown id, or a retired id after its grace period |
-| 410 | `gone` | A retired id within its grace period |
+| 404 | `not_found` | Unknown id, or a removed feature's id after its grace period (`config.mapshq.ids.tombstoneDays`, 365 days) |
+| 410 | `gone` | A removed feature's id within its grace period, or an address whose street merged into one without its number (#58) |
 | 422 | `unprocessable` | Verify or batch input that parses but cannot be used |
 | 429 | `rate_limited` | Too many requests; `Retry-After` says when to retry |
 | 429 | `quota_exceeded` | Free-plan hard cap; `upgrade_url` says where to upgrade |

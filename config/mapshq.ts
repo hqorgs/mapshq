@@ -41,6 +41,16 @@ const mapshq = {
     pointer: env.MAPS_RELEASE_POINTER ?? 'storage/maps/current.json',
   },
 
+  /** Public ids across releases (#58, `app/Search/redirects.ts`). */
+  ids: {
+    /**
+     * How long a removed feature's id answers 410 `gone` before it is
+     * forgotten and answers 404 (ADR 0004's grace period). Ids of merged
+     * features keep redirecting to their successor for good.
+     */
+    tombstoneDays: 365,
+  },
+
   /** `GET /v1/suggest` (#53, `app/Search/suggest.ts`). */
   suggest: {
     /** Shorter queries (after trimming) return no results rather than an error. */

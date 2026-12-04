@@ -36,5 +36,7 @@ export default defineModel({
     error: { required: false, fillable: true, validation: { rule: schema.string().max(10000) }, factory: () => null },
     // Progress per country and step: { "FR": { "staging": "done", "normalizing": "running" }, ... }
     steps: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => JSON.stringify({}) },
+    // Id stability from the release before (#58): { "from": "2026-10-21.0", "streets": { before, kept, added, share }, "addresses": { ... } }
+    idStability: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },
 } as const)

@@ -18,7 +18,7 @@ import type { GeoParams } from './params'
 import type { RankCandidate, RankWeights } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
-import type { StreetLookup, StreetRef } from './AddressStore'
+import type { RedirectLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
@@ -55,7 +55,11 @@ export const DEFAULT_SUGGEST_CONFIG: SuggestConfig = {
 export interface SuggestDeps {
   index: StreetIndex
   /** The Tier 2 store; absent or unavailable means street-level results. */
-  store?: { lookupStreets: (ids: ReadonlyArray<StreetRef>) => Promise<StreetLookup> } | null
+  store?: {
+    lookupStreets: (ids: ReadonlyArray<StreetRef>) => Promise<StreetLookup>
+    /** What an id the release no longer serves became (#58); `/v1/retrieve` only. */
+    redirect?: (id: string) => Promise<RedirectLookup>
+  } | null
   /** Credit lines for the sources behind the results (#44). */
   attribution: (sources: readonly string[]) => string
   /** Clock, for tests. */

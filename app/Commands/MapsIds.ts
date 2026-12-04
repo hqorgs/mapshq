@@ -1,10 +1,12 @@
 // `buddy maps:ids --from <release> --to <release>`: id stability between two local
 // releases (#58): the share of street and address ids of the older release that
-// the newer one still serves.
+// the newer one still serves, directly or through its redirects. The result is
+// recorded on the newer release's IndexBuild when there is one.
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
-import { idStability, releaseIds } from '../Search/idStability'
+import IndexBuild from '../Models/IndexBuild'
+import { releaseStability } from '../Search/idStability'
 import { releaseDir } from '../Search/release'
 
 interface Options { from: string, to: string, json?: boolean }
@@ -19,7 +21,10 @@ export default defineCommand((cli) => {
       try {
         if (!options.from || !options.to)
           throw new Error('--from and --to are required')
-        const result = idStability(releaseIds(releaseDir(options.from)), releaseIds(releaseDir(options.to)))
+        const result = releaseStability(releaseDir(options.from), releaseDir(options.to))
+        const build = IndexBuild.where('release', options.to).first()
+        if (build)
+          await build.update({ idStability: JSON.stringify({ from: options.from, ...result }) })
         if (options.json) {
           console.log(JSON.stringify(result, null, 2))
         }

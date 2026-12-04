@@ -18,13 +18,14 @@ import { quoteSql, stageCountry } from '../Data/Staging'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
-import { releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
+import { buildRedirects } from '../Search/idStability'
+import { readPointer, releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
 export const DEFAULT_SAMPLE_BBOX: [number, number, number, number] = [2.295, 48.866, 2.327, 48.884]
 
-interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean }
+interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean, previous?: string }
 
 export function parseBbox(raw: string): [number, number, number, number] {
   const parts = raw.split(',').map(Number)
@@ -64,6 +65,7 @@ export default defineCommand((cli) => {
     .option('--release <id>', 'Release id to write under the artifacts path', { default: 'sample' })
     .option('--overture <version>', 'Overture release (default: config.mapshq.build.overtureRelease)')
     .option('--load', 'Make it the active release afterwards (like buddy maps:load)')
+    .option('--previous <id>', 'Release to write id redirects against (default: the active release, when it is another one)')
     .option('--fresh', 'Discard an earlier sample build and start again')
     .action(async (options: Options) => {
       try {
@@ -130,6 +132,13 @@ export default defineCommand((cli) => {
         for (const slug of new Set(Object.keys(places.counts).map(c => `geonames-${c.toLowerCase()}`)))
           dates[slug] = { version: downloaded, downloaded }
         writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
+
+        // Ids the previous release issued that this one no longer serves (#58).
+        const previous = options.previous ?? readPointer()?.release
+        if (previous && previous !== options.release && existsSync(releaseDir(previous))) {
+          const counts = buildRedirects(releaseDir(previous), outDir, { release: options.release, previous })
+          log.info(`Redirects from ${previous}: ${counts.kept.toLocaleString()} ids kept, ${counts.moved.toLocaleString()} merged, ${counts.gone.toLocaleString()} removed, ${counts.carried.toLocaleString()} carried forward`)
+        }
 
         if (options.load)
           writePointer(options.release, outDir)

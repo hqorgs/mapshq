@@ -517,6 +517,14 @@
             "hasDefault": false
           },
           {
+            "name": "id_stability",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
             "name": "created_at",
             "type": "datetime",
             "isPrimaryKey": false,
