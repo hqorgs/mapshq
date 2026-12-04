@@ -9,7 +9,8 @@ import type { ResultCandidate } from './format'
 import type { SuggestDeps } from './suggest'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
-import { decodeFeatureId, encodeFeatureId, FeatureIdError } from './FeatureId'
+import { decodeFeatureId, decodePointId, encodeFeatureId, FeatureIdError } from './FeatureId'
+import { resolveLocation } from './location'
 import { formatResults } from './format'
 import { resolveHouseNumber } from './resolveHouseNumber'
 
@@ -21,6 +22,13 @@ export interface RetrieveOutcome {
 }
 
 export async function retrieve(id: string, deps: SuggestDeps, options: { maxInterpolationGapMeters: number }): Promise<RetrieveOutcome> {
+  // A typed location's id is the point itself (#150): answer it again from the point.
+  const point = decodePointId(id)
+  if (point) {
+    const body = await resolveLocation({ kind: 'coordinate', candidates: [point] }, { limit: 1 }, deps)
+    return { body, degraded: false }
+  }
+
   let ref
   try {
     ref = decodeFeatureId(id)

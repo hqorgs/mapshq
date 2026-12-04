@@ -8,6 +8,9 @@ Geocodes a finished query: an address, a street or a place. It uses the same pip
 `properties.confidence` (`rooftop`, `interpolated` or `street`). Each call is billed as one request,
 never as a session.
 
+A coordinate pair or a plus code as `q` (`48.8584, 2.2945`, `8FW4V75V+8Q`) is answered from the point
+and never searched as text; `/v1/suggest` does the same. See `locations.md`.
+
 ## With ts-maps
 
 The endpoint speaks the Gazetteer contract, so ts-maps needs no MapsHQ-specific code:

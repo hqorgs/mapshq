@@ -24,7 +24,7 @@
             "name": "q",
             "in": "query",
             "required": true,
-            "description": "Text typed so far",
+            "description": "Text typed so far: an address, street or place, or a coordinate pair or plus code, which is answered from the point (docs/api/locations.md)",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -228,7 +228,7 @@
             "name": "q",
             "in": "query",
             "required": true,
-            "description": "Text typed so far",
+            "description": "The finished query: an address, street or place, or a coordinate pair or plus code, which is answered from the point (docs/api/locations.md)",
             "schema": {
               "type": "string",
               "minLength": 1,

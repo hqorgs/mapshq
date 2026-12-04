@@ -88,3 +88,32 @@ export function decodeFeatureId(value: string): FeatureRef {
     throw new FeatureIdError('non-canonical id')
   return ref
 }
+
+/**
+ * A typed location (#150) has no document behind it, so its id carries the
+ * point itself: `mhq:point:<lat>,<lng>` in degrees to six decimals (about
+ * 0.1 m). Retrieving it answers the same result again, from the point.
+ */
+const POINT = /^mhq:point:(-?\d{1,2}\.\d{6}),(-?\d{1,3}\.\d{6})$/
+
+export function encodePointId(point: { lat: number, lng: number }): string {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180)
+    throw new FeatureIdError('not a point on the earth')
+  // `-0.000000` and `0.000000` are one point: spell it one way.
+  const fixed = (n: number): string => (Object.is(Math.round(n * 1e6), -0) ? 0 : n).toFixed(6).replace(/^-(0\.0+)$/, '$1')
+  return `${PREFIX}:point:${fixed(point.lat)},${fixed(point.lng)}`
+}
+
+/** The point of a point id, or null when `value` is not one this version produced. */
+export function decodePointId(value: string): { lat: number, lng: number } | null {
+  const match = POINT.exec(value)
+  if (!match)
+    return null
+  const point = { lat: Number(match[1]), lng: Number(match[2]) }
+  try {
+    return encodePointId(point) === value ? point : null
+  }
+  catch {
+    return null
+  }
+}

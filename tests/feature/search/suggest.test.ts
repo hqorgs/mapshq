@@ -74,6 +74,25 @@ describe('GET /v1/suggest (#53)', () => {
     }
   })
 
+  it('answers a coordinate or plus code from the point, and retrieves its point id (#150)', async () => {
+    const res = await suggest('38.8977, -77.0365')
+    expect(res.status).toBe(200)
+    const top = (await res.json<Body>()).results[0]! as GeocodingResult & { id: string }
+    expect(top.center).toEqual({ lat: 38.8977, lng: -77.0365 })
+    expect(top.id).toBe('mhq:point:38.897700,-77.036500')
+    expect(top.properties).toMatchObject({ type: 'coordinate', plus_code: '87C4VXX7+3C' })
+
+    const got = await http.get(`/v1/retrieve/${encodeURIComponent(top.id)}`, { headers: auth })
+    expect(got.status).toBe(200)
+    expect((await got.json<Body>()).results[0]!.center).toEqual(top.center)
+
+    const searched = await http.get('/v1/search', { query: { q: '87C4VXX7+3C' }, headers: auth })
+    expect(searched.status).toBe(200)
+    const code = (await searched.json<Body>()).results[0]!
+    expect(code.properties).toMatchObject({ type: 'plus_code', plus_code: '87C4VXX7+3C' })
+    expect(code.bbox).toHaveLength(4)
+  })
+
   it('rejects a bad parameter with a problem body', async () => {
     const res = await suggest('1600 pennsy', { limit: '0' })
     expect(res.status).toBe(400)

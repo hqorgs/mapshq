@@ -24,7 +24,9 @@ import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
+import { resolveLocation } from './location'
 import { buildHypotheses } from './Query/hypotheses'
+import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { rank } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
@@ -117,6 +119,15 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (q.length < config.minLength)
     return empty()
   const { params } = request
+
+  // A coordinate or plus code is answered from the point and never searched as text (#150).
+  const location = parseLocationInput(q)
+  if (location) {
+    lap('parse')
+    const body = await resolveLocation(location, params, deps, { bbox: !!request.complete })
+    lap('format')
+    return { body, timings, degraded: false }
+  }
 
   // 1. Parse into at most two readings.
   const hypotheses = buildHypotheses(tokenize(q), {
