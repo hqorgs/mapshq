@@ -1,5 +1,6 @@
 import type { AuthConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
+import mapshq from './mapshq'
 
 const tokenExpiry = env.AUTH_TOKEN_EXPIRY || 60 * 60 * 1000
 
@@ -83,6 +84,18 @@ export default {
   },
 
   /**
+   * Passkeys (#72): sign in with a fingerprint, face or device PIN from the
+   * login page, and manage them at /dashboard/settings/security. The origin
+   * is the app's own, from APP_URL; set PASSKEY_ORIGIN only when the site is
+   * served from a different origin than that.
+   */
+  passkeys: {
+    enabled: true,
+    origin: env.PASSKEY_ORIGIN || undefined,
+    name: 'MapsHQ',
+  },
+
+  /**
    * OAuth 2.0 authorization server. This is separate from social sign-in,
    * where Stacks acts as a client of GitHub or another provider.
    *
@@ -132,9 +145,19 @@ export default {
   /**
    * Registration. Every account owner is a team (#69): a new user gets a
    * personal team, with them as owner, in the registration's transaction.
+   *
+   * Signing up agrees to the terms in force (#87): the form links them, the
+   * action refuses a sign-up that did not agree, and
+   * app/Listeners/Legal/RecordSignupTerms.ts records the acceptance on the
+   * new personal team, so the first request does not ask again.
    */
   registration: {
     personalTeams: true,
+    terms: {
+      url: '/legal/terms',
+      privacyUrl: '/legal/privacy',
+      version: mapshq.legal.termsVersion,
+    },
   },
 
   /**
@@ -213,6 +236,24 @@ export default {
    * per process for 30 s, which bounds how long a revoked key keeps working
    * elsewhere; `last_used_at` is written in batches.
    */
+  /**
+   * Team roles (#84, stacksjs/stacks#3590). `billing` manages the plan and
+   * receives usage and invoice mail with the owner (#81), without admin
+   * rights over keys and members.
+   */
+  teams: {
+    roles: ['owner', 'admin', 'billing', 'member', 'viewer'],
+    // Who invites, changes roles and removes members: `members.manage` in
+    // config/mapshq.ts `teamPermissions` (a test keeps the two equal).
+    managers: ['owner', 'admin'],
+    // Seats come from the team's plan (config/saas.ts `limits.seats`); active
+    // members and pending invitations both take one.
+    seatLimit: async (teamId: number) => {
+      const { entitlementsFor } = await import('../app/Billing/entitlements')
+      return (await entitlementsFor(teamId)).seats
+    },
+  },
+
   apiKeys: {
     header: 'X-MapsHQ-Key',
     prefixes: { publishable: 'mapshq_pk_', secret: 'mapshq_sk_' },

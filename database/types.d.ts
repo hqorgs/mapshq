@@ -5,6 +5,19 @@
 
 declare module '@stacksjs/database' {
   interface DatabaseSchema {
+    abuse_signals: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      api_key_id: number
+      team_id: number
+      window_start: string
+      requests: number
+      score: number
+      breakdown: unknown
+      action: "flagged" | "throttled" | "suspended"
+    }
     activities: {
       // columns
       id: number
@@ -17,6 +30,9 @@ declare module '@stacksjs/database' {
       subject_id: number
       causer: string
       properties: string
+      team_id: number
+      request_id: string
+      changes: string
       ip_address: string
       user_id: number
     }
@@ -32,6 +48,27 @@ declare module '@stacksjs/database' {
       value: number
       currency: string
       properties: string
+    }
+    api_keys: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      uuid: string
+      owner_type: string
+      owner_id: string
+      name: string
+      kind: string
+      prefix: string
+      key_hash: string
+      hint: string
+      scopes: string
+      allowed_origins: string
+      allowed_ips: string
+      expires_at: string
+      last_used_at: string
+      revoked_at: string
+      suspended_at: string
     }
     auction_items: {
       // columns
@@ -880,6 +917,15 @@ declare module '@stacksjs/database' {
       template_id: string
       customer_id: number
     }
+    hq_connect_codes: {
+      // columns
+      code_hash: string
+      app: string
+      status: string
+      sealed_grant: string | null
+      claim: string | null
+      expires_at: number
+    }
     index_build_source_releases: {
       // columns
       id: number
@@ -1218,6 +1264,39 @@ declare module '@stacksjs/database' {
       applied_coupon_id: string
       customer_id: number
       coupon_id: number
+    }
+    outbound_webhook_deliveries: {
+      // columns
+      id: string
+      endpoint_id: string
+      event: string
+      message_id: string
+      payload: string
+      payload_hash: string
+      attempt: number
+      status: string
+      status_code: number
+      duration_ms: number
+      response_excerpt: string
+      scheduled_at: number | bigint
+      completed_at: number | bigint
+      created_at: number | bigint
+    }
+    outbound_webhook_endpoints: {
+      // columns
+      id: string
+      owner_type: string
+      owner_id: string
+      url: string
+      events: string
+      secret: string
+      previous_secret: string
+      previous_secret_expires_at: number | bigint
+      status: string
+      failure_count: number
+      disabled_at: number | bigint
+      disabled_reason: string
+      created_at: number | bigint
     }
     page_revisions: {
       // columns
@@ -1913,7 +1992,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       team_id: number
       email: string
-      role: "admin" | "member" | "viewer"
+      role: "admin" | "billing" | "member" | "viewer"
       token_hash: string
       pending_key: string
       invited_by_user_id: number
@@ -1933,7 +2012,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       team_id: number
       user_id: number
-      role: "owner" | "admin" | "member" | "viewer"
+      role: "owner" | "admin" | "billing" | "member" | "viewer"
       status: "active" | "suspended"
     }
     teams: {
@@ -1948,6 +2027,10 @@ declare module '@stacksjs/database' {
       status: string
       terms_version: string
       terms_accepted_at: string
+      suspended_at: string
+      suspension_reason: string
+      usage_warnings: number
+      require_two_factor: number
     }
     transactions: {
       // columns
@@ -1964,18 +2047,51 @@ declare module '@stacksjs/database' {
       loyalty_points_redeemed: number
       order_id: number
     }
+    usage_counters: {
+      // columns
+      owner: string
+      meter: string
+      period: string
+      used: number
+      updated_at: string | null
+    }
+    usage_daily: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      project_id: number
+      api_key_id: number
+      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows"
+      day: string
+      count: number
+    }
     usage_events: {
       // columns
       id: number
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "ratePerSecond" | "seats"
       quantity: number
       idempotency_key: string
       metadata: unknown
       occurred_at: string
       team_id: number
+    }
+    usage_notices: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      meter: "sessions" | "requests"
+      period: string
+      threshold: number
+      used: number
+      mailed: number
+      sent_at: string
     }
     user_permissions: {
       // columns
@@ -1997,6 +2113,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       email_verified_at: string | null
       password_changed_at: string | null
+      last_login_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null

@@ -8,6 +8,12 @@
 
   Directive names are spelled without their at sign in this comment on
   purpose: stx reads directives inside comments too. --}}
+<script server>
+/** What the pages this layout wraps may declare in their own server script. */
+interface InheritedContext {
+  docsActive?: string
+}
+</script>
 <!DOCTYPE html>
 <html lang="en">
   <head>

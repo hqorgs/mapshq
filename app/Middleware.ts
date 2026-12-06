@@ -51,6 +51,9 @@ export default defineMiddleware({
   'compress': 'Compress',
   'development': 'DevelopmentOnly',
   'terms': 'EnsureTermsAccepted',
+  'twoFactor': 'RequireTwoFactor',
   'mapsKey': 'RequireMapsKey',
+  'meter': 'MeterUsage',
+  'enumeration': 'WatchEnumeration',
   // Add more middleware aliases here
 })

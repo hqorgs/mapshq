@@ -1,7 +1,9 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { revokeApiKey } from '@stacksjs/auth'
+import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { findTeamKey } from '../../Support/apiKeys'
+import { auditKey } from '../../Support/audit'
 
 /**
  * Revoke a key (#70). It stops working at once in this process and within
@@ -13,8 +15,11 @@ export default new Action({
   method: 'POST',
 
   async handle(request) {
-    const { key } = await findTeamKey(request, String(request.getParam('project')), String(request.getParam('key')))
+    const { project, key } = await findTeamKey(request, String(request.getParam('project')), String(request.getParam('key')))
     await revokeApiKey(key.id)
+    await auditKey('revoked', project, key)
+    // Customer webhooks (#86) listen for this.
+    dispatch('key:revoked', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind })
     return response.json({ data: { id: key.uuid, revoked: true } })
   },
 })

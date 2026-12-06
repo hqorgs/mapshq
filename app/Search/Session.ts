@@ -62,6 +62,28 @@ export async function suggestCall(token: string | null): Promise<SessionCall> {
 }
 
 /**
+ * How the next suggest with `token` will be billed, without counting it: what
+ * the quota check (#80) charges before the action runs. Another process can
+ * move the counter in between; `suggestCall` has the last word, and the meter
+ * settles any difference after the response.
+ */
+export async function predictSuggest(token: string | null): Promise<BillableUnit> {
+  if (!token)
+    return 'request'
+  const n = Number(await cache.get<number>(key(token)) ?? 0)
+  return n % config.mapshq.session.maxSuggests === 0 ? 'session' : 'none'
+}
+
+/** How the next retrieve with `token` will be billed, without counting it (see `predictSuggest`). */
+export async function predictRetrieve(token: string | null): Promise<BillableUnit> {
+  if (!token)
+    return 'request'
+  const n = Number(await cache.get<number>(key(token)) ?? 0)
+  const closedAt = await cache.get<number>(closedKey(token))
+  return n === 0 || closedAt === n ? 'session' : 'none'
+}
+
+/**
  * Count a retrieve: it closes the session. A retrieve with a token that had
  * no suggests in a live session is a session of its own.
  */

@@ -1,0 +1,164 @@
+<script server>
+/**
+ * The approve page for `buddy hq:connect mapshq` (#110, routes/hq.ts). The CLI
+ * opens it with the code it was issued; a signed-in member picks the team,
+ * types the confirmation code their terminal shows, and the CLI collects the
+ * project's keys on its next poll. Loading the page creates nothing: only the
+ * button does.
+ */
+const pageTitle = 'Connect an app'
+const noindex = true
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { withConnectReturn } from '@stacksjs/hq/connect-return'
+import type { ApprovableTeam } from '~/app/Hq/approval'
+
+// The confirmation code is deliberately not shown here: a page that displayed
+// it could be agreed with by somebody who was sent the link and has no
+// terminal at all.
+const code = new URLSearchParams(useRoute().query).get('code') || ''
+const status = state('loading') // loading | signed-out | invalid | no-team | ready | connected
+const appName = state('')
+const teams = state<ApprovableTeam[]>([])
+const team = state('')
+const connected = state('')
+const confirm = state('')
+const error = state('')
+const busy = state(false)
+
+// Signing in (with two-factor authentication when it is on) comes straight
+// back here, where the confirmation code is asked for.
+const signInHref = withConnectReturn('/login', code)
+const registerHref = withConnectReturn('/register', code)
+
+const chosen = () => teams().find(t => String(t.id) === team()) || null
+
+async function describe(): Promise<void> {
+  if (!code) {
+    status.set('invalid')
+    return
+  }
+  try {
+    const res = await fetch(`/api/cli/connect/${encodeURIComponent(code)}/describe`, { credentials: 'same-origin' })
+    if (res.status === 401) {
+      status.set('signed-out')
+      return
+    }
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.app) {
+      status.set('invalid')
+      return
+    }
+    appName.set(String(data.app))
+    teams.set(Array.isArray(data.teams) ? data.teams : [])
+    if (teams().length === 0) {
+      status.set('no-team')
+      return
+    }
+    team.set(String(teams()[0].id))
+    status.set('ready')
+  }
+  catch {
+    status.set('invalid')
+  }
+}
+
+async function approve(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  const typed = confirm().trim()
+  if (!typed) {
+    error.set('Enter the confirmation code your terminal is showing.')
+    return
+  }
+  busy.set(true)
+  error.set('')
+  try {
+    const res = await fetch(`/api/cli/connect/${encodeURIComponent(code)}/approve`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ confirm: typed, team: Number(team()) }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401) {
+      status.set('signed-out')
+      return
+    }
+    if (!res.ok) {
+      error.set(data.error || 'Could not approve the connection.')
+      return
+    }
+    connected.set(data.project?.name || appName())
+    status.set('connected')
+  }
+  catch {
+    error.set('Something went wrong. Please try again.')
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+describe()
+</script>
+
+@extends('default')
+@section('content')
+<div class="flex items-center justify-center px-6 py-12 min-h-[80dvh]">
+  <div class="max-w-md w-full">
+    <p :if="status() === 'loading'" class="text-center text-fg-muted text-sm">Checking the connection request…</p>
+
+    <div :if="status() === 'signed-out'" class="text-center">
+      <h1 class="font-semibold text-fg text-xl tracking-tight">Sign in to connect your app</h1>
+      <p class="mt-2 text-fg-muted text-sm">Your terminal is waiting for you to approve this connection. Sign in and you will come straight back here to enter the confirmation code it is showing.</p>
+      <div class="flex flex-col gap-3 mt-6">
+        <a :href="signInHref" class="block py-2.5 w-full font-semibold text-accent-ink text-center text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Sign in</a>
+        <a :href="registerHref" class="block py-2.5 w-full text-center text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Create an account</a>
+      </div>
+    </div>
+
+    <div :if="status() === 'invalid'" class="text-center">
+      <h1 class="font-semibold text-fg text-xl tracking-tight">This link is no longer valid</h1>
+      <p class="mt-2 text-fg-muted text-sm">A connection request lasts ten minutes and can be approved once. Run <code>buddy hq:connect mapshq</code> again to get a new one.</p>
+    </div>
+
+    <div :if="status() === 'no-team'" class="text-center">
+      <h1 class="font-semibold text-fg text-xl tracking-tight">No team can take this app</h1>
+      <p class="mt-2 text-fg-muted text-sm">Connecting an app creates a project and API keys, which a team's owners, admins and members can do. Ask an owner of your team to approve it, or create a team in the dashboard.</p>
+    </div>
+
+    <div :if="status() === 'connected'" class="text-center" role="status">
+      <h1 class="font-semibold text-fg text-xl tracking-tight">Connected</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ connected() }} is connected to MapsHQ. You can close this tab and return to your terminal, which now has the keys.</p>
+    </div>
+
+    <div :if="status() === 'ready'">
+      <div class="mb-6 text-center">
+        <h1 class="font-semibold text-fg text-xl tracking-tight">Connect {{ appName() }} to MapsHQ?</h1>
+        <p class="mt-2 text-fg-muted text-sm">The terminal that asked receives a secret API key for geocoding and a key that reads usage. Usage counts toward the team's plan.</p>
+      </div>
+      <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ error() }}</div>
+      <form @submit="approve">
+        <div :if="teams().length > 1" class="mb-4">
+          <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">Team</label>
+          <select id="connect-team" name="team" :model="team" class="px-3.5 py-2.5 w-full text-fg text-sm bg-surface border border-border rounded-control">
+            <option :for="t in teams()" :value="String(t.id)">{{ t.name }}</option>
+          </select>
+        </div>
+        <p class="mb-4 text-fg-muted text-sm">
+          <span :if="chosen()?.project">This reuses the project <strong>{{ chosen()?.project?.name }}</strong> in {{ chosen()?.name }}, and gives it two new keys.</span>
+          <span :if="chosen() && !chosen()?.project">This creates a project called <strong>{{ appName() }}</strong> in {{ chosen()?.name }}.</span>
+        </p>
+        <label for="connect-confirm" class="block mb-1.5 font-medium text-fg-muted text-xs">Confirmation code from your terminal</label>
+        <input id="connect-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-DEF" :model="confirm" class="mb-4 px-3.5 py-2.5 w-full font-mono text-center text-fg text-sm tracking-[0.2em] uppercase bg-surface border border-border rounded-control" aria-describedby="connect-confirm-help">
+        <button type="submit" :disabled="busy()" class="py-2.5 w-full font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? 'Connecting…' : 'Approve connection' }}</button>
+      </form>
+      <p id="connect-confirm-help" class="mt-4 text-center text-fg-muted text-xs">The command you ran printed this code. If you did not just run a connect command yourself, or you were sent this link, close this page.</p>
+    </div>
+  </div>
+</div>
+@endsection

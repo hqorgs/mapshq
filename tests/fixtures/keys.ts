@@ -2,6 +2,8 @@ import { createApiKey } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import Project from '../../app/Models/Project'
+import { clearProjectTeamCache } from '../../app/Support/projects'
+import { clearTeamSuspensionCache } from '../../app/Support/suspension'
 
 const { default: Team } = await import('@stacksjs/defaults/app/Models/Team.ts' as string) as { default: any }
 
@@ -18,6 +20,12 @@ export async function testProject(name = 'Feature Tests', options: { plan?: stri
     return { teamId: Number(existing.team_id), projectId: Number(existing.id) }
   const team = await Team.create({ name: `${name} Team` })
   const project = await Project.create({ team_id: team.id, name, slug })
+  // Answers cached per team or project outlive `refreshDatabase()` in this
+  // process, and ids restart after it: this team and project may share ids
+  // with an earlier file's.
+  clearProjectTeamCache()
+  clearTeamSuspensionCache()
+  invalidateEntitlements({ type: 'team', id: team.id })
   if (options.plan) {
     await db.insertInto('subscriptions').values({
       type: 'default',

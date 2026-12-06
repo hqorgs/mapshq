@@ -18,11 +18,23 @@ import type { SaasConfig } from '@stacksjs/types'
  * `buddy stripe:setup` creates the products, prices and billing meters and is
  * safe to re-run.
  */
+/**
+ * Stripe Tax's product tax code for every paid plan: software as a service for
+ * business use. MapsHQ sells API access to businesses, which is what decides
+ * the rate (and reverse charge) per jurisdiction once Stripe Tax is on
+ * (`config/mapshq.ts` `billing.automaticTax`, DEPLOY.md).
+ */
+const SAAS_TAX_CODE = 'txcd_10103001'
+
 export default {
   billing: {
     // Subscriptions belong to a team, never to the user who paid (#69).
     owner: 'team',
   },
+
+  // A team whose renewal fails keeps its plan while Stripe retries the charge,
+  // and drops to Free when Stripe gives up (#78, #80).
+  pastDueEntitles: true,
 
   plans: [
     {
@@ -38,6 +50,7 @@ export default {
     {
       key: 'pro',
       productName: 'MapsHQ Pro',
+      taxCode: SAAS_TAX_CODE,
       description: 'For production apps: higher allowances, overage instead of a cap, no attribution badge.',
       pricing: [
         { key: 'mapshq_pro_monthly', price: 2900, interval: 'month', currency: 'usd' },
@@ -56,6 +69,7 @@ export default {
     {
       key: 'business',
       productName: 'MapsHQ Business',
+      taxCode: SAAS_TAX_CODE,
       description: 'For high-volume products and teams: the largest allowances and lowest overage rates.',
       pricing: [
         { key: 'mapshq_business_monthly', price: 19900, interval: 'month', currency: 'usd' },
@@ -72,6 +86,23 @@ export default {
       features: ['unbranded'],
     },
   ],
+
+  // The Stripe customer portal (#82), kept in step by `buddy stripe:setup`:
+  // payment methods, billing details (with VAT/tax ids, which reverse-charge
+  // invoices need) and invoice history. Plan changes stay in MapsHQ's own
+  // POST /api/billing/plan, which carries the plan's overage prices with it;
+  // cancelling stops renewal at the period's end, as POST /api/billing/cancel does.
+  portal: {
+    headline: 'MapsHQ billing',
+    customerUpdate: ['email', 'name', 'address', 'tax_id'],
+    invoiceHistory: true,
+    paymentMethodUpdate: true,
+    cancel: 'at_period_end',
+    subscriptionUpdate: false,
+    privacyPolicyUrl: 'https://mapshq.org/legal/privacy',
+    termsOfServiceUrl: 'https://mapshq.org/legal/terms',
+    returnUrl: 'https://mapshq.org/dashboard/billing',
+  },
 
   currencies: ['usd'],
   coupons: [],

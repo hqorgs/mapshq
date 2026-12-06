@@ -1,5 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
-import { actingAs } from '@stacksjs/testing'
+import process from 'node:process'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { bootAppListeners } from '@stacksjs/events'
+import { resetRateLimiters } from '@stacksjs/router'
+import { actingAs, http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { config } from '@stacksjs/config'
 import Team from '../../../app/Models/Team'
@@ -64,5 +67,57 @@ describe('terms of service acceptance (#87)', () => {
 
   it('cannot be set through the teams API', async () => {
     await expect((async () => Team.update(carolTeam.id, { termsVersion: 'forged' } as never))()).rejects.toThrow('fillable')
+  })
+})
+
+describe('signing up agrees to the terms (#87)', () => {
+  beforeAll(async () => {
+    await bootAppListeners({ base: process.cwd() })
+  })
+
+  beforeEach(() => {
+    resetRateLimiters()
+  })
+
+  /**
+   * What the register form posts, as long after rendering as a person takes,
+   * with the CSRF cookie and the header the page copies it into.
+   */
+  const csrf = 'a'.repeat(64)
+  const signup = (email: string, extra: Record<string, unknown>) => http.post('/register', {
+    body: JSON.stringify({ name: 'Signup Person', email, password: 'correct horse battery staple', password_confirmation: 'correct horse battery staple', _hp: '', _renderedMs: 10_000, ...extra }),
+    headers: { 'Content-Type': 'application/json', 'Cookie': `X-CSRF-Token=${csrf}`, 'X-CSRF-Token': csrf },
+  })
+
+  async function personalTeamOf(email: string): Promise<any> {
+    const user = await User.where('email', email).first()
+    if (!user)
+      return null
+    const membership = await TeamMember.where('user_id', user.id).where('role', 'owner').first()
+    return membership ? await Team.find(membership.team_id) : null
+  }
+
+  it('refuses a sign-up that did not agree, and creates no account', async () => {
+    const res = await signup('unticked@signup.test', {})
+    expect(res.status).toBe(422)
+    expect(await User.where('email', 'unticked@signup.test').first()).toBeFalsy()
+  })
+
+  it('records the agreed version on the new personal team, so the dashboard does not ask again', async () => {
+    const before = Date.now()
+    const res = await signup('ticked@signup.test', { terms_accepted: true, terms_version: config.mapshq.legal.termsVersion })
+    expect(res.status).toBe(200)
+
+    // `user:registered` is fire-and-forget; its listener lands just after the response.
+    let team: any = null
+    for (let i = 0; i < 50 && !(team?.terms_version ?? team?.termsVersion); i++) {
+      await Bun.sleep(20)
+      team = await personalTeamOf('ticked@signup.test')
+    }
+    expect(team.terms_version ?? team.termsVersion).toBe(config.mapshq.legal.termsVersion)
+    expect(new Date(team.terms_accepted_at ?? team.termsAcceptedAt).getTime()).toBeGreaterThanOrEqual(before - 1000)
+
+    const user = await User.where('email', 'ticked@signup.test').first()
+    expect((await actingAs(user).post('/api/projects', { name: 'Day One' })).status).toBe(201)
   })
 })

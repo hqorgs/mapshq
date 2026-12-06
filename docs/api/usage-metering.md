@@ -1,0 +1,114 @@
+# Usage metering
+
+How MapsHQ counts what it bills (#75). Plans and prices are ADR 0005.
+
+## What counts
+
+| Endpoint | Counts | Billing meter |
+|---|---|---|
+| `GET /v1/suggest` with a `session_token` | one `suggest_sessions` for the call that starts a session, nothing for the rest of it | `sessions` |
+| `GET /v1/suggest` without a token | one `geocode_requests` | `requests` |
+| `GET /v1/retrieve/{id}` | nothing inside a session; one `geocode_requests` without a token | `requests` |
+| `GET /v1/search` | one `geocode_requests` | `requests` |
+| `GET /v1/reverse` | one `reverse_requests` | `requests` |
+| `GET /v1/attribution` | nothing | |
+| `POST /v1/verify` (#141) | one `verify_requests` | `requests` |
+| `POST /v1/batch` (#142) | one `batch_rows` per row | `requests` |
+
+Only successful answers count: a 4xx or 5xx is never billed. Keys with the `internal` scope
+(`buddy maps:internal-key`, for probes and load tests) are never counted.
+
+## Where it is stored
+
+- `usage_counters`: per team, billing meter and UTC month. Quotas (#80), overage (#79) and
+  `GET /v1/usage` (#83) read it.
+- `usage_daily`: per API key, endpoint meter and UTC day, with the key's project and team, for the
+  dashboard's breakdown. A team's daily rows sum to its monthly counters.
+
+Counting happens in memory on the request path; the counters are written every
+`metering.flushSeconds` (config/mapshq.ts, 10 seconds, `MAPS_METERING_FLUSH_SECONDS`) with one additive upsert per row, so any
+number of API processes converge on the same totals. A graceful stop writes what is buffered. A
+hard crash loses at most one flush interval.
+
+Implementation: `app/Billing/meter.ts`, `app/Middleware/MeterUsage.ts`, `routes/v1.ts`
+(`meter:` on each route). Exactness is tested in `tests/feature/billing/metering-replay.test.ts`.
+
+## Quotas
+
+Each billable request is admitted against its team's monthly allowance of the billing meter it is
+expected to cost, before the action runs (#80, `app/Billing/policy.ts`):
+
+- **Free** (no overage) is a hard cap. The request that would pass the allowance, plus
+  `quota.freeGracePercent` (0, ADR 0005), is refused with `429 quota_exceeded`: the body carries
+  `upgrade_url` and `reset_at` (the first instant of next UTC month), `Retry-After` counts down to
+  it, and `X-HQ-Usage` reports the meter `over`. A refused request is not billed.
+- **Pro and Business** are never refused. Past the allowance the request is served,
+  `X-HQ-Usage` reports `over`, and the overage is billed (#79).
+- A team whose renewal is `past_due` keeps its paid plan while Stripe retries the charge
+  (`pastDueEntitles` in config/saas.ts) and drops to Free when Stripe gives up.
+- An upgrade takes effect on the next request: subscription changes clear the team's cached
+  entitlements.
+
+Every billable answer carries `X-HQ-Usage: <meter>;<used>;<limit>;<state>[;upgrade=<url>]`.
+
+Sessions and requests are separate meters: a team out of requests can still start typeahead
+sessions, and the other way round. The meter is predicted from the request: suggest and retrieve
+with a `session_token` cost a session, or nothing when the session is already counted, and a call
+that costs nothing is never refused. So a session started under the cap runs to its end.
+
+Admission is shared by every API process through the cache's Redis. A process leases units ten at
+a time and the leases are cut at the cap, so the processes together never admit more than the
+allowance. A unit a process leased and has not spent stays unavailable to the others until its
+next flush, so near the cap a request can be refused up to one flush interval early; it is never
+admitted late. A unit admitted for a request that then fails, or turns out to cost nothing, is
+given back.
+
+Tested in `tests/feature/billing/quota.test.ts` and, across two processes,
+`tests/feature/search/limits-two-processes.test.ts`.
+
+## Reading usage
+
+`GET /v1/usage` (#83) answers the key's team for this month with a secret key holding the
+`usage:read` scope (publishable keys cannot hold it). Per billing meter: `used`, `limit` (`null` when
+unlimited), `period`, `state`, `upgradeUrl` (the HQ usage shape), plus `overage` (units past the
+allowance on a paid plan), `projected` (this month's pace carried to its end) and
+`projectedOverage`. `daily=1` adds one row per day and endpoint meter; `project_id` and `key_id`
+narrow it to one project or key of the team. The numbers come from `app/Billing/usage.ts`, the same
+function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
+written. A report is reused for `usage.cacheSeconds` (5).
+
+## Usage notices
+
+Every five minutes `SendUsageNoticesJob` (#81) emails a team's owner and `billing` members when a
+meter reaches `quota.noticeThresholds` percent of its allowance (80 and 100). Each threshold is sent
+once per team, meter and month (`usage_notices`, unique). When several thresholds were crossed
+between two scans only the highest is mailed. Free teams are told what happens at the cap and where
+to upgrade; paid teams the overage rate and this month's projected cost. A team can turn off the
+early warning (`usageWarnings` on the team), never the 100% notice. Each notice also dispatches
+`usage:threshold_reached` for customer webhooks (#86). Unlimited meters get no notice.
+
+## Overage billing
+
+Every hour `ReportOverageJob` (#79, `app/Billing/overage.ts`) reports a Pro or Business team's units
+past its allowance to Stripe as meter events on the plan's overage meter (`mapshq_sessions`,
+`mapshq_requests` in config/saas.ts). Stripe prices them with the plan's overage price and adds them
+to the next invoice.
+
+Overage is reported by closed UTC day. A day's units per billing meter come from `usage_daily`,
+whose rows sum to the monthly counters; the day's overage is the units past the allowance that
+accrued that day. A day counts as closed once it ended three flush intervals and a minute ago, so
+no process still holds unwritten units for it; today's units are reported tomorrow. Each day is
+reported once: the framework's `reportOverageSlice` records it in `payment_usage_reports`, and the
+meter event's identifier is the day, so a re-run, a crash half way or two runs at once bill nothing
+twice. A refused report fails the job and is retried on the next run.
+
+The allowance is a calendar month (UTC), like the counters. Each unit past it is billed once, on the
+Stripe invoice whose period contains the day it was used, with a timestamp at the end of that day.
+Stripe accepts meter events up to 35 days old, so days older than 34 days are not reported. The
+customer billed is the Stripe customer of the user who pays for the team's subscription; a team over
+its allowance whose payer has no customer is logged and reported once one exists. Free teams are
+never reported: they are refused at the allowance instead.
+
+Tested in `tests/feature/billing/overage.test.ts`. With a real `sk_test_` key in
+`STRIPE_SECRET_KEY`, the same file checks that the overage reaches the customer's meter in Stripe
+test mode.

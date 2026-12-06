@@ -12,6 +12,8 @@ import type { RouteRegistry } from '@stacksjs/router'
 export type { RouteDefinition, RouteRegistry } from '@stacksjs/router'
 
 export default {
+  // The HQ connect and usage endpoints (#109) at the exact paths HQ clients call.
+  hq: { path: 'hq', prefix: '' },
   api: 'api',
   v1: 'v1',
 } satisfies RouteRegistry

@@ -1,5 +1,6 @@
 import type { SecurityConfig } from '@stacksjs/types'
 import { ApiError, problemResponse } from '../app/Support/ApiError'
+import mapshq from './mapshq'
 
 /**
  * **Services**
@@ -40,12 +41,18 @@ export default {
   rateLimiters: {
     // `/v1` (#74): each API key spends its own budget (the key middleware runs
     // first and names it), sized by its team's plan (`ratePerSecond` in
-    // config/saas.ts, #76). A refusal is a `rate_limited` problem (#63) with
-    // Retry-After and the RateLimit headers.
+    // config/saas.ts, #76), or `mapshq.abuse.throttle.perSecond` while the key
+    // is throttled for enumeration (#67). A refusal is a `rate_limited`
+    // problem (#63) with Retry-After and the RateLimit headers.
     v1: {
-      key: (request: { _apiKey?: { id: number } }) => `key:${request._apiKey?.id ?? 'none'}`,
+      // A throttled key gets a budget of its own: the limit is cached per
+      // limiter key, so the same key would keep its plan's limit until then.
+      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean } }) => `key:${request._apiKey?.id ?? 'none'}${request._maps?.throttled ? ':throttled' : ''}`,
       // Without a verified key the key middleware has already refused the request.
-      limit: (request: { _maps?: { entitlements: { ratePerSecond: number } } }) => ({ max: request._maps?.entitlements.ratePerSecond ?? 1, per: 'second' as const }),
+      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean } }) => ({
+        max: request._maps?.throttled ? Math.min(mapshq.abuse.throttle.perSecond, request._maps.entitlements.ratePerSecond) : request._maps?.entitlements.ratePerSecond ?? 1,
+        per: 'second' as const,
+      }),
       refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }) =>
         problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, { retryAfter })),
     },

@@ -45,7 +45,7 @@
     "generate": "./buddy generate",
     "typecheck": "bun run typecheck:app",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
-    "typecheck:views": "bun x --bun stx typecheck --lib storage/framework/types/request-context.d.ts --lib storage/framework/types/browser-composables.d.ts 'resources/**/*.stx'",
+    "typecheck:views": "bun x --bun stx typecheck --lib storage/framework/types/request-context.d.ts --lib storage/framework/types/browser-composables.d.ts --lib storage/framework/types/env.d.ts --lib config/mapshq.ts 'resources/**/*.stx'",
     "typecheck:clean": "bunx --bun rimraf storage/framework/.cache/typescript",
     "types:check": "bun run typecheck",
     "types:fix": "./buddy types:fix",
@@ -57,11 +57,11 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
-    "@stacksjs/actions": "^0.75.770",
-    "@stacksjs/env": "^0.75.770",
-    "@stacksjs/path": "^0.75.770",
-    "@stacksjs/stx": "0.2.1000",
-    "stacks": "^0.75.770"
+    "@stacksjs/actions": "^0.75.797",
+    "@stacksjs/env": "^0.75.797",
+    "@stacksjs/path": "^0.75.797",
+    "@stacksjs/stx": "0.2.1012",
+    "stacks": "^0.75.797"
   },
   "workspaces": [
     "storage/framework",
@@ -79,7 +79,7 @@
   "devDependencies": {
     "@actions/expressions": "0.3.61",
     "@stacksjs/components": "0.2.1000",
-    "better-dx": "^0.2.41",
+    "better-dx": "^0.2.44",
     "bun-plugin-stx": "0.2.1000",
     "ts-maps": "^0.5.12"
   },

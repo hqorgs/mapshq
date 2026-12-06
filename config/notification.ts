@@ -30,4 +30,31 @@ export default {
     enabled: true,
     body: true,
   },
+
+  /**
+   * **Customer Webhooks** (#86, app/Webhooks/customer.ts)
+   *
+   * The events a team's endpoints may subscribe to; anything else is refused
+   * at subscription and at dispatch. Listeners in app/Listeners/Webhooks/
+   * turn MapsHQ's internal events into these. Batch events arrive with batch
+   * geocoding (#142, #143).
+   */
+  webhooks: {
+    events: {
+      'apikey.rotated': { description: 'An API key was rotated; the old key works until previous_key_valid_until.' },
+      'apikey.revoked': { description: 'An API key was revoked and stops working within 30 seconds.' },
+      'usage.threshold_reached': { description: 'A billing meter crossed a usage notice threshold (80% or 100% of the monthly allowance).' },
+      'quota.exceeded': { description: 'A plan without overage used its whole monthly allowance of a meter; requests are refused until resets_at.' },
+      'subscription.updated': { description: 'The team\'s plan, subscription status or end date changed.' },
+      'payment.failed': { description: 'A renewal payment failed; next_attempt is null once retries have stopped.' },
+    },
+    retentionDays: 30,
+    maxAttempts: 8,
+    disableAfterFailures: 30,
+    timeoutMs: 10_000,
+    async onEndpointDisabled(endpoint) {
+      const { announceEndpointDisabled } = await import('../app/Webhooks/customer')
+      await announceEndpointDisabled(endpoint)
+    },
+  },
 } satisfies NotificationConfig

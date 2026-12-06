@@ -18,11 +18,13 @@ for people and may change.
 | 403 | `scope_not_allowed` | The key's scopes do not include this endpoint |
 | 403 | `secret_key_in_url` | A secret key sent as a query parameter |
 | 403 | `ip_not_allowed` | A secret key used from an address outside its allowed IP ranges |
+| 403 | `key_suspended` | The key is suspended (an abuse hold); it works again once reinstated |
+| 403 | `team_suspended` | The account is suspended; `detail` says why. Every key of the account is refused |
 | 404 | `not_found` | Unknown id, or a removed feature's id after its grace period (`config.mapshq.ids.tombstoneDays`, 365 days) |
 | 410 | `gone` | A removed feature's id within its grace period, or an address whose street merged into one without its number (#58) |
 | 422 | `unprocessable` | Verify or batch input that parses but cannot be used |
 | 429 | `rate_limited` | Too many requests; `Retry-After` says when to retry |
-| 429 | `quota_exceeded` | Free-plan hard cap; `upgrade_url` says where to upgrade |
+| 429 | `quota_exceeded` | Free-plan hard cap; `upgrade_url` says where to upgrade, `reset_at` when the allowance renews, and `Retry-After` counts down to it |
 | 500 | `internal_error` | An unexpected failure; the body carries no detail, quote `request_id` to support |
 | 503 | `unavailable` | No index release is loaded; `Retry-After` is set |
 

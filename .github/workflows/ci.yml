@@ -83,6 +83,11 @@ jobs:
       - name: Typecheck
         run: bun buddy test:types
 
+      - name: Typecheck views
+        # tsc cannot see inside .stx files; stx checks their script blocks and
+        # template expressions against the same app types.
+        run: bun run typecheck:views
+
   test:
     name: Test
     needs: [lint, typecheck]

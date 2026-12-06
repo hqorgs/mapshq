@@ -12,7 +12,7 @@ const pageDescription = 'What personal data MapsHQ handles, why, for how long an
 const canonicalPath = '/legal/privacy'
 
 const r = config.mapshq.privacy.retention
-const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 const retention = {
   requestLogs: plural(r.requestLogsDays, 'day'),
   sessions: plural(r.suggestSessionsHours, 'hour'),
@@ -21,6 +21,11 @@ const retention = {
   closedAccount: plural(r.closedAccountDays, 'day'),
   auditLog: plural(r.auditLogDays, 'day'),
 }
+// `false` keeps delivery attempts until the endpoint is deleted (Stacks notification.webhooks.retentionDays).
+const webhookRetentionDays = config.notification.webhooks?.retentionDays ?? 30
+const webhookDeliveriesKept = webhookRetentionDays === false
+  ? 'They are kept until the endpoint they were sent to is deleted.'
+  : `Attempts are deleted after ${plural(webhookRetentionDays, 'day')}.`
 </script>
 
 @extends('default')
@@ -44,7 +49,8 @@ const retention = {
 
   <h2 id="accounts">2. Customer accounts</h2>
   <p>When you create an account we keep your name, email address, password (as a one-way hash), team and project names, team membership and roles, API key metadata (keys themselves are stored only as hashes and shown once), the terms version your team accepted and when, and your usage counts. We use them to run your account, bill you, send service and security email, and answer support requests. The legal basis is the contract with you and, for security, our legitimate interest in protecting the Service.</p>
-  <p>Changes to keys, plans, projects and members are recorded in an activity log that your team's owners and admins can read. Entries are deleted after <strong>{{ retention.auditLog }}</strong>.</p>
+  <p>Changes to keys, plans, projects, members and webhook endpoints are recorded in an activity log that your team's owners and admins can read. Entries are deleted after <strong>{{ retention.auditLog }}</strong>.</p>
+  <p>If your team registers webhook endpoints, we keep each delivery attempt (the event sent, your endpoint's answer and how long it took) so your team can inspect and resend it. {{ webhookDeliveriesKept }} Events describe your account (keys, usage, plan and payments), never searches.</p>
   <p>When an account is closed we delete or anonymise its data within <strong>{{ retention.closedAccount }}</strong>, except invoices and payment records, which we keep for as long as tax law requires. One-time codes for connecting another Stacks app expire after <strong>{{ retention.connectCodes }}</strong>.</p>
 
   <h2 id="payments">3. Payments</h2>

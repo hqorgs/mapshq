@@ -5,6 +5,7 @@ import { config } from '@stacksjs/config'
 import { HttpError } from '@stacksjs/error-handling'
 import { response } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
+import { auditKey } from '../../Support/audit'
 import { checkKeyRules, presentKey, projectOwner, stringList } from '../../Support/apiKeys'
 import { findTeamProject } from '../../Support/projects'
 
@@ -46,6 +47,7 @@ export default new Action({
       throw new HttpError(422, 'expires_at must be a date in the future.')
 
     const { plaintext, key } = await createApiKey({ owner, name: String(request.get('name')).trim(), ...rules, expiresAt: expires })
+    await auditKey('created', project, key, { properties: { scopes: key.scopes } })
     return response.json({ data: { ...presentKey(key), key: plaintext } }, 201)
   },
 })

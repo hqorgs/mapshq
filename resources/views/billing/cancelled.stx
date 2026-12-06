@@ -1,0 +1,17 @@
+<script server>
+/** Where Stripe sends a customer who left checkout without paying (#77). */
+const pageTitle = 'Checkout cancelled'
+const noindex = true
+</script>
+
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-16 sm:px-6 max-w-xl">
+  <h1 class="font-semibold text-2xl text-fg tracking-tight">No changes were made</h1>
+  <p class="mt-3 text-fg-muted">You left checkout before paying, so nothing was charged and your team stays on its current plan.</p>
+  <ul class="flex flex-col gap-1 mt-8 text-sm">
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/pricing">Compare plans</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/dashboard">Back to the dashboard</a></li>
+  </ul>
+</div>
+@endsection

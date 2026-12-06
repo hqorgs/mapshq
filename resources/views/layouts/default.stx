@@ -8,6 +8,12 @@
   Directive names are spelled without their at sign in this comment on
   purpose: stx reads directives inside comments too, and a layout whose
   comment names its own extends line extends itself forever. --}}
+<script server>
+/** What the pages this layout wraps may declare in their own server script. */
+interface InheritedContext {
+  navActive?: string
+}
+</script>
 <!DOCTYPE html>
 <html lang="en">
   <head>

@@ -41,6 +41,42 @@ const mapshq = {
     pointer: env.MAPS_RELEASE_POINTER ?? 'storage/maps/current.json',
   },
 
+  /**
+   * Enumeration and scraping detection (#67, `app/Security/enumeration.ts`).
+   * Each key's queries are reduced to counters per window (hashed prefixes,
+   * lengths, number and proximity cells, never the text), and a scheduled
+   * job scores every window that had enough traffic.
+   */
+  abuse: {
+    windowMinutes: 10,
+    /** Windows with fewer requests than this are not scored: too little to tell a pattern. */
+    minRequests: 100,
+    /** How much each signal (0 to 1) adds to the score (capped at 1). */
+    weights: {
+      /** Most requests start with a 3-character prefix not seen before in the window. */
+      distinctPrefixes: 0.35,
+      /** Successive prefixes step through the alphabet. */
+      prefixSequence: 0.35,
+      /** Consecutive house numbers on the same street text. */
+      houseNumberWalk: 0.6,
+      /** The proximity point moves on almost every request. */
+      proximitySweep: 0.35,
+      /** Suggest calls without a session token and with no retrieve. */
+      noSession: 0.15,
+    },
+    thresholds: {
+      /** Recorded and the team alerted. */
+      flag: 0.5,
+      /** The key's rate limit tightens for `throttle.minutes`. */
+      throttle: 0.7,
+    },
+    throttle: { perSecond: 1, minutes: 60 },
+    /** Throttled windows in a row before the key is suspended pending review. */
+    suspendAfter: 3,
+    /** Alerts to the MapsHQ team: an address, plus the chat channel when one is configured. */
+    alertEmail: env.MAPSHQ_ABUSE_EMAIL || '',
+  },
+
   /** Public ids across releases (#58, `app/Search/redirects.ts`). */
   ids: {
     /**
@@ -97,6 +133,67 @@ const mapshq = {
     rotationOverlapSeconds: 24 * 60 * 60,
     /** Keys per project, a bound on abuse rather than a plan limit. */
     maxPerProject: 50,
+    /**
+     * Requests per minute one client address may make to `/v1` with a missing,
+     * unknown, revoked or expired key, across every process (#74). Past it
+     * the answer is `rate_limited` instead of the 401, so guessing keys or
+     * hammering without one costs no more than a key-check each.
+     */
+    refusedPerMinute: 30,
+  },
+
+  /**
+   * Usage metering (#75, app/Billing/meter.ts): how often buffered units are
+   * written. A hard crash loses at most this much; a graceful stop loses
+   * nothing. It is also how long a quota unit leased by one process and not
+   * spent there stays unavailable to the others (#80).
+   */
+  metering: {
+    flushSeconds: env.MAPS_METERING_FLUSH_SECONDS ?? 10,
+  },
+
+  /**
+   * Monthly allowances (#80, app/Billing/policy.ts). A plan without overage
+   * (Free) is refused once its allowance is spent; a paid plan is served and
+   * bills the overage (#79).
+   */
+  billing: {
+    /**
+     * Where Stripe sends a customer back to after checkout and the portal:
+     * resources/views/billing/ (`/success`, `/cancelled`), until the dashboard's
+     * billing page (#123) takes over.
+     */
+    returnPath: '/billing',
+    /**
+     * Stripe Tax on checkouts. Off until MapsHQ is registered to collect tax
+     * where it sells and Stripe Tax is set up (#82); tax ids are collected
+     * either way.
+     */
+    automaticTax: false,
+  },
+
+  quota: {
+    /**
+     * Share of the Free allowance still served past it, in percent. ADR 0005
+     * gives Free a hard cap with no grace.
+     */
+    freeGracePercent: 0,
+    /** Where a refused team is sent to upgrade: the pricing page (#116). */
+    upgradeUrl: 'https://mapshq.org/pricing',
+    /**
+     * Percent of a meter's allowance at which owners and billing members are
+     * emailed, once each per period (#81). The last is the allowance itself
+     * and is always sent; a team may turn the earlier ones off.
+     */
+    noticeThresholds: [80, 100] as number[],
+    /** Where a notice links: the dashboard's billing page (#123). */
+    billingUrl: 'https://mapshq.org/dashboard/billing',
+  },
+
+  /** `GET /v1/usage` (#83, app/Billing/usage.ts). */
+  usage: {
+    /** How long a team's report is reused, so polling it stays cheap. */
+    cacheSeconds: 5,
   },
 
   /** Billing sessions (ADR 0004): suggests sharing a `session_token`. */
@@ -195,6 +292,37 @@ const mapshq = {
   legal: {
     termsVersion: '0.1-draft',
   },
+
+  /**
+   * Customer webhooks (#86, app/Webhooks/, config/notification.ts
+   * `webhooks`): how many endpoints a team may register, where the email
+   * about an endpoint switched off for failing sends people, and the version
+   * every event's `data.api_version` carries.
+   */
+  webhooks: {
+    maxEndpointsPerTeam: 10,
+    dashboardUrl: 'https://mapshq.org/dashboard/webhooks',
+    apiVersion: 'v1',
+  },
+
+  /**
+   * What each team role may do (#84): the one permission matrix. Routes take
+   * it as `team:<roles>` middleware through `teamCan()`
+   * (app/Support/team-permissions.ts); roles are config/auth.ts `teams.roles`.
+   * `members.manage` is also `auth.teams.managers`, the framework's
+   * `/api/teams/{id}/people`, `/invitations` and `/members` routes.
+   */
+  teamPermissions: {
+    'keys.view': ['owner', 'admin', 'member', 'viewer'],
+    'keys.manage': ['owner', 'admin', 'member'],
+    'projects.manage': ['owner', 'admin', 'member'],
+    'billing.manage': ['owner', 'billing'],
+    'usage.view': ['owner', 'admin', 'billing', 'member', 'viewer'],
+    'members.manage': ['owner', 'admin'],
+    'audit.view': ['owner', 'admin'],
+    'webhooks.manage': ['owner', 'admin', 'member'],
+    'terms.accept': ['owner', 'admin'],
+  } satisfies Record<string, readonly string[]>,
 }
 
 export type MapshqConfig = typeof mapshq

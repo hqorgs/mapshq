@@ -1,11 +1,13 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
-import { createApiKey, revokeApiKey } from '@stacksjs/auth'
+import { createApiKey, revokeApiKey, suspendApiKey, unsuspendApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { invalidateEntitlements } from '@stacksjs/payments'
+import { resetRateLimiters } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { reinstateTeam, suspendTeam } from '../../../app/Support/suspension'
 import { featureProject, testProject } from '../../fixtures/keys'
 import { sampleDocuments } from '../../fixtures/sample'
 
@@ -67,6 +69,66 @@ describe('API keys on /v1 (#74)', () => {
   it('lets a preflight through without a key', async () => {
     const res = await http.options('/v1/suggest', { headers: { 'Origin': 'https://shop.example', 'Access-Control-Request-Method': 'GET' } })
     expect(res.status).toBeLessThan(400)
+  })
+
+  it('refuses a key used from outside its allowed addresses (403 ip_not_allowed)', async () => {
+    const pinned = await createApiKey({ owner, name: 'Pinned', kind: 'secret', scopes: ['geocode'], allowedIps: ['203.0.113.0/24'] })
+    await problem(await suggest({ 'X-MapsHQ-Key': pinned.plaintext, 'X-Forwarded-For': '198.51.100.20' }), 403, 'ip_not_allowed')
+    expect((await suggest({ 'X-MapsHQ-Key': pinned.plaintext, 'X-Forwarded-For': '203.0.113.9' })).status).toBe(200)
+  })
+
+  it('refuses a suspended key (403 key_suspended) until it is reinstated', async () => {
+    const held = await createApiKey({ owner, name: 'Held', kind: 'secret', scopes: ['geocode'] })
+    const headers = { 'X-MapsHQ-Key': held.plaintext }
+    expect((await suggest(headers)).status).toBe(200)
+    await suspendApiKey(held.key.id)
+    await problem(await suggest(headers), 403, 'key_suspended')
+    await unsuspendApiKey(held.key.id)
+    expect((await suggest(headers)).status).toBe(200)
+  })
+
+  it('refuses every key of a suspended team (403 team_suspended), with the reason, until it is reinstated', async () => {
+    const { teamId, projectId } = await testProject('Suspended Team', { plan: 'mapshq_business_monthly' })
+    const { plaintext } = await createApiKey({ owner: { type: 'Project', id: projectId }, name: 'Theirs', kind: 'secret', scopes: ['geocode'] })
+    const headers = { 'X-MapsHQ-Key': plaintext }
+    expect((await suggest(headers)).status).toBe(200)
+
+    expect(await suspendTeam(teamId, 'Suspended for address enumeration; contact support@mapshq.org')).toBe(true)
+    const res = await suggest(headers)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ code: 'team_suspended', status: 403, detail: 'Suspended for address enumeration; contact support@mapshq.org' })
+    // Other teams are untouched.
+    expect((await suggest({ 'X-MapsHQ-Key': keys.secret! })).status).toBe(200)
+
+    expect(await reinstateTeam(teamId)).toBe(true)
+    expect((await suggest(headers)).status).toBe(200)
+    await expect(suspendTeam(teamId, '  ')).rejects.toThrow('reason')
+    expect(await suspendTeam(999_999, 'nobody')).toBe(false)
+  })
+
+  it('gives an address without a working key a small budget of refusals, then 429 rate_limited', async () => {
+    const keysConfig = config.mapshq.keys as { refusedPerMinute: number }
+    const before = keysConfig.refusedPerMinute
+    keysConfig.refusedPerMinute = 3
+    resetRateLimiters()
+    try {
+      const from = (address: string, extra: Record<string, string> = {}) => ({ 'X-Forwarded-For': address, ...extra })
+      await problem(await suggest(from('198.51.100.7')), 401, 'missing_key')
+      await problem(await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': 'mapshq_sk_guess1' })), 401, 'invalid_key')
+      await problem(await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': keys.revoked! })), 401, 'invalid_key')
+      const limited = await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': 'mapshq_sk_guess2' }))
+      expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+      await problem(limited, 429, 'rate_limited')
+
+      // A working key from the same address spends its own budget, not this one.
+      expect((await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': keys.secret! }))).status).toBe(200)
+      // Another address has a budget of its own.
+      await problem(await suggest(from('198.51.100.8')), 401, 'missing_key')
+    }
+    finally {
+      keysConfig.refusedPerMinute = before
+      resetRateLimiters()
+    }
   })
 
   it('refuses a key whose project is gone (401 invalid_key)', async () => {

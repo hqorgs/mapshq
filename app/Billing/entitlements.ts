@@ -20,8 +20,12 @@ export type BillingMeter = 'sessions' | 'requests'
 
 export interface MapsEntitlements {
   plan: PlanKey
-  /** `free` is a team with no subscription; `active` and `trialing` come from Stripe. */
-  status: 'active' | 'trialing' | 'free'
+  /**
+   * `free` is a team with no subscription; `active` and `trialing` come from
+   * Stripe, and `past_due` is a paid plan whose renewal is being retried: it
+   * keeps its limits until Stripe gives up (#78).
+   */
+  status: 'active' | 'trialing' | 'past_due' | 'free'
   /** Included per billing period; `null` is unlimited. */
   allowance: Record<BillingMeter, number | null>
   /** Requests per second for each API key. */
@@ -34,6 +38,8 @@ export interface MapsEntitlements {
   unbranded: boolean
   periodStart: Date | null
   periodEnd: Date | null
+  /** The entitling subscription's row id; `null` on Free. Overage is billed to its customer (#79). */
+  subscriptionId: number | null
 }
 
 /** A config/saas.ts plan without a limit the API depends on is a deploy-time mistake, not a free pass. */
@@ -69,5 +75,6 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     unbranded: granted.features.includes('unbranded'),
     periodStart: granted.periodStart,
     periodEnd: granted.periodEnd,
+    subscriptionId: granted.subscriptionId,
   }
 }

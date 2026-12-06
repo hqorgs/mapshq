@@ -15,23 +15,25 @@ export const teams = Array.isArray($props.teams) ? $props.teams : []
 const user = $props.user || {}
 export const userName = user.name || 'Account'
 export const userEmail = user.email || ''
-export const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?'
+export const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]?.toUpperCase() ?? '').join('') || '?'
 
 // Every page the sidebar links to is a command; the palette filters them as
 // the query is typed.
 export const commands = (area === 'admin' ? adminGroups : dashboardGroups)
   .flatMap(group => group.links.map(link => ({ label: link.label, href: link.href, group: group.label, search: `${link.label} ${group.label}`.toLowerCase() })))
+
+defineClientPayload({ commands })
 </script>
 
 <script client>
+import { useHotkey } from '@stacksjs/stx/composables'
+
 const navOpen = state(false)
 const paletteOpen = state(false)
 const query = state('')
-const commandList = {{ commands }}
+const matches = derived(() => commands.filter(command => isMatch(command.search)))
 
-const matches = derived(() => commandList.filter(command => isMatch(command.search)))
-
-function isMatch(text) {
+function isMatch(text: string) {
   const q = query().trim().toLowerCase()
   return q === '' || text.includes(q)
 }
@@ -41,12 +43,12 @@ function openPalette() {
   paletteOpen.set(true)
 }
 
-function go(href) {
+function go(href: string) {
   paletteOpen.set(false)
   navigate(href)
 }
 
-useHotkey(['meta+k', 'ctrl+k'], (event) => {
+useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
   event.preventDefault()
   if (paletteOpen()) paletteOpen.set(false)
   else openPalette()

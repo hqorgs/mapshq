@@ -1,0 +1,221 @@
+/**
+ * Subscriptions (#77): a team moves between Free and the paid plans through
+ * the framework's billing package. The team is what a subscription entitles;
+ * the member who checks out pays (their Stripe customer). Only owners and
+ * billing members get here (`billing.manage` in config/mapshq.ts `teamPermissions`).
+ *
+ * - Checkout subscribes a team on Free to a paid plan's price (monthly or
+ *   yearly), with the plan's overage prices, Stripe Tax and tax id entry.
+ * - A plan change that costs more applies now, prorated; one that costs less
+ *   applies at the end of the period, so the team keeps what it paid for.
+ *   Asking for the current plan again takes back a scheduled downgrade.
+ * - Cancelling stops renewal at the period's end; resuming undoes that.
+ * - The customer portal manages payment methods, billing details and invoices.
+ *
+ * Every state-changing call carries an idempotency key: the request's
+ * `Idempotency-Key` header when it sends one, so a retried request is
+ * answered by Stripe without doing anything twice.
+ */
+
+import type { TeamAuthRequest } from '@stacksjs/auth'
+import type { PlanKey } from './entitlements'
+import { resolveAuthenticatedMembership, resolveAuthenticatedUser } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
+import { HttpError } from '@stacksjs/error-handling'
+import { cancelPendingPlanChange, changePlan as changeStripePlan, findPlan, invalidateEntitlements, manageBillingPortal, manageSubscription, pendingPlanChange, planCheckout, stacksIdempotencyKey } from '@stacksjs/payments'
+import { auditBilling } from '../Support/audit'
+import { roleCan } from '../Support/team-permissions'
+import { entitlementsFor } from './entitlements'
+
+const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
+
+/** Who is acting on which team's billing. */
+export interface BillingActor {
+  teamId: number
+  userId: number
+}
+
+export interface TeamSubscription {
+  id: number
+  providerId: string
+  /** The pricing key: `mapshq_pro_monthly`, `mapshq_business_yearly`... */
+  pricingKey: string
+  plan: PlanKey
+  status: string
+  payerId: number | null
+  /** Set while the subscription is cancelled at the period's end. */
+  endsAt: string | null
+}
+
+type Pricing = { key: string, price: number, interval?: 'day' | 'week' | 'month' | 'year', meter?: string }
+
+/** A paid plan's licensed price (`mapshq_pro_monthly`), or 422. */
+function paidPricing(pricingKey: unknown): { key: string, plan: PlanKey, monthly: number } {
+  const key = typeof pricingKey === 'string' ? pricingKey : ''
+  const plan = findPlan(key) as { key?: string, free?: boolean, pricing?: Pricing[] } | undefined
+  const entry = plan?.pricing?.find(p => p.key === key)
+  if (!plan || !entry || entry.meter || plan.free)
+    throw new HttpError(422, `"${key}" is not a paid plan price. Use one of: ${paidPricingKeys().join(', ')}.`)
+  const months = entry.interval === 'year' ? 12 : 1
+  return { key, plan: plan.key as PlanKey, monthly: entry.price / months }
+}
+
+/** Every licensed price of a paid plan. */
+export function paidPricingKeys(): string[] {
+  type Plan = { free?: boolean, pricing?: Pricing[] }
+  return (config.saas as unknown as { plans: Plan[] }).plans
+    .filter(plan => !plan.free)
+    .flatMap(plan => (plan.pricing ?? []).filter(p => !p.meter).map(p => p.key))
+}
+
+/** An absolute URL on this app, for Stripe to send the customer back to. */
+export function appUrl(path: string): string {
+  const base = String(config.app.url ?? '')
+  const origin = new URL(base.startsWith('http') ? base : `https://${base}`).origin
+  return `${origin}${path}`
+}
+
+
+/** The signed-in member acting on their current team's billing, or 401/403. */
+export async function billingActor(request: TeamAuthRequest): Promise<BillingActor> {
+  const user = await resolveAuthenticatedUser(request)
+  if (!user)
+    throw new HttpError(401, 'Sign in to manage billing.')
+  const membership = await resolveAuthenticatedMembership(request)
+  if (!membership)
+    throw new HttpError(403, 'You must belong to a team to manage billing.')
+  if (!roleCan(membership.role, 'billing.manage'))
+    throw new HttpError(403, 'Only the team\'s owners and billing members can manage its plan.')
+  return { teamId: membership.teamId, userId: Number(user.id) }
+}
+
+/** The subscription that entitles the team now, or null on Free. */
+export async function teamSubscription(teamId: number): Promise<TeamSubscription | null> {
+  const granted = await entitlementsFor(teamId)
+  if (granted.subscriptionId === null)
+    return null
+  const row = await db.selectFrom('subscriptions').selectAll().where('id', '=', granted.subscriptionId).executeTakeFirst() as Record<string, any> | undefined
+  if (!row?.provider_id)
+    return null
+  return {
+    id: Number(row.id),
+    providerId: String(row.provider_id),
+    pricingKey: String(row.plan),
+    plan: granted.plan,
+    status: String(row.provider_status),
+    payerId: row.user_id ? Number(row.user_id) : null,
+    endsAt: row.ends_at ? String(row.ends_at) : null,
+  }
+}
+
+async function requireSubscription(teamId: number): Promise<TeamSubscription> {
+  const subscription = await teamSubscription(teamId)
+  if (!subscription)
+    throw new HttpError(404, 'This team is on the Free plan: start a checkout to subscribe.')
+  return subscription
+}
+
+/** The idempotency key for a call: the client's, or one fixed to this request's intent. */
+function keyFor(scope: string, given: string | null | undefined, ...parts: Array<string | number>): string | undefined {
+  const key = given?.trim()
+  if (!key)
+    return undefined
+  if (key.length > 200)
+    throw new HttpError(422, 'The Idempotency-Key header is at most 200 characters.')
+  return stacksIdempotencyKey(`mapshq.${scope}`, ...parts, key)
+}
+
+/** A hosted checkout subscribing the team to `pricingKey`. */
+export async function startCheckout(actor: BillingActor, pricingKey: unknown, idempotencyKey?: string | null): Promise<{ id: string, url: string, expiresAt: Date | null }> {
+  const pricing = paidPricing(pricingKey)
+  if (await teamSubscription(actor.teamId))
+    throw new HttpError(409, 'This team already has a paid plan: change the plan instead of checking out again.')
+  const user = await User.find(actor.userId)
+  if (!user)
+    throw new HttpError(401, 'Sign in again to subscribe.')
+  const session = await planCheckout(user, pricing.key, {
+    owner: { type: 'team', id: actor.teamId },
+    successUrl: appUrl(`${config.mapshq.billing.returnPath}/success?session_id={CHECKOUT_SESSION_ID}`),
+    cancelUrl: appUrl(`${config.mapshq.billing.returnPath}/cancelled`),
+    automaticTax: Boolean(config.mapshq.billing.automaticTax),
+    taxIdCollection: true,
+    allowPromotionCodes: true,
+    metadata: { team_id: String(actor.teamId), plan: pricing.plan },
+    idempotencyKey: keyFor('checkout', idempotencyKey, actor.teamId, pricing.key),
+  })
+  return { id: session.id, url: session.url, expiresAt: session.expiresAt }
+}
+
+export interface PlanChangeResult {
+  pricingKey: string
+  at: 'now' | 'period_end'
+  effectiveAt: Date
+  /** A downgrade scheduled earlier was taken back instead. */
+  cancelledPending?: boolean
+}
+
+/** Move the team to `pricingKey`: an upgrade now, a downgrade at the period's end. */
+export async function changePlan(actor: BillingActor, pricingKey: unknown, idempotencyKey?: string | null): Promise<PlanChangeResult> {
+  const target = paidPricing(pricingKey)
+  const subscription = await requireSubscription(actor.teamId)
+  if (target.key === subscription.pricingKey) {
+    if (await cancelPendingPlanChange(subscription.providerId, { idempotencyKey: keyFor('plan.keep', idempotencyKey, actor.teamId, target.key) })) {
+      await auditBilling('billing.plan_change_cancelled', actor.teamId, `Kept the ${target.plan} plan, cancelling a scheduled change`, { properties: { price: target.key } })
+      return { pricingKey: target.key, at: 'now', effectiveAt: new Date(), cancelledPending: true }
+    }
+    throw new HttpError(409, `The team is already on ${target.key}.`)
+  }
+  const current = paidPricing(subscription.pricingKey)
+  const at = target.monthly >= current.monthly ? 'now' : 'period_end'
+  const change = await changeStripePlan(subscription.providerId, target.key, { at, idempotencyKey: keyFor('plan', idempotencyKey, actor.teamId, target.key, at) })
+  invalidateEntitlements({ type: 'team', id: actor.teamId })
+  await auditBilling('billing.plan_change_requested', actor.teamId, at === 'now' ? `Changed the plan to ${target.plan}` : `Scheduled a change to ${target.plan} at the period's end`, {
+    properties: { at, effective_at: change.effectiveAt.toISOString() },
+    changes: { price: { from: subscription.pricingKey, to: target.key } },
+  })
+  return { pricingKey: target.key, at, effectiveAt: change.effectiveAt }
+}
+
+/** Stop renewing: the plan lasts until the period ends. */
+export async function cancelSubscription(actor: BillingActor): Promise<{ endsAt: string | null }> {
+  const subscription = await requireSubscription(actor.teamId)
+  await manageSubscription.cancelAtPeriodEnd(subscription.providerId)
+  const endsAt = (await teamSubscription(actor.teamId))?.endsAt ?? null
+  await auditBilling('billing.cancelled', actor.teamId, `Cancelled the ${subscription.plan} plan at the period's end`, { properties: { price: subscription.pricingKey, ends_at: endsAt } })
+  return { endsAt }
+}
+
+/** Undo a cancellation before the period ends. */
+export async function resumeSubscription(actor: BillingActor): Promise<void> {
+  const subscription = await requireSubscription(actor.teamId)
+  if (!subscription.endsAt)
+    throw new HttpError(409, 'The subscription is not cancelled.')
+  await manageSubscription.resume(subscription.providerId)
+  await auditBilling('billing.resumed', actor.teamId, `Resumed the ${subscription.plan} plan`, { properties: { price: subscription.pricingKey } })
+}
+
+/** A one-time link into the Stripe customer portal for whoever pays for the team. */
+export async function billingPortal(actor: BillingActor): Promise<{ url: string }> {
+  const subscription = await teamSubscription(actor.teamId)
+  const payerId = subscription?.payerId ?? actor.userId
+  const payer = await db.selectFrom('users').select(['stripe_id']).where('id', '=', payerId).executeTakeFirst() as { stripe_id: string | null } | undefined
+  if (!payer?.stripe_id)
+    throw new HttpError(404, 'This team has no billing account yet: subscribe to a plan first.')
+  const session = await manageBillingPortal.createSession(payer.stripe_id, { returnUrl: appUrl(String(config.mapshq.billing.returnPath)) })
+  return { url: session.url }
+}
+
+/** Where the team's billing stands: for the billing page (#123) and scripts. */
+export async function billingStatus(teamId: number): Promise<{ plan: PlanKey, status: string, pricingKey: string | null, endsAt: string | null, pendingChange: { pricingKey: string | null, at: Date } | null, prices: string[] }> {
+  const granted = await entitlementsFor(teamId)
+  const subscription = await teamSubscription(teamId)
+  return {
+    plan: granted.plan,
+    status: granted.status,
+    pricingKey: subscription?.pricingKey ?? null,
+    endsAt: subscription?.endsAt ?? null,
+    pendingChange: subscription ? await pendingPlanChange(subscription.providerId) : null,
+    prices: paidPricingKeys(),
+  }
+}

@@ -1,0 +1,139 @@
+import type { Admission } from '@stacksjs/hq/meter'
+import { formatUsageHeader, nextPeriodStart } from '@stacksjs/hq/meter'
+import { getTraceId, Middleware } from '@stacksjs/router'
+import type { BillingMeter } from '../Billing/entitlements'
+import type { EndpointMeter, MeteredKey } from '../Billing/meter'
+import type { BillableUnit } from '../Search/Session'
+import type { MapsKeyContext } from './RequireMapsKey'
+import { admitUnit, BILLING_METER_OF, ENDPOINT_METERS, isBillableKey, primeTeam, recordDaily, recordMonthly, recordUsage, releaseUnit } from '../Billing/meter'
+import { allowanceOf, quotaPolicy, upgradeUrl } from '../Billing/policy'
+import { parseSessionToken, predictRetrieve, predictSuggest } from '../Search/Session'
+import { ApiError, problemResponse } from '../Support/ApiError'
+
+/** What an action may say about its own billing (#54): the unit it chose and, for batches, how many. */
+interface MeteredRequest {
+  url: string
+  _maps?: MapsKeyContext
+  /** `session` (starts a billable session), `none` (inside one already counted) or `request`. */
+  _billable?: BillableUnit
+  /** Units in one request: a batch's rows. Default 1. */
+  _billableQuantity?: number
+  _middlewareParams?: Record<string, unknown>
+  _responseHeaders?: Record<string, string>
+  _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+}
+
+/** Routes billed by suggest session (#54), named after the meter: `meter:geocode_requests,suggest`. */
+const SESSION_ROUTES = ['suggest', 'retrieve'] as const
+type SessionRoute = typeof SESSION_ROUTES[number]
+
+function parseParams(raw: unknown): { meter: EndpointMeter, session: SessionRoute | null } {
+  const [meter, session, ...rest] = String(raw ?? '').split(',').map(part => part.trim())
+  if (!meter || !(ENDPOINT_METERS as readonly string[]).includes(meter))
+    throw new Error(`MeterUsage: "meter:${String(raw)}" names no meter; one of ${ENDPOINT_METERS.join(', ')}`)
+  if (rest.length > 0 || (session && !(SESSION_ROUTES as readonly string[]).includes(session)))
+    throw new Error(`MeterUsage: "meter:${String(raw)}": after the meter only ${SESSION_ROUTES.join(' or ')} may follow`)
+  return { meter: meter as EndpointMeter, session: (session as SessionRoute | undefined) ?? null }
+}
+
+/** How this request is expected to be billed, before its action decides (see `predictSuggest`). */
+async function predictUnit(request: MeteredRequest, session: SessionRoute | null): Promise<BillableUnit> {
+  if (!session)
+    return 'request'
+  let token: string | null
+  try {
+    token = parseSessionToken(new URL(request.url).searchParams.get('session_token'))
+  }
+  catch {
+    // A malformed token fails the action with 400, which bills nothing.
+    return 'none'
+  }
+  return session === 'suggest' ? await predictSuggest(token) : await predictRetrieve(token)
+}
+
+/** The billing meter a unit counts against. */
+function billingMeterOf(unit: BillableUnit, meter: EndpointMeter): BillingMeter {
+  return unit === 'request' ? BILLING_METER_OF[meter] : 'sessions'
+}
+
+/**
+ * Meter and enforce a `/v1` route (#75, #80). `.middleware('meter:geocode_requests')`
+ * names the endpoint meter a request on it counts against; suggest and
+ * retrieve add `,suggest` or `,retrieve`, because with a `session_token` they
+ * are billed by session instead (#54): a call that starts a session counts
+ * one `suggest_sessions`, and one inside a session counts nothing.
+ *
+ * Before the action runs, the unit the request is expected to cost is
+ * admitted against the team's monthly allowance (app/Billing/policy.ts),
+ * across every API process. A Free team past its allowance is refused here
+ * with 429 `quota_exceeded`; a paid team is served and `X-HQ-Usage` reports
+ * `over`. A call inside a running session costs nothing and is never refused.
+ *
+ * Once the answer is known (the router's after-response callbacks) the
+ * admission is settled: kept for a success billed as admitted, given back
+ * for a 4xx, a 5xx or a call that turned out to cost nothing. Recording
+ * touches memory only; app/Billing/meter.ts writes it out on its own timer.
+ */
+export default new Middleware({
+  name: 'MeterUsage',
+  // After the key (1) and the limiter (2): a refused request never gets here.
+  priority: 3,
+
+  async handle(request) {
+    const req = request as unknown as MeteredRequest
+    const { meter, session } = parseParams(req._middlewareParams?.meter)
+    const context = req._maps
+    if (!context || !isBillableKey(context.key))
+      return
+
+    const billed: MeteredKey = { teamId: context.teamId, projectId: context.projectId, keyId: context.key.id }
+    await primeTeam(context.teamId)
+    const predicted = await predictUnit(req, session)
+    let admission: Admission | null = null
+    if (predicted !== 'none') {
+      const billingMeter = billingMeterOf(predicted, meter)
+      const granted = context.entitlements
+      admission = await admitUnit(context.teamId, billingMeter, allowanceOf(granted, billingMeter), quotaPolicy(granted))
+      const usage = formatUsageHeader({
+        meter: billingMeter,
+        used: admission.used,
+        limit: admission.limit,
+        state: admission.state,
+        upgradeUrl: granted.overage ? null : upgradeUrl(),
+      })
+      if (!admission.accept) {
+        const resetAt = nextPeriodStart('month', new Date())!
+        throw problemResponse(new ApiError('quota_exceeded', `The ${granted.plan} plan's ${admission.limit} ${billingMeter} this month are used up; upgrade for more, or wait until ${resetAt.toISOString().slice(0, 10)}`, {
+          upgradeUrl: upgradeUrl(),
+          resetAt,
+          retryAfter: Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000)),
+          headers: { 'X-HQ-Usage': usage },
+        }), getTraceId())
+      }
+      req._responseHeaders = { ...req._responseHeaders, 'X-HQ-Usage': usage }
+    }
+
+    ;(req._afterResponse ??= []).push(({ status }) => {
+      const unit = status >= 400 ? 'none' : (req._billable ?? 'request')
+      const quantity = Number.isFinite(req._billableQuantity) ? Math.max(0, Math.floor(req._billableQuantity!)) : 1
+      const spent: EndpointMeter = unit === 'session' ? 'suggest_sessions' : meter
+      if (unit === 'none' || quantity === 0) {
+        if (admission)
+          releaseUnit(admission)
+        return
+      }
+      if (admission && admission.meter === BILLING_METER_OF[spent]) {
+        // The month already holds the admitted unit; a batch's other rows are added (#142 admits them up front).
+        recordDaily(billed, spent, quantity)
+        recordMonthly(billed, spent, quantity - 1)
+        return
+      }
+      // Billed differently than predicted (a session started or closed in
+      // another process in between): give the admitted unit back and count
+      // what was actually spent. The request was served; it is billed.
+      if (admission)
+        releaseUnit(admission)
+      recordUsage(billed, spent, quantity)
+    })
+  },
+})

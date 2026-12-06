@@ -10,6 +10,22 @@ import { schedule } from '@stacksjs/scheduler'
  * @see https://docs.stacksjs.com/scheduling
  */
 export default function (): void {
+  // Usage notices at 80% and 100% of a plan's allowance (#81).
+  schedule.job('SendUsageNoticesJob').everyFiveMinutes()
+
+  // Usage past a paid plan's allowance, reported to Stripe by closed day (#79).
+  schedule.job('ReportOverageJob').hourly()
+
+  // Subscription rows a missed Stripe webhook left stale, repaired (#78).
+  schedule.job('ReconcileSubscriptionsJob').daily()
+
+  // The audit log's retention (#85, config/mapshq.ts privacy.retention.auditLogDays).
+  schedule.job('PruneAuditLogJob').daily()
+
+  // Keys harvesting the index through typeahead, scored per window (#67).
+  // Matches config/mapshq.ts abuse.windowMinutes.
+  schedule.job('DetectEnumerationJob').everyTenMinutes()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

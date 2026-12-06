@@ -37,6 +37,10 @@ so ids from the old release still retrieve; `./buddy maps:ids --from <old> --to 
 ids survive, following those redirects, and records it on the new release's `IndexBuild` when there is
 one (#58).
 
+To watch scraping detection act, send harvest-shaped traffic with a throwaway key:
+`./buddy maps:simulate-scraper --key <key> --kind sweep` (or `walk`, `proximity`); see
+[abuse-detection.md](./api/abuse-detection.md) (#67).
+
 Another area: `./buddy maps:sample --bbox west,south,east,north --release my-area --load`. The source
 must be approved in the registry; today that is France (`OVERTURE_DATASETS` in
 `app/Data/sources/overture.ts`).

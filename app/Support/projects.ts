@@ -51,6 +51,11 @@ export async function projectTeamId(projectId: number): Promise<number | null> {
   return teamId
 }
 
+/** Forget remembered project teams (tests, whose databases reuse ids after a reset). */
+export function clearProjectTeamCache(): void {
+  teamOfProject.clear()
+}
+
 /** A slug not yet used by another project of the team: `name`, `name-2`, `name-3`, ... */
 export async function uniqueSlug(teamId: number, name: string, exceptId?: number): Promise<string> {
   const base = projectSlug(name)

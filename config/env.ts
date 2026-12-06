@@ -531,6 +531,20 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // Where enumeration and scraping alerts go (#67, config/mapshq.ts `abuse`).
+  // Empty: only the log and the chat channel, when one is configured.
+  MAPSHQ_ABUSE_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // The passkey relying-party origin (#72, config/auth.ts), when the site is
+  // not served from APP_URL's origin. Empty: APP_URL's.
+  PASSKEY_ORIGIN: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // MapsHQ Tier 2 address store reader (#49, config/mapshq.ts `store`).
   MAPS_STORE_PATH: {
     validation: schema.string(),
@@ -595,6 +609,19 @@ const envSchema = defineEnv({
   MAPS_OVERTURE_RELEASE: {
     validation: schema.string(),
     default: '2026-11-18.0',
+  },
+
+  // The cache store, which rate limits count in (#74, config/cache.ts):
+  // Redis in production unless set: memory, redis, singlestore or sqlite.
+  CACHE_DRIVER: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // Seconds between usage-meter writes (#75, config/mapshq.ts `metering`).
+  MAPS_METERING_FLUSH_SECONDS: {
+    validation: schema.number(),
+    default: 10,
   },
 
   // Tier 1 engine (#14, config/mapshq.ts `engine`).

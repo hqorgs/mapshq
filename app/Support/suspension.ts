@@ -1,0 +1,87 @@
+/**
+ * Suspended teams (#74).
+ *
+ * A suspended team keeps its keys, projects and data, but every `/v1` request
+ * made with any of its keys is refused with `team_suspended`, the reason as
+ * the detail. Suspending one key is the framework's `suspendApiKey`
+ * (`key_suspended`); this is the account-wide hold, for abuse (#67) and for
+ * unpaid accounts past dunning (#78).
+ *
+ * The `/v1` hot path asks {@link teamSuspension} on every request, so the
+ * answer is cached in process for `config.auth.apiKeys.cacheTtlSeconds`, the
+ * same window a revoked key takes to reach every process. Suspending or
+ * reinstating evicts the entry in this process at once.
+ */
+
+import { config } from '@stacksjs/config'
+import Team from '../Models/Team'
+
+export interface TeamSuspension {
+  since: Date
+  reason: string
+}
+
+interface Cached {
+  value: TeamSuspension | null
+  until: number
+}
+
+const cache = new Map<number, Cached>()
+const MAX_CACHED = 100_000
+
+function ttlMs(): number {
+  return (config.auth.apiKeys?.cacheTtlSeconds ?? 30) * 1000
+}
+
+function parseDate(value: unknown): Date | null {
+  if (value === null || value === undefined || value === '')
+    return null
+  if (value instanceof Date)
+    return value
+  const text = String(value)
+  const date = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/** Whether a team is suspended, and since when and why; null when it is not (or does not exist). */
+export async function teamSuspension(teamId: number): Promise<TeamSuspension | null> {
+  const hit = cache.get(teamId)
+  if (hit && hit.until > Date.now())
+    return hit.value
+  const team = await Team.find(teamId) as { suspended_at?: unknown, suspendedAt?: unknown, suspension_reason?: unknown, suspensionReason?: unknown } | undefined
+  const since = parseDate(team?.suspended_at ?? team?.suspendedAt)
+  const reason = String(team?.suspension_reason ?? team?.suspensionReason ?? '')
+  const value = since ? { since, reason: reason || 'This account is suspended.' } : null
+  if (cache.size >= MAX_CACHED)
+    cache.clear()
+  cache.set(teamId, { value, until: Date.now() + ttlMs() })
+  return value
+}
+
+/** Suspend a team. `reason` is shown to API callers, so write it for them. Returns false when there is no such team. */
+export async function suspendTeam(teamId: number, reason: string): Promise<boolean> {
+  const text = reason.trim()
+  if (!text)
+    throw new Error('A suspension needs a reason: API callers are shown it.')
+  if (text.length > 255)
+    throw new Error('A suspension reason is at most 255 characters.')
+  if (!await Team.find(teamId))
+    return false
+  await Team.forceUpdate(teamId, { suspendedAt: new Date().toISOString(), suspensionReason: text })
+  cache.delete(teamId)
+  return true
+}
+
+/** Lift a team's suspension. Returns false when there is no such team. */
+export async function reinstateTeam(teamId: number): Promise<boolean> {
+  if (!await Team.find(teamId))
+    return false
+  await Team.forceUpdate(teamId, { suspendedAt: null, suspensionReason: null })
+  cache.delete(teamId)
+  return true
+}
+
+/** Forget every cached answer (tests). */
+export function clearTeamSuspensionCache(): void {
+  cache.clear()
+}

@@ -1,0 +1,54 @@
+import type { GeocodeEndpoint } from '../Security/enumeration'
+import type { MapsKeyContext } from './RequireMapsKey'
+import { log } from '@stacksjs/logging'
+import { Middleware } from '@stacksjs/router'
+import { INTERNAL_SCOPE } from '../Billing/meter'
+import { featuresOf, recordQuery } from '../Security/enumeration'
+
+interface WatchedRequest {
+  url: string
+  _maps?: MapsKeyContext
+  _middlewareParams?: Record<string, unknown>
+  _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+}
+
+const ENDPOINTS: readonly GeocodeEndpoint[] = ['suggest', 'search', 'reverse', 'retrieve']
+
+function coordinate(params: URLSearchParams): { lat: number, lng: number } | null {
+  const lat = params.get('lat')
+  const lng = params.get('lng')
+  if (lat === null || lng === null)
+    return null
+  const point = { lat: Number(lat), lng: Number(lng) }
+  return Number.isFinite(point.lat) && Number.isFinite(point.lng) ? point : null
+}
+
+/**
+ * Feeds enumeration detection (#67): `.middleware('enumeration:suggest')`
+ * names the endpoint. Once a request has been answered successfully its
+ * features (hashes and counts, never the query text: app/Security/enumeration.ts)
+ * are counted against its key, off the request path. Internal keys are not
+ * watched.
+ */
+export default new Middleware({
+  name: 'WatchEnumeration',
+  // After the key (1), the limiter (2) and metering (3).
+  priority: 4,
+
+  async handle(request) {
+    const req = request as unknown as WatchedRequest
+    const endpoint = String(req._middlewareParams?.enumeration ?? '') as GeocodeEndpoint
+    if (!ENDPOINTS.includes(endpoint))
+      throw new Error(`WatchEnumeration: "enumeration:${endpoint}" names no endpoint; one of ${ENDPOINTS.join(', ')}`)
+    const key = req._maps?.key
+    if (!key || key.scopes.includes(INTERNAL_SCOPE))
+      return
+    ;(req._afterResponse ??= []).push(({ status }) => {
+      if (status >= 400)
+        return
+      const params = new URL(req.url).searchParams
+      const features = featuresOf({ endpoint, q: params.get('q'), sessionToken: params.get('session_token'), proximity: coordinate(params) })
+      recordQuery(key.id, features).catch((error: unknown) => log.warn(`[abuse] could not count a request for key ${key.id}: ${error instanceof Error ? error.message : String(error)}`))
+    })
+  },
+})

@@ -5,6 +5,7 @@ import { HttpError } from '@stacksjs/error-handling'
 import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { findTeamKey, presentKey } from '../../Support/apiKeys'
+import { auditKey } from '../../Support/audit'
 
 /**
  * Replace a key with a new one (#70). The old key keeps working for
@@ -22,8 +23,9 @@ export default new Action({
       throw new HttpError(409, 'The key is revoked; create a new one.')
     const overlapSeconds = config.mapshq.keys.rotationOverlapSeconds
     const { plaintext, key: successor } = await rotateApiKey(key.id, { overlapSeconds })
+    await auditKey('rotated', project, key, { properties: { successor: successor.uuid, successor_hint: successor.hint, overlap_seconds: overlapSeconds } })
     // Mail (#105) and customer webhooks (#86) listen for this.
-    dispatch('key:rotated', { projectId: project.id, previous: key.uuid, current: successor.uuid, oldKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString() })
+    dispatch('key:rotated', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), previous: key.uuid, current: successor.uuid, oldKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString() })
     return response.json({ data: { ...presentKey(successor), key: plaintext, previousKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString() } }, 201)
   },
 })

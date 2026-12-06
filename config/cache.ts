@@ -14,7 +14,11 @@ export default {
    * 'singlestore', or 'sqlite' (entries kept in a file, across restarts and
    * deploys).
    */
-  driver: 'memory',
+  //
+  // Production uses Redis: rate-limit state (the `/v1` per-key budgets and the
+  // per-address budget for refused keys, #74) and the login lockout count in
+  // the cache's store, and only a shared one holds them across processes.
+  driver: String(env.CACHE_DRIVER || (env.APP_ENV === 'production' ? 'redis' : 'memory')) as 'memory' | 'redis' | 'singlestore' | 'sqlite',
 
   /**
    * Key prefix for cache namespacing

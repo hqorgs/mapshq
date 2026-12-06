@@ -3,7 +3,21 @@ import { defineEvents } from '@stacksjs/events'
 declare module '@stacksjs/events' {
   interface AppEvents {
     /** A project's API key was replaced (#70); the old one works until `oldKeyValidUntil`. */
-    'key:rotated': { projectId: number | undefined, previous: string | null, current: string | null, oldKeyValidUntil: string }
+    'key:rotated': { teamId: number, projectId: number | undefined, project: string, previous: string | null, current: string | null, oldKeyValidUntil: string }
+    /** A project's API key was revoked (#70); it stops working within the key cache's TTL. */
+    'key:revoked': { teamId: number, projectId: number | undefined, project: string, key: string | null, name: string, kind: string }
+    /** A team's billing meter crossed a notice threshold this period (#81); emailed once. */
+    'usage:threshold_reached': { teamId: number, meter: 'sessions' | 'requests', period: string, threshold: number, used: number, limit: number }
+    /**
+     * A team on a plan without overage used its whole monthly allowance of a
+     * meter (#80, #81): further requests are refused until `resetAt`. Sent
+     * once per meter per period, with the 100% usage notice.
+     */
+    'quota:exceeded': { teamId: number, meter: 'sessions' | 'requests', period: string, used: number, limit: number, resetAt: string }
+    /** A team's subscription was created or changed at Stripe (#78): plan, status or end. */
+    'subscription:updated': { teamId: number, subscription: string, status: string, plan: 'free' | 'pro' | 'business' | null, previousStatus: string | null, previousPlan: 'free' | 'pro' | 'business' | null, endsAt: string | null }
+    /** A team's renewal payment failed (#78); Stripe retries until `nextAttempt` is null. */
+    'payment:failed': { teamId: number, subscription: string, attempt: number, nextAttempt: string | null }
   }
 }
 
@@ -22,6 +36,12 @@ declare module '@stacksjs/events' {
 export default defineEvents({
   // eventName: ['Listener1', 'Listener2'] -> listeners resolve from ./app/Listeners/*, then ./app/Actions/*
   'user:registered': ['SendWelcomeEmail'],
-  // A project's API key was rotated (#70); mail (#105) and customer webhooks (#86) listen.
+  // Customer webhooks (#86) listen to the events below from app/Listeners/Webhooks/,
+  // each declaring its own `listensTo`; mail (#105) will join them.
   'key:rotated': [],
+  'key:revoked': [],
+  'usage:threshold_reached': [],
+  'quota:exceeded': [],
+  'subscription:updated': [],
+  'payment:failed': [],
 })

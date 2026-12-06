@@ -3,9 +3,10 @@ import { schema } from '@stacksjs/validation/runtime'
 
 /**
  * The framework's Team, plus the record of which terms of service the team
- * accepted and when (#87). Both columns are written only through
- * `Team.forceUpdate` in app/Legal/terms.ts: they are not fillable, so the
- * teams API cannot set them.
+ * accepted and when (#87), and whether it is suspended (#74). These columns
+ * are written only through `Team.forceUpdate` in app/Legal/terms.ts and
+ * app/Support/suspension.ts: they are not fillable, so the teams API cannot
+ * set them.
  */
 export default defineModel({
   name: 'Team',
@@ -32,9 +33,12 @@ export default defineModel({
       count: 5,
     },
 
+    // Read-only, as the framework's Team: membership scoping cannot tell a
+    // viewer from an owner, so generated writes let any member rename or
+    // delete the team. Its people are managed at /api/teams/{id}/... (#84).
     useApi: {
       uri: 'teams',
-      routes: ['index', 'store', 'show', 'update', 'destroy'],
+      routes: ['index', 'show'],
       middleware: ['auth'],
     },
   },
@@ -98,6 +102,57 @@ export default defineModel({
         rule: schema.timestamp(),
       },
       factory: () => null,
+    },
+
+    // Set while the team is suspended (#74): every key of every project is
+    // refused with `team_suspended`. Written only by app/Support/suspension.ts.
+    suspendedAt: {
+      order: 7,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.timestamp(),
+      },
+      factory: () => null,
+    },
+
+    // Why, in words an API caller may read: it is the refusal's detail.
+    suspensionReason: {
+      order: 8,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.string().max(255),
+      },
+      factory: () => null,
+    },
+
+    // Whether owners and billing members get the early usage warning (80%,
+    // `quota.noticeThresholds`) as well as the one at 100%, which cannot be
+    // turned off (#81).
+    usageWarnings: {
+      order: 9,
+      fillable: true,
+      required: false,
+      default: true,
+      validation: {
+        rule: schema.boolean(),
+      },
+      factory: () => true,
+    },
+
+    // Whether every member must sign in with a second factor - an authenticator
+    // app or a passkey - before reaching key management (#72). Written only by
+    // UpdateTeamSecurityAction, which checks the person turning it on has one.
+    requireTwoFactor: {
+      order: 10,
+      fillable: false,
+      required: false,
+      default: false,
+      validation: {
+        rule: schema.boolean(),
+      },
+      factory: () => false,
     },
   },
 

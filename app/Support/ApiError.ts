@@ -23,6 +23,8 @@ export const API_ERRORS = {
   scope_not_allowed: { status: 403, title: 'Key scope does not allow this endpoint' },
   secret_key_in_url: { status: 403, title: 'Secret keys must not be sent in the URL' },
   ip_not_allowed: { status: 403, title: 'Address not allowed for this key' },
+  key_suspended: { status: 403, title: 'API key suspended' },
+  team_suspended: { status: 403, title: 'Account suspended' },
   not_found: { status: 404, title: 'Not found' },
   gone: { status: 410, title: 'Gone' },
   unprocessable: { status: 422, title: 'Unprocessable input' },
@@ -41,6 +43,10 @@ export interface ApiErrorOptions {
   upgradeUrl?: string
   /** Seconds until a retry may succeed (`Retry-After`), for 429 and 503. */
   retryAfter?: number
+  /** For `quota_exceeded`: when the allowance renews (`reset_at`). */
+  resetAt?: Date
+  /** Extra response headers, such as `X-HQ-Usage` on a quota refusal. */
+  headers?: Record<string, string>
 }
 
 export class ApiError extends Error {
@@ -49,6 +55,8 @@ export class ApiError extends Error {
   readonly param?: string
   readonly upgradeUrl?: string
   readonly retryAfter?: number
+  readonly resetAt?: Date
+  readonly headers?: Record<string, string>
 
   constructor(code: ApiErrorCode, detail?: string, options: ApiErrorOptions = {}) {
     super(detail ?? API_ERRORS[code].title)
@@ -58,6 +66,8 @@ export class ApiError extends Error {
     if (options.param) this.param = options.param
     if (options.upgradeUrl) this.upgradeUrl = options.upgradeUrl
     if (options.retryAfter !== undefined) this.retryAfter = options.retryAfter
+    if (options.resetAt) this.resetAt = options.resetAt
+    if (options.headers) this.headers = options.headers
   }
 }
 
@@ -84,6 +94,8 @@ export interface ProblemBody {
   request_id?: string
   param?: string
   upgrade_url?: string
+  /** ISO 8601: when a spent allowance renews. */
+  reset_at?: string
 }
 
 export function problemBody(error: ApiError, requestId?: string): ProblemBody {
@@ -96,6 +108,7 @@ export function problemBody(error: ApiError, requestId?: string): ProblemBody {
     ...(requestId ? { request_id: requestId } : {}),
     ...(error.param ? { param: error.param } : {}),
     ...(error.upgradeUrl ? { upgrade_url: error.upgradeUrl } : {}),
+    ...(error.resetAt ? { reset_at: error.resetAt.toISOString() } : {}),
   }
 }
 
@@ -105,6 +118,8 @@ export function problemResponse(thrown: unknown, requestId?: string): Response {
   const headers = new Headers({ 'Content-Type': 'application/problem+json', 'Cache-Control': 'no-store' })
   if (error.retryAfter !== undefined)
     headers.set('Retry-After', String(error.retryAfter))
+  for (const [name, value] of Object.entries(error.headers ?? {}))
+    headers.set(name, value)
   return new Response(JSON.stringify(problemBody(error, requestId)), { status: error.status, headers })
 }
 

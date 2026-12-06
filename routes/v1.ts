@@ -4,12 +4,23 @@ import { route } from '@stacksjs/router'
  * The public API, v1 (ADR 0004). Every route here is mounted under `/v1`
  * by the `v1` entry in `app/Routes.ts`, and needs an API key with the
  * route's scope and is limited per key (#74); preflight requests pass.
+ * `meter:` names what a successful request counts against (#75) and admits
+ * it against the team's monthly allowance before the action runs (#80); a
+ * suggest or retrieve (`,suggest`, `,retrieve`) with a `session_token` counts
+ * as its session instead, and one inside a session costs nothing.
+ * `enumeration:` feeds scraping detection (#67) once a request is answered.
+ * Attribution is free.
  */
 
 route.group({ middleware: ['mapsKey:geocode', 'throttle:v1'] }, () => {
-  route.get('/suggest', 'Actions/Geocode/SuggestAction')
-  route.get('/search', 'Actions/Geocode/SearchAction')
-  route.get('/reverse', 'Actions/Geocode/ReverseAction')
+  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest'])
+  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['meter:geocode_requests', 'enumeration:search'])
+  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse'])
   route.get('/attribution', 'Actions/Geocode/AttributionAction')
-  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction')
+  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
+})
+
+// Usage (#83): secret keys with `usage:read`; never metered.
+route.group({ middleware: ['mapsKey:usage:read', 'throttle:v1'] }, () => {
+  route.get('/usage', 'Actions/Usage/UsageAction')
 })

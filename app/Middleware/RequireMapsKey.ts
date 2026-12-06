@@ -1,12 +1,14 @@
 import type { ApiKeyRecord } from '@stacksjs/auth'
 import { verifyApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
-import { getTraceId, Middleware } from '@stacksjs/router'
+import { clientAddress, getTraceId, Middleware, rateLimit } from '@stacksjs/router'
 import type { ApiErrorCode } from '../Support/ApiError'
 import type { MapsEntitlements } from '../Billing/entitlements'
 import { entitlementsFor } from '../Billing/entitlements'
+import { isKeyThrottled } from '../Security/abuse'
 import { ApiError, problemResponse } from '../Support/ApiError'
 import { projectTeamId } from '../Support/projects'
+import { teamSuspension } from '../Support/suspension'
 
 /** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
 export interface MapsKeyContext {
@@ -14,6 +16,8 @@ export interface MapsKeyContext {
   projectId: number
   teamId: number
   entitlements: MapsEntitlements
+  /** The key's limit is tightened after enumeration was detected (#67, app/Security/abuse.ts). */
+  throttled: boolean
 }
 
 const FAILURE_CODES = {
@@ -24,7 +28,30 @@ const FAILURE_CODES = {
   origin: 'origin_not_allowed',
   scope: 'scope_not_allowed',
   ip: 'ip_not_allowed',
+  suspended: 'key_suspended',
 } as const
+
+/** Refusals that mean "no usable key": these spend the client address's own, smaller budget. */
+const KEYLESS = new Set(['missing', 'unknown', 'revoked', 'expired'])
+
+/**
+ * Spend one of the address's `keys.refusedPerMinute` refusals (config/mapshq.ts),
+ * counted in the shared rate-limit store, and answer `rate_limited` once they
+ * are gone. A client without a working key gets no per-key budget to spend,
+ * so without this it could probe keys or load the key check without limit.
+ */
+async function spendRefusal(request: Request): Promise<void> {
+  try {
+    await rateLimit('v1-refused-key', config.mapshq.keys.refusedPerMinute, { identity: `ip:${clientAddress(request) ?? 'unknown'}` }).per('minute')
+  }
+  catch (error) {
+    const limited = error as { status?: number, details?: { retryAfter?: number } }
+    if (limited.status !== 429)
+      throw error
+    const retryAfter = Math.max(1, Math.ceil(Number(limited.details?.retryAfter ?? 60)))
+    throw problemResponse(new ApiError('rate_limited', 'Too many requests without a valid API key from this address', { retryAfter }), getTraceId())
+  }
+}
 
 /** Refuse the request with a problem body (#63): a Response, so the code survives the error renderer. */
 function refuse(code: ApiErrorCode, detail: string): never {
@@ -63,17 +90,25 @@ export default new Middleware({
     }
 
     const verification = await verifyApiKey(candidate, { scopes })
-    if (!verification.ok)
+    if (!verification.ok) {
+      if (KEYLESS.has(verification.reason))
+        await spendRefusal(request as unknown as Request)
       refuse(FAILURE_CODES[verification.reason], verification.message)
+    }
     if (fromQuery && verification.key.kind !== 'publishable')
       refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
 
     const projectId = Number(verification.key.ownerId)
     // A key outlives nothing: one whose project is gone is no key at all.
     const teamId = verification.key.ownerType === 'Project' ? await projectTeamId(projectId) : null
-    if (teamId === null)
+    if (teamId === null) {
+      await spendRefusal(request as unknown as Request)
       refuse('invalid_key', 'This key belongs to no project; create a new one')
-    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements: await entitlementsFor(teamId) }
+    }
+    const suspension = await teamSuspension(teamId)
+    if (suspension)
+      refuse('team_suspended', suspension.reason)
+    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements: await entitlementsFor(teamId), throttled: await isKeyThrottled(verification.key.id) }
     Object.assign(request, { _apiKey: verification.key, _apiKeyOwner: { type: verification.key.ownerType, id: verification.key.ownerId }, _maps: context })
   },
 })

@@ -1,0 +1,399 @@
+<script server>
+/**
+ * Security settings (#72): two-factor authentication with an authenticator
+ * app, and passkeys. Everything here is the framework's own auth routes
+ * (defaults/routes/auth.ts); this page is only their interface.
+ *
+ * What needs proof of the person, beyond being signed in, is checked by those
+ * routes rather than here: turning two-factor off takes the password, new
+ * recovery codes take a current code, and the last passkey goes only with the
+ * password. Recovery codes are never shown again after the moment they are made.
+ */
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Security'
+const navActive = '/dashboard/settings'
+</script>
+
+<script client>
+import { browserSupportsWebAuthn, startRegistration } from '@stacksjs/auth/passkeys-browser'
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+// Two-factor: loading | off | setup | on
+const twoFactor = state('loading')
+const remaining = state(0)
+const setup = state({ secret: '', qr: '' })
+const setupCode = state('')
+const codes = state([])
+const regenerateCode = state('')
+const disablePassword = state('')
+const twoFactorError = state('')
+const twoFactorBusy = state(false)
+
+// Sent here by RequireTwoFactor (`?required=1&return=`) when the team requires a second factor.
+const query = new URLSearchParams(useRoute().query)
+const required = query.get('required') === '1'
+const returnTo = (() => {
+  const target = query.get('return') || ''
+  return target.startsWith('/') && !target.startsWith('//') ? target : ''
+})()
+
+const team = state({ loaded: false, require_two_factor: false, has_second_factor: false, can_manage: false })
+const teamError = state('')
+const teamBusy = state(false)
+
+const passkeysSupported = state(false)
+const passkeys = state([])
+const passkeysLoaded = state(false)
+const newPasskeyName = state('')
+const renaming = state('')
+const renameValue = state('')
+const removing = state('')
+const removePassword = state('')
+const passkeyError = state('')
+const passkeyBusy = state(false)
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: method === 'GET'
+      ? { Accept: 'application/json' }
+      : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (res.status === 401 && method === 'GET')
+    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
+  const data = await res.json().catch(() => ({}))
+  return { status: res.status, data }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+async function loadTwoFactor(): Promise<void> {
+  const { status, data } = await call('/two-factor')
+  if (status !== 200)
+    return
+  twoFactor.set(data.enabled ? 'on' : 'off')
+  remaining.set(Number(data.recovery_codes_remaining || 0))
+}
+
+async function startSetup(): Promise<void> {
+  if (twoFactorBusy())
+    return
+  twoFactorBusy.set(true)
+  twoFactorError.set('')
+  codes.set([])
+  const { status, data } = await call('/generate-two-factor-secret', 'POST', {})
+  twoFactorBusy.set(false)
+  if (status !== 200) {
+    twoFactorError.set(message(data, 'Could not start setup.'))
+    return
+  }
+  setup.set({ secret: String(data.secret || ''), qr: String(data.qr || '') })
+  setupCode.set('')
+  twoFactor.set('setup')
+}
+
+async function confirmSetup(event: Event): Promise<void> {
+  event.preventDefault()
+  if (twoFactorBusy())
+    return
+  twoFactorBusy.set(true)
+  twoFactorError.set('')
+  const { status, data } = await call('/enable-two-factor', 'POST', { code: setupCode().replace(/\s+/g, '') })
+  twoFactorBusy.set(false)
+  if (status !== 200) {
+    twoFactorError.set(message(data, 'That code is not right.'))
+    return
+  }
+  codes.set(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [])
+  setup.set({ secret: '', qr: '' })
+  await loadTwoFactor()
+  await loadTeam()
+}
+
+function cancelSetup(): void {
+  setup.set({ secret: '', qr: '' })
+  twoFactorError.set('')
+  twoFactor.set('off')
+}
+
+async function regenerate(event: Event): Promise<void> {
+  event.preventDefault()
+  if (twoFactorBusy())
+    return
+  twoFactorBusy.set(true)
+  twoFactorError.set('')
+  const { status, data } = await call('/two-factor/recovery-codes', 'POST', { code: regenerateCode().replace(/\s+/g, '') })
+  twoFactorBusy.set(false)
+  regenerateCode.set('')
+  if (status !== 200) {
+    twoFactorError.set(message(data, 'That code is not right.'))
+    return
+  }
+  codes.set(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [])
+  await loadTwoFactor()
+}
+
+async function disable(event: Event): Promise<void> {
+  event.preventDefault()
+  if (twoFactorBusy())
+    return
+  twoFactorBusy.set(true)
+  twoFactorError.set('')
+  const { status, data } = await call('/disable-two-factor', 'POST', { password: disablePassword() })
+  twoFactorBusy.set(false)
+  disablePassword.set('')
+  if (status !== 200) {
+    twoFactorError.set(message(data, 'Could not turn two-factor authentication off.'))
+    return
+  }
+  codes.set([])
+  await loadTwoFactor()
+}
+
+async function loadPasskeys(): Promise<void> {
+  const { status, data } = await call('/auth/passkeys')
+  if (status === 200)
+    passkeys.set(Array.isArray(data.passkeys) ? data.passkeys : [])
+  passkeysLoaded.set(true)
+}
+
+async function addPasskey(event: Event): Promise<void> {
+  event.preventDefault()
+  if (passkeyBusy())
+    return
+  passkeyBusy.set(true)
+  passkeyError.set('')
+  try {
+    const begun = await call('/auth/passkeys/registration/options', 'POST', {})
+    if (begun.status !== 200) {
+      passkeyError.set(message(begun.data, 'Could not start adding a passkey.'))
+      return
+    }
+    const credential = await startRegistration(begun.data.options)
+    const done = await call('/auth/passkeys/registration', 'POST', { ceremony: begun.data.ceremony, credential, name: newPasskeyName().trim() || undefined })
+    if (done.status !== 200) {
+      passkeyError.set(message(done.data, 'That passkey could not be added.'))
+      return
+    }
+    newPasskeyName.set('')
+    await loadPasskeys()
+    await loadTeam()
+  }
+  catch (error) {
+    // Closing the browser's prompt is a choice, not something to report.
+    if (!(error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')))
+      passkeyError.set(error instanceof Error ? error.message : 'That passkey could not be added.')
+  }
+  finally {
+    passkeyBusy.set(false)
+  }
+}
+
+function startRename(key: any): void {
+  removing.set('')
+  renaming.set(key.id)
+  renameValue.set(key.name)
+}
+
+async function saveRename(event: Event): Promise<void> {
+  event.preventDefault()
+  if (passkeyBusy())
+    return
+  passkeyBusy.set(true)
+  passkeyError.set('')
+  const { status, data } = await call(`/auth/passkeys/${encodeURIComponent(renaming())}`, 'PATCH', { name: renameValue() })
+  passkeyBusy.set(false)
+  if (status !== 200) {
+    passkeyError.set(message(data, 'Could not rename that passkey.'))
+    return
+  }
+  renaming.set('')
+  await loadPasskeys()
+}
+
+function startRemove(key: any): void {
+  renaming.set('')
+  removing.set(key.id)
+  removePassword.set('')
+}
+
+async function confirmRemove(event: Event): Promise<void> {
+  event.preventDefault()
+  if (passkeyBusy())
+    return
+  passkeyBusy.set(true)
+  passkeyError.set('')
+  const body = removePassword() ? { password: removePassword() } : {}
+  const { status, data } = await call(`/auth/passkeys/${encodeURIComponent(removing())}`, 'DELETE', body)
+  passkeyBusy.set(false)
+  removePassword.set('')
+  if (status !== 200) {
+    passkeyError.set(message(data, 'Could not remove that passkey.'))
+    return
+  }
+  removing.set('')
+  await loadPasskeys()
+}
+
+async function loadTeam(): Promise<void> {
+  const { status, data } = await call('/api/team/security')
+  if (status === 200 && data.data)
+    team.set({ loaded: true, ...data.data })
+}
+
+async function setTeamRequirement(value: boolean): Promise<void> {
+  if (teamBusy())
+    return
+  teamBusy.set(true)
+  teamError.set('')
+  const { status, data } = await call('/api/team/security', 'PATCH', { require_two_factor: value })
+  teamBusy.set(false)
+  if (status !== 200) {
+    teamError.set(message(data, 'Could not change the team\'s setting.'))
+    return
+  }
+  await loadTeam()
+}
+
+function when(value: unknown): string {
+  if (!value)
+    return 'never'
+  const date = new Date(String(value).replace(' ', 'T'))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+passkeysSupported.set(browserSupportsWebAuthn())
+loadTwoFactor()
+loadPasskeys()
+loadTeam()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Security" description="How you sign in to MapsHQ." />
+
+<div :if="required && team().loaded && !team().has_second_factor" role="alert" class="mb-6 px-4 py-3 text-amber-900 text-sm bg-amber-50 border border-amber-200 rounded-panel">
+  Your team requires two-factor authentication. Turn on an authenticator app or add a passkey below to manage API keys.
+</div>
+<div :if="required && returnTo && team().has_second_factor" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">
+  You're set up. <a :href="returnTo" class="text-link underline underline-offset-4 hover:text-link-hover">Continue where you were</a>.
+</div>
+
+<Section title="Two-factor authentication" description="A six-digit code from an authenticator app, asked for after your password.">
+  <div class="p-6 bg-panel border border-line rounded-panel" data-security="two-factor">
+    <div :if="twoFactorError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ twoFactorError() }}</div>
+
+    <p :if="twoFactor() === 'loading'" class="text-fg-muted text-sm">Checking…</p>
+
+    <div :if="twoFactor() === 'off'">
+      <p class="text-fg text-sm">Two-factor authentication is <strong>off</strong>. Anyone with your password can sign in.</p>
+      <button type="button" :disabled="twoFactorBusy()" @click="startSetup" class="mt-4 px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">Turn on</button>
+    </div>
+
+    <form :if="twoFactor() === 'setup'" @submit="confirmSetup" class="flex flex-col gap-4">
+      <p class="text-fg text-sm">Scan this with your authenticator app, then enter the code it shows.</p>
+      <div class="p-2 size-48 bg-white rounded-control [&>svg]:size-full" :html="setup().qr" aria-label="QR code for your authenticator app"></div>
+      <p class="text-fg-muted text-xs">Can't scan it? Enter this key instead: <code class="break-all font-mono text-fg">{{ setup().secret }}</code></p>
+      <label for="setup-code" class="font-medium text-fg-muted text-xs">Code from the app</label>
+      <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" :model="setupCode" class="px-3.5 py-2.5 max-w-48 font-mono text-fg text-sm tracking-[0.2em] bg-surface border border-border rounded-control">
+      <div class="flex gap-3">
+        <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Confirm</button>
+        <button type="button" @click="cancelSetup" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+      </div>
+    </form>
+
+    <div :if="codes().length > 0" class="mb-6 mt-2 p-4 bg-surface border border-line rounded-panel" data-security="recovery-codes">
+      <p class="font-medium text-fg text-sm">Your recovery codes</p>
+      <p class="mt-1 text-fg-muted text-xs">Each works once, in place of a code from the app. Keep them somewhere safe: they will not be shown again.</p>
+      <ul class="grid gap-x-8 gap-y-1 sm:grid-cols-2 mt-3 break-all font-mono text-fg text-xs">
+        <li :for="code in codes()">{{ code }}</li>
+      </ul>
+    </div>
+
+    <div :if="twoFactor() === 'on'" class="flex flex-col gap-6">
+      <p class="text-fg text-sm">Two-factor authentication is <strong>on</strong>. You have {{ remaining() }} unused recovery {{ remaining() === 1 ? 'code' : 'codes' }}.</p>
+
+      <form @submit="regenerate" class="flex flex-col gap-2">
+        <label for="regenerate-code" class="font-medium text-fg-muted text-xs">New recovery codes: enter a code from your app, or an unused recovery code</label>
+        <div class="flex gap-3">
+          <input id="regenerate-code" name="code" type="text" autocomplete="one-time-code" required maxlength="24" :model="regenerateCode" class="px-3.5 py-2 max-w-48 font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Make new codes</button>
+        </div>
+        <p class="text-fg-muted text-xs">The codes you have now stop working.</p>
+      </form>
+
+      <form @submit="disable" class="flex flex-col gap-2">
+        <label for="disable-password" class="font-medium text-fg-muted text-xs">Turn off: confirm your password</label>
+        <div class="flex gap-3">
+          <input id="disable-password" name="password" type="password" autocomplete="current-password" required :model="disablePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-red-700 text-sm hover:bg-red-50 border border-red-200 rounded-control disabled:opacity-60">Turn off</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</Section>
+
+<Section title="Passkeys" description="Sign in with your fingerprint, face or device PIN instead of a password and code.">
+  <div class="p-6 bg-panel border border-line rounded-panel" data-security="passkeys">
+    <div :if="passkeyError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ passkeyError() }}</div>
+
+    <p :if="passkeysLoaded() && passkeys().length === 0" class="text-fg-muted text-sm">You have no passkeys yet.</p>
+
+    <ul :if="passkeys().length > 0" class="flex flex-col divide-line divide-y">
+      <li :for="key in passkeys()" class="py-3">
+        <div class="flex flex-wrap gap-3 items-center justify-between">
+          <div>
+            <p class="font-medium text-fg text-sm">{{ key.name }}</p>
+            <p class="text-fg-muted text-xs">{{ key.synced ? 'Synced across your devices' : 'On one device' }} · added {{ when(key.created_at) }} · last used {{ when(key.last_used_at) }}</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" @click="startRename(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rename</button>
+            <button type="button" @click="startRemove(key)" class="px-3 py-1.5 text-red-700 text-xs hover:bg-red-50 border border-red-200 rounded-control">Remove</button>
+          </div>
+        </div>
+        <form :if="renaming() === key.id" @submit="saveRename" class="flex gap-3 mt-3">
+          <label class="sr-only" for="rename-passkey">Passkey name</label>
+          <input id="rename-passkey" type="text" maxlength="100" :model="renameValue" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+          <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Save</button>
+        </form>
+        <form :if="removing() === key.id" @submit="confirmRemove" class="flex flex-col gap-2 mt-3">
+          <label for="remove-passkey-password" class="text-fg-muted text-xs">{{ passkeys().length === 1 ? 'This is your last passkey. Confirm your password to remove it.' : 'Remove this passkey? You can still sign in with your others.' }}</label>
+          <div class="flex gap-3">
+            <input :if="passkeys().length === 1" id="remove-passkey-password" type="password" autocomplete="current-password" required :model="removePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+            <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-red-700 text-xs hover:bg-red-50 border border-red-200 rounded-control disabled:opacity-60">Remove</button>
+          </div>
+        </form>
+      </li>
+    </ul>
+
+    <form :if="passkeysSupported()" @submit="addPasskey" class="flex flex-wrap gap-3 items-end mt-4">
+      <div>
+        <label for="new-passkey-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Name (optional)</label>
+        <input id="new-passkey-name" type="text" maxlength="100" placeholder="Work laptop" :model="newPasskeyName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+      <button type="submit" :disabled="passkeyBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Add a passkey</button>
+    </form>
+    <p :if="!passkeysSupported()" class="mt-4 text-fg-muted text-sm">This browser cannot create passkeys.</p>
+  </div>
+</Section>
+<Section title="Your team" description="Whether everyone on the team must sign in with a second factor.">
+  <div :if="team().loaded" class="p-6 bg-panel border border-line rounded-panel" data-security="team">
+    <div :if="teamError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ teamError() }}</div>
+    <p class="text-fg text-sm">
+      <span :if="team().require_two_factor">Your team <strong>requires</strong> two-factor authentication: members without an authenticator app or a passkey are asked to add one before they manage API keys. Keys keep working either way.</span>
+      <span :if="!team().require_two_factor">Your team does not require two-factor authentication.</span>
+    </p>
+    <div :if="team().can_manage" class="mt-4">
+      <button :if="!team().require_two_factor" type="button" :disabled="teamBusy() || !team().has_second_factor" @click="setTeamRequirement(true)" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Require it for everyone</button>
+      <p :if="!team().require_two_factor && !team().has_second_factor" class="mt-2 text-fg-muted text-xs">Turn it on for yourself first.</p>
+      <button :if="team().require_two_factor" type="button" :disabled="teamBusy()" @click="setTeamRequirement(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Stop requiring it</button>
+    </div>
+    <p :if="!team().can_manage" class="mt-2 text-fg-muted text-xs">Owners and admins change this.</p>
+  </div>
+</Section>
+@endsection

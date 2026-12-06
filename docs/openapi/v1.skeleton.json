@@ -764,6 +764,452 @@
       }
     }
   },
+  "webhooks": {
+    "apikey.rotated": {
+      "post": {
+        "summary": "An API key was rotated; the old key works until previous_key_valid_until.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `apikey.rotated` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "apikey.rotated"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_apikey_rotated"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "apikey.revoked": {
+      "post": {
+        "summary": "An API key was revoked and stops working within 30 seconds.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `apikey.revoked` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "apikey.revoked"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_apikey_revoked"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "usage.threshold_reached": {
+      "post": {
+        "summary": "A billing meter crossed a usage notice threshold.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `usage.threshold_reached` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "usage.threshold_reached"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_usage_threshold_reached"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "quota.exceeded": {
+      "post": {
+        "summary": "A plan without overage used its whole monthly allowance of a meter.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `quota.exceeded` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "quota.exceeded"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_quota_exceeded"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "subscription.updated": {
+      "post": {
+        "summary": "The team's plan, subscription status or end date changed.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `subscription.updated` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "subscription.updated"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_subscription_updated"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "payment.failed": {
+      "post": {
+        "summary": "A renewal payment failed.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `payment.failed` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "payment.failed"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_payment_failed"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    }
+  },
   "components": {
     "securitySchemes": {
       "MapsHQKey": {
@@ -1056,6 +1502,8 @@
               "scope_not_allowed",
               "secret_key_in_url",
               "ip_not_allowed",
+              "key_suspended",
+              "team_suspended",
               "not_found",
               "gone",
               "unprocessable",
@@ -1075,9 +1523,285 @@
             "type": "string",
             "format": "uri"
           },
+          "reset_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "For quota_exceeded: when the monthly allowance renews."
+          },
           "param": {
             "type": "string",
             "description": "The request parameter at fault, for invalid_parameter."
+          }
+        }
+      },
+      "WebhookEvent": {
+        "type": "object",
+        "description": "The body of every webhook request (#86). Verify X-Signature before trusting it; dedupe on id, which X-Webhook-Id repeats.",
+        "required": [
+          "id",
+          "type",
+          "created",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The message id; the same across retries and redeliveries"
+          },
+          "type": {
+            "type": "string"
+          },
+          "created": {
+            "type": "integer",
+            "description": "Unix seconds"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "WebhookData_apikey_rotated": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "project",
+          "key",
+          "successor",
+          "previous_key_valid_until"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "project": {
+            "type": "string",
+            "description": "The project's id"
+          },
+          "key": {
+            "type": "string",
+            "description": "The rotated key's id"
+          },
+          "successor": {
+            "type": "string",
+            "description": "The new key's id"
+          },
+          "previous_key_valid_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WebhookData_apikey_revoked": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "project",
+          "key",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "publishable",
+              "secret"
+            ]
+          }
+        }
+      },
+      "WebhookData_usage_threshold_reached": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "meter",
+          "period",
+          "threshold",
+          "used",
+          "limit"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "meter": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "requests"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "description": "YYYY-MM"
+          },
+          "threshold": {
+            "type": "integer",
+            "description": "Percent of the monthly allowance"
+          },
+          "used": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "WebhookData_quota_exceeded": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "meter",
+          "period",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "meter": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "requests"
+            ]
+          },
+          "period": {
+            "type": "string"
+          },
+          "used": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WebhookData_subscription_updated": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "plan",
+          "status",
+          "previous_plan",
+          "previous_status",
+          "ends_at"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "plan": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "free",
+              "pro",
+              "business",
+              null
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "previous_plan": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "free",
+              "pro",
+              "business",
+              null
+            ]
+          },
+          "previous_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WebhookData_payment_failed": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "attempt",
+          "next_attempt"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "attempt": {
+            "type": "integer"
+          },
+          "next_attempt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "null once retries have stopped"
           }
         }
       }

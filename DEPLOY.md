@@ -34,6 +34,11 @@ origin lock).
 To be written by #94. Until then `.github/workflows/deploy.yml` is inert: it skips when the
 deploy secrets are not configured.
 
+## Stripe
+
+Keys, `buddy stripe:setup`, the webhook endpoint and its events, the failed-payment settings,
+the legal entity on invoices, receipts and Stripe Tax: see [docs/api/billing.md](docs/api/billing.md#setting-up-stripe).
+
 ## Index releases
 
 To be written by #41 (publish and swap) and #42 (scheduled refresh).

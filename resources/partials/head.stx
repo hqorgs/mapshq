@@ -14,6 +14,14 @@
 <script server>
 import { config } from '@stacksjs/config'
 
+interface InheritedContext {
+  pageTitle?: string
+  pageDescription?: string
+  canonicalPath?: string
+  pageImage?: string
+  noindex?: boolean
+}
+
 const appName = config.app.name || 'MapsHQ'
 
 // APP_URL is often a bare host (`mapshq.localhost`), which is not a valid
