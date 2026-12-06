@@ -16,7 +16,7 @@ relevant `SKILL.md` before doing non-trivial work in that area rather than guess
 
 MapsHQ is an HQ app of the Stacks ecosystem: an address typeahead and geocoding API that grows into a
 maps platform. The plan lives in this repository's issues, one epic per milestone
-(https://github.com/stacksjs/mapshq/issues?q=is%3Aissue+label%3Aepic). Read an issue in full before
+(https://github.com/hqorgs/mapshq/issues?q=is%3Aissue+label%3Aepic). Read an issue in full before
 working on it; each lists scope, dependencies, acceptance criteria and how to verify.
 
 - **Stacks-native only.** Models via `defineModel`, actions, jobs, routes, buddy commands, `config/*.ts`.

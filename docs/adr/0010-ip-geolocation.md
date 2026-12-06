@@ -86,4 +86,4 @@ All read 2026-12-01.
   https://support.maxmind.com/knowledge-base/articles/sell-or-display-data-from-geolite-databases-and-web-services
 - IPinfo Lite: https://ipinfo.io/lite
 - CC BY 4.0 legal code: https://creativecommons.org/licenses/by/4.0/legalcode.en
-- Comment on #157 (IP2Location, disclosed affiliation): https://github.com/stacksjs/mapshq/issues/157
+- Comment on #157 (IP2Location, disclosed affiliation): https://github.com/hqorgs/mapshq/issues/157
