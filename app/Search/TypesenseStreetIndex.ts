@@ -17,7 +17,7 @@
  * - Parameters come from `config.mapshq.typesense`.
  */
 
-import type { SearchCollectionSchema, SearchEngineDriver } from '@stacksjs/types'
+import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearchQuery, SearchEngineSearchParams } from '@stacksjs/types'
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
@@ -207,7 +207,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
   }
 
-  private searchParams(h: StreetHypothesis, tokens: string[], extraCells?: number[]): Record<string, unknown> {
+  private searchParams(h: StreetHypothesis, tokens: string[], extraCells?: number[]): SearchEngineSearchParams {
     const s = this.settings
     const fields = QUERY_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const weights = fields.map(f => s.queryByWeights[QUERY_FIELDS.indexOf(f)])
@@ -260,7 +260,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // Build one multi-search request per keystroke. When a hypothesis requests
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
-    const searches: Array<Record<string, unknown>> = []
+    const searches: SearchEngineMultiSearchQuery[] = []
     const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean }> = []
     for (const p of searchable) {
       if (p.h.proximity && !usesIndexedLocation(p.h.kinds)) {
