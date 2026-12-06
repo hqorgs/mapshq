@@ -43,7 +43,7 @@
       "name": "locality",
       "type": "string[]",
       "index": true,
-      "optional": false,
+      "optional": true,
       "facet": false,
       "infix": false,
       "stem": false,

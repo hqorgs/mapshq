@@ -95,7 +95,7 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'kind', type: 'string' },
     { name: 'name', type: 'string' },
     { name: 'name_alt', type: 'string[]', optional: true },
-    { name: 'locality', type: 'string[]' },
+    { name: 'locality', type: 'string[]', optional: true },
     { name: 'region', type: 'string[]', optional: true },
     { name: 'postcodes', type: 'string[]', optional: true },
     { name: 'country', type: 'string' },
@@ -135,7 +135,7 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     kind: doc.kind,
     name: doc.name,
     ...(doc.name_alt?.length ? { name_alt: doc.name_alt } : {}),
-    locality: doc.locality,
+    ...(doc.locality?.length ? { locality: doc.locality } : {}),
     ...(doc.region?.length ? { region: doc.region } : {}),
     ...(doc.postcodes?.length ? { postcodes: doc.postcodes } : {}),
     country: doc.country,
@@ -156,26 +156,33 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
 
 /** A Typesense document back as the engine-neutral document. */
 function fromEngine(raw: Record<string, any>): StreetDocument {
-  const display = { street: raw.d_street, locality: raw.d_locality, region: raw.d_region, postcode: raw.d_postcode }
   const location = Array.isArray(raw.location)
     ? { lat: Number(raw.location[0]), lng: Number(raw.location[1]) }
     : { lat: Number(raw.lat), lng: Number(raw.lng) }
-  return {
+  const doc: StreetDocument = {
     id: String(raw.id),
     kind: raw.kind as StreetKind,
     name: raw.name,
-    ...(raw.name_alt?.length ? { name_alt: raw.name_alt } : {}),
     locality: raw.locality ?? [],
-    ...(raw.region?.length ? { region: raw.region } : {}),
-    ...(raw.postcodes?.length ? { postcodes: raw.postcodes } : {}),
     country: raw.country,
     location,
     importance: Number(raw.importance),
-    ...(Object.values(display).some(v => v !== undefined) ? { display: Object.fromEntries(Object.entries(display).filter(([, v]) => v !== undefined)) } : {}),
-    ...(raw.bbox ? { bbox: raw.bbox } : {}),
-    ...(raw.n_addr !== undefined ? { addresses: Number(raw.n_addr) } : {}),
-    ...(raw.source ? { source: raw.source } : {}),
   }
+  if (raw.name_alt?.length) doc.name_alt = raw.name_alt
+  if (raw.region?.length) doc.region = raw.region
+  if (raw.postcodes?.length) doc.postcodes = raw.postcodes
+  if (raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined) {
+    const display: NonNullable<StreetDocument['display']> = {}
+    if (raw.d_street !== undefined) display.street = raw.d_street
+    if (raw.d_locality !== undefined) display.locality = raw.d_locality
+    if (raw.d_region !== undefined) display.region = raw.d_region
+    if (raw.d_postcode !== undefined) display.postcode = raw.d_postcode
+    doc.display = display
+  }
+  if (raw.bbox) doc.bbox = raw.bbox
+  if (raw.n_addr !== undefined) doc.addresses = Number(raw.n_addr)
+  if (raw.source) doc.source = raw.source
+  return doc
 }
 
 const listFilter = (field: string, values: readonly string[]): string => `${field}:=[${values.map(v => `\`${v}\``).join(',')}]`
@@ -244,6 +251,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       limit: h.limit ?? s.perPage,
       ...(s.searchCutoffMs > 0 ? { search_cutoff_ms: s.searchCutoffMs } : {}),
       highlight_fields: 'none',
+      exclude_fields: 'cell',
       use_cache: true,
       cache_ttl: 60,
       sort_by: sort.join(','),
@@ -308,12 +316,16 @@ export class TypesenseStreetIndex implements StreetIndex {
   }
 
   private toHits(hits: Array<Record<string, any>>, h: StreetHypothesis, tokens: string[]): StreetHit[] {
-    const best = Math.max(1, ...hits.map(hit => Number(hit._meta?.textMatch ?? 0)))
-    const fields = h.fields ?? [...STREET_FIELDS]
+    let best = 1
+    for (let i = 0; i < hits.length; i++) {
+      const score = Number(hits[i]!._meta?.textMatch ?? 0)
+      if (score > best) best = score
+    }
+    const fields = h.fields ?? STREET_FIELDS
     const prefix = h.prefix ?? true
     return hits.map((hit) => {
-      const { _meta, ...raw } = hit
-      const document = fromEngine(raw)
+      const _meta = hit._meta
+      const document = fromEngine(hit)
       // Fast path: Typesense's `text_match_info` tells us when every token
       // matched with zero typos (typo_prefix_score === 0 for exact, or <= 1
       // when prefix is enabled and all tokens matched). Otherwise compute the
@@ -356,12 +368,15 @@ export class TypesenseStreetIndex implements StreetIndex {
       index: collection,
       q: '*',
       query_by: 'name',
+      exclude_fields: 'cell',
       limit: ids.length,
       filter_by: `id:=[${ids.map(id => `\`${id}\``).join(',')}]`,
     }], {}, { signal }), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense get failed: ${result?.error?.message ?? 'no result'}`)
-    const byId = new Map((result.hits as Array<Record<string, any>>).map(({ _meta, ...raw }) => [String(raw.id), fromEngine(raw)]))
+    const byId = new Map<string, StreetDocument>()
+    for (const hit of result.hits as Array<Record<string, any>>)
+      byId.set(String(hit.id), fromEngine(hit))
     return ids.map(id => byId.get(id)).filter((d): d is StreetDocument => !!d)
   }
 
@@ -377,6 +392,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         index: collection,
         q: '*',
         query_by: 'name',
+        exclude_fields: 'cell',
         limit,
         sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
         filter_by: [
@@ -386,11 +402,11 @@ export class TypesenseStreetIndex implements StreetIndex {
       }], {}, { signal }), options.signal)
       const result = results[0]
       if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
-      return (result.hits as Array<Record<string, any>>).map(({ _meta, ...raw }) => ({
-        document: fromEngine(raw),
+      return (result.hits as Array<Record<string, any>>).map(hit => ({
+        document: fromEngine(hit),
         textScore: 0,
         typos: 0,
-        distanceMeters: Number(_meta?.geoDistanceMeters?.location ?? 0),
+        distanceMeters: Number(hit._meta?.geoDistanceMeters?.location ?? 0),
       }))
     }
 
@@ -399,8 +415,8 @@ export class TypesenseStreetIndex implements StreetIndex {
     const candidateLimit = Math.min(250, Math.max(limit * 10, 50))
     const rankRaw = (rawHits: Array<Record<string, any>>): StreetHit[] => {
       const hits: StreetHit[] = []
-      for (const { _meta, ...raw } of rawHits) {
-        const document = fromEngine(raw)
+      for (const hit of rawHits) {
+        const document = fromEngine(hit)
         const distanceMeters = haversineMeters(query.point, document.location)
         if (query.maxMeters !== undefined && distanceMeters > query.maxMeters) continue
         hits.push({ document, textScore: 0, typos: 0, distanceMeters })
@@ -418,6 +434,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       index: collection,
       q: '*',
       query_by: 'name',
+      exclude_fields: 'cell',
       limit: candidateLimit,
       sort_by: 'importance:desc',
       filter_by: [...filters, `cell:=[${cells.join(',')}]`].join(' && '),
@@ -432,6 +449,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       index: collection,
       q: '*',
       query_by: 'name',
+      exclude_fields: 'cell',
       limit: 250,
       sort_by: 'importance:desc',
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
