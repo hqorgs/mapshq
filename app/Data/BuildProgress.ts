@@ -65,12 +65,26 @@ export async function enterStatus(build: Build, status: BuildStatus): Promise<vo
   await build.update({ status: transition(current, status), ...(build.startedAt ? {} : { startedAt: new Date().toISOString() }) })
 }
 
-/** Records one country's step state on the build. */
+const stepQueues = new Map<number, Promise<void>>()
+
+/** Records one country's step state on the build (serialized per build to prevent lost updates). */
 export async function markStep(build: Build, country: string, step: string, state: StepState): Promise<void> {
-  const fresh = loadBuild(build.id as number)
-  const steps = parseSteps(fresh.steps)
-  steps[country] = { ...steps[country], [step]: state }
-  await fresh.update({ steps: JSON.stringify(steps) })
+  const id = build.id as number
+  const prev = stepQueues.get(id) ?? Promise.resolve()
+  const next = prev.catch(() => {}).then(async () => {
+    const fresh = loadBuild(id)
+    const steps = parseSteps(fresh.steps)
+    steps[country] = { ...steps[country], [step]: state }
+    await fresh.update({ steps: JSON.stringify(steps) })
+  })
+  stepQueues.set(id, next)
+  try {
+    await next
+  }
+  finally {
+    if (stepQueues.get(id) === next)
+      stepQueues.delete(id)
+  }
 }
 
 /** Reports the build's live progress (0 to 100). */

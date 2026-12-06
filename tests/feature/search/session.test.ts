@@ -84,6 +84,25 @@ describe('suggest sessions (#54)', () => {
     expect(units.filter(u => u.unit === 'session').length).toBe(1)
   })
 
+  it('two retrieves racing to close one session bill one session for the loser and leave the next suggest starting a session', async () => {
+    const t = token()
+    for (let i = 0; i < 3; i++) await suggestCall(t)
+    const [a, b] = await Promise.all([retrieveCall(t), retrieveCall(t)])
+    expect([a.unit, b.unit].sort()).toEqual(['none', 'session'])
+    // However the two interleaved, the counter sits on a session boundary.
+    expect((await suggestCall(t)).unit).toBe('session')
+    expect((await suggestCall(t)).unit).toBe('none')
+  })
+
+  it('a suggest landing while a retrieve closes the session does not knock the next session off its boundary', async () => {
+    const t = token()
+    for (let i = 0; i < 3; i++) await suggestCall(t)
+    const [, inFlight] = await Promise.all([retrieveCall(t), suggestCall(t)])
+    // The in-flight suggest belongs to the session being closed or starts the next one; never both, never neither.
+    const after = await suggestCall(t)
+    expect([inFlight.unit, after.unit].filter(u => u === 'session').length).toBe(1)
+  })
+
   it('accepts only a UUID v4 token', () => {
     expect(parseSessionToken(undefined)).toBeNull()
     expect(parseSessionToken('0f8fad5b-d9cb-469f-a165-70867728950e')).toBe('0f8fad5b-d9cb-469f-a165-70867728950e')

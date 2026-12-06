@@ -1,0 +1,58 @@
+/**
+ * The context a `/v1` action runs with once a key is accepted: the key, its
+ * project and team, the team's plan, and whether enumeration tightened the
+ * key's limit. Built the same way whether the key came in a request header
+ * (app/Middleware/RequireMapsKey.ts) or was chosen in the dashboard playground
+ * (app/Middleware/PlaygroundKey.ts), so the limiter, the meter, the actions
+ * and the logs cannot tell the two apart except by `source`.
+ */
+
+import type { ApiKeyRecord } from '@stacksjs/auth'
+import type { MapsEntitlements } from '../Billing/entitlements'
+import type { UsageSource } from '../Models/UsageDaily'
+import { entitlementsFor } from '../Billing/entitlements'
+import { isKeyThrottled } from '../Security/abuse'
+import { projectTeamId } from './projects'
+import { teamSuspension } from './suspension'
+
+/** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
+export interface MapsKeyContext {
+  key: ApiKeyRecord
+  projectId: number
+  teamId: number
+  entitlements: MapsEntitlements
+  /** The key's limit is tightened after enumeration was detected (#67, app/Security/abuse.ts). */
+  throttled: boolean
+  /** Where the request came from: a client of `/v1`, or the dashboard playground (#124). */
+  source: UsageSource
+}
+
+/** Why a key that verified still cannot be used. */
+export type MapsKeyRefusal =
+  | { reason: 'no_project' }
+  | { reason: 'team_suspended', detail: string }
+
+/**
+ * The context for a key that passed verification, or why it cannot serve:
+ * its project is gone (a key outlives nothing), or its team is suspended.
+ */
+export async function buildMapsKeyContext(key: ApiKeyRecord, source: UsageSource): Promise<{ ok: true, context: MapsKeyContext } | { ok: false, refusal: MapsKeyRefusal }> {
+  const projectId = Number(key.ownerId)
+  const teamId = key.ownerType === 'Project' ? await projectTeamId(projectId) : null
+  if (teamId === null)
+    return { ok: false, refusal: { reason: 'no_project' } }
+  const suspension = await teamSuspension(teamId)
+  if (suspension)
+    return { ok: false, refusal: { reason: 'team_suspended', detail: suspension.reason } }
+  const [entitlements, throttled] = await Promise.all([entitlementsFor(teamId), isKeyThrottled(key.id)])
+  return { ok: true, context: { key, projectId, teamId, entitlements, throttled, source } }
+}
+
+/** Put an accepted key on the request, where the router's limiter, the meter and the actions read it. */
+export function attachMapsKey(request: object, context: MapsKeyContext): void {
+  Object.assign(request, {
+    _apiKey: context.key,
+    _apiKeyOwner: { type: context.key.ownerType, id: context.key.ownerId },
+    _maps: context,
+  })
+}

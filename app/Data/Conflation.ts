@@ -32,6 +32,7 @@ import { placementRankSql, sourceTableSql } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import { foldText } from '../Search/normalize'
+import { freshWriter } from './sink'
 
 /** Bump when conflated output changes for the same staged input. */
 export const CONFLATION_VERSION = 1
@@ -85,7 +86,7 @@ keyed AS (
 ),
 ranked AS (
   SELECT *,
-    lower(replace(coalesce(postcode, ''), ' ', '')) AS pc,
+    lower(replace(replace(coalesce(postcode, ''), ' ', ''), '-', '')) AS pc,
     ${compact('number')} AS num,
     ${compact('unit')} AS un,
     row_number() OVER w AS pos,
@@ -94,7 +95,7 @@ ranked AS (
     first_value(source_slug) OVER w AS a_slug
   FROM keyed
   WINDOW w AS (
-    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN lower(replace(postcode, ' ', '')) ELSE locality_fold END, street_fold, ${compact('number')}, ${compact('unit')}
+    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN lower(replace(replace(postcode, ' ', ''), '-', '')) ELSE locality_fold END, street_fold, ${compact('number')}, ${compact('unit')}
     ORDER BY ${placementRankSql()}, source_rank, source_slug, source_id
   )
 ),
@@ -191,8 +192,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
-    const idWriter = Bun.file(ids).writer()
-    const keyWriter = Bun.file(keyText).writer()
+    const idWriter = freshWriter(ids)
+    const keyWriter = freshWriter(keyText)
     for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string }>(`SELECT k, region, locality, street FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const parts = { country, region: row.region, locality: row.locality, street: row.street }
       const key = canonicalStreetKey(parts)

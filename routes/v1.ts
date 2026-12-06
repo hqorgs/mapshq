@@ -12,7 +12,7 @@ import { route } from '@stacksjs/router'
  * Attribution is free.
  */
 
-route.group({ middleware: ['mapsKey:geocode', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest'])
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['meter:geocode_requests', 'enumeration:search'])
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse'])
@@ -20,7 +20,25 @@ route.group({ middleware: ['mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
 })
 
+// Address verification (ADR 0004): secret keys with `verify` scope; metered per request.
+route.group({ middleware: ['cors', 'mapsKey:verify', 'throttle:v1'] }, () => {
+  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['meter:verify_requests']).skipCsrf()
+})
+
+// Asynchronous batch geocoding (ADR 0004): secret keys with `batch` scope; submit metered per row.
+route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
+  route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['meter:batch_rows']).skipCsrf()
+  route.get('/batch/{id}', 'Actions/Geocode/BatchStatusAction')
+  route.get('/batch/{id}/results', 'Actions/Geocode/BatchResultsAction')
+  route.delete('/batch/{id}', 'Actions/Geocode/BatchCancelAction').skipCsrf()
+})
+
+// TileJSON descriptor (ADR 0004): keys with `tiles` scope; points to tiles.mapshq.org.
+route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
+  route.get('/tiles.json', 'Actions/Geocode/TilesJsonAction')
+})
+
 // Usage (#83): secret keys with `usage:read`; never metered.
-route.group({ middleware: ['mapsKey:usage:read', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
   route.get('/usage', 'Actions/Usage/UsageAction')
 })

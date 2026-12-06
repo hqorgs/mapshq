@@ -109,8 +109,8 @@ function axis(letter: string | undefined, [degrees, degreeMark, minutes, seconds
     return null
   const signed = degrees!.startsWith('-')
   const southOrWest = upper === 'S' || upper === 'W'
-  // `-33.8 S` says south twice and may mean north: refuse rather than guess.
-  if (signed && southOrWest)
+  // Mixing a leading minus sign with any hemisphere letter (`-33.8 S` or `-33.8 N`) is contradictory: refuse rather than guess.
+  if (signed && upper)
     return null
   const magnitude = Math.abs(deg) + min / 60 + sec / 3600
   const negative = signed || southOrWest
@@ -158,7 +158,7 @@ export function parseLocationInput(raw: string): LocationInput | null {
     return null
 
   const q = canonical(raw)
-  if (!q || q.length > 64)
+  if (!q || q.length > 128)
     return null
 
   if (q.includes('+')) {

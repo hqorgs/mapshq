@@ -8,7 +8,7 @@ import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import { budgetFailures, prefixStreams, runLoad } from '../Search/loadtest'
-import { GOLDEN_DIR, readGoldenFile } from './MapsGolden'
+import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 
 export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: number }>> = {
   smoke: { rps: 5, durationSec: 20 },

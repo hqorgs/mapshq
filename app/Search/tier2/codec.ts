@@ -649,7 +649,7 @@ export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntr
   for (let i = start - 1; i >= 0; i--) {
     const e = entries[i]!
     if (!match.range && covers(e, number)) match.range = e
-    if (!match.below && e.placement !== 'range' && e.number % 2 === number % 2) match.below = e
+    if (!match.below && e.number > 0 && e.placement !== 'range' && e.number % 2 === number % 2) match.below = e
     if (match.below && (match.range || e.number + MAX_RANGE_SPAN < number)) break
   }
   for (let i = end; i < entries.length; i++) {
@@ -865,7 +865,7 @@ export function scanHouseNumberWithCount(blob: Uint8Array, houseNumber: string, 
     if (!match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1)))
       match.range = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
 
-    if (placement !== 'range' && number % 2 === targetParity) {
+    if (number > 0 && placement !== 'range' && number % 2 === targetParity) {
       hasBelow = true
       belowNumber = number
       belowSuffixIdx = suffixIdx

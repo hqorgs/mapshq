@@ -675,6 +675,18 @@ const envSchema = defineEnv({
     validation: schema.number(),
     default: 100,
   },
+
+  // Vector tile origin (`GET /v1/tiles.json`, config/mapshq.ts `tiles`).
+  MAPS_TILES_URL: {
+    validation: schema.string(),
+    default: 'https://tiles.mapshq.org',
+  },
+
+  // Batch geocoding result directory (`POST /v1/batch`, config/mapshq.ts `batch`).
+  MAPS_BATCH_DIR: {
+    validation: schema.string(),
+    default: 'storage/maps/batches',
+  },
 })
 
 export default envSchema

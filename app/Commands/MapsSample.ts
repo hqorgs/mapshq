@@ -7,9 +7,12 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
+import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
+import matrix from '../../database/data/coverage-matrix.json'
 import { buildConfig } from '../Data/BuildProgress'
 import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '../Data/Clustering'
 import { conflateCountry } from '../Data/Conflation'
+import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
 import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
@@ -17,13 +20,17 @@ import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
+import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
+import IndexBuild from '../Models/IndexBuild'
 import { buildRedirects } from '../Search/idStability'
 import { readPointer, releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
 export const DEFAULT_SAMPLE_BBOX: [number, number, number, number] = [2.295, 48.866, 2.327, 48.884]
+
+const COVERAGE_MATRIX = matrix as unknown as CoverageMatrix
 
 interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean, previous?: string }
 
@@ -55,6 +62,27 @@ export function datasetDatesSql(input: string): string {
 FROM (SELECT unnest(sources) AS s FROM read_parquet(${quoteSql(input)}))
 WHERE s.dataset IS NOT NULL
 GROUP BY ALL`
+}
+
+/** Upserts the sample's `IndexBuild` and its country's `CountryCoverage` row. */
+async function recordSampleBuild(release: string, country: string, counts: { addressPoints: number, streets: number, places: number, sources: string[] }): Promise<void> {
+  const finishedAt = new Date().toISOString().replace('T', ' ').slice(0, 19)
+  const existing = IndexBuild.where('release', release).first()
+  if (existing)
+    await existing.update({ status: 'emitting', finishedAt })
+  const build = existing ?? await IndexBuild.create({ release, status: 'emitting', startedAt: finishedAt, finishedAt })
+  const row = {
+    index_build_id: build.id as number,
+    country,
+    addressPoints: counts.addressPoints,
+    streets: counts.streets,
+    places: counts.places,
+    level: (counts.addressPoints > 0 ? 'rooftop' : counts.streets > 0 ? 'street' : 'place') as 'rooftop' | 'street' | 'place',
+    sources: JSON.stringify(counts.sources),
+  }
+  const prior = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
+  if (prior) await prior.update(row)
+  else await CountryCoverage.create(row)
 }
 
 export default defineCommand((cli) => {
@@ -117,6 +145,15 @@ export default defineCommand((cli) => {
         // The country's places (#29), so "paris" or "lyon" answers with the place itself.
         const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames') })
         copyFileSync(places.file, join(outDir, `places-${shard}.jsonl.zst`))
+        // Country outlines for the coverage map (#128): every country the report lists.
+        try {
+          const outlines = await buildCountryShapes({ codes: [...COVERAGE_MATRIX.countries.map(c => c.code), country], outDir, cacheDir: join(buildConfig().dir, 'sources', 'natural-earth') })
+          if (outlines.missing.length)
+            log.warn(`No Natural Earth outline for ${outlines.missing.join(', ')}; the coverage map leaves them out`)
+        }
+        catch (error) {
+          log.warn(`No country outlines in this release, so the coverage page shows no map: ${error instanceof Error ? error.message : String(error)}`)
+        }
         const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release }) // Tier 2 shards are per country
 
         // What the release was built from, for credit-line dates (#44).
@@ -132,6 +169,16 @@ export default defineCommand((cli) => {
         for (const slug of new Set(Object.keys(places.counts).map(c => `geonames-${c.toLowerCase()}`)))
           dates[slug] = { version: downloaded, downloaded }
         writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
+
+        // The build and its counts as rows, as `buddy maps:build` records them (#19), so the
+        // coverage page (#128) describes a sample release like any other. A sample skips the
+        // release gate (#40), so its build stops at `emitting`.
+        await recordSampleBuild(options.release, country, {
+          addressPoints: manifest.addresses,
+          streets: manifest.streets,
+          places: places.counts[country] ?? 0,
+          sources: Object.keys(dates),
+        })
 
         // Ids the previous release issued that this one no longer serves (#58).
         const previous = options.previous ?? readPointer()?.release

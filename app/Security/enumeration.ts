@@ -145,10 +145,8 @@ local isRetrieve = ARGV[4] == '1'
 local prefix = ARGV[5]
 local prefixStep = ARGV[6] == '1'
 local hnCur = ARGV[7]
-local hnPrev1 = ARGV[8]
-local hnPrev2 = ARGV[9]
-local cell = ARGV[10]
-local cap = tonumber(ARGV[11])
+local cell = ARGV[12]
+local cap = tonumber(ARGV[13])
 
 local function addCapped(skey, member)
   if redis.call('SISMEMBER', skey, member) == 1 then return 0 end
@@ -175,9 +173,12 @@ if prefixStep then redis.call('HINCRBY', hkey, 'prefixSteps', 1) end
 if hnCur ~= '' then
   if addCapped(hnkey, hnCur) == 1 then
     redis.call('HINCRBY', hkey, 'numbered', 1)
-    if (hnPrev1 ~= '' and redis.call('SISMEMBER', hnkey, hnPrev1) == 1)
-      or (hnPrev2 ~= '' and redis.call('SISMEMBER', hnkey, hnPrev2) == 1) then
-      redis.call('HINCRBY', hkey, 'walkSteps', 1)
+    -- ARGV[8..11]: the numbers one and two below and above, '' where there are none.
+    for i = 8, 11 do
+      if ARGV[i] ~= '' and redis.call('SISMEMBER', hnkey, ARGV[i]) == 1 then
+        redis.call('HINCRBY', hkey, 'walkSteps', 1)
+        break
+      end
     end
   end
 end
@@ -197,7 +198,9 @@ export async function recordQuery(keyId: number, features: QueryFeatures, at = D
   let isPrefixStep = false
   if (features.prefixOrdinal !== undefined) {
     const previous = lastOrdinal.get(keyId)
-    if (previous !== undefined && features.prefixOrdinal > previous && features.prefixOrdinal - previous <= PREFIX_STEP)
+    // Either way: a sweep can run down the alphabet as well as up it.
+    const delta = previous !== undefined ? Math.abs(features.prefixOrdinal - previous) : 0
+    if (previous !== undefined && delta > 0 && delta <= PREFIX_STEP)
       isPrefixStep = true
     lastOrdinal.delete(keyId)
     lastOrdinal.set(keyId, features.prefixOrdinal)
@@ -223,8 +226,8 @@ export async function recordQuery(keyId: number, features: QueryFeatures, at = D
       features.prefix ?? '',
       isPrefixStep ? '1' : '0',
       hn ? `${hn.street}:${hn.number}` : '',
-      hn && hn.number > 1 ? `${hn.street}:${hn.number - 1}` : '',
-      hn && hn.number > 2 ? `${hn.street}:${hn.number - 2}` : '',
+      // One or two above or below: catches ascending and descending walks, every number or one side.
+      ...[-2, -1, 1, 2].map(step => hn && hn.number + step > 0 ? `${hn.street}:${hn.number + step}` : ''),
       features.cell ?? '',
       String(MAX_REDIS_SET_MEMBERS),
     ])
@@ -260,9 +263,9 @@ export async function recordQuery(keyId: number, features: QueryFeatures, at = D
       if (!await isNew(`h:${street}:${number}`))
         return
       await bump('numbered')
-      // One or two below: walking every number, or one side of the street.
-      const below = await Promise.all([1, 2].map(step => number - step > 0 ? cache.has(counterKey(keyId, window, `h:${street}:${number - step}`)) : false))
-      if (below.some(Boolean))
+      // One or two above or below: catches ascending and descending walks, every number or one side.
+      const adjacent = await Promise.all([-2, -1, 1, 2].map(step => number + step > 0 ? cache.has(counterKey(keyId, window, `h:${street}:${number + step}`)) : false))
+      if (adjacent.some(Boolean))
         await bump('walkSteps')
     })())
   }

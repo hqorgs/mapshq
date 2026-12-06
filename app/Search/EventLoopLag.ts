@@ -24,7 +24,7 @@ export interface LagMonitor {
 }
 
 /** Start a monitor. `capacity` bounds the samples kept for the percentile. */
-export function lagMonitor(intervalMs = 1, capacity = 100_000): LagMonitor {
+export function lagMonitor(intervalMs = 10, capacity = 10_000): LagMonitor {
   const stalls = new Float64Array(capacity)
   let count = 0
   let max = 0

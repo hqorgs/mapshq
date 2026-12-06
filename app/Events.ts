@@ -17,7 +17,11 @@ declare module '@stacksjs/events' {
     /** A team's subscription was created or changed at Stripe (#78): plan, status or end. */
     'subscription:updated': { teamId: number, subscription: string, status: string, plan: 'free' | 'pro' | 'business' | null, previousStatus: string | null, previousPlan: 'free' | 'pro' | 'business' | null, endsAt: string | null }
     /** A team's renewal payment failed (#78); Stripe retries until `nextAttempt` is null. */
-    'payment:failed': { teamId: number, subscription: string, attempt: number, nextAttempt: string | null }
+    'payment:failed': { teamId: number, subscription: string, invoiceId?: string | null, attempt: number, nextAttempt: string | null }
+    /** A batch geocoding job finished (#142, #143); its results are at `resultUrl`. */
+    'batch:completed': { teamId: number, id: string, rows: number, processed: number, matched: number, resultUrl: string }
+    /** A batch geocoding job stopped for good (#142, #143); `refundedRows` rows it never ran went back to the allowance. */
+    'batch:failed': { teamId: number, id: string, rows: number, processed: number, refundedRows: number }
   }
 }
 
@@ -44,4 +48,6 @@ export default defineEvents({
   'quota:exceeded': [],
   'subscription:updated': [],
   'payment:failed': [],
+  'batch:completed': [],
+  'batch:failed': [],
 })

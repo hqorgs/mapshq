@@ -38,6 +38,7 @@ import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
+import { freshWriter } from './sink'
 
 /** Bump when documents change for the same conflated input. */
 export const CLUSTERING_VERSION = 3
@@ -69,10 +70,10 @@ export const clusterReportFile = (buildDir: string, country: string): string => 
 export const tier2InputFile = (buildDir: string, country: string): string => join(buildDir, 'addresses', `country=${assertCountry(country)}.parquet`)
 export const shardFile = (buildDir: string, shard: string): string => join(buildDir, 'streets', `streets-${shard}.jsonl.zst`)
 
-/** Grid cell of a point, as DuckDB expressions. */
+/** Grid cell of a point, as DuckDB expressions (constant cosine factor per latitude row band). */
 const CELL_DEG = SPLIT_KM / 111.32
 const cellY = (lat = 'lat'): string => `CAST(floor(${lat} / ${CELL_DEG}) AS INTEGER)`
-const cellX = (lat = 'lat', lon = 'lon'): string => `CAST(floor(${lon} * cos(radians(${lat})) / ${CELL_DEG}) AS INTEGER)`
+const cellX = (lat = 'lat', lon = 'lon'): string => `CAST(floor(${lon} * cos(radians((${cellY(lat)} + 0.5) * ${CELL_DEG})) / ${CELL_DEG}) AS INTEGER)`
 
 /** Occupied cells per street, with the street's key. */
 export function cellsSql(conflated: string, keys: string): string {
@@ -135,10 +136,10 @@ loc AS (SELECT country, locality_fold, count(*) AS n FROM a GROUP BY ALL)
 SELECT
   CAST(a.doc_id AS VARCHAR) AS id,
   any_value(a.country) AS country,
-  mode(a.street) AS street,
-  mode(a.locality) AS locality,
-  mode(a.region) AS region,
-  mode(a.postcode) AS postcode,
+  mode(a.street ORDER BY a.street) AS street,
+  mode(a.locality ORDER BY a.locality) AS locality,
+  mode(a.region ORDER BY a.region) AS region,
+  mode(a.postcode ORDER BY a.postcode) AS postcode,
   list(DISTINCT a.locality) FILTER (WHERE a.locality IS NOT NULL) AS localities,
   list(DISTINCT a.postal_city) FILTER (WHERE a.postal_city IS NOT NULL) AS postal_cities,
   list(DISTINCT a.district) FILTER (WHERE a.district IS NOT NULL) AS districts,
@@ -149,7 +150,7 @@ SELECT
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
   max(loc.n) AS locality_addresses,
   -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
-  mode(a.source_slug) AS source
+  mode(a.source_slug ORDER BY a.source_slug) AS source
 FROM a
 JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
 GROUP BY a.doc_id
@@ -310,7 +311,7 @@ export const ZSTD_FRAME_BYTES = 8 * 1024 * 1024
  */
 export async function writeZstdLines(lines: AsyncIterable<string>, out: string): Promise<{ sha256: string, lines: number, bytes: number }> {
   const hasher = new Bun.CryptoHasher('sha256')
-  const writer = Bun.file(out).writer()
+  const writer = freshWriter(out)
   const encoder = new TextEncoder()
   let parts: string[] = []
   let size = 0
@@ -401,8 +402,8 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   try {
     await progress(5, `${country}: clustering points by street`)
     const splitRegistry = new StreetIdRegistry()
-    const mapWriter = Bun.file(cellmap).writer()
-    const splitWriter = Bun.file(splitText).writer()
+    const mapWriter = freshWriter(cellmap)
+    const splitWriter = freshWriter(splitText)
     let currentId = ''
     let currentKey = ''
     let cells: Cell[] = []
@@ -519,7 +520,7 @@ export async function emitShards(buildDir: string, countries: readonly string[])
     if (reports.length === 0) continue
     const file = shardFile(buildDir, shard)
     const tmp = `${file}.tmp`
-    const writer = Bun.file(tmp).writer()
+    const writer = freshWriter(tmp)
     const fileHasher = new Bun.CryptoHasher('sha256')
     let bufferedBytes = 0
     for (const r of reports) {

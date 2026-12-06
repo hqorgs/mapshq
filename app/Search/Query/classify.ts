@@ -223,7 +223,13 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     if (next.segment !== current.segment)
       continue
     const designator = current.candidates.find(c => c.class === 'unit' && c.role === 'designator')
-    if (designator && next.text.length <= 6 && /\d|^[a-z]$/.test(next.text)) {
+    const nextIsFullPostcode = next.candidates.some(c => c.class === 'postcode' && profile.postcode.full.test(c.value ?? ''))
+    const currentRegion = current.candidates.find(c => c.class === 'regionCode')
+    if (currentRegion && nextIsFullPostcode) {
+      currentRegion.confidence = Math.max(currentRegion.confidence, 0.92)
+      current.candidates = sortCandidates(current.candidates)
+    }
+    if (designator && !(nextIsFullPostcode && currentRegion) && next.text.length <= 6 && /\d|^[a-z]$/.test(next.text)) {
       designator.value = next.text
       designator.confidence = Math.max(designator.confidence, 0.85)
       next.candidates.push({ class: 'unit', confidence: 0.95, value: next.text, role: 'value' })

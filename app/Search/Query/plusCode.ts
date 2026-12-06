@@ -117,12 +117,18 @@ export function decodePlusCode(input: string): CodeArea {
   }
 }
 
+/** Wrap a finite longitude into [-180, 180) in O(1) without looping. */
+function wrapLng(lng: number): number {
+  const wrapped = ((((lng + 180) % 360) + 360) % 360) - 180
+  return wrapped === 180 ? -180 : wrapped
+}
+
 /** The ten-digit code of a point (cells of 0.000125°, about 14 m). */
 export function encodePlusCode(point: LatLng): string {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng))
+    throw new RangeError('Plus code coordinates must be finite numbers.')
   const lat = Math.min(90, Math.max(-90, point.lat))
-  let lng = point.lng
-  while (lng < -180) lng += 360
-  while (lng >= 180) lng -= 360
+  const lng = wrapLng(point.lng)
   // Whole units of the finest pair, so no floating-point drift decides a digit.
   const units = 1 / PAIR_RESOLUTIONS[4]!
   let latUnits = Math.floor((lat + 90) * units + 1e-9)
@@ -150,11 +156,10 @@ export function recoverNearest(input: string, reference: LatLng): string {
     return code
   if (!isShortPlusCode(code))
     throw new Error(`Not a plus code: ${input}`)
+  if (!Number.isFinite(reference.lat) || !Number.isFinite(reference.lng))
+    throw new RangeError('Plus code reference coordinates must be finite numbers.')
   // Compare against the reference as encoding sees it: latitude clipped, longitude in [-180, 180).
-  let refLng = reference.lng
-  while (refLng < -180) refLng += 360
-  while (refLng >= 180) refLng -= 360
-  reference = { lat: Math.min(90, Math.max(-90, reference.lat)), lng: refLng }
+  reference = { lat: Math.min(90, Math.max(-90, reference.lat)), lng: wrapLng(reference.lng) }
   const dropped = SEPARATOR_POSITION - code.indexOf(SEPARATOR)
   // The size of the area the dropped digits would have chosen between.
   const resolution = 20 ** (2 - dropped / 2)

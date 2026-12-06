@@ -76,6 +76,17 @@ describe('releases (#15)', () => {
     expect(body.results[0]!.text).toContain('Hauptstraße')
   })
 
+  it('drops a release whose import failed, so loading it again works once the files are fixed', async () => {
+    const lines = sampleDocuments().map(importLine)
+    const dir = writeRelease('retry', [lines[0], { ...lines[1], country: 'fr' }])
+    const index = new MemoryStreetIndex()
+    await expect(loadRelease(index, 'retry', dir)).rejects.toThrow(/country/)
+    expect((await index.stats()).releases).not.toContain('retry')
+    writeRelease('retry', lines)
+    expect(await loadRelease(index, 'retry', dir)).toEqual({ documents: lines.length })
+    expect((await index.stats()).activeRelease).toBe('retry')
+  })
+
   it('writes and reads release.json, the sources and dates credit lines need', () => {
     const dir = join(root, 'info')
     mkdirSync(dir, { recursive: true })

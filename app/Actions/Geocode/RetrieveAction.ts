@@ -1,9 +1,33 @@
 import { Action } from '@stacksjs/actions/runtime'
+import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
+import { parseGeoParams } from '../../Search/params'
 import { retrieve } from '../../Search/retrieve'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, retrieveCall } from '../../Search/Session'
 import { problemResponse, problemResponses } from '../../Support/ApiError'
+
+/**
+ * Resolve the canonical feature id from the request.
+ *
+ * When a client requests `/v1/retrieve/mhq:address:123:12%20bis` without double-encoding,
+ * the HTTP router decodes `%20` into a literal space before `getParam('id')`. Reading the
+ * raw path segment preserves canonical percent-encoding while double-encoded requests
+ * (`/v1/retrieve/mhq%3Aaddress%3A123%3A12%2520bis`) still use `getParam('id')`.
+ */
+function rawFeatureId(request: { url?: string, getParam: (name: string) => unknown }): string {
+  const param = String(request.getParam('id') ?? '')
+  if (typeof request.url === 'string') {
+    const pathname = request.url.split('?')[0] ?? ''
+    const idx = pathname.indexOf('/v1/retrieve/')
+    if (idx !== -1) {
+      const segment = pathname.slice(idx + '/v1/retrieve/'.length)
+      if (segment.startsWith('mhq:'))
+        return segment
+    }
+  }
+  return param
+}
 
 /**
  * `GET /v1/retrieve/{id}` (#54): the full result for a suggestion's id, with
@@ -27,10 +51,25 @@ export default new Action({
   async handle(request) {
     try {
       const token = parseSessionToken(request.get('session_token'))
-      const outcome = await retrieve(String(request.getParam('id')), await suggestDeps(), { maxInterpolationGapMeters: suggestConfig().maxInterpolationGapMeters })
-      const billing = await retrieveCall(token)
+      const { params: limits, countries } = config.mapshq
+      const geo = parseGeoParams(name => (name === 'language' ? request.get(name) as string | null | undefined : undefined), {
+        covered: countries,
+        maxCountries: limits.maxCountries,
+        maxLimit: limits.maxLimit,
+        defaultLimit: limits.defaultLimit,
+      })
+      const outcome = await retrieve(rawFeatureId(request), await suggestDeps(), {
+        maxInterpolationGapMeters: suggestConfig().maxInterpolationGapMeters,
+        ...(geo.language ? { language: geo.language } : {}),
+      })
+      const teamId = (request as { _maps?: { teamId?: number } })._maps?.teamId
+      const billing = await retrieveCall(token, teamId)
       Object.assign(request, { _billable: billing.unit })
-      const headers = new Headers({ 'Content-Type': 'application/json', 'X-MapsHQ-Billable': billing.unit })
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        'X-MapsHQ-Billable': billing.unit,
+        'Cache-Control': outcome.degraded ? 'no-store' : 'private, max-age=300',
+      })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       if (outcome.currentId) headers.set('X-MapsHQ-Current-Id', outcome.currentId)

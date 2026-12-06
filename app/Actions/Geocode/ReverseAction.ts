@@ -2,8 +2,9 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
-import { REVERSE_PRECISION, reverse } from '../../Search/reverse'
-import { reverseDeps } from '../../Search/runtime'
+import { parseGeoParams } from '../../Search/params'
+import { DEFAULT_REVERSE_CONFIG, REVERSE_PRECISION, reverse } from '../../Search/reverse'
+import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
 /** A coordinate parameter, required and within `max`. */
@@ -43,11 +44,28 @@ export default new Action({
     try {
       const point = { lat: coordinate(request.get('lat'), 'lat', 90), lng: coordinate(request.get('lng'), 'lng', 180) }
       const rawLimit = String(request.get('limit') ?? '').trim()
-      const { maxLimit, defaultLimit } = config.mapshq.params
+      const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
       if (rawLimit && (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > maxLimit))
         throw invalidParameter('limit', `limit must be an integer from 1 to ${maxLimit}`)
-      const body = await reverse(point, rawLimit ? Number(rawLimit) : defaultLimit, await reverseDeps())
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json', 'X-MapsHQ-Precision': REVERSE_PRECISION } })
+      const geo = parseGeoParams(name => (name === 'language' ? request.get(name) as string | null | undefined : undefined), {
+        covered: config.mapshq.countries,
+        maxCountries,
+        maxLimit,
+        defaultLimit,
+      })
+      const body = await reverse(point, rawLimit ? Number(rawLimit) : defaultLimit, await reverseDeps(), {
+        ...DEFAULT_REVERSE_CONFIG,
+        ...(geo.language ? { language: geo.language } : {}),
+      })
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        'X-MapsHQ-Precision': REVERSE_PRECISION,
+        'Cache-Control': 'private, max-age=300',
+      })
+      const release = activeRelease()
+      if (release)
+        headers.set('X-MapsHQ-Release', release.id)
+      return new Response(JSON.stringify(body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

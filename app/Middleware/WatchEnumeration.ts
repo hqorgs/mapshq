@@ -16,6 +16,15 @@ interface WatchedRequest {
 const ENDPOINTS = new Set<string>(['suggest', 'search', 'reverse', 'retrieve'])
 
 function coordinate(params: URLSearchParams): { lat: number, lng: number } | null {
+  const proximity = params.get('proximity')
+  if (proximity) {
+    const parts = proximity.split(',')
+    if (parts.length === 2) {
+      const point = { lat: Number(parts[0]), lng: Number(parts[1]) }
+      if (Number.isFinite(point.lat) && Number.isFinite(point.lng))
+        return point
+    }
+  }
   const lat = params.get('lat')
   const lng = params.get('lng')
   if (lat === null || lng === null)

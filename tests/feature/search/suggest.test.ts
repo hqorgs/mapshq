@@ -1,11 +1,12 @@
 import type { GeocodingResult } from '../../../app/Search/types'
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { createApiKey } from '@stacksjs/auth'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { setAddressStore } from '../../../app/Search/runtime'
-import { testKey } from '../../fixtures/keys'
+import { featureProject, testKey } from '../../fixtures/keys'
 import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
 interface Body { results: GeocodingResult[], attribution: string }
@@ -111,5 +112,55 @@ describe('GET /v1/suggest (#53)', () => {
     const res = await http.get('/v1/suggest', { query: { q: 'x', limit: '99' }, headers: { ...auth, 'X-Request-Id': 'req_test-12345' } })
     expect(res.headers.get('x-request-id')).toBe('req_test-12345')
     expect(await res.json()).toMatchObject({ request_id: 'req_test-12345' })
+  })
+
+  it('shows the ranking breakdown with debug=1 only to a key with the debug scope (#124)', async () => {
+    // A secret key without the scope: the answer, no breakdown.
+    const plain = await (await suggest('1600 pennsy', { debug: '1' })).json<Body & { debug?: unknown }>()
+    expect(plain.results.length).toBeGreaterThan(0)
+    expect(plain.debug).toBeUndefined()
+
+    const { headers } = await testKey(['geocode', 'debug'])
+    const res = await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1', lat: '38.9', lng: '-77.03' }, headers })
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const body = await res.json<Body & { debug?: Array<Record<string, any>> }>()
+    expect(body.debug!.length).toBe(body.results.length)
+    // Joined to each result by its public id, with the whole explanation.
+    body.results.forEach((result, i) => expect(body.debug![i]!.id).toBe(result.properties!.id))
+    const top = body.debug![0]!
+    expect(top).toMatchObject({
+      kind: 'street',
+      relevance: body.results[0]!.relevance,
+      text: { typos: 0, droppedTokens: 0 },
+      resolution: { numberHit: 'exact', houseNumber: '1600' },
+      hypothesis: { index: 0, reason: 'primary', country: 'US', houseNumber: '1600' },
+    })
+    expect(top.text.fields).toContain('name')
+    expect(typeof top.distanceMeters).toBe('number')
+    expect(typeof top.importanceRaw).toBe('number')
+    // The shares that applied (a number and a proximity point were given) add up to the blend.
+    expect(top.shares.map((x: { part: string }) => x.part).sort()).toEqual(['distance', 'importance', 'number'])
+    const total = top.shares.reduce((sum: number, x: { weight: number }) => sum + x.weight, 0)
+    expect(top.shares.reduce((sum: number, x: { part: string, weight: number }) => sum + x.weight * top[x.part], 0) / total).toBeCloseTo(top.blend, 12)
+
+    // Without debug=1 a debug key gets the ordinary answer.
+    expect((await (await http.get('/v1/suggest', { query: { q: '1600 pennsy' }, headers })).json<{ debug?: unknown }>()).debug).toBeUndefined()
+
+    // A browser key never gets it, and cannot be given the scope.
+    const { projectId } = await featureProject()
+    const { plaintext } = await createApiKey({ owner: { type: 'Project', id: projectId }, name: 'browser', kind: 'publishable', scopes: ['geocode'], allowedOrigins: ['https://shop.example'] })
+    const browserRes = await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1' }, headers: { 'X-MapsHQ-Key': plaintext, 'Origin': 'https://shop.example' } })
+    expect(browserRes.status).toBe(200)
+    const browser = await browserRes.json<Body & { debug?: unknown }>()
+    expect(browser.results.length).toBeGreaterThan(0)
+    expect(browser.debug).toBeUndefined()
+  })
+
+  it('shows the same breakdown on /v1/search to a debug key', async () => {
+    const { headers } = await testKey(['geocode', 'debug'])
+    const body = await (await http.get('/v1/search', { query: { q: '1600 pennsylvania ave nw washington', debug: '1' }, headers })).json<Body & { debug?: Array<{ id: string }> }>()
+    expect(body.results.length).toBeGreaterThan(0)
+    expect(body.debug?.[0]?.id).toBe(body.results[0]!.properties!.id)
+    expect((await (await http.get('/v1/search', { query: { q: '1600 pennsylvania ave nw washington', debug: '1' }, headers: auth })).json<{ debug?: unknown }>()).debug).toBeUndefined()
   })
 })

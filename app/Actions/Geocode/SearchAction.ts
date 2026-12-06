@@ -4,6 +4,7 @@ import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
+import { debugAllowed } from '../../Search/debug'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -51,8 +52,14 @@ export default new Action({
         originVerified: false,
         ipCountry: request.headers.get('cf-ipcountry'),
       })
-      const outcome = await suggest({ q, params, complete: true }, await suggestDeps(), suggestConfig())
-      const headers = new Headers({ 'Content-Type': 'application/json', 'Server-Timing': serverTiming(outcome.timings) })
+      // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
+      const debug = debugAllowed(request as never)
+      const outcome = await suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig())
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        'Server-Timing': serverTiming(outcome.timings),
+        'Cache-Control': outcome.degraded || debug ? 'no-store' : 'private, max-age=60',
+      })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })

@@ -92,8 +92,12 @@ export default new Action({
       })
       if (release)
         headers.set('X-MapsHQ-Release', release.id)
-      if (request.headers.get('if-none-match') === etag)
-        return new Response(null, { status: 304, headers })
+      const inm = request.headers.get('if-none-match')
+      if (inm) {
+        const matched = inm.trim() === '*' || inm.split(',').some(tag => tag.trim().replace(/^W\//i, '') === etag)
+        if (matched)
+          return new Response(null, { status: 304, headers })
+      }
       return new Response(body, { status: 200, headers })
     }
     catch (error) {

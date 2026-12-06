@@ -103,9 +103,9 @@ export interface AddressStoreStats {
 export type WorkerRequest =
   | { type: 'open', req: number, release: number, shards: Array<{ name: string, file: string }>, redirects?: string, mmapBytes: number }
   | { type: 'close', req: number, release: number }
-  | { type: 'lookup', req: number, release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }> }
-  | { type: 'postcode', req: number, release: number, code: string, country: string }
-  | { type: 'redirect', req: number, release: number, id: string }
+  | { type: 'lookup', req: number, release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }>, deadlineEpochMs?: number }
+  | { type: 'postcode', req: number, release: number, code: string, country: string, deadlineEpochMs?: number }
+  | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
@@ -142,6 +142,15 @@ interface Slot {
   pending: Map<number, Pending>
   messages: number
   alive: boolean
+  /** Restarts in a row without the worker coming back healthy; drives the backoff. */
+  restarts: number
+  /** Set while the slot waits out its backoff before a new worker starts. */
+  respawn?: ReturnType<typeof setTimeout>
+}
+
+/** First restart is immediate; after that 250 ms, doubling, up to 30 s. */
+export function restartDelayMs(restarts: number): number {
+  return restarts <= 1 ? 0 : Math.min(30_000, 250 * 2 ** (restarts - 2))
 }
 
 /** Read and check the release at `path`: one shard per `addr-<shard>.sqlite`, and its id redirects (#58) when present. */
@@ -184,6 +193,7 @@ export class AddressStore {
   private failures = 0
   private closed = false
   private monitor?: LagMonitor
+  private switching: Promise<void> = Promise.resolve()
 
   private constructor(private readonly options: Required<Omit<AddressStoreOptions, 'path'>>) {}
 
@@ -208,9 +218,9 @@ export class AddressStore {
     return store
   }
 
-  private spawn(): Slot {
+  private spawn(restarts = 0): Slot {
     const worker = new Worker(new URL('./address-store.worker.ts', import.meta.url).href)
-    const slot: Slot = { worker, pending: new Map(), messages: 0, alive: true }
+    const slot: Slot = { worker, pending: new Map(), messages: 0, alive: true, restarts }
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
       const p = slot.pending.get(event.data.req)
       if (!p) return // already timed out
@@ -229,7 +239,14 @@ export class AddressStore {
     p.resolve(reply)
   }
 
-  /** Fail what the worker held and replace it, re-opening every live release. */
+  /**
+   * Fail what the worker held and replace it, re-opening every live release.
+   * A worker that keeps dying (a damaged file it crashes on, memory it cannot
+   * get) is restarted with a growing delay rather than in a tight loop; the
+   * slot is skipped meanwhile, and a lookup with no live worker answers
+   * unavailable. Once a replacement has every live release open, the count
+   * starts again.
+   */
   private workerFailed(slot: Slot, detail: string): void {
     if (!slot.alive) return
     slot.alive = false
@@ -239,11 +256,30 @@ export class AddressStore {
     slot.worker.terminate()
     if (this.closed) return
     const index = this.slots.indexOf(slot)
-    const fresh = this.spawn()
-    this.slots[index] = fresh
-    for (const r of this.live.values()) {
-      void this.send(fresh, { type: 'open', req: 0, release: r.seq, shards: r.shards, ...(r.redirects ? { redirects: r.redirects } : {}), mmapBytes: this.options.mmapBytes }, 30_000)
+    if (index === -1) return
+    const restarts = slot.restarts + 1
+    const delay = restartDelayMs(restarts)
+    if (delay === 0) {
+      this.replace(index, restarts)
+      return
     }
+    slot.respawn = setTimeout(() => {
+      slot.respawn = undefined
+      if (!this.closed && this.slots[index] === slot) this.replace(index, restarts)
+    }, delay)
+    slot.respawn.unref?.()
+  }
+
+  private replace(index: number, restarts: number): void {
+    const fresh = this.spawn(restarts)
+    this.slots[index] = fresh
+    const reopened = [...this.live.values()].map(r =>
+      this.send(fresh, { type: 'open', req: 0, release: r.seq, shards: r.shards, ...(r.redirects ? { redirects: r.redirects } : {}), mmapBytes: this.options.mmapBytes }, 30_000)
+        .then(reply => !('status' in reply) && reply.type === 'opened'))
+    void Promise.all(reopened).then((ok) => {
+      if (ok.every(Boolean)) fresh.restarts = 0
+      else this.workerFailed(fresh, 'reopen failed after worker restart')
+    })
   }
 
   private send(slot: Slot, msg: WorkerRequest, timeoutMs: number, release?: Release): Promise<WorkerReply | Unavailable> {
@@ -290,9 +326,16 @@ export class AddressStore {
   /**
    * Open the release at `path` in every worker, then make it current. The
    * previous release keeps serving the requests already sent to it and is
-   * closed when the last one returns.
+   * closed when the last one returns. Serialized so concurrent calls never
+   * interleave their open/retire phases.
    */
   async switchRelease(path: string): Promise<void> {
+    const run = this.switching.then(() => this.doSwitchRelease(path))
+    this.switching = run.catch(() => {})
+    return run
+  }
+
+  private async doSwitchRelease(path: string): Promise<void> {
     if (this.closed) throw new AddressStoreError('address store is closed')
     const { label, shards, redirects } = readRelease(path, this.options.verifyManifest)
     const release: Release = { seq: ++this.seq, label, shards: shards.map(s => ({ name: s.name, file: s.file })), ...(redirects ? { redirects } : {}), inFlight: 0 }
@@ -315,7 +358,8 @@ export class AddressStore {
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
     const release = this.current
-    const reply = await this.send(slot, { ...msg, req: 0, release: release.seq }, this.options.timeoutMs, release)
+    const deadlineEpochMs = Date.now() + this.options.timeoutMs
+    const reply = await this.send(slot, { ...msg, req: 0, release: release.seq, deadlineEpochMs }, this.options.timeoutMs, release)
     if ('status' in reply) return reply
     if (reply.type === 'error') return { status: 'unavailable', reason: 'error', detail: reply.message }
     return { release, reply }
@@ -390,6 +434,7 @@ export class AddressStore {
     this.monitor?.stop()
     for (const slot of this.slots) {
       slot.alive = false
+      if (slot.respawn) clearTimeout(slot.respawn)
       for (const p of slot.pending.values()) this.settle(p, { status: 'unavailable', reason: 'closed' })
       slot.pending.clear()
       slot.worker.terminate()

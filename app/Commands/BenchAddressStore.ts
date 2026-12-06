@@ -18,6 +18,7 @@ import { AddressStore } from '../Search/AddressStore'
 import { lagMonitor } from '../Search/EventLoopLag'
 import { buildAddressStore, groupStagedRows, manifestFileName, stagedRowsSql, storeFileName } from '../Search/tier2/build'
 import { decodeStreet, entryCount, findHouseNumber, headerLength, scanHouseNumber } from '../Search/tier2/codec'
+import { freshWriter } from '../Data/sink'
 
 interface Options { release: string, country: string, lookups: number, cold: number, rebuild: boolean, keep: boolean, out: string }
 
@@ -48,7 +49,7 @@ async function prepare(options: Options): Promise<{ store: string, rows: number,
     log.info('Computing street ids with the shared street key...')
     await duckdbExec(`${keysSql(extract, keys)};`)
     const registry = new StreetIdRegistry()
-    const writer = Bun.file(map).writer()
+    const writer = freshWriter(map)
     writer.write('k,street_id\n')
     for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string }>(keyRowsSql(keys)))
       writer.write(`${row.k},${registry.add({ country: options.country, region: row.region, locality: row.locality, street: row.street })}\n`)

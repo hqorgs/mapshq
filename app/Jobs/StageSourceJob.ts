@@ -55,8 +55,10 @@ export default new Job({
 
     await enterStatus(build, 'staging')
     const reports: StageReport[] = []
+    let activeCountry: string | undefined
     try {
       for (const [i, country] of countries.entries()) {
+        activeCountry = country
         await markStep(build, country, 'staging', 'running')
         const { report, skipped } = await stageCountry({
           buildDir: dir,
@@ -75,6 +77,8 @@ export default new Job({
       }
     }
     catch (error) {
+      if (activeCountry)
+        await markStep(build, activeCountry, 'staging', 'failed')
       await failBuild(build, error)
       throw error
     }

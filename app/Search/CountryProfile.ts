@@ -200,11 +200,40 @@ export interface CanonicalStreet {
  * written out, and glued for compound languages), so a query matches
  * whether the user types `hauptstr`, `hauptstrasse` or `haupt str`.
  */
+function expandWord(word: string, profile: CountryProfile): string[] {
+  const streetType = profile.streetTypes.get(word)
+  if (streetType !== undefined)
+    return [profile.expansions.get(streetType) ?? word]
+  // Non-street-type words (e.g. `saint` -> `st`, `doctor` -> `dr`) keep their
+  // original folded spelling instead of being expanded as a street type.
+  if (profile.words.has(word))
+    return [word]
+  for (const suffix of profile.compoundSuffixes) {
+    if (word.length - suffix.length >= MIN_COMPOUND_STEM && word.endsWith(suffix)) {
+      const canonicalSuffix = profile.streetTypes.get(suffix)!
+      return [...expandWord(word.slice(0, -suffix.length), profile), profile.expansions.get(canonicalSuffix) ?? suffix]
+    }
+  }
+  return [word]
+}
+
 export function canonicalStreet(raw: string, profile: CountryProfile): CanonicalStreet {
   const folded = foldWords(raw)
   const canonical = canonicalWords(folded, profile)
   const name = canonical.join(' ')
-  const expanded = canonical.map(word => profile.expansions.get(word) ?? word)
+  const expanded: string[] = []
+  for (let i = 0; i < folded.length; i++) {
+    const word = folded[i]!
+    if (i + 1 < folded.length) {
+      const pair = profile.streetTypes.get(`${word} ${folded[i + 1]}`)
+      if (pair !== undefined) {
+        expanded.push(profile.expansions.get(pair) ?? `${word} ${folded[i + 1]}`)
+        i++
+        continue
+      }
+    }
+    expanded.push(...expandWord(word, profile))
+  }
   const alt = new Set<string>([folded.join(' '), expanded.join(' ')])
 
   const lastCanonical = canonical.at(-1)

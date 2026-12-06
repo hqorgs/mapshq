@@ -4,7 +4,6 @@
 // API with --base-url, prints recall@1, recall@5 and median keystrokes per
 // country and class, and exits non-zero below the thresholds or the baseline.
 // --sample <n> first writes <n> clean rows for --country from the active release.
-import type { GoldenHit, GoldenRow, GoldenSearch } from '../Search/golden'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -13,43 +12,13 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { sampleGoldenRows } from '../Search/goldenSampler'
+import { GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
 import { readPointer } from '../Search/release'
-import { closeRuntime, suggestConfig, suggestDeps } from '../Search/runtime'
-import { suggest } from '../Search/suggest'
+import { closeRuntime } from '../Search/runtime'
 
-export const GOLDEN_DIR = 'tests/golden'
 const BASELINE = join(GOLDEN_DIR, 'baseline.json')
 
 interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, seed?: string }
-
-export function readGoldenFile(file: string): GoldenRow[] {
-  return readFileSync(file, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l) as GoldenRow)
-}
-
-/** Search through the pipeline in this process. */
-async function localSearch(): Promise<GoldenSearch> {
-  const deps = await suggestDeps()
-  const cfg = suggestConfig()
-  return async ({ q, proximity, countries }) => {
-    const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}) } }, deps, cfg)
-    return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }) as GoldenHit)
-  }
-}
-
-/** Search through a running API. */
-function httpSearch(baseUrl: string): GoldenSearch {
-  return async ({ q, proximity, countries }) => {
-    const url = new URL('/v1/suggest', baseUrl)
-    url.searchParams.set('q', q)
-    url.searchParams.set('limit', '5')
-    if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
-    if (countries) url.searchParams.set('countries', countries.join(','))
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`${url.pathname}?q=${q}: HTTP ${res.status}`)
-    const body = await res.json() as { results: Array<{ id?: string, text: string }> }
-    return body.results.map(r => ({ id: r.id, text: r.text }))
-  }
-}
 
 export default defineCommand((cli) => {
   cli

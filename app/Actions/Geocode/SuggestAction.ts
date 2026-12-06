@@ -1,3 +1,4 @@
+import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
@@ -5,6 +6,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
+import { debugAllowed } from '../../Search/debug'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -63,11 +65,19 @@ export default new Action({
       })
 
       const token = parseSessionToken(request.get('session_token'))
-      const outcome = await suggest({ q, params }, await suggestDeps(), suggestConfig())
+      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'key'> })._maps
+      // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
+      const debug = debugAllowed(request as never)
+      const outcome = await suggest({ q, params, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig())
       // Counted once the answer is known: a failed request is never billed (#75).
-      const billing = await suggestCall(token)
+      const teamId = maps?.teamId
+      const billing = await suggestCall(token, teamId)
       Object.assign(request, { _billable: billing.unit })
-      const headers = new Headers({ 'Content-Type': 'application/json', 'Server-Timing': serverTiming(outcome.timings) })
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        'Server-Timing': serverTiming(outcome.timings),
+        'Cache-Control': outcome.degraded || debug ? 'no-store' : 'private, max-age=60',
+      })
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)

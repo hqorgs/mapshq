@@ -26,6 +26,7 @@ export const API_ERRORS = {
   key_suspended: { status: 403, title: 'API key suspended' },
   team_suspended: { status: 403, title: 'Account suspended' },
   not_found: { status: 404, title: 'Not found' },
+  conflict: { status: 409, title: 'Conflict' },
   gone: { status: 410, title: 'Gone' },
   unprocessable: { status: 422, title: 'Unprocessable input' },
   rate_limited: { status: 429, title: 'Too many requests' },
@@ -146,6 +147,7 @@ export const PROBLEM_SCHEMA: Record<string, unknown> = {
     request_id: { type: 'string' },
     param: { type: 'string' },
     upgrade_url: { type: 'string', format: 'uri' },
+    reset_at: { type: 'string', format: 'date-time' },
   },
 }
 

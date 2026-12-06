@@ -42,7 +42,9 @@ export default {
       driver: 'database',
       table: 'jobs',
       queue: 'default',
-      retryAfter: 90,
+      // Must exceed the longest scheduled job timeout (600s) so running jobs
+      // are never re-claimed concurrently by another worker.
+      retryAfter: 700,
     },
 
     // Redis driver (powered by bun-queue) - high-performance Redis-backed queue

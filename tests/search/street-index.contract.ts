@@ -85,6 +85,17 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])
     })
 
+    it('reports which fields the query matched in, for the playground inspector', async () => {
+      const [[street]] = await index.search([{ text: 'pennsylvania ave washing' }], { explain: true })
+      expect(street?.document.id).toBe('1')
+      expect(street?.matchedFields).toEqual(['name', 'locality'])
+      const [[byPostcode]] = await index.search([{ text: '75008 rue de' }], { explain: true })
+      expect(byPostcode?.matchedFields).toEqual(['name', 'postcodes'])
+      const [[alternate]] = await index.search([{ text: 'haupt str ber' }], { explain: true })
+      expect(alternate?.matchedFields).toContain('locality')
+      expect(alternate?.matchedFields?.some(f => f === 'name' || f === 'name_alt')).toBe(true)
+    })
+
     it('filters by country and kind', async () => {
       expect(ids((await index.search([{ text: 'pennsylvania', countries: ['DE'] }]))[0])).toEqual([])
       expect(ids((await index.search([{ text: 'paris', kinds: ['place'] }]))[0])).toEqual(['9'])

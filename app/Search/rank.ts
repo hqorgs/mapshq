@@ -50,8 +50,12 @@ export interface RankCandidate {
   hit: StreetHit
   /** House-number resolution for this street, when a number was typed. */
   resolution?: Resolution
+  /** Secondary unit parsed from the query or matched in Tier 2. */
+  unit?: string
   /** Stable result id (#58); defaults to the document id plus the resolved house number. */
   id?: string
+  /** Which of the query's readings found this hit (index into the hypotheses), for the inspector. */
+  hypothesis?: number
 }
 
 export interface RankContext {
@@ -65,6 +69,9 @@ export interface RankContext {
   debug?: boolean
 }
 
+/** A share of the blend inside a tier. */
+export type SharePart = 'number' | 'distance' | 'importance'
+
 export interface ScoreParts {
   bucket: number
   tier: number
@@ -72,6 +79,12 @@ export interface ScoreParts {
   distance: number
   importance: number
   blend: number
+  /**
+   * The weights that went into `blend`: a share is left out when the query has
+   * no house number or no proximity point, so `blend` is
+   * `sum(weight * part) / sum(weight)` over exactly these.
+   */
+  shares: Array<{ part: SharePart, weight: number }>
 }
 
 export interface RankedCandidate extends RankCandidate {
@@ -86,7 +99,19 @@ function candidateId(c: RankCandidate): string {
   if (c.id)
     return c.id
   const hn = c.resolution?.numberHit !== 'none' ? c.resolution?.houseNumber : undefined
-  return hn ? `${c.hit.document.id}:${hn}` : c.hit.document.id
+  if (!hn)
+    return c.hit.document.id
+  return c.unit ? `${c.hit.document.id}:${hn}:${c.unit}` : `${c.hit.document.id}:${hn}`
+}
+
+/** The weights that went into a blend, for the inspector: only the parts the query had. */
+function blendShares(w: RankWeights, hasNumber: boolean, hasProximity: boolean): ScoreParts['shares'] {
+  const shares: ScoreParts['shares'] = [{ part: 'importance', weight: w.importance }]
+  if (hasNumber)
+    shares.push({ part: 'number', weight: w.number })
+  if (hasProximity)
+    shares.push({ part: 'distance', weight: w.distance })
+  return shares
 }
 
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
@@ -121,7 +146,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       best.set(
         id,
         debug
-          ? { ...c, id, relevance, parts: { bucket, tier, number, distance, importance, blend } }
+          ? { ...c, id, relevance, parts: { bucket, tier, number, distance, importance, blend, shares: blendShares(w, hasNumber, hasProximity) } }
           : { ...c, id, relevance },
       )
     }

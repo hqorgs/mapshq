@@ -47,9 +47,26 @@ export function parseSessionToken(raw: unknown): string | null {
   return token.toLowerCase()
 }
 
-const key = (token: string): string => `mapshq:session:${token}`
+const scopePrefix = (teamId?: number): string => teamId !== undefined ? `mapshq:session:t${teamId}:` : 'mapshq:session:'
+const key = (token: string, teamId?: number): string => `${scopePrefix(teamId)}${token}`
 /** The counter value at the token's last retrieve: a retrieve that finds it unchanged reuses a closed session. */
-const closedKey = (token: string): string => `mapshq:session:${token}:closed`
+const closedKey = (token: string, teamId?: number): string => `${scopePrefix(teamId)}${token}:closed`
+/** Atomic per-session-generation close claim so two concurrent retrieves never both close the same session. */
+const closeClaimKey = (token: string, generation: number, teamId?: number): string => `${scopePrefix(teamId)}${token}:claim:${generation}`
+
+/**
+ * Add `by` to the token's counter and leave it on a multiple of `max`, so the
+ * next suggest starts a session. `by` comes from a value read earlier, and a
+ * suggest (or another retrieve) can move the counter in between; each
+ * correction starts from the value the store just returned, so the counter
+ * still ends on a boundary, past every call already counted.
+ */
+async function advanceToBoundary(k: string, by: number, max: number): Promise<number> {
+  let next = await cache.increment(k, by)
+  for (let i = 0; next % max !== 0 && i < 32; i++)
+    next = await cache.increment(k, max - (next % max))
+  return next
+}
 
 /** Single-key Redis Hash (`n`, `c`) Lua scripts: halve Redis keys and collapse 2–5 RTTs into 1 atomic RTT. */
 const SUGGEST_LUA = `
@@ -75,18 +92,22 @@ return { alone and 1 or 0, n }
 `
 
 /** Count a suggest call; tells the caller how it is billed. */
-export async function suggestCall(token: string | null): Promise<SessionCall> {
+export async function suggestCall(token: string | null, teamId?: number): Promise<SessionCall> {
   if (!token)
     return { unit: 'request', restarted: false }
   const { maxSuggests, idleSeconds } = config.mapshq.session
   const redis = getSharedRedis()
-  const n = redis
-    ? Number(await redis.client.send('EVAL', [SUGGEST_LUA, '1', `${redis.prefix}session:${token}`, String(idleSeconds)]))
-    : await (async () => {
-        const count = await cache.increment(key(token))
-        await cache.ttl(key(token), idleSeconds)
-        return count
-      })()
+  let n: number
+  if (redis) {
+    n = Number(await redis.client.send('EVAL', [SUGGEST_LUA, '1', `${redis.prefix}${key(token, teamId)}`, String(idleSeconds)]))
+  }
+  else {
+    const k = key(token, teamId)
+    // Seed with TTL if absent so a failure after increment can never leave an immortal key.
+    await cache.add(k, 0, idleSeconds)
+    n = await cache.increment(k)
+    await cache.ttl(k, idleSeconds)
+  }
   const starts = (n - 1) % maxSuggests === 0
   return { unit: starts ? 'session' : 'none', restarted: starts && n > 1 }
 }
@@ -97,29 +118,29 @@ export async function suggestCall(token: string | null): Promise<SessionCall> {
  * move the counter in between; `suggestCall` has the last word, and the meter
  * settles any difference after the response.
  */
-export async function predictSuggest(token: string | null): Promise<BillableUnit> {
+export async function predictSuggest(token: string | null, teamId?: number): Promise<BillableUnit> {
   if (!token)
     return 'request'
   const redis = getSharedRedis()
   const raw = redis
-    ? await redis.client.hget(`${redis.prefix}session:${token}`, 'n')
-    : await cache.get<number>(key(token))
+    ? await redis.client.hget(`${redis.prefix}${key(token, teamId)}`, 'n')
+    : await cache.get<number>(key(token, teamId))
   const n = Number(raw ?? 0)
   return n % config.mapshq.session.maxSuggests === 0 ? 'session' : 'none'
 }
 
 /** How the next retrieve with `token` will be billed, without counting it (see `predictSuggest`). */
-export async function predictRetrieve(token: string | null): Promise<BillableUnit> {
+export async function predictRetrieve(token: string | null, teamId?: number): Promise<BillableUnit> {
   if (!token)
     return 'request'
   const redis = getSharedRedis()
   if (redis) {
-    const [rawN, rawC] = await redis.client.hmget(`${redis.prefix}session:${token}`, ['n', 'c'])
+    const [rawN, rawC] = await redis.client.hmget(`${redis.prefix}${key(token, teamId)}`, ['n', 'c'])
     const n = Number(rawN ?? 0)
     const closedAt = rawC !== null && rawC !== undefined ? Number(rawC) : undefined
     return n === 0 || closedAt === n ? 'session' : 'none'
   }
-  const [rawN, closedAt] = await Promise.all([cache.get<number>(key(token)), cache.get<number>(closedKey(token))])
+  const [rawN, closedAt] = await Promise.all([cache.get<number>(key(token, teamId)), cache.get<number>(closedKey(token, teamId))])
   const n = Number(rawN ?? 0)
   return n === 0 || closedAt === n ? 'session' : 'none'
 }
@@ -128,27 +149,51 @@ export async function predictRetrieve(token: string | null): Promise<BillableUni
  * Count a retrieve: it closes the session. A retrieve with a token that had
  * no suggests in a live session is a session of its own.
  */
-export async function retrieveCall(token: string | null): Promise<SessionCall> {
+export async function retrieveCall(token: string | null, teamId?: number): Promise<SessionCall> {
   if (!token)
     return { unit: 'request', restarted: false }
   const { maxSuggests, idleSeconds } = config.mapshq.session
   const redis = getSharedRedis()
   if (redis) {
+    // One atomic script: of two concurrent retrieves, the second finds the
+    // session already closed and is billed as a session of its own.
     const [aloneFlag, prevN] = (await redis.client.send('EVAL', [
       RETRIEVE_LUA,
       '1',
-      `${redis.prefix}session:${token}`,
+      `${redis.prefix}${key(token, teamId)}`,
       String(maxSuggests),
       String(idleSeconds),
     ])) as [number, number]
     const alone = Number(aloneFlag) === 1
     return { unit: alone ? 'session' : 'none', restarted: alone && Number(prevN) > 0 }
   }
-  const [n, closedAt] = await Promise.all([cache.increment(key(token), 0), cache.get<number>(closedKey(token))])
-  // No suggests since the token was new, idle or last closed: this retrieve is a session of its own.
-  const alone = n === 0 || closedAt === n
+  const k = key(token, teamId)
+  const ck = closedKey(token, teamId)
+  await cache.add(k, 0, idleSeconds)
+  const n = await cache.increment(k, 0)
+  const closedAt = await cache.get<number>(ck)
+  let alone = n === 0 || closedAt === n
+  if (!alone) {
+    // Atomically claim the single free retrieve for this active session generation.
+    // If a concurrent retrieve already claimed it, this one is billed as a standalone session.
+    const generation = Math.floor((n - 1) / maxSuggests)
+    const claimed = await cache.add(closeClaimKey(token, generation, teamId), 1, idleSeconds)
+    if (!claimed)
+      alone = true
+  }
+  if (alone) {
+    // A session of its own: one full stride past the session it found. `n` may
+    // be stale (the retrieve that won the claim has moved the counter since),
+    // so the advance re-aligns from the counter's real value.
+    const used = n % maxSuggests
+    const next = await advanceToBoundary(k, used === 0 ? maxSuggests : maxSuggests - used, maxSuggests)
+    await cache.ttl(k, idleSeconds)
+    await cache.set(ck, next, idleSeconds)
+    return { unit: 'session', restarted: n > 0 }
+  }
   const used = n % maxSuggests
-  const next = alone || used !== 0 ? await cache.increment(key(token), maxSuggests - used) : n
-  await Promise.all([cache.ttl(key(token), idleSeconds), cache.set(closedKey(token), next, idleSeconds)])
-  return { unit: alone ? 'session' : 'none', restarted: alone && n > 0 }
+  const next = used !== 0 ? await advanceToBoundary(k, maxSuggests - used, maxSuggests) : n
+  await cache.ttl(k, idleSeconds)
+  await cache.set(ck, next, idleSeconds)
+  return { unit: 'none', restarted: false }
 }

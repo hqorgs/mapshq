@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AddressStore, AddressStoreError } from '../../../app/Search/AddressStore'
+import { AddressStore, AddressStoreError, restartDelayMs } from '../../../app/Search/AddressStore'
 import { lagMonitor } from '../../../app/Search/EventLoopLag'
 import { buildAddressStore, manifestFileName } from '../../../app/Search/tier2/build'
 import { openStoreFile } from '../../../app/Search/tier2/reader'
@@ -178,6 +178,38 @@ describe('address store', () => {
       }
       expect(later.status).toBe('ok')
       expect(store.stats().workerFailures).toBe(1)
+    }
+    finally {
+      await store.close()
+    }
+  })
+
+  it('backs off a worker that keeps dying instead of restarting it in a loop', async () => {
+    expect([1, 2, 3, 4, 20].map(restartDelayMs)).toEqual([0, 250, 500, 1000, 30_000])
+    const store = await AddressStore.open({ path: A, workers: 1, timeoutMs: 5000 })
+    try {
+      store.crashWorker(0)
+      // The replacement dies before it is healthy: the next one waits.
+      store.crashWorker(0)
+      expect(await store.lookupStreets(ids(2))).toMatchObject({ status: 'unavailable' })
+      await Bun.sleep(100)
+      expect(await store.lookupStreets(ids(2))).toMatchObject({ status: 'unavailable' })
+      let later = await store.lookupStreets(ids(2))
+      for (let i = 0; i < 40 && later.status !== 'ok'; i++) {
+        await Bun.sleep(25)
+        later = await store.lookupStreets(ids(2))
+      }
+      expect(later.status).toBe('ok')
+      expect(store.stats().workerFailures).toBe(2)
+      // Healthy again, so the next crash is replaced at once.
+      await Bun.sleep(50)
+      store.crashWorker(0)
+      let recovered = await store.lookupStreets(ids(2))
+      for (let i = 0; i < 8 && recovered.status !== 'ok'; i++) {
+        await Bun.sleep(25)
+        recovered = await store.lookupStreets(ids(2))
+      }
+      expect(recovered.status).toBe('ok')
     }
     finally {
       await store.close()

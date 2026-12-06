@@ -110,7 +110,7 @@
           {
             "name": "session_token",
             "in": "query",
-            "required": true,
+            "required": false,
             "description": "Client-generated UUID grouping a typeahead session",
             "schema": {
               "type": "string",
@@ -136,10 +136,7 @@
                       }
                     },
                     "attribution": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                      "type": "string"
                     }
                   }
                 }
@@ -194,7 +191,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GeocodingResult"
+                  "type": "object",
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeocodingResult"
+                      }
+                    },
+                    "attribution": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             },
@@ -530,14 +541,58 @@
                     "type": "array",
                     "maxItems": 100000,
                     "items": {
-                      "type": "object"
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "q": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "line": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "city": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "postalCode": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "region": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "country": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z]{2}$"
+                            }
+                          }
+                        }
+                      ]
                     }
                   },
-                  "webhook_url": {
+                  "countries": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z]{2}$"
+                    }
+                  },
+                  "language": {
                     "type": "string",
-                    "format": "uri"
+                    "maxLength": 35
                   }
-                }
+                },
+                "required": [
+                  "rows"
+                ]
               }
             },
             "text/csv": {
@@ -576,7 +631,8 @@
           "503": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Every row is admitted against the monthly allowance before the job is accepted, all or none. A team may have 3 jobs queued or running at once (429 rate_limited past that). Completion and failure are the batch.completed and batch.failed webhooks."
       }
     },
     "/v1/batch/{id}": {
@@ -620,6 +676,74 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelBatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Batch id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancelled and deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/batch/{id}/results": {
+      "get": {
+        "operationId": "getBatchResults",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Batch id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "NDJSON results stream",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -1208,6 +1332,154 @@
           }
         }
       }
+    },
+    "batch.completed": {
+      "post": {
+        "summary": "A batch geocoding job finished.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `batch.completed` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "batch.completed"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_batch_completed"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "batch.failed": {
+      "post": {
+        "summary": "A batch geocoding job stopped for good.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `batch.failed` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "batch.failed"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_batch_failed"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1505,6 +1777,7 @@
               "key_suspended",
               "team_suspended",
               "not_found",
+              "conflict",
               "gone",
               "unprocessable",
               "rate_limited",
@@ -1519,14 +1792,14 @@
           "request_id": {
             "type": "string"
           },
-          "upgrade_url": {
-            "type": "string",
-            "format": "uri"
-          },
           "reset_at": {
             "type": "string",
             "format": "date-time",
             "description": "For quota_exceeded: when the monthly allowance renews."
+          },
+          "upgrade_url": {
+            "type": "string",
+            "format": "uri"
           },
           "param": {
             "type": "string",
@@ -1802,6 +2075,84 @@
             ],
             "format": "date-time",
             "description": "null once retries have stopped"
+          }
+        }
+      },
+      "WebhookData_batch_completed": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "id",
+          "status",
+          "rows",
+          "processed",
+          "matched",
+          "result_url"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "processed": {
+            "type": "integer"
+          },
+          "status": {
+            "const": "completed"
+          },
+          "matched": {
+            "type": "integer"
+          },
+          "result_url": {
+            "type": "string",
+            "description": "Path of the NDJSON results, relative to the API base; GET it with a secret key."
+          }
+        }
+      },
+      "WebhookData_batch_failed": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "id",
+          "status",
+          "rows",
+          "processed",
+          "refunded_rows"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "processed": {
+            "type": "integer"
+          },
+          "status": {
+            "const": "failed"
+          },
+          "refunded_rows": {
+            "type": "integer",
+            "description": "Rows the job never ran, given back to the monthly allowance."
           }
         }
       }

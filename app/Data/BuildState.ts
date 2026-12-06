@@ -11,6 +11,10 @@ function nextStatuses(status: BuildStatus): readonly BuildStatus[] {
   const i = PIPELINE.indexOf(status)
   const next: BuildStatus[] = []
   if (i >= 0 && i < PIPELINE.length - 1) next.push(PIPELINE[i + 1]!, 'failed')
+  // Conflation folds normalization inline, so builds may step directly from staging to conflating.
+  if (status === 'staging') next.push('conflating')
+  // Multi-country builds emit shards after each country clusters and then cluster the next country.
+  if (status === 'emitting') next.push('clustering')
   if (status === 'published') next.push('rolled_back')
   // A failed build resumes from its last completed step (#37), so it may re-enter any running step.
   if (status === 'failed') next.push(...PIPELINE.slice(1, -1))

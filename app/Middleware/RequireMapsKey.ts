@@ -1,24 +1,11 @@
-import type { ApiKeyRecord } from '@stacksjs/auth'
 import { verifyApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId, Middleware, rateLimit } from '@stacksjs/router'
 import type { ApiErrorCode } from '../Support/ApiError'
-import type { MapsEntitlements } from '../Billing/entitlements'
-import { entitlementsFor } from '../Billing/entitlements'
-import { isKeyThrottled } from '../Security/abuse'
 import { ApiError, problemResponse } from '../Support/ApiError'
-import { projectTeamId } from '../Support/projects'
-import { teamSuspension } from '../Support/suspension'
+import { attachMapsKey, buildMapsKeyContext } from '../Support/mapsKeyContext'
 
-/** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
-export interface MapsKeyContext {
-  key: ApiKeyRecord
-  projectId: number
-  teamId: number
-  entitlements: MapsEntitlements
-  /** The key's limit is tightened after enumeration was detected (#67, app/Security/abuse.ts). */
-  throttled: boolean
-}
+export type { MapsKeyContext } from '../Support/mapsKeyContext'
 
 const FAILURE_CODES = {
   missing: 'missing_key',
@@ -93,41 +80,42 @@ export default new Middleware({
     const raw = (request as { _middlewareParams?: Record<string, unknown> })._middlewareParams?.mapsKey
     const scopes = parseScopes(raw)
     const header = config.auth.apiKeys?.header ?? 'X-MapsHQ-Key'
+    const secretPrefix = config.auth.apiKeys?.prefixes?.secret ?? 'mapshq_sk_'
 
     let candidate = request as unknown as Request
     const urlStr = request.url
-    const fromQuery = urlStr.includes('?') && urlStr.includes('key=')
-      ? new URL(urlStr).searchParams.get('key')
-      : null
-    if (fromQuery && !request.headers.get(header)) {
-      if (fromQuery.startsWith(config.auth.apiKeys?.prefixes?.secret ?? 'mapshq_sk_'))
-        refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
+    const fromQuery = urlStr.includes('key=') ? new URL(urlStr).searchParams.get('key') : null
+    if (fromQuery?.startsWith(secretPrefix)) {
+      await spendRefusal(request as unknown as Request)
+      refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
+    }
+    const usedQuery = Boolean(fromQuery && !request.headers.get(header))
+    if (usedQuery) {
       const headers = new Headers(request.headers)
-      headers.set(header, fromQuery)
+      headers.set(header, fromQuery!)
       candidate = new Request(urlStr, { method: request.method, headers })
     }
 
     const verification = await verifyApiKey(candidate, { scopes })
     if (!verification.ok) {
-      if (KEYLESS.has(verification.reason))
+      if (KEYLESS.has(verification.reason) || verification.reason === 'suspended')
         await spendRefusal(request as unknown as Request)
       refuse(FAILURE_CODES[verification.reason], verification.message)
     }
-    if (fromQuery && verification.key.kind !== 'publishable')
-      refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
-
-    const projectId = Number(verification.key.ownerId)
-    // A key outlives nothing: one whose project is gone is no key at all.
-    const teamId = verification.key.ownerType === 'Project' ? await projectTeamId(projectId) : null
-    if (teamId === null) {
+    if (usedQuery && verification.key.kind !== 'publishable') {
       await spendRefusal(request as unknown as Request)
-      refuse('invalid_key', 'This key belongs to no project; create a new one')
+      refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
     }
-    const suspension = await teamSuspension(teamId)
-    if (suspension)
-      refuse('team_suspended', suspension.reason)
-    const [entitlements, throttled] = await Promise.all([entitlementsFor(teamId), isKeyThrottled(verification.key.id)])
-    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements, throttled }
-    Object.assign(request, { _apiKey: verification.key, _apiKeyOwner: { type: verification.key.ownerType, id: verification.key.ownerId }, _maps: context })
+
+    const accepted = await buildMapsKeyContext(verification.key, 'api')
+    if (!accepted.ok) {
+      // A key outlives nothing: one whose project is gone is no key at all.
+      if (accepted.refusal.reason === 'no_project') {
+        await spendRefusal(request as unknown as Request)
+        refuse('invalid_key', 'This key belongs to no project; create a new one')
+      }
+      refuse('team_suspended', accepted.refusal.detail)
+    }
+    attachMapsKey(request, accepted.context)
   },
 })

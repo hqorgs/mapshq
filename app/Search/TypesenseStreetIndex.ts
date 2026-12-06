@@ -21,7 +21,7 @@ import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearc
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
-import { tokenize, tokenTypos } from './MemoryStreetIndex'
+import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { compareHits, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
@@ -75,6 +75,33 @@ function cellsInRadius(lat: number, lng: number, radiusMeters: number): number[]
         out.push(row | lo)
       }
     }
+  }
+  return out
+}
+
+/** Above this many cells a bbox is left to the caller's exact filter rather than sent to the engine. */
+const MAX_BBOX_CELLS = 512
+
+/**
+ * The 0.5° cells a `[west, south, east, north]` box overlaps, across the
+ * antimeridian when west > east; undefined when the box is too large to be
+ * worth an engine filter (the caller still filters hits exactly).
+ */
+export function cellsInBbox(bbox: readonly [number, number, number, number]): number[] | undefined {
+  const [w, south, e, n] = bbox
+  const minLat = Math.max(0, Math.floor((Math.min(south, n) + 90) * CELL_SCALE))
+  const maxLat = Math.min(LAT_CELLS - 1, Math.floor((Math.max(south, n) + 90) * CELL_SCALE))
+  const lngIdx = (lng: number): number => Math.min(LNG_CELLS - 1, Math.floor(((((lng + 180) % 360) + 360) % 360) * CELL_SCALE))
+  const west = lngIdx(w)
+  const east = lngIdx(e)
+  const wraps = w > e
+  const width = wraps ? LNG_CELLS - west + east + 1 : east - west + 1
+  if (width * (maxLat - minLat + 1) > MAX_BBOX_CELLS)
+    return undefined
+  const out: number[] = []
+  for (let la = minLat; la <= maxLat; la++) {
+    for (let i = 0; i < width; i++)
+      out.push((la << 10) | ((west + i) % LNG_CELLS))
   }
   return out
 }
@@ -190,6 +217,10 @@ const listFilter = (field: string, values: readonly string[]): string => `${fiel
 export class TypesenseStreetIndex implements StreetIndex {
   readonly engine = 'typesense'
   private active: string | null
+  private consecutiveFailures = 0
+  private circuitOpenUntil = 0
+  private static readonly CIRCUIT_THRESHOLD = 5
+  private static readonly CIRCUIT_OPEN_MS = 5_000
 
   constructor(private readonly driver: SearchEngineDriver = useSearchEngine(), options: { release?: string | null } = {}) {
     this.active = options.release ?? null
@@ -201,20 +232,30 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   /** Runs a driver call, turning a connection failure or timeout into `IndexUnavailableError`. */
   private async guarded<T>(what: string, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
+    const now = Date.now()
+    if (this.circuitOpenUntil > now)
+      throw new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
     const signal = AbortSignal.any([AbortSignal.timeout(this.settings.timeoutMs), ...(outer ? [outer] : [])])
     try {
-      return await run(signal)
+      const value = await run(signal)
+      this.consecutiveFailures = 0
+      this.circuitOpenUntil = 0
+      return value
     }
     catch (error) {
       if (outer?.aborted) throw error
       const message = error instanceof Error ? error.message : String(error)
-      if (signal.aborted || /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|timed? ?out/i.test(message))
+      if (signal.aborted || /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|timed? ?out/i.test(message)) {
+        this.consecutiveFailures++
+        if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD)
+          this.circuitOpenUntil = Date.now() + TypesenseStreetIndex.CIRCUIT_OPEN_MS
         throw new IndexUnavailableError(`Typesense ${what} failed: ${message}`)
+      }
       throw error
     }
   }
 
-  private searchParams(h: StreetHypothesis, tokens: string[], extraCells?: number[]): SearchEngineSearchParams {
+  private searchParams(h: StreetHypothesis, tokens: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
     const s = this.settings
     const fields = QUERY_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const weights = fields.map(f => s.queryByWeights[QUERY_FIELDS.indexOf(f)])
@@ -222,7 +263,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const filters: string[] = []
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
     if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
-    if (extraCells?.length) filters.push(`cell:=[${extraCells.join(',')}]`)
+    if (cells?.length) filters.push(`cell:=[${cells.join(',')}]`)
     const sort = [`_text_match(buckets: ${s.buckets}):desc`]
     if (h.proximity && usesIndexedLocation(h.kinds)) {
       // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
@@ -232,6 +273,9 @@ export class TypesenseStreetIndex implements StreetIndex {
       sort.push(`location(${qLat}, ${qLng}, precision: ${s.geoPrecisionKm}km):asc`)
     }
     sort.push('importance:desc')
+    const effectiveCutoff = cutoffMs !== undefined && cutoffMs > 0
+      ? (s.searchCutoffMs > 0 ? Math.min(s.searchCutoffMs, Math.ceil(cutoffMs)) : Math.ceil(cutoffMs))
+      : s.searchCutoffMs
     return {
       q: tokens.join(' '),
       query_by: fields.join(','),
@@ -249,7 +293,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       text_match_type: s.textMatchType,
       max_candidates: s.maxCandidates,
       limit: h.limit ?? s.perPage,
-      ...(s.searchCutoffMs > 0 ? { search_cutoff_ms: s.searchCutoffMs } : {}),
+      ...(effectiveCutoff > 0 ? { search_cutoff_ms: effectiveCutoff } : {}),
       highlight_fields: 'none',
       exclude_fields: 'cell',
       use_cache: true,
@@ -270,18 +314,25 @@ export class TypesenseStreetIndex implements StreetIndex {
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean }> = []
+    const { cutoffMs } = options
     for (const p of searchable) {
-      if (p.h.proximity && !usesIndexedLocation(p.h.kinds)) {
+      // A bbox narrows every sub-query to the cells it overlaps; the exact
+      // edge is the caller's filter, since streets have no indexed geopoint.
+      const boxCells = p.h.bbox ? cellsInBbox(p.h.bbox) : undefined
+      const nearCells = p.h.proximity && !usesIndexedLocation(p.h.kinds)
+        ? proximityCells(p.h.proximity.lat, p.h.proximity.lng).filter(c => !boxCells || boxCells.includes(c))
+        : []
+      if (nearCells.length) {
         const nearIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, proximityCells(p.h.proximity.lat, p.h.proximity.lng)) })
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, nearCells, cutoffMs) })
         const globalIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens) })
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, boxCells, cutoffMs) })
         plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true })
       }
       else {
         const idx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens) })
-        plan.push({ p, indices: [idx], rerankProximity: false })
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, boxCells, cutoffMs) })
+        plan.push({ p, indices: [idx], rerankProximity: !!p.h.proximity && !usesIndexedLocation(p.h.kinds) })
       }
     }
 
@@ -291,20 +342,29 @@ export class TypesenseStreetIndex implements StreetIndex {
       { signal },
     ), options.signal)
 
+    // Normalize textMatch across ALL hypotheses together so a weak match in one
+    // hypothesis does not receive textScore = 1.0 and tie a strong match in another.
+    let globalBest = 1
+    for (const result of results) {
+      if (!result || result.error) throw new Error(`Typesense search failed: ${result?.error?.message ?? 'no result'}`)
+      for (const hit of result.hits as Array<Record<string, any>>) {
+        const tm = Number(hit._meta?.textMatch ?? 0)
+        if (tm > globalBest) globalBest = tm
+      }
+    }
+
     const byHypothesis = new Map<StreetHypothesis, StreetHit[]>()
     for (const entry of plan) {
       const merged = new Map<string, Record<string, any>>()
       for (const idx of entry.indices) {
-        const result = results[idx]
-        if (!result || result.error) throw new Error(`Typesense search failed: ${result?.error?.message ?? 'no result'}`)
-        for (const rawHit of result.hits as Array<Record<string, any>>) {
+        for (const rawHit of results[idx]!.hits as Array<Record<string, any>>) {
           const id = String(rawHit.id)
           const existing = merged.get(id)
           if (!existing || Number(rawHit._meta?.textMatch ?? 0) > Number(existing._meta?.textMatch ?? 0))
             merged.set(id, rawHit)
         }
       }
-      let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens)
+      let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens, globalBest, options.explain === true)
       if (entry.rerankProximity && entry.p.h.proximity) {
         const limit = entry.p.h.limit ?? this.settings.perPage
         hits.sort((a, b) => compareHits(a, b, this.settings.buckets))
@@ -315,12 +375,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     return hypotheses.map(h => byHypothesis.get(h) ?? [])
   }
 
-  private toHits(hits: Array<Record<string, any>>, h: StreetHypothesis, tokens: string[]): StreetHit[] {
-    let best = 1
-    for (let i = 0; i < hits.length; i++) {
-      const score = Number(hits[i]!._meta?.textMatch ?? 0)
-      if (score > best) best = score
-    }
+  private toHits(hits: Array<Record<string, any>>, h: StreetHypothesis, tokens: string[], best: number, explain: boolean): StreetHit[] {
     const fields = h.fields ?? STREET_FIELDS
     const prefix = h.prefix ?? true
     return hits.map((hit) => {
@@ -332,9 +387,11 @@ export class TypesenseStreetIndex implements StreetIndex {
       // contract's exact typo & dropped-token counts.
       const tmi = _meta?.textMatchInfo as { tokens_matched?: number, typo_prefix_score?: number, num_tokens_dropped?: number } | undefined
       let dropped = 0
+      let match: { typos: number, fields: StreetField[] } | null = null
       let typos: number | null
       if (
-        tmi
+        !explain
+        && tmi
         && Number(tmi.tokens_matched) === tokens.length
         && Number(tmi.num_tokens_dropped ?? 0) === 0
         && (Number(tmi.typo_prefix_score) === 0 || (prefix && Number(tmi.typo_prefix_score) === 1))
@@ -342,11 +399,12 @@ export class TypesenseStreetIndex implements StreetIndex {
         typos = 0
       }
       else {
-        typos = tokenTypos(document, tokens, fields, prefix)
-        while (typos === null && h.dropTokens && dropped < tokens.length - 1) {
+        match = tokenMatch(document, tokens, fields, prefix)
+        while (match === null && h.dropTokens && dropped < tokens.length - 1) {
           dropped++
-          typos = tokenTypos(document, tokens.slice(0, tokens.length - dropped), fields, false)
+          match = tokenMatch(document, tokens.slice(0, tokens.length - dropped), fields, false)
         }
+        typos = match?.typos ?? null
       }
       const distanceMeters = _meta?.geoDistanceMeters?.location !== undefined
         ? Number(_meta.geoDistanceMeters.location)
@@ -355,6 +413,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         document,
         textScore: Math.min(1, Number(_meta?.textMatch ?? 0) / best) * ((tokens.length - dropped) / tokens.length),
         typos: typos ?? 0,
+        ...(match ? { matchedFields: match.fields } : {}),
         ...(dropped ? { droppedTokens: dropped } : {}),
         ...(distanceMeters !== undefined ? { distanceMeters } : {}),
       }

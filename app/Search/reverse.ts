@@ -18,6 +18,8 @@ export const REVERSE_PRECISION = 'place'
 export interface ReverseConfig {
   /** Farthest a place may be from the point. Default 25 km. */
   maxMeters: number
+  /** BCP 47 language code for alternate display names. */
+  language?: string
 }
 
 export const DEFAULT_REVERSE_CONFIG: ReverseConfig = { maxMeters: 25_000 }
@@ -41,5 +43,5 @@ export async function reverse(point: LatLng, limit: number, deps: ReverseDeps, c
       relevance: Math.max(0, 1 - (hit.distanceMeters ?? 0) / config.maxMeters),
     }
   })
-  return formatResults(candidates, deps.attribution([...sources]))
+  return formatResults(candidates, deps.attribution([...sources]), { ...(config.language ? { language: config.language } : {}) })
 }

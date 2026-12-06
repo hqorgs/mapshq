@@ -20,6 +20,7 @@ import { decodeFeatureId, decodePointId, encodeFeatureId, FeatureIdError } from 
 import { resolveLocation } from './location'
 import { formatResults } from './format'
 import { resolveHouseNumber } from './resolveHouseNumber'
+import { toDegrees } from './tier2/codec'
 
 export interface RetrieveOutcome {
   body: ResultEnvelope
@@ -30,12 +31,12 @@ export interface RetrieveOutcome {
   currentId?: string
 }
 
-export async function retrieve(id: string, deps: SuggestDeps, options: { maxInterpolationGapMeters: number }): Promise<RetrieveOutcome> {
+export async function retrieve(id: string, deps: SuggestDeps, options: { maxInterpolationGapMeters: number, language?: string }): Promise<RetrieveOutcome> {
   // A typed location's id is the point itself (#150): answer it again from the point.
   const point = decodePointId(id)
   if (point) {
-    const body = await resolveLocation({ kind: 'coordinate', candidates: [point] }, { limit: 1 }, deps)
-    return { body, degraded: false }
+    const body = await resolveLocation({ kind: 'coordinate', candidates: [point] }, { limit: 1, ...(options.language ? { language: options.language } : {}) }, deps)
+    return { body, degraded: false, ...(deps.release ? { release: deps.release } : {}) }
   }
 
   let ref: FeatureRef
@@ -67,13 +68,13 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
 
   let candidate: ResultCandidate = { document: doc, id: encodeFeatureId({ kind: doc.kind, id: doc.id }), source: doc.source ?? 'mapshq', relevance: 1 }
   let degraded = false
-  let release: string | undefined
+  let release: string | undefined = deps.release
   if (ref.kind === 'address' && ref.number) {
     const lookup = deps.store
       ? await deps.store.lookupStreets([{ id: doc.id, country: doc.country, houseNumber: ref.number }])
       : { status: 'unavailable' as const, reason: 'closed' as const }
     const found = lookup.status === 'ok' ? lookup.streets[0] : undefined
-    if (lookup.status === 'ok') release = lookup.release
+    if (lookup.status === 'ok') release = lookup.release || release
     else degraded = true
     const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, street: doc.location, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
     if (lookup.status === 'ok' && res.numberHit === 'none') {
@@ -81,17 +82,24 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
       if (redirected) throw new ApiError('gone', `The address ${id} is not in the current data`)
       throw new ApiError('not_found', `No address ${ref.number} on this street in the current release`)
     }
+    const matchedUnit = ref.unit && res.entry?.units?.length
+      ? res.entry.units.find(u => u.unit.toLowerCase() === ref.unit!.toLowerCase())
+      : undefined
+    const location = matchedUnit
+      ? { lat: toDegrees(matchedUnit.latE6), lng: toDegrees(matchedUnit.lngE6) }
+      : res.location
     candidate = {
       ...candidate,
       id: encodeFeatureId(ref),
       source: res.sources[0] ?? candidate.source,
       houseNumber: res.houseNumber ?? ref.number,
-      ...(res.location ? { location: res.location } : {}),
+      ...(ref.unit ? { unit: matchedUnit?.unit ?? ref.unit } : {}),
+      ...(location ? { location } : {}),
       ...(res.postcode ? { postcode: res.postcode } : {}),
       confidence: res.confidence,
       accuracy: res.accuracy,
     }
   }
-  const body = formatResults([candidate], deps.attribution([candidate.source]))
+  const body = formatResults([candidate], deps.attribution([candidate.source]), { ...(options.language ? { language: options.language } : {}) })
   return { body, degraded, ...(release ? { release } : {}), ...(redirected && candidate.id ? { currentId: candidate.id } : {}) }
 }

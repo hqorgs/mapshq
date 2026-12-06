@@ -10,13 +10,13 @@
  * every `CREDITS_TTL_MS`, so an edited credit shows without a rebuild.
  */
 
-import type { SourceCredit, SourceDates } from './attribution'
+import type { CountryAttribution, SourceCredit, SourceDates } from './attribution'
 import type { SuggestConfig, SuggestDeps } from './suggest'
 import { existsSync } from 'node:fs'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { AddressStore, readRelease } from './AddressStore'
-import { creditLine, loadSourceCredits } from './attribution'
+import { creditLine, groupByCountry, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
@@ -36,9 +36,11 @@ export interface ActiveRelease {
 }
 
 let store: Promise<Store | null> | undefined
+let storeFailedAt = 0
 let release: ActiveRelease | null | undefined
 let tier1: Promise<void> | undefined
 let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefined
+const STORE_RETRY_MS = 30_000
 
 /** Where Tier 2 lives: the active release's directory when the pointer names one, else `config.mapshq.store.path`. */
 function storePath(): string {
@@ -61,15 +63,24 @@ async function openStore(): Promise<Store | null> {
   }
 }
 
-/** The Tier 2 store, or null when there is none to read. */
+/** The Tier 2 store, or null when there is none to read. Retries after a cooldown when opening previously failed. */
 export function addressStore(): Promise<Store | null> {
-  store ??= openStore()
+  if (storeFailedAt > 0 && Date.now() - storeFailedAt >= STORE_RETRY_MS) {
+    store = undefined
+    storeFailedAt = 0
+  }
+  store ??= openStore().then((opened) => {
+    if (!opened)
+      storeFailedAt = Date.now()
+    return opened
+  })
   return store
 }
 
 /** Serve a different Tier 2 store, and the release it holds, from now on (the release swap, #41). */
 export function setAddressStore(next: Store | null, nextRelease?: ActiveRelease | null): void {
   store = Promise.resolve(next)
+  storeFailedAt = 0
   release = nextRelease
 }
 
@@ -148,10 +159,12 @@ function ensureTier1(): Promise<void> {
 /** Everything `suggest()` needs, from this process's engine, store and credits. */
 export async function suggestDeps(): Promise<SuggestDeps> {
   const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
+  const current = activeRelease()
   return {
     index: streetIndex(),
     store,
-    attribution: sources => creditLine(sources, credits, activeRelease()?.dates),
+    ...(current?.id ? { release: current.id } : {}),
+    attribution: sources => creditLine(sources, credits, current?.dates),
   }
 }
 
@@ -176,6 +189,7 @@ export function suggestConfig(): SuggestConfig {
 export async function closeRuntime(): Promise<void> {
   const open = await store
   store = undefined
+  storeFailedAt = 0
   release = undefined
   tier1 = undefined
   if (open && 'close' in open && typeof open.close === 'function')
@@ -186,4 +200,24 @@ export async function closeRuntime(): Promise<void> {
 export async function reverseDeps(): Promise<import('./reverse').ReverseDeps> {
   const [, credits] = await Promise.all([ensureTier1(), sourceCredits()])
   return { index: streetIndex(), attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
+}
+
+/** The credits of the live release: what `GET /v1/attribution`, the coverage page and the data sources page show. */
+export interface LiveAttribution {
+  release: string | null
+  /** Every credit line on one line, `; `-separated. */
+  attribution: string
+  countries: CountryAttribution[]
+}
+
+/** Credits for the sources the live release was built from, optionally for some countries only. */
+export async function liveAttribution(countries?: readonly string[]): Promise<LiveAttribution> {
+  const live = activeRelease()
+  const credits = await sourceCredits()
+  const grouped = groupByCountry(credits.values(), { present: live?.sources ?? new Set<string>(), ...(live?.dates ? { dates: live.dates } : {}), ...(countries ? { countries } : {}) })
+  return {
+    release: live?.id ?? null,
+    attribution: creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits, live?.dates),
+    countries: grouped,
+  }
 }

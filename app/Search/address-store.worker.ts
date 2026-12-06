@@ -112,12 +112,24 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         reply({ type: 'closed', req: msg.req })
         break
       case 'lookup':
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
         reply({ type: 'streets', req: msg.req, streets: lookup(msg.release, msg.streets) })
         break
       case 'postcode':
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
         reply({ type: 'postcode', req: msg.req, hit: postcode(msg.release, msg.code, msg.country) })
         break
       case 'redirect': {
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
         shardsFor(msg.release)
         const successor = redirectFiles.get(msg.release)?.get(msg.id)
         reply({ type: 'redirect', req: msg.req, found: successor !== undefined, successor: successor ?? null })

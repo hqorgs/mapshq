@@ -37,6 +37,8 @@ export interface LocationOptions {
   maxMeters?: number
   /** Include a plus code's cell as `bbox`. `/v1/suggest` omits bboxes (ADR 0004). Default true. */
   bbox?: boolean
+  /** Request deadline / cancellation signal. */
+  signal?: AbortSignal
 }
 
 const DEFAULT_MAX_METERS = 25_000
@@ -59,7 +61,7 @@ export function formatCoordinate(point: LatLng): string {
 }
 
 /** Where a short code is recovered: the request's proximity, else the top place its locality names. */
-async function referenceFor(input: Extract<LocationInput, { kind: 'plus_code' }>, params: GeoParams, deps: LocationDeps): Promise<LatLng | null> {
+async function referenceFor(input: Extract<LocationInput, { kind: 'plus_code' }>, params: GeoParams, deps: LocationDeps, signal?: AbortSignal): Promise<LatLng | null> {
   if (params.proximity)
     return params.proximity
   if (!input.locality)
@@ -74,11 +76,11 @@ async function referenceFor(input: Extract<LocationInput, { kind: 'plus_code' }>
     dropTokens: true,
     limit: 1,
     ...(params.countries ? { countries: params.countries } : {}),
-  }])
+  }], { ...(signal ? { signal } : {}) })
   return hits[0]?.document.location ?? null
 }
 
-async function locate(input: LocationInput, params: GeoParams, deps: LocationDeps): Promise<Located[]> {
+async function locate(input: LocationInput, params: GeoParams, deps: LocationDeps, signal?: AbortSignal): Promise<Located[]> {
   if (input.kind === 'coordinate') {
     let points = input.candidates
     // A typed coordinate is unambiguous about where it is; the filters only choose between two readings.
@@ -96,7 +98,7 @@ async function locate(input: LocationInput, params: GeoParams, deps: LocationDep
 
   let code = input.code
   if (!input.full) {
-    const reference = await referenceFor(input, params, deps)
+    const reference = await referenceFor(input, params, deps, signal)
     if (!reference)
       return []
     code = recoverNearest(code, reference)
@@ -115,19 +117,22 @@ async function locate(input: LocationInput, params: GeoParams, deps: LocationDep
 /** The `/v1/suggest` and `/v1/search` body for a location query. */
 export async function resolveLocation(input: LocationInput, params: GeoParams, deps: LocationDeps, options: LocationOptions = {}): Promise<ResultEnvelope> {
   const maxMeters = options.maxMeters ?? DEFAULT_MAX_METERS
-  const located = (await locate(input, params, deps)).slice(0, Math.max(1, params.limit))
+  const located = (await locate(input, params, deps, options.signal)).slice(0, Math.max(1, params.limit))
   const sources = new Set<string>()
   const results: MapsHqResult[] = []
 
   for (const [i, loc] of located.entries()) {
-    const [place] = await deps.index.nearest({ point: loc.point, kinds: ['place'], maxMeters, limit: 1 })
+    const [place] = await deps.index.nearest(
+      { point: loc.point, kinds: ['place'], maxMeters, limit: 1, ...(params.countries ? { countries: params.countries } : {}) },
+      { ...(options.signal ? { signal: options.signal } : {}) },
+    )
     const id = encodePointId(loc.point)
     // The typed order is the likelier reading; the swapped one follows.
     const relevance = i === 0 ? 1 : 0.5
     let named: MapsHqResult | undefined
     if (place) {
       const source = place.document.source ?? 'mapshq'
-      named = formatResults([{ document: place.document, location: loc.point, source, relevance }], '', { bbox: false }).results[0]
+      named = formatResults([{ document: place.document, location: loc.point, source, relevance }], '', { bbox: false, ...(params.language ? { language: params.language } : {}) }).results[0]
       if (named)
         sources.add(source)
     }

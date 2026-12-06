@@ -31,7 +31,7 @@ export interface ReleasePointer {
 
 const RELEASE_ID = /^[\w.-]{1,100}$/
 /** Tier 1 files: street documents (#34) and place documents (#29), one JSON object per line. */
-const STREET_FILE = /^(?:streets|places)-[a-z0-9][a-z0-9-]*\.jsonl(?:\.zst)?$/
+const STREET_FILE = /^(?:(?:streets|places)-[a-z0-9][a-z0-9-]*|places)\.jsonl(?:\.zst)?$/
 
 export class ReleaseError extends Error {
   constructor(message: string) {
@@ -174,6 +174,8 @@ export async function loadRelease(index: StreetIndex, release: string, dir: stri
     return { documents: result.imported }
   }
   catch (error) {
+    // Drop the half-imported release, so a retry starts clean instead of
+    // failing with "already exists" until the process restarts.
     await index.drop(release).catch(() => {})
     throw error
   }

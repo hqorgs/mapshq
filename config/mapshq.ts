@@ -128,6 +128,30 @@ const mapshq = {
     timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 100,
   },
 
+  /** Support (#127). */
+  support: {
+    /** Where customers write; shown to API callers of a suspended account. */
+    email: 'support@mapshq.org',
+  },
+
+  /** The public coverage page (#128). */
+  coverage: {
+    /** Where "report a coverage problem" goes, until corrections have their own queue (#152). */
+    reportUrl: 'mailto:support@mapshq.org?subject=Coverage%20problem',
+    /**
+     * A country whose address points fall by more than this fraction against
+     * the previous published build is flagged as a regression on the admin
+     * coverage table (#126).
+     */
+    regressionDrop: 0.02,
+  },
+
+  /** The dashboard playground (#124). */
+  playground: {
+    /** Requests per second one signed-in member may send; typing is debounced, so this is generous. */
+    perSecond: 10,
+  },
+
   /** API keys (#70): how long a rotated key keeps working, so clients move without an outage. */
   keys: {
     rotationOverlapSeconds: 24 * 60 * 60,
@@ -159,11 +183,11 @@ const mapshq = {
    */
   billing: {
     /**
-     * Where Stripe sends a customer back to after checkout and the portal:
-     * resources/views/billing/ (`/success`, `/cancelled`), until the dashboard's
-     * billing page (#123) takes over.
+     * Where Stripe sends a customer back to after checkout and the portal: the
+     * dashboard's billing page (#123), with `?checkout=success` or
+     * `?checkout=cancelled` after a checkout.
      */
-    returnPath: '/billing',
+    returnPath: '/dashboard/billing',
     /**
      * Stripe Tax on checkouts. Off until MapsHQ is registered to collect tax
      * where it sells and Stripe Tax is set up (#82); tax ids are collected
@@ -283,6 +307,26 @@ const mapshq = {
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
   },
 
+  /** Legal documents (#87, resources/views/legal/, app/Legal/). Raising */
+  tiles: {
+    /** Public tile origin served by the existing R2/Worker deployment (`tiles.mapshq.org`). */
+    baseUrl: env.MAPS_TILES_URL ?? 'https://tiles.mapshq.org',
+  },
+
+  /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */
+  batch: {
+    /** Maximum rows accepted in one batch job. */
+    maxRows: 100_000,
+    /** Jobs a team may have queued or running at once; one more is refused with 429. */
+    maxActivePerTeam: 3,
+    /** Result lines written, and progress recorded, at a time. A resumed job repeats at most this many rows. */
+    chunkSize: 50,
+    /** Longest one attempt of a job may run, in seconds. */
+    timeoutSeconds: 3600,
+    /** Directory where batch input and NDJSON result files are stored. */
+    dir: env.MAPS_BATCH_DIR ?? 'storage/maps/batches',
+  },
+
   /**
    * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
    * `termsVersion` asks every team to accept the terms again at its next
@@ -318,6 +362,8 @@ const mapshq = {
     'projects.manage': ['owner', 'admin', 'member'],
     'billing.manage': ['owner', 'billing'],
     'usage.view': ['owner', 'admin', 'billing', 'member', 'viewer'],
+    // Requests from the dashboard playground (#124) spend the team's allowance like any other.
+    'playground.use': ['owner', 'admin', 'member'],
     'members.manage': ['owner', 'admin'],
     'audit.view': ['owner', 'admin'],
     'webhooks.manage': ['owner', 'admin', 'member'],

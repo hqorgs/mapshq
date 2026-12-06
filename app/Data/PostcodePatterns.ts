@@ -100,7 +100,7 @@ export const POSTCODE_PATTERNS: Readonly<Record<string, PostcodePattern>> = {
   EE: digits(5, { first: '[1-9]', prefixes: ['ee'], example: '10111' }),
   ES: {
     full: /^(?:0[1-9]|[1-4]\d|5[0-2])\d{3}$/,
-    partial: /^(?:[0-5]|0[1-9]|[1-4]\d|5[0-2])(?:\d{0,3})$/,
+    partial: /^(?:[0-5]|(?:0[1-9]|[1-4]\d|5[0-2])\d{0,3})$/,
     prefixes: ['e', 'es'],
     format: c => c,
     example: '28013',

@@ -29,7 +29,7 @@ function typoBudget(token: string): number {
   return token.length >= 5 && !/^\d+$/.test(token) ? 1 : 0
 }
 
-type Match = { kind: 'exact' | 'prefix' | 'typo', weight: number }
+type Match = { kind: 'exact' | 'prefix' | 'typo', weight: number, field: StreetField }
 
 function matchToken(token: string, isLast: boolean, prefix: boolean, fieldTokens: Array<{ field: StreetField, token: string }>): Match | null {
   let best: Match | null = null
@@ -39,37 +39,53 @@ function matchToken(token: string, isLast: boolean, prefix: boolean, fieldTokens
   }
   for (const { field, token: candidate } of fieldTokens) {
     const weight = DEFAULT_FIELD_WEIGHTS[field]
-    if (candidate === token) consider({ kind: 'exact', weight })
-    else if (isLast && prefix && candidate.startsWith(token)) consider({ kind: 'prefix', weight })
+    if (candidate === token) consider({ kind: 'exact', weight, field })
+    else if (isLast && prefix && candidate.startsWith(token)) consider({ kind: 'prefix', weight, field })
     else {
       const budget = typoBudget(token)
       if (budget > 0) {
         const target = isLast && prefix && candidate.length > token.length ? candidate.slice(0, token.length) : candidate
-        if (editDistance(token, target, budget) <= budget) consider({ kind: 'typo', weight })
+        if (editDistance(token, target, budget) <= budget) consider({ kind: 'typo', weight, field })
       }
     }
   }
   return best
 }
 
-/**
- * How a document matches query tokens under the contract's rules: null when
- * a token matches nothing, else how many tokens needed a typo. Engines that
- * match natively (Typesense) use it to report `typos` the way this one does.
- */
-export function tokenTypos(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): number | null {
-  const fieldTokens = fields.flatMap((field) => {
+/** The fields a set of token matches landed in, in `STREET_FIELDS` order. */
+function fieldsOf(matches: readonly Match[]): StreetField[] {
+  const hit = new Set(matches.map(m => m.field))
+  return STREET_FIELDS.filter(field => hit.has(field))
+}
+
+function documentTokens(doc: StreetDocument, fields: readonly StreetField[]): Array<{ field: StreetField, token: string }> {
+  return fields.flatMap((field) => {
     const value = doc[field]
     const values = Array.isArray(value) ? value : value ? [value] : []
     return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
   })
-  let typos = 0
+}
+
+/**
+ * How a document matches query tokens under the contract's rules: null when
+ * a token matches nothing, else how many tokens needed a typo and the fields
+ * the tokens matched in. Engines that match natively (Typesense) use it to
+ * report `typos` and `matchedFields` the way this one does.
+ */
+export function tokenMatch(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): { typos: number, fields: StreetField[] } | null {
+  const fieldTokens = documentTokens(doc, fields)
+  const matches: Match[] = []
   for (let i = 0; i < tokens.length; i++) {
     const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
     if (!m) return null
-    if (m.kind === 'typo') typos++
+    matches.push(m)
   }
-  return typos
+  return { typos: matches.filter(m => m.kind === 'typo').length, fields: fieldsOf(matches) }
+}
+
+/** {@link tokenMatch}'s typo count alone. */
+export function tokenTypos(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): number | null {
+  return tokenMatch(doc, tokens, fields, prefix)?.typos ?? null
 }
 
 /**
@@ -80,6 +96,7 @@ export function tokenTypos(doc: StreetDocument, tokens: readonly string[], field
 export class MemoryStreetIndex implements StreetIndex {
   readonly engine = 'memory'
   private releases = new Map<string, StreetDocument[]>()
+  private byId = new Map<string, Map<string, StreetDocument>>()
   private active: string | null = null
 
   async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
@@ -102,10 +119,9 @@ export class MemoryStreetIndex implements StreetIndex {
   }
 
   async get(ids: readonly string[], options: SearchOptions = {}): Promise<StreetDocument[]> {
-    const docs = this.active === null ? undefined : this.releases.get(this.active)
-    if (!docs) throw new IndexUnavailableError()
+    const byId = this.active === null ? undefined : this.byId.get(this.active)
+    if (!byId) throw new IndexUnavailableError()
     options.signal?.throwIfAborted()
-    const byId = new Map(docs.map(d => [d.id, d]))
     return ids.map(id => byId.get(id)).filter((d): d is StreetDocument => !!d)
   }
 
@@ -131,17 +147,21 @@ export class MemoryStreetIndex implements StreetIndex {
     for (const doc of docs) {
       if (h.countries?.length && !h.countries.includes(doc.country)) continue
       if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
-      const fieldTokens = fields.flatMap((field) => {
-        const value = doc[field]
-        const values = Array.isArray(value) ? value : value ? [value] : []
-        return values.flatMap(v => tokenize(v).map(token => ({ field, token })))
-      })
+      if (h.bbox) {
+        const [w, s, e, n] = h.bbox
+        const { lat, lng } = doc.location
+        if (lat < s || lat > n) continue
+        if (w <= e ? (lng < w || lng > e) : (lng < w && lng > e)) continue
+      }
+      const fieldTokens = documentTokens(doc, fields)
       let score = 0
       let typos = 0
       let matched = true
+      const matches: Match[] = []
       for (let i = 0; i < tokens.length; i++) {
         const m = matchToken(tokens[i]!, i === tokens.length - 1, prefix, fieldTokens)
         if (!m) { matched = false; break }
+        matches.push(m)
         if (m.kind === 'typo') typos++
         score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)
       }
@@ -151,6 +171,7 @@ export class MemoryStreetIndex implements StreetIndex {
         document: doc,
         textScore: Math.min(1, textScore),
         typos,
+        matchedFields: fieldsOf(matches),
         ...(dropped ? { droppedTokens: dropped } : {}),
         distanceMeters: h.proximity ? haversineMeters(h.proximity, doc.location) : undefined,
       })
@@ -173,11 +194,13 @@ export class MemoryStreetIndex implements StreetIndex {
   async createRelease(release: string): Promise<void> {
     if (this.releases.has(release)) throw new Error(`Release ${release} already exists`)
     this.releases.set(release, [])
+    this.byId.set(release, new Map())
   }
 
   async import(release: string, documents: AsyncIterable<StreetDocument> | Iterable<StreetDocument>): Promise<ImportResult> {
     const target = this.releases.get(release)
-    if (!target) throw new Error(`Release ${release} does not exist`)
+    const index = this.byId.get(release)
+    if (!target || !index) throw new Error(`Release ${release} does not exist`)
     if (release === this.active) throw new Error(`Release ${release} is active; import into an inactive release`)
     const result: ImportResult = { imported: 0, failed: 0, errors: [] }
     for await (const doc of documents) {
@@ -187,6 +210,7 @@ export class MemoryStreetIndex implements StreetIndex {
         continue
       }
       target.push(doc)
+      index.set(doc.id, doc)
       result.imported++
     }
     return result
@@ -200,5 +224,6 @@ export class MemoryStreetIndex implements StreetIndex {
   async drop(release: string): Promise<void> {
     if (release === this.active) throw new Error(`Release ${release} is active and cannot be dropped`)
     if (!this.releases.delete(release)) throw new Error(`Release ${release} does not exist`)
+    this.byId.delete(release)
   }
 }

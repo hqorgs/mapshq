@@ -56,6 +56,8 @@ export interface StreetHypothesis {
   kinds?: StreetKind[]
   /** Bias ranking toward this point (ties within a text-match bucket break by distance). */
   proximity?: LatLng
+  /** Restrict hits to this bounding box `[west, south, east, north]`. */
+  bbox?: [number, number, number, number]
   /** Maximum hits for this hypothesis. Default 30. */
   limit?: number
   /**
@@ -79,12 +81,19 @@ export interface StreetHit {
   typos: number
   /** Trailing query tokens dropped to find this hit (`dropTokens`); 0 or absent when every token matched. */
   droppedTokens?: number
+  /** The fields the query's tokens matched in, in `STREET_FIELDS` order (the playground's inspector, #124); always with `explain`. */
+  matchedFields?: StreetField[]
 }
 
 export interface SearchOptions {
   signal?: AbortSignal
   /** Engine-side time budget; engines that support it stop early and return what they have. */
   cutoffMs?: number
+  /**
+   * Report `matchedFields` on every hit (the playground's inspector, #124).
+   * Engines that match natively may skip working them out otherwise.
+   */
+  explain?: boolean
 }
 
 export interface IndexHealth {

@@ -150,7 +150,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
 
   // 4. Same-parity neighbours on both sides, close enough to trust a line.
   const { below, above } = match
-  if (below && above && below.number % 2 === number % 2 && above.number % 2 === number % 2 && below.number < number && number < above.number) {
+  if (below && above && below.number > 0 && below.number % 2 === number % 2 && above.number % 2 === number % 2 && below.number < number && number < above.number) {
     const a = point(below)
     const b = point(above)
     if (haversineMeters(a, b) <= input.maxInterpolationGapMeters) {

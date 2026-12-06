@@ -57,15 +57,16 @@ export const MAJOR_ROAD_WORDS: ReadonlySet<string> = new Set([
   'boulevard', 'bd', 'bvd', 'avenue', 'av', 'ave', 'cours', 'quai', 'allee', 'route', 'rte',
   'highway', 'hwy', 'freeway', 'expressway', 'parkway', 'pkwy', 'motorway',
   'chaussee', 'damm', 'ring', 'bundesstrasse', 'landstrasse',
-  'rambla', 'paseo', 'viale', 'corso', 'via', 'rua', 'aleja', 'al', 'trida', 'utca', 'calea', 'bulevar', 'bulevardul',
+  'rambla', 'paseo', 'viale', 'corso', 'aleja', 'al', 'trida', 'calea', 'bulevar', 'bulevardul',
 ])
 
 /**
  * A route number as written in a street name: a road-class prefix and a
  * number (`D 123`, `RN7`, `A 6`, `US 1`, `I 95`, `SS 1`, `B 96`, `M 25`), or
  * a French `route nationale|départementale` with a number. Input is folded.
+ * Excludes directional numbered streets (`n 5 ave`, `e 14 st`, `s 3 rd`).
  */
-const ROUTE_NUMBER = /(?:^|\s)(?:r[nd]|[adnbcmeg]|us|sr|ss|sp|cr|i|st)\s?\d{1,4}[a-z]?(?:\s|$)|route (?:nationale|departementale|communale) \d+/
+const ROUTE_NUMBER = /(?:^|\s)(?:(?:r[nd]|us|sr|ss|sp|cr|st)\s?\d{1,4}[a-z]?(?:\s|$)|[adnbcmegi]\s?\d{1,4}[a-z]?(?!\s*(?:st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|pl|place|way|ter|terrace)\b)(?:\s|$))|route (?:nationale|departementale|communale) \d+/
 
 export type RoadClass = 'route' | 'major' | 'minor'
 
