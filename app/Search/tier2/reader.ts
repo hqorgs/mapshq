@@ -10,6 +10,7 @@
 
 import type { Statement } from 'bun:sqlite'
 import { Database } from 'bun:sqlite'
+import { statSync } from 'node:fs'
 import { TIER2_APPLICATION_ID } from './build'
 import { TIER2_FORMAT_VERSION } from './codec'
 
@@ -24,10 +25,32 @@ export interface StoreFile {
   close: () => void
 }
 
+/**
+ * Cap per-connection user-space SQLite cache to interior b-tree pages (~0.4%
+ * of shard size, clamped to 64 KiB .. 1 MiB) so 35 shards × workers don't
+ * duplicate ~144 MiB of OS page cache inside Bun's heap on an 8 GiB box.
+ */
+function cacheSizeKiB(file: string): number {
+  try {
+    const bytes = statSync(file).size
+    return Math.min(1024, Math.max(64, Math.ceil(bytes / 262_144)))
+  }
+  catch {
+    return 256
+  }
+}
+
+/** Open an immutable release file with SQLite's `immutable=1` URI flag when path is URI-safe. */
+function openImmutableReadonly(file: string): Database {
+  const uriSafe = !file.includes('?') && !file.includes('#')
+  return new Database(uriSafe ? `file:${file}?mode=ro&immutable=1` : file, { readonly: true, safeIntegers: true })
+}
+
 export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
-  const db = new Database(file, { readonly: true, safeIntegers: true })
+  const db = openImmutableReadonly(file)
   try {
     db.run('PRAGMA query_only = 1')
+    db.run(`PRAGMA cache_size = -${cacheSizeKiB(file)}`)
     db.run(`PRAGMA mmap_size = ${Math.max(0, Math.floor(mmapBytes))}`)
     const app = Number((db.query('PRAGMA application_id').get() as { application_id: bigint }).application_id)
     const version = Number((db.query('PRAGMA user_version').get() as { user_version: bigint }).user_version)

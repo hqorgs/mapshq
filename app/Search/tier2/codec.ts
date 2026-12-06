@@ -587,7 +587,7 @@ export function canonicalSuffix(suffix: string): string {
   return s.replace(/\s+/g, '')
 }
 
-const sameSuffix = (a: string, b: string): boolean => canonicalSuffix(a) === canonicalSuffix(b)
+const sameSuffix = (a: string, b: string): boolean => a === b || canonicalSuffix(a) === canonicalSuffix(b)
 
 function covers(e: HouseNumberEntry, n: number): boolean {
   const r = e.range
@@ -647,29 +647,172 @@ export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntr
 }
 
 /**
- * Search a blob without decoding all of it: entries are walked in order and
- * the walk stops at the first number past the target. Cheaper than
- * `decodeStreet` + `findHouseNumber` for a single probe on a long street.
+ * Search a blob without decoding all of it: walks entries inline with zero
+ * object/unit allocations for skipped entries below the target, and stops at
+ * the first same-parity number past the target.
  */
 export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): HouseNumberMatch {
-  const { number, suffix } = parseHouseNumber(houseNumber)
+  const { number: target, suffix: targetSuffix } = parseHouseNumber(houseNumber)
+  const targetCanon = targetSuffix === '' ? '' : canonicalSuffix(targetSuffix)
+  const targetParity = target % 2
   const match: HouseNumberMatch = { exact: [], sameNumber: [] }
-  for (const e of walk(blob, sources)) {
-    if (e.number > number) {
-      if (number === 0)
+
+  const r = new Reader(blob)
+  const h = readHeader(r)
+  let number = 0
+  const pred = new Predictor()
+  let postcode: string | undefined
+
+  // Track the nearest same-parity candidate below `target` as primitives so we
+  // only allocate its `HouseNumberEntry` / `UnitEntry[]` once at the end.
+  let hasBelow = false
+  let belowNumber = 0
+  let belowSuffix = ''
+  let belowLat = 0
+  let belowLng = 0
+  let belowPlacement: Placement = 'point'
+  let belowSourceId = 0
+  let belowPostcode: string | undefined
+  let belowUnitsPos = -1
+
+  const decodeUnitsAt = (pos: number, baseLat: number, baseLng: number): { isAddress: boolean, units: UnitEntry[] } => {
+    const saved = r.pos
+    r.pos = pos
+    const v = r.varint()
+    const isAddress = v % 2 === 1
+    const unitCount = Math.floor(v / 2)
+    if (unitCount * 3 > blob.length - r.pos)
+      throw new Tier2FormatError(`unit count ${unitCount} exceeds the blob`)
+    const units: UnitEntry[] = Array.from({ length: unitCount })
+    for (let u = 0; u < unitCount; u++)
+      units[u] = { unit: at(h.strings, r.varint(), 'unit'), latE6: baseLat + r.zigzag(), lngE6: baseLng + r.zigzag() }
+    r.pos = saved
+    return { isAddress, units }
+  }
+
+  const skipUnits = (): void => {
+    const v = r.varint()
+    const unitCount = Math.floor(v / 2)
+    if (unitCount * 3 > blob.length - r.pos)
+      throw new Tier2FormatError(`unit count ${unitCount} exceeds the blob`)
+    for (let u = 0; u < unitCount; u++) {
+      r.varint()
+      r.varint()
+      r.varint()
+    }
+  }
+
+  const buildEntry = (
+    num: number,
+    suf: string,
+    lat: number,
+    lng: number,
+    placement: Placement,
+    sourceId: number,
+    pc: string | undefined,
+    range: AddressRange | undefined,
+    unitsPos: number,
+  ): HouseNumberEntry => {
+    const entry: HouseNumberEntry = {
+      number: num,
+      suffix: suf,
+      houseNumber: renderHouseNumber(num, suf),
+      latE6: lat,
+      lngE6: lng,
+      placement,
+      sourceId,
+      isAddress: true,
+    }
+    if (sources)
+      entry.source = at(sources, sourceId, 'global source')
+    if (pc !== undefined)
+      entry.postcode = pc
+    if (range)
+      entry.range = range
+    if (unitsPos >= 0) {
+      const u = decodeUnitsAt(unitsPos, lat, lng)
+      entry.isAddress = u.isAddress
+      entry.units = u.units
+    }
+    return entry
+  }
+
+  for (let n = 0; n < h.count; n++) {
+    const flags = r.byte()
+    number += r.varint()
+    const suffix = flags & F_SUFFIX ? at(h.strings, r.varint(), 'suffix') : ''
+    const [pLat, pLng] = pred.predict(number)
+    const lat = pLat + r.zigzag()
+    const lng = pLng + r.zigzag()
+    pred.update(number, lat, lng)
+    const slot = flags >> SOURCE_SHIFT
+    const si = slot === SOURCE_ESCAPE ? r.varint() : slot
+    if (flags & F_POSTCODE) {
+      const p = r.varint()
+      postcode = p === 0 ? undefined : at(h.strings, p - 1, 'postcode')
+    }
+    const placement = PLACEMENTS[flags & F_PLACEMENT]!
+    const sourceId = at(h.sources, si, 'source')
+
+    let range: AddressRange | undefined
+    if (placement === 'range') {
+      const v = r.varint()
+      const parity = PARITIES[v % 4]
+      if (!parity)
+        throw new Tier2FormatError('bad range parity')
+      range = { end: number + Math.floor(v / 4), parity, endLatE6: lat + r.zigzag(), endLngE6: lng + r.zigzag() }
+    }
+
+    const hasUnits = (flags & F_UNITS) !== 0
+    const unitsPos = hasUnits ? r.pos : -1
+    if (hasUnits)
+      skipUnits()
+
+    if (number > target) {
+      if (target === 0)
         break
-      if (e.placement !== 'range' && e.number % 2 === number % 2) {
-        match.above = e
+      if (placement !== 'range' && number % 2 === targetParity) {
+        match.above = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
         break
       }
       continue
     }
-    if (e.number === number && sameSuffix(e.suffix, suffix)) match.exact.push(e)
-    if (e.number === number && e.placement !== 'range') match.sameNumber.push(e)
-    if (number === 0) continue
-    if (!match.range && covers(e, number)) match.range = e
-    if (e.placement !== 'range' && e.number < number && e.number % 2 === number % 2) match.below = e
+
+    if (number === target) {
+      const suffixMatches = suffix === targetSuffix || (suffix === '' ? targetCanon === '' : canonicalSuffix(suffix) === targetCanon)
+      const isRange = placement === 'range'
+      const coversTarget = target !== 0 && !match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1))
+      if (suffixMatches || !isRange || coversTarget) {
+        const entry = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
+        if (suffixMatches) match.exact.push(entry)
+        if (!isRange) match.sameNumber.push(entry)
+        if (coversTarget) match.range = entry
+      }
+      continue
+    }
+
+    if (target === 0)
+      continue
+
+    if (!match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1)))
+      match.range = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
+
+    if (placement !== 'range' && number % 2 === targetParity) {
+      hasBelow = true
+      belowNumber = number
+      belowSuffix = suffix
+      belowLat = lat
+      belowLng = lng
+      belowPlacement = placement
+      belowSourceId = sourceId
+      belowPostcode = postcode
+      belowUnitsPos = unitsPos
+    }
   }
+
+  if (hasBelow)
+    match.below = buildEntry(belowNumber, belowSuffix, belowLat, belowLng, belowPlacement, belowSourceId, belowPostcode, undefined, belowUnitsPos)
+
   return match
 }
 

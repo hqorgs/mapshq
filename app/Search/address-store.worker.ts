@@ -11,7 +11,7 @@ import type { PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './Ad
 import type { StoreFile } from './tier2/reader'
 import type { RedirectFile } from './redirects'
 import { openRedirects } from './redirects'
-import { decodeStreet, findHouseNumber } from './tier2/codec'
+import { decodeStreet, entryCount, scanHouseNumber } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
 declare const self: Worker
@@ -48,10 +48,11 @@ function lookup(release: number, streets: Array<{ id: string, country?: string, 
     for (const shard of preferred.length ? preferred : shards) {
       const row = shard.street.get(key) as { hn: Uint8Array } | null
       if (!row) continue
-      const street = decodeStreet(row.hn, shard.sources)
-      return houseNumber === undefined
-        ? { id, found: true, shard: shard.name, addresses: street.entries.length, entries: street.entries }
-        : { id, found: true, shard: shard.name, addresses: street.entries.length, match: findHouseNumber(street, houseNumber) }
+      if (houseNumber === undefined) {
+        const street = decodeStreet(row.hn, shard.sources)
+        return { id, found: true, shard: shard.name, addresses: street.entries.length, entries: street.entries }
+      }
+      return { id, found: true, shard: shard.name, addresses: entryCount(row.hn), match: scanHouseNumber(row.hn, houseNumber, shard.sources) }
     }
     return { id, found: false }
   })

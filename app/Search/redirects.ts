@@ -202,8 +202,11 @@ export interface RedirectFile {
 }
 
 export function openRedirects(file: string): RedirectFile {
-  const db = new Database(file, { readonly: true, safeIntegers: true })
+  const uriSafe = !file.includes('?') && !file.includes('#')
+  const db = new Database(uriSafe ? `file:${file}?mode=ro&immutable=1` : file, { readonly: true, safeIntegers: true })
   db.run('PRAGMA query_only = 1')
+  db.run('PRAGMA cache_size = -256')
+  db.run('PRAGMA mmap_size = 67108864')
   const query = db.prepare('SELECT successor FROM redirect WHERE id = ?')
   return {
     get(id) {
