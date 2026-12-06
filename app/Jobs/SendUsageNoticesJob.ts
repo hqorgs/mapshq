@@ -10,7 +10,7 @@ import { sendUsageNotices } from '../Billing/notices'
 export default new Job({
   name: 'SendUsageNoticesJob',
   description: 'Email teams that crossed a usage threshold this month',
-  queue: 'emails',
+  queue: 'default',
   tries: 1,
   timeout: 240,
 

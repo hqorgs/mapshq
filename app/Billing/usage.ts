@@ -18,7 +18,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { evaluate, nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { entitlementsFor } from './entitlements'
-import { dailyCounter, ENDPOINT_METERS, usageCounter } from './meter'
+import { dailyCounter, ENDPOINT_METERS, parseDailyOwner, usageCounter } from './meter'
 import { allowanceOf, quotaPolicy, upgradeUrl } from './policy'
 
 export const BILLING_METERS: readonly BillingMeter[] = ['sessions', 'requests']
@@ -39,6 +39,8 @@ export interface DailyUsage {
   day: string
   meter: EndpointMeter
   count: number
+  /** How many of `count` were spent in the dashboard playground (#124). */
+  playground: number
 }
 
 export interface UsageReportBody {
@@ -65,10 +67,24 @@ export interface UsageReportOptions {
 }
 
 const cache = new Map<string, { value: UsageReportBody, until: number }>()
+const MAX_USAGE_CACHE = 10_000
 
 /** Forget cached reports (tests, and after a plan change made outside the framework). */
 export function clearUsageCache(): void {
   cache.clear()
+}
+
+function setUsageCache(key: string, value: UsageReportBody, until: number): void {
+  if (cache.size >= MAX_USAGE_CACHE) {
+    const now = Date.now()
+    for (const [k, v] of cache) {
+      if (v.until <= now)
+        cache.delete(k)
+    }
+    if (cache.size >= MAX_USAGE_CACHE)
+      cache.delete(cache.keys().next().value!)
+  }
+  cache.set(key, { value, until })
 }
 
 /** Whole UTC days of the period gone by, counting today: what the projection divides by. */
@@ -123,14 +139,14 @@ export async function usageReport(teamId: number, options: UsageReportOptions = 
       body.filters = options.filters
   }
   if (ttl > 0 && !options.now)
-    cache.set(cacheKey, { value: body, until: Date.now() + ttl })
+    setUsageCache(cacheKey, body, Date.now() + ttl)
   return body
 }
 
 /** Stored daily rows for the month, plus what this process has not written yet. */
 async function dailySeries(teamId: number, period: string, options: UsageReportOptions): Promise<DailyUsage[]> {
   let query = db.selectFrom('usage_daily')
-    .select(['day', 'meter', 'project_id', 'api_key_id', 'count'])
+    .select(['day', 'meter', 'project_id', 'api_key_id', 'source', 'count'])
     .where('team_id', '=', teamId)
     .where('day', '>=', `${period}-01`)
     .where('day', '<=', `${period}-31`)
@@ -138,31 +154,36 @@ async function dailySeries(teamId: number, period: string, options: UsageReportO
     query = query.where('project_id', '=', options.projectId)
   if (options.keyId !== undefined)
     query = query.where('api_key_id', '=', options.keyId)
-  const rows = await query.execute() as Array<{ day: string, meter: string, count: number | string }>
+  const rows = await query.execute() as Array<{ day: string, meter: string, source: string | null, count: number | string }>
 
-  const totals = new Map<string, number>()
-  const add = (day: string, meter: string, count: number): void => {
+  // Every unit, and the part of it spent in the dashboard playground (#124).
+  const totals = new Map<string, { count: number, playground: number }>()
+  const add = (day: string, meter: string, source: string | null | undefined, count: number): void => {
     const key = `${day}|${meter}`
-    totals.set(key, (totals.get(key) ?? 0) + count)
+    const total = totals.get(key) ?? { count: 0, playground: 0 }
+    total.count += count
+    if (source === 'playground')
+      total.playground += count
+    totals.set(key, total)
   }
   for (const row of rows)
-    add(String(row.day), String(row.meter), Number(row.count))
+    add(String(row.day), String(row.meter), row.source, Number(row.count))
   for (const delta of dailyCounter.buffered(`${teamId}:`)) {
-    const [, project, key] = delta.owner.split(':').map(Number)
-    if (!delta.period.startsWith(`${period}-`))
+    const owner = parseDailyOwner(delta.owner)
+    if (!owner || !delta.period.startsWith(`${period}-`))
       continue
-    if (options.projectId !== undefined && project !== options.projectId)
+    if (options.projectId !== undefined && owner.projectId !== options.projectId)
       continue
-    if (options.keyId !== undefined && key !== options.keyId)
+    if (options.keyId !== undefined && owner.keyId !== options.keyId)
       continue
-    add(delta.period, delta.meter, delta.delta)
+    add(delta.period, delta.meter, owner.source, delta.delta)
   }
 
   return [...totals]
-    .filter(([key, count]) => count > 0 && (ENDPOINT_METERS as readonly string[]).includes(key.split('|')[1]!))
-    .map(([key, count]) => {
+    .filter(([key, total]) => total.count > 0 && (ENDPOINT_METERS as readonly string[]).includes(key.split('|')[1]!))
+    .map(([key, total]) => {
       const [day, meter] = key.split('|') as [string, EndpointMeter]
-      return { day, meter, count }
+      return { day, meter, count: total.count, playground: total.playground }
     })
     .sort((a, b) => a.day.localeCompare(b.day) || ENDPOINT_METERS.indexOf(a.meter) - ENDPOINT_METERS.indexOf(b.meter))
 }

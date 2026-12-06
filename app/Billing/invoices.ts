@@ -2,9 +2,10 @@
  * Invoices (#82): a team's past invoices and what the next one will come to,
  * for the dashboard's billing page (#123) and scripts.
  *
- * Invoices belong to the Stripe customer that pays for the team: the payer of
- * its latest subscription, current or ended, so a team that went back to Free
- * still sees what it paid. Stripe renders each invoice (hosted page and PDF)
+ * Invoices belong to the team's own Stripe customer (`teams.stripe_id`, made
+ * at its first checkout), so a team that went back to Free still sees what it
+ * paid, and a member who pays for two teams sees each team's invoices only on
+ * that team. Stripe renders each invoice (hosted page and PDF)
  * with the account's legal details, tax ids and Stripe Tax lines; receipts are
  * Stripe's emails (DEPLOY.md, Stripe section).
  *
@@ -23,15 +24,15 @@ import { planOverage } from './policy'
 import { teamSubscription } from './subscriptions'
 import { usageReport } from './usage'
 
-/** The Stripe customer that pays, or paid, for the team; null when it never subscribed. */
+/**
+ * The team's Stripe customer, or null before its first checkout. It is the
+ * team's, not the paying member's: its billing details, payment method,
+ * invoices and portal belong to this team alone.
+ */
 export async function teamCustomer(teamId: number): Promise<string | null> {
-  const row = await db.selectFrom('subscriptions')
-    .innerJoin('users', 'users.id', '=', 'subscriptions.user_id')
-    .select(['users.stripe_id as stripe_id'])
-    .where('subscriptions.owner_type', '=', 'team')
-    .where('subscriptions.owner_id', '=', String(teamId))
-    .where('users.stripe_id', 'is not', null)
-    .orderBy('subscriptions.id', 'desc')
+  const row = await db.selectFrom('teams')
+    .select(['stripe_id'])
+    .where('id', '=', teamId)
     .executeTakeFirst() as { stripe_id: string | null } | undefined
   return row?.stripe_id ? String(row.stripe_id) : null
 }

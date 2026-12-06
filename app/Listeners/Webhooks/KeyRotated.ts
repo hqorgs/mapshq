@@ -10,6 +10,6 @@ export default defineListener({
       key: event.previous,
       successor: event.current,
       previous_key_valid_until: event.oldKeyValidUntil,
-    }, `apikey.rotated:${event.previous}`)
+    }, `apikey.rotated:${event.previous}:${event.current ?? ''}`)
   },
 })

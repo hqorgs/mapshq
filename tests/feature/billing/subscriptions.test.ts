@@ -1,5 +1,6 @@
 import type { FakeStripe } from '../../fixtures/stripe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { cache } from '@stacksjs/cache'
 import { db } from '@stacksjs/database'
 import { listen } from '@stacksjs/events'
 import { invalidateEntitlements } from '@stacksjs/payments'
@@ -85,8 +86,28 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
       tax_id_collection: { enabled: 'true' },
     })
     expect(session.line_items[1]).not.toHaveProperty('quantity')
-    expect(String(session.success_url)).toContain('/billing/success')
-    expect(String(session.cancel_url)).toContain('/billing/cancelled')
+    // The team is the customer, made once; the member who checks out is recorded as the payer.
+    const teamCustomer = (await db.selectFrom('teams').select(['stripe_id']).where('id', '=', team.id).executeTakeFirst() as { stripe_id: string }).stripe_id
+    expect(session.customer).toBe(teamCustomer)
+    expect(stripeFake.customers.get(teamCustomer)).toMatchObject({ metadata: { team_id: String(team.id) } })
+    expect(session.subscription_data.metadata).toMatchObject({ user_id: String(owner.id) })
+    expect(String(session.success_url)).toContain('/dashboard/billing?checkout=success&session_id=')
+    expect(String(session.cancel_url)).toContain('/dashboard/billing?checkout=cancelled')
+  })
+
+  it('refuses a second checkout while one is being started, and leaves a lock it does not own alone', async () => {
+    // Another request is mid-checkout for this team: it holds the lock.
+    const theirs = cache.lock(`mapshq:checkout:${team.id}`, 15)
+    expect(await theirs.acquire()).toBe(true)
+    try {
+      const refused = await actingAs(owner).post('/api/billing/checkout', { plan: 'mapshq_pro_monthly' })
+      expect(refused.status).toBe(409)
+      // The refused request must not have released the other request's lock.
+      expect(await theirs.isOwnedByCurrentProcess()).toBe(true)
+    }
+    finally {
+      await theirs.release()
+    }
   })
 
   it('lets only owners and billing members manage the plan', async () => {
@@ -108,7 +129,7 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     expect((await entitlementsFor(team.id)).allowance.requests).toBe(100_000)
     expect(events).toEqual([{ name: 'subscription:updated', payload: expect.objectContaining({ teamId: team.id, status: 'active', plan: 'pro', previousStatus: null }) }])
 
-    // The paying member's Stripe customer is the row's payer.
+    // The member who checked out is the row's payer.
     const row = await db.selectFrom('subscriptions').selectAll().where('provider_id', '=', subscription.id).executeTakeFirst() as Record<string, any>
     expect(row).toMatchObject({ user_id: owner.id, owner_type: 'team', owner_id: String(team.id) })
 
@@ -151,7 +172,7 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     expect(await status()).toMatchObject({ plan: 'pro', price: 'mapshq_pro_monthly', pending_change: null })
   })
 
-  it('cancels at the period\'s end, resumes, and opens the portal for the payer', async () => {
+  it('cancels at the period\'s end, resumes, and opens the portal on the team\'s customer', async () => {
     const cancelled = await actingAs(owner).post('/api/billing/cancel')
     expect(cancelled.status).toBe(200)
     expect(((await cancelled.json()) as { data: { ends_at: string | null } }).data.ends_at).toBeTruthy()
@@ -163,7 +184,7 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     const portal = await actingAs(billing).post('/api/billing/portal')
     expect(portal.status).toBe(200)
     expect(((await portal.json()) as { data: { url: string } }).data.url).toContain('billing.stripe.test')
-    const customer = (await db.selectFrom('users').select(['stripe_id']).where('id', '=', owner.id).executeTakeFirst() as { stripe_id: string }).stripe_id
+    const customer = (await db.selectFrom('teams').select(['stripe_id']).where('id', '=', team.id).executeTakeFirst() as { stripe_id: string }).stripe_id
     expect(stripeFake.requests.find(r => r.path === '/v1/billing_portal/sessions')!.body).toMatchObject({ customer })
   })
 
@@ -178,7 +199,7 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     expect(emailsTo('biller@example.test')).toHaveLength(1)
     expect(emailsTo('developer@example.test')).toHaveLength(0)
     expect(String(emailsTo('owner@example.test')[0]!.subject)).toContain('payment failed')
-    expect(events.filter(e => e.name === 'payment:failed').map(e => e.payload)).toEqual([{ teamId: team.id, subscription: subscription.id, attempt: 1, nextAttempt: new Date(nextAttempt * 1000).toISOString() }])
+    expect(events.filter(e => e.name === 'payment:failed').map(e => e.payload)).toEqual([{ teamId: team.id, subscription: subscription.id, invoiceId: 'in_1', attempt: 1, nextAttempt: new Date(nextAttempt * 1000).toISOString() }])
 
     // A retry in between sends nothing more.
     await deliver('invoice.payment_failed', { id: 'in_1', object: 'invoice', subscription: subscription.id, amount_due: 2900, currency: 'usd', attempt_count: 2, next_payment_attempt: nextAttempt + 86_400 })

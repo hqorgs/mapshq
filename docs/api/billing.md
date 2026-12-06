@@ -1,7 +1,9 @@
 # Billing: subscriptions, invoices and Stripe webhooks
 
-A team is what a subscription entitles; the member who checks out pays with their Stripe
-customer. Plans, prices and allowances are in `config/saas.ts`. Usage, quotas, notices and
+A team is what a subscription entitles, and it is its own Stripe customer (`teams.stripe_id`,
+made at its first checkout). Its billing details, payment method, invoices and portal belong to
+the team, so a member who pays for two teams never changes one from the other. The member who
+checks out is recorded as the payer (`subscriptions.user_id`). Plans, prices and allowances are in `config/saas.ts`. Usage, quotas, notices and
 overage are in [usage-metering.md](./usage-metering.md).
 
 ## Dashboard endpoints (#77)
@@ -19,11 +21,26 @@ team's owners and billing members reach them (`app/Billing/subscriptions.ts`):
 | `POST /api/billing/portal` | A one-time link into the Stripe customer portal (payment methods, billing details, invoices) |
 | `GET /api/billing/invoices` `?limit&starting_after` | The team's invoices, newest first, with tax, totals and links to Stripe's hosted page and PDF (#82) |
 | `GET /api/billing/invoices/upcoming` | The next invoice so far, and with overage projected to the period's end; `data: null` on Free or when the plan ends with the period (#82) |
+| `GET /api/billing/account` | What Stripe holds for the billing page (#123): the renewal date, `cancel_at_period_end`, `trial_end`, the card on file (brand, last four, expiry), a failed payment (`past_due`: amount, Stripe's next retry, the invoice to pay) and the billing details |
+| `PUT /api/billing/details` `{ name, address, tax_id }` | Sets the name, address (`line1`, `line2`, `city`, `postal_code`, `state`, two-letter `country`) and one tax id (`{ type, value }`, Stripe's types such as `eu_vat`, or `null` to remove it) on the team's customer. An unchanged tax id is kept so Stripe does not verify it again; one Stripe rejects is a 422. 404 before the team has subscribed. Audited as `billing.details_updated` |
 
 Checkout and plan changes take an `Idempotency-Key` header: a retried request with the same key
 gets the same checkout session or plan change from Stripe, never a second one. Stripe sends the
-customer back to `/billing/success` or `/billing/cancelled` (`billing.returnPath` in
-config/mapshq.ts) until the dashboard's billing page (#123) takes over.
+customer back to the dashboard's billing page, `/dashboard/billing?checkout=success` or
+`?checkout=cancelled`, and the portal returns there too (`billing.returnPath` in config/mapshq.ts).
+
+`GET /api/usage` (`usage.view`, so every member who may see usage) is the same report as
+`GET /v1/usage` for the signed-in member's current team, for the dashboard's usage and billing
+pages; `?daily=1` adds the per-day series.
+
+## The billing page (#123)
+
+`/dashboard/billing` (`resources/views/dashboard/billing.stx`) is these endpoints' interface: the
+plan with its renewal or end date and the next invoice's estimate, usage against the allowance with
+the projected overage, plan changes (checkout for a team on Free), cancel and resume, the card on
+file with a link into the Stripe portal to change it, the invoices, and the billing details form.
+A failed payment shows a banner with Stripe's next retry and a link to pay the invoice. Members who
+are not owners or billing members are told who manages billing; the API refuses them either way.
 
 A monthly price is billed with its monthly overage prices. Stripe bills every price on a
 subscription on one interval, so yearly prices carry no overage prices: usage past a yearly plan's
@@ -31,8 +48,8 @@ allowance is not billed until yearly overage prices are added to `config/saas.ts
 
 ## Invoices and tax (#82)
 
-Invoices are the Stripe customer's that pays for the team: the payer of its latest subscription,
-so a team back on Free still lists what it paid. Drafts are left out. Pages are 1 to 100 invoices
+Invoices are the team's Stripe customer's, so a team back on Free still lists what it paid, and
+a member who pays for several teams sees each team's invoices only on that team. Drafts are left out. Pages are 1 to 100 invoices
 (default 24); pass the last id as `starting_after` for the next page while `has_more` is true.
 Amounts are in cents.
 
@@ -96,5 +113,5 @@ left stale.
 `stripe:setup` is safe to re-run: it reuses what exists, updates a product whose tax code changed
 and the portal configuration when `config/saas.ts` changes.
 
-Tested in `tests/feature/billing/subscriptions.test.ts` and `invoices.test.ts` against a Stripe stand-in
+Tested in `tests/feature/billing/subscriptions.test.ts`, `invoices.test.ts` and `billing-page.test.ts` against a Stripe stand-in
 (`tests/fixtures/stripe.ts`) that the framework's Stripe SDK is pointed at.

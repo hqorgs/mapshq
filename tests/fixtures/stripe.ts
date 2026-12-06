@@ -32,6 +32,8 @@ export interface FakeStripe {
   invoices: Map<string, Obj>
   /** What the next invoice previews as, per subscription id: set by tests. */
   previews: Map<string, Obj>
+  /** Card payment methods, by id; attach one with `attachCard`. */
+  paymentMethods: Map<string, Obj>
   /** Every API request: method, path and decoded body. */
   requests: Array<{ method: string, path: string, body: Obj, idempotencyKey: string | null }>
   /** Turn a checkout session into an active (or other status) subscription, as paying does. */
@@ -42,6 +44,10 @@ export interface FakeStripe {
   signedEvent: (type: string, object: Obj) => { body: string, headers: Record<string, string>, id: string }
   /** An invoice for `customer`, as Stripe lists it. */
   addInvoice: (customer: string, fields?: Obj) => Obj
+  /** A card as the subscription's (and the customer's) default payment method. */
+  attachCard: (subscriptionId: string, card?: Partial<{ brand: string, last4: string, exp_month: number, exp_year: number }>) => Obj
+  /** Mark the subscription past due with an open invoice Stripe will retry at `nextAttempt`. */
+  failPayment: (subscriptionId: string, nextAttempt?: number) => Obj
   stop: () => void
 }
 
@@ -73,7 +79,7 @@ type Plan = { key: string, pricing: Array<{ key: string, price: number, interval
 export function startFakeStripe(): FakeStripe {
   let seq = 0
   const id = (prefix: string): string => `${prefix}_${++seq}`
-  const state: Omit<FakeStripe, 'completeCheckout' | 'applySchedule' | 'signedEvent' | 'addInvoice' | 'stop'> = {
+  const state: Omit<FakeStripe, 'completeCheckout' | 'applySchedule' | 'signedEvent' | 'addInvoice' | 'attachCard' | 'failPayment' | 'stop'> = {
     customers: new Map(),
     sessions: new Map(),
     subscriptions: new Map(),
@@ -81,6 +87,7 @@ export function startFakeStripe(): FakeStripe {
     prices: new Map(),
     invoices: new Map(),
     previews: new Map(),
+    paymentMethods: new Map(),
     requests: [],
   }
   for (const plan of (config.saas as unknown as { plans: Plan[] }).plans) {
@@ -121,8 +128,44 @@ export function startFakeStripe(): FakeStripe {
         state.customers.set(customer.id, customer)
         return customer
       }
-      if (method === 'GET' && objectId)
-        return state.customers.get(objectId) ?? null
+      const customer = objectId ? state.customers.get(objectId) : undefined
+      if (!customer)
+        return null
+      if (action === 'tax_ids') {
+        const taxIdId = path.split('/')[5]
+        customer.tax_ids ??= []
+        if (method === 'GET' && !taxIdId)
+          return list(customer.tax_ids, `/v1/customers/${customer.id}/tax_ids`)
+        if (method === 'POST' && !taxIdId) {
+          if (!/^[a-z]{2}_[a-z_]+$/.test(String(body.type)) || !String(body.value ?? '').trim())
+            throw Object.assign(new Error('Invalid value for tax_id'), { status: 400 })
+          const taxId = { id: id('txi'), object: 'tax_id', customer: customer.id, type: body.type, value: body.value }
+          customer.tax_ids.push(taxId)
+          return taxId
+        }
+        if (method === 'DELETE' && taxIdId) {
+          customer.tax_ids = customer.tax_ids.filter((t: Obj) => t.id !== taxIdId)
+          return { id: taxIdId, object: 'tax_id', deleted: true }
+        }
+      }
+      if (method === 'POST' && !action) {
+        if (body.name !== undefined)
+          customer.name = body.name
+        if (body.address !== undefined)
+          customer.address = { line2: null, state: null, ...body.address }
+        return customer
+      }
+      if (method === 'GET' && !action) {
+        const expand: string[] = Object.values(query.expand ?? {})
+        return {
+          ...customer,
+          ...(expand.includes('tax_ids') ? { tax_ids: list(customer.tax_ids ?? [], `/v1/customers/${customer.id}/tax_ids`) } : { tax_ids: undefined }),
+          invoice_settings: {
+            ...customer.invoice_settings,
+            default_payment_method: expand.includes('invoice_settings.default_payment_method') ? (state.paymentMethods.get(customer.invoice_settings?.default_payment_method) ?? null) : customer.invoice_settings?.default_payment_method ?? null,
+          },
+        }
+      }
     }
     if (resource === 'prices' && method === 'GET') {
       const keys: string[] = Object.values(query.lookup_keys ?? {})
@@ -139,8 +182,14 @@ export function startFakeStripe(): FakeStripe {
       const sub = objectId ? state.subscriptions.get(objectId) : undefined
       if (!sub)
         return null
-      if (method === 'GET')
-        return sub
+      if (method === 'GET') {
+        const expand: string[] = Object.values(query.expand ?? {})
+        return {
+          ...sub,
+          default_payment_method: expand.includes('default_payment_method') ? (state.paymentMethods.get(sub.default_payment_method) ?? null) : sub.default_payment_method ?? null,
+          latest_invoice: expand.includes('latest_invoice') ? (state.invoices.get(sub.latest_invoice) ?? null) : sub.latest_invoice ?? null,
+        }
+      }
       if (method === 'POST') {
         if (body.items) {
           const items: Obj[] = []
@@ -154,6 +203,12 @@ export function startFakeStripe(): FakeStripe {
         }
         if (body.cancel_at_period_end !== undefined)
           sub.cancel_at_period_end = body.cancel_at_period_end === 'true'
+        // A trial moved (or ended with 'now'), as Stripe applies it.
+        if (body.trial_end !== undefined) {
+          const end = body.trial_end === 'now' ? now() : Number(body.trial_end)
+          sub.trial_end = end
+          sub.status = end > now() ? 'trialing' : 'active'
+        }
         return sub
       }
     }
@@ -223,7 +278,14 @@ export function startFakeStripe(): FakeStripe {
       const replayKey = key ? `${request.method} ${url.pathname} ${key}` : null
       if (replayKey && idempotent.has(replayKey))
         return idempotent.get(replayKey)!.clone()
-      const found = route(request.method, url.pathname, body, query)
+      let found: Obj | null
+      try {
+        found = route(request.method, url.pathname, body, query)
+      }
+      catch (error) {
+        const status = (error as { status?: number }).status ?? 500
+        return Response.json({ error: { type: 'invalid_request_error', message: (error as Error).message } }, { status })
+      }
       const response = found
         ? Response.json(found)
         : Response.json({ error: { type: 'invalid_request_error', message: `No such object or route: ${request.method} ${url.pathname}` } }, { status: 404 })
@@ -305,6 +367,23 @@ export function startFakeStripe(): FakeStripe {
         ...fields,
       }
       state.invoices.set(invoiceId, invoice)
+      return invoice
+    },
+    attachCard(subscriptionId, card = {}) {
+      const sub = state.subscriptions.get(subscriptionId)!
+      const method = { id: id('pm'), object: 'payment_method', type: 'card', card: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2030, ...card } }
+      state.paymentMethods.set(method.id, method)
+      sub.default_payment_method = method.id
+      const customer = state.customers.get(sub.customer)
+      if (customer)
+        customer.invoice_settings = { ...customer.invoice_settings, default_payment_method: method.id }
+      return method
+    },
+    failPayment(subscriptionId, nextAttempt = now() + 3 * 86_400) {
+      const sub = state.subscriptions.get(subscriptionId)!
+      const invoice = this.addInvoice(sub.customer, { status: 'open', subscription: sub.id, amount_paid: 0, attempt_count: 1, next_payment_attempt: nextAttempt })
+      sub.status = 'past_due'
+      sub.latest_invoice = invoice.id
       return invoice
     },
     stop() {

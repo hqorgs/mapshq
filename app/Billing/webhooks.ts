@@ -22,13 +22,14 @@
 import type Stripe from 'stripe'
 import type { PlanKey } from './entitlements'
 import { db } from '@stacksjs/database'
-import { dispatch } from '@stacksjs/events'
+import { dispatchAsync } from '@stacksjs/events'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { findPlan, invalidateEntitlements, onInvoice, onSubscriptionSynced, subscriptionIdOfEvent } from '@stacksjs/payments'
 import { paymentFailed } from '../Notifications/PaymentFailed'
 import { auditBilling } from '../Support/audit'
-import { billingRecipients } from './notices'
+import { noticeRecipients } from '../Support/team-notices'
+import { clearUsageCache } from './usage'
 
 let registered = false
 
@@ -45,21 +46,21 @@ async function teamOfSubscription(providerId: string): Promise<{ teamId: number,
   return { teamId: Number(row.owner_id), pricingKey: row.plan }
 }
 
-/** Email a team's owners and billing members that a renewal failed. */
+/** Email a team's owners and the billing members who want it that a renewal failed. */
 export async function handlePaymentFailed(event: Stripe.Event): Promise<void> {
   const providerId = subscriptionIdOfEvent(event)
   const team = providerId ? await teamOfSubscription(providerId) : null
   if (!team)
     return
-  const invoice = event.data.object as unknown as { amount_due?: number, currency?: string, attempt_count?: number, next_payment_attempt?: number | null }
+  const invoice = event.data.object as unknown as { id?: string, amount_due?: number, currency?: string, attempt_count?: number, next_payment_attempt?: number | null }
   const nextAttempt = invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null
-  dispatch('payment:failed', { teamId: team.teamId, subscription: providerId!, attempt: Number(invoice.attempt_count ?? 1), nextAttempt: nextAttempt?.toISOString() ?? null })
+  await dispatchAsync('payment:failed', { teamId: team.teamId, subscription: providerId!, invoiceId: invoice.id ?? null, attempt: Number(invoice.attempt_count ?? 1), nextAttempt: nextAttempt?.toISOString() ?? null })
 
   // The first failure, and the last: not every retry in between.
   if (Number(invoice.attempt_count ?? 1) > 1 && nextAttempt)
     return
   const payload = paymentFailed({ plan: planOf(team.pricingKey) ?? 'pro', amountDue: Number(invoice.amount_due ?? 0), currency: String(invoice.currency ?? 'usd'), nextAttempt })
-  for (const recipient of await billingRecipients(team.teamId)) {
+  for (const recipient of await noticeRecipients(team.teamId, 'payment_failed')) {
     const results = await notify({ userId: recipient.userId, email: recipient.email }, payload, ['email'], { ignorePreferences: true })
     if (!results.some(r => r.success))
       log.warn(`[billing] payment-failure mail to a member of team ${team.teamId} failed`)
@@ -103,8 +104,9 @@ export function registerBillingWebhooks(): void {
       return
     const teamId = Number(synced.owner.id)
     invalidateEntitlements({ type: 'team', id: teamId })
+    clearUsageCache()
     await auditSubscription(teamId, synced)
-    dispatch('subscription:updated', {
+    await dispatchAsync('subscription:updated', {
       teamId,
       subscription: synced.providerId,
       status: synced.status,

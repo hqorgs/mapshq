@@ -23,12 +23,9 @@ import { HttpError } from '@stacksjs/error-handling'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { dispatchWebhook, findWebhookEndpoint, WebhookError } from '@stacksjs/notifications/webhooks'
-import { teamRecipients } from '../Billing/notices'
 import { webhookEndpointDisabled } from '../Notifications/WebhookEndpointDisabled'
 import { auditWebhook } from '../Support/audit'
-
-/** Roles told about an endpoint switched off for failing. */
-export const WEBHOOK_NOTICE_ROLES = ['owner', 'admin'] as const
+import { noticeRecipients } from '../Support/team-notices'
 
 /** The webhook owner for a team. */
 export const teamOwner = (teamId: number): WebhookOwner => ({ type: 'team', id: teamId })
@@ -127,8 +124,8 @@ export async function announceEndpointDisabled(endpoint: Pick<WebhookEndpoint, '
   await auditWebhook('auto_disabled', teamId, endpoint, { properties: { failure_count: endpoint.failureCount }, system: true })
   const payload = webhookEndpointDisabled({ url: endpoint.url, failureCount: endpoint.failureCount, reason: endpoint.disabledReason })
   let delivered = 0
-  for (const recipient of await teamRecipients(teamId, WEBHOOK_NOTICE_ROLES)) {
-    // Operational mail about the team's integration: personal preferences do not apply.
+  // Owners and admins who have not turned this notice off (#125).
+  for (const recipient of await noticeRecipients(teamId, 'webhook_disabled')) {
     const results = await notify({ userId: recipient.userId, email: recipient.email }, payload, ['email'], { ignorePreferences: true })
     if (results.some(r => r.success))
       delivered++

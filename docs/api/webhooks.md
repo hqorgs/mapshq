@@ -18,10 +18,12 @@ Billing members and viewers cannot. A team has at most 10 endpoints.
 | `quota.exceeded` | A plan without overage (Free) used its whole monthly allowance of a meter. Requests are refused until `resets_at`; sent once per meter per month | `meter`, `period`, `used`, `limit`, `resets_at` |
 | `subscription.updated` | The plan, the subscription's status or its end date changed | `plan`, `status`, `previous_plan`, `previous_status`, `ends_at` |
 | `payment.failed` | A renewal payment failed. `next_attempt` is null once retries have stopped | `attempt`, `next_attempt` |
+| `batch.completed` | A batch geocoding job finished. Download the results from `result_url` with a secret key | `id`, `status`, `rows`, `processed`, `matched`, `result_url` |
+| `batch.failed` | A batch geocoding job stopped for good. The `refunded_rows` rows it never ran went back to the allowance | `id`, `status`, `rows`, `processed`, `refunded_rows` |
 | `webhook.test` | You asked for a test event | `message` |
 
-Every event's `data` also carries `api_version` (`v1`) and `team_id`. Batch geocoding events
-arrive with batch geocoding (#142, #143). `GET /api/webhooks/events` lists the events, and the
+Every event's `data` also carries `api_version` (`v1`) and `team_id`. A batch job is reported
+here and nowhere else: `POST /v1/batch` takes no callback address. `GET /api/webhooks/events` lists the events, and the
 OpenAPI document (`docs/openapi/v1.skeleton.json`, `webhooks`) has the schema of each.
 
 ## What a delivery looks like

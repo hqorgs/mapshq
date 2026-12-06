@@ -10,7 +10,8 @@
  * enforcement everywhere.
  */
 
-import { entitlements } from '@stacksjs/payments'
+import { db } from '@stacksjs/database'
+import { entitlements, findPlan } from '@stacksjs/payments'
 
 /** The plan keys customers see in `GET /v1/usage`. Part of the API: never renamed. */
 export type PlanKey = 'free' | 'pro' | 'business'
@@ -26,8 +27,10 @@ export interface MapsEntitlements {
    * keeps its limits until Stripe gives up (#78).
    */
   status: 'active' | 'trialing' | 'past_due' | 'free'
-  /** Included per billing period; `null` is unlimited. */
+  /** Included per billing period, active quota grants added; `null` is unlimited. */
   allowance: Record<BillingMeter, number | null>
+  /** Of `allowance`, the units active quota grants add (#127); 0 without one. */
+  granted: Record<BillingMeter, number>
   /** Requests per second for each API key. */
   ratePerSecond: number
   /** Team members, owners included. `null` is unlimited. */
@@ -54,6 +57,33 @@ function required(limits: Record<string, number | null>, plan: string, name: str
   return value
 }
 
+/**
+ * The units a team's quota grants add to each meter right now (#127): grants
+ * not revoked whose expiry is still ahead. Read on every call, like the rest
+ * of the entitlements, so a grant applies on the next request and lapses on
+ * its date without a job.
+ */
+export async function activeGrants(teamId: number, at: Date = new Date()): Promise<Record<BillingMeter, number>> {
+  const rows = await db.selectFrom('quota_grants')
+    .select(['meter', 'amount', 'expires_at'])
+    .where('team_id', '=', teamId)
+    .whereNull('revoked_at')
+    .execute() as Array<{ meter: string, amount: number | string, expires_at: string }>
+  const out: Record<BillingMeter, number> = { sessions: 0, requests: 0 }
+  for (const row of rows) {
+    if ((row.meter === 'sessions' || row.meter === 'requests') && grantTime(row.expires_at) > at.getTime())
+      out[row.meter] += Number(row.amount)
+  }
+  return out
+}
+
+/** A stored timestamp in ms; a bare `YYYY-MM-DD HH:MM:SS` is UTC. */
+function grantTime(value: string): number {
+  const text = String(value)
+  const t = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(' ', 'T')}Z`).getTime()
+  return Number.isNaN(t) ? 0 : t
+}
+
 /** The entitlements of a team, typed. A team with no subscription is on Free. */
 export async function entitlementsFor(team: { id: number | string } | number | string): Promise<MapsEntitlements> {
   const id = typeof team === 'object' ? team.id : team
@@ -62,16 +92,30 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     throw new PlanConfigError('config/saas.ts has no plan marked free, so a team without a subscription has no plan.')
   const plan = granted.planKey as PlanKey
   const limits = granted.limits
+  let hasOverage = Object.keys(granted.plan.overage ?? {}).length > 0
+  if (hasOverage && granted.subscriptionId !== null) {
+    // Stripe only attaches metered overage prices to monthly subscriptions;
+    // yearly plans enforce a hard monthly allowance cap instead of granting
+    // unlimited unbilled overage.
+    const row = await db.selectFrom('subscriptions').select(['plan']).where('id', '=', granted.subscriptionId).executeTakeFirst() as { plan: string | null } | undefined
+    const pricingKey = row?.plan ?? null
+    const entry = pricingKey ? findPlan(pricingKey)?.pricing?.find(p => p.key === pricingKey) : undefined
+    if (entry?.interval === 'year')
+      hasOverage = false
+  }
+  const extra = await activeGrants(Number(id))
+  const withGrant = (meter: BillingMeter): number | null => limits[meter] === null ? null : required(limits, plan, meter) + extra[meter]
   return {
     plan,
     status: granted.status === 'none' ? 'free' : granted.status,
     allowance: {
-      sessions: limits.sessions === null ? null : required(limits, plan, 'sessions'),
-      requests: limits.requests === null ? null : required(limits, plan, 'requests'),
+      sessions: withGrant('sessions'),
+      requests: withGrant('requests'),
     },
+    granted: extra,
     ratePerSecond: required(limits, plan, 'ratePerSecond'),
     seats: limits.seats === null ? null : required(limits, plan, 'seats'),
-    overage: Object.keys(granted.plan.overage ?? {}).length > 0,
+    overage: hasOverage,
     unbranded: granted.features.includes('unbranded'),
     periodStart: granted.periodStart,
     periodEnd: granted.periodEnd,

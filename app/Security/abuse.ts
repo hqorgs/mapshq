@@ -107,7 +107,17 @@ async function throttledRun(keyId: number, window: number): Promise<number> {
     .where('window_start', '>=', since)
     .where('window_start', '<', new Date(window).toISOString())
     .execute() as Array<{ window_start: string, action: string }>
-  const throttledWindows = new Set(rows.filter(r => r.action === 'throttled' || r.action === 'suspended').map(r => Date.parse(r.window_start)))
+  const parseUtcMs = (value: unknown): number => {
+    if (value instanceof Date)
+      return value.getTime()
+    const s = String(value).trim()
+    if (!s)
+      return Number.NaN
+    if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s))
+      return Date.parse(s)
+    return Date.parse(`${s.replace(' ', 'T')}Z`)
+  }
+  const throttledWindows = new Set(rows.filter(r => r.action === 'throttled' || r.action === 'suspended').map(r => parseUtcMs(r.window_start)))
   let run = 0
   for (let w = window - size; throttledWindows.has(w); w -= size) run++
   return run

@@ -72,7 +72,13 @@ export const sqlProjectStore: ProjectStore = {
     const verified = await verifyApiKeyValue(readKey, { scopes: [...READ_SCOPES] })
     if (!verified.ok || verified.key.ownerType !== 'Project')
       return null
-    return toProject(await Project.find(Number(verified.key.ownerId)) as never)
+    const project = toProject(await Project.find(Number(verified.key.ownerId)) as never)
+    if (!project || project.archived)
+      return null
+    const { teamSuspension } = await import('../Support/suspension')
+    if (await teamSuspension(project.teamId))
+      return null
+    return project
   },
 }
 

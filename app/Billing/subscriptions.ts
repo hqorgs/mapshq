@@ -1,8 +1,12 @@
 /**
  * Subscriptions (#77): a team moves between Free and the paid plans through
- * the framework's billing package. The team is what a subscription entitles;
- * the member who checks out pays (their Stripe customer). Only owners and
- * billing members get here (`billing.manage` in config/mapshq.ts `teamPermissions`).
+ * the framework's billing package. The team is what a subscription entitles,
+ * and it is its own Stripe customer (the `billable` trait on app/Models/Team.ts):
+ * its billing details, payment method, invoices and portal are the team's, so
+ * a member who pays for two teams never edits one team's from the other. The
+ * member who checks out is recorded as the payer (`subscriptions.user_id`).
+ * Only owners and billing members get here (`billing.manage` in
+ * config/mapshq.ts `teamPermissions`).
  *
  * - Checkout subscribes a team on Free to a paid plan's price (monthly or
  *   yearly), with the plan's overage prices, Stripe Tax and tax id entry.
@@ -20,10 +24,13 @@
 import type { TeamAuthRequest } from '@stacksjs/auth'
 import type { PlanKey } from './entitlements'
 import { resolveAuthenticatedMembership, resolveAuthenticatedUser } from '@stacksjs/auth'
+import { cache } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
+import { isBillable } from '@stacksjs/orm'
 import { cancelPendingPlanChange, changePlan as changeStripePlan, findPlan, invalidateEntitlements, manageBillingPortal, manageSubscription, pendingPlanChange, planCheckout, stacksIdempotencyKey } from '@stacksjs/payments'
+import Team from '../Models/Team'
 import { auditBilling } from '../Support/audit'
 import { roleCan } from '../Support/team-permissions'
 import { entitlementsFor } from './entitlements'
@@ -50,15 +57,18 @@ export interface TeamSubscription {
 
 type Pricing = { key: string, price: number, interval?: 'day' | 'week' | 'month' | 'year', meter?: string }
 
+const PLAN_TIER: Record<PlanKey, number> = { free: 0, pro: 1, business: 2 }
+
 /** A paid plan's licensed price (`mapshq_pro_monthly`), or 422. */
-function paidPricing(pricingKey: unknown): { key: string, plan: PlanKey, monthly: number } {
+function paidPricing(pricingKey: unknown): { key: string, plan: PlanKey, interval: 'month' | 'year', monthly: number } {
   const key = typeof pricingKey === 'string' ? pricingKey : ''
   const plan = findPlan(key) as { key?: string, free?: boolean, pricing?: Pricing[] } | undefined
   const entry = plan?.pricing?.find(p => p.key === key)
   if (!plan || !entry || entry.meter || plan.free)
     throw new HttpError(422, `"${key}" is not a paid plan price. Use one of: ${paidPricingKeys().join(', ')}.`)
-  const months = entry.interval === 'year' ? 12 : 1
-  return { key, plan: plan.key as PlanKey, monthly: entry.price / months }
+  const interval = entry.interval === 'year' ? 'year' : 'month'
+  const months = interval === 'year' ? 12 : 1
+  return { key, plan: plan.key as PlanKey, interval, monthly: entry.price / months }
 }
 
 /** Every licensed price of a paid plan. */
@@ -129,22 +139,41 @@ function keyFor(scope: string, given: string | null | undefined, ...parts: Array
 /** A hosted checkout subscribing the team to `pricingKey`. */
 export async function startCheckout(actor: BillingActor, pricingKey: unknown, idempotencyKey?: string | null): Promise<{ id: string, url: string, expiresAt: Date | null }> {
   const pricing = paidPricing(pricingKey)
-  if (await teamSubscription(actor.teamId))
-    throw new HttpError(409, 'This team already has a paid plan: change the plan instead of checking out again.')
-  const user = await User.find(actor.userId)
-  if (!user)
-    throw new HttpError(401, 'Sign in again to subscribe.')
-  const session = await planCheckout(user, pricing.key, {
-    owner: { type: 'team', id: actor.teamId },
-    successUrl: appUrl(`${config.mapshq.billing.returnPath}/success?session_id={CHECKOUT_SESSION_ID}`),
-    cancelUrl: appUrl(`${config.mapshq.billing.returnPath}/cancelled`),
-    automaticTax: Boolean(config.mapshq.billing.automaticTax),
-    taxIdCollection: true,
-    allowPromotionCodes: true,
-    metadata: { team_id: String(actor.teamId), plan: pricing.plan },
-    idempotencyKey: keyFor('checkout', idempotencyKey, actor.teamId, pricing.key),
-  })
-  return { id: session.id, url: session.url, expiresAt: session.expiresAt }
+  // Owned by this call: if Stripe outlasts the 15 s and another request takes
+  // the lock, releasing here leaves that request's lock alone.
+  const lock = cache.lock(`mapshq:checkout:${actor.teamId}`, 15)
+  if (!await lock.acquire())
+    throw new HttpError(409, 'A checkout is already being started for this team; try again in a moment.')
+  try {
+    if (await teamSubscription(actor.teamId))
+      throw new HttpError(409, 'This team already has a paid plan: change the plan instead of checking out again.')
+    const [user, team] = await Promise.all([User.find(actor.userId), Team.find(actor.teamId)])
+    if (!user)
+      throw new HttpError(401, 'Sign in again to subscribe.')
+    if (!team)
+      throw new HttpError(404, 'This team no longer exists.')
+    // The team's own customer, made once; Stripe's receipts go to the member
+    // who first checked out until the billing details say otherwise.
+    if (!isBillable(team))
+      throw new Error('app/Models/Team.ts must declare `traits.billable`: the team is its own Stripe customer.')
+    if (!team.stripe_id)
+      await team.createOrGetStripeUser({ name: String(team.name), email: user.email ?? undefined, metadata: { team_id: String(actor.teamId) } })
+    const session = await planCheckout(team, pricing.key, {
+      owner: { type: 'team', id: actor.teamId },
+      successUrl: appUrl(`${config.mapshq.billing.returnPath}?checkout=success&session_id={CHECKOUT_SESSION_ID}`),
+      cancelUrl: appUrl(`${config.mapshq.billing.returnPath}?checkout=cancelled`),
+      automaticTax: Boolean(config.mapshq.billing.automaticTax),
+      taxIdCollection: true,
+      allowPromotionCodes: true,
+      // `user_id` records who pays: the customer is the team's, not a user's.
+      metadata: { team_id: String(actor.teamId), plan: pricing.plan, user_id: String(actor.userId) },
+      idempotencyKey: keyFor('checkout', idempotencyKey, actor.teamId, pricing.key),
+    })
+    return { id: session.id, url: session.url, expiresAt: session.expiresAt }
+  }
+  finally {
+    await lock.release()
+  }
 }
 
 export interface PlanChangeResult {
@@ -167,7 +196,11 @@ export async function changePlan(actor: BillingActor, pricingKey: unknown, idemp
     throw new HttpError(409, `The team is already on ${target.key}.`)
   }
   const current = paidPricing(subscription.pricingKey)
-  const at = target.monthly >= current.monthly ? 'now' : 'period_end'
+  // Compare tier first (pro < business), then interval (month -> year commits
+  // upward now; year -> month downgrades at period end so annual prepay is kept).
+  const tierDelta = PLAN_TIER[target.plan] - PLAN_TIER[current.plan]
+  const isUpgrade = tierDelta > 0 || (tierDelta === 0 && current.interval === 'month' && target.interval === 'year')
+  const at = isUpgrade ? 'now' : 'period_end'
   const change = await changeStripePlan(subscription.providerId, target.key, { at, idempotencyKey: keyFor('plan', idempotencyKey, actor.teamId, target.key, at) })
   invalidateEntitlements({ type: 'team', id: actor.teamId })
   await auditBilling('billing.plan_change_requested', actor.teamId, at === 'now' ? `Changed the plan to ${target.plan}` : `Scheduled a change to ${target.plan} at the period's end`, {
@@ -195,14 +228,14 @@ export async function resumeSubscription(actor: BillingActor): Promise<void> {
   await auditBilling('billing.resumed', actor.teamId, `Resumed the ${subscription.plan} plan`, { properties: { price: subscription.pricingKey } })
 }
 
-/** A one-time link into the Stripe customer portal for whoever pays for the team. */
+/** A one-time link into the team's Stripe customer portal. */
 export async function billingPortal(actor: BillingActor): Promise<{ url: string }> {
-  const subscription = await teamSubscription(actor.teamId)
-  const payerId = subscription?.payerId ?? actor.userId
-  const payer = await db.selectFrom('users').select(['stripe_id']).where('id', '=', payerId).executeTakeFirst() as { stripe_id: string | null } | undefined
-  if (!payer?.stripe_id)
+  // The team's own customer only: never the member's, which other teams may share.
+  const { teamCustomer } = await import('./invoices')
+  const stripeId = await teamCustomer(actor.teamId)
+  if (!stripeId)
     throw new HttpError(404, 'This team has no billing account yet: subscribe to a plan first.')
-  const session = await manageBillingPortal.createSession(payer.stripe_id, { returnUrl: appUrl(String(config.mapshq.billing.returnPath)) })
+  const session = await manageBillingPortal.createSession(stripeId, { returnUrl: appUrl(String(config.mapshq.billing.returnPath)) })
   return { url: session.url }
 }
 

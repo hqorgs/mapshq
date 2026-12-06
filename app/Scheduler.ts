@@ -22,6 +22,12 @@ export default function (): void {
   // The audit log's retention (#85, config/mapshq.ts privacy.retention.auditLogDays).
   schedule.job('PruneAuditLogJob').daily()
 
+  // Customer webhook delivery retention (#86, config/notification.ts webhooks.retentionDays).
+  schedule.job('PruneWebhookDeliveriesJob').daily()
+
+  // Batch geocoding file retention (config/mapshq.ts privacy.retention.batchFilesDays).
+  schedule.job('PruneBatchJobsJob').daily()
+
   // Keys harvesting the index through typeahead, scored per window (#67).
   // Matches config/mapshq.ts abuse.windowMinutes.
   schedule.job('DetectEnumerationJob').everyTenMinutes()

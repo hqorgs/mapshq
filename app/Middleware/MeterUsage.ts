@@ -18,6 +18,13 @@ interface MeteredRequest {
   _billable?: BillableUnit
   /** Units in one request: a batch's rows. Default 1. */
   _billableQuantity?: number
+  /**
+   * Set by this middleware for the action: admit `quantity` units of this
+   * request's billing meter at once, all or none, in place of the one unit
+   * admitted before the action ran (a batch's rows, #142). Answers the
+   * admission; a refused one leaves nothing counted.
+   */
+  _admitQuantity?: (quantity: number) => Promise<Admission>
   _middlewareParams?: Record<string, unknown>
   _responseHeaders?: Record<string, string>
   _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
@@ -61,7 +68,8 @@ async function predictUnit(request: MeteredRequest, session: SessionRoute | null
       return 'none'
     }
   }
-  return session === 'suggest' ? await predictSuggest(token) : await predictRetrieve(token)
+  const teamId = request._maps?.teamId
+  return session === 'suggest' ? await predictSuggest(token, teamId) : await predictRetrieve(token, teamId)
 }
 
 /** The billing meter a unit counts against. */
@@ -84,7 +92,7 @@ function billingMeterOf(unit: BillableUnit, meter: EndpointMeter): BillingMeter 
  *
  * Once the answer is known (the router's after-response callbacks) the
  * admission is settled: kept for a success billed as admitted, given back
- * for a 4xx, a 5xx or a call that turned out to cost nothing. Recording
+ * for anything but a 2xx, or a call that turned out to cost nothing. Recording
  * touches memory only; app/Billing/meter.ts writes it out on its own timer.
  */
 export default new Middleware({
@@ -99,7 +107,7 @@ export default new Middleware({
     if (!context || !isBillableKey(context.key))
       return
 
-    const billed: MeteredKey = { teamId: context.teamId, projectId: context.projectId, keyId: context.key.id }
+    const billed: MeteredKey = { teamId: context.teamId, projectId: context.projectId, keyId: context.key.id, source: context.source }
     const [, predicted] = await Promise.all([primeTeam(context.teamId), predictUnit(req, session)])
     let admission: Admission | null = null
     if (predicted !== 'none') {
@@ -123,10 +131,27 @@ export default new Middleware({
         }), getTraceId())
       }
       req._responseHeaders = { ...req._responseHeaders, 'X-HQ-Usage': usage }
+
+      req._admitQuantity = async (quantity) => {
+        // The request's own unit is one of the block: give it back first, so a
+        // block that exactly fits what is left of the allowance is admitted.
+        if (admission)
+          releaseUnit(admission)
+        const block = await admitUnit(context.teamId, billingMeter, allowanceOf(granted, billingMeter), quotaPolicy(granted), quantity)
+        req._responseHeaders = {
+          ...req._responseHeaders,
+          'X-HQ-Usage': formatUsageHeader({ meter: billingMeter, used: block.used, limit: block.limit, state: block.state, upgradeUrl: granted.overage ? null : upgradeUrl() }),
+        }
+        if (block.accept)
+          admission = block
+        return block
+      }
     }
 
     ;(req._afterResponse ??= []).push(({ status }) => {
-      const unit = status >= 400 ? 'none' : (req._billable ?? 'request')
+      // Only a served answer is billed: not a refusal, an error, or a redirect
+      // from a middleware that ran after this one (the dashboard's `terms`).
+      const unit = status < 200 || status >= 300 ? 'none' : (req._billable ?? 'request')
       const quantity = Number.isFinite(req._billableQuantity) ? Math.max(0, Math.floor(req._billableQuantity!)) : 1
       const spent: EndpointMeter = unit === 'session' ? 'suggest_sessions' : meter
       if (unit === 'none' || quantity === 0) {
@@ -135,9 +160,14 @@ export default new Middleware({
         return
       }
       if (admission && admission.meter === BILLING_METER_OF[spent]) {
-        // The month already holds the admitted unit; a batch's other rows are added (#142 admits them up front).
+        // The month already holds what was admitted: one unit, or a batch's
+        // rows (#142). Count any units past it; give back any it did not use.
+        const admitted = admission.counted?.quantity ?? 1
         recordDaily(billed, spent, quantity)
-        recordMonthly(billed, spent, quantity - 1)
+        if (quantity > admitted)
+          recordMonthly(billed, spent, quantity - admitted)
+        else if (quantity < admitted)
+          releaseUnit(admission, admitted - quantity)
         return
       }
       // Billed differently than predicted (a session started or closed in

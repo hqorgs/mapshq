@@ -5,7 +5,7 @@ import { isPeriod } from '@stacksjs/hq'
 import { parseUsageHeader } from '@stacksjs/hq/meter'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
-import { http } from '@stacksjs/testing'
+import { actingAs, http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { dailyCounter, flushUsage, resetUsageMeters, usageCounter } from '../../../app/Billing/meter'
 import { clearUsageCache, hqMeterReadings, usageReport } from '../../../app/Billing/usage'
@@ -106,16 +106,16 @@ describe('usage endpoint (#83)', () => {
     const today = new Date().toISOString().slice(0, 10)
     const all = await (await http.get('/v1/usage', { query: { daily: '1' }, headers: t.read })).json() as { meters: Array<{ meter: string, used: number }>, daily: Array<{ day: string, meter: string, count: number }> }
     expect(all.daily).toEqual([
-      { day: today, meter: 'geocode_requests', count: 3 },
-      { day: today, meter: 'reverse_requests', count: 3 },
+      { day: today, meter: 'geocode_requests', count: 3, playground: 0 },
+      { day: today, meter: 'reverse_requests', count: 3, playground: 0 },
     ])
     expect(all.daily.reduce((sum, row) => sum + row.count, 0)).toBe(all.meters.find(m => m.meter === 'requests')!.used)
 
     const mine = await (await http.get('/v1/usage', { query: { daily: '1', project_id: t.uuid }, headers: t.read })).json() as { daily: unknown[], filters: unknown }
-    expect(mine.daily).toEqual([{ day: today, meter: 'geocode_requests', count: 1 }, { day: today, meter: 'reverse_requests', count: 3 }])
+    expect(mine.daily).toEqual([{ day: today, meter: 'geocode_requests', count: 1, playground: 0 }, { day: today, meter: 'reverse_requests', count: 3, playground: 0 }])
     expect(mine.filters).toEqual({ project_id: t.uuid })
     const key = await (await http.get('/v1/usage', { query: { daily: '1', key_id: String(other.key.uuid) }, headers: t.read })).json() as { daily: unknown[] }
-    expect(key.daily).toEqual([{ day: today, meter: 'geocode_requests', count: 2 }])
+    expect(key.daily).toEqual([{ day: today, meter: 'geocode_requests', count: 2, playground: 0 }])
   })
 
   it('refuses filters outside the team, a key without usage:read, and a publishable key', async () => {
@@ -133,6 +133,33 @@ describe('usage endpoint (#83)', () => {
     const publishable = await createApiKey({ owner: { type: 'Project', id: t.projectId }, name: 'browser', kind: 'publishable', scopes: ['geocode'], allowedOrigins: ['https://example.com'] })
     const browser = await http.get('/v1/usage', { headers: { 'X-MapsHQ-Key': publishable.plaintext, 'Origin': 'https://example.com' } })
     expect(browser.status).toBe(403)
+  })
+
+  it('answers the dashboard\'s GET /api/usage with the same report and filters as /v1/usage', async () => {
+    const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
+    const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
+    const t = await team()
+    const stranger = await team()
+    const viewer = await User.create({ name: `Usage viewer ${seq}`, email: `usage-viewer-${seq}@usage.test`, password: 'correct horse battery staple' })
+    await TeamMember.create({ team_id: t.teamId, user_id: viewer.id, role: 'viewer', status: 'active' })
+    for (let i = 0; i < 2; i++)
+      await http.get('/v1/reverse', { query: { lat: '38.9', lng: '-77.04' }, headers: t.geocode })
+    await flushUsage()
+
+    for (const query of [{ daily: '1' }, { daily: '1', project_id: t.uuid }, { daily: '1', key_id: t.keyUuid }]) {
+      clearUsageCache()
+      const dashboard = await actingAs(viewer).get(`/api/usage?${new URLSearchParams(query)}`)
+      expect(dashboard.status).toBe(200)
+      clearUsageCache()
+      const keyed = await http.get('/v1/usage', { query, headers: t.read })
+      expect(await dashboard.json()).toEqual(await keyed.json())
+    }
+
+    const outside = await actingAs(viewer).get(`/api/usage?daily=1&project_id=${stranger.uuid}`)
+    expect(outside.status).toBe(422)
+    expect(await outside.json()).toMatchObject({ errors: { project_id: [expect.any(String)] } })
+    expect((await actingAs(viewer).get(`/api/usage?key_id=${t.keyUuid}`)).status).toBe(422)
+    expect((await actingAs(viewer).get('/api/usage?daily=maybe')).status).toBe(422)
   })
 
   it('gives the endpoint, the header and the HQ readings the same numbers', async () => {

@@ -15,24 +15,23 @@
  * Meters with an unlimited allowance get no notice, and internal keys never
  * count toward a total in the first place (#75). The last threshold (the
  * allowance itself) is always sent; a team with `usageWarnings` off gets
- * only that one.
+ * only that one. Each member may turn either notice off for themselves
+ * (app/Support/team-notices.ts); owners still get the allowance one.
  */
 
 import type { BillingMeter } from './entitlements'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
-import { dispatch } from '@stacksjs/events'
+import { dispatchAsync } from '@stacksjs/events'
 import { nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { isUniqueViolation } from '@stacksjs/orm'
 import { usageThresholdReached } from '../Notifications/UsageThresholdReached'
+import { noticeRecipients } from '../Support/team-notices'
 import { entitlementsFor } from './entitlements'
 import { planOverage } from './policy'
 import { BILLING_METERS, usageReport } from './usage'
-
-/** Roles mailed about usage and billing. */
-export const BILLING_ROLES = ['owner', 'billing'] as const
 
 export interface NoticeSent {
   teamId: number
@@ -63,11 +62,6 @@ export async function teamRecipients(teamId: number, roles: readonly string[]): 
   return rows
     .filter(row => row.email && !seen.has(row.email.toLowerCase()) && seen.add(row.email.toLowerCase()))
     .map(row => ({ userId: Number(row.user_id), email: String(row.email) }))
-}
-
-/** Email addresses of a team's active owners and billing members. */
-export async function billingRecipients(teamId: number): Promise<Array<{ userId: number, email: string }>> {
-  return await teamRecipients(teamId, BILLING_ROLES)
 }
 
 /** Claim a notice row; false when another scan already holds it. */
@@ -152,13 +146,21 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     // With warnings off, a crossed early threshold is recorded unmailed so it never fires later.
     const mailedThreshold = warnings || highest === last ? highest : null
 
-    let mine = true
-    for (const threshold of crossed)
-      mine = (await claim({ teamId, meter: total.meter, period, threshold, used, mailed: threshold === mailedThreshold })) && mine
+    // Claim the mailed threshold FIRST so two concurrent scans cannot split
+    // [80, 100] and drop the 100% notice and quota:exceeded webhook.
+    let mine = false
+    if (mailedThreshold !== null) {
+      mine = await claim({ teamId, meter: total.meter, period, threshold: mailedThreshold, used, mailed: true })
+    }
+    for (const threshold of crossed) {
+      if (threshold !== mailedThreshold)
+        await claim({ teamId, meter: total.meter, period, threshold, used, mailed: false })
+    }
     if (mailedThreshold === null || !mine)
       continue
 
-    const recipients = await billingRecipients(teamId)
+    // The allowance itself is `usage_limit`, which owners get whatever they chose.
+    const recipients = await noticeRecipients(teamId, mailedThreshold === last ? 'usage_limit' : 'usage_warning')
     let report = reportByTeam.get(teamId)
     if (!report) {
       report = await usageReport(teamId, { now })
@@ -178,7 +180,7 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     })
     let delivered = 0
     for (const recipient of recipients) {
-      // Billing mail is transactional: personal notification preferences do not apply.
+      // Recipients are already filtered by their notification settings (#125).
       const results = await notify({ userId: recipient.userId, email: recipient.email }, payload, ['email'], { ignorePreferences: true })
       if (results.some(r => r.success))
         delivered++
@@ -195,10 +197,10 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     const notice: NoticeSent = { teamId, meter: total.meter, period, threshold: mailedThreshold, used, limit, recipients: delivered }
     sent.push(notice)
     // Customer webhooks (#86) and anything else listening.
-    dispatch('usage:threshold_reached', { teamId, meter: total.meter, period, threshold: mailedThreshold, used, limit })
+    await dispatchAsync('usage:threshold_reached', { teamId, meter: total.meter, period, threshold: mailedThreshold, used, limit })
     // Without overage, the whole allowance used means refusals until the period resets.
     if (!granted.overage && used >= limit)
-      dispatch('quota:exceeded', { teamId, meter: total.meter, period, used, limit, resetAt: nextPeriodStart('month', now)!.toISOString() })
+      await dispatchAsync('quota:exceeded', { teamId, meter: total.meter, period, used, limit, resetAt: nextPeriodStart('month', now)!.toISOString() })
   }
   return sent
 }

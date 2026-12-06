@@ -30,10 +30,11 @@
 import type { Admission, CounterKey, CounterStore, MeterPolicy, SharedAdmissionStore, SqlClient, SqlDialect, UsageCounter } from '@stacksjs/hq/meter'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
-import { createCounter, createMemoryAdmissionStore, detectSqlDialect, redisAdmissionStore, sqlCounterStore } from '@stacksjs/hq/meter'
+import { createCounter, createMemoryAdmissionStore, detectSqlDialect, periodFor, redisAdmissionStore, sqlCounterStore } from '@stacksjs/hq/meter'
 import { route } from '@stacksjs/router'
+import type { UsageSource } from '../Models/UsageDaily'
 import type { BillingMeter } from './entitlements'
-import { ENDPOINT_METERS } from '../Models/UsageDaily'
+import { ENDPOINT_METERS, USAGE_SOURCES } from '../Models/UsageDaily'
 import { getSharedRedis } from '../Support/redis'
 
 export { ENDPOINT_METERS }
@@ -56,6 +57,22 @@ export interface MeteredKey {
   teamId: number
   projectId: number
   keyId: number
+  /** Where the unit was spent (#124); `api` when absent. Billed alike, labelled apart. */
+  source?: UsageSource
+}
+
+/** A daily counter's owner: `team:project:key:source`. */
+export function dailyOwner(key: MeteredKey): string {
+  return `${key.teamId}:${key.projectId}:${key.keyId}:${key.source ?? 'api'}`
+}
+
+/** A daily counter owner read back; owners written before sources existed are `api`. */
+export function parseDailyOwner(owner: string): { teamId: number, projectId: number, keyId: number, source: UsageSource } | null {
+  const [team, project, apiKey, source = 'api'] = owner.split(':')
+  const ids = [team, project, apiKey].map(Number)
+  if (!ids.every(n => Number.isSafeInteger(n) && n > 0) || !(USAGE_SOURCES as readonly string[]).includes(source))
+    return null
+  return { teamId: ids[0]!, projectId: ids[1]!, keyId: ids[2]!, source: source as UsageSource }
 }
 
 function flushMs(): number {
@@ -77,30 +94,30 @@ export function usageDailyStore(client: SqlClient): CounterStore {
     const result = await (client.unsafe(sql, params) as PromiseLike<unknown>)
     return Array.isArray(result) ? result as Array<Record<string, unknown>> : []
   }
-  const parse = (key: CounterKey): [number, number, number] => {
-    const [team, project, apiKey] = key.owner.split(':').map(Number)
-    if (!team || !project || !apiKey)
-      throw new Error(`usage_daily: owner "${key.owner}" is not team:project:key`)
-    return [team, project, apiKey]
+  const parse = (key: CounterKey): { teamId: number, projectId: number, keyId: number, source: UsageSource } => {
+    const owner = parseDailyOwner(key.owner)
+    if (!owner)
+      throw new Error(`usage_daily: owner "${key.owner}" is not team:project:key:source`)
+    return owner
   }
 
   async function read(key: CounterKey): Promise<number> {
-    const [, , apiKey] = parse(key)
+    const { keyId, source } = parse(key)
     const d = await spoken()
     const p = (n: number): string => d === 'postgres' ? `$${n}` : '?'
-    const row = (await run(`SELECT count FROM usage_daily WHERE api_key_id = ${p(1)} AND meter = ${p(2)} AND day = ${p(3)} LIMIT 1`, [apiKey, key.meter, key.period]))[0]
+    const row = (await run(`SELECT count FROM usage_daily WHERE api_key_id = ${p(1)} AND meter = ${p(2)} AND day = ${p(3)} AND source = ${p(4)} LIMIT 1`, [keyId, key.meter, key.period, source]))[0]
     return Number(row?.count ?? 0)
   }
 
   return {
     read,
     async add(delta) {
-      const [team, project, apiKey] = parse(delta)
+      const { teamId, projectId, keyId, source } = parse(delta)
       const d = await spoken()
-      const values = [team, project, apiKey, delta.meter, delta.period, delta.delta]
+      const values = [teamId, projectId, keyId, delta.meter, delta.period, source, delta.delta]
       if (d === 'mysql') {
         await run(
-          'INSERT INTO usage_daily (team_id, project_id, api_key_id, meter, day, count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) '
+          'INSERT INTO usage_daily (team_id, project_id, api_key_id, meter, day, source, count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) '
           + 'ON DUPLICATE KEY UPDATE count = count + VALUES(count), updated_at = CURRENT_TIMESTAMP',
           values,
         )
@@ -108,8 +125,8 @@ export function usageDailyStore(client: SqlClient): CounterStore {
       }
       const p = (n: number): string => d === 'postgres' ? `$${n}` : '?'
       const row = (await run(
-        `INSERT INTO usage_daily (team_id, project_id, api_key_id, meter, day, count, created_at, updated_at) VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) `
-        + 'ON CONFLICT (api_key_id, meter, day) DO UPDATE SET count = usage_daily.count + EXCLUDED.count, updated_at = CURRENT_TIMESTAMP '
+        `INSERT INTO usage_daily (team_id, project_id, api_key_id, meter, day, source, count, created_at, updated_at) VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}, ${p(7)}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) `
+        + 'ON CONFLICT (api_key_id, meter, day, source) DO UPDATE SET count = usage_daily.count + EXCLUDED.count, updated_at = CURRENT_TIMESTAMP '
         + 'RETURNING count',
         values,
       ))[0]
@@ -178,43 +195,62 @@ export function recordMonthly(key: MeteredKey, meter: EndpointMeter, quantity = 
 /** The per-key daily row only: for a unit whose monthly count an admission already took. */
 export function recordDaily(key: MeteredKey, meter: EndpointMeter, quantity = 1): void {
   if (quantity > 0)
-    dailyCounter.record(`${key.teamId}:${key.projectId}:${key.keyId}`, meter, quantity)
+    dailyCounter.record(dailyOwner(key), meter, quantity)
 }
 
 /**
- * Decide one unit of `meter` for a team before its request runs (#80), and
- * count it in the month when taken. Across processes when the cache is on
- * Redis. A unit the request then does not spend goes back with `releaseUnit`.
+ * Decide `quantity` units of `meter` for a team before its work runs (#80),
+ * all or none, and count them in the month when taken. Across processes when
+ * the cache is on Redis. Units the work then does not spend go back with
+ * `releaseUnit`.
  */
-export function admitUnit(teamId: number, meter: BillingMeter, allowance: number | null, policy: MeterPolicy): Promise<Admission> {
-  return usageCounter.admitShared(teamId, meter, allowance, policy)
+export function admitUnit(teamId: number, meter: BillingMeter, allowance: number | null, policy: MeterPolicy, quantity = 1): Promise<Admission> {
+  return usageCounter.admitShared(teamId, meter, allowance, policy, quantity)
 }
-
-/** Give back an admitted unit the request did not spend. Once; a refused admission gives back nothing. */
-export function releaseUnit(admission: Admission): void {
-  usageCounter.release(admission)
-}
-
-const primed = new Map<number, Promise<void>>()
-const MAX_PRIMED_TEAMS = 20_000
 
 /**
- * Load a team's stored monthly totals the first time this process sees it,
- * so decisions after a restart (#80, #83) are not made from zero. Awaited
- * once per team per process; after that it is a resolved promise. A failed
- * read is logged by the counter and not retried until `resetUsageMeters`.
+ * Give back admitted units the work did not spend: all of them, or
+ * `quantity`. Never more than were taken; a refused admission gives back
+ * nothing. Takes the stored fields of an admission too, so a queue worker can
+ * give back what a request process admitted.
+ */
+export function releaseUnit(admission: Pick<Admission, 'meter' | 'accept' | 'counted'>, quantity?: number): void {
+  usageCounter.release(admission, quantity)
+}
+
+/**
+ * Take `quantity` units of `meter` back out of a key's daily row for `day`
+ * (`YYYY-MM-DD`): the per-key half of a refund whose monthly half
+ * `releaseUnit` gives back, so the daily rows still sum to the month.
+ */
+export async function refundDaily(key: MeteredKey, meter: EndpointMeter, day: string, quantity: number): Promise<void> {
+  if (!(quantity > 0))
+    return
+  // The daily counter only adds; a refund is a negative delta on the same row.
+  await usageDailyStore(db).add({ owner: dailyOwner(key), meter, period: day, delta: -Math.floor(quantity) })
+}
+
+const primed = new Map<string, Promise<void>>()
+const MAX_PRIMED_ENTRIES = 50_000
+
+/**
+ * Load a team's stored monthly totals the first time this process sees it in
+ * the current UTC month, so decisions after a restart or month rollover
+ * (#80, #83) are not made from zero.
  */
 export function primeTeam(teamId: number): Promise<void> {
-  let running = primed.get(teamId)
+  const key = `${periodFor('month', new Date())}:${teamId}`
+  let running = primed.get(key)
   if (!running) {
     running = Promise.all([usageCounter.prime(teamId, 'sessions'), usageCounter.prime(teamId, 'requests')]).then(() => {})
-    if (primed.size >= MAX_PRIMED_TEAMS)
+    if (primed.size >= MAX_PRIMED_ENTRIES)
       primed.delete(primed.keys().next().value!)
-    primed.set(teamId, running)
+    primed.set(key, running)
   }
   else {
-    primed.delete(teamId)
-    primed.set(teamId, running)
+    // Least recently used goes first: a hit moves the team to the back.
+    primed.delete(key)
+    primed.set(key, running)
   }
   return running
 }

@@ -63,7 +63,7 @@ describe('team entitlements (#76)', () => {
 
   it('reads a paid plan from the team subscription, by price key', async () => {
     const pro = plan('pro')
-    await subscribe(teamId, 'mapshq_pro_yearly')
+    await subscribe(teamId, 'mapshq_pro_monthly')
     expect(await entitlementsFor({ id: teamId })).toMatchObject({
       plan: 'pro',
       status: 'active',
@@ -71,6 +71,20 @@ describe('team entitlements (#76)', () => {
       ratePerSecond: pro.limits.ratePerSecond,
       seats: pro.limits.seats,
       overage: true,
+      unbranded: true,
+    })
+  })
+
+  it('caps yearly paid plans at their monthly allowance because they carry no overage meter', async () => {
+    const pro = plan('pro')
+    await subscribe(teamId, 'mapshq_pro_yearly')
+    expect(await entitlementsFor({ id: teamId })).toMatchObject({
+      plan: 'pro',
+      status: 'active',
+      allowance: { sessions: pro.limits.sessions, requests: pro.limits.requests },
+      ratePerSecond: pro.limits.ratePerSecond,
+      seats: pro.limits.seats,
+      overage: false,
       unbranded: true,
     })
   })

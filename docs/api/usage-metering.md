@@ -15,15 +15,24 @@ How MapsHQ counts what it bills (#75). Plans and prices are ADR 0005.
 | `POST /v1/verify` (#141) | one `verify_requests` | `requests` |
 | `POST /v1/batch` (#142) | one `batch_rows` per row | `requests` |
 
-Only successful answers count: a 4xx or 5xx is never billed. Keys with the `internal` scope
+Only successful answers count: anything but a 2xx (a refusal, an error, a redirect) is never billed. Keys with the `internal` scope
 (`buddy maps:internal-key`, for probes and load tests) are never counted.
 
 ## Where it is stored
 
 - `usage_counters`: per team, billing meter and UTC month. Quotas (#80), overage (#79) and
   `GET /v1/usage` (#83) read it.
-- `usage_daily`: per API key, endpoint meter and UTC day, with the key's project and team, for the
-  dashboard's breakdown. A team's daily rows sum to its monthly counters.
+- `usage_daily`: per API key, endpoint meter, UTC day and `source`, with the key's project and team,
+  for the dashboard's breakdown. A team's daily rows sum to its monthly counters.
+
+## The playground
+
+Requests from the dashboard playground (#124, `/api/playground/*`, `app/Middleware/PlaygroundKey.ts`)
+run as a key of the team the member chose and are billed exactly like `/v1`: same meters, same
+allowance, same quota refusals. Their `usage_daily` rows carry `source = 'playground'` (`api` for
+everything else), so the dashboard can show what trying queries cost. Each member spends their own
+request budget there (`playground.perSecond`, 10), never the key's, and no enumeration watch runs on
+it, so trying queries cannot slow or flag an integration.
 
 Counting happens in memory on the request path; the counters are written every
 `metering.flushSeconds` (config/mapshq.ts, 10 seconds, `MAPS_METERING_FLUSH_SECONDS`) with one additive upsert per row, so any
@@ -72,7 +81,8 @@ Tested in `tests/feature/billing/quota.test.ts` and, across two processes,
 `usage:read` scope (publishable keys cannot hold it). Per billing meter: `used`, `limit` (`null` when
 unlimited), `period`, `state`, `upgradeUrl` (the HQ usage shape), plus `overage` (units past the
 allowance on a paid plan), `projected` (this month's pace carried to its end) and
-`projectedOverage`. `daily=1` adds one row per day and endpoint meter; `project_id` and `key_id`
+`projectedOverage`. `daily=1` adds one row per day and endpoint meter, `{ day, meter, count, playground }`, where
+`playground` is the part of `count` spent in the dashboard playground; `project_id` and `key_id`
 narrow it to one project or key of the team. The numbers come from `app/Billing/usage.ts`, the same
 function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
 written. A report is reused for `usage.cacheSeconds` (5).
@@ -105,9 +115,18 @@ twice. A refused report fails the job and is retried on the next run.
 The allowance is a calendar month (UTC), like the counters. Each unit past it is billed once, on the
 Stripe invoice whose period contains the day it was used, with a timestamp at the end of that day.
 Stripe accepts meter events up to 35 days old, so days older than 34 days are not reported. The
-customer billed is the Stripe customer of the user who pays for the team's subscription; a team over
-its allowance whose payer has no customer is logged and reported once one exists. Free teams are
-never reported: they are refused at the allowance instead.
+customer billed is the team's own Stripe customer. A team over its allowance that has no customer
+is logged, and its overage is reported once it has one. Free teams are never reported: they are
+refused at the allowance instead.
+
+Overage from a subscription that has ended cannot be metered. Stripe accepts a meter event for it
+but puts it on no invoice, and a day closes after the subscription ended on it. So the closed days a
+recently ended monthly subscription still owes, up to and including the day it ended, are billed
+with the framework's `invoiceOverageSlice` instead. That bills them as invoice items at the plan's
+overage price. `invoicePendingOverage` then puts the items on an invoice of their own, charged to
+the team's payment method, with Stripe Tax when `billing.automaticTax` is on. These days share the
+`payment_usage_reports` ledger with the meter events, so each day is billed once, one way or the
+other. Every run invoices any items an interrupted run left pending.
 
 Tested in `tests/feature/billing/overage.test.ts`. With a real `sk_test_` key in
 `STRIPE_SECRET_KEY`, the same file checks that the overage reaches the customer's meter in Stripe

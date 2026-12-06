@@ -8,6 +8,6 @@ export default defineListener({
     await sendTeamWebhook(event.teamId, 'payment.failed', {
       attempt: event.attempt,
       next_attempt: event.nextAttempt,
-    }, `payment.failed:${event.subscription}:${event.attempt}`)
+    }, `payment.failed:${event.subscription}:${event.invoiceId ?? 'inv'}:${event.attempt}`)
   },
 })

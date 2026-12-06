@@ -2,8 +2,9 @@ import { defineModel, teamMembershipOwnership } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
 
 /**
- * The framework's Team, plus the record of which terms of service the team
- * accepted and when (#87), and whether it is suspended (#74). These columns
+ * The framework's Team, plus its own Stripe customer (`billable`), the record
+ * of which terms of service the team accepted and when (#87), and whether it
+ * is suspended (#74). These columns
  * are written only through `Team.forceUpdate` in app/Legal/terms.ts and
  * app/Support/suspension.ts: they are not fillable, so the teams API cannot
  * set them.
@@ -22,6 +23,9 @@ export default defineModel({
   traits: {
     useUuid: true,
     useTimestamps: true,
+    // The team is its own Stripe customer (`stripe_id`): its billing details,
+    // invoices and portal are the team's, whichever member pays (#123).
+    billable: true,
     useSearch: {
       displayable: ['id', 'name', 'description', 'memberCount', 'createdAt'],
       searchable: ['name', 'description'],
@@ -153,6 +157,20 @@ export default defineModel({
         rule: schema.boolean(),
       },
       factory: () => false,
+    },
+
+    // The project the dashboard opens on when none is chosen (#125): its keys
+    // and usage come first. Written only by UpdateTeamSettingsAction, which
+    // checks the project is the team's own and not archived; archiving it
+    // clears this.
+    defaultProjectId: {
+      order: 11,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.number().min(1),
+      },
+      factory: () => null,
     },
   },
 
