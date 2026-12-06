@@ -1,8 +1,25 @@
 import type { TeamAuthRequest } from '@stacksjs/auth'
 import { resolveAuthenticatedTeamId } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
 import { Middleware } from '@stacksjs/router'
 import { termsStatus } from '../Legal/terms'
 import Team from '../Models/Team'
+
+/** Bounded LRU cache of teams that have accepted the active terms version (30s TTL). */
+const acceptedCache = new Map<string, number>()
+const ACCEPTED_TTL_MS = 30_000
+const MAX_ACCEPTED_CACHE = 5_000
+
+export function forgetTermsAccepted(teamId?: number): void {
+  if (teamId === undefined) {
+    acceptedCache.clear()
+    return
+  }
+  const prefix = `${teamId}:`
+  for (const k of acceptedCache.keys()) {
+    if (k.startsWith(prefix)) acceptedCache.delete(k)
+  }
+}
 
 /**
  * Re-acceptance of the terms of service (#87).
@@ -29,10 +46,25 @@ export default new Middleware({
     if (!teamId)
       return
 
+    const version = config.mapshq.legal.termsVersion
+    const cacheKey = `${teamId}:${version}`
+    const now = Date.now()
+    const cachedUntil = acceptedCache.get(cacheKey)
+    if (cachedUntil !== undefined && cachedUntil > now) {
+      acceptedCache.delete(cacheKey)
+      acceptedCache.set(cacheKey, cachedUntil)
+      return
+    }
+
     const team = await Team.find(teamId)
     const status = termsStatus((team ?? {}) as never)
-    if (!status.required)
+    if (!status.required) {
+      acceptedCache.delete(cacheKey)
+      acceptedCache.set(cacheKey, now + ACCEPTED_TTL_MS)
+      if (acceptedCache.size > MAX_ACCEPTED_CACHE)
+        acceptedCache.delete(acceptedCache.keys().next().value!)
       return
+    }
 
     const url = new URL(request.url)
     const accept = request.headers.get('accept') ?? ''

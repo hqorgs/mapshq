@@ -28,13 +28,13 @@
  */
 
 import type { Admission, CounterKey, CounterStore, MeterPolicy, SharedAdmissionStore, SqlClient, SqlDialect, UsageCounter } from '@stacksjs/hq/meter'
-import { RedisClient } from 'bun'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { createCounter, createMemoryAdmissionStore, detectSqlDialect, redisAdmissionStore, sqlCounterStore } from '@stacksjs/hq/meter'
 import { route } from '@stacksjs/router'
 import type { BillingMeter } from './entitlements'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
+import { getSharedRedis } from '../Support/redis'
 
 export { ENDPOINT_METERS }
 export type EndpointMeter = typeof ENDPOINT_METERS[number]
@@ -118,24 +118,9 @@ export function usageDailyStore(client: SqlClient): CounterStore {
   }
 }
 
-interface CacheConfig {
-  driver?: string
-  prefix?: string
-  drivers?: { redis?: { url?: string, host?: string, port?: number, username?: string, password?: string, database?: number } }
-}
-
-/** The Redis URL the framework cache uses: `REDIS_URL`, else one built from its parts. */
-function cacheRedisUrl(cache: CacheConfig): string {
-  const redis = cache.drivers?.redis ?? {}
-  if (redis.url)
-    return redis.url
-  const auth = redis.password ? `${encodeURIComponent(redis.username ?? '')}:${encodeURIComponent(redis.password)}@` : ''
-  return `redis://${auth}${redis.host || 'localhost'}:${redis.port || 6379}/${redis.database ?? 0}`
-}
-
 /**
- * Where quota admissions (#80) are coordinated: the cache's Redis when the
- * cache runs on Redis (production, every API process shares one count), the
+ * Where quota admissions (#80) are coordinated: the shared Redis client when
+ * the cache runs on Redis (production, every API process shares one count), the
  * process's own memory otherwise (development and tests, one process).
  * Decided on first use, so it follows the configuration the app booted with.
  */
@@ -144,9 +129,9 @@ let admissionStore: SharedAdmissionStore | undefined
 function resolveAdmissionStore(): SharedAdmissionStore {
   if (admissionStore)
     return admissionStore
-  const cache = config.cache as CacheConfig
-  admissionStore = cache.driver === 'redis'
-    ? redisAdmissionStore(new RedisClient(cacheRedisUrl(cache)), { prefix: `${cache.prefix ?? ''}mapshq:` })
+  const redis = getSharedRedis()
+  admissionStore = redis
+    ? redisAdmissionStore(redis.client, { prefix: redis.prefix })
     : createMemoryAdmissionStore()
   return admissionStore
 }

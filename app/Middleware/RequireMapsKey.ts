@@ -67,6 +67,21 @@ function refuse(code: ApiErrorCode, detail: string): never {
  * refused (`secret_key_in_url`), since URLs end up in logs and referrers.
  * Preflight requests pass, so browsers can ask first.
  */
+/** Memoize static middleware scope strings (`mapsKey:geocode`, etc.) to avoid per-request splits. */
+const parsedScopes = new Map<string, string[]>()
+const EMPTY_SCOPES: string[] = []
+function parseScopes(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw)
+    return EMPTY_SCOPES
+  let scopes = parsedScopes.get(raw)
+  if (!scopes) {
+    scopes = raw.split(',').map(s => s.trim()).filter(Boolean)
+    if (parsedScopes.size < 64)
+      parsedScopes.set(raw, scopes)
+  }
+  return scopes
+}
+
 export default new Middleware({
   name: 'RequireMapsKey',
   // Before throttle (2), so the limit is the key's own budget.
@@ -76,17 +91,20 @@ export default new Middleware({
     if (request.method === 'OPTIONS')
       return
     const raw = (request as { _middlewareParams?: Record<string, unknown> })._middlewareParams?.mapsKey
-    const scopes = typeof raw === 'string' ? raw.split(',').map(s => s.trim()).filter(Boolean) : []
+    const scopes = parseScopes(raw)
     const header = config.auth.apiKeys?.header ?? 'X-MapsHQ-Key'
 
     let candidate = request as unknown as Request
-    const fromQuery = new URL(request.url).searchParams.get('key')
+    const urlStr = request.url
+    const fromQuery = urlStr.includes('?') && urlStr.includes('key=')
+      ? new URL(urlStr).searchParams.get('key')
+      : null
     if (fromQuery && !request.headers.get(header)) {
       if (fromQuery.startsWith(config.auth.apiKeys?.prefixes?.secret ?? 'mapshq_sk_'))
         refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
       const headers = new Headers(request.headers)
       headers.set(header, fromQuery)
-      candidate = new Request(request.url, { method: request.method, headers })
+      candidate = new Request(urlStr, { method: request.method, headers })
     }
 
     const verification = await verifyApiKey(candidate, { scopes })
@@ -108,7 +126,8 @@ export default new Middleware({
     const suspension = await teamSuspension(teamId)
     if (suspension)
       refuse('team_suspended', suspension.reason)
-    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements: await entitlementsFor(teamId), throttled: await isKeyThrottled(verification.key.id) }
+    const [entitlements, throttled] = await Promise.all([entitlementsFor(teamId), isKeyThrottled(verification.key.id)])
+    const context: MapsKeyContext = { key: verification.key, projectId, teamId, entitlements, throttled }
     Object.assign(request, { _apiKey: verification.key, _apiKeyOwner: { type: verification.key.ownerType, id: verification.key.ownerId }, _maps: context })
   },
 })

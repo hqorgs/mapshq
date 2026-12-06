@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto'
 import { cache } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { foldText } from '../Search/normalize'
+import { getSharedRedis } from '../Support/redis'
 
 export type GeocodeEndpoint = 'suggest' | 'search' | 'reverse' | 'retrieve'
 
@@ -127,17 +128,114 @@ const counterKey = (keyId: number, window: number, counter: string): string => `
 const lastOrdinal = new Map<number, number>()
 const MAX_TRACKED_KEYS = 10_000
 const PREFIX_STEP = 64
+/** Cap per-window Redis Sets so an enumeration scraper cannot bloat Redis RAM past ~200 KB/key. */
+const MAX_REDIS_SET_MEMBERS = 4096
+
+/**
+ * Atomic single-RTT update for Redis: stores all 11 counters in one Hash
+ * (`KEYS[1]`) and tracks unique prefixes (`KEYS[2]`), house numbers (`KEYS[3]`)
+ * and proximity cells (`KEYS[4]`) in capped Sets.
+ */
+const RECORD_QUERY_LUA = `
+local hkey, pkey, hnkey, ckey = KEYS[1], KEYS[2], KEYS[3], KEYS[4]
+local ttl = tonumber(ARGV[1])
+local isSuggest = ARGV[2] == '1'
+local noSession = ARGV[3] == '1'
+local isRetrieve = ARGV[4] == '1'
+local prefix = ARGV[5]
+local prefixStep = ARGV[6] == '1'
+local hnCur = ARGV[7]
+local hnPrev1 = ARGV[8]
+local hnPrev2 = ARGV[9]
+local cell = ARGV[10]
+local cap = tonumber(ARGV[11])
+
+local function addCapped(skey, member)
+  if redis.call('SISMEMBER', skey, member) == 1 then return 0 end
+  local n = redis.call('SCARD', skey)
+  if n < cap then
+    redis.call('SADD', skey, member)
+    if n == 0 then redis.call('EXPIRE', skey, ttl) end
+  end
+  return 1
+end
+
+local reqs = redis.call('HINCRBY', hkey, 'requests', 1)
+if reqs == 1 then redis.call('EXPIRE', hkey, ttl) end
+if isSuggest then
+  redis.call('HINCRBY', hkey, 'suggests', 1)
+  if noSession then redis.call('HINCRBY', hkey, 'suggestsWithoutSession', 1) end
+end
+if isRetrieve then redis.call('HINCRBY', hkey, 'retrieves', 1) end
+if prefix ~= '' then
+  redis.call('HINCRBY', hkey, 'prefixed', 1)
+  if addCapped(pkey, prefix) == 1 then redis.call('HINCRBY', hkey, 'newPrefixes', 1) end
+end
+if prefixStep then redis.call('HINCRBY', hkey, 'prefixSteps', 1) end
+if hnCur ~= '' then
+  if addCapped(hnkey, hnCur) == 1 then
+    redis.call('HINCRBY', hkey, 'numbered', 1)
+    if (hnPrev1 ~= '' and redis.call('SISMEMBER', hnkey, hnPrev1) == 1)
+      or (hnPrev2 ~= '' and redis.call('SISMEMBER', hnkey, hnPrev2) == 1) then
+      redis.call('HINCRBY', hkey, 'walkSteps', 1)
+    end
+  end
+end
+if cell ~= '' then
+  redis.call('HINCRBY', hkey, 'withProximity', 1)
+  if addCapped(ckey, cell) == 1 then redis.call('HINCRBY', hkey, 'newCells', 1) end
+end
+return 1
+`
 
 /** Count one request's features in the key's current window. */
 export async function recordQuery(keyId: number, features: QueryFeatures, at = Date.now()): Promise<void> {
   const window = windowStart(at)
   // Two windows: the one being scored and the one being filled.
   const ttl = config.mapshq.abuse.windowMinutes * 60 * 2 + 60
+
+  let isPrefixStep = false
+  if (features.prefixOrdinal !== undefined) {
+    const previous = lastOrdinal.get(keyId)
+    if (previous !== undefined && features.prefixOrdinal > previous && features.prefixOrdinal - previous <= PREFIX_STEP)
+      isPrefixStep = true
+    lastOrdinal.delete(keyId)
+    lastOrdinal.set(keyId, features.prefixOrdinal)
+    if (lastOrdinal.size > MAX_TRACKED_KEYS)
+      lastOrdinal.delete(lastOrdinal.keys().next().value!)
+  }
+
+  const redis = getSharedRedis()
+  if (redis) {
+    const base = `${redis.prefix}abuse:${keyId}:${window}`
+    const hn = features.houseNumber
+    await redis.client.send('EVAL', [
+      RECORD_QUERY_LUA,
+      '4',
+      `${base}:c`,
+      `${base}:p`,
+      `${base}:h`,
+      `${base}:g`,
+      String(ttl),
+      features.endpoint === 'suggest' ? '1' : '0',
+      features.endpoint === 'suggest' && !features.session ? '1' : '0',
+      features.endpoint === 'retrieve' ? '1' : '0',
+      features.prefix ?? '',
+      isPrefixStep ? '1' : '0',
+      hn ? `${hn.street}:${hn.number}` : '',
+      hn && hn.number > 1 ? `${hn.street}:${hn.number - 1}` : '',
+      hn && hn.number > 2 ? `${hn.street}:${hn.number - 2}` : '',
+      features.cell ?? '',
+      String(MAX_REDIS_SET_MEMBERS),
+    ])
+    return
+  }
+
   const bump = async (counter: keyof WindowCounts): Promise<void> => {
     const key = counterKey(keyId, window, counter)
-    // Create it with its expiry first (only if absent), so no process can count into a key that never expires.
-    await cache.add(key, 0, ttl)
-    await cache.increment(key)
+    const n = await cache.increment(key)
+    if (n === 1)
+      await cache.ttl(key, ttl)
   }
   const isNew = async (name: string): Promise<boolean> => await cache.add(counterKey(keyId, window, name), 1, ttl)
 
@@ -153,15 +251,8 @@ export async function recordQuery(keyId: number, features: QueryFeatures, at = D
     work.push(bump('prefixed'))
     work.push(isNew(`p:${features.prefix}`).then(fresh => fresh ? bump('newPrefixes') : undefined))
   }
-  if (features.prefixOrdinal !== undefined) {
-    const previous = lastOrdinal.get(keyId)
-    if (previous !== undefined && features.prefixOrdinal > previous && features.prefixOrdinal - previous <= PREFIX_STEP)
-      work.push(bump('prefixSteps'))
-    lastOrdinal.delete(keyId)
-    lastOrdinal.set(keyId, features.prefixOrdinal)
-    if (lastOrdinal.size > MAX_TRACKED_KEYS)
-      lastOrdinal.delete(lastOrdinal.keys().next().value!)
-  }
+  if (isPrefixStep)
+    work.push(bump('prefixSteps'))
   if (features.houseNumber) {
     const { street, number } = features.houseNumber
     work.push((async () => {
@@ -184,6 +275,16 @@ export async function recordQuery(keyId: number, features: QueryFeatures, at = D
 
 /** The counters of one key's window. */
 export async function windowCounts(keyId: number, window: number): Promise<WindowCounts> {
+  const redis = getSharedRedis()
+  if (redis) {
+    const raw = (await redis.client.hgetall(`${redis.prefix}abuse:${keyId}:${window}:c`)) as Record<string, string> | null
+    const counts = {} as Record<keyof WindowCounts, number>
+    for (const counter of COUNTERS) {
+      const v = Number(raw?.[counter] ?? 0)
+      counts[counter] = Number.isFinite(v) ? v : 0
+    }
+    return counts
+  }
   const values = await Promise.all(COUNTERS.map(async counter => Number(await cache.get(counterKey(keyId, window, counter)) ?? 0)))
   return Object.fromEntries(COUNTERS.map((counter, i) => [counter, Number.isFinite(values[i]) ? values[i]! : 0])) as unknown as WindowCounts
 }

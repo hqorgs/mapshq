@@ -35,15 +35,21 @@ const throttleKey = (keyId: number): string => `abuse:throttled:${keyId}`
 /** In-process answers to "is this key throttled", for the `/v1` hot path. */
 const throttled = new Map<number, { value: boolean, until: number }>()
 const THROTTLE_CHECK_TTL_MS = 30_000
+const MAX_THROTTLED_CACHE = 10_000
 
 /** Whether the key's rate limit is tightened. Read on every `/v1` request, so cached here for 30 seconds. */
 export async function isKeyThrottled(keyId: number): Promise<boolean> {
+  const now = Date.now()
   const hit = throttled.get(keyId)
-  if (hit && hit.until > Date.now())
+  if (hit && hit.until > now) {
+    throttled.delete(keyId)
+    throttled.set(keyId, hit)
     return hit.value
+  }
   const value = await cache.has(throttleKey(keyId))
-  throttled.set(keyId, { value, until: Date.now() + THROTTLE_CHECK_TTL_MS })
-  if (throttled.size > 100_000)
+  throttled.delete(keyId)
+  throttled.set(keyId, { value, until: now + THROTTLE_CHECK_TTL_MS })
+  if (throttled.size > MAX_THROTTLED_CACHE)
     throttled.delete(throttled.keys().next().value!)
   return value
 }

@@ -24,6 +24,7 @@
 import { cache } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { invalidParameter } from '../Support/ApiError'
+import { getSharedRedis } from '../Support/redis'
 
 /** How a call is billed (#75): a new session, part of a running one, or a request on its own. */
 export type BillableUnit = 'session' | 'none' | 'request'
@@ -50,13 +51,42 @@ const key = (token: string): string => `mapshq:session:${token}`
 /** The counter value at the token's last retrieve: a retrieve that finds it unchanged reuses a closed session. */
 const closedKey = (token: string): string => `mapshq:session:${token}:closed`
 
+/** Single-key Redis Hash (`n`, `c`) Lua scripts: halve Redis keys and collapse 2–5 RTTs into 1 atomic RTT. */
+const SUGGEST_LUA = `
+local n = redis.call('HINCRBY', KEYS[1], 'n', 1)
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+return n
+`
+
+const RETRIEVE_LUA = `
+local maxS = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local n = tonumber(redis.call('HGET', KEYS[1], 'n') or '0')
+local c = redis.call('HGET', KEYS[1], 'c')
+local alone = (n == 0) or (c ~= false and tonumber(c) == n)
+local used = n % maxS
+local next = n
+if alone or used ~= 0 then
+  next = redis.call('HINCRBY', KEYS[1], 'n', maxS - used)
+end
+redis.call('HSET', KEYS[1], 'c', next)
+redis.call('EXPIRE', KEYS[1], ttl)
+return { alone and 1 or 0, n }
+`
+
 /** Count a suggest call; tells the caller how it is billed. */
 export async function suggestCall(token: string | null): Promise<SessionCall> {
   if (!token)
     return { unit: 'request', restarted: false }
   const { maxSuggests, idleSeconds } = config.mapshq.session
-  const n = await cache.increment(key(token))
-  await cache.ttl(key(token), idleSeconds)
+  const redis = getSharedRedis()
+  const n = redis
+    ? Number(await redis.client.send('EVAL', [SUGGEST_LUA, '1', `${redis.prefix}session:${token}`, String(idleSeconds)]))
+    : await (async () => {
+        const count = await cache.increment(key(token))
+        await cache.ttl(key(token), idleSeconds)
+        return count
+      })()
   const starts = (n - 1) % maxSuggests === 0
   return { unit: starts ? 'session' : 'none', restarted: starts && n > 1 }
 }
@@ -70,7 +100,11 @@ export async function suggestCall(token: string | null): Promise<SessionCall> {
 export async function predictSuggest(token: string | null): Promise<BillableUnit> {
   if (!token)
     return 'request'
-  const n = Number(await cache.get<number>(key(token)) ?? 0)
+  const redis = getSharedRedis()
+  const raw = redis
+    ? await redis.client.hget(`${redis.prefix}session:${token}`, 'n')
+    : await cache.get<number>(key(token))
+  const n = Number(raw ?? 0)
   return n % config.mapshq.session.maxSuggests === 0 ? 'session' : 'none'
 }
 
@@ -78,8 +112,15 @@ export async function predictSuggest(token: string | null): Promise<BillableUnit
 export async function predictRetrieve(token: string | null): Promise<BillableUnit> {
   if (!token)
     return 'request'
-  const n = Number(await cache.get<number>(key(token)) ?? 0)
-  const closedAt = await cache.get<number>(closedKey(token))
+  const redis = getSharedRedis()
+  if (redis) {
+    const [rawN, rawC] = await redis.client.hmget(`${redis.prefix}session:${token}`, ['n', 'c'])
+    const n = Number(rawN ?? 0)
+    const closedAt = rawC !== null && rawC !== undefined ? Number(rawC) : undefined
+    return n === 0 || closedAt === n ? 'session' : 'none'
+  }
+  const [rawN, closedAt] = await Promise.all([cache.get<number>(key(token)), cache.get<number>(closedKey(token))])
+  const n = Number(rawN ?? 0)
   return n === 0 || closedAt === n ? 'session' : 'none'
 }
 
@@ -91,13 +132,23 @@ export async function retrieveCall(token: string | null): Promise<SessionCall> {
   if (!token)
     return { unit: 'request', restarted: false }
   const { maxSuggests, idleSeconds } = config.mapshq.session
-  const n = await cache.increment(key(token), 0)
-  const closedAt = await cache.get<number>(closedKey(token))
+  const redis = getSharedRedis()
+  if (redis) {
+    const [aloneFlag, prevN] = (await redis.client.send('EVAL', [
+      RETRIEVE_LUA,
+      '1',
+      `${redis.prefix}session:${token}`,
+      String(maxSuggests),
+      String(idleSeconds),
+    ])) as [number, number]
+    const alone = Number(aloneFlag) === 1
+    return { unit: alone ? 'session' : 'none', restarted: alone && Number(prevN) > 0 }
+  }
+  const [n, closedAt] = await Promise.all([cache.increment(key(token), 0), cache.get<number>(closedKey(token))])
   // No suggests since the token was new, idle or last closed: this retrieve is a session of its own.
   const alone = n === 0 || closedAt === n
   const used = n % maxSuggests
   const next = alone || used !== 0 ? await cache.increment(key(token), maxSuggests - used) : n
-  await cache.ttl(key(token), idleSeconds)
-  await cache.set(closedKey(token), next, idleSeconds)
+  await Promise.all([cache.ttl(key(token), idleSeconds), cache.set(closedKey(token), next, idleSeconds)])
   return { unit: alone ? 'session' : 'none', restarted: alone && n > 0 }
 }
