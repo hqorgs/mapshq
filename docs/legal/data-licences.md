@@ -61,7 +61,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S39) are stable so ingest issues can cite them.
+Row ids (S01 to S40) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
