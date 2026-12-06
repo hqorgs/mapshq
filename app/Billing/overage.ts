@@ -90,17 +90,36 @@ export async function reportOverage(options: ReportOverageOptions = {}): Promise
   const oldest = dayOf(new Date(now.getTime() - STRIPE_LOOKBACK_DAYS * DAY_MS))
   const previousMonth = monthStart(new Date(monthStart(now).getTime() - DAY_MS))
 
+  // Only teams with an entitling subscription can have overage; skip Free
+  // teams up front to avoid loading their daily rows and running N+1 queries.
+  const subRows = await db.selectFrom('subscriptions').select(['owner_id'])
+    .where('owner_type', '=', 'team')
+    .where('provider_status', 'in', ['active', 'trialing', 'past_due'])
+    .execute() as Array<{ owner_id: string | number | null }>
+  const subscribedIds = new Set<number>()
+  for (const row of subRows) {
+    const id = Number(row.owner_id)
+    if (Number.isInteger(id) && id > 0)
+      subscribedIds.add(id)
+  }
+  if (subscribedIds.size === 0)
+    return []
+
   // Units per team, billing meter and day, from the first day of last month.
-  const rows = await db.selectFrom('usage_daily').select(['team_id', 'meter', 'day', 'count'])
+  let dailyQuery = db.selectFrom('usage_daily').select(['team_id', 'meter', 'day', 'count'])
     .where('day', '>=', dayOf(previousMonth))
     .where('day', '<=', dayOf(now))
-    .execute() as Array<{ team_id: number | string, meter: keyof typeof BILLING_METER_OF, day: string, count: number | string }>
+  if (subscribedIds.size <= 500)
+    dailyQuery = dailyQuery.where('team_id', 'in', [...subscribedIds])
+  const rows = await dailyQuery.execute() as Array<{ team_id: number | string, meter: keyof typeof BILLING_METER_OF, day: string, count: number | string }>
   const byTeam = new Map<number, Map<BillingMeter, Map<string, number>>>()
   for (const row of rows) {
+    const teamId = Number(row.team_id)
+    if (!subscribedIds.has(teamId))
+      continue
     const meter = BILLING_METER_OF[row.meter]
     if (!meter)
       continue
-    const teamId = Number(row.team_id)
     const meters = byTeam.get(teamId) ?? new Map<BillingMeter, Map<string, number>>()
     byTeam.set(teamId, meters)
     const days = meters.get(meter) ?? new Map<string, number>()

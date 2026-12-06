@@ -95,33 +95,59 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     return []
   const last = thresholds[thresholds.length - 1]!
 
-  const totals = await db.selectFrom('usage_counters').select(['owner', 'meter', 'used'])
-    .where('period', '=', period)
-    .where('meter', 'in', [...BILLING_METERS])
-    .where('used', '>', 0)
-    .execute() as Array<{ owner: string, meter: BillingMeter, used: number | string }>
-  const done = await db.selectFrom('usage_notices').select(['team_id', 'meter', 'threshold'])
-    .where('period', '=', period)
-    .execute() as Array<{ team_id: number, meter: string, threshold: number }>
+  const [totals, done] = await Promise.all([
+    db.selectFrom('usage_counters').select(['owner', 'meter', 'used'])
+      .where('period', '=', period)
+      .where('meter', 'in', [...BILLING_METERS])
+      .where('used', '>', 0)
+      .execute() as Promise<Array<{ owner: string, meter: BillingMeter, used: number | string }>>,
+    db.selectFrom('usage_notices').select(['team_id', 'meter', 'threshold'])
+      .where('period', '=', period)
+      .execute() as Promise<Array<{ team_id: number, meter: string, threshold: number }>>,
+  ])
   const noticed = new Set(done.map(d => `${d.team_id}:${d.meter}:${d.threshold}`))
+
+  const entitlementsByTeam = new Map<number, Awaited<ReturnType<typeof entitlementsFor>>>()
+  const warningsByTeam = new Map<number, boolean | null>()
+  const reportByTeam = new Map<number, Awaited<ReturnType<typeof usageReport>>>()
 
   const sent: NoticeSent[] = []
   for (const total of totals) {
     const teamId = Number(total.owner)
     if (!Number.isInteger(teamId) || teamId <= 0)
       continue
+    // Skip teams/meters where every threshold has already been noticed.
+    let anyPending = false
+    for (const t of thresholds) {
+      if (!noticed.has(`${teamId}:${total.meter}:${t}`)) {
+        anyPending = true
+        break
+      }
+    }
+    if (!anyPending)
+      continue
     const used = Number(total.used)
-    const granted = await entitlementsFor(teamId)
+    let granted = entitlementsByTeam.get(teamId)
+    if (!granted) {
+      granted = await entitlementsFor(teamId)
+      entitlementsByTeam.set(teamId, granted)
+    }
     const limit = granted.allowance[total.meter]
     if (limit === null || limit <= 0)
       continue
-    const team = await db.selectFrom('teams').select(['usage_warnings']).where('id', '=', teamId).executeTakeFirst() as { usage_warnings: unknown } | undefined
-    if (!team)
-      continue
-    // Unset is on; SQLite answers 0 or 1, Postgres a boolean.
-    const warnings = team.usage_warnings === null || team.usage_warnings === undefined || team.usage_warnings === true || Number(team.usage_warnings) === 1
     const crossed = thresholds.filter(t => used * 100 >= limit * t && !noticed.has(`${teamId}:${total.meter}:${t}`))
     if (crossed.length === 0)
+      continue
+
+    let warnings = warningsByTeam.get(teamId)
+    if (warnings === undefined) {
+      const team = await db.selectFrom('teams').select(['usage_warnings']).where('id', '=', teamId).executeTakeFirst() as { usage_warnings: unknown } | undefined
+      warnings = team
+        ? (team.usage_warnings === null || team.usage_warnings === undefined || team.usage_warnings === true || Number(team.usage_warnings) === 1)
+        : null
+      warningsByTeam.set(teamId, warnings)
+    }
+    if (warnings === null)
       continue
     const highest = crossed[crossed.length - 1]!
     // With warnings off, a crossed early threshold is recorded unmailed so it never fires later.
@@ -134,7 +160,11 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
       continue
 
     const recipients = await billingRecipients(teamId)
-    const report = await usageReport(teamId, { now })
+    let report = reportByTeam.get(teamId)
+    if (!report) {
+      report = await usageReport(teamId, { now })
+      reportByTeam.set(teamId, report)
+    }
     const meter = report.meters.find(m => m.meter === total.meter)!
     const payload = usageThresholdReached({
       plan: granted.plan,

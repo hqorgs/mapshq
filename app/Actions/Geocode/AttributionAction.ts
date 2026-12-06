@@ -1,3 +1,5 @@
+import type { SourceCredit } from '../../Search/attribution'
+import type { ActiveRelease } from '../../Search/runtime'
 import { createHash } from 'node:crypto'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
@@ -6,6 +8,44 @@ import { creditLine, groupByCountry } from '../../Search/attribution'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+
+const MAX_RESPONSE_CACHE = 64
+let cachedReleaseRef: ActiveRelease | null | undefined
+let cachedCreditsRef: Map<string, SourceCredit> | undefined
+const responseCache = new Map<string, { body: string, etag: string }>()
+
+function cachedAttributionBody(
+  release: ActiveRelease | null,
+  credits: Map<string, SourceCredit>,
+  countries: readonly string[] | undefined,
+  format: 'json' | 'text',
+): { body: string, etag: string } {
+  if (release !== cachedReleaseRef || credits !== cachedCreditsRef) {
+    responseCache.clear()
+    cachedReleaseRef = release
+    cachedCreditsRef = credits
+  }
+  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}`
+  const hit = responseCache.get(key)
+  if (hit)
+    return hit
+
+  const present = release?.sources ?? new Set<string>()
+  const grouped = groupByCountry(credits.values(), { present, ...(release?.dates ? { dates: release.dates } : {}), ...(countries ? { countries } : {}) })
+  const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits, release?.dates)
+  const body = format === 'text'
+    ? text
+    : JSON.stringify({ release: release?.id ?? null, attribution: text, countries: grouped })
+  const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"`
+  const entry = { body, etag }
+  if (responseCache.size >= MAX_RESPONSE_CACHE) {
+    const oldest = responseCache.keys().next().value
+    if (oldest !== undefined)
+      responseCache.delete(oldest)
+  }
+  responseCache.set(key, entry)
+  return entry
+}
 
 /**
  * `GET /v1/attribution` (#44): the credit lines for the data behind the
@@ -43,14 +83,7 @@ export default new Action({
 
       const release = activeRelease()
       const credits = await sourceCredits()
-      const present = release?.sources ?? new Set<string>()
-      const grouped = groupByCountry(credits.values(), { present, ...(release?.dates ? { dates: release.dates } : {}), ...(countries ? { countries } : {}) })
-      const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits, release?.dates)
-
-      const body = format === 'text'
-        ? text
-        : JSON.stringify({ release: release?.id ?? null, attribution: text, countries: grouped })
-      const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"`
+      const { body, etag } = cachedAttributionBody(release, credits, countries, format)
       const headers = new Headers({
         'Content-Type': format === 'text' ? 'text/plain; charset=utf-8' : 'application/json',
         'Cache-Control': 'public, max-age=3600',
