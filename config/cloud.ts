@@ -53,6 +53,7 @@ export const tsCloud: TsCloudConfig = {
         QUEUE_DRIVER: 'database',
         CACHE_PREFIX: 'mapshq:cache',
         QUEUE_PREFIX: 'mapshq:queue',
+        DB_POOL_MAX: '5',
         // The production street index (ADR 0001). It answers nothing until a
         // release has been imported (#41).
         MAPS_ENGINE: 'typesense',
@@ -105,15 +106,23 @@ export const tsCloud: TsCloudConfig = {
           // Two cores, shared with the API: one request thread per core
           // keeps a burst of searches from starving the Bun processes.
           threadPoolSize: 4,
+          // Bound search result cache (~10-20 MB) for repeated typeahead prefixes.
+          cacheNumEntries: 2000,
+          flags: {
+            'enable-search-analytics': false,
+            'enable-search-logging': false,
+            'max-indexing-concurrency': 2,
+            'num-collections-parallel-load': 1,
+          },
         },
         postgres: {
           // Accounts, keys, billing and usage: small tables and few writers.
           settings: {
             shared_buffers: '128MB',
-            max_connections: 40,
+            max_connections: 30,
             work_mem: '4MB',
-            maintenance_work_mem: '64MB',
-            effective_cache_size: '512MB',
+            maintenance_work_mem: '32MB',
+            effective_cache_size: '256MB',
           },
         },
         redis: true,
@@ -156,7 +165,9 @@ export const tsCloud: TsCloudConfig = {
       root: '.',
       path: '/',
       domain,
-      start: 'bun node_modules/@stacksjs/buddy/dist/serve-entry.js',
+      // `--smol` keeps the marketing/dashboard JSC heap tight so more RAM stays
+      // free for the OS page cache serving Tier 2 SQLite shards.
+      start: 'bun --smol node_modules/@stacksjs/buddy/dist/serve-entry.js',
       port: 3000,
       framework: 'stacks',
       preStart: [
@@ -175,6 +186,8 @@ export const tsCloud: TsCloudConfig = {
         NODE_ENV: 'production',
         PORT_API: '3008',
         API_URL: 'http://127.0.0.1:3008',
+        QUEUE_WORKER_CONCURRENCY: '1',
+        MAPS_STORE_WORKERS: '1',
       },
     },
 

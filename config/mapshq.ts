@@ -97,8 +97,8 @@ const mapshq = {
     deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 50,
     /** Tier 1 hits fetched per reading of the query, before ranking. */
     candidatesPerHypothesis: 20,
-    /** Streets probed in Tier 2 per reading that carries a house number. */
-    probeStreets: 10,
+    /** Streets probed in Tier 2 per reading that carries a house number (ADR 0001 / B5). */
+    probeStreets: 5,
   },
 
   /**
@@ -112,7 +112,7 @@ const mapshq = {
     minLen1Typo: 5,
     typoTokensThreshold: 1,
     maxCandidates: 8,
-    perPage: 30,
+    perPage: 20,
     /**
      * Typesense's own cutoff; 0 sends none. Typesense 30.2 answers a search that reaches it
      * with HTTP 408 and no results (seen with `highlight_fields: none`), not the partial

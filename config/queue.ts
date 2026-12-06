@@ -139,7 +139,7 @@ export default {
 
   // Worker configuration
   worker: {
-    concurrency: Number(env.QUEUE_WORKER_CONCURRENCY || 5),
+    concurrency: Number(env.QUEUE_WORKER_CONCURRENCY || 2),
     shutdownTimeout: 30000,
   },
 } satisfies QueueConfig
