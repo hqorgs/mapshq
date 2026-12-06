@@ -12,7 +12,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { config } from '@stacksjs/config'
 import { join } from 'node:path'
 import type { RedirectCounts, RedirectRow } from './redirects'
-import { computeRedirects, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from './redirects'
+import { CompactIdSet, computeRedirectsTwoPass, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from './redirects'
 import { readStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
@@ -83,7 +83,7 @@ export function idStability(before: IdSet, after: IdSet, redirects: ReadonlyMap<
 /** Build `toDir`'s redirect table against the release in `fromDir`, carrying `fromDir`'s own table forward. */
 export function buildRedirects(fromDir: string, toDir: string, meta: { release: string, previous: string, today?: string }): RedirectCounts {
   const options = { today: meta.today ?? new Date().toISOString().slice(0, 10), tombstoneDays: config.mapshq.ids.tombstoneDays }
-  const { redirects, counts } = computeRedirects(readStreetDocuments(fromDir), readStreetDocuments(toDir), readRedirects(fromDir), options)
+  const { redirects, counts } = computeRedirectsTwoPass(() => readStreetDocuments(fromDir), () => readStreetDocuments(toDir), readRedirects(fromDir), options)
   writeRedirects(toDir, redirects, meta)
   return counts
 }
@@ -118,34 +118,33 @@ export function releaseStability(fromDir: string, toDir: string): IdStability {
   const toByFile = new Map(toStores.map(s => [s.file, s.store]))
 
   try {
-    // 1. Street stability (Tier 1 ids).
-    const toStreets = new Set<string>()
+    // 1. Street stability (Tier 1 ids) using compact BigUint64Array sets (~8 B/id).
+    const toStreets = new CompactIdSet()
     for (const doc of readStreetDocuments(toDir)) toStreets.add(doc.id)
-    let streetsBefore = 0
+    toStreets.freeze()
+    const fromStreets = new CompactIdSet()
+    for (const doc of readStreetDocuments(fromDir)) fromStreets.add(doc.id)
+    fromStreets.freeze()
     let streetsKept = 0
     let streetsPresent = 0
-    const seenFromStreets = new Set<string>()
-    for (const doc of readStreetDocuments(fromDir)) {
-      if (seenFromStreets.has(doc.id)) continue
-      seenFromStreets.add(doc.id)
-      streetsBefore++
-      if (toStreets.has(doc.id)) {
+    for (const id of fromStreets) {
+      if (toStreets.has(id)) {
         streetsKept++
         streetsPresent++
-        continue
       }
-      const successor = followStreet(doc.id)
-      if (successor !== undefined && toStreets.has(successor))
-        streetsKept++
+      else {
+        const successor = followStreet(id)
+        if (successor !== undefined && toStreets.has(successor))
+          streetsKept++
+      }
     }
+    const streetsBefore = fromStreets.size
     const streets: StabilityPart = {
       before: streetsBefore,
       kept: streetsKept,
       added: toStreets.size - streetsPresent,
       share: streetsBefore ? streetsKept / streetsBefore : 1,
     }
-    seenFromStreets.clear()
-    toStreets.clear()
 
     // 2. Address stability: stream Tier 2 shards without building 300M+ string Sets.
     let totalAfterAddresses = 0

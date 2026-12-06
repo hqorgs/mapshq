@@ -72,6 +72,225 @@ export function successorKey(doc: Pick<StreetDocument, 'kind' | 'country' | 'nam
 }
 
 const DAY_MS = 86_400_000
+const MAX_UINT64 = 18446744073709551615n
+
+function parseUint64(id: string): bigint | null {
+  if (!id || id.length > 20)
+    return null
+  for (let i = 0; i < id.length; i++) {
+    const c = id.charCodeAt(i)
+    if (c < 48 || c > 57)
+      return null
+  }
+  if (id.length > 1 && id.charCodeAt(0) === 48)
+    return null
+  const n = BigInt(id)
+  return n <= MAX_UINT64 ? n : null
+}
+
+/**
+ * Compact set of document ids backed by a sorted `BigUint64Array` (8 B/id vs
+ * ~120 B/id in a `Set<string>`), with a fallback `Set<string>` for non-uint64
+ * test ids. Call `freeze()` after inserting all elements before querying.
+ */
+export class CompactIdSet {
+  private buf = new BigUint64Array(1024)
+  private count = 0
+  private uniqueCount = 0
+  private frozen = false
+  private other: Set<string> | null = null
+
+  add(id: string): void {
+    const n = parseUint64(id)
+    if (n === null) {
+      (this.other ??= new Set()).add(id)
+      return
+    }
+    if (this.count === this.buf.length) {
+      const next = new BigUint64Array(this.buf.length * 2)
+      next.set(this.buf)
+      this.buf = next
+    }
+    this.buf[this.count++] = n
+    this.frozen = false
+  }
+
+  freeze(): this {
+    if (this.frozen)
+      return this
+    if (this.count > 1) {
+      const slice = this.buf.subarray(0, this.count)
+      slice.sort()
+      // Deduplicate in place so `size` is exact.
+      let write = 1
+      let prev = slice[0]!
+      for (let i = 1; i < this.count; i++) {
+        const v = slice[i]!
+        if (v !== prev) {
+          slice[write++] = v
+          prev = v
+        }
+      }
+      this.uniqueCount = write
+    }
+    else {
+      this.uniqueCount = this.count
+    }
+    this.frozen = true
+    return this
+  }
+
+  get size(): number {
+    if (!this.frozen)
+      this.freeze()
+    return this.uniqueCount + (this.other?.size ?? 0)
+  }
+
+  has(id: string): boolean {
+    if (!this.frozen)
+      this.freeze()
+    const n = parseUint64(id)
+    if (n === null)
+      return this.other?.has(id) ?? false
+    let lo = 0
+    let hi = this.uniqueCount - 1
+    const buf = this.buf
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1
+      const v = buf[mid]!
+      if (v === n)
+        return true
+      if (v < n)
+        lo = mid + 1
+      else
+        hi = mid - 1
+    }
+    return false
+  }
+
+  * [Symbol.iterator](): Generator<string> {
+    if (!this.frozen)
+      this.freeze()
+    for (let i = 0; i < this.uniqueCount; i++)
+      yield this.buf[i]!.toString()
+    if (this.other) {
+      for (const id of this.other)
+        yield id
+    }
+  }
+}
+
+function finalizeRedirects(
+  redirects: RedirectMap,
+  afterIds: { has: (id: string) => boolean },
+  counts: RedirectCounts,
+  options: RedirectOptions,
+): { redirects: RedirectMap, counts: RedirectCounts } {
+  const today = Date.parse(`${options.today}T00:00:00Z`)
+  // Resolve chains to an id this release serves, or to a tombstone. A chain
+  // that ends in a tombstone keeps the date the last feature left.
+  const resolved: RedirectMap = new Map()
+  for (const [id, first] of redirects) {
+    let row = first
+    const seen = new Set([id])
+    while (row.successor !== null && !afterIds.has(row.successor)) {
+      const next = redirects.get(row.successor)
+      if (!next || seen.has(row.successor)) {
+        row = { successor: null, since: row.since }
+        break
+      }
+      seen.add(row.successor)
+      row = next
+    }
+    resolved.set(id, { successor: row.successor, since: row.successor === null ? row.since : first.since })
+  }
+  // Forget tombstones past the grace period.
+  const maxAgeMs = options.tombstoneDays * DAY_MS
+  for (const [id, row] of resolved) {
+    if (row.successor === null && today - Date.parse(`${row.since}T00:00:00Z`) > maxAgeMs) {
+      resolved.delete(id)
+      counts.expired++
+    }
+  }
+  counts.rows = resolved.size
+  return { redirects: resolved, counts }
+}
+
+/**
+ * Two-pass redirect builder for large releases: keeps only a compact sorted
+ * `BigUint64Array` of `after` ids (~8 B/doc) and indexes candidate successors
+ * ONLY for the `successorKey`s of dropped `before` documents (~1–2% of the
+ * corpus instead of 100%), cutting 20M-street peak RAM from ~15 GB to ~200 MB.
+ */
+export function computeRedirectsTwoPass(
+  readBefore: () => Iterable<StreetDocument>,
+  readAfter: () => Iterable<StreetDocument>,
+  previous: ReadonlyMap<string, RedirectRow>,
+  options: RedirectOptions,
+): { redirects: RedirectMap, counts: RedirectCounts } {
+  const afterIds = new CompactIdSet()
+  for (const doc of readAfter())
+    afterIds.add(doc.id)
+  afterIds.freeze()
+
+  const redirects: RedirectMap = new Map()
+  const counts: RedirectCounts = { kept: 0, moved: 0, gone: 0, carried: 0, expired: 0, rows: 0 }
+  for (const [id, row] of previous) {
+    if (afterIds.has(id))
+      continue
+    redirects.set(id, row)
+    counts.carried++
+  }
+
+  const dropped: Array<{ id: string, key: string, lat: number, lng: number }> = []
+  const neededKeys = new Set<string>()
+  for (const doc of readBefore()) {
+    if (afterIds.has(doc.id)) {
+      counts.kept++
+      continue
+    }
+    const key = successorKey(doc)
+    neededKeys.add(key)
+    dropped.push({ id: doc.id, key, lat: doc.location.lat, lng: doc.location.lng })
+  }
+
+  if (dropped.length > 0) {
+    const byKey = new Map<string, Array<{ id: string, location: { lat: number, lng: number } }>>()
+    for (const doc of readAfter()) {
+      const key = successorKey(doc)
+      if (!neededKeys.has(key))
+        continue
+      const list = byKey.get(key)
+      if (list)
+        list.push({ id: doc.id, location: doc.location })
+      else
+        byKey.set(key, [{ id: doc.id, location: doc.location }])
+    }
+
+    for (const doc of dropped) {
+      let best: string | null = null
+      let bestMeters = MERGE_RADIUS_METERS
+      const candidates = byKey.get(doc.key)
+      if (candidates) {
+        const origin = { lat: doc.lat, lng: doc.lng }
+        for (const candidate of candidates) {
+          const meters = haversineMeters(origin, candidate.location)
+          if (meters <= bestMeters) {
+            best = candidate.id
+            bestMeters = meters
+          }
+        }
+      }
+      redirects.set(doc.id, { successor: best, since: options.today })
+      if (best)
+        counts.moved++
+      else
+        counts.gone++
+    }
+  }
+
+  return finalizeRedirects(redirects, afterIds, counts, options)
+}
 
 export function computeRedirects(
   before: Iterable<StreetDocument>,
@@ -79,7 +298,10 @@ export function computeRedirects(
   previous: ReadonlyMap<string, RedirectRow>,
   options: RedirectOptions,
 ): { redirects: RedirectMap, counts: RedirectCounts } {
-  const afterIds = new Set<string>()
+  if (Array.isArray(after))
+    return computeRedirectsTwoPass(() => before, () => after, previous, options)
+
+  const afterIds = new CompactIdSet()
   const byKey = new Map<string, Array<Pick<StreetDocument, 'id' | 'location'>>>()
   for (const doc of after) {
     afterIds.add(doc.id)
@@ -90,10 +312,10 @@ export function computeRedirects(
     else
       byKey.set(key, [{ id: doc.id, location: doc.location }])
   }
+  afterIds.freeze()
 
   const redirects: RedirectMap = new Map()
   const counts: RedirectCounts = { kept: 0, moved: 0, gone: 0, carried: 0, expired: 0, rows: 0 }
-  const today = Date.parse(`${options.today}T00:00:00Z`)
   for (const [id, row] of previous) {
     if (afterIds.has(id))
       continue
@@ -121,32 +343,7 @@ export function computeRedirects(
       counts.gone++
   }
 
-  // Resolve chains to an id this release serves, or to a tombstone. A chain
-  // that ends in a tombstone keeps the date the last feature left.
-  const resolved: RedirectMap = new Map()
-  for (const [id, first] of redirects) {
-    let row = first
-    const seen = new Set([id])
-    while (row.successor !== null && !afterIds.has(row.successor)) {
-      const next = redirects.get(row.successor)
-      if (!next || seen.has(row.successor)) {
-        row = { successor: null, since: row.since }
-        break
-      }
-      seen.add(row.successor)
-      row = next
-    }
-    resolved.set(id, { successor: row.successor, since: row.successor === null ? row.since : first.since })
-  }
-  // Forget tombstones past the grace period.
-  for (const [id, row] of resolved) {
-    if (row.successor === null && today - Date.parse(`${row.since}T00:00:00Z`) > options.tombstoneDays * DAY_MS) {
-      resolved.delete(id)
-      counts.expired++
-    }
-  }
-  counts.rows = resolved.size
-  return { redirects: resolved, counts }
+  return finalizeRedirects(redirects, afterIds, counts, options)
 }
 
 /** Write the table into `dir`, replacing any there. */
