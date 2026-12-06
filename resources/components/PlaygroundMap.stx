@@ -1,0 +1,106 @@
+{{-- The playground's map (#124), drawn with ts-maps on the MapsHQ tile host.
+
+  Props: `tiles`, the tile host's base URL (plain text), and `view`, bound to
+  { active, results, selected, proximity, bbox, point }: whether the map is on
+  screen yet, the answer's results (ts-maps GeocodingResult, `center` used),
+  the chosen one, the proximity point, the box ([west, south, east, north])
+  and the reverse point.
+
+  Events: `pick` with { lat, lng } for a click on the map, and `choose` with a
+  result's index for a click on its dot.
+
+  The map imports the ts-maps stylesheet itself. stx 0.2.1012 does not yet put
+  it on the page: signal scripts are bundled without the vendor-CSS step
+  (dist/signal-processing.js 936-975), and the bundler registers the bare
+  `ts-maps/styles.css` specifier as a JS module (dist/client-script-bundler.js
+  357-363). tests/feature/dashboard/playground-page.test.ts tracks it. --}}
+<script server>
+export const tiles = $props.tiles || ''
+</script>
+
+<script client>
+import 'ts-maps/styles.css'
+import { circleMarker, layerGroup, Map as MapView, rectangle, styles } from 'ts-maps'
+
+interface MapState {
+  active?: boolean
+  results?: Array<{ center?: { lat: number, lng: number } }>
+  selected?: number
+  proximity?: { lat: number, lng: number } | null
+  bbox?: [number, number, number, number] | null
+  point?: { lat: number, lng: number } | null
+}
+
+const emit = defineEmits()
+const view = useReactiveProp<MapState | null>('view', null, { parse: (v: unknown) => v as MapState | null })
+const mapEl = useRef<HTMLDivElement>('mapEl')
+const ready = state(false)
+let map: MapView | null = null
+let overlay: ReturnType<typeof layerGroup> | null = null
+
+function build(): void {
+  const container = mapEl.value
+  if (!container)
+    return
+  if (map) {
+    map.invalidateSize()
+    return
+  }
+  const baseUrl = container.dataset.tiles || undefined
+  map = new MapView(container, { center: [45, -40], zoom: 2, style: styles.mapshq(baseUrl ? { baseUrl } : {}) })
+  overlay = layerGroup().addTo(map)
+  map.on('click', (e: any) => emit('pick', { lat: e.latlng.lat, lng: e.latlng.lng }))
+  ready.set(true)
+}
+
+// Built once the page shows it: a map made inside a hidden container has no size.
+effect(() => {
+  if (view()?.active)
+    nextTick(build)
+})
+
+onDestroy(() => {
+  map?.remove()
+  map = null
+  overlay = null
+})
+
+effect(() => {
+  const v = view() || {}
+  const list = v.results || []
+  const chosen = v.selected ?? -1
+  if (!ready() || !overlay)
+    return
+  const layers = overlay
+  layers.clearLayers()
+  if (v.bbox)
+    rectangle([[v.bbox[1], v.bbox[0]], [v.bbox[3], v.bbox[2]]], { color: '#6366f1', weight: 1, fillOpacity: 0.06 }).addTo(layers)
+  if (v.proximity)
+    circleMarker([v.proximity.lat, v.proximity.lng], { radius: 7, color: '#16a34a', fillColor: '#16a34a', fillOpacity: 0.3, weight: 2 }).addTo(layers)
+  if (v.point)
+    circleMarker([v.point.lat, v.point.lng], { radius: 7, color: '#dc2626', fillColor: '#dc2626', fillOpacity: 0.3, weight: 2 }).addTo(layers)
+  list.forEach((r, i) => {
+    if (!r.center)
+      return
+    circleMarker([r.center.lat, r.center.lng], { radius: i === chosen ? 9 : 6, color: '#1d4ed8', fillColor: i === chosen ? '#1d4ed8' : '#60a5fa', fillOpacity: 0.85, weight: 2 })
+      .on('click', () => emit('choose', i))
+      .addTo(layers)
+  })
+})
+
+// Frame each new answer, not each change of selection.
+let framed: unknown = null
+effect(() => {
+  const list = view()?.results || []
+  if (!ready() || !map || list === framed)
+    return
+  framed = list
+  const centers = list.filter(r => r.center).map(r => [r.center!.lat, r.center!.lng] as [number, number])
+  if (centers.length === 1)
+    map.setView(centers[0], Math.max(map.getZoom(), 14))
+  else if (centers.length > 1)
+    map.fitBounds(centers, { padding: [32, 32], maxZoom: 15 })
+})
+</script>
+
+<div ref="mapEl" data-tiles="{{ tiles }}" class="w-full h-[26rem] bg-surface border border-line rounded-panel overflow-hidden" data-playground="map"></div>

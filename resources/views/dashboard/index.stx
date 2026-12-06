@@ -1,0 +1,316 @@
+<script server>
+/**
+ * Overview (#121): the first page a signed-in customer sees. This period's
+ * sessions and requests against the plan's allowance and where they are
+ * heading, a banner at 80% and 100% of an allowance, where the units went,
+ * and the steps a new account still has to take.
+ *
+ * The usage panel is one call to `/api/usage?daily=1`, the report behind
+ * `GET /v1/usage` (app/Billing/usage.ts), so the totals here are the ones the
+ * bill is computed from; the page counts nothing itself. The checklist ticks
+ * from the account's own data: `/me` for the email, the team's projects and
+ * keys for the key and its origins, the report for the first request. A
+ * member the usage API turns away is told why; an account with no traffic
+ * sees the checklist and the quickstart instead of empty tables.
+ */
+import { config } from '@stacksjs/config'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Overview'
+const navActive = '/dashboard'
+
+// How long a just-sent request can take to reach the report: one counter
+// flush (other processes' buffers) plus the report cache.
+const lagSeconds = Number(config.mapshq.metering.flushSeconds) + Number(config.mapshq.usage.cacheSeconds)
+
+defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1' })
+</script>
+
+<script client>
+import type { DailyUsage, MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
+
+type Endpoint = DailyUsage['meter']
+// done | todo | unknown (the member's role cannot see what the step depends on)
+type StepState = 'done' | 'todo' | 'unknown'
+
+interface KeySummary {
+  name: string
+  kind: string
+  hint: string
+  allowedOrigins: string[] | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+}
+
+const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
+  { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
+  { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
+  { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
+  { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
+  { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
+]
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbiddenMessage = state('')
+const busy = state(false)
+const report = state<UsageReportBody | null>(null)
+const loadedAt = state('')
+
+const checklistLoaded = state(false)
+const emailVerified = state<StepState>('unknown')
+const keys = state<KeySummary[] | null>(null)
+
+const routeInfo = useRoute()
+
+async function call(path: string): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (res.status === 401) {
+      const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+      navigate(`/login?next=${encodeURIComponent(next)}`)
+    }
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+function count(value: number | null | undefined): string {
+  return typeof value === 'number' ? value.toLocaleString() : 'Unlimited'
+}
+
+function meterLabel(meter: string): string {
+  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter
+}
+
+function planName(key: string | undefined): string {
+  return key ? key[0]!.toUpperCase() + key.slice(1) : ''
+}
+
+function percent(used: number, limit: number | null): number {
+  if (!limit)
+    return 0
+  return Math.min(100, Math.round(used / limit * 100))
+}
+
+function dayLabel(iso: string | undefined): string {
+  if (!iso)
+    return ''
+  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+/** The period's last day (its `end` is the first moment of the next one). */
+function periodLast(): string {
+  const end = report()?.period.end
+  return end ? new Date(Date.parse(end) - 1).toISOString() : ''
+}
+
+/** Plans that bill past the allowance report a projected overage; a hard cap reports `null`. */
+function billsOverage(meter: MeterUsageReport): boolean {
+  return meter.projectedOverage !== null
+}
+
+function alerts(): MeterUsageReport[] {
+  return (report()?.meters ?? []).filter(m => m.limit !== null && (m.state === 'warn' || m.state === 'over'))
+}
+
+function hasTraffic(): boolean {
+  return (report()?.meters ?? []).some(m => m.used > 0) || (report()?.daily ?? []).length > 0
+}
+
+function endpointTotals(): Array<{ label: string, billedAs: string, count: number }> {
+  const daily = report()?.daily ?? []
+  return ENDPOINTS.map(e => ({ ...e, count: daily.filter(row => row.meter === e.value).reduce((sum, row) => sum + row.count, 0) }))
+}
+
+function liveKeys(): KeySummary[] {
+  return (keys() ?? []).filter(k => !k.revokedAt)
+}
+
+function publishableKey(): KeySummary | undefined {
+  return liveKeys().find(k => k.kind === 'publishable')
+}
+
+function steps(): Array<{ id: string, title: string, detail: string, state: StepState, href: string, action: string }> {
+  const keyState = (test: (k: KeySummary) => boolean): StepState => keys() === null ? 'unknown' : liveKeys().some(test) ? 'done' : 'todo'
+  return [
+    { id: 'email', title: 'Verify your email', detail: 'Open the link we sent when you signed up. Paid plans and some settings need a verified address.', state: emailVerified(), href: '', action: '' },
+    { id: 'key', title: 'Create an API key', detail: 'A publishable key for the browser, a secret key for your server.', state: keyState(() => true), href: '/dashboard/keys', action: 'Create a key' },
+    { id: 'request', title: 'Make a first request', detail: 'Send any request with one of your keys; it is counted here once it reaches the meter.', state: hasTraffic() || liveKeys().some(k => Boolean(k.lastUsedAt)) ? 'done' : 'todo', href: '', action: '' },
+    { id: 'origin', title: 'Add an origin restriction', detail: 'List the sites a key may be used from, so a copied key is useless anywhere else.', state: keyState(k => Array.isArray(k.allowedOrigins) && k.allowedOrigins.length > 0), href: '/dashboard/keys', action: 'Edit your keys' },
+  ]
+}
+
+function checklistDone(): boolean {
+  return steps().every(s => s.state === 'done')
+}
+
+function stepStateLabel(value: StepState): string {
+  return value === 'done' ? 'Done' : value === 'todo' ? 'To do' : 'Not known'
+}
+
+function snippet(): string {
+  return [
+    `const response = await fetch('${apiBase}/search?q=' + encodeURIComponent('10 Downing Street, London'), {`,
+    `  headers: { 'X-MapsHQ-Key': 'YOUR_PUBLISHABLE_KEY' },`,
+    `})`,
+    `const { results } = await response.json()`,
+  ].join('\n')
+}
+
+async function loadUsage(): Promise<void> {
+  busy.set(true)
+  const { status, data } = await call('/api/usage?daily=1')
+  busy.set(false)
+  if (status === 403) {
+    forbiddenMessage.set(message(data, 'You cannot see this team\'s usage.'))
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200) {
+    pageError.set(message(data, 'Usage could not be loaded.'))
+    view.set('error')
+    return
+  }
+  report.set(data)
+  loadedAt.set(new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+  view.set('ready')
+}
+
+async function loadChecklist(): Promise<void> {
+  const [me, projects] = await Promise.all([call('/me'), call('/api/projects')])
+  emailVerified.set(me.status === 200 ? (me.data?.email_verified_at ? 'done' : 'todo') : 'unknown')
+  if (projects.status !== 200) {
+    // A role without `keys.view` (billing members) cannot list keys.
+    keys.set(null)
+    checklistLoaded.set(true)
+    return
+  }
+  const lists = await Promise.all((projects.data?.data ?? []).map((p: { uuid: string }) => call(`/api/projects/${encodeURIComponent(p.uuid)}/keys`)))
+  keys.set(lists.flatMap(list => list.status === 200 ? list.data?.data ?? [] : []))
+  checklistLoaded.set(true)
+}
+
+function refresh(): void {
+  loadUsage()
+}
+
+loadUsage()
+loadChecklist()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Overview" description="This period's usage against your plan, and what to do next." />
+
+<div :if="view() === 'loading'" class="py-8" aria-busy="true" data-overview="loading">
+  <span class="sr-only">Loading usage</span>
+  <Skeleton variant="text" :count="4" />
+</div>
+
+<div :if="view() === 'error'" class="py-8" data-overview="error">
+  <ErrorState title="Usage could not be loaded" :message="pageError()" :busy="busy()" @retry="refresh()" />
+</div>
+
+<div :if="view() === 'forbidden'" class="mt-8 p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-overview="forbidden">
+  <p class="font-medium">{{ forbiddenMessage() }}</p>
+  <p class="mt-2 text-fg-muted">Usage is shown to every member of a team. If you were invited, accept the invitation first; otherwise ask one of the team's owners or admins to check your role.</p>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col" data-overview="ready">
+  <div :for="meter in alerts()" :role="meter.state === 'over' ? 'alert' : 'status'" class="mt-6 px-4 py-3 text-sm border rounded-panel" :class="meter.state === 'over' ? 'text-danger-soft-ink bg-danger-soft border-danger-line' : 'text-fg bg-surface border-line'" :data-overview-quota="meter.state">
+    <p class="font-medium">
+      <span :if="meter.state === 'over'">You have used all of this period's {{ meterLabel(meter.meter).toLowerCase() }}: {{ count(meter.used) }} of {{ count(meter.limit) }}.</span>
+      <span :if="meter.state === 'warn'">You have used {{ percent(meter.used, meter.limit) }}% of this period's {{ meterLabel(meter.meter).toLowerCase() }}: {{ count(meter.used) }} of {{ count(meter.limit) }}.</span>
+    </p>
+    <p class="mt-1">
+      <span :if="billsOverage(meter)">Use past the allowance is served and billed as overage. </span>
+      <span :if="!billsOverage(meter)">{{ meter.state === 'over' ? 'Further' : 'Once it is spent,' }} {{ meterLabel(meter.meter).toLowerCase() }} are refused until {{ dayLabel(report()?.period.end) }} unless you upgrade. </span>
+      <a href="/dashboard/billing" class="underline underline-offset-4">Go to billing</a>
+    </p>
+  </div>
+
+  <Section title="This period" description="Measured against your plan's monthly allowance, with where the period is heading at today's rate.">
+    <div class="flex flex-wrap gap-3 items-center justify-between mb-4 text-fg-muted text-xs" data-overview="freshness">
+      <p>{{ planName(report()?.plan) }} plan · {{ dayLabel(report()?.period.start) }} to {{ dayLabel(periodLast()) }}</p>
+      <div class="flex gap-3 items-center">
+        <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
+        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Refresh</button>
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">
+      <div :for="meter in report()?.meters ?? []" class="p-6 bg-panel border border-line rounded-panel" :data-overview-meter="meter.meter">
+        <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
+        <p class="mt-2 text-fg text-sm"><span class="font-semibold tabular-nums text-2xl" data-overview-used>{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
+        <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
+          <div class="h-full rounded-full" :class="meter.state === 'over' ? 'bg-danger-solid' : meter.state === 'warn' ? 'bg-warning-solid' : 'bg-accent-solid'" :style="`width: ${percent(meter.used, meter.limit)}%`"></div>
+        </div>
+        <p class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ dayLabel(periodLast()) }}.</p>
+        <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} past the allowance so far, billed as overage.</p>
+        <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}.</p>
+      </div>
+    </div>
+  </Section>
+
+  <div :if="!hasTraffic()" data-overview="empty">
+    <Section title="Make your first request" description="Nothing has been counted this period yet. Call the API with a key and it shows up here.">
+      <div class="p-6 bg-panel border border-line rounded-panel">
+        <p :if="publishableKey()" class="text-fg text-sm" data-overview="publishable-key">Use your publishable key <span class="font-medium">{{ publishableKey()?.name }}</span> (<span class="font-mono text-xs">{{ publishableKey()?.hint }}</span>) from one of the sites it lists. The full key was shown once, when it was created.</p>
+        <p :if="checklistLoaded() && keys() !== null && !publishableKey()" class="text-fg text-sm">Create a publishable key on the <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">API keys</a> page, then call the API from your site:</p>
+        <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-surface rounded-control" aria-label="Quickstart"><code>{{ snippet() }}</code></pre>
+        <p class="mt-3 text-fg-muted text-xs">Every request is described in the <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">API docs</a>.</p>
+      </div>
+    </Section>
+  </div>
+
+  <div :if="hasTraffic()" data-overview="breakdown">
+    <Section title="By endpoint" description="Where this period's units went.">
+      <div class="overflow-x-auto bg-panel border border-line rounded-panel">
+        <table class="w-full text-sm">
+          <caption class="sr-only">This period's usage by endpoint</caption>
+          <thead class="text-fg-muted text-left text-xs">
+            <tr class="border-b border-line">
+              <th scope="col" class="px-6 py-3 font-medium">Endpoint</th>
+              <th scope="col" class="px-6 py-3 font-medium">Billed as</th>
+              <th scope="col" class="px-6 py-3 font-medium text-right">Units</th>
+            </tr>
+          </thead>
+          <tbody class="divide-line divide-y">
+            <tr :for="row in endpointTotals()">
+              <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ row.label }}</th>
+              <td class="px-6 py-3 text-fg-muted">{{ row.billedAs }}</td>
+              <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm"><a href="/dashboard/usage" class="text-link underline underline-offset-4 hover:text-link-hover">See usage by day, filter by endpoint and export it</a></p>
+    </Section>
+  </div>
+
+  <div :if="checklistLoaded() && (!hasTraffic() || !checklistDone())" data-overview="checklist">
+    <Section title="Get set up" description="Each step ticks itself off once your account shows it is done.">
+      <ol class="flex flex-col bg-panel border border-line divide-line divide-y rounded-panel">
+        <li :for="step in steps()" class="flex gap-4 items-start px-6 py-4" :data-overview-step="step.id" :data-state="step.state">
+          <span class="flex items-center justify-center shrink-0 mt-0.5 h-5 w-5 text-xs rounded-full" :class="step.state === 'done' ? 'bg-accent-solid text-accent-ink' : 'border border-border text-fg-muted'" aria-hidden="true">{{ step.state === 'done' ? '✓' : '' }}</span>
+          <div class="min-w-0">
+            <p class="font-medium text-fg text-sm"><span class="sr-only">{{ stepStateLabel(step.state) }}: </span>{{ step.title }}</p>
+            <p class="mt-1 text-fg-muted text-sm">{{ step.detail }}</p>
+            <p :if="step.state === 'unknown'" class="mt-1 text-fg-muted text-xs">{{ step.id === 'email' ? 'Your account could not be checked just now; reload the page to try again.' : 'Your role cannot list the keys of this team. A member who manages keys can check this step.' }}</p>
+            <a :if="step.href && step.state === 'todo'" :href="step.href" class="inline-block mt-2 text-link text-sm underline underline-offset-4 hover:text-link-hover">{{ step.action }}</a>
+          </div>
+        </li>
+      </ol>
+    </Section>
+  </div>
+</div>
+@endsection

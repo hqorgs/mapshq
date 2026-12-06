@@ -46,6 +46,7 @@ import { teamCan } from '../app/Support/team-permissions'
 // `twoFactor` sends a member without a second factor to enrol first when the
 // team requires one (#72).
 route.group({ prefix: '/projects', middleware: ['auth', 'team', 'terms', 'twoFactor'] }, () => {
+  route.get('/', 'Actions/Project/ListProjectsAction').middleware(teamCan('keys.view'))
   route.post('/', 'Actions/Project/CreateProjectAction').middleware(teamCan('projects.manage'))
   route.patch('/{project}', 'Actions/Project/UpdateProjectAction').middleware(teamCan('projects.manage'))
   route.post('/{project}/archive', 'Actions/Project/ArchiveProjectAction').middleware(teamCan('projects.manage'))
@@ -67,33 +68,48 @@ route.group({ prefix: '/legal/terms', middleware: ['auth', 'team'] }, () => {
   route.post('/accept', 'Actions/Legal/AcceptTermsAction').middleware(teamCan('terms.accept'))
 })
 
+// The signed-in member's current team, role, permissions and other teams
+// (#125): what every dashboard page reads to show only the controls the role
+// holds. Every member may read it and the team's settings; owners and admins
+// change the settings (default project, early usage warnings).
+route.get('/team', 'Actions/Team/TeamContextAction').middleware(['auth', 'team'])
+route.get('/team/settings', 'Actions/Team/TeamSettingsAction').middleware(['auth', 'team'])
+route.patch('/team/settings', 'Actions/Team/UpdateTeamSettingsAction').middleware(['auth', 'team', 'twoFactor', teamCan('members.manage')])
+
+// Which team emails the signed-in person receives (#125), in every team.
+route.get('/account/notifications', 'Actions/Account/NotificationSettingsAction').middleware(['auth'])
+route.put('/account/notifications', 'Actions/Account/UpdateNotificationSettingsAction').middleware(['auth'])
+
 // The current team's security settings (#72): whether every member must use a
 // second factor. Owners and admins, like the members they apply to.
 route.get('/team/security', 'Actions/Team/TeamSecurityAction').middleware(['auth', 'team'])
-route.patch('/team/security', 'Actions/Team/UpdateTeamSecurityAction').middleware(['auth', 'team', teamCan('members.manage')])
+route.patch('/team/security', 'Actions/Team/UpdateTeamSecurityAction').middleware(['auth', 'team', 'twoFactor', teamCan('members.manage')])
 
 // The current team's audit log (#85): owners and admins only. Entries are
 // appended by the application and pruned by PruneAuditLogJob; nothing edits one.
-route.get('/audit-log', 'Actions/Audit/ListAuditLogAction').middleware(['auth', 'team', teamCan('audit.view')])
+route.get('/audit-log', 'Actions/Audit/ListAuditLogAction').middleware(['auth', 'team', 'twoFactor', teamCan('audit.view')])
+// The same entries as CSV, and the people who appear in them (#125).
+route.get('/audit-log/export', 'Actions/Audit/ExportAuditLogAction').middleware(['auth', 'team', 'twoFactor', teamCan('audit.view')]).rateLimit(10, 'minute')
+route.get('/audit-log/actors', 'Actions/Audit/AuditActorsAction').middleware(['auth', 'team', 'twoFactor', teamCan('audit.view')])
 
 // Customer webhooks (#86): the team's endpoints, their signing secrets, test
 // events and delivery logs. Another team's endpoint is a 404.
-route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', teamCan('webhooks.manage')] }, () => {
+route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('webhooks.manage')] }, () => {
   route.get('/', 'Actions/Webhook/ListWebhookEndpointsAction')
   route.post('/', 'Actions/Webhook/CreateWebhookEndpointAction')
   route.get('/events', 'Actions/Webhook/ListWebhookEventsAction')
   route.patch('/{endpoint}', 'Actions/Webhook/UpdateWebhookEndpointAction')
   route.delete('/{endpoint}', 'Actions/Webhook/DeleteWebhookEndpointAction')
   route.post('/{endpoint}/rotate-secret', 'Actions/Webhook/RotateWebhookSecretAction')
-  route.post('/{endpoint}/test', 'Actions/Webhook/SendTestWebhookAction')
+  route.post('/{endpoint}/test', 'Actions/Webhook/SendTestWebhookAction').middleware('throttle:30,1')
   route.get('/{endpoint}/deliveries', 'Actions/Webhook/ListWebhookDeliveriesAction')
-  route.post('/{endpoint}/deliveries/{delivery}/redeliver', 'Actions/Webhook/RedeliverWebhookAction')
+  route.post('/{endpoint}/deliveries/{delivery}/redeliver', 'Actions/Webhook/RedeliverWebhookAction').middleware('throttle:30,1')
 })
 
 // The current team's plan (#77): owners and billing members only. Checkout
 // and plan changes accept an Idempotency-Key header. Stripe's webhook, which
 // writes what these start, is the framework's POST /webhooks/payments (#78).
-route.group({ prefix: '/billing', middleware: ['auth', 'verified', teamCan('billing.manage'), 'terms'] }, () => {
+route.group({ prefix: '/billing', middleware: ['auth', 'verified', 'twoFactor', teamCan('billing.manage'), 'terms'] }, () => {
   route.get('/', 'Actions/Billing/BillingStatusAction')
   route.post('/checkout', 'Actions/Billing/StartCheckoutAction')
   route.post('/plan', 'Actions/Billing/ChangePlanAction')
@@ -102,4 +118,24 @@ route.group({ prefix: '/billing', middleware: ['auth', 'verified', teamCan('bill
   route.post('/portal', 'Actions/Billing/OpenBillingPortalAction')
   route.get('/invoices', 'Actions/Billing/ListInvoicesAction')
   route.get('/invoices/upcoming', 'Actions/Billing/UpcomingInvoiceAction')
+  route.get('/account', 'Actions/Billing/BillingAccountAction')
+  route.put('/details', 'Actions/Billing/UpdateBillingDetailsAction')
+})
+
+// The current team's usage this month (#121, #123): GET /v1/usage for the
+// dashboard, signed in rather than keyed. Every role may see it.
+route.get('/usage', 'Actions/Usage/TeamUsageAction').middleware(['auth', 'team', teamCan('usage.view')])
+
+// The dashboard playground (#124): the `/v1` actions, run for a key of the
+// current team that the member chose by id (app/Middleware/PlaygroundKey.ts),
+// so the browser never holds a key. Metered like `/v1` and labelled
+// `playground` in usage; each member spends their own request budget
+// (`throttle:playground`), never the key's, so trying queries cannot slow
+// an integration. No enumeration watch for the same reason.
+route.group({ prefix: '/playground', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('playground.use'), 'throttle:playground'] }, () => {
+  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests,suggest'])
+  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests'])
+  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['playgroundKey:geocode', 'meter:reverse_requests'])
+  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests,retrieve'])
+  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['playgroundKey:verify', 'meter:verify_requests'])
 })

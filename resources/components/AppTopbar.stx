@@ -26,6 +26,7 @@ defineClientPayload({ commands })
 </script>
 
 <script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
 import { useHotkey } from '@stacksjs/stx/composables'
 
 const navOpen = state(false)
@@ -46,6 +47,19 @@ function openPalette() {
 function go(href: string) {
   paletteOpen.set(false)
   navigate(href)
+}
+
+async function signOut(): Promise<void> {
+  try {
+    await fetch('/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ Accept: 'application/json' }),
+    })
+  }
+  finally {
+    navigate('/login')
+  }
 }
 
 useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
@@ -105,7 +119,7 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
           <DropdownItem as="a" href="/docs" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Docs</DropdownItem>
         </div>
         <div class="py-1">
-          <DropdownItem as="a" href="/logout" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Sign out</DropdownItem>
+          <DropdownItem as="button" type="button" @click="signOut" className="block px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover">Sign out</DropdownItem>
         </div>
       </DropdownItems>
     </Dropdown>

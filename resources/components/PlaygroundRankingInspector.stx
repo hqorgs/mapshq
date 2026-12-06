@@ -1,0 +1,191 @@
+{{-- Why one playground result ranked where it did (#124).
+
+  Bind `inspection` to an object the page computes:
+  { result, entry, expected, shareSum, buckets, weights }, where `entry` is
+  the result's score parts from the playground endpoint's `debug` list
+  (DebugEntry in resources/components/PlaygroundState.ts), `expected` the
+  relevance its tier and blend give, and `shareSum` the blend its shares add
+  up to, when the answer names them. Ranking happens in app/Search/rank.ts:
+  the text-match tier first, then the blend inside it. --}}
+<script client>
+const inspection = useReactiveProp('inspection', null, { parse: (v: unknown) => v })
+
+function view(): any {
+  return inspection() || {}
+}
+
+function entry(): any {
+  return view().entry || null
+}
+
+function percent(value: unknown): string {
+  const n = Number(value)
+  return Number.isFinite(n) ? `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%` : '-'
+}
+
+function fixed(value: unknown, digits = 4): string {
+  const n = Number(value)
+  return Number.isFinite(n) ? n.toFixed(digits) : '-'
+}
+
+function metres(value: unknown): string {
+  const n = Number(value)
+  if (!Number.isFinite(n))
+    return ''
+  return n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)} km` : `${Math.round(n)} m`
+}
+
+const NUMBER_STEP: Record<string, string> = {
+  exact: 'Exact house number found',
+  interpolated: 'Interpolated between neighbouring numbers',
+  none: 'No house number resolved',
+}
+
+const REASON: Record<string, string> = {
+  'primary': 'Primary reading',
+  'postcode-not-number': 'Leading number read as a postcode',
+  'other-profile': 'Read with another country\'s profile',
+}
+
+/** The blend's parts, with the weight each carried for this result when the answer says. */
+function shares(): Array<{ part: string, label: string, value: number, weight: string, detail: string }> {
+  const e = entry()
+  if (!e)
+    return []
+  const applied = Array.isArray(e.shares) ? e.shares : null
+  const weightOf = (part: string): string => {
+    if (applied) {
+      const found = applied.find((s: any) => s.part === part)
+      return found ? fixed(found.weight, 2) : 'not applied'
+    }
+    const configured = view().weights?.[part]
+    return typeof configured === 'number' ? `${fixed(configured, 2)} (configured)` : '-'
+  }
+  const resolution = e.resolution || {}
+  return [
+    {
+      part: 'number',
+      label: 'House number',
+      value: Number(e.number) || 0,
+      weight: weightOf('number'),
+      detail: [resolution.numberHit ? NUMBER_STEP[resolution.numberHit] || resolution.numberHit : '', resolution.houseNumber ? `number ${resolution.houseNumber}` : '', resolution.confidence ? `confidence ${resolution.confidence}` : '', resolution.accuracy ? `accuracy ${resolution.accuracy}` : ''].filter(Boolean).join(' · '),
+    },
+    {
+      part: 'distance',
+      label: 'Closeness to proximity',
+      value: Number(e.distance) || 0,
+      weight: weightOf('distance'),
+      detail: metres(e.distanceMeters) ? `${metres(e.distanceMeters)} from the proximity point` : '',
+    },
+    {
+      part: 'importance',
+      label: 'Importance',
+      value: Number(e.importance) || 0,
+      weight: weightOf('importance'),
+      detail: Number.isFinite(Number(e.importanceRaw)) ? `raw importance ${Number(e.importanceRaw).toLocaleString()}` : '',
+    },
+  ]
+}
+
+function hypothesisText(): string {
+  const h = entry()?.hypothesis
+  if (!h)
+    return ''
+  return [`#${Number(h.index) + 1}`, REASON[h.reason] || h.reason, h.country ? `${h.country} profile${h.source ? ` (from ${h.source})` : ''}` : '', h.houseNumber ? `house number ${h.houseNumber}` : '', h.postcode ? `postcode ${h.postcode}` : '', h.unit ? `unit ${h.unit}` : ''].filter(Boolean).join(' · ')
+}
+
+function textMatch(): string {
+  const t = entry()?.text
+  if (!t)
+    return ''
+  return [`score ${fixed(t.score, 3)}`, Number(t.typos) ? `${t.typos} typo${Number(t.typos) === 1 ? '' : 's'}` : 'no typos', Number(t.droppedTokens) ? `${t.droppedTokens} trailing word${Number(t.droppedTokens) === 1 ? '' : 's'} dropped` : ''].filter(Boolean).join(' · ')
+}
+
+function matchedFields(): string[] {
+  const fields = entry()?.text?.fields
+  return Array.isArray(fields) ? fields.map(String) : []
+}
+
+function relevanceAgrees(): boolean {
+  const v = view()
+  return typeof v.expected === 'number' && typeof v.result?.relevance === 'number' && Math.abs(v.expected - v.result.relevance) < 1e-9
+}
+
+function summaryLine(): string {
+  const v = view()
+  const e = entry()
+  if (!e)
+    return ''
+  return `Relevance ${fixed(v.result?.relevance)} · tier ${e.tier} of ${v.buckets * 2} · blend ${fixed(e.blend)}`
+}
+
+function bucketLine(): string {
+  const e = entry()
+  if (!e)
+    return ''
+  const kind = e.kind || (e.tier % 2 === 1 ? 'street' : 'place')
+  const text = textMatch()
+  return `${e.bucket} of ${view().buckets - 1} (${kind}${text ? ` · ${text}` : ''})`
+}
+
+function relevanceLine(): string {
+  const v = view()
+  const e = entry()
+  if (!e || typeof v.expected !== 'number')
+    return ''
+  const sum = `(tier ${e.tier} + blend ${fixed(e.blend)}) / ${v.buckets * 2} = ${fixed(v.expected, 6)}`
+  const verdict = relevanceAgrees() ? ', the relevance returned.' : `, but the result says ${fixed(v.result?.relevance, 6)}.`
+  const shareSum = typeof v.shareSum === 'number' ? ` The applied shares add up to ${fixed(v.shareSum)}.` : ''
+  return sum + verdict + shareSum
+}
+
+function barStyle(share: { value: number }): string {
+  return `width: ${percent(share.value)}`
+}
+
+function weightLine(share: { value: number, weight: string }): string {
+  return `${fixed(share.value, 3)} × ${share.weight}`
+}
+</script>
+
+<div class="p-4 bg-panel border border-line rounded-panel" data-playground="inspector">
+  <p :if="!view().result" class="text-fg-muted text-sm">Choose a result to see why it ranked where it did.</p>
+  <p :if="view().result && !entry()" class="text-fg-muted text-sm">This answer carries no score parts for the result.</p>
+
+  <div :if="entry()" class="flex flex-col gap-4">
+    <div>
+      <p class="font-medium text-fg text-sm">{{ view().result ? view().result.text : '' }}</p>
+      <p class="mt-0.5 text-fg-muted text-xs">{{ summaryLine() }}</p>
+    </div>
+
+    <dl class="grid gap-x-4 gap-y-2 grid-cols-[auto_1fr] text-sm">
+      <dt class="text-fg-muted">Text-match bucket</dt>
+      <dd class="text-fg">{{ bucketLine() }}</dd>
+      <dt class="text-fg-muted">Matched fields</dt>
+      <dd class="text-fg">
+        <span :if="matchedFields().length === 0" class="text-fg-muted">Not reported</span>
+        <span :for="field in matchedFields()" class="inline-block mr-1 px-1.5 py-0.5 font-mono text-xs bg-surface border border-line rounded-control">{{ field }}</span>
+      </dd>
+      <dt class="text-fg-muted">Hypothesis</dt>
+      <dd class="text-fg">{{ hypothesisText() || 'Not reported' }}</dd>
+    </dl>
+
+    <div>
+      <p class="mb-2 font-medium text-fg-muted text-xs uppercase tracking-wide">Inside the tier</p>
+      <ul class="flex flex-col gap-2">
+        <li :for="share in shares()" class="text-sm" :data-playground-share="share.part">
+          <div class="flex justify-between gap-3">
+            <span class="text-fg">{{ share.label }}</span>
+            <span class="font-mono text-fg-muted text-xs">{{ weightLine(share) }}</span>
+          </div>
+          <div class="mt-1 h-1.5 bg-surface rounded-full overflow-hidden" role="presentation">
+            <div class="h-full bg-accent-solid" :style="barStyle(share)"></div>
+          </div>
+          <p :if="share.detail" class="mt-0.5 text-fg-muted text-xs">{{ share.detail }}</p>
+        </li>
+      </ul>
+    </div>
+
+    <p :if="relevanceLine()" class="text-xs" :class="relevanceAgrees() ? 'text-fg-muted' : 'text-danger'" data-playground="relevance-check">{{ relevanceLine() }}</p>
+  </div>
+</div>

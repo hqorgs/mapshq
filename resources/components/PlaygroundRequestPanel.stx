@@ -1,0 +1,26 @@
+{{-- The request a playground state stands for (#124): the exact `/v1` URL, a
+  curl command and the ts-maps call, each with a copy button (CodeBlock).
+
+  Bind `url`, `curl` and `snippet` to strings the page derives from its state
+  (resources/components/PlaygroundState.ts). None of them ever holds a key:
+  curl reads it from `$MAPSHQ_KEY` and ts-maps from `process.env.MAPSHQ_KEY`. --}}
+<script client>
+const urlValue = useReactiveProp('url', '', { parse: (v: unknown) => String(v ?? '') })
+const curlValue = useReactiveProp('curl', '', { parse: (v: unknown) => String(v ?? '') })
+const snippetValue = useReactiveProp('snippet', '', { parse: (v: unknown) => String(v ?? '') })
+</script>
+
+<div class="flex flex-col gap-4" data-playground="request">
+  <div>
+    <p class="mb-1.5 font-medium text-fg-muted text-xs">URL</p>
+    <CodeBlock :code="urlValue()" language="text" />
+  </div>
+  <div>
+    <p class="mb-1.5 font-medium text-fg-muted text-xs">curl</p>
+    <CodeBlock :code="curlValue()" language="bash" />
+  </div>
+  <div>
+    <p class="mb-1.5 font-medium text-fg-muted text-xs">ts-maps</p>
+    <CodeBlock :code="snippetValue()" language="typescript" />
+  </div>
+</div>

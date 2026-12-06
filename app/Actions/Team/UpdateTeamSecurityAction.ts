@@ -31,10 +31,10 @@ export default new Action({
       return response.json({ message: 'require_two_factor must be true or false.' }, { status: 422 })
 
     const before = await teamRequiresTwoFactor(Number(teamId))
-    if (raw && !before) {
+    if (raw !== before) {
       const user = await authenticatedUser(request as never)
       if (!user?.id || !await hasSecondFactor(Number(user.id)))
-        return response.json({ code: 'two_factor_required', message: 'Turn on two-factor authentication for yourself before requiring it of your team.', enrol_url: ENROL_URL }, { status: 409 })
+        return response.json({ code: 'two_factor_required', message: raw ? 'Turn on two-factor authentication for yourself before requiring it of your team.' : 'Turn on two-factor authentication before changing your team\'s two-factor policy.', enrol_url: ENROL_URL }, { status: 409 })
     }
 
     if (raw !== before) {

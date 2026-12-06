@@ -1,0 +1,376 @@
+<script server>
+/**
+ * Audit log (#125): who did what to the team, and when, for keys, projects,
+ * members and roles, ownership, the plan and billing details, webhooks and
+ * team security; filtered by actor, action and date, and exported as CSV.
+ *
+ * Everything here reads `/api/audit-log`, `/api/audit-log/actors` and
+ * `/api/audit-log/export` (#85, app/Audit/log.ts). The log is append-only:
+ * the page reads it and never changes it. Only roles holding `audit.view`
+ * (config/mapshq.ts `teamPermissions`) see it; the API refuses anyone else.
+ */
+import mapshq from '~/config/mapshq'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Audit log'
+const navActive = '/dashboard/audit'
+
+/**
+ * The families of actions the application and the framework record, for the
+ * action filter: each is sent as `family.*`. Members, invitations, ownership
+ * and team settings are all `team.*` (`team.member_invited`, ...).
+ */
+const families = [
+  { value: 'api_key.*', label: 'API keys' },
+  { value: 'project.*', label: 'Projects' },
+  { value: 'team.*', label: 'Members, invitations, ownership and team settings' },
+  { value: 'subscription.*', label: 'Subscription changes from Stripe' },
+  { value: 'billing.*', label: 'Plan changes and billing details' },
+  { value: 'webhook.*', label: 'Webhooks' },
+  { value: 'legal.*', label: 'Terms of service' },
+  { value: 'audit_log.*', label: 'Audit log exports' },
+]
+
+const pageSize = 50
+const retentionDays = mapshq.privacy.retention.auditLogDays
+const auditors = (mapshq.teamPermissions['audit.view'] as readonly string[]).map(role => `${role}s`).join(' and ')
+
+defineClientPayload({ families, pageSize, auditors, retentionDays })
+</script>
+
+<script client>
+interface TeamContext {
+  team: { id: number, name: string }
+  role: string
+  permissions: Record<string, boolean>
+}
+
+interface Entry {
+  id: number
+  action: string
+  description: string
+  actor: { user_id: number | null, causer: string | null }
+  target: { type: string | null, id: number | null }
+  properties: Record<string, any> | null
+  changes: Record<string, { from: unknown, to: unknown }> | null
+  ip_address: string | null
+  created_at: string
+}
+
+interface Actor {
+  id: number
+  name: string
+  email: string | null
+}
+
+interface Filters {
+  actor: string
+  action: string
+  from: string
+  to: string
+}
+
+// loading | ready | denied | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state({ message: '', enrolUrl: '', acceptUrl: '' })
+const context = state<TeamContext | null>(null)
+
+const actors = state<Actor[]>([])
+const entries = state<Entry[]>([])
+const nextBefore = state<number | null>(null)
+const listBusy = state(false)
+const listError = state('')
+
+const routeInfo = useRoute()
+const initial = new URLSearchParams(routeInfo.query)
+const filters = state<Filters>({
+  actor: initial.get('actor') || '',
+  action: initial.get('action') || '',
+  from: initial.get('from') || '',
+  to: initial.get('to') || '',
+})
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function call(path: string): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (res.status === 401)
+      loginRedirect()
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.message || data?.error || fallback)
+}
+
+const can = (permission: string): boolean => context()?.permissions?.[permission] === true
+
+/** The filters as a query string, without empty ones: the list and the export share it. */
+function query(extra: Record<string, string> = {}): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries({ ...filters(), ...extra })) {
+    if (value)
+      params.set(key, value)
+  }
+  return params.toString()
+}
+
+/** The CSV export of everything the current filters match. */
+function exportUrl(): string {
+  const q = query()
+  return `/api/audit-log/export${q ? `?${q}` : ''}`
+}
+
+const filtered = (): boolean => Object.values(filters()).some(Boolean)
+
+/** The action options: the families, and an exact action from a shared link. */
+function actionOptions(): Array<{ value: string, label: string }> {
+  const current = filters().action
+  return current && !families.some(f => f.value === current) ? [...families, { value: current, label: current }] : families
+}
+
+function actorName(entry: Entry): string {
+  if (entry.actor.user_id !== null) {
+    const known = actors().find(a => a.id === entry.actor.user_id)
+    return known ? known.name : `User #${entry.actor.user_id}`
+  }
+  return entry.actor.causer === 'system' ? 'System (Stripe or a scheduled job)' : 'Unknown'
+}
+
+function actorEmail(entry: Entry): string {
+  return entry.actor.user_id === null ? '' : actors().find(a => a.id === entry.actor.user_id)?.email || ''
+}
+
+/** What the entry was about: its type, and a name from the entry where it has one. */
+function targetLabel(entry: Entry): string {
+  const type = entry.target.type
+  if (!type)
+    return '-'
+  const p = entry.properties || {}
+  const userId = Number(p.user_id)
+  const person = Number.isFinite(userId) && userId > 0 ? actors().find(a => a.id === userId)?.name : ''
+  const name = p.name || p.email || person || p.url || ''
+  const hint = p.hint ? ` (${p.hint})` : ''
+  return name ? `${type}: ${name}${hint}` : `${type}${entry.target.id !== null ? ` #${entry.target.id}` : ''}`
+}
+
+function shown(value: unknown): string {
+  if (value === null || value === undefined || value === '')
+    return 'none'
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+/** Each change as "field: from → to", leaving out bookkeeping timestamps. */
+function changeLines(entry: Entry): string[] {
+  return Object.entries(entry.changes || {})
+    .filter(([field]) => field !== 'updated_at')
+    .map(([field, change]) => `${field.replace(/_/g, ' ')}: ${shown(change?.from)} → ${shown(change?.to)}`)
+}
+
+function moment(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
+}
+
+async function load(): Promise<void> {
+  const { status, data } = await call('/api/team')
+  if (status === 403) {
+    forbidden.set({ message: message(data, 'You must belong to a team to see its audit log.'), enrolUrl: '', acceptUrl: '' })
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200 || !data?.data) {
+    pageError.set(message(data, 'Your team could not be loaded.'))
+    view.set('error')
+    return
+  }
+  context.set(data.data)
+  if (!can('audit.view')) {
+    view.set('denied')
+    return
+  }
+  const people = await call('/api/audit-log/actors')
+  if (people.status === 403) {
+    refuse(people.data)
+    return
+  }
+  actors.set(Array.isArray(people.data?.data) ? people.data.data : [])
+  view.set('ready')
+  await loadEntries(false)
+}
+
+/** A refusal from the log's own routes: the role, a second factor or the terms. */
+function refuse(data: any): void {
+  forbidden.set({
+    message: message(data, `Only the team's ${auditors} see the audit log.`),
+    enrolUrl: data?.code === 'two_factor_required' ? String(data.enrol_url || '/dashboard/settings/security') : '',
+    acceptUrl: data?.code === 'terms_not_accepted' ? String(data.accept_url || '/legal/accept') : '',
+  })
+  view.set(data?.code ? 'forbidden' : 'denied')
+}
+
+async function loadEntries(more: boolean): Promise<void> {
+  if (listBusy())
+    return
+  listBusy.set(true)
+  listError.set('')
+  try {
+    const extra: Record<string, string> = { limit: String(pageSize) }
+    if (more && nextBefore() !== null)
+      extra.before = String(nextBefore())
+    const { status, data } = await call(`/api/audit-log?${query(extra)}`)
+    if (status === 403) {
+      refuse(data)
+      return
+    }
+    if (status !== 200) {
+      listError.set(message(data, 'The audit log could not be loaded.'))
+      if (!more)
+        entries.set([])
+      return
+    }
+    const page: Entry[] = Array.isArray(data.data) ? data.data : []
+    entries.set(more ? [...entries(), ...page] : page)
+    nextBefore.set(data.next_before ?? null)
+  }
+  finally {
+    listBusy.set(false)
+  }
+}
+
+function applyFilters(): void {
+  if (typeof history !== 'undefined' && typeof location !== 'undefined') {
+    const q = query()
+    history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}`)
+  }
+  nextBefore.set(null)
+  loadEntries(false)
+}
+
+function setFilter(field: keyof Filters, event: Event): void {
+  filters.set({ ...filters(), [field]: (event.target as HTMLSelectElement).value })
+  applyFilters()
+}
+
+function localDay(value: Date | string): string {
+  const date = new Date(value)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function pickRange(detail: { start: Date | string | null, end: Date | string | null } | null): void {
+  if (!detail || !detail.start || !detail.end)
+    filters.set({ ...filters(), from: '', to: '' })
+  else
+    filters.set({ ...filters(), from: localDay(detail.start), to: localDay(detail.end) })
+  applyFilters()
+}
+
+function clearFilters(): void {
+  filters.set({ actor: '', action: '', from: '', to: '' })
+  applyFilters()
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Audit log" description="Who did what in your team, and when: API keys, projects, members and roles, the plan and billing, webhooks and security settings." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'denied'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-audit="denied" data-requires="audit.view">
+  <p>Only the team's {{ auditors }} see the audit log.</p>
+  <p class="mt-1 text-fg-muted">You are {{ context()?.role === 'admin' || context()?.role === 'owner' ? 'an' : 'a' }} {{ context()?.role }} of {{ context()?.team.name }}. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">See what each role can do</a>.</p>
+</div>
+<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-audit="forbidden">
+  <p>{{ forbidden().message }}</p>
+  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col" data-requires="audit.view">
+  <div class="flex flex-wrap gap-4 items-end justify-between mt-6" data-audit="filters">
+    <div class="flex flex-wrap gap-4 items-end">
+      <div>
+        <label for="audit-actor" class="block mb-1.5 font-medium text-fg-muted text-xs">Actor</label>
+        <select id="audit-actor" :value="filters().actor" @change="setFilter('actor', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="actor-filter">
+          <option value="">Everyone</option>
+          <option value="system" :selected="filters().actor === 'system'">System (Stripe and scheduled jobs)</option>
+          <option :for="actor in actors()" :value="String(actor.id)" :selected="filters().actor === String(actor.id)">{{ actor.name }}</option>
+        </select>
+      </div>
+      <div>
+        <label for="audit-action" class="block mb-1.5 font-medium text-fg-muted text-xs">Action</label>
+        <select id="audit-action" :value="filters().action" @change="setFilter('action', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="action-filter">
+          <option value="">All actions</option>
+          <option :for="family in actionOptions()" :value="family.value" :selected="filters().action === family.value">{{ family.label }}</option>
+        </select>
+      </div>
+      <div>
+        <span class="block mb-1.5 font-medium text-fg-muted text-xs">Dates (UTC)</span>
+        <div class="flex gap-2 items-center" data-audit="date-filter">
+          <DateRangePicker placeholder="Any date" @change="pickRange($event)" />
+          <span :if="filters().from && filters().to" class="text-fg-muted text-xs">{{ filters().from }} to {{ filters().to }}</span>
+        </div>
+      </div>
+      <button :if="filtered()" type="button" @click="clearFilters()" class="px-3 py-2 text-link text-sm underline underline-offset-4 hover:text-link-hover">Clear filters</button>
+    </div>
+    <a :href="exportUrl()" download class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-audit="export">Export CSV</a>
+  </div>
+  <p class="mt-2 text-fg-muted text-xs">The export holds every entry the filters match, not only those loaded below. Entries are kept for {{ retentionDays }} days, and nobody can change or delete one.</p>
+
+  <Section title="Entries" description="Newest first.">
+    <div :if="listError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ listError() }}</div>
+    <p :if="listBusy() && entries().length === 0" class="text-fg-muted text-sm">Loading entries...</p>
+
+    <div :if="!listBusy() && !listError() && entries().length === 0" data-audit="empty">
+      <EmptyState title="No entries" :description="filtered() ? 'Nothing matches these filters. Widen the dates or clear a filter.' : 'Changes to keys, projects, members, the plan and settings appear here as they happen.'" />
+    </div>
+
+    <div :if="entries().length > 0" class="overflow-x-auto bg-panel border border-line rounded-panel" data-audit="list">
+      <table class="w-full text-sm">
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-4 py-3 font-medium">When</th>
+            <th scope="col" class="px-4 py-3 font-medium">Actor</th>
+            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+            <th scope="col" class="px-4 py-3 font-medium">Target</th>
+            <th scope="col" class="px-4 py-3 font-medium">Changes</th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="entry in entries()" :data-entry="entry.id">
+            <td class="px-4 py-3 text-fg whitespace-nowrap align-top"><time :datetime="entry.created_at">{{ moment(entry.created_at) }}</time></td>
+            <td class="px-4 py-3 align-top">
+              <p class="text-fg">{{ actorName(entry) }}</p>
+              <p :if="actorEmail(entry)" class="text-fg-muted text-xs">{{ actorEmail(entry) }}</p>
+            </td>
+            <td class="px-4 py-3 align-top">
+              <p class="font-mono text-fg text-xs">{{ entry.action }}</p>
+              <p class="mt-0.5 text-fg-muted text-xs">{{ entry.description }}</p>
+            </td>
+            <td class="px-4 py-3 text-fg text-xs align-top">{{ targetLabel(entry) }}</td>
+            <td class="px-4 py-3 text-xs align-top">
+              <p :if="changeLines(entry).length === 0" class="text-fg-soft">-</p>
+              <p :for="line in changeLines(entry)" class="break-all font-mono text-fg">{{ line }}</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button :if="nextBefore() !== null" type="button" :disabled="listBusy()" @click="loadEntries(true)" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-audit="more">Load older entries</button>
+  </Section>
+</div>
+@endsection

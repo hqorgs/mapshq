@@ -2,16 +2,64 @@
 /**
  * The re-acceptance prompt (#87). EnsureTermsAccepted sends a signed-in team
  * here when `legal.termsVersion` is newer than the version it accepted; the
- * form posts to AcceptTermsAction and returns to `return`.
+ * form posts to AcceptTermsAction with CSRF protection and returns to `return`.
  */
+import { sameSitePath } from '@stacksjs/defaults/app/Actions/form-return'
 import { currentTermsVersion } from '~/app/Legal/terms'
 
 const pageTitle = 'Accept the updated terms'
 const noindex = true
 const version = currentTermsVersion()
 const requested = typeof query !== 'undefined' && query && typeof query.return === 'string' ? query.return : ''
-// Only a path on this site; AcceptTermsAction checks it again.
-const returnPath = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/dashboard'
+// Only a path on this site (never //host or /\host); AcceptTermsAction checks it again.
+const returnPath = sameSitePath(requested) ?? '/dashboard/billing'
+
+defineClientPayload({ version, returnPath })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+const agreed = state(false)
+const busy = state(false)
+const error = state('')
+
+async function accept(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  if (!agreed()) {
+    error.set('Please confirm that you have read and accept the terms of service.')
+    return
+  }
+  busy.set(true)
+  error.set('')
+  try {
+    const res = await fetch('/api/legal/terms/accept', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify({ version, agree: true }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401) {
+      navigate(`/login?next=${encodeURIComponent(`/legal/accept?return=${returnPath}`)}`)
+      return
+    }
+    if (!res.ok) {
+      error.set(String(data?.message || data?.error || 'Could not record terms acceptance.'))
+      return
+    }
+    const separator = returnPath.includes('?') ? '&' : '?'
+    navigate(`${returnPath}${separator}terms=accepted`)
+  }
+  catch {
+    error.set('Network error. Please try again.')
+  }
+  finally {
+    busy.set(false)
+  }
+}
 </script>
 
 @extends('default')
@@ -25,14 +73,13 @@ const returnPath = requested.startsWith('/') && !requested.startsWith('//') ? re
     <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/privacy">Privacy policy</a></li>
     <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/dpa">Data processing addendum</a></li>
   </ul>
-  <form method="post" action="/api/legal/terms/accept" class="flex flex-col gap-4 mt-8 p-6 bg-panel border border-line rounded-panel">
-    <input type="hidden" name="version" value="{{ version }}">
-    <input type="hidden" name="return" value="{{ returnPath }}">
+  <form @submit="accept" class="flex flex-col gap-4 mt-8 p-6 bg-panel border border-line rounded-panel">
+    <div :if="error()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
     <label class="flex gap-3 items-start text-fg text-sm">
-      <input type="checkbox" name="agree" required class="mt-0.5 size-4">
+      <input type="checkbox" name="agree" required :checked="agreed()" @change="agreed.set(($event.target as HTMLInputElement).checked)" class="mt-0.5 size-4">
       <span>I have read the terms of service and accept them for my team.</span>
     </label>
-    <button type="submit" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Accept and continue</button>
+    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? 'Saving...' : 'Accept and continue' }}</button>
   </form>
 </div>
 @endsection

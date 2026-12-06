@@ -10,6 +10,7 @@ role may do is one matrix, `teamPermissions` in `config/mapshq.ts` (#84):
 | `projects.manage`: create, rename, archive and restore projects | yes | yes | | yes | |
 | `billing.manage`: plan, checkout, portal and invoices (`/api/billing`) | yes | | yes | | |
 | `usage.view`: usage reports | yes | yes | yes | yes | yes |
+| `playground.use`: run queries in the dashboard playground, billed to the team | yes | yes | | yes | |
 | `members.manage`: invite, change roles, remove members | yes | yes | | | |
 | `audit.view`: the audit log ([audit-log.md](audit-log.md)) | yes | yes | | | |
 | `webhooks.manage`: webhook endpoints ([webhooks.md](webhooks.md)) | yes | yes | | yes | |

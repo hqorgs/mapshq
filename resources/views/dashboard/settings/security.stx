@@ -1,13 +1,23 @@
 <script server>
 /**
- * Security settings (#72): two-factor authentication with an authenticator
- * app, and passkeys. Everything here is the framework's own auth routes
- * (defaults/routes/auth.ts); this page is only their interface.
+ * Security settings (#72, #125): two-factor authentication with an
+ * authenticator app, passkeys, where the account is signed in, and connected
+ * provider accounts. Everything here is the framework's own auth routes
+ * (defaults/routes/auth.ts); this page is only their interface. The sessions
+ * and connected-account requests are in resources/components/SettingsApi.ts.
  *
  * What needs proof of the person, beyond being signed in, is checked by those
  * routes rather than here: turning two-factor off takes the password, new
  * recovery codes take a current code, and the last passkey goes only with the
  * password. Recovery codes are never shown again after the moment they are made.
+ *
+ * Sessions (`GET /me/sessions`) mark the one making the request; the API
+ * refuses to revoke that one (`DELETE /me/sessions/{id}` answers 422), so the
+ * page offers Sign out for it instead. A provider account cannot be
+ * disconnected when it is the only way back in (422, `last-sign-in-method`).
+ * Connecting one is `GET /auth/{provider}?intent=link`, offered for each
+ * provider the API lists as configured; it lands back here with
+ * `?social_linked=` or `?social_error=`.
  */
 definePageMeta({ middleware: ['auth'] })
 
@@ -18,6 +28,24 @@ const navActive = '/dashboard/settings'
 <script client>
 import { browserSupportsWebAuthn, startRegistration } from '@stacksjs/auth/passkeys-browser'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { connectProviderUrl, deviceLabel, providerLabel, settingsApi } from '../../../components/SettingsApi'
+
+interface BrowserSession {
+  id: string
+  current: boolean
+  userAgent: string | null
+  ipAddress: string | null
+  createdAt: string | null
+  lastSeenAt: string | null
+  expiresAt: string | null
+}
+
+interface LinkedAccount {
+  id: number
+  provider: string
+  email: string | null
+  linkedAt: string | null
+}
 
 // Two-factor: loading | off | setup | on
 const twoFactor = state('loading')
@@ -31,7 +59,8 @@ const twoFactorError = state('')
 const twoFactorBusy = state(false)
 
 // Sent here by RequireTwoFactor (`?required=1&return=`) when the team requires a second factor.
-const query = new URLSearchParams(useRoute().query)
+const routeInfo = useRoute()
+const query = new URLSearchParams(routeInfo.query)
 const required = query.get('required') === '1'
 const returnTo = (() => {
   const target = query.get('return') || ''
@@ -53,19 +82,42 @@ const removePassword = state('')
 const passkeyError = state('')
 const passkeyBusy = state(false)
 
+const sessions = state<BrowserSession[]>([])
+const sessionsLoaded = state(false)
+const sessionsError = state('')
+const sessionNotice = state('')
+const sessionBusy = state('')
+
+const linked = state<LinkedAccount[]>([])
+const providers = state<string[]>([])
+const socialLoaded = state(false)
+const socialError = state('')
+const socialNotice = state('')
+const unlinking = state(0)
+// Where a connect started here landed: `?social_linked=<provider>` or `?social_error=<message>`.
+const socialLinked = query.get('social_linked') || ''
+const socialLandingError = query.get('social_error') || ''
+
 async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
-  const res = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    headers: method === 'GET'
-      ? { Accept: 'application/json' }
-      : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (res.status === 401 && method === 'GET')
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
-  const data = await res.json().catch(() => ({}))
-  return { status: res.status, data }
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401) {
+      const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+      navigate(`/login?next=${encodeURIComponent(next)}`)
+    }
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please try again.' } }
+  }
 }
 
 function message(data: any, fallback: string): string {
@@ -74,8 +126,11 @@ function message(data: any, fallback: string): string {
 
 async function loadTwoFactor(): Promise<void> {
   const { status, data } = await call('/two-factor')
-  if (status !== 200)
+  if (status !== 200) {
+    twoFactorError.set(message(data, 'Could not load two-factor authentication status.'))
+    twoFactor.set('off')
     return
+  }
   twoFactor.set(data.enabled ? 'on' : 'off')
   remaining.set(Number(data.recovery_codes_remaining || 0))
 }
@@ -159,6 +214,8 @@ async function loadPasskeys(): Promise<void> {
   const { status, data } = await call('/auth/passkeys')
   if (status === 200)
     passkeys.set(Array.isArray(data.passkeys) ? data.passkeys : [])
+  else
+    passkeyError.set(message(data, 'Could not load passkeys.'))
   passkeysLoaded.set(true)
 }
 
@@ -267,17 +324,95 @@ function when(value: unknown): string {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+async function loadSessions(): Promise<void> {
+  const request = settingsApi.sessions()
+  const { status, data } = await call(request.path, request.method)
+  if (status === 200)
+    sessions.set(Array.isArray(data.data) ? data.data : [])
+  else
+    sessionsError.set(message(data, 'Could not load where you are signed in.'))
+  sessionsLoaded.set(true)
+}
+
+async function revokeSession(session: BrowserSession): Promise<void> {
+  if (sessionBusy() || session.current)
+    return
+  sessionBusy.set(session.id)
+  sessionsError.set('')
+  sessionNotice.set('')
+  const request = settingsApi.revokeSession(session.id)
+  const { status, data } = await call(request.path, request.method)
+  sessionBusy.set('')
+  if (status !== 200) {
+    sessionsError.set(message(data, 'Could not sign that device out.'))
+    return
+  }
+  sessionNotice.set(`Signed out ${deviceLabel(session.userAgent)}.`)
+  await loadSessions()
+}
+
+async function signOutHere(): Promise<void> {
+  const request = settingsApi.signOut()
+  await call(request.path, request.method, request.body)
+  navigate('/login')
+}
+
+async function loadSocial(): Promise<void> {
+  const request = settingsApi.socialAccounts()
+  const { status, data } = await call(request.path, request.method)
+  if (status === 200) {
+    linked.set(Array.isArray(data.data) ? data.data : [])
+    providers.set(Array.isArray(data.providers) ? data.providers.map(String) : [])
+  }
+  else {
+    socialError.set(message(data, 'Could not load your connected accounts.'))
+  }
+  socialLoaded.set(true)
+}
+
+async function unlink(account: LinkedAccount): Promise<void> {
+  if (unlinking())
+    return
+  unlinking.set(account.id)
+  socialError.set('')
+  socialNotice.set('')
+  const request = settingsApi.unlinkSocialAccount(account.id)
+  const { status, data } = await call(request.path, request.method)
+  unlinking.set(0)
+  if (status !== 200) {
+    socialError.set(message(data, `Could not disconnect ${providerLabel(account.provider)}.`))
+    return
+  }
+  socialNotice.set(`Disconnected ${providerLabel(account.provider)}. You can no longer sign in with it.`)
+  await loadSocial()
+}
+
+/** Configured providers the person has not connected yet. */
+const connectable = () => providers().filter(provider => !linked().some(account => account.provider === provider))
+
+function seen(value: unknown): string {
+  if (!value)
+    return 'unknown'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
 passkeysSupported.set(browserSupportsWebAuthn())
 loadTwoFactor()
 loadPasskeys()
 loadTeam()
+loadSessions()
+loadSocial()
 </script>
 
 @extends('dashboard')
 @section('content')
-<PageHeader title="Security" description="How you sign in to MapsHQ." />
+<PageHeader title="Settings" description="Your team's name and defaults, and your own account." />
+<SettingsNav active="security" />
+<div class="pt-6">
+<h2 class="sr-only">Security</h2>
 
-<div :if="required && team().loaded && !team().has_second_factor" role="alert" class="mb-6 px-4 py-3 text-amber-900 text-sm bg-amber-50 border border-amber-200 rounded-panel">
+<div :if="required && team().loaded && !team().has_second_factor" role="alert" class="mb-6 px-4 py-3 text-sm text-warning-soft-ink bg-warning-soft border border-line rounded-panel">
   Your team requires two-factor authentication. Turn on an authenticator app or add a passkey below to manage API keys.
 </div>
 <div :if="required && returnTo && team().has_second_factor" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">
@@ -286,9 +421,9 @@ loadTeam()
 
 <Section title="Two-factor authentication" description="A six-digit code from an authenticator app, asked for after your password.">
   <div class="p-6 bg-panel border border-line rounded-panel" data-security="two-factor">
-    <div :if="twoFactorError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ twoFactorError() }}</div>
+    <div :if="twoFactorError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ twoFactorError() }}</div>
 
-    <p :if="twoFactor() === 'loading'" class="text-fg-muted text-sm">Checking…</p>
+    <p :if="twoFactor() === 'loading'" class="text-fg-muted text-sm">Checking...</p>
 
     <div :if="twoFactor() === 'off'">
       <p class="text-fg text-sm">Two-factor authentication is <strong>off</strong>. Anyone with your password can sign in.</p>
@@ -297,7 +432,7 @@ loadTeam()
 
     <form :if="twoFactor() === 'setup'" @submit="confirmSetup" class="flex flex-col gap-4">
       <p class="text-fg text-sm">Scan this with your authenticator app, then enter the code it shows.</p>
-      <div class="p-2 size-48 bg-white rounded-control [&>svg]:size-full" :html="setup().qr" aria-label="QR code for your authenticator app"></div>
+      <div role="img" class="p-2 size-48 bg-white rounded-control [&>svg]:size-full" :html="setup().qr" aria-label="QR code for your authenticator app"></div>
       <p class="text-fg-muted text-xs">Can't scan it? Enter this key instead: <code class="break-all font-mono text-fg">{{ setup().secret }}</code></p>
       <label for="setup-code" class="font-medium text-fg-muted text-xs">Code from the app</label>
       <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" :model="setupCode" class="px-3.5 py-2.5 max-w-48 font-mono text-fg text-sm tracking-[0.2em] bg-surface border border-border rounded-control">
@@ -331,7 +466,7 @@ loadTeam()
         <label for="disable-password" class="font-medium text-fg-muted text-xs">Turn off: confirm your password</label>
         <div class="flex gap-3">
           <input id="disable-password" name="password" type="password" autocomplete="current-password" required :model="disablePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
-          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-red-700 text-sm hover:bg-red-50 border border-red-200 rounded-control disabled:opacity-60">Turn off</button>
+          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Turn off</button>
         </div>
       </form>
     </div>
@@ -340,9 +475,9 @@ loadTeam()
 
 <Section title="Passkeys" description="Sign in with your fingerprint, face or device PIN instead of a password and code.">
   <div class="p-6 bg-panel border border-line rounded-panel" data-security="passkeys">
-    <div :if="passkeyError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ passkeyError() }}</div>
+    <div :if="passkeyError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ passkeyError() }}</div>
 
-    <p :if="passkeysLoaded() && passkeys().length === 0" class="text-fg-muted text-sm">You have no passkeys yet.</p>
+    <p :if="passkeysLoaded() && passkeys().length === 0 && !passkeyError()" class="text-fg-muted text-sm">You have no passkeys yet.</p>
 
     <ul :if="passkeys().length > 0" class="flex flex-col divide-line divide-y">
       <li :for="key in passkeys()" class="py-3">
@@ -353,19 +488,21 @@ loadTeam()
           </div>
           <div class="flex gap-2">
             <button type="button" @click="startRename(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rename</button>
-            <button type="button" @click="startRemove(key)" class="px-3 py-1.5 text-red-700 text-xs hover:bg-red-50 border border-red-200 rounded-control">Remove</button>
+            <button type="button" @click="startRemove(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Remove</button>
           </div>
         </div>
         <form :if="renaming() === key.id" @submit="saveRename" class="flex gap-3 mt-3">
           <label class="sr-only" for="rename-passkey">Passkey name</label>
           <input id="rename-passkey" type="text" maxlength="100" :model="renameValue" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
           <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Save</button>
+          <button type="button" @click="renaming.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-border rounded-control">Cancel</button>
         </form>
         <form :if="removing() === key.id" @submit="confirmRemove" class="flex flex-col gap-2 mt-3">
           <label for="remove-passkey-password" class="text-fg-muted text-xs">{{ passkeys().length === 1 ? 'This is your last passkey. Confirm your password to remove it.' : 'Remove this passkey? You can still sign in with your others.' }}</label>
           <div class="flex gap-3">
             <input :if="passkeys().length === 1" id="remove-passkey-password" type="password" autocomplete="current-password" required :model="removePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
-            <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-red-700 text-xs hover:bg-red-50 border border-red-200 rounded-control disabled:opacity-60">Remove</button>
+            <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Remove</button>
+            <button type="button" @click="removing.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-border rounded-control">Cancel</button>
           </div>
         </form>
       </li>
@@ -383,7 +520,7 @@ loadTeam()
 </Section>
 <Section title="Your team" description="Whether everyone on the team must sign in with a second factor.">
   <div :if="team().loaded" class="p-6 bg-panel border border-line rounded-panel" data-security="team">
-    <div :if="teamError()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ teamError() }}</div>
+    <div :if="teamError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ teamError() }}</div>
     <p class="text-fg text-sm">
       <span :if="team().require_two_factor">Your team <strong>requires</strong> two-factor authentication: members without an authenticator app or a passkey are asked to add one before they manage API keys. Keys keep working either way.</span>
       <span :if="!team().require_two_factor">Your team does not require two-factor authentication.</span>
@@ -396,4 +533,49 @@ loadTeam()
     <p :if="!team().can_manage" class="mt-2 text-fg-muted text-xs">Owners and admins change this.</p>
   </div>
 </Section>
+
+<Section title="Where you're signed in" description="Browsers and devices signed in to your account. Sign out any you don't recognise, then change your password.">
+  <div class="p-6 bg-panel border border-line rounded-panel" data-security="sessions">
+    <div :if="sessionsError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ sessionsError() }}</div>
+    <div :if="sessionNotice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ sessionNotice() }}</div>
+    <p :if="!sessionsLoaded()" class="text-fg-muted text-sm">Loading...</p>
+    <ul :if="sessions().length > 0" class="flex flex-col divide-line divide-y">
+      <li :for="session in sessions()" class="flex flex-wrap gap-3 items-center justify-between py-3" :data-session="session.id" :data-current="session.current ? 'true' : 'false'">
+        <div>
+          <p class="font-medium text-fg text-sm">{{ deviceLabel(session.userAgent) }} <span :if="session.current" class="ml-1 px-2 py-0.5 font-normal text-fg text-xs bg-surface border border-line rounded-pill">This browser</span></p>
+          <p class="text-fg-muted text-xs">{{ session.ipAddress || 'Unknown address' }} · last active {{ seen(session.lastSeenAt) }}<span :if="session.createdAt"> · signed in {{ seen(session.createdAt) }}</span></p>
+        </div>
+        <button :if="!session.current" type="button" :disabled="sessionBusy() !== ''" @click="revokeSession(session)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Sign out</button>
+        <button :if="session.current" type="button" @click="signOutHere" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Sign out of this browser</button>
+      </li>
+    </ul>
+    <p :if="sessions().some(session => session.current)" class="mt-3 text-fg-muted text-xs">Signing out of this browser ends the session you are using now; the others stay signed in.</p>
+  </div>
+</Section>
+
+<Section title="Connected accounts" description="Accounts at other providers you can sign in with.">
+  <div class="p-6 bg-panel border border-line rounded-panel" data-security="social">
+    <div :if="socialLinked" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">Connected {{ providerLabel(socialLinked) }}. You can now sign in with it.</div>
+    <div :if="socialLandingError" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ socialLandingError }}</div>
+    <div :if="socialError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ socialError() }}</div>
+    <div :if="socialNotice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ socialNotice() }}</div>
+    <p :if="!socialLoaded()" class="text-fg-muted text-sm">Loading...</p>
+    <p :if="socialLoaded() && !socialError() && linked().length === 0" class="text-fg-muted text-sm">No accounts connected.</p>
+    <ul :if="linked().length > 0" class="flex flex-col divide-line divide-y">
+      <li :for="account in linked()" class="flex flex-wrap gap-3 items-center justify-between py-3" :data-social="account.provider">
+        <div>
+          <p class="font-medium text-fg text-sm">{{ providerLabel(account.provider) }}</p>
+          <p class="text-fg-muted text-xs">{{ account.email || 'No email shared' }}<span :if="account.linkedAt"> · connected {{ when(account.linkedAt) }}</span></p>
+        </div>
+        <button type="button" :disabled="unlinking() !== 0" @click="unlink(account)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Disconnect</button>
+      </li>
+    </ul>
+    <p :if="linked().length > 0" class="mt-3 text-fg-muted text-xs">Your last connected account can't be disconnected while it is your only way back in: verify your email address or add a passkey first.</p>
+    <div :if="connectable().length > 0" class="flex flex-wrap gap-3 mt-4">
+      <a :for="provider in connectable()" :href="connectProviderUrl(provider)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" :data-connect="provider">Connect {{ providerLabel(provider) }}</a>
+    </div>
+    <p :if="socialLoaded() && !socialError() && providers().length === 0" class="mt-2 text-fg-muted text-xs">Signing in with another provider is not available.</p>
+  </div>
+</Section>
+</div>
 @endsection

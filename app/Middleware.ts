@@ -53,6 +53,7 @@ export default defineMiddleware({
   'terms': 'EnsureTermsAccepted',
   'twoFactor': 'RequireTwoFactor',
   'mapsKey': 'RequireMapsKey',
+  'playgroundKey': 'PlaygroundKey',
   'meter': 'MeterUsage',
   'enumeration': 'WatchEnumeration',
   // Add more middleware aliases here

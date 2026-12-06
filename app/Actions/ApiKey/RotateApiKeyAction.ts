@@ -4,7 +4,7 @@ import { config } from '@stacksjs/config'
 import { HttpError } from '@stacksjs/error-handling'
 import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
-import { findTeamKey, presentKey } from '../../Support/apiKeys'
+import { activeKeyCount, findTeamKey, presentKey } from '../../Support/apiKeys'
 import { auditKey } from '../../Support/audit'
 
 /**
@@ -19,8 +19,16 @@ export default new Action({
 
   async handle(request) {
     const { project, key } = await findTeamKey(request, String(request.getParam('project')), String(request.getParam('key')))
+    if (project.archivedAt)
+      throw new HttpError(409, 'This project is archived; restore it before rotating keys.')
     if (key.revokedAt)
       throw new HttpError(409, 'The key is revoked; create a new one.')
+    if (key.suspendedAt)
+      throw new HttpError(409, 'The key is suspended; contact support before rotating it.')
+    // The successor is one more active key until the old one's overlap ends.
+    const max = config.mapshq.keys.maxPerProject
+    if (await activeKeyCount(project.id as number) >= max)
+      throw new HttpError(409, `A project can have at most ${max} active keys; revoke one before rotating.`)
     const overlapSeconds = config.mapshq.keys.rotationOverlapSeconds
     const { plaintext, key: successor } = await rotateApiKey(key.id, { overlapSeconds })
     await auditKey('rotated', project, key, { properties: { successor: successor.uuid, successor_hint: successor.hint, overlap_seconds: overlapSeconds } })

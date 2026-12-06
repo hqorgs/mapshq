@@ -1,31 +1,109 @@
-{{-- The team switcher in the dashboard sidebar (#114).
+{{-- The team switcher in the dashboard sidebar (#114, #125).
 
-  Props: `team`, the current team's name, and `teams`, every team the user
-  belongs to as { name, href }. Switching is a link per team; the route that
-  changes the current team lands with the accounts work (#76 onward). --}}
+  It loads `GET /api/team` in the browser: the current team, and every team
+  the person belongs to with their role in it. Choosing another team sends
+  `POST /api/teams/{id}/switch`, which pins it in the `active_team` cookie,
+  then reloads the page so everything on it follows the new team. Requests
+  are in resources/components/SettingsApi.ts.
+
+  Props, both optional and shown until the request answers: `team`, the
+  current team's name, and `teams`, as { name, href } (an item with an
+  `href` stays a link). --}}
 <script server>
 export const team = $props.team || ''
 export const teams = Array.isArray($props.teams) ? $props.teams : []
 export const initial = (team[0] || '?').toUpperCase()
+
+defineClientPayload({ team, teams })
 </script>
 
-<Dropdown className="relative w-full">
-  <DropdownButton className="flex gap-3 items-center px-2 py-2 w-full text-left bg-panel hover:bg-surface-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-    <span class="inline-flex items-center justify-center shrink-0 size-8 font-semibold text-accent-ink text-sm bg-accent-solid rounded-control" aria-hidden="true">{{ initial }}</span>
-    <span class="flex-1 min-w-0">
-      <span class="block text-fg-soft text-xs">Team</span>
-      <span class="block font-medium text-fg text-sm truncate">{{ team }}</span>
-    </span>
-    <span class="shrink-0 size-4 text-fg-soft i-hugeicons-unfold-more" aria-hidden="true"></span>
-  </DropdownButton>
-  <DropdownItems className="left-0 w-full">
-    <div class="py-1">
-      @foreach(teams as item)
-        <DropdownItem as="a" href="{{ item.href }}" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">{{ item.name }}</DropdownItem>
-      @endforeach
-    </div>
-    <div class="py-1">
-      <DropdownItem as="a" href="/dashboard/teams/new" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Create a team</DropdownItem>
-    </div>
-  </DropdownItems>
-</Dropdown>
+<script client>
+import { responseMessage, roleLabel, sendSettingsRequest, settingsApi } from './SettingsApi'
+
+interface SwitcherTeam {
+  id: number
+  name: string
+  role: string
+  current: boolean
+  href: string
+}
+
+const current = state({ name: String(team), role: '' })
+const list = state<SwitcherTeam[]>(teams.map((item: { name?: string, href?: string }) => ({
+  id: 0,
+  name: String(item.name || ''),
+  role: '',
+  current: String(item.name || '') === team,
+  href: String(item.href || ''),
+})))
+const switching = state(0)
+const switchError = state('')
+
+const badge = () => (current().name[0] || '?').toUpperCase()
+
+async function load(): Promise<void> {
+  // Signed out is the page's to handle; the switcher just keeps what it was given.
+  const { status, data } = await sendSettingsRequest(settingsApi.teamContext())
+  if (status !== 200 || !data?.data)
+    return
+  current.set({ name: String(data.data.team.name), role: String(data.data.role) })
+  list.set((Array.isArray(data.data.teams) ? data.data.teams : []).map((item: any) => ({
+    id: Number(item.id),
+    name: String(item.name),
+    role: String(item.role),
+    current: item.current === true,
+    href: '',
+  })))
+}
+
+async function choose(item: SwitcherTeam): Promise<void> {
+  if (item.href) {
+    location.assign(item.href)
+    return
+  }
+  if (item.current || switching())
+    return
+  switching.set(item.id)
+  switchError.set('')
+  const { status, data } = await sendSettingsRequest(settingsApi.switchTeam(item.id))
+  if (status !== 200) {
+    switching.set(0)
+    switchError.set(responseMessage(data, 'Could not switch teams.'))
+    return
+  }
+  location.reload()
+}
+
+load()
+</script>
+
+<div class="w-full" data-team-switcher>
+  <Dropdown className="relative w-full">
+    <DropdownButton className="flex gap-3 items-center px-2 py-2 w-full text-left bg-panel hover:bg-surface-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <span class="inline-flex items-center justify-center shrink-0 size-8 font-semibold text-accent-ink text-sm bg-accent-solid rounded-control" aria-hidden="true" :text="badge()">{{ initial }}</span>
+      <span class="flex-1 min-w-0">
+        <span class="block text-fg-soft text-xs" :text="current().role ? `Team · ${roleLabel(current().role)}` : 'Team'">Team</span>
+        <span class="block font-medium text-fg text-sm truncate" :text="current().name || 'Loading...'">{{ team }}</span>
+      </span>
+      <span class="shrink-0 size-4 text-fg-soft i-hugeicons-unfold-more" aria-hidden="true"></span>
+    </DropdownButton>
+    <DropdownItems className="left-0 w-full">
+      <div class="py-1" data-team-switcher="teams">
+        <div :for="item in list()" class="contents">
+          <DropdownItem as="button" type="button" @click="choose(item)" className="flex gap-2 items-center justify-between px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover">
+            <span class="min-w-0">
+              <span class="block truncate" :class="item.current ? 'font-medium' : ''">{{ item.name }}</span>
+              <span :if="item.role" class="block text-fg-soft text-xs">{{ roleLabel(item.role) }}</span>
+            </span>
+            <span :if="item.current" class="shrink-0 size-4 text-accent i-hugeicons-tick-02" aria-label="Current team"></span>
+            <span :if="switching() === item.id" class="shrink-0 text-fg-soft text-xs">Switching...</span>
+          </DropdownItem>
+        </div>
+      </div>
+      <p :if="switchError()" role="alert" class="px-4 py-2 text-danger text-xs">{{ switchError() }}</p>
+      <div class="py-1">
+        <DropdownItem as="a" href="/dashboard/teams/new" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Create a team</DropdownItem>
+      </div>
+    </DropdownItems>
+  </Dropdown>
+</div>

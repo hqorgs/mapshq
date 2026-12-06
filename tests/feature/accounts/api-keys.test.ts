@@ -84,6 +84,28 @@ describe('API keys (#70)', () => {
     expect(new Date(listed.find(k => k.id === old.id)!.expiresAt!).getTime()).toBeLessThanOrEqual(until + 1000)
   })
 
+  it('counts only active keys toward the per-project limit: expired and revoked ones free their place', async () => {
+    const before = config.mapshq.keys.maxPerProject
+    const res = await actingAs(alice).post('/api/projects', { name: 'Key Limit' })
+    const limited = (await res.json<{ data: { uuid: string } }>()).data.uuid
+    const create = (name: string) => actingAs(alice).post(`/api/projects/${limited}/keys`, { name, kind: 'secret' })
+    try {
+      config.mapshq.keys.maxPerProject = 2
+      const first = (await (await create('One')).json<{ data: { id: string } }>()).data
+      expect((await create('Two')).status).toBe(201)
+      expect((await create('Three')).status).toBe(409)
+      expect((await actingAs(alice).post(`/api/projects/${limited}/keys/${first.id}/rotate`)).status).toBe(409)
+
+      // A key whose expiry has passed (a rotated key once its overlap ends) no longer counts.
+      await db.updateTable('api_keys').set({ expires_at: '2020-01-01 00:00:00' } as never).where('uuid', '=', first.id).execute()
+      expect((await create('Three')).status).toBe(201)
+      expect((await create('Four')).status).toBe(409)
+    }
+    finally {
+      config.mapshq.keys.maxPerProject = before
+    }
+  })
+
   it('revokes a key, which then stops working', async () => {
     const created = (await (await actingAs(alice).post(`/api/projects/${project}/keys`, { name: 'Doomed', kind: 'secret' })).json<{ data: { key: string, id: string } }>()).data
     expect((await actingAs(alice).post(`/api/projects/${project}/keys/${created.id}/revoke`)).status).toBe(200)

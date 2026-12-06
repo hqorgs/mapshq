@@ -1,0 +1,252 @@
+<script server>
+/**
+ * Profile (#125): the signed-in person's name, email address and password.
+ *
+ * All three are the framework's account routes (defaults/routes/auth.ts,
+ * defaults/app/Actions/Account/*.ts), sent from
+ * resources/components/SettingsApi.ts:
+ *
+ * - `PATCH /me` `{ name }` changes the name, under registration's rule.
+ * - `POST /me/email` `{ email, password }` sends a confirmation link to the new
+ *   address; nothing changes until it is opened (`GET /email/change/{token}`),
+ *   and then the old address is told. The link lands on
+ *   `config.auth.emailChange.redirectTo` with `?email_changed=1` (or `0` and a
+ *   `reason`), which this page reads when it is the landing page.
+ * - `PUT /me/password` `{ current_password, password, password_confirmation }`
+ *   checks the current password, signs every other session and token out,
+ *   voids pending reset links and emails the account holder; this browser
+ *   stays signed in.
+ */
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@stacksjs/defaults/app/password-policy'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Profile'
+const navActive = '/dashboard/settings'
+
+const lengthRule = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH }
+
+defineClientPayload({ lengthRule })
+</script>
+
+<script client>
+import type { SettingsRequest } from '../../../components/SettingsApi'
+import { fieldError, responseMessage, sendSettingsRequest, settingsApi } from '../../../components/SettingsApi'
+
+// loading | ready | error
+const view = state('loading')
+const pageError = state('')
+const profile = state({ name: '', email: '' })
+
+const nameValue = state('')
+const nameError = state('')
+const nameNotice = state('')
+
+const newEmail = state('')
+const emailPassword = state('')
+const emailError = state('')
+// The pending change, once the link is sent: the address it went to and when it stops working.
+const emailSent = state({ email: '', expiresAt: '' })
+
+const currentPassword = state('')
+const newPassword = state('')
+const confirmPassword = state('')
+const passwordError = state('')
+const passwordNotice = state('')
+
+const busy = state('')
+
+const routeInfo = useRoute()
+const query = new URLSearchParams(routeInfo.query)
+// Set when the confirmation link of an email change landed here.
+const emailChanged = query.get('email_changed')
+const emailChangeReason = query.get('reason') || ''
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+const send = (request: SettingsRequest) => sendSettingsRequest(request, { onUnauthorized: loginRedirect })
+
+/** What an email change's landing page says when the link did not work (`EmailChangeError` reasons). */
+function landingProblem(reason: string): string {
+  if (reason === 'expired')
+    return 'That confirmation link has expired. Ask for a new one below.'
+  if (reason === 'taken')
+    return 'That address is already used by another account.'
+  return 'That confirmation link is not valid any more. Your email address has not changed; ask for a new link below.'
+}
+
+function moment(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+async function load(): Promise<void> {
+  const { status, data } = await send(settingsApi.me())
+  if (status !== 200) {
+    pageError.set(responseMessage(data, 'Your profile could not be loaded.'))
+    view.set('error')
+    return
+  }
+  profile.set({ name: String(data.name || ''), email: String(data.email || '') })
+  nameValue.set(String(data.name || ''))
+  view.set('ready')
+}
+
+async function saveName(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  busy.set('name')
+  nameError.set('')
+  nameNotice.set('')
+  try {
+    const { status, data } = await send(settingsApi.updateProfile(nameValue().trim()))
+    if (status !== 200) {
+      nameError.set(fieldError(data, 'name') || responseMessage(data, 'Your name could not be changed.'))
+      return
+    }
+    profile.set({ ...profile(), name: String(data.name) })
+    nameValue.set(String(data.name))
+    nameNotice.set('Saved.')
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function requestEmail(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  busy.set('email')
+  emailError.set('')
+  try {
+    const { status, data } = await send(settingsApi.requestEmailChange(newEmail().trim(), emailPassword()))
+    emailPassword.set('')
+    if (status !== 202) {
+      emailError.set(fieldError(data, 'email') || fieldError(data, 'password') || responseMessage(data, 'The confirmation link could not be sent.'))
+      return
+    }
+    emailSent.set({ email: String(data.email || newEmail().trim()), expiresAt: String(data.expires_at || '') })
+    newEmail.set('')
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function changePassword(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  passwordError.set('')
+  passwordNotice.set('')
+  if (newPassword().length < lengthRule.min || newPassword().length > lengthRule.max) {
+    passwordError.set(`A password is ${lengthRule.min} to ${lengthRule.max} characters.`)
+    return
+  }
+  if (newPassword() !== confirmPassword()) {
+    passwordError.set('The new passwords do not match.')
+    return
+  }
+  busy.set('password')
+  try {
+    const { status, data } = await send(settingsApi.updatePassword(currentPassword(), newPassword(), confirmPassword()))
+    if (status !== 200) {
+      passwordError.set(fieldError(data, 'current_password') || fieldError(data, 'password') || fieldError(data, 'password_confirmation') || responseMessage(data, 'Your password could not be changed.'))
+      return
+    }
+    currentPassword.set('')
+    newPassword.set('')
+    confirmPassword.set('')
+    passwordNotice.set(responseMessage(data, 'Your password was changed. Other devices were signed out.'))
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Settings" description="Your team's name and defaults, and your own account." />
+<SettingsNav active="profile" />
+
+<div class="flex flex-col py-8 max-w-3xl">
+  <div :if="emailChanged === '1'" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-profile="email-changed">Your email address has changed. We let your previous address know.</div>
+  <div :if="emailChanged === '0'" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ landingProblem(emailChangeReason) }}</div>
+
+  <p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+  <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+
+  <div :if="view() === 'ready'" class="flex flex-col gap-8">
+    <section class="p-6 bg-panel border border-line rounded-panel" data-profile="name" aria-labelledby="profile-name-title">
+      <h2 id="profile-name-title" class="font-semibold text-base text-fg">Name</h2>
+      <p class="mt-1 text-fg-muted text-sm">How you appear to your teams, in the audit log and in emails we send you.</p>
+      <form @submit="saveName" class="flex flex-wrap gap-3 items-start mt-4">
+        <div>
+          <label for="profile-name" class="sr-only">Name</label>
+          <input id="profile-name" type="text" required maxlength="80" autocomplete="name" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-border rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
+          <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
+          <p :if="nameNotice()" role="status" class="mt-1 text-fg-muted text-xs">{{ nameNotice() }}</p>
+        </div>
+        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === profile().name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save</button>
+      </form>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-profile="email" aria-labelledby="profile-email-title">
+      <h2 id="profile-email-title" class="font-semibold text-base text-fg">Email address</h2>
+      <p class="mt-1 text-fg text-sm">You sign in with <strong>{{ profile().email }}</strong>, and it is where we send password resets and team emails.</p>
+      <div :if="emailSent().email" role="status" class="mt-4 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-profile="email-sent">
+        <p>We sent a confirmation link to <strong>{{ emailSent().email }}</strong>{{ emailSent().expiresAt ? `. It works until ${moment(emailSent().expiresAt)}` : '' }}.</p>
+        <p class="mt-1 text-fg-muted">Your address changes only when you open that link. Until then you keep signing in with {{ profile().email }}. Once it changes, we email {{ profile().email }} to let you know.</p>
+      </div>
+      <form @submit="requestEmail" class="flex flex-col gap-4 mt-4 max-w-md">
+        <div :if="emailError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ emailError() }}</div>
+        <div>
+          <label for="new-email" class="block mb-1.5 font-medium text-fg-muted text-xs">New email address</label>
+          <input id="new-email" type="email" required autocomplete="email" :model="newEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="email-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Your password</label>
+          <input id="email-password" type="password" required autocomplete="current-password" :model="emailPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <p class="mt-1 text-fg-muted text-xs">Asked again because whoever controls your address can reset your password.</p>
+        </div>
+        <div>
+          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Send confirmation link</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-profile="password" aria-labelledby="profile-password-title">
+      <h2 id="profile-password-title" class="font-semibold text-base text-fg">Password</h2>
+      <p class="mt-1 text-fg-muted text-sm">Changing it signs you out on every other device and browser, and stops any password reset link already sent from working. You stay signed in here, and we email you to confirm the change.</p>
+      <div :if="passwordNotice()" role="status" class="mt-4 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-profile="password-changed">{{ passwordNotice() }}</div>
+      <form @submit="changePassword" class="flex flex-col gap-4 mt-4 max-w-md">
+        <div :if="passwordError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ passwordError() }}</div>
+        <div>
+          <label for="current-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Current password</label>
+          <input id="current-password" type="password" required autocomplete="current-password" :model="currentPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="new-password" class="block mb-1.5 font-medium text-fg-muted text-xs">New password</label>
+          <input id="new-password" type="password" required autocomplete="new-password" :minlength="lengthRule.min" :maxlength="lengthRule.max" :model="newPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <p class="mt-1 text-fg-muted text-xs">{{ lengthRule.min }} to {{ lengthRule.max }} characters, different from your current one.</p>
+        </div>
+        <div>
+          <label for="confirm-password" class="block mb-1.5 font-medium text-fg-muted text-xs">New password again</label>
+          <input id="confirm-password" type="password" required autocomplete="new-password" :model="confirmPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change password</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+@endsection

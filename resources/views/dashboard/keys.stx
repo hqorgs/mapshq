@@ -1,0 +1,697 @@
+<script server>
+/**
+ * API keys (#122): the keys of each of the team's projects, with creating,
+ * restricting, rotating and revoking them.
+ *
+ * Everything here reads and writes `/api/projects` and
+ * `/api/projects/{project}/keys` (#69, #70); the rules a key must meet are
+ * the API's (app/Support/apiKeys.ts) and are only described here. A key's
+ * full value is in the create and rotate responses alone: this page holds it
+ * in memory while the dialog that shows it is open and drops it on close, so
+ * reloading never shows it again. The list only ever has the key's hint.
+ *
+ * Roles come from config/mapshq.ts `teamPermissions`: `keys.view` lists keys,
+ * `keys.manage` changes them. The API refuses a change from anyone else, and
+ * the page then hides its controls and says why.
+ */
+import { config } from '@stacksjs/config'
+import { KEY_SCOPES, PUBLISHABLE_SCOPES } from '~/app/Support/apiKeys'
+import auth from '~/config/auth'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'API keys'
+const navActive = '/dashboard/keys'
+
+const keyRules = {
+  scopes: [...KEY_SCOPES] as string[],
+  publishableScopes: [...PUBLISHABLE_SCOPES] as string[],
+  defaultScopes: { publishable: ['geocode'], secret: ['geocode', 'verify', 'batch', 'tiles'] } as Record<string, string[]>,
+  overlapSeconds: config.mapshq.keys.rotationOverlapSeconds,
+  maxPerProject: config.mapshq.keys.maxPerProject,
+  cacheTtlSeconds: auth.apiKeys.cacheTtlSeconds,
+  header: auth.apiKeys.header,
+  apiBase: 'https://api.mapshq.org/v1',
+}
+
+/** `86400` as "24 hours": how long the page says a rotation overlaps and a change takes. */
+function duration(seconds: number): string {
+  if (seconds % 86400 === 0)
+    return seconds === 86400 ? '24 hours' : `${seconds / 86400} days`
+  if (seconds % 3600 === 0)
+    return `${seconds / 3600} ${seconds === 3600 ? 'hour' : 'hours'}`
+  if (seconds % 60 === 0)
+    return `${seconds / 60} ${seconds === 60 ? 'minute' : 'minutes'}`
+  return `${seconds} seconds`
+}
+
+const overlapText = duration(keyRules.overlapSeconds)
+const cacheTtlText = duration(keyRules.cacheTtlSeconds)
+const keysDescription = `A revoked key, or a change to a key's rules, takes effect everywhere within ${cacheTtlText}.`
+
+defineClientPayload({ keyRules, overlapText, cacheTtlText })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface Project {
+  uuid: string
+  name: string
+}
+
+interface ApiKey {
+  id: string
+  name: string
+  kind: 'publishable' | 'secret'
+  prefix: string
+  hint: string
+  scopes: string[]
+  allowedOrigins: string[]
+  allowedIps: string[]
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string | null
+}
+
+interface KeyForm {
+  name: string
+  kind: 'publishable' | 'secret'
+  scopes: string[]
+  origins: string
+  ips: string
+  expires: string
+}
+
+const SCOPE_LABELS: Record<string, string> = {
+  'geocode': 'Geocoding: suggest, search and reverse',
+  'verify': 'Address verification',
+  'batch': 'Batch geocoding',
+  'tiles': 'Map tiles',
+  'usage:read': 'Read usage',
+}
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state({ message: '', enrolUrl: '', acceptUrl: '' })
+
+const projects = state<Project[]>([])
+const projectId = state('')
+const keys = state<ApiKey[]>([])
+const keysLoading = state(false)
+const keysError = state('')
+const showInactive = state(false)
+const selectedId = state('')
+
+const notice = state('')
+const actionError = state('')
+const busy = state(false)
+// Set once the API refuses a change for the member's role (`keys.manage`).
+const manageRefused = state('')
+
+const newProjectName = state('')
+const projectError = state('')
+
+const formOpen = state(false)
+// '' while creating, else the id of the key being edited.
+const editingId = state('')
+const form = state<KeyForm>({ name: '', kind: 'publishable', scopes: ['geocode'], origins: '', ips: '', expires: '' })
+const formError = state('')
+
+const rotating = state<ApiKey | null>(null)
+const revoking = state<ApiKey | null>(null)
+
+// The full key from a create or rotate response, until its dialog closes.
+const issued = state({ open: false, name: '', kind: '', hint: '', key: '', previousValidUntil: '' })
+
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      loginRedirect()
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+/** A refusal of a change: for the member's role, the page stops offering changes. */
+function refused(code: number, data: any, fallback: string): string {
+  const text = message(data, fallback)
+  if (code === 403 && !data?.code)
+    manageRefused.set(text)
+  return text
+}
+
+function day(value: unknown): string {
+  if (!value)
+    return '-'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function moment(value: unknown): string {
+  if (!value)
+    return '-'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+/** active | expiring (rotated, or given an expiry) | expired | revoked */
+function keyState(key: ApiKey): string {
+  if (key.revokedAt)
+    return 'revoked'
+  if (key.expiresAt) {
+    const at = new Date(key.expiresAt).getTime()
+    if (at <= Date.now())
+      return 'expired'
+    return 'expiring'
+  }
+  return 'active'
+}
+
+function stateLabel(key: ApiKey): string {
+  const s = keyState(key)
+  if (s === 'revoked')
+    return `Revoked ${day(key.revokedAt)}`
+  if (s === 'expired')
+    return `Expired ${day(key.expiresAt)}`
+  if (s === 'expiring')
+    return `Valid until ${moment(key.expiresAt)}`
+  return 'Active'
+}
+
+function stateVariant(key: ApiKey): string {
+  const s = keyState(key)
+  return s === 'active' ? 'success' : s === 'expiring' ? 'warning' : s === 'revoked' ? 'danger' : 'default'
+}
+
+const isActive = (key: ApiKey) => keyState(key) === 'active' || keyState(key) === 'expiring'
+const activeKeys = () => keys().filter(isActive)
+const shownKeys = () => showInactive() ? keys() : activeKeys()
+const inactiveCount = () => keys().length - activeKeys().length
+const canManage = () => !manageRefused()
+const atLimit = () => activeKeys().length >= keyRules.maxPerProject
+const selectedKey = () => keys().find(k => k.id === selectedId()) || null
+
+function restrictionSummary(key: ApiKey): string {
+  if (key.kind === 'publishable')
+    return key.allowedOrigins.length ? key.allowedOrigins.join(', ') : 'No origin set'
+  return key.allowedIps.length ? key.allowedIps.join(', ') : 'Any IP address'
+}
+
+/** Copy-ready code for a key, naming it by label and hint: never its value. */
+function snippet(key: ApiKey | null): string {
+  if (!key)
+    return ''
+  if (key.kind === 'publishable') {
+    return [
+      `// "${key.name}" (${key.hint}): a publishable key, for the browser at ${key.allowedOrigins.join(', ') || 'its allowed origins'}.`,
+      `import { GazetteerGeocoder } from 'ts-maps/services'`,
+      '',
+      `const geocoder = new GazetteerGeocoder({`,
+      `  baseUrl: '${keyRules.apiBase}',`,
+      `  headers: { '${keyRules.header}': import.meta.env.MAPSHQ_PUBLISHABLE_KEY },`,
+      `})`,
+      `const results = await geocoder.search('1600 Pennsylvania Ave NW, Washington')`,
+    ].join('\n')
+  }
+  return [
+    `# "${key.name}" (${key.hint}): a secret key. Keep it on your server, in an environment variable.`,
+    `curl "${keyRules.apiBase}/search?q=1600+Pennsylvania+Ave+NW+Washington" \\`,
+    `  -H "${keyRules.header}: $MAPSHQ_SECRET_KEY"`,
+  ].join('\n')
+}
+
+function lines(text: string): string[] {
+  return [...new Set(text.split(/[\s,]+/).map(v => v.trim()).filter(Boolean))]
+}
+
+async function load(): Promise<void> {
+  const { status, data } = await call('/api/projects')
+  if (status === 403) {
+    // An unverified email, a second factor the team requires, terms the team
+    // has not accepted, or a role without `keys.view`: the API says which.
+    forbidden.set({
+      message: message(data, 'You cannot see this team\'s API keys.'),
+      enrolUrl: data?.code === 'two_factor_required' ? String(data.enrol_url || '/dashboard/settings/security') : '',
+      acceptUrl: data?.code === 'terms_not_accepted' ? String(data.accept_url || '/legal/accept') : '',
+    })
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200) {
+    pageError.set(message(data, 'Your projects could not be loaded.'))
+    view.set('error')
+    return
+  }
+  const list: Project[] = Array.isArray(data.data) ? data.data.map((p: any) => ({ uuid: String(p.uuid), name: String(p.name) })) : []
+  projects.set(list)
+  const wanted = new URLSearchParams(routeInfo.query).get('project') || ''
+  view.set('ready')
+  const first = list.find(p => p.uuid === wanted) || list[0]
+  if (first)
+    await chooseProject(first.uuid)
+}
+
+async function chooseProject(uuid: string): Promise<void> {
+  projectId.set(uuid)
+  selectedId.set('')
+  notice.set('')
+  actionError.set('')
+  if (typeof history !== 'undefined' && typeof location !== 'undefined')
+    history.replaceState(null, '', `${location.pathname}?project=${encodeURIComponent(uuid)}`)
+  await loadKeys()
+}
+
+function pickProject(event: Event): void {
+  chooseProject((event.target as HTMLSelectElement).value)
+}
+
+async function loadKeys(): Promise<void> {
+  if (!projectId())
+    return
+  keysLoading.set(true)
+  keysError.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(projectId())}/keys`)
+    if (status !== 200) {
+      keysError.set(message(data, 'The keys could not be loaded.'))
+      keys.set([])
+      return
+    }
+    keys.set(Array.isArray(data.data) ? data.data : [])
+  }
+  finally {
+    keysLoading.set(false)
+  }
+}
+
+async function createProject(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  busy.set(true)
+  projectError.set('')
+  try {
+    const { status, data } = await call('/api/projects', 'POST', { name: newProjectName().trim() })
+    if (status !== 201) {
+      projectError.set(refused(status, data, 'The project could not be created.'))
+      return
+    }
+    newProjectName.set('')
+    projects.set([{ uuid: String(data.data.uuid), name: String(data.data.name) }, ...projects()])
+    await chooseProject(String(data.data.uuid))
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+function openCreate(): void {
+  editingId.set('')
+  form.set({ name: '', kind: 'publishable', scopes: [...keyRules.defaultScopes.publishable], origins: '', ips: '', expires: '' })
+  formError.set('')
+  formOpen.set(true)
+}
+
+function openEdit(key: ApiKey): void {
+  editingId.set(key.id)
+  form.set({ name: key.name, kind: key.kind, scopes: [...key.scopes], origins: key.allowedOrigins.join('\n'), ips: key.allowedIps.join('\n'), expires: '' })
+  formError.set('')
+  formOpen.set(true)
+}
+
+function closeForm(): void {
+  formOpen.set(false)
+  formError.set('')
+}
+
+function setField(field: keyof KeyForm, event: Event): void {
+  form.set({ ...form(), [field]: (event.target as HTMLInputElement).value })
+}
+
+function setKind(kind: 'publishable' | 'secret'): void {
+  form.set({ ...form(), kind, scopes: [...keyRules.defaultScopes[kind]!] })
+}
+
+function toggleScope(scope: string, event: Event): void {
+  const on = (event.target as HTMLInputElement).checked
+  const current = form().scopes.filter(s => s !== scope)
+  form.set({ ...form(), scopes: on ? [...current, scope] : current })
+}
+
+const formScopes = () => form().kind === 'publishable' ? keyRules.publishableScopes : keyRules.scopes
+const originMissing = () => form().kind === 'publishable' && lines(form().origins).length === 0
+
+async function saveKey(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  const f = form()
+  if (!f.name.trim()) {
+    formError.set('Give the key a name, such as the app or server that uses it.')
+    return
+  }
+  if (!f.scopes.length) {
+    formError.set('Choose at least one scope.')
+    return
+  }
+  if (originMissing()) {
+    formError.set('A publishable key needs at least one allowed origin.')
+    return
+  }
+  busy.set(true)
+  formError.set('')
+  try {
+    const restrictions = f.kind === 'publishable'
+      ? { allowed_origins: lines(f.origins), allowed_ips: [] }
+      : { allowed_origins: [], allowed_ips: lines(f.ips) }
+    const base = `/api/projects/${encodeURIComponent(projectId())}/keys`
+    if (editingId()) {
+      const { status, data } = await call(`${base}/${encodeURIComponent(editingId())}`, 'PATCH', { name: f.name.trim(), scopes: f.scopes, ...restrictions })
+      if (status !== 200) {
+        formError.set(refused(status, data, 'The key could not be changed.'))
+        return
+      }
+      formOpen.set(false)
+      notice.set(`Saved "${data.data.name}". The key itself is unchanged, and the new rules apply within ${cacheTtlText}.`)
+    }
+    else {
+      const body: Record<string, unknown> = { name: f.name.trim(), kind: f.kind, scopes: f.scopes, ...restrictions }
+      if (f.expires)
+        body.expires_at = new Date(`${f.expires}T23:59:59`).toISOString()
+      const { status, data } = await call(base, 'POST', body)
+      if (status !== 201) {
+        formError.set(refused(status, data, 'The key could not be created.'))
+        return
+      }
+      formOpen.set(false)
+      issued.set({ open: true, name: data.data.name, kind: data.data.kind, hint: data.data.hint, key: data.data.key, previousValidUntil: '' })
+      selectedId.set(String(data.data.id))
+    }
+    await loadKeys()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function rotate(): Promise<void> {
+  const key = rotating()
+  if (!key || busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(projectId())}/keys/${encodeURIComponent(key.id)}/rotate`, 'POST', {})
+    rotating.set(null)
+    if (status !== 201) {
+      actionError.set(refused(status, data, 'The key could not be rotated.'))
+      return
+    }
+    issued.set({ open: true, name: data.data.name, kind: data.data.kind, hint: data.data.hint, key: data.data.key, previousValidUntil: String(data.data.previousKeyValidUntil || '') })
+    selectedId.set(String(data.data.id))
+    await loadKeys()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function revoke(): Promise<void> {
+  const key = revoking()
+  if (!key || busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(projectId())}/keys/${encodeURIComponent(key.id)}/revoke`, 'POST', {})
+    revoking.set(null)
+    if (status !== 200) {
+      actionError.set(refused(status, data, 'The key could not be revoked.'))
+      return
+    }
+    notice.set(`Revoked "${key.name}". Requests with it are refused within ${cacheTtlText}.`)
+    await loadKeys()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+/** What the key field copies and reveals: the issued key, while its dialog is open. */
+function issuedKey(): string {
+  return issued().key
+}
+
+function closeIssued(): void {
+  // The key leaves memory with the dialog; nothing can show it again.
+  issued.set({ open: false, name: '', kind: '', hint: '', key: '', previousValidUntil: '' })
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="API keys" description="Keys for each of your projects: publishable keys for browsers, restricted to your sites, and secret keys for servers." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-keys="forbidden">
+  <p>{{ forbidden().message }}</p>
+  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col">
+  <div :if="actionError()" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
+  <div :if="notice()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
+  <div :if="manageRefused()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-keys="view-only">
+    <p>{{ manageRefused() }}</p>
+    <p class="mt-1 text-fg-muted">You can see this team's keys. Owners, admins and members create, change, rotate and revoke them.</p>
+  </div>
+
+  <div :if="projects().length === 0" data-keys="no-projects">
+    <EmptyState title="No projects yet" description="Keys belong to a project: one per app or environment, such as Checkout or Staging. Create one to issue its first key.">
+      <form :if="canManage()" @submit="createProject" class="flex flex-wrap gap-3 items-end justify-center">
+        <div class="text-left">
+          <label for="new-project-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Project name</label>
+          <input id="new-project-name" type="text" required maxlength="100" placeholder="Checkout" :model="newProjectName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Create project</button>
+      </form>
+      <p :if="projectError()" role="alert" class="text-danger text-sm">{{ projectError() }}</p>
+    </EmptyState>
+  </div>
+
+  <div :if="projects().length > 0" class="flex flex-col">
+    <div class="flex flex-wrap gap-4 items-end justify-between">
+      <div>
+        <label for="key-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
+        <select id="key-project" :value="projectId()" @change="pickProject($event)" class="px-3.5 py-2 min-w-64 text-fg text-sm bg-surface border border-border rounded-control" data-keys="project">
+          <option :for="project in projects()" :value="project.uuid" :selected="project.uuid === projectId()">{{ project.name }}</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap gap-3 items-center">
+        <p class="text-fg-muted text-xs">{{ activeKeys().length }} of {{ keyRules.maxPerProject }} active keys</p>
+        <button :if="canManage()" type="button" :disabled="atLimit()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60" data-keys="create">Create key</button>
+      </div>
+    </div>
+    <p :if="canManage() && atLimit()" class="mt-2 text-warning text-xs">This project has {{ keyRules.maxPerProject }} active keys, the most it can have. Revoke one to create another.</p>
+
+    <Section title="Keys" :description="keysDescription">
+      <div :if="keysError()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ keysError() }}</div>
+      <p :if="keysLoading() && keys().length === 0" class="text-fg-muted text-sm">Loading keys...</p>
+
+      <div :if="!keysLoading() && !keysError() && activeKeys().length === 0" data-keys="empty">
+        <EmptyState title="No active keys" :description="canManage() ? 'Create a publishable key for your website or app, or a secret key for your server.' : 'This project has no active keys yet.'">
+          <button :if="canManage()" type="button" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create key</button>
+        </EmptyState>
+      </div>
+
+      <div :if="shownKeys().length > 0" class="overflow-x-auto bg-panel border border-line rounded-panel" data-keys="list">
+        <table class="w-full text-sm">
+          <thead class="text-fg-muted text-left text-xs">
+            <tr class="border-b border-line">
+              <th scope="col" class="px-4 py-3 font-medium">Key</th>
+              <th scope="col" class="px-4 py-3 font-medium">Scopes</th>
+              <th scope="col" class="px-4 py-3 font-medium">Restricted to</th>
+              <th scope="col" class="px-4 py-3 font-medium">Created</th>
+              <th scope="col" class="px-4 py-3 font-medium">Last used</th>
+              <th scope="col" class="px-4 py-3 font-medium">Status</th>
+              <th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-line divide-y">
+            <tr :for="key in shownKeys()" :class="selectedId() === key.id ? 'bg-surface' : ''" :data-key="key.id">
+              <td class="px-4 py-3 align-top">
+                <button type="button" @click="selectedId.set(selectedId() === key.id ? '' : key.id)" :aria-expanded="selectedId() === key.id" class="font-medium text-fg text-left hover:underline">{{ key.name }}</button>
+                <p class="mt-0.5 font-mono text-fg-muted text-xs">{{ key.hint }}</p>
+                <p class="mt-1"><Badge size="sm" :variant="key.kind === 'secret' ? 'secondary' : 'primary'">{{ key.kind === 'secret' ? 'Secret' : 'Publishable' }}</Badge></p>
+              </td>
+              <td class="px-4 py-3 align-top">
+                <div class="flex flex-wrap gap-1">
+                  <span :for="scope in key.scopes" class="px-2 py-0.5 font-mono text-fg text-xs bg-surface border border-line rounded-pill">{{ scope }}</span>
+                </div>
+              </td>
+              <td class="px-4 py-3 max-w-64 text-xs align-top" :class="key.kind === 'publishable' && key.allowedOrigins.length === 0 ? 'text-warning' : 'text-fg'">
+                <span class="break-all font-mono">{{ restrictionSummary(key) }}</span>
+              </td>
+              <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ day(key.createdAt) }}</td>
+              <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ key.lastUsedAt ? moment(key.lastUsedAt) : 'Never' }}</td>
+              <td class="px-4 py-3 whitespace-nowrap align-top"><Badge size="sm" :variant="stateVariant(key)">{{ stateLabel(key) }}</Badge></td>
+              <td class="px-4 py-3 text-right whitespace-nowrap align-top">
+                <div :if="canManage() && !key.revokedAt" class="flex gap-2 justify-end">
+                  <button type="button" @click="openEdit(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Edit</button>
+                  <button :if="keyState(key) === 'active'" type="button" @click="rotating.set(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rotate</button>
+                  <button type="button" @click="revoking.set(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Revoke</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <button :if="inactiveCount() > 0" type="button" @click="showInactive.set(!showInactive())" class="mt-3 text-link text-sm underline underline-offset-4 hover:text-link-hover">{{ showInactive() ? 'Hide' : 'Show' }} {{ inactiveCount() }} revoked or expired {{ inactiveCount() === 1 ? 'key' : 'keys' }}</button>
+    </Section>
+
+    <div :if="selectedKey()" data-keys="snippet">
+      <Section title="Use this key" description="Code for the selected key. It names the key by its label and hint; keep the key itself in an environment variable, never in source control.">
+        <p class="mb-3 text-fg text-sm"><span class="font-medium">{{ selectedKey()?.name }}</span> <span class="font-mono text-fg-muted text-xs">{{ selectedKey()?.hint }}</span></p>
+        <CodeBlock :code="snippet(selectedKey())" :language="selectedKey()?.kind === 'secret' ? 'bash' : 'typescript'" />
+      </Section>
+    </div>
+  </div>
+</div>
+
+<Dialog :open="formOpen()" @close="closeForm()">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-lg w-full">
+    <DialogTitle>{{ editingId() ? 'Edit key' : 'Create key' }}</DialogTitle>
+    <form @submit="saveKey" class="flex flex-col gap-5 mt-4">
+      <div :if="formError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ formError() }}</div>
+
+      <div>
+        <label for="key-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Name</label>
+        <input id="key-name" type="text" required maxlength="100" placeholder="Storefront" :value="form().name" @input="setField('name', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+
+      <fieldset :if="!editingId()">
+        <legend class="mb-1.5 font-medium text-fg-muted text-xs">Type</legend>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="flex gap-3 items-start p-3 border rounded-control cursor-pointer" :class="form().kind === 'publishable' ? 'border-accent' : 'border-border'">
+            <input type="radio" name="key-kind" value="publishable" :checked="form().kind === 'publishable'" @change="setKind('publishable')" class="mt-1">
+            <span class="text-sm"><span class="block font-medium text-fg">Publishable</span><span class="block text-fg-muted text-xs">For browsers and apps. Geocoding and tiles only, from the origins you list.</span></span>
+          </label>
+          <label class="flex gap-3 items-start p-3 border rounded-control cursor-pointer" :class="form().kind === 'secret' ? 'border-accent' : 'border-border'">
+            <input type="radio" name="key-kind" value="secret" :checked="form().kind === 'secret'" @change="setKind('secret')" class="mt-1">
+            <span class="text-sm"><span class="block font-medium text-fg">Secret</span><span class="block text-fg-muted text-xs">For servers. Any scope; shown once, so keep it safe.</span></span>
+          </label>
+        </div>
+      </fieldset>
+      <p :if="editingId()" class="text-fg-muted text-xs">A {{ form().kind }} key. Its type cannot change; create a new key for the other type.</p>
+
+      <fieldset>
+        <legend class="mb-1.5 font-medium text-fg-muted text-xs">Scopes</legend>
+        <div class="flex flex-col gap-2">
+          <label :for="scope in formScopes()" class="flex gap-2 items-center text-fg text-sm">
+            <input type="checkbox" :value="scope" :checked="form().scopes.includes(scope)" @change="toggleScope(scope, $event)">
+            <span><span class="font-mono text-xs">{{ scope }}</span> <span class="text-fg-muted">{{ SCOPE_LABELS[scope] || '' }}</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div :if="form().kind === 'publishable'">
+        <label for="key-origins" class="block mb-1.5 font-medium text-fg-muted text-xs">Allowed origins, one per line</label>
+        <textarea id="key-origins" rows="3" placeholder="https://www.example.com&#10;https://*.example.com" :value="form().origins" @input="setField('origins', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control"></textarea>
+        <p class="mt-1 text-fg-muted text-xs">A scheme and host, without a path. <code class="font-mono">https://*.example.com</code> allows every subdomain of example.com.</p>
+        <p :if="originMissing()" role="alert" class="mt-1 text-warning text-xs" data-keys="origin-warning">Add at least one origin: a publishable key is visible to anyone who opens your site, and its origins are what stop another site from using it.</p>
+      </div>
+
+      <div :if="form().kind === 'secret'">
+        <label for="key-ips" class="block mb-1.5 font-medium text-fg-muted text-xs">Allowed IP addresses or ranges, one per line (optional)</label>
+        <textarea id="key-ips" rows="3" placeholder="203.0.113.10&#10;198.51.100.0/24" :value="form().ips" @input="setField('ips', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control"></textarea>
+        <p class="mt-1 text-fg-muted text-xs">IPv4 or IPv6, with an optional CIDR range. Leave empty to accept the key from any address.</p>
+      </div>
+
+      <div :if="!editingId()">
+        <label for="key-expires" class="block mb-1.5 font-medium text-fg-muted text-xs">Expires (optional)</label>
+        <input id="key-expires" type="date" :value="form().expires" @input="setField('expires', $event)" class="px-3.5 py-2 text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+
+      <div class="flex gap-3 justify-end">
+        <button type="button" @click="closeForm()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="submit" :disabled="busy() || originMissing()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ editingId() ? 'Save' : 'Create key' }}</button>
+      </div>
+    </form>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="issued().open" @close="closeIssued()" closeOnBackdrop="false">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-lg w-full">
+    <DialogTitle>{{ issued().previousValidUntil ? 'Key rotated' : 'Key created' }}</DialogTitle>
+    <DialogDescription>
+      "{{ issued().name }}", a {{ issued().kind }} key. Copy it now: this is the only time it is shown. Afterwards the dashboard knows it only as <span class="font-mono">{{ issued().hint }}</span>.
+    </DialogDescription>
+    <div class="mt-4">
+      <SecretField label="API key" :resolve="issuedKey" :revealTimeout="0" />
+    </div>
+    <p :if="issued().previousValidUntil" class="mt-3 text-fg text-sm">The key it replaces keeps working until {{ moment(issued().previousValidUntil) }}, then stops. Move your clients to the new key before then.</p>
+    <div class="flex justify-end mt-6">
+      <button type="button" @click="closeIssued()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">I have copied it</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="rotating() !== null" @close="rotating.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Rotate "{{ rotating()?.name }}"?</DialogTitle>
+    <DialogDescription>
+      A new key with the same scopes and restrictions is issued now and shown once. The current key, {{ rotating()?.hint }}, keeps working for {{ overlapText }} so your clients can move without an outage, then stops on its own.
+    </DialogDescription>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="rotating.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+      <button type="button" :disabled="busy()" @click="rotate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Rotate key</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="revoking() !== null" @close="revoking.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Revoke "{{ revoking()?.name }}"?</DialogTitle>
+    <DialogDescription>
+      Every request with {{ revoking()?.hint }} is refused within {{ cacheTtlText }}, from every client that uses it. This cannot be undone: to restore access, create a new key and deploy it.
+    </DialogDescription>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Revoke key</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+@endsection

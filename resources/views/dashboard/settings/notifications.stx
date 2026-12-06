@@ -1,0 +1,138 @@
+<script server>
+/**
+ * Email notifications (#125): which of the team emails the signed-in person
+ * receives. `GET /api/account/notifications` lists every notice
+ * (app/Support/team-notices.ts) with the person's choice, whether their role
+ * in the current team receives it at all (`applies`), and whether it reaches
+ * them there whatever they choose because they own the team (`locked`).
+ * `PUT /api/account/notifications` `{ notices: { <notice>: boolean } }`
+ * changes a choice. Choices belong to the person, so each applies in every
+ * team they are in.
+ *
+ * Security alerts about the person's own account and a key suspended for
+ * abuse are not notices: they always go out, and the page says so.
+ */
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Notifications'
+const navActive = '/dashboard/settings'
+</script>
+
+<script client>
+import type { SettingsRequest } from '../../../components/SettingsApi'
+import { responseMessage, roleLabel, sendSettingsRequest, settingsApi } from '../../../components/SettingsApi'
+
+interface Notice {
+  notice: string
+  label: string
+  description: string
+  enabled: boolean
+  applies: boolean
+  locked: boolean
+}
+
+// loading | ready | error
+const view = state('loading')
+const pageError = state('')
+const notices = state<Notice[]>([])
+const team = state({ name: '', role: '' })
+const busy = state('')
+const actionError = state('')
+const saved = state('')
+
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+const send = (request: SettingsRequest) => sendSettingsRequest(request, { onUnauthorized: loginRedirect })
+
+/** Why a notice is as it is for the person's role in the current team. */
+function why(notice: Notice): string {
+  if (notice.locked)
+    return `You own ${team().name}, so this always reaches you there: nobody else may act on it before the team's service stops.`
+  if (!notice.applies)
+    return team().name
+      ? `Your role in ${team().name} (${roleLabel(team().role).toLowerCase()}) doesn't receive this. Your choice still counts in any team where your role does.`
+      : 'You are not in a team that receives this. Your choice counts once you are.'
+  return ''
+}
+
+async function load(): Promise<void> {
+  const [list, context] = await Promise.all([send(settingsApi.notifications()), send(settingsApi.teamContext())])
+  if (list.status !== 200) {
+    pageError.set(responseMessage(list.data, 'Your notification settings could not be loaded.'))
+    view.set('error')
+    return
+  }
+  notices.set(Array.isArray(list.data.data) ? list.data.data : [])
+  // Someone in no team still has choices; there is just no team to name.
+  if (context.status === 200)
+    team.set({ name: String(context.data.data.team.name), role: String(context.data.data.role) })
+  view.set('ready')
+}
+
+async function choose(notice: Notice, enabled: boolean): Promise<void> {
+  if (busy() || notice.locked)
+    return
+  busy.set(notice.notice)
+  actionError.set('')
+  saved.set('')
+  try {
+    const { status, data } = await send(settingsApi.updateNotifications({ [notice.notice]: enabled }))
+    if (status !== 200) {
+      actionError.set(responseMessage(data, 'Your choice could not be saved.'))
+      // Put the switch back to what is kept.
+      notices.set([...notices()])
+      return
+    }
+    notices.set(Array.isArray(data.data) ? data.data : notices())
+    saved.set(`${notice.label}: ${enabled ? 'on' : 'off'}, in every team.`)
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Settings" description="Your team's name and defaults, and your own account." />
+<SettingsNav active="notifications" />
+
+<div class="flex flex-col py-8 max-w-3xl">
+  <p class="text-fg text-sm" data-notifications="scope">Which team emails reach you. These choices are yours: each one applies in every team you belong to.</p>
+
+  <p :if="view() === 'loading'" class="mt-6 text-fg-muted text-sm">Loading...</p>
+  <div :if="view() === 'error'" role="alert" class="mt-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+
+  <div :if="view() === 'ready'" class="flex flex-col gap-6 mt-6">
+    <div :if="actionError()" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
+    <div :if="saved()" role="status" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ saved() }}</div>
+
+    <ul class="flex flex-col bg-panel border border-line divide-line divide-y rounded-panel" data-notifications="list">
+      <li :for="notice in notices()" class="flex gap-6 items-start justify-between p-5" :class="notice.applies ? '' : 'opacity-60'" :data-notice="notice.notice" :data-applies="notice.applies ? 'true' : 'false'" :data-locked="notice.locked ? 'true' : 'false'">
+        <div class="min-w-0">
+          <p class="font-medium text-fg text-sm">{{ notice.label }}</p>
+          <p class="mt-1 text-fg-muted text-sm">{{ notice.description }}</p>
+          <p :if="why(notice)" class="mt-2 text-fg-muted text-xs">{{ why(notice) }}</p>
+        </div>
+        <Switch :checked="notice.locked || notice.enabled" :disabled="notice.locked || busy() !== ''" :label="notice.label" size="sm" @change="choose(notice, $event)" />
+      </li>
+    </ul>
+
+    <section class="p-5 bg-surface border border-line rounded-panel" data-notifications="always" aria-labelledby="always-title">
+      <h2 id="always-title" class="font-medium text-fg text-sm">Always sent</h2>
+      <p class="mt-1 text-fg-muted text-sm">These keep your account and your team safe, so they can't be turned off:</p>
+      <ul class="flex flex-col gap-1 mt-2 pl-5 list-disc text-fg text-sm">
+        <li>Security alerts about how you sign in: two-factor authentication turned on or off, new recovery codes, a passkey added or removed, and a change to your password or email address.</li>
+        <li>An API key suspended for abuse.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+@endsection

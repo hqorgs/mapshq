@@ -1,12 +1,12 @@
 import type { ApiKeyKind } from '@stacksjs/auth'
 import { Action } from '@stacksjs/actions/runtime'
-import { createApiKey, listApiKeys } from '@stacksjs/auth'
+import { createApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { HttpError } from '@stacksjs/error-handling'
 import { response } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { auditKey } from '../../Support/audit'
-import { checkKeyRules, presentKey, projectOwner, stringList } from '../../Support/apiKeys'
+import { activeKeyCount, checkKeyRules, presentKey, projectOwner, stringList } from '../../Support/apiKeys'
 import { findTeamProject } from '../../Support/projects'
 
 /**
@@ -28,9 +28,8 @@ export default new Action({
     if (project.archivedAt)
       throw new HttpError(409, 'The project is archived.')
     const owner = projectOwner(project.id as number)
-    const live = (await listApiKeys(owner)).filter(k => !k.revokedAt)
-    if (live.length >= config.mapshq.keys.maxPerProject)
-      throw new HttpError(409, `A project can have at most ${config.mapshq.keys.maxPerProject} keys; revoke one first.`)
+    if (await activeKeyCount(project.id as number) >= config.mapshq.keys.maxPerProject)
+      throw new HttpError(409, `A project can have at most ${config.mapshq.keys.maxPerProject} active keys; revoke one first.`)
 
     const kind = String(request.get('kind')) as ApiKeyKind
     const rules = {

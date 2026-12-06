@@ -1,0 +1,471 @@
+<script server>
+/**
+ * Team settings (#125): the current team's name, the project the dashboard
+ * opens on, early usage warnings, and, for the owner, handing the team to
+ * someone else or deleting it. Anyone but the team's last owner may leave.
+ *
+ * Reads `GET /api/team` (role and permissions, app/Support/team-context.ts)
+ * and `GET /api/team/settings` (app/Support/team-settings.ts). Owners and
+ * admins (`members.manage` in config/mapshq.ts `teamPermissions`) rename the
+ * team (`PATCH /api/teams/{id}`) and change the settings
+ * (`PATCH /api/team/settings`). Transferring, deleting and leaving are the
+ * framework's `/api/teams/{id}` routes; what deleting takes with it is
+ * app/Support/team-deletion.ts, run by `config.auth.teams.beforeDelete`.
+ * Every request is in resources/components/SettingsApi.ts, and each route
+ * checks the role again: hiding a control is only a courtesy.
+ *
+ * Teams have no slug: nothing routes by one, so there is nothing to edit.
+ */
+import auth from '~/config/auth'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Team settings'
+const navActive = '/dashboard/settings'
+
+const keyCacheSeconds = auth.apiKeys.cacheTtlSeconds
+
+defineClientPayload({ keyCacheSeconds })
+</script>
+
+<script client>
+import type { SettingsRequest, TeamPerson } from '../../../components/SettingsApi'
+import { activeOwners, fieldError, responseMessage, roleLabel, sendSettingsRequest, settingsApi, teamNameMatches, transferCandidates } from '../../../components/SettingsApi'
+
+interface TeamContext {
+  team: { id: number, name: string, default_project: string | null }
+  role: string
+  permissions: Record<string, boolean>
+  teams: Array<{ id: number, name: string, role: string, current: boolean }>
+}
+
+interface TeamSettings {
+  id: number
+  name: string
+  default_project: string | null
+  usage_warnings: boolean
+  require_two_factor: boolean
+  projects: Array<{ uuid: string, name: string }>
+}
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const context = state<TeamContext>({ team: { id: 0, name: '', default_project: null }, role: '', permissions: {}, teams: [] })
+const settings = state<TeamSettings>({ id: 0, name: '', default_project: null, usage_warnings: true, require_two_factor: false, projects: [] })
+const selfId = state(0)
+const people = state<TeamPerson[]>([])
+const peopleLoaded = state(false)
+
+const notice = state('')
+// A write the API refused: the message, and where to enrol when the team requires a second factor.
+const refusal = state({ message: '', enrolUrl: '' })
+
+const nameValue = state('')
+const nameError = state('')
+const busy = state('')
+
+const transferOpen = state(false)
+const transferTo = state('')
+const transferPassword = state('')
+const transferError = state('')
+
+const leaveOpen = state(false)
+const leaveError = state('')
+
+const deleteOpen = state(false)
+const deleteName = state('')
+const deletePassword = state('')
+const deleteError = state('')
+// Set when the API answers 409: a paid plan is still running.
+const deleteNeedsBilling = state(false)
+
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+const send = (request: SettingsRequest) => sendSettingsRequest(request, { onUnauthorized: loginRedirect })
+
+const canManage = () => context().permissions['members.manage'] === true
+const isOwner = () => context().role === 'owner'
+// Only known once the owner's people have loaded; until then the API decides.
+const lastOwner = () => isOwner() && peopleLoaded() && activeOwners(people()).length <= 1
+const candidates = () => transferCandidates(people(), selfId())
+const deleteReady = () => teamNameMatches(deleteName(), context().team.name) && deletePassword() !== ''
+const projectName = (uuid: string | null) => settings().projects.find(project => project.uuid === uuid)?.name || ''
+const chosenCandidate = () => candidates().find(person => String(person.userId) === transferTo()) || null
+
+/** "an owner", "a billing member": the member's role in a sentence. */
+function roleSentence(): string {
+  const role = context().role
+  const words = role === 'billing' ? 'billing member' : roleLabel(role).toLowerCase()
+  return `${/^[aeiou]/.test(words) ? 'an' : 'a'} ${words}`
+}
+
+/** A refused write: a second factor the team requires links to enrolment; anything else is said as is. */
+function refuse(status: number, data: any, fallback: string): string {
+  const text = responseMessage(data, fallback)
+  refusal.set({
+    message: status === 403 ? text : '',
+    enrolUrl: status === 403 && data?.code === 'two_factor_required' ? String(data.enrol_url || '/dashboard/settings/security') : '',
+  })
+  return text
+}
+
+async function load(): Promise<void> {
+  const [ctx, team] = await Promise.all([send(settingsApi.teamContext()), send(settingsApi.teamSettings())])
+  if (ctx.status === 403 || team.status === 403) {
+    pageError.set(responseMessage(ctx.status === 403 ? ctx.data : team.data, 'You must belong to a team.'))
+    view.set('forbidden')
+    return
+  }
+  if (ctx.status !== 200 || team.status !== 200) {
+    pageError.set(responseMessage(ctx.status !== 200 ? ctx.data : team.data, 'The team\'s settings could not be loaded.'))
+    view.set('error')
+    return
+  }
+  context.set(ctx.data.data)
+  settings.set(team.data.data)
+  nameValue.set(team.data.data.name)
+  view.set('ready')
+  if (isOwner())
+    await loadPeople()
+}
+
+/** The owner's view of the team's people: who ownership can go to, and whether they are its last owner. */
+async function loadPeople(): Promise<void> {
+  const [me, list] = await Promise.all([send(settingsApi.me()), send(settingsApi.teamPeople(context().team.id))])
+  if (me.status === 200)
+    selfId.set(Number(me.data.id))
+  if (list.status === 200 && Array.isArray(list.data.members)) {
+    people.set(list.data.members.map((member: any) => ({
+      userId: Number(member.userId),
+      name: String(member.name || member.email || ''),
+      email: String(member.email || ''),
+      role: String(member.role || ''),
+      status: String(member.status || 'active'),
+    })))
+    peopleLoaded.set(true)
+  }
+}
+
+async function rename(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  const name = nameValue().trim()
+  if (!name) {
+    nameError.set('Give the team a name.')
+    return
+  }
+  busy.set('name')
+  nameError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await send(settingsApi.renameTeam(context().team.id, name))
+    if (status !== 200) {
+      nameError.set(fieldError(data, 'name') || refuse(status, data, 'The team could not be renamed.'))
+      return
+    }
+    const saved = String(data.name ?? name)
+    context.set({ ...context(), team: { ...context().team, name: saved } })
+    settings.set({ ...settings(), name: saved })
+    nameValue.set(saved)
+    notice.set(`The team is now called "${saved}".`)
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function saveSettings(changes: { default_project?: string | null, usage_warnings?: boolean }, what: string, done: (saved: TeamSettings) => string): Promise<void> {
+  if (busy())
+    return
+  busy.set(what)
+  notice.set('')
+  refusal.set({ message: '', enrolUrl: '' })
+  try {
+    const { status, data } = await send(settingsApi.updateTeamSettings(changes))
+    if (status !== 200) {
+      const text = refuse(status, data, 'The setting could not be changed.')
+      if (status !== 403)
+        refusal.set({ message: text, enrolUrl: '' })
+      // Put the controls back to what the team has.
+      settings.set({ ...settings() })
+      return
+    }
+    settings.set(data.data)
+    notice.set(done(data.data))
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+function pickDefaultProject(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  saveSettings({ default_project: value || null }, 'project', saved => saved.default_project
+    ? `The dashboard now opens on ${projectName(saved.default_project)}.`
+    : 'The dashboard no longer opens on a particular project.')
+}
+
+function setUsageWarnings(value: boolean): void {
+  saveSettings({ usage_warnings: value }, 'warnings', saved => saved.usage_warnings
+    ? 'Owners and billing members get an early warning before a meter runs out.'
+    : 'Early usage warnings are off for this team. Owners still hear when an allowance is used up.')
+}
+
+function openTransfer(): void {
+  transferTo.set('')
+  transferPassword.set('')
+  transferError.set('')
+  transferOpen.set(true)
+}
+
+async function transfer(event: Event): Promise<void> {
+  event.preventDefault()
+  const target = chosenCandidate()
+  if (!target || busy())
+    return
+  busy.set('transfer')
+  transferError.set('')
+  try {
+    const { status, data } = await send(settingsApi.transferOwnership(context().team.id, target.userId, transferPassword()))
+    transferPassword.set('')
+    if (status !== 200) {
+      transferError.set(responseMessage(data, 'The team could not be transferred.'))
+      return
+    }
+    transferOpen.set(false)
+    notice.set(`${target.name} now owns ${context().team.name}. You are an admin of it.`)
+    people.set([])
+    peopleLoaded.set(false)
+    await load()
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+function openLeave(): void {
+  leaveError.set('')
+  leaveOpen.set(true)
+}
+
+async function leave(): Promise<void> {
+  if (busy())
+    return
+  busy.set('leave')
+  leaveError.set('')
+  try {
+    const { status, data } = await send(settingsApi.leaveTeam(context().team.id))
+    if (status !== 200) {
+      leaveError.set(responseMessage(data, 'You could not leave the team.'))
+      return
+    }
+    // The dashboard opens on whichever team is left, or asks for one.
+    location.assign('/dashboard')
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+function openDelete(): void {
+  deleteName.set('')
+  deletePassword.set('')
+  deleteError.set('')
+  deleteNeedsBilling.set(false)
+  deleteOpen.set(true)
+}
+
+async function destroy(event: Event): Promise<void> {
+  event.preventDefault()
+  if (!deleteReady() || busy())
+    return
+  busy.set('delete')
+  deleteError.set('')
+  deleteNeedsBilling.set(false)
+  try {
+    const { status, data } = await send(settingsApi.deleteTeam(context().team.id, deleteName().trim(), deletePassword()))
+    deletePassword.set('')
+    if (status !== 200) {
+      deleteNeedsBilling.set(status === 409)
+      deleteError.set(fieldError(data, 'name') || responseMessage(data, 'The team could not be deleted.'))
+      return
+    }
+    location.assign('/dashboard')
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Settings" description="Your team's name and defaults, and your own account." />
+<SettingsNav active="team" />
+
+<div class="flex flex-col py-8 max-w-3xl">
+  <p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+  <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+  <div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-settings="forbidden">{{ pageError() }}</div>
+
+  <div :if="view() === 'ready'" class="flex flex-col gap-8">
+    <div :if="notice()" role="status" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
+    <div :if="refusal().message" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">
+      <p>{{ refusal().message }}</p>
+      <a :if="refusal().enrolUrl" :href="`${refusal().enrolUrl}?required=1&return=/dashboard/settings`" class="inline-block mt-2 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
+    </div>
+
+    <p class="text-fg-muted text-sm" data-settings="role">You are {{ roleSentence() }} of {{ context().team.name }}.<span :if="!canManage()"> Its owners and admins change these settings.</span></p>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-settings="name" aria-labelledby="team-name-title">
+      <h2 id="team-name-title" class="font-semibold text-base text-fg">Team name</h2>
+      <p class="mt-1 text-fg-muted text-sm">Shown to everyone on the team, on invitations and on invoices.</p>
+      <form :if="canManage()" @submit="rename" class="flex flex-wrap gap-3 items-start mt-4">
+        <div>
+          <label for="team-name" class="sr-only">Team name</label>
+          <input id="team-name" type="text" required maxlength="100" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-border rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
+          <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
+        </div>
+        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === context().team.name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save</button>
+      </form>
+      <p :if="!canManage()" class="mt-4 font-medium text-fg text-sm">{{ context().team.name }}</p>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-settings="default-project" aria-labelledby="default-project-title">
+      <h2 id="default-project-title" class="font-semibold text-base text-fg">Default project</h2>
+      <p class="mt-1 text-fg-muted text-sm">The project the dashboard, API keys and usage open on for everyone on the team.</p>
+      <div :if="settings().projects.length === 0" class="mt-4 text-fg-muted text-sm">The team has no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">Create one on the API keys page</a>.</div>
+      <div :if="settings().projects.length > 0 && canManage()" class="mt-4">
+        <label for="default-project" class="sr-only">Default project</label>
+        <select id="default-project" :disabled="busy() !== ''" @change="pickDefaultProject($event)" class="px-3.5 py-2 min-w-72 text-fg text-sm bg-surface border border-border rounded-control">
+          <option value="" :selected="!settings().default_project">None: the first project</option>
+          <option :for="project in settings().projects" :value="project.uuid" :selected="project.uuid === settings().default_project">{{ project.name }}</option>
+        </select>
+      </div>
+      <p :if="settings().projects.length > 0 && !canManage()" class="mt-4 font-medium text-fg text-sm">{{ projectName(settings().default_project) || 'None: the first project' }}</p>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-settings="usage-warnings" aria-labelledby="usage-warnings-title">
+      <div class="flex gap-6 items-start justify-between">
+        <div>
+          <h2 id="usage-warnings-title" class="font-semibold text-base text-fg">Early usage warnings</h2>
+          <p class="mt-1 text-fg-muted text-sm">Email the team's owners and billing members when a meter passes its warning threshold of the monthly allowance (80% by default). The email when an allowance is used up is sent either way.</p>
+          <p class="mt-2 text-fg-muted text-xs">Each person can also stop these for themselves in <a href="/dashboard/settings/notifications" class="text-link underline underline-offset-4 hover:text-link-hover">notification settings</a>.</p>
+        </div>
+        <Switch :checked="settings().usage_warnings" :disabled="!canManage() || busy() !== ''" label="Send early warnings" @change="setUsageWarnings($event)" />
+      </div>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-settings="security" aria-labelledby="team-security-title">
+      <h2 id="team-security-title" class="font-semibold text-base text-fg">Two-factor authentication</h2>
+      <p class="mt-1 text-fg text-sm">
+        <span :if="settings().require_two_factor">The team <strong>requires</strong> every member to sign in with a second factor.</span>
+        <span :if="!settings().require_two_factor">The team does not require a second factor.</span>
+        <a href="/dashboard/settings/security" class="text-link underline underline-offset-4 hover:text-link-hover">{{ canManage() ? 'Change this on the security page' : 'See the security page' }}</a>.
+      </p>
+    </section>
+
+    <section :if="isOwner()" class="p-6 bg-panel border border-line rounded-panel" data-settings="transfer" aria-labelledby="transfer-title">
+      <h2 id="transfer-title" class="font-semibold text-base text-fg">Transfer ownership</h2>
+      <p class="mt-1 text-fg-muted text-sm">Make another member the owner. You stay on the team as an admin; only the owner can delete the team or hand it on again.</p>
+      <button type="button" :disabled="!peopleLoaded() || candidates().length === 0" @click="openTransfer" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Transfer ownership</button>
+      <p :if="peopleLoaded() && candidates().length === 0" class="mt-2 text-fg-muted text-xs">There is nobody else on the team yet. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">Invite someone</a> first.</p>
+    </section>
+
+    <section class="p-6 bg-panel border border-line rounded-panel" data-settings="leave" aria-labelledby="leave-title">
+      <h2 id="leave-title" class="font-semibold text-base text-fg">Leave {{ context().team.name }}</h2>
+      <p class="mt-1 text-fg-muted text-sm">You lose access to the team's projects, keys, usage and billing at once. To come back, an owner or admin has to invite you again.</p>
+      <button type="button" :disabled="lastOwner()" @click="openLeave" class="mt-4 px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Leave team</button>
+      <p :if="lastOwner()" class="mt-2 text-fg-muted text-xs" data-settings="last-owner">You are the team's only owner. Transfer ownership to another member before you leave, or delete the team.</p>
+    </section>
+
+    <section :if="isOwner()" class="p-6 bg-panel border border-danger-line rounded-panel" data-settings="delete" aria-labelledby="delete-title">
+      <h2 id="delete-title" class="font-semibold text-base text-danger">Delete team</h2>
+      <p class="mt-1 text-fg-muted text-sm">Revokes every API key of every project and ends access for everyone on the team. This cannot be undone.</p>
+      <button type="button" @click="openDelete" class="mt-4 px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control">Delete team</button>
+    </section>
+  </div>
+</div>
+
+<Dialog :open="transferOpen()" @close="transferOpen.set(false)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Transfer {{ context().team.name }}</DialogTitle>
+    <DialogDescription>The member you choose becomes the owner at once, and you become an admin. Only they can give it back.</DialogDescription>
+    <form @submit="transfer" class="flex flex-col gap-4 mt-4">
+      <div :if="transferError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ transferError() }}</div>
+      <div>
+        <label for="transfer-to" class="block mb-1.5 font-medium text-fg-muted text-xs">New owner</label>
+        <select id="transfer-to" required :model="transferTo" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <option value="">Choose a member</option>
+          <option :for="person in candidates()" :value="String(person.userId)">{{ person.name }} ({{ person.email }}), {{ roleLabel(person.role) }}</option>
+        </select>
+      </div>
+      <div>
+        <label for="transfer-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Confirm your password</label>
+        <input id="transfer-password" type="password" required autocomplete="current-password" :model="transferPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+      <div class="flex gap-3 justify-end">
+        <button type="button" @click="transferOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="submit" :disabled="busy() !== '' || !chosenCandidate() || transferPassword() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Transfer ownership</button>
+      </div>
+    </form>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="leaveOpen()" @close="leaveOpen.set(false)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Leave {{ context().team.name }}?</DialogTitle>
+    <DialogDescription>You lose access to its projects, API keys, usage and billing at once. The team and its keys carry on without you. To come back, an owner or admin has to invite you again.</DialogDescription>
+    <div :if="leaveError()" role="alert" class="mt-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ leaveError() }}</div>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="leaveOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Stay</button>
+      <button type="button" :disabled="busy() !== ''" @click="leave" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Leave team</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="deleteOpen()" @close="deleteOpen.set(false)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-lg w-full">
+    <DialogTitle>Delete {{ context().team.name }}?</DialogTitle>
+    <DialogDescription>This cannot be undone. Deleting the team:</DialogDescription>
+    <ul class="flex flex-col gap-1.5 mt-3 pl-5 list-disc text-fg text-sm" data-settings="delete-consequences">
+      <li>revokes every API key of every project immediately: requests with them are refused within {{ keyCacheSeconds }} seconds, from every app and server that uses them;</li>
+      <li>archives every project;</li>
+      <li>removes the team's webhook endpoints with their delivery logs, and cancels its batch jobs with their files;</li>
+      <li>removes every member and pending invitation, so everyone, you included, loses access.</li>
+    </ul>
+    <p class="mt-3 text-fg-muted text-sm">Usage records and invoices are kept for accounting, and the audit log keeps a record of the deletion.</p>
+    <p class="mt-3 text-fg-muted text-sm">A team on a paid plan cannot be deleted while the plan is running: <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">cancel it on the billing page</a> first, and delete the team once the plan has ended.</p>
+    <form @submit="destroy" class="flex flex-col gap-4 mt-5">
+      <div :if="deleteError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">
+        <p>{{ deleteError() }}</p>
+        <a :if="deleteNeedsBilling()" href="/dashboard/billing" class="inline-block mt-1 text-link underline underline-offset-4 hover:text-link-hover">Go to billing</a>
+      </div>
+      <div>
+        <label for="delete-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Type <strong class="text-fg">{{ context().team.name }}</strong> to confirm</label>
+        <input id="delete-name" type="text" required autocomplete="off" spellcheck="false" :model="deleteName" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+      <div>
+        <label for="delete-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Your password</label>
+        <input id="delete-password" type="password" required autocomplete="current-password" :model="deletePassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+      <div class="flex gap-3 justify-end">
+        <button type="button" @click="deleteOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep the team</button>
+        <button type="submit" :disabled="!deleteReady() || busy() !== ''" class="px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-settings="delete-confirm">Delete team</button>
+      </div>
+    </form>
+  </DialogPanel>
+</Dialog>
+@endsection

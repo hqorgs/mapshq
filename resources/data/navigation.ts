@@ -57,6 +57,7 @@ export const dashboardGroups: NavGroup[] = [
     label: 'Project',
     links: [
       { label: 'Overview', href: '/dashboard', icon: 'i-hugeicons-dashboard-square-01' },
+      { label: 'Projects', href: '/dashboard/projects', icon: 'i-hugeicons-folder-01' },
       { label: 'API keys', href: '/dashboard/keys', icon: 'i-hugeicons-key-01' },
       { label: 'Usage', href: '/dashboard/usage', icon: 'i-hugeicons-chart-line-data-01' },
       { label: 'Playground', href: '/dashboard/playground', icon: 'i-hugeicons-search-01' },
@@ -78,7 +79,7 @@ export const adminGroups: NavGroup[] = [
     label: 'Operations',
     links: [
       { label: 'Overview', href: '/admin', icon: 'i-hugeicons-dashboard-square-01' },
-      { label: 'Releases', href: '/admin/releases', icon: 'i-hugeicons-package' },
+      { label: 'Builds', href: '/admin/builds', icon: 'i-hugeicons-package' },
       { label: 'Data sources', href: '/admin/sources', icon: 'i-hugeicons-database-01' },
       { label: 'Coverage', href: '/admin/coverage', icon: 'i-hugeicons-maps' },
     ],
@@ -86,7 +87,8 @@ export const adminGroups: NavGroup[] = [
   {
     label: 'Customers',
     links: [
-      { label: 'Teams', href: '/admin/teams', icon: 'i-hugeicons-user-group' },
+      { label: 'Customers', href: '/admin/customers', icon: 'i-hugeicons-user-group' },
+      { label: 'Feature flags', href: '/admin/flags', icon: 'i-hugeicons-flag-02' },
       { label: 'Abuse', href: '/admin/abuse', icon: 'i-hugeicons-shield-01' },
     ],
   },

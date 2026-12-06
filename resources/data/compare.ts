@@ -1,14 +1,13 @@
 /**
  * The comparison pages' numbers (#117): competitor prices from the one dated,
  * sourced data file (`content/compare/competitors.json`) and MapsHQ prices from
- * the plans ADR 0005 accepted (`docs/adr/0005-plans.json`, which #76 copies into
- * `config/saas.ts` once stacksjs/stacks#3561 lands; switch the import then).
+ * `config/saas.ts`, the single source of truth for plans and allowances.
  *
  * Nothing here types a price in: every figure is computed from those two files,
  * so a change to either updates both pages and the pricing calculator.
  */
+import saasConfig from '../../config/saas'
 import competitorsJson from '../../content/compare/competitors.json'
-import plansJson from '../../docs/adr/0005-plans.json'
 
 export interface Tier {
   /** Upper bound of the tier in monthly units; null for the open-ended last tier. */
@@ -26,7 +25,7 @@ export interface Scenario { key: string, label: string, sessions: number, reques
 interface Plan {
   key: string
   productName: string
-  pricing: { key: string, price: number, interval: string }[]
+  pricing: { key: string, price: number, interval?: string, meter?: string }[]
   limits: { sessions: number, requests: number, ratePerSecond: number, seats: number }
   overage: { sessionsPerThousand: number, requestsPerThousand: number } | null
   features: { attributionRequired: boolean }
@@ -37,7 +36,30 @@ const competitors = competitorsJson as unknown as {
   scenarios: Scenario[]
   vendors: Record<string, any>
 }
-const plans = (plansJson as unknown as { plans: Plan[] }).plans
+
+const plans: Plan[] = (saasConfig.plans as unknown as Array<Record<string, any>>).map((p) => {
+  const pricing = (p.pricing ?? []) as Array<{ key: string, price: number, interval?: string, meter?: string }>
+  const overageCfg = p.overage as { sessions?: { priceKey: string }, requests?: { priceKey: string } } | undefined
+  const sessionsUnit = overageCfg?.sessions ? pricing.find(entry => entry.key === overageCfg.sessions!.priceKey)?.price : undefined
+  const requestsUnit = overageCfg?.requests ? pricing.find(entry => entry.key === overageCfg.requests!.priceKey)?.price : undefined
+  const overage = sessionsUnit !== undefined && requestsUnit !== undefined
+    ? { sessionsPerThousand: Math.round(sessionsUnit * 1000), requestsPerThousand: Math.round(requestsUnit * 1000) }
+    : null
+  const featuresList = (p.features ?? []) as string[]
+  return {
+    key: String(p.key),
+    productName: String(p.productName),
+    pricing: pricing.filter(entry => !entry.meter),
+    limits: {
+      sessions: Number(p.limits?.sessions ?? 0),
+      requests: Number(p.limits?.requests ?? 0),
+      ratePerSecond: Number(p.limits?.ratePerSecond ?? 0),
+      seats: Number(p.limits?.seats ?? 0),
+    },
+    overage,
+    features: { attributionRequired: !featuresList.includes('unbranded') },
+  }
+})
 
 export const lastVerified: string = competitors.lastVerified
 export const scenarios: Scenario[] = competitors.scenarios
@@ -126,12 +148,12 @@ const FEATURE_ROWS: { key: string, label: string, mapshq: string }[] = [
   { key: 'forwardReverse', label: 'Forward and reverse geocoding', mapshq: 'Yes: /v1/search and /v1/reverse' },
   { key: 'verification', label: 'Address verification', mapshq: 'Yes: /v1/verify, billed per request' },
   { key: 'batch', label: 'Batch geocoding', mapshq: 'Yes: each row billed as one request' },
-  { key: 'storage', label: 'Storing results', mapshq: 'Not at launch; a permanent-storage option is planned (#144)' },
+  { key: 'storage', label: 'Storing results', mapshq: 'Not at launch; a permanent-storage option is on the roadmap' },
   { key: 'sessionBilling', label: 'Session billing', mapshq: 'Up to 50 suggests and one retrieve per session, ending at the retrieve or after 120 s idle' },
   { key: 'tiles', label: 'Map tiles', mapshq: 'Vector tiles, not metered at launch; no raster or static tiles' },
-  { key: 'routing', label: 'Routing', mapshq: 'Planned (Valhalla, ADR 0006); not available at launch' },
-  { key: 'traffic', label: 'Traffic', mapshq: 'No (proposed ADR 0009); bring a vendor traffic layer with your own key' },
-  { key: 'satellite', label: 'Satellite imagery', mapshq: 'No (proposed ADR 0008)' },
+  { key: 'routing', label: 'Routing', mapshq: 'Planned (Valhalla); not available at launch' },
+  { key: 'traffic', label: 'Traffic', mapshq: 'Not included; bring a vendor traffic layer with your own key' },
+  { key: 'satellite', label: 'Satellite imagery', mapshq: 'Not included' },
   { key: 'sdks', label: 'SDKs', mapshq: 'ts-maps, with React, Vue, Svelte, Solid, Nuxt and React Native bindings' },
 ]
 

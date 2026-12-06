@@ -1,0 +1,418 @@
+<script server>
+/**
+ * Projects (#125): the team's projects, one per app or environment, with
+ * creating, renaming, archiving and restoring them. API keys and usage belong
+ * to a project; the keys page manages a project's keys.
+ *
+ * Everything here reads and writes `/api/projects` (#69). Archiving revokes
+ * every key of the project (app/Actions/Project/ArchiveProjectAction.ts), and
+ * restoring brings none back. The team's default project comes from
+ * `/api/team`; choosing it is on the settings page.
+ *
+ * Roles come from config/mapshq.ts `teamPermissions`: `keys.view` lists the
+ * projects, `projects.manage` changes them. The API refuses anyone else.
+ */
+import auth from '~/config/auth'
+import mapshq from '~/config/mapshq'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Projects'
+const navActive = '/dashboard/projects'
+
+function list(items: readonly string[]): string {
+  const names = items.map(role => `${role}s`)
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+const seconds = auth.apiKeys.cacheTtlSeconds
+const cacheTtlText = seconds % 60 === 0 ? `${seconds / 60} ${seconds === 60 ? 'minute' : 'minutes'}` : `${seconds} seconds`
+const viewersText = list(mapshq.teamPermissions['keys.view'])
+const managersText = list(mapshq.teamPermissions['projects.manage'])
+
+defineClientPayload({ cacheTtlText, viewersText, managersText })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface TeamContext {
+  team: { id: number, name: string, default_project: string | null }
+  role: string
+  permissions: Record<string, boolean>
+}
+
+interface Project {
+  uuid: string
+  name: string
+  slug: string
+  archived_at: string | null
+  created_at: string | null
+}
+
+// loading | ready | denied | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state({ message: '', enrolUrl: '', acceptUrl: '' })
+const context = state<TeamContext | null>(null)
+
+const projects = state<Project[]>([])
+const showArchived = state(false)
+
+const notice = state('')
+const actionError = state('')
+const busy = state(false)
+
+const newName = state('')
+const createError = state('')
+
+const renaming = state<Project | null>(null)
+const renameValue = state('')
+const renameError = state('')
+const archiving = state<Project | null>(null)
+
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      loginRedirect()
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.message || data?.error || fallback)
+}
+
+const can = (permission: string): boolean => context()?.permissions?.[permission] === true
+const canManage = (): boolean => can('projects.manage')
+const defaultProject = (): string | null => context()?.team.default_project ?? null
+const isDefault = (project: Project): boolean => project.uuid === defaultProject()
+const archivingDefault = (): boolean => archiving() !== null && archiving()!.uuid === defaultProject()
+const activeProjects = (): Project[] => projects().filter(p => !p.archived_at)
+const archivedCount = (): number => projects().length - activeProjects().length
+const shownProjects = (): Project[] => showArchived() ? projects() : activeProjects()
+
+function day(value: unknown): string {
+  if (!value)
+    return '-'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function toProject(row: any): Project {
+  return {
+    uuid: String(row.uuid),
+    name: String(row.name),
+    slug: String(row.slug || ''),
+    archived_at: row.archived_at ?? row.archivedAt ?? null,
+    created_at: row.created_at ?? null,
+  }
+}
+
+/** A refusal: for the member's role (no `code`), or a second factor or terms to accept (with one). */
+function refuse(status: number, data: any, fallback: string): string {
+  const text = message(data, fallback)
+  if (status === 403 && data?.code) {
+    forbidden.set({
+      message: text,
+      enrolUrl: data.code === 'two_factor_required' ? String(data.enrol_url || '/dashboard/settings/security') : '',
+      acceptUrl: data.code === 'terms_not_accepted' ? String(data.accept_url || '/legal/accept') : '',
+    })
+    view.set('forbidden')
+  }
+  else if (status === 403 && context()) {
+    // The API no longer lets this role change projects: stop offering it.
+    context.set({ ...context()!, permissions: { ...context()!.permissions, 'projects.manage': false } })
+  }
+  return text
+}
+
+async function loadContext(): Promise<boolean> {
+  const { status, data } = await call('/api/team')
+  if (status === 403) {
+    forbidden.set({ message: message(data, 'You must belong to a team to see its projects.'), enrolUrl: '', acceptUrl: '' })
+    view.set('forbidden')
+    return false
+  }
+  if (status !== 200 || !data?.data) {
+    pageError.set(message(data, 'Your team could not be loaded.'))
+    view.set('error')
+    return false
+  }
+  context.set(data.data)
+  return true
+}
+
+async function loadProjects(): Promise<void> {
+  const { status, data } = await call('/api/projects?archived=1')
+  if (status === 403) {
+    refuse(status, data, 'You cannot see this team\'s projects.')
+    if (!data?.code)
+      view.set('denied')
+    return
+  }
+  if (status !== 200) {
+    pageError.set(message(data, 'Your projects could not be loaded.'))
+    view.set('error')
+    return
+  }
+  projects.set(Array.isArray(data.data) ? data.data.map(toProject) : [])
+  view.set('ready')
+}
+
+async function load(): Promise<void> {
+  if (!await loadContext())
+    return
+  if (!can('keys.view')) {
+    view.set('denied')
+    return
+  }
+  await loadProjects()
+}
+
+async function create(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  const name = newName().trim()
+  if (!name) {
+    createError.set('Give the project a name, such as the app or environment it is for.')
+    return
+  }
+  busy.set(true)
+  createError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call('/api/projects', 'POST', { name })
+    if (status !== 201) {
+      createError.set(refuse(status, data, 'The project could not be created.'))
+      return
+    }
+    newName.set('')
+    notice.set(`Created "${data.data.name}". Create its first API key on the keys page.`)
+    await loadProjects()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+function openRename(project: Project): void {
+  renaming.set(project)
+  renameValue.set(project.name)
+  renameError.set('')
+}
+
+function setRename(event: Event): void {
+  renameValue.set((event.target as HTMLInputElement).value)
+}
+
+async function rename(event: Event): Promise<void> {
+  event.preventDefault()
+  const project = renaming()
+  if (!project || busy())
+    return
+  const name = renameValue().trim()
+  if (!name) {
+    renameError.set('A project name of 1 to 100 characters is required.')
+    return
+  }
+  busy.set(true)
+  renameError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(project.uuid)}`, 'PATCH', { name })
+    if (status !== 200) {
+      renameError.set(refuse(status, data, 'The project could not be renamed.'))
+      return
+    }
+    renaming.set(null)
+    notice.set(`Renamed "${project.name}" to "${data.data.name}". Its keys and usage are unchanged.`)
+    await loadProjects()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function archive(): Promise<void> {
+  const project = archiving()
+  if (!project || busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(project.uuid)}/archive`, 'POST', {})
+    archiving.set(null)
+    if (status !== 200) {
+      actionError.set(refuse(status, data, 'The project could not be archived.'))
+      return
+    }
+    notice.set(`Archived "${project.name}" and revoked its API keys. Requests with them are refused within ${cacheTtlText}.`)
+    // Archiving the default project leaves the team without one.
+    await loadContext()
+    await loadProjects()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function restore(project: Project): Promise<void> {
+  if (busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(project.uuid)}/restore`, 'POST', {})
+    if (status !== 200) {
+      actionError.set(refuse(status, data, 'The project could not be restored.'))
+      return
+    }
+    notice.set(`Restored "${project.name}". The keys revoked when it was archived stay revoked: create new ones on the keys page.`)
+    await loadProjects()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Projects" description="One project per app or environment, such as Checkout or Staging. API keys and usage belong to a project." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'denied'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-projects="denied" data-requires="keys.view">
+  <p>Projects are for the team's {{ viewersText }}.</p>
+  <p class="mt-1 text-fg-muted">You are {{ context()?.role === 'admin' || context()?.role === 'owner' ? 'an' : 'a' }} {{ context()?.role }} of {{ context()?.team.name }}. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">See what each role can do</a>.</p>
+</div>
+<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-projects="forbidden">
+  <p>{{ forbidden().message }}</p>
+  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/projects`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/projects`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col">
+  <div :if="actionError()" role="alert" class="mt-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
+  <div :if="notice()" role="status" class="mt-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
+  <div :if="!canManage()" role="status" class="mt-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-projects="view-only" data-requires="projects.manage">
+    You can see the team's projects. The team's {{ managersText }} create, rename, archive and restore them.
+  </div>
+
+  <form :if="canManage()" @submit="create" class="flex flex-wrap gap-3 items-end mt-6" data-projects="create" data-requires="projects.manage">
+    <div>
+      <label for="project-name" class="block mb-1.5 font-medium text-fg-muted text-xs">New project</label>
+      <input id="project-name" type="text" required maxlength="100" placeholder="Checkout" :model="newName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-border rounded-control">
+    </div>
+    <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Create project</button>
+    <p :if="createError()" role="alert" class="w-full text-danger text-sm">{{ createError() }}</p>
+  </form>
+
+  <Section title="Your projects" description="The default project is where new keys and the dashboard start.">
+    <p class="mb-4 text-fg text-sm" data-projects="default">
+      <span :if="defaultProject()">The team's default project is marked below.</span>
+      <span :if="!defaultProject()">The team has no default project.</span>
+      <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">Choose the default in Settings</a>
+    </p>
+
+    <div :if="activeProjects().length === 0" data-projects="empty">
+      <EmptyState title="No projects yet" :description="canManage() ? 'Create a project for each app or environment, then give it API keys.' : 'This team has no active projects yet.'" />
+    </div>
+
+    <div :if="shownProjects().length > 0" class="overflow-x-auto bg-panel border border-line rounded-panel" data-projects="list">
+      <table class="w-full text-sm">
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-4 py-3 font-medium">Project</th>
+            <th scope="col" class="px-4 py-3 font-medium">Created</th>
+            <th scope="col" class="px-4 py-3 font-medium">Status</th>
+            <th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="project in shownProjects()" :data-project="project.uuid" :class="project.archived_at ? 'text-fg-muted' : ''">
+            <td class="px-4 py-3">
+              <p class="font-medium text-fg">{{ project.name }}</p>
+              <p class="font-mono text-fg-muted text-xs">{{ project.slug }}</p>
+            </td>
+            <td class="px-4 py-3 text-fg whitespace-nowrap">{{ day(project.created_at) }}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span :if="isDefault(project)" data-projects="default-badge"><Badge size="sm" variant="primary">Default</Badge></span>
+              <span :if="project.archived_at" data-projects="archived-badge"><Badge size="sm" variant="default">Archived {{ day(project.archived_at) }}</Badge></span>
+              <span :if="!project.archived_at && !isDefault(project)"><Badge size="sm" variant="success">Active</Badge></span>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <div class="flex gap-2 justify-end">
+                <a :if="!project.archived_at" :href="`/dashboard/keys?project=${encodeURIComponent(project.uuid)}`" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">API keys</a>
+                <button :if="canManage() && !project.archived_at" type="button" @click="openRename(project)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control" data-projects="rename">Rename</button>
+                <button :if="canManage() && !project.archived_at" type="button" @click="archiving.set(project)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-projects="archive">Archive</button>
+                <button :if="canManage() && project.archived_at" type="button" :disabled="busy()" @click="restore(project)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-projects="restore">Restore</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button :if="archivedCount() > 0" type="button" @click="showArchived.set(!showArchived())" class="mt-3 text-link text-sm underline underline-offset-4 hover:text-link-hover" data-projects="toggle-archived">{{ showArchived() ? 'Hide' : 'Show' }} {{ archivedCount() }} archived {{ archivedCount() === 1 ? 'project' : 'projects' }}</button>
+  </Section>
+</div>
+
+<Dialog :open="renaming() !== null" @close="renaming.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Rename "{{ renaming()?.name }}"</DialogTitle>
+    <DialogDescription>Its keys, usage and history stay with it; only the name and its short form change.</DialogDescription>
+    <form @submit="rename" class="flex flex-col gap-4 mt-4">
+      <div :if="renameError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ renameError() }}</div>
+      <div>
+        <label for="rename-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Name</label>
+        <input id="rename-project" type="text" required maxlength="100" :value="renameValue()" @input="setRename($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+      <div class="flex gap-3 justify-end">
+        <button type="button" @click="renaming.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Rename</button>
+      </div>
+    </form>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="archiving() !== null" @close="archiving.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Archive "{{ archiving()?.name }}"?</DialogTitle>
+    <DialogDescription>
+      Archiving revokes all of this project's API keys now: every request with them is refused within {{ cacheTtlText }}. Restoring the project later does not bring those keys back; you would create new ones. Its usage history is kept.
+    </DialogDescription>
+    <p :if="archivingDefault()" class="mt-3 text-sm text-warning" data-projects="archive-default">This is the team's default project. The team will have no default until you choose another in Settings.</p>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="archiving.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" :disabled="busy()" @click="archive" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Archive and revoke keys</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+@endsection

@@ -252,6 +252,13 @@ export default {
       const { entitlementsFor } = await import('../app/Billing/entitlements')
       return (await entitlementsFor(teamId)).seats
     },
+    // Deleting a team (#125): refused while a paid plan runs; otherwise its
+    // keys are revoked, projects archived, webhooks and batch jobs removed
+    // before the framework deletes the team (app/Support/team-deletion.ts).
+    beforeDelete: async (teamId: number) => {
+      const { beforeTeamDelete } = await import('../app/Support/team-deletion')
+      await beforeTeamDelete(teamId)
+    },
   },
 
   apiKeys: {

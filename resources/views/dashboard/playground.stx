@@ -1,0 +1,680 @@
+<script server>
+/**
+ * The geocoding playground (#124): type a query, set every request parameter,
+ * see the answer on a map, and open any result to see why it ranked where it
+ * did.
+ *
+ * The browser never holds an API key. The member picks one of their team's
+ * keys by id (`/api/projects`, `/api/projects/{project}/keys`), and the page
+ * calls the same `/v1` operations under `/api/playground`, signed in, naming
+ * that key and its project: the server runs the request as the key (its
+ * scopes, limits and metering, labelled as a playground request) and adds the
+ * ranking breakdown, which `/v1` only gives a secret key.
+ *
+ * The request panel shows the `/v1` URL, curl command and ts-maps call a
+ * customer would write for the same state, with `$MAPSHQ_KEY` in place of a
+ * key. The share link carries the parameters only: never the key, the
+ * project or the session token. Rules and checks live in
+ * resources/components/PlaygroundState.ts.
+ */
+import { config } from '@stacksjs/config'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Playground'
+const navActive = '/dashboard/playground'
+
+// APP_URL is often a bare host (`mapshq.localhost`); the share link must be absolute.
+const rawUrl = String(config.app.url || '').replace(/\/+$/, '')
+const siteUrl = rawUrl && !/^https?:\/\//.test(rawUrl) ? `https://${rawUrl}` : rawUrl
+const rank = config.mapshq.rank
+const maxLimit = config.mapshq.params.maxLimit
+const defaultLimit = config.mapshq.params.defaultLimit
+const tilesUrl = config.mapshq.tiles.baseUrl
+
+defineClientPayload({
+  playground: {
+    limits: { maxLimit: config.mapshq.params.maxLimit, maxCountries: config.mapshq.params.maxCountries, defaultLimit: config.mapshq.params.defaultLimit },
+    covered: config.mapshq.countries,
+    buckets: rank.buckets,
+    weights: { number: rank.number, distance: rank.distance, importance: rank.importance },
+    shareBase: `${siteUrl}/dashboard/playground`,
+  },
+})
+
+// The query a shared link carries, so the box shows it before any script runs.
+const initialQuery = typeof query !== 'undefined' ? String(query.q ?? '').slice(0, 256) : ''
+</script>
+
+<script client>
+import type { DebugEntry, LatLng, PlaygroundMode, PlaygroundQuery, PlaygroundRequest, PlaygroundResult } from '../../components/PlaygroundState'
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { copyToClipboard } from '@stacksjs/stx/composables'
+import {
+  bboxFromCorners,
+  blendFromShares,
+  checkRanking,
+  clampLimit,
+  curlCommand,
+  debugFor,
+  decodeShare,
+  describeRequest,
+  describeRetrieve,
+  encodeShare,
+  expectedRelevance,
+  formatBbox,
+  formatLatLng,
+  isMode,
+  parseBbox,
+  parseCountries,
+  parseLatLng,
+  parseServerTiming,
+  playgroundPath,
+  requestUrl,
+  tsMapsSnippet,
+} from '../../components/PlaygroundState'
+
+interface Project { uuid: string, name: string }
+interface KeyOption { id: string, name: string, kind: string, hint: string, scopes: string[], active: boolean }
+interface ResponseView {
+  status: number
+  ms: number
+  requestId: string
+  timings: Array<{ name: string, ms: number }>
+  cacheControl: string
+  cacheStatus: string
+  release: string
+  usage: string
+  billable: string
+  degraded: boolean
+  playground: boolean
+  body: string
+}
+
+const settings = playground as {
+  limits: { maxLimit: number, maxCountries: number, defaultLimit: number }
+  covered: string[]
+  buckets: number
+  weights: { number: number, distance: number, importance: number }
+  shareBase: string
+}
+
+const routeInfo = useRoute()
+const shared = decodeShare(routeInfo.query || {}, settings.limits)
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state({ message: '', enrolUrl: '', acceptUrl: '' })
+const projects = state<Project[]>([])
+const projectId = state('')
+const keys = state<KeyOption[]>([])
+const keyId = state('')
+const keysLoading = state(false)
+
+// What the person set. Text fields stay text until they are read, so a
+// half-typed coordinate is not thrown away.
+const mode = state<PlaygroundMode>(shared.mode)
+const q = state(shared.q)
+const countriesText = state(shared.countries.join(', '))
+const proximityText = state(formatLatLng(shared.proximity))
+const bboxText = state(formatBbox(shared.bbox))
+const language = state(shared.language)
+const types = state<string[]>(shared.types)
+const limitText = state(shared.limit === null ? '' : String(shared.limit))
+const sessionToken = state('')
+const pointText = state(formatLatLng(shared.point))
+const line = state(shared.address.line)
+const city = state(shared.address.city)
+const postalCode = state(shared.address.postalCode)
+const region = state(shared.address.region)
+const country = state(shared.address.country)
+
+// none | proximity | bbox: what the next click on the map sets (reverse mode always sets the point).
+const clickSets = state('none')
+const corner = state<LatLng | null>(null)
+
+const busy = state(false)
+const requestError = state('')
+const results = state<PlaygroundResult[]>([])
+const entries = state<DebugEntry[]>([])
+const selected = state(-1)
+const retrieveId = state('')
+const retrieved = state<string>('')
+const response = state<ResponseView | null>(null)
+const shareCopied = state(false)
+
+const current = derived<PlaygroundQuery>(() => ({
+  mode: mode(),
+  q: q(),
+  countries: parseCountries(countriesText(), settings.limits.maxCountries),
+  proximity: parseLatLng(proximityText()),
+  bbox: parseBbox(bboxText()),
+  language: language().trim(),
+  types: types(),
+  limit: clampLimit(limitText(), settings.limits.maxLimit),
+  sessionToken: sessionToken().trim(),
+  point: parseLatLng(pointText()),
+  address: { line: line(), city: city(), postalCode: postalCode(), region: region(), country: country() },
+}))
+
+const activeRequest = derived<PlaygroundRequest>(() => (retrieveId() ? describeRetrieve(retrieveId(), current()) : describeRequest(current())))
+const urlText = derived(() => requestUrl(activeRequest()))
+const curlText = derived(() => curlCommand(activeRequest()))
+const snippetText = derived(() => tsMapsSnippet(current(), retrieveId() || undefined))
+const shareUrl = derived(() => `${settings.shareBase}${encodeShare(current())}`)
+
+const ranked = derived(() => mode() === 'suggest' || mode() === 'search')
+const rankingCheck = derived(() => checkRanking(results(), entries(), settings.buckets))
+const inspection = derived(() => {
+  const result = results()[selected()] ?? null
+  const entry = debugFor(result, entries()) ?? null
+  return {
+    result,
+    entry,
+    expected: entry ? expectedRelevance(entry, settings.buckets) : null,
+    shareSum: entry ? blendFromShares(entry) : null,
+    buckets: settings.buckets,
+    weights: settings.weights,
+  }
+})
+
+const invalidFields = derived(() => {
+  const bad: string[] = []
+  if (proximityText().trim() && !current().proximity)
+    bad.push('proximity (lat,lng)')
+  if (bboxText().trim() && !current().bbox)
+    bad.push('bbox (west,south,east,north)')
+  if (limitText().trim() && current().limit === null)
+    bad.push('limit')
+  const unknown = parseCountries(countriesText()).filter(c => !settings.covered.includes(c))
+  if (unknown.length)
+    bad.push(`countries not covered: ${unknown.join(', ')}`)
+  return bad
+})
+
+function loginRedirect(): void {
+  const next = routeInfo.query && Object.keys(routeInfo.query).length ? `${routeInfo.path}?${new URLSearchParams(routeInfo.query)}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.detail || data?.error || data?.message || data?.title || fallback)
+}
+
+async function call(path: string): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (res.status === 401)
+      loginRedirect()
+    return { status: res.status, data: await res.json().catch(() => ({})) }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+async function load(): Promise<void> {
+  const { status, data } = await call('/api/projects')
+  if (status === 403) {
+    forbidden.set({
+      message: message(data, 'You cannot use this team\'s API keys.'),
+      enrolUrl: data?.code === 'two_factor_required' ? String(data.enrol_url || '/dashboard/settings/security') : '',
+      acceptUrl: data?.code === 'terms_not_accepted' ? String(data.accept_url || '/legal/accept') : '',
+    })
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200) {
+    pageError.set(message(data, 'Your projects could not be loaded.'))
+    view.set('error')
+    return
+  }
+  const list: Project[] = Array.isArray(data.data) ? data.data.map((p: any) => ({ uuid: String(p.uuid), name: String(p.name) })) : []
+  projects.set(list)
+  view.set('ready')
+  if (list[0])
+    await chooseProject(list[0].uuid)
+}
+
+async function chooseProject(uuid: string): Promise<void> {
+  projectId.set(uuid)
+  keyId.set('')
+  keys.set([])
+  keysLoading.set(true)
+  const { status, data } = await call(`/api/projects/${encodeURIComponent(uuid)}/keys`)
+  keysLoading.set(false)
+  if (status !== 200) {
+    requestError.set(message(data, 'The project\'s keys could not be loaded.'))
+    return
+  }
+  const now = Date.now()
+  const list: KeyOption[] = (Array.isArray(data.data) ? data.data : []).map((k: any) => ({
+    id: String(k.id),
+    name: String(k.name || 'Unnamed key'),
+    kind: String(k.kind || ''),
+    hint: String(k.hint || k.prefix || ''),
+    scopes: Array.isArray(k.scopes) ? k.scopes.map(String) : [],
+    active: !k.revokedAt && (!k.expiresAt || Date.parse(String(k.expiresAt)) > now),
+  })).filter((k: KeyOption) => k.active)
+  keys.set(list)
+  const usable = list.find(k => k.scopes.includes('geocode')) || list[0]
+  if (usable)
+    keyId.set(usable.id)
+}
+
+function pickProject(event: Event): void {
+  chooseProject((event.target as HTMLSelectElement).value)
+}
+
+function setMode(next: unknown): void {
+  if (!isMode(next) || next === mode())
+    return
+  mode.set(next)
+  clearAnswer()
+  clickSets.set('none')
+}
+
+function clearAnswer(): void {
+  results.set([])
+  entries.set([])
+  selected.set(-1)
+  retrieveId.set('')
+  retrieved.set('')
+  requestError.set('')
+}
+
+function toResults(data: any): PlaygroundResult[] {
+  if (Array.isArray(data?.results))
+    return data.results
+  const v = data?.result
+  if (v && Number.isFinite(Number(v.latitude)) && Number.isFinite(Number(v.longitude))) {
+    return [{
+      text: [v.line, [v.city, v.region, v.postalCode].filter(Boolean).join(' '), v.country].filter(Boolean).join(', '),
+      center: { lat: Number(v.latitude), lng: Number(v.longitude) },
+      placeType: 'address',
+      properties: { confidence: v.confidence, source: v.source },
+    }]
+  }
+  return []
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
+}
+
+/** Send one request through the dashboard, for the chosen key; answers the parsed body, or null on failure. */
+async function send(request: PlaygroundRequest, signal?: AbortSignal): Promise<any> {
+  if (!projectId() || !keyId()) {
+    requestError.set('Choose a project and a key to run requests as.')
+    return null
+  }
+  requestError.set('')
+  busy.set(true)
+  const started = performance.now()
+  try {
+    const res = await fetch(playgroundPath(request, { project: projectId(), key: keyId() }), {
+      method: request.method,
+      credentials: 'same-origin',
+      signal,
+      headers: request.method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: request.body ? JSON.stringify(request.body) : undefined,
+    })
+    if (res.status === 401)
+      loginRedirect()
+    const text = await res.text()
+    let data: any = {}
+    try {
+      data = text ? JSON.parse(text) : {}
+    }
+    catch {
+      data = { error: text.slice(0, 500) }
+    }
+    response.set({
+      status: res.status,
+      ms: performance.now() - started,
+      requestId: res.headers.get('x-request-id') || data?.request_id || '',
+      timings: parseServerTiming(res.headers.get('server-timing')),
+      cacheControl: res.headers.get('cache-control') || '',
+      cacheStatus: res.headers.get('x-mapshq-cache') || '',
+      release: res.headers.get('x-mapshq-release') || '',
+      usage: res.headers.get('x-hq-usage') || '',
+      billable: res.headers.get('x-mapshq-billable') || '',
+      degraded: res.headers.get('x-mapshq-degraded') === '1',
+      playground: res.headers.get('x-mapshq-playground') === '1',
+      body: JSON.stringify(data, null, 2),
+    })
+    if (!res.ok) {
+      requestError.set(message(data, `The request failed (${res.status}).`))
+      return null
+    }
+    return data
+  }
+  catch (error) {
+    if (isAbort(error))
+      throw error
+    requestError.set('Network error. Please check your connection and try again.')
+    return null
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function run(request: PlaygroundRequest, signal?: AbortSignal): Promise<void> {
+  retrieveId.set('')
+  retrieved.set('')
+  const data = await send(request, signal)
+  results.set(data ? toResults(data) : [])
+  entries.set(data && Array.isArray(data.debug) ? data.debug : [])
+  selected.set(results().length ? 0 : -1)
+}
+
+/** The combobox's async source: suggest for each pause in typing, cancelled on the next keystroke. */
+async function suggestSource(text: string, context: { signal: AbortSignal }): Promise<Array<{ label: string, description: string, value: number }>> {
+  q.set(text)
+  await run(describeRequest({ ...current(), q: text }), context.signal)
+  return results().map((r, i) => ({ label: String(r.text || ''), description: String(r.placeType || ''), value: i }))
+}
+
+function sendCurrent(event?: Event): void {
+  event?.preventDefault()
+  if (mode() === 'reverse' && !current().point) {
+    requestError.set('Click the map to choose the point to reverse geocode.')
+    return
+  }
+  run(describeRequest(current()))
+}
+
+/** A suggestion or result was chosen: show it, and for suggest, retrieve the full feature. */
+async function choose(index: number): Promise<void> {
+  selected.set(index)
+  const result = results()[index]
+  const id = result?.properties?.id
+  if (mode() !== 'suggest' || !id)
+    return
+  retrieveId.set(String(id))
+  retrieved.set('')
+  const data = await send(describeRetrieve(String(id), current()))
+  if (data)
+    retrieved.set(JSON.stringify(data.results?.[0] ?? data, null, 2))
+}
+
+function pickSuggestion(value: unknown): void {
+  const index = Number(value)
+  if (Number.isInteger(index) && index >= 0)
+    choose(index)
+}
+
+function newSessionToken(): void {
+  sessionToken.set(crypto.randomUUID())
+}
+
+function startClick(what: 'proximity' | 'bbox'): void {
+  corner.set(null)
+  clickSets.set(clickSets() === what ? 'none' : what)
+}
+
+function onMapClick(point: LatLng): void {
+  if (mode() === 'reverse') {
+    pointText.set(formatLatLng(point))
+    run(describeRequest(current()))
+    return
+  }
+  if (clickSets() === 'proximity') {
+    proximityText.set(formatLatLng(point))
+    clickSets.set('none')
+    return
+  }
+  if (clickSets() === 'bbox') {
+    const first = corner()
+    if (!first) {
+      corner.set(point)
+      return
+    }
+    bboxText.set(formatBbox(bboxFromCorners(first, point)))
+    corner.set(null)
+    clickSets.set('none')
+  }
+}
+
+function clickHint(): string {
+  if (mode() === 'reverse')
+    return 'Click the map to reverse geocode that point.'
+  if (clickSets() === 'proximity')
+    return 'Click the map to set the proximity point.'
+  if (clickSets() === 'bbox')
+    return corner() ? 'Click the opposite corner of the box.' : 'Click one corner of the box.'
+  return ''
+}
+
+async function copyShare(): Promise<void> {
+  shareCopied.set(await copyToClipboard(shareUrl()))
+  setTimeout(() => shareCopied.set(false), 2000)
+}
+
+function keyLabel(k: KeyOption): string {
+  return `${k.name} (${k.kind}, ${k.hint})`
+}
+
+function resultMeta(r: PlaygroundResult): string {
+  const confidence = r.properties?.confidence ? ` · ${String(r.properties.confidence)}` : ''
+  const relevance = typeof r.relevance === 'number' ? ` · relevance ${r.relevance.toFixed(4)}` : ''
+  return `${r.placeType || 'result'}${confidence}${relevance}`
+}
+
+function resultParts(r: PlaygroundResult): string {
+  const e = debugFor(r, entries())
+  return e ? `tier ${e.tier} · blend ${e.blend.toFixed(3)}` : ''
+}
+
+function resultClass(index: number): string {
+  return index === selected() ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-hover'
+}
+
+// What the map draws (resources/components/PlaygroundMap.stx): built once the ready view shows.
+const mapView = derived(() => {
+  const { proximity, bbox, point } = current()
+  return { active: view() === 'ready', results: results(), selected: selected(), proximity, bbox, point: mode() === 'reverse' ? point : null }
+})
+
+load().then(() => {
+  // A shared link runs its query once a key is chosen.
+  const ready = shared.mode === 'reverse' ? !!shared.point : shared.mode === 'verify' ? !!shared.address.line : !!shared.q
+  if (ready && keyId())
+    run(describeRequest(current()))
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Playground" description="Try queries against your data with any of your keys, and see why each result ranked where it did." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+
+<div :if="view() === 'forbidden'" role="alert" class="px-4 py-3 text-sm text-warning-soft-ink bg-warning-soft border border-line rounded-panel" data-playground="forbidden">
+  {{ forbidden().message }}
+  <a :if="forbidden().enrolUrl" :href="forbidden().enrolUrl" class="text-link underline underline-offset-4">Set up a second factor</a>
+  <a :if="forbidden().acceptUrl" :href="forbidden().acceptUrl" class="text-link underline underline-offset-4">Review the terms</a>
+</div>
+
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+
+<div :show="view() === 'ready'" class="flex flex-col gap-6" data-playground="page">
+  <div class="flex flex-wrap gap-4 items-end p-4 bg-panel border border-line rounded-panel" data-playground="key">
+    <div>
+      <label for="playground-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
+      <select id="playground-project" :value="projectId()" @change="pickProject($event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control">
+        <option :for="p in projects()" :value="p.uuid">{{ p.name }}</option>
+      </select>
+    </div>
+    <div>
+      <label for="playground-key" class="block mb-1.5 font-medium text-fg-muted text-xs">Run as key</label>
+      <select id="playground-key" x-model="keyId" :disabled="keysLoading() || keys().length === 0" class="px-3 py-2 min-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+        <option :for="k in keys()" :value="k.id">{{ keyLabel(k) }}</option>
+      </select>
+    </div>
+    <p :if="!keysLoading() && projects().length === 0" class="text-fg-muted text-sm">You have no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4">Create one and a key</a>.</p>
+    <p :if="!keysLoading() && projects().length > 0 && keys().length === 0" class="text-fg-muted text-sm">This project has no active keys. <a href="/dashboard/keys" class="text-link underline underline-offset-4">Create a key</a>.</p>
+    <p class="basis-full text-fg-muted text-xs">Requests run on the server as the key you choose and count toward your usage, marked as playground requests. The key itself never reaches this page.</p>
+  </div>
+
+  <SegmentedControl
+    label="Operation"
+    :value="mode()"
+    @change="setMode($event)"
+    :options="[{ value: 'suggest', label: 'Suggest' }, { value: 'search', label: 'Forward search' }, { value: 'reverse', label: 'Reverse' }, { value: 'verify', label: 'Verify' }]"
+  />
+
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <form @submit="sendCurrent($event)" class="flex flex-col gap-4 p-4 bg-panel border border-line rounded-panel" data-playground="params">
+      <div :show="mode() === 'suggest'">
+        <p class="mb-1.5 font-medium text-fg-muted text-xs">Query</p>
+        <Combobox :source="suggestSource" :debounce="150" :minLength="2" @change="pickSuggestion($event)" className="border border-border rounded-control">
+          <ComboboxInput placeholder="Start typing an address" displayValue="{{ initialQuery }}" />
+          <ComboboxOptions>
+            <p slot="loading" class="px-3 py-2 text-fg-muted text-sm">Searching...</p>
+            <p slot="empty" class="px-3 py-2 text-fg-muted text-sm">No suggestions</p>
+            <p slot="error" class="px-3 py-2 text-danger text-sm">Suggest failed. Keep typing to retry.</p>
+          </ComboboxOptions>
+        </Combobox>
+      </div>
+
+      <div :show="mode() === 'search'">
+        <label for="playground-q" class="block mb-1.5 font-medium text-fg-muted text-xs">Query</label>
+        <input id="playground-q" type="search" maxlength="256" x-model="q" placeholder="1600 Pennsylvania Ave NW, Washington" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+
+      <div :show="mode() === 'reverse'">
+        <label for="playground-point" class="block mb-1.5 font-medium text-fg-muted text-xs">Point (lat,lng)</label>
+        <input id="playground-point" type="text" x-model.trim="pointText" placeholder="Click the map" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+
+      <div :show="mode() === 'verify'" class="flex flex-col gap-3">
+        <div>
+          <label for="playground-line" class="block mb-1.5 font-medium text-fg-muted text-xs">Street line</label>
+          <input id="playground-line" type="text" maxlength="200" x-model="line" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div class="grid gap-3 grid-cols-2">
+          <div>
+            <label for="playground-city" class="block mb-1.5 font-medium text-fg-muted text-xs">City</label>
+            <input id="playground-city" type="text" maxlength="200" x-model="city" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          </div>
+          <div>
+            <label for="playground-postal" class="block mb-1.5 font-medium text-fg-muted text-xs">Postal code</label>
+            <input id="playground-postal" type="text" maxlength="200" x-model="postalCode" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          </div>
+          <div>
+            <label for="playground-region" class="block mb-1.5 font-medium text-fg-muted text-xs">Region</label>
+            <input id="playground-region" type="text" maxlength="200" x-model="region" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          </div>
+          <div>
+            <label for="playground-country" class="block mb-1.5 font-medium text-fg-muted text-xs">Country</label>
+            <input id="playground-country" type="text" maxlength="64" x-model="country" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          </div>
+        </div>
+      </div>
+
+      <div :show="mode() !== 'reverse'">
+        <label for="playground-countries" class="block mb-1.5 font-medium text-fg-muted text-xs">Countries</label>
+        <input id="playground-countries" type="text" x-model="countriesText" placeholder="us, ca" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+      </div>
+
+      <div :show="mode() === 'suggest' || mode() === 'search'">
+        <label for="playground-proximity" class="block mb-1.5 font-medium text-fg-muted text-xs">Proximity (lat,lng)</label>
+        <div class="flex gap-2">
+          <input id="playground-proximity" type="text" x-model.trim="proximityText" placeholder="38.8977,-77.0365" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <button type="button" @click="startClick('proximity')" :aria-pressed="clickSets() === 'proximity'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Set on map</button>
+        </div>
+      </div>
+
+      <div :show="mode() !== 'reverse'">
+        <label for="playground-bbox" class="block mb-1.5 font-medium text-fg-muted text-xs">Bounding box (west,south,east,north)</label>
+        <div class="flex gap-2">
+          <input id="playground-bbox" type="text" x-model.trim="bboxText" placeholder="-77.12,38.80,-76.91,38.99" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <button type="button" @click="startClick('bbox')" :aria-pressed="clickSets() === 'bbox'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Draw on map</button>
+        </div>
+      </div>
+
+      <div class="grid gap-3 grid-cols-2">
+        <div>
+          <label for="playground-language" class="block mb-1.5 font-medium text-fg-muted text-xs">Language</label>
+          <input id="playground-language" type="text" maxlength="35" x-model.trim="language" placeholder="en" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div :show="mode() !== 'verify'">
+          <label for="playground-limit" class="block mb-1.5 font-medium text-fg-muted text-xs">Limit (1 to {{ maxLimit }})</label>
+          <input id="playground-limit" type="number" min="1" max="{{ maxLimit }}" x-model="limitText" placeholder="{{ defaultLimit }}" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+      </div>
+
+      <fieldset :show="mode() === 'suggest' || mode() === 'search'">
+        <legend class="mb-1.5 font-medium text-fg-muted text-xs">Types</legend>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="address" x-model="types"> address</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="street" x-model="types"> street</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="place" x-model="types"> place</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="postcode" x-model="types"> postcode</label>
+        </div>
+      </fieldset>
+
+      <div :show="mode() === 'suggest'">
+        <label for="playground-session" class="block mb-1.5 font-medium text-fg-muted text-xs">Session token (optional)</label>
+        <div class="flex gap-2">
+          <input id="playground-session" type="text" maxlength="64" x-model.trim="sessionToken" placeholder="Billed per request without one" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-xs bg-surface border border-border rounded-control">
+          <button type="button" @click="newSessionToken()" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">New</button>
+        </div>
+      </div>
+
+      <div :if="invalidFields().length > 0" role="alert" class="px-3 py-2 text-warning-soft-ink text-xs bg-warning-soft border border-line rounded-control">Left out until fixed: {{ invalidFields().join('; ') }}</div>
+
+      <div class="flex flex-wrap gap-3 items-center">
+        <button type="submit" :disabled="busy() || !keyId()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ mode() === 'suggest' ? 'Run again' : 'Send' }}</button>
+        <button type="button" @click="copyShare()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-playground="share">{{ shareCopied() ? 'Link copied' : 'Copy share link' }}</button>
+      </div>
+      <p class="text-fg-muted text-xs">The share link carries these parameters, never your key or session.</p>
+    </form>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <div class="relative">
+        <PlaygroundMap tiles="{{ tilesUrl }}" :view="mapView()" @pick="onMapClick($event)" @choose="choose($event)" />
+        <p :if="clickHint()" class="absolute left-3 top-3 z-[1000] px-3 py-1.5 text-fg text-xs bg-panel border border-line rounded-control shadow-sm">{{ clickHint() }}</p>
+      </div>
+
+      <div :if="requestError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control" data-playground="error">{{ requestError() }}</div>
+
+      <div :if="results().length > 0" data-playground="results">
+        <p :if="ranked() && entries().length > 0" class="mb-2 text-xs" :class="rankingCheck().consistent ? 'text-success' : 'text-danger'">{{ rankingCheck().consistent ? 'The score parts give every relevance and this order.' : rankingCheck().problems.join('; ') }}</p>
+        <ol class="flex flex-col gap-2">
+          <li :for="(r, index) in results()">
+            <button type="button" @click="choose(index)" class="px-3 py-2 w-full text-left border rounded-control" :class="resultClass(index)">
+              <span class="block font-medium text-fg text-sm">{{ r.text }}</span>
+              <span class="block text-fg-muted text-xs">{{ resultMeta(r) }}</span>
+              <span :if="resultParts(r)" class="block font-mono text-fg-muted text-xs">{{ resultParts(r) }}</span>
+            </button>
+          </li>
+        </ol>
+      </div>
+      <p :if="!busy() && response() && results().length === 0 && !requestError()" class="text-fg-muted text-sm">No results.</p>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <Section title="Ranking inspector" description="Text-match tier first, then the blend of house number, closeness and importance inside it.">
+      <PlaygroundRankingInspector :inspection="inspection()" />
+      <div :if="retrieved()" class="mt-4">
+        <p class="mb-1.5 font-medium text-fg-muted text-xs">Retrieved feature</p>
+        <CodeBlock :code="retrieved()" language="json" />
+      </div>
+    </Section>
+    <Section title="Request" description="What to send for the same answer from your own code.">
+      <PlaygroundRequestPanel :url="urlText()" :curl="curlText()" :snippet="snippetText()" />
+    </Section>
+  </div>
+
+  <Section title="Response" description="The last answer, as the API sent it.">
+    <PlaygroundResponsePanel :response="response()" />
+  </Section>
+</div>
+@endsection

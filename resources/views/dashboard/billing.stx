@@ -1,0 +1,545 @@
+<script server>
+/**
+ * Billing (#123): the team's plan, this month's usage against its allowance
+ * with the overage it is heading for, plan changes, cancelling and resuming,
+ * the card on file, invoices and the details Stripe puts on them.
+ *
+ * Everything here reads and writes `/api/billing` and `/api/usage`; amounts
+ * and dates are Stripe's or the usage report's, never recomputed. Only owners
+ * and billing members manage billing: the API answers 403 for anyone else and
+ * the page says so. Stripe's checkout and portal return here
+ * (`config/mapshq.ts` `billing.returnPath`), with `?checkout=success` or
+ * `?checkout=cancelled` after a checkout.
+ */
+import { plans } from '~/resources/data/billing'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Billing'
+const navActive = '/dashboard/billing'
+
+defineClientPayload({ plans })
+</script>
+
+<script client>
+import type { BillingAccount } from '~/app/Billing/account'
+import type { InvoicePage, UpcomingInvoice } from '~/app/Billing/invoices'
+import type { MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
+import type { PlanOption } from '~/resources/data/billing'
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface BillingStatus {
+  plan: string
+  status: string
+  price: string | null
+  ends_at: string | null
+  pending_change: { price: string | null, at: string } | null
+  prices: string[]
+}
+type Invoice = InvoicePage['data'][number]
+type PlanPrice = PlanOption['prices'][number]
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state({ message: '', acceptUrl: '' })
+const status = state<BillingStatus>({ plan: 'free', status: 'active', price: null, ends_at: null, pending_change: null, prices: [] })
+const account = state<BillingAccount>({ current_period_end: null, cancel_at_period_end: false, trial_end: null, payment_method: null, past_due: null, details: null })
+const usage = state<Pick<UsageReportBody, 'meters' | 'period'>>({ meters: [], period: { key: '', start: '', end: '' } })
+const upcoming = state<UpcomingInvoice | null>(null)
+const invoices = state<Invoice[]>([])
+const invoicesMore = state(false)
+const invoicesBusy = state(false)
+const invoicesError = state('')
+
+const busy = state('')
+const actionError = state('')
+const notice = state('')
+const confirmCancel = state(false)
+const interval = state('month')
+
+const details = state({ name: '', line1: '', line2: '', city: '', postal_code: '', state: '', country: '', tax_type: '', tax_value: '' })
+const detailsBusy = state(false)
+const detailsError = state('')
+const detailsSaved = state(false)
+
+const routeInfo = useRoute()
+const checkout = new URLSearchParams(routeInfo.query).get('checkout') || ''
+const freePlan = plans.find((p: PlanOption) => p.key === 'free')
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function call(path: string, method = 'GET', body?: unknown, idempotencyKey?: string): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Idempotency-Key': idempotencyKey || crypto.randomUUID(),
+          }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      loginRedirect()
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+function money(minorUnits: number | null | undefined, currency = 'usd'): string {
+  if (typeof minorUnits !== 'number')
+    return '-'
+  const formatter = new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() })
+  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2
+  return formatter.format(minorUnits / (10 ** digits))
+}
+
+function rate(centsPerUnit: number, currency = 'usd'): string {
+  return `${money(centsPerUnit * 1000, currency)} per 1,000`
+}
+
+function count(value: number | null | undefined): string {
+  return typeof value === 'number' ? value.toLocaleString() : 'Unlimited'
+}
+
+function day(value: unknown): string {
+  if (!value)
+    return '-'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function planName(key: string | null | undefined): string {
+  return plans.find((p: PlanOption) => p.key === key)?.name ?? (key ? key[0]!.toUpperCase() + key.slice(1) : '')
+}
+
+function priceOf(priceKey: string | null | undefined): { amount: number, interval: string, currency: string, plan: string } | null {
+  for (const plan of plans) {
+    const found = plan.prices.find((p: PlanPrice) => p.key === priceKey)
+    if (found)
+      return { ...found, plan: plan.key }
+  }
+  return null
+}
+
+function meterLabel(meter: string): string {
+  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter
+}
+
+function percent(used: number, limit: number | null): number {
+  if (!limit)
+    return 0
+  return Math.min(100, Math.round(used / limit * 100))
+}
+
+function projectedAmount(meter: string): number | null {
+  const line = upcoming()?.overage.find(m => m.meter === meter)
+  return line ? line.projected_amount : null
+}
+
+function priceFor(plan: PlanOption): PlanPrice | undefined {
+  return plan.prices.find(p => p.interval === interval())
+}
+
+const paid = () => status().plan !== 'free' && status().price !== null
+const cancelling = () => Boolean(status().ends_at) || account().cancel_at_period_end
+
+async function load(): Promise<void> {
+  const first = await call('/api/billing')
+  if (first.status === 403) {
+    // Not an owner or billing member, an unverified email, or terms the team
+    // has not accepted: the API says which.
+    forbidden.set({ message: message(first.data, 'You cannot manage this team\'s billing.'), acceptUrl: first.data?.code === 'terms_not_accepted' ? String(first.data.accept_url || '/legal/accept') : '' })
+    view.set('forbidden')
+    return
+  }
+  if (first.status !== 200) {
+    pageError.set(message(first.data, 'Billing could not be loaded.'))
+    view.set('error')
+    return
+  }
+  status.set(first.data.data)
+  const current = priceOf(first.data.data.price)
+  if (current)
+    interval.set(current.interval)
+  const [acct, use, next] = await Promise.all([call('/api/billing/account'), call('/api/usage'), call('/api/billing/invoices/upcoming')])
+  if (acct.status === 200) {
+    account.set(acct.data.data)
+    fillDetails(acct.data.data.details)
+  }
+  if (use.status === 200)
+    usage.set(use.data)
+  if (next.status === 200)
+    upcoming.set(next.data.data)
+  view.set('ready')
+  await loadInvoices()
+}
+
+async function loadInvoices(after = ''): Promise<void> {
+  invoicesBusy.set(true)
+  invoicesError.set('')
+  try {
+    const { status: code, data } = await call(`/api/billing/invoices?limit=10${after ? `&starting_after=${encodeURIComponent(after)}` : ''}`)
+    if (code !== 200) {
+      invoicesError.set(message(data, 'Invoices could not be loaded.'))
+      return
+    }
+    invoices.set(after ? [...invoices(), ...data.data] : data.data)
+    invoicesMore.set(Boolean(data.has_more))
+  }
+  finally {
+    invoicesBusy.set(false)
+  }
+}
+
+function moreInvoices(): void {
+  const last = invoices()[invoices().length - 1]
+  if (last)
+    loadInvoices(last.id)
+}
+
+async function choose(priceKey: string | undefined): Promise<void> {
+  if (busy() || !priceKey)
+    return
+  busy.set(priceKey)
+  actionError.set('')
+  notice.set('')
+  try {
+    if (!paid()) {
+      const { status: code, data } = await call('/api/billing/checkout', 'POST', { plan: priceKey })
+      if (code === 201 && data.data?.url) {
+        navigate(data.data.url)
+        return
+      }
+      actionError.set(message(data, 'Checkout could not be started.'))
+      return
+    }
+    const { status: code, data } = await call('/api/billing/plan', 'POST', { plan: priceKey })
+    if (code >= 300 || code === 0) {
+      actionError.set(message(data, 'The plan could not be changed.'))
+      return
+    }
+    notice.set(data.data?.at === 'period_end'
+      ? `Your plan changes to ${planName(priceOf(priceKey)?.plan)} on ${day(data.data.effective_at)}.`
+      : `You are now on ${planName(priceOf(priceKey)?.plan)}.`)
+    await load()
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function cancel(): Promise<void> {
+  if (busy())
+    return
+  busy.set('cancel')
+  actionError.set('')
+  try {
+    const { status: code, data } = await call('/api/billing/cancel', 'POST', {})
+    confirmCancel.set(false)
+    if (code >= 300 || code === 0) {
+      actionError.set(message(data, 'The subscription could not be cancelled.'))
+      return
+    }
+    notice.set(`Your plan stays active until ${day(data.data?.ends_at)}, then the team moves to Free.`)
+    await load()
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function resume(): Promise<void> {
+  if (busy())
+    return
+  busy.set('resume')
+  actionError.set('')
+  try {
+    const { status: code, data } = await call('/api/billing/resume', 'POST', {})
+    if (code >= 300 || code === 0) {
+      actionError.set(message(data, 'The subscription could not be resumed.'))
+      return
+    }
+    notice.set('Your plan renews as usual.')
+    await load()
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+async function portal(): Promise<void> {
+  if (busy())
+    return
+  busy.set('portal')
+  actionError.set('')
+  try {
+    const { status: code, data } = await call('/api/billing/portal', 'POST', {})
+    if (code >= 200 && code < 300 && data.data?.url) {
+      navigate(data.data.url)
+      return
+    }
+    actionError.set(message(data, 'The billing portal could not be opened.'))
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+function fillDetails(value: BillingAccount['details']): void {
+  details.set({
+    name: value?.name ?? '',
+    line1: value?.address?.line1 ?? '',
+    line2: value?.address?.line2 ?? '',
+    city: value?.address?.city ?? '',
+    postal_code: value?.address?.postal_code ?? '',
+    state: value?.address?.state ?? '',
+    country: value?.address?.country ?? '',
+    tax_type: value?.tax_id?.type ?? '',
+    tax_value: value?.tax_id?.value ?? '',
+  })
+}
+
+function setDetail(field: string, event: Event): void {
+  details.set({ ...details(), [field]: (event.target as HTMLInputElement).value })
+  detailsSaved.set(false)
+}
+
+async function saveDetails(event: Event): Promise<void> {
+  event.preventDefault()
+  if (detailsBusy())
+    return
+  detailsBusy.set(true)
+  detailsError.set('')
+  detailsSaved.set(false)
+  const d = details()
+  const { status: code, data } = await call('/api/billing/details', 'PUT', {
+    name: d.name,
+    address: { line1: d.line1, line2: d.line2, city: d.city, postal_code: d.postal_code, state: d.state, country: d.country },
+    tax_id: d.tax_value.trim() ? { type: d.tax_type.trim(), value: d.tax_value.trim() } : null,
+  })
+  detailsBusy.set(false)
+  if (code !== 200) {
+    detailsError.set(message(data, 'The details could not be saved.'))
+    return
+  }
+  fillDetails(data.data)
+  account.set({ ...account(), details: data.data })
+  detailsSaved.set(true)
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Billing" description="Your team's plan, usage, invoices and billing details." />
+
+<div :if="checkout === 'success'" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-billing="checkout-success">
+  Thank you, your plan is active. The new allowance applies to every API key straight away; if this page still shows Free, the change from Stripe is on its way and arrives within a minute.
+</div>
+<div :if="checkout === 'cancelled'" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-billing="checkout-cancelled">
+  Checkout was cancelled and nothing was charged.
+</div>
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-billing="forbidden">
+  <p>{{ forbidden().message }}</p>
+  <p :if="!forbidden().acceptUrl" class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/billing`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col">
+  <div :if="account().past_due" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel" data-billing="past-due">
+    <p class="font-medium">Your last payment of {{ money(account().past_due?.amount_due, account().past_due?.currency) }} failed.</p>
+    <p class="mt-1">
+      <span :if="account().past_due?.next_attempt_at">Stripe tries the card again on {{ day(account().past_due?.next_attempt_at) }}. </span>
+      Your plan stays active meanwhile; if every retry fails the team moves to Free.
+      <a :if="account().past_due?.hosted_invoice_url" :href="account().past_due?.hosted_invoice_url" target="_blank" rel="noopener" class="underline underline-offset-4">Pay the invoice now</a>
+    </p>
+  </div>
+  <div :if="actionError()" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
+  <div :if="notice()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
+
+  <Section title="Plan" description="What your team pays for and when it renews.">
+    <div class="p-6 bg-panel border border-line rounded-panel" data-billing="plan">
+      <div class="flex flex-wrap gap-4 items-start justify-between">
+        <div>
+          <p class="font-semibold text-fg text-xl">{{ planName(status().plan) }}</p>
+          <p :if="paid()" class="mt-1 text-fg-muted text-sm">{{ money(priceOf(status().price)?.amount, priceOf(status().price)?.currency) }} a {{ priceOf(status().price)?.interval }}<span :if="status().status !== 'active'"> · {{ status().status.replace('_', ' ') }}</span></p>
+          <p :if="!paid()" class="mt-1 text-fg-muted text-sm">Free: {{ count(freePlan?.limits.sessions) }} sessions and {{ count(freePlan?.limits.requests) }} requests a month, then requests are refused until next month.</p>
+        </div>
+        <div :if="paid()" class="text-right text-sm">
+          <p :if="account().trial_end" class="text-fg">Trial ends {{ day(account().trial_end) }}</p>
+          <p :if="!cancelling() && account().current_period_end" class="text-fg">Renews {{ day(account().current_period_end) }}</p>
+          <p :if="cancelling()" class="text-warning">Ends {{ day(status().ends_at || account().current_period_end) }}</p>
+          <p :if="upcoming() && !cancelling()" class="mt-1 text-fg-muted">Next invoice about {{ money(upcoming()?.estimated_total, upcoming()?.currency) }}</p>
+        </div>
+      </div>
+      <p :if="status().pending_change" class="mt-4 text-fg text-sm">Changes to {{ planName(priceOf(status().pending_change?.price)?.plan) }} ({{ priceOf(status().pending_change?.price)?.interval }}ly) on {{ day(status().pending_change?.at) }}.</p>
+      <div :if="paid()" class="flex flex-wrap gap-3 mt-6">
+        <button :if="cancelling()" type="button" :disabled="busy() !== ''" @click="resume" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Keep my plan</button>
+        <button :if="!cancelling() && !confirmCancel()" type="button" @click="confirmCancel.set(true)" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control">Cancel plan</button>
+        <div :if="confirmCancel()" class="flex flex-wrap gap-3 items-center">
+          <p class="text-fg text-sm">Cancel at the end of this period? Until then nothing changes.</p>
+          <button type="button" :disabled="busy() !== ''" @click="cancel" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Yes, cancel</button>
+          <button type="button" @click="confirmCancel.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+        </div>
+      </div>
+    </div>
+  </Section>
+
+  <Section title="Usage this month" description="Measured against your plan's monthly allowance, with where this month is heading at today's rate.">
+    <div class="grid gap-4 sm:grid-cols-2" data-billing="usage">
+      <div :for="meter in usage().meters" class="p-6 bg-panel border border-line rounded-panel">
+        <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
+        <p class="mt-2 text-fg text-sm"><span class="font-semibold text-2xl">{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
+        <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
+          <div class="h-full rounded-full" :class="meter.state === 'over' ? 'bg-danger-solid' : meter.state === 'warn' ? 'bg-warning-solid' : 'bg-accent-solid'" :style="`width: ${percent(meter.used, meter.limit)}%`"></div>
+        </div>
+        <p class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ day(usage().period?.end ? new Date(Date.parse(usage().period.end) - 1).toISOString() : '') }}.</p>
+        <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} over the allowance so far, billed as overage.</p>
+        <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}<span :if="projectedAmount(meter.meter) !== null">, about {{ money(projectedAmount(meter.meter), upcoming()?.currency) }}</span>.</p>
+        <p :if="!paid() && meter.limit && meter.used >= meter.limit" class="mt-1 text-danger text-xs">The allowance is spent: requests are refused until next month or until you upgrade.</p>
+      </div>
+    </div>
+  </Section>
+
+  <Section title="Change plan" description="Upgrades apply now, prorated; moving to a smaller plan applies at the end of the period.">
+    <div class="flex gap-2 mb-4" role="group" aria-label="Billing interval">
+      <button type="button" @click="interval.set('month')" :aria-pressed="interval() === 'month'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'month' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Monthly</button>
+      <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Yearly</button>
+    </div>
+    <div class="grid gap-4 md:grid-cols-2" data-billing="plans">
+      <div :for="plan in plans.filter((p: PlanOption) => p.prices.length > 0)" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
+        <p class="font-semibold text-fg text-lg">{{ plan.name }}</p>
+        <p class="mt-1 text-fg-muted text-sm">{{ plan.description }}</p>
+        <p class="mt-4 text-fg"><span class="font-semibold text-2xl">{{ money(priceFor(plan)?.amount) }}</span> a {{ interval() }}</p>
+        <ul class="flex flex-col gap-1 mt-4 text-fg-muted text-sm">
+          <li>{{ count(plan.limits.sessions) }} sessions and {{ count(plan.limits.requests) }} requests a month</li>
+          <li :if="plan.overage.sessions">Then {{ rate(plan.overage.sessions) }} sessions and {{ rate(plan.overage.requests) }} requests<span :if="interval() === 'year'">, on monthly billing only</span></li>
+        </ul>
+        <div class="mt-auto pt-6">
+          <p :if="status().price === priceFor(plan)?.key" class="font-medium text-fg text-sm">Your current plan</p>
+          <button :if="status().price !== priceFor(plan)?.key" type="button" :disabled="busy() !== '' || cancelling()" @click="choose(priceFor(plan)?.key)" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ paid() ? `Switch to ${plan.name}` : `Upgrade to ${plan.name}` }}</button>
+        </div>
+      </div>
+    </div>
+    <p :if="cancelling()" class="mt-3 text-fg-muted text-xs">Keep your plan first to change it.</p>
+  </Section>
+
+  <Section title="Payment method" description="The card Stripe charges. Cards are added and changed in Stripe's secure billing portal.">
+    <div class="flex flex-wrap gap-4 items-center justify-between p-6 bg-panel border border-line rounded-panel" data-billing="payment-method">
+      <p :if="account().payment_method" class="text-fg text-sm"><span class="capitalize">{{ account().payment_method?.brand }}</span> ending in {{ account().payment_method?.last4 }} · expires {{ String(account().payment_method?.exp_month).padStart(2, '0') }}/{{ account().payment_method?.exp_year }}</p>
+      <p :if="!account().payment_method" class="text-fg-muted text-sm">{{ paid() ? 'No card on file.' : 'You add a card when you upgrade.' }}</p>
+      <button :if="paid() || account().details" type="button" :disabled="busy() !== ''" @click="portal" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Manage in Stripe</button>
+    </div>
+  </Section>
+
+  <Section title="Invoices" description="Every invoice Stripe has issued to your team.">
+    <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-billing="invoices">
+      <div :if="invoicesError()" role="alert" class="m-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ invoicesError() }}</div>
+      <p :if="invoices().length === 0 && !invoicesBusy() && !invoicesError()" class="p-6 text-fg-muted text-sm">No invoices yet.</p>
+      <table :if="invoices().length > 0" class="w-full text-sm">
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-6 py-3 font-medium">Date</th>
+            <th scope="col" class="px-6 py-3 font-medium">Number</th>
+            <th scope="col" class="px-6 py-3 font-medium">Status</th>
+            <th scope="col" class="px-6 py-3 font-medium text-right">Total</th>
+            <th scope="col" class="px-6 py-3 font-medium"><span class="sr-only">Links</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="invoice in invoices()">
+            <td class="px-6 py-3 text-fg">{{ day(invoice.created) }}</td>
+            <td class="px-6 py-3 font-mono text-fg text-xs">{{ invoice.number || '-' }}</td>
+            <td class="px-6 py-3 capitalize" :class="invoice.status === 'open' ? 'text-warning' : 'text-fg-muted'">{{ invoice.status === 'open' ? 'Due' : invoice.status }}</td>
+            <td class="px-6 py-3 tabular-nums text-fg text-right">{{ money(invoice.total, invoice.currency) }}</td>
+            <td class="px-6 py-3 text-right whitespace-nowrap">
+              <a :if="invoice.hosted_invoice_url" :href="invoice.hosted_invoice_url" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover">{{ invoice.status === 'open' ? 'Pay' : 'View' }}</a>
+              <a :if="invoice.invoice_pdf" :href="invoice.invoice_pdf" target="_blank" rel="noopener" class="ml-4 text-link underline underline-offset-4 hover:text-link-hover">PDF</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div :if="invoicesMore()" class="px-6 py-3 border-line border-t">
+        <button type="button" :disabled="invoicesBusy()" @click="moreInvoices" class="text-link text-sm underline underline-offset-4 hover:text-link-hover disabled:opacity-60">Show older invoices</button>
+      </div>
+    </div>
+  </Section>
+
+  <Section title="Billing details" description="The name, address and tax id on your invoices, and what Stripe uses to work out tax.">
+    <div :if="!account().details" class="p-6 text-fg-muted text-sm bg-panel border border-line rounded-panel">You can add billing details once your team has subscribed.</div>
+    <form :if="account().details" @submit="saveDetails" class="flex flex-col gap-4 p-6 bg-panel border border-line rounded-panel" data-billing="details">
+      <div :if="detailsError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ detailsError() }}</div>
+      <div :if="detailsSaved()" role="status" class="px-3 py-2 text-fg text-sm bg-surface rounded-control">Saved. Your next invoice uses these details.</div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label for="billing-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Company or name</label>
+          <input id="billing-name" type="text" required maxlength="200" autocomplete="organization" :value="details().name" @input="setDetail('name', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div class="sm:col-span-2">
+          <label for="billing-line1" class="block mb-1.5 font-medium text-fg-muted text-xs">Address</label>
+          <input id="billing-line1" type="text" required maxlength="200" autocomplete="address-line1" :value="details().line1" @input="setDetail('line1', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div class="sm:col-span-2">
+          <label for="billing-line2" class="block mb-1.5 font-medium text-fg-muted text-xs">Address line 2 (optional)</label>
+          <input id="billing-line2" type="text" maxlength="200" autocomplete="address-line2" :value="details().line2" @input="setDetail('line2', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="billing-city" class="block mb-1.5 font-medium text-fg-muted text-xs">City</label>
+          <input id="billing-city" type="text" required maxlength="100" autocomplete="address-level2" :value="details().city" @input="setDetail('city', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="billing-postal" class="block mb-1.5 font-medium text-fg-muted text-xs">Postcode (optional)</label>
+          <input id="billing-postal" type="text" maxlength="20" autocomplete="postal-code" :value="details().postal_code" @input="setDetail('postal_code', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="billing-state" class="block mb-1.5 font-medium text-fg-muted text-xs">State or region (optional)</label>
+          <input id="billing-state" type="text" maxlength="100" autocomplete="address-level1" :value="details().state" @input="setDetail('state', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="billing-country" class="block mb-1.5 font-medium text-fg-muted text-xs">Country code</label>
+          <input id="billing-country" type="text" required minlength="2" maxlength="2" placeholder="US" autocomplete="country" :value="details().country" @input="setDetail('country', $event)" class="px-3.5 py-2 w-24 text-fg text-sm uppercase bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="billing-tax-type" class="block mb-1.5 font-medium text-fg-muted text-xs">Tax id type (optional)</label>
+          <input id="billing-tax-type" type="text" maxlength="20" placeholder="eu_vat" list="tax-id-types" :value="details().tax_type" @input="setDetail('tax_type', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <datalist id="tax-id-types">
+            <option value="eu_vat">EU VAT number</option>
+            <option value="gb_vat">UK VAT number</option>
+            <option value="us_ein">US EIN</option>
+            <option value="ca_bn">Canadian business number</option>
+            <option value="mx_rfc">Mexican RFC</option>
+            <option value="ch_vat">Swiss VAT number</option>
+            <option value="no_vat">Norwegian VAT number</option>
+          </datalist>
+        </div>
+        <div>
+          <label for="billing-tax-value" class="block mb-1.5 font-medium text-fg-muted text-xs">Tax id (optional)</label>
+          <input id="billing-tax-value" type="text" maxlength="50" placeholder="DE123456789" :value="details().tax_value" @input="setDetail('tax_value', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+      </div>
+      <div>
+        <button type="submit" :disabled="detailsBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save details</button>
+      </div>
+    </form>
+  </Section>
+</div>
+@endsection

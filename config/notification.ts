@@ -36,8 +36,8 @@ export default {
    *
    * The events a team's endpoints may subscribe to; anything else is refused
    * at subscription and at dispatch. Listeners in app/Listeners/Webhooks/
-   * turn MapsHQ's internal events into these. Batch events arrive with batch
-   * geocoding (#142, #143).
+   * turn MapsHQ's internal events into these; app/Search/batch.ts sends the
+   * batch events (#142, #143).
    */
   webhooks: {
     events: {
@@ -47,6 +47,8 @@ export default {
       'quota.exceeded': { description: 'A plan without overage used its whole monthly allowance of a meter; requests are refused until resets_at.' },
       'subscription.updated': { description: 'The team\'s plan, subscription status or end date changed.' },
       'payment.failed': { description: 'A renewal payment failed; next_attempt is null once retries have stopped.' },
+      'batch.completed': { description: 'A batch geocoding job finished; its results are at result_url (GET with a secret key).' },
+      'batch.failed': { description: 'A batch geocoding job stopped for good; refunded_rows rows it never ran went back to the allowance.' },
     },
     retentionDays: 30,
     maxAttempts: 8,

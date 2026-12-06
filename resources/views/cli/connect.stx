@@ -141,7 +141,7 @@ describe()
         <h1 class="font-semibold text-fg text-xl tracking-tight">Connect {{ appName() }} to MapsHQ?</h1>
         <p class="mt-2 text-fg-muted text-sm">The terminal that asked receives a secret API key for geocoding and a key that reads usage. Usage counts toward the team's plan.</p>
       </div>
-      <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-red-700 text-sm bg-red-50 rounded-control">{{ error() }}</div>
+      <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
       <form @submit="approve">
         <div :if="teams().length > 1" class="mb-4">
           <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">Team</label>

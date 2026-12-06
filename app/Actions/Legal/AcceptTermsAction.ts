@@ -1,10 +1,11 @@
 import type { TeamAuthRequest } from '@stacksjs/auth'
 import { Action } from '@stacksjs/actions/runtime'
-import { resolveAuthenticatedTeamId } from '@stacksjs/auth'
+import { resolveAuthenticatedTeamId, resolveAuthenticatedUser } from '@stacksjs/auth'
 import { formReturnLocation, wantsFormRedirect } from '@stacksjs/defaults/app/Actions/form-return.ts'
 import { response } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { recordTermsAcceptance, TermsVersionMismatch } from '../../Legal/terms'
+import { auditBilling } from '../../Support/audit'
 
 /**
  * Record that the signed-in user's current team accepts the terms of service
@@ -30,10 +31,19 @@ export default new Action({
     const teamId = await resolveAuthenticatedTeamId(request as unknown as TeamAuthRequest)
     if (!teamId)
       return response.error('You must belong to a team to accept the terms.', 403)
+    const user = await resolveAuthenticatedUser(request as unknown as TeamAuthRequest)
+
+    const isForm = wantsFormRedirect(request.headers)
+    if (isForm && !request.get('agree'))
+      return response.error('You must confirm agreement to the terms of service.', 422)
 
     try {
-      const status = await recordTermsAcceptance(teamId, String(request.get('version')))
-      if (wantsFormRedirect(request.headers))
+      const version = String(request.get('version'))
+      const status = await recordTermsAcceptance(teamId, version)
+      await auditBilling('legal.terms_accepted', teamId, `Accepted terms of service version ${version}`, {
+        properties: { version, accepted_by: user ? Number(user.id) : null },
+      })
+      if (isForm)
         return response.redirect(formReturnLocation({ target: request.get('return'), referer: request.headers.get('referer'), param: 'terms', outcome: 'accepted' }), 303)
       return response.json({ data: status })
     }

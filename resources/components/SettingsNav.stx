@@ -1,0 +1,25 @@
+{{-- The tabs that join the settings pages (#125): the team's settings, the
+  person's profile, their email notifications and their security.
+
+  Props: `active`, the key of the current page ("team", "profile",
+  "notifications" or "security"). Every page sits under the Settings item of
+  the dashboard navigation. --}}
+<script server>
+export const active = $props.active || ''
+export const items = [
+  { key: 'team', label: 'Team', href: '/dashboard/settings' },
+  { key: 'profile', label: 'Profile', href: '/dashboard/settings/profile' },
+  { key: 'notifications', label: 'Notifications', href: '/dashboard/settings/notifications' },
+  { key: 'security', label: 'Security', href: '/dashboard/settings/security' },
+]
+</script>
+
+<nav aria-label="Settings" class="flex overflow-x-auto gap-1 mt-6 border-b border-line" data-settings-nav>
+  @foreach(items as item)
+    @if(item.key === active)
+      <a href="{{ item.href }}" aria-current="page" class="-mb-px px-3 py-2 font-medium text-fg text-sm whitespace-nowrap border-accent border-b-2">{{ item.label }}</a>
+    @else
+      <a href="{{ item.href }}" class="-mb-px px-3 py-2 text-fg-muted text-sm whitespace-nowrap hover:text-fg border-b-2 border-transparent">{{ item.label }}</a>
+    @endif
+  @endforeach
+</nav>

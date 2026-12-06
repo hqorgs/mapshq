@@ -16,6 +16,8 @@ export default new Action({
 
   async handle(request) {
     const { project, key } = await findTeamKey(request, String(request.getParam('project')), String(request.getParam('key')))
+    if (key.revokedAt)
+      return response.json({ data: { id: key.uuid, revoked: true } })
     await revokeApiKey(key.id)
     await auditKey('revoked', project, key)
     // Customer webhooks (#86) listen for this.

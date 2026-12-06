@@ -31,29 +31,40 @@ export async function findTeamProject(request: TeamAuthRequest, uuid: string) {
   return project
 }
 
-const teamOfProject = new Map<number, number>()
+const PROJECT_CACHE_TTL_MS = 30_000
 const MAX_CACHED_PROJECTS = 20_000
+const teamOfProject = new Map<number, { teamId: number, expiresAt: number }>()
 
 /**
  * The team a project belongs to, for the `/v1` hot path (#74), or null when
- * there is no such project. A project never changes team, so the answer is
- * remembered for the life of the process.
+ * there is no such project (or it was deleted). Entries expire after 30s to
+ * stay aligned with API key cache TTL.
  */
 export async function projectTeamId(projectId: number): Promise<number | null> {
+  const now = Date.now()
   const known = teamOfProject.get(projectId)
-  if (known !== undefined) {
+  if (known && known.expiresAt > now) {
+    // Least recently used goes first: a hit moves the project to the back.
     teamOfProject.delete(projectId)
     teamOfProject.set(projectId, known)
-    return known
+    return known.teamId
   }
   const project = await Project.find(projectId)
-  if (!project)
+  if (!project) {
+    teamOfProject.delete(projectId)
     return null
+  }
   const teamId = Number(project.team_id)
+  teamOfProject.delete(projectId)
   if (teamOfProject.size >= MAX_CACHED_PROJECTS)
     teamOfProject.delete(teamOfProject.keys().next().value!)
-  teamOfProject.set(projectId, teamId)
+  teamOfProject.set(projectId, { teamId, expiresAt: now + PROJECT_CACHE_TTL_MS })
   return teamId
+}
+
+/** Forget one project's cached team id (e.g. on archive/delete). */
+export function evictProjectTeamCache(projectId: number): void {
+  teamOfProject.delete(projectId)
 }
 
 /** Forget remembered project teams (tests, whose databases reuse ids after a reset). */

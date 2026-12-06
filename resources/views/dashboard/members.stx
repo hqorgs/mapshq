@@ -1,0 +1,586 @@
+<script server>
+/**
+ * Members and roles (#125): the team's people and pending invitations, with
+ * inviting by email, resending and revoking invitations, changing a role and
+ * removing a member; and a table of what each role can do.
+ *
+ * The people routes are the framework's (`/api/teams/{id}/people`,
+ * `/invitations`, `/members`; storage/framework/defaults/routes/dashboard.ts).
+ * They decide who may manage people (config/auth.ts `teams.managers`, kept
+ * equal to `members.manage`), refuse to grant `owner` (ownership moves only by
+ * transfer, on the settings page) and refuse a new invitation past the plan's
+ * seats. The page reads `/api/team` first and offers only what the role holds.
+ *
+ * The roles table is rendered here from config/mapshq.ts `teamPermissions`,
+ * the same matrix the API checks, so the two cannot disagree.
+ */
+import auth from '~/config/auth'
+import mapshq from '~/config/mapshq'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Members'
+const navActive = '/dashboard/members'
+
+type Permission = keyof typeof mapshq.teamPermissions
+
+/** Each permission in plain words. Every key of `teamPermissions` needs one. */
+const permissionLabels: Record<Permission, string> = {
+  'keys.view': 'See API keys, by their hint (never the full key)',
+  'keys.manage': 'Create, change, rotate and revoke API keys',
+  'projects.manage': 'Create, rename, archive and restore projects',
+  'billing.manage': 'Change the plan, payment method and billing details',
+  'usage.view': 'See usage reports',
+  'playground.use': 'Run queries in the playground, billed to the team',
+  'members.manage': 'Invite people, change roles and remove members',
+  'audit.view': 'See and export the audit log',
+  'webhooks.manage': 'Add, change and remove webhook endpoints',
+  'terms.accept': 'Accept the terms of service for the team',
+}
+
+const roles: string[] = [...auth.teams.roles]
+// Every role but owner: what an invitation or a role change may grant.
+const assignableRoles: string[] = roles.filter(role => role !== 'owner')
+
+const matrix = (Object.keys(mapshq.teamPermissions) as Permission[]).map(permission => ({
+  permission,
+  label: permissionLabels[permission],
+  allowed: roles.map(role => (mapshq.teamPermissions[permission] as readonly string[]).includes(role)),
+}))
+
+/** What each role can do, in plain words, for the role-change dialog. */
+const roleAbilities: Record<string, string[]> = Object.fromEntries(roles.map((role, i) => [role, matrix.filter(row => row.allowed[i]).map(row => row.label)]))
+
+function plural(role: string): string {
+  return `${role}s`
+}
+
+function list(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+// "owners and admins": who manages people, for the page to say.
+const managersText = list((mapshq.teamPermissions['members.manage'] as readonly string[]).map(plural))
+
+defineClientPayload({ roles, assignableRoles, roleAbilities, managersText })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface TeamContext {
+  team: { id: number, name: string, default_project: string | null }
+  role: string
+  permissions: Record<string, boolean>
+}
+
+interface Member {
+  id: number
+  userId: number
+  name: string
+  email: string
+  role: string
+  status: string
+  joinedAt: string | null
+  /** When they last signed in; null if never, or not recorded. */
+  lastActiveAt: string | null
+}
+
+interface Invitation {
+  id: number
+  email: string
+  role: string
+  status: string
+  deliveryStatus: string
+  expiresAt: string
+  createdAt: string | null
+}
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbidden = state('')
+const context = state<TeamContext | null>(null)
+
+// idle | loading | ready | refused | error
+const peopleView = state('idle')
+const peopleError = state('')
+const members = state<Member[]>([])
+const invitations = state<Invitation[]>([])
+
+const notice = state('')
+const actionError = state('')
+const busy = state(false)
+
+const inviteEmail = state('')
+const inviteRole = state(assignableRoles.includes('member') ? 'member' : assignableRoles[0] || '')
+const inviteError = state('')
+
+const changing = state<Member | null>(null)
+const newRole = state('')
+const changeError = state('')
+const removing = state<Member | null>(null)
+const revoking = state<Invitation | null>(null)
+
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+  navigate(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      loginRedirect()
+    const data = res.status === 204 ? {} : await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.message || data?.error || fallback)
+}
+
+const can = (permission: string): boolean => context()?.permissions?.[permission] === true
+const teamId = (): number => Number(context()?.team.id || 0)
+const teamName = (): string => context()?.team.name || 'the team'
+
+function roleName(role: string): string {
+  return role ? role[0]!.toUpperCase() + role.slice(1) : ''
+}
+
+function roleVariant(role: string): string {
+  return role === 'owner' ? 'primary' : role === 'admin' ? 'secondary' : 'default'
+}
+
+function day(value: unknown): string {
+  if (!value)
+    return '-'
+  const raw = String(value)
+  const date = new Date(/^\d{4}-\d{2}-\d{2} /.test(raw) ? `${raw.replace(' ', 'T')}Z` : raw)
+  return Number.isNaN(date.getTime()) ? raw : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function deliveryLabel(invitation: Invitation): string {
+  if (invitation.deliveryStatus === 'failed')
+    return 'Email not delivered'
+  if (invitation.deliveryStatus === 'sent')
+    return 'Email sent'
+  return 'Sending'
+}
+
+async function load(): Promise<void> {
+  const { status, data } = await call('/api/team')
+  if (status === 403) {
+    forbidden.set(message(data, 'You must belong to a team to see its members.'))
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200 || !data?.data) {
+    pageError.set(message(data, 'Your team could not be loaded.'))
+    view.set('error')
+    return
+  }
+  context.set(data.data)
+  view.set('ready')
+  if (can('members.manage')) {
+    await loadPeople()
+    return
+  }
+  peopleError.set(`Only the team's ${managersText} see the member list and manage invitations.`)
+  peopleView.set('refused')
+}
+
+async function loadPeople(): Promise<void> {
+  peopleView.set(members().length ? 'ready' : 'loading')
+  peopleError.set('')
+  const { status, data } = await call(`/api/teams/${teamId()}/people`)
+  if (status === 403) {
+    peopleError.set(message(data, `Only the team's ${managersText} see and manage its people.`))
+    peopleView.set('refused')
+    return
+  }
+  if (status !== 200) {
+    peopleError.set(message(data, 'The team\'s members could not be loaded.'))
+    peopleView.set('error')
+    return
+  }
+  members.set(Array.isArray(data.members) ? data.members : [])
+  invitations.set(Array.isArray(data.invitations) ? data.invitations : [])
+  peopleView.set('ready')
+}
+
+/** A refusal for the member's role: the page stops offering the change. */
+function refusal(status: number, data: any, fallback: string): string {
+  const text = message(data, fallback)
+  if (status === 403) {
+    peopleError.set(text)
+    peopleView.set('refused')
+  }
+  return text
+}
+
+async function invite(event: Event): Promise<void> {
+  event.preventDefault()
+  if (busy())
+    return
+  const email = inviteEmail().trim()
+  if (!email) {
+    inviteError.set('Enter the email address to send the invitation to.')
+    return
+  }
+  busy.set(true)
+  inviteError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/teams/${teamId()}/invitations`, 'POST', { email, role: inviteRole() })
+    if (status === 201) {
+      inviteEmail.set('')
+      notice.set(`Invited ${email} as ${inviteRole()}. The link in the email works for 7 days.`)
+    }
+    else if (status === 402) {
+      // The plan's seats are taken, pending invitations included.
+      const seats = data?.seats
+      inviteError.set(seats?.limit ? `${message(data, 'This team has no seats left.')} (${seats.used} of ${seats.limit} seats used.)` : message(data, 'This team has no seats left.'))
+    }
+    else if (status === 502) {
+      // The invitation exists; only its email failed. It can be resent.
+      inviteEmail.set('')
+      actionError.set(message(data, 'The invitation was created, but its email could not be sent. Resend it from the list.'))
+    }
+    else {
+      inviteError.set(refusal(status, data, 'The invitation could not be sent.'))
+    }
+    if (status === 201 || status === 502)
+      await loadPeople()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function resend(invitation: Invitation): Promise<void> {
+  if (busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/teams/${teamId()}/invitations/${invitation.id}/resend`, 'POST', {})
+    if (status !== 200) {
+      actionError.set(refusal(status, data, 'The invitation could not be resent.'))
+      if (status === 502)
+        await loadPeople()
+      return
+    }
+    notice.set(`Sent a new invitation to ${invitation.email}. The earlier link no longer works.`)
+    await loadPeople()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function revoke(): Promise<void> {
+  const invitation = revoking()
+  if (!invitation || busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/teams/${teamId()}/invitations/${invitation.id}`, 'DELETE')
+    revoking.set(null)
+    if (status !== 204 && status !== 200) {
+      actionError.set(refusal(status, data, 'The invitation could not be revoked.'))
+      return
+    }
+    notice.set(`Revoked the invitation for ${invitation.email}.`)
+    await loadPeople()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+function openChange(member: Member): void {
+  changing.set(member)
+  newRole.set(member.role)
+  changeError.set('')
+}
+
+function pickInviteRole(event: Event): void {
+  inviteRole.set((event.target as HTMLSelectElement).value)
+}
+
+function pickRole(event: Event): void {
+  newRole.set((event.target as HTMLSelectElement).value)
+}
+
+async function changeRole(): Promise<void> {
+  const member = changing()
+  if (!member || busy())
+    return
+  if (newRole() === member.role) {
+    changing.set(null)
+    return
+  }
+  busy.set(true)
+  changeError.set('')
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/teams/${teamId()}/members/${member.id}`, 'PATCH', { role: newRole() })
+    if (status !== 200) {
+      changeError.set(refusal(status, data, 'The role could not be changed.'))
+      return
+    }
+    changing.set(null)
+    notice.set(`${member.name} is now ${newRole() === 'admin' ? 'an' : 'a'} ${newRole()}.`)
+    await loadPeople()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function remove(): Promise<void> {
+  const member = removing()
+  if (!member || busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/teams/${teamId()}/members/${member.id}`, 'DELETE')
+    removing.set(null)
+    if (status !== 204 && status !== 200) {
+      actionError.set(refusal(status, data, 'The member could not be removed.'))
+      return
+    }
+    notice.set(`Removed ${member.name} from ${teamName()}.`)
+    await loadPeople()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Members" description="The people in your team, the invitations waiting for an answer, and what each role can do." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-members="forbidden">
+  <p>{{ forbidden() }}</p>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col">
+  <div :if="actionError()" role="alert" class="mt-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
+  <div :if="notice()" role="status" class="mt-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
+
+  <div :if="peopleView() === 'refused'" class="mt-6 p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-members="view-only" data-requires="members.manage">
+    <p>{{ peopleError() }}</p>
+    <p class="mt-1 text-fg-muted">You are {{ context()?.role === 'admin' || context()?.role === 'owner' ? 'an' : 'a' }} {{ context()?.role }} of {{ teamName() }}. The table below shows what each role can do.</p>
+  </div>
+
+  <div :if="can('members.manage') && peopleView() !== 'refused'" class="flex flex-col" data-requires="members.manage">
+    <Section title="Invite someone" description="They get an email with a link that works for 7 days. A pending invitation takes a seat on your plan until it is accepted or revoked.">
+      <form @submit="invite" class="flex flex-wrap gap-3 items-end p-6 bg-panel border border-line rounded-panel" data-members="invite">
+        <div class="flex-1 min-w-64">
+          <label for="invite-email" class="block mb-1.5 font-medium text-fg-muted text-xs">Email address</label>
+          <input id="invite-email" type="email" required maxlength="255" placeholder="sam@example.com" :model="inviteEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="invite-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
+          <select id="invite-role" :value="inviteRole()" @change="pickInviteRole($event)" class="px-3.5 py-2 min-w-40 text-fg text-sm bg-surface border border-border rounded-control" data-members="invite-role">
+            <option :for="role in assignableRoles" :value="role" :selected="role === inviteRole()">{{ roleName(role) }}</option>
+          </select>
+        </div>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Send invitation</button>
+        <p :if="inviteError()" role="alert" class="w-full text-danger text-sm" data-members="invite-error">{{ inviteError() }}</p>
+      </form>
+      <p class="mt-2 text-fg-muted text-xs">Nobody is invited as owner: ownership moves only by a transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">Settings</a>.</p>
+    </Section>
+
+    <p :if="peopleView() === 'loading'" class="text-fg-muted text-sm">Loading members...</p>
+    <div :if="peopleView() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ peopleError() }}</div>
+
+    <div :if="peopleView() === 'ready'" class="flex flex-col">
+      <Section title="Pending invitations" description="Resend an invitation to send a fresh link (the old one stops working), or revoke it to free its seat.">
+        <div :if="invitations().length === 0" data-members="no-invitations">
+          <EmptyState title="No pending invitations" description="Invitations you send appear here until they are accepted." />
+        </div>
+        <div :if="invitations().length > 0" class="overflow-x-auto bg-panel border border-line rounded-panel" data-members="invitations">
+          <table class="w-full text-sm">
+            <thead class="text-fg-muted text-left text-xs">
+              <tr class="border-b border-line">
+                <th scope="col" class="px-4 py-3 font-medium">Email</th>
+                <th scope="col" class="px-4 py-3 font-medium">Role</th>
+                <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                <th scope="col" class="px-4 py-3 font-medium">Expires</th>
+                <th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-line divide-y">
+              <tr :for="invitation in invitations()" :data-invitation="invitation.id">
+                <td class="px-4 py-3 text-fg">{{ invitation.email }}</td>
+                <td class="px-4 py-3"><Badge size="sm" :variant="roleVariant(invitation.role)">{{ roleName(invitation.role) }}</Badge></td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <Badge size="sm" :variant="invitation.status === 'expired' ? 'warning' : 'default'">{{ invitation.status === 'expired' ? 'Expired' : 'Pending' }}</Badge>
+                  <span class="ml-2 text-xs" :class="invitation.deliveryStatus === 'failed' ? 'text-danger' : 'text-fg-muted'">{{ deliveryLabel(invitation) }}</span>
+                </td>
+                <td class="px-4 py-3 text-fg whitespace-nowrap">{{ day(invitation.expiresAt) }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <div class="flex gap-2 justify-end">
+                    <button type="button" :disabled="busy()" @click="resend(invitation)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-members="resend">Resend</button>
+                    <button :if="invitation.status === 'pending'" type="button" @click="revoking.set(invitation)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="revoke">Revoke</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Members" description="Everyone in the team and their role. Removing someone ends their access at once; the API keys they made keep working, since keys belong to projects, not people.">
+        <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-members="list">
+          <table class="w-full text-sm">
+            <thead class="text-fg-muted text-left text-xs">
+              <tr class="border-b border-line">
+                <th scope="col" class="px-4 py-3 font-medium">Member</th>
+                <th scope="col" class="px-4 py-3 font-medium">Role</th>
+                <th scope="col" class="px-4 py-3 font-medium">Joined</th>
+                <th scope="col" class="px-4 py-3 font-medium">Last active</th>
+                <th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-line divide-y">
+              <tr :for="member in members()" :data-member="member.id">
+                <td class="px-4 py-3">
+                  <p class="font-medium text-fg">{{ member.name }}</p>
+                  <p class="text-fg-muted text-xs">{{ member.email }}</p>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <Badge size="sm" :variant="roleVariant(member.role)">{{ roleName(member.role) }}</Badge>
+                  <span :if="member.status !== 'active'" class="ml-2 text-warning text-xs">{{ roleName(member.status) }}</span>
+                </td>
+                <td class="px-4 py-3 text-fg whitespace-nowrap">{{ day(member.joinedAt) }}</td>
+                <td class="px-4 py-3 text-fg whitespace-nowrap" data-members="last-active">{{ member.lastActiveAt ? day(member.lastActiveAt) : 'Never' }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <div :if="member.role !== 'owner'" class="flex gap-2 justify-end">
+                    <button type="button" @click="openChange(member)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control" data-members="change-role">Change role</button>
+                    <button type="button" @click="removing.set(member)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="remove">Remove</button>
+                  </div>
+                  <a :if="member.role === 'owner'" href="/dashboard/settings" class="text-link text-xs underline underline-offset-4 hover:text-link-hover" data-members="transfer">Transfer ownership in Settings</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Section>
+    </div>
+  </div>
+
+  <Section title="Roles" description="What each role can do. The API checks every request against this same table.">
+    <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-members="roles">
+      <table class="w-full text-sm">
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-4 py-3 font-medium">Permission</th>
+            @foreach(roles as role)
+              <th scope="col" class="px-4 py-3 font-medium text-center" data-role="{{ role }}">{{ role.charAt(0).toUpperCase() + role.slice(1) }}</th>
+            @endforeach
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          @foreach(matrix as row)
+            <tr data-permission="{{ row.permission }}">
+              <th scope="row" class="px-4 py-3 font-normal text-fg text-left">{{ row.label }}</th>
+              @foreach(row.allowed as allowed)
+                @if(allowed)
+                  <td class="px-4 py-3 text-center" data-allowed="yes"><span class="inline-block size-4 text-success i-hugeicons-tick-02" aria-hidden="true"></span><span class="sr-only">Yes</span></td>
+                @else
+                  <td class="px-4 py-3 text-center" data-allowed="no"><span class="text-fg-soft" aria-hidden="true">-</span><span class="sr-only">No</span></td>
+                @endif
+              @endforeach
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-2 text-fg-muted text-xs">A team always has an owner. Ownership moves only by transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">Settings</a>; nobody is invited or promoted to owner here.</p>
+  </Section>
+</div>
+
+<Dialog :open="changing() !== null" @close="changing.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Change {{ changing()?.name }}'s role</DialogTitle>
+    <DialogDescription>The change applies to their next request.</DialogDescription>
+    <div class="flex flex-col gap-4 mt-4">
+      <div :if="changeError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ changeError() }}</div>
+      <div>
+        <label for="member-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
+        <select id="member-role" :value="newRole()" @change="pickRole($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <option :for="role in assignableRoles" :value="role" :selected="role === newRole()">{{ roleName(role) }}</option>
+        </select>
+      </div>
+      <div class="text-sm">
+        <p class="font-medium text-fg">{{ roleName(newRole()) }} can:</p>
+        <ul class="mt-1 pl-5 list-disc text-fg-muted">
+          <li :for="ability in roleAbilities[newRole()] || []">{{ ability }}</li>
+        </ul>
+      </div>
+    </div>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="changing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+      <button type="button" :disabled="busy() || newRole() === changing()?.role" @click="changeRole" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change role</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="removing() !== null" @close="removing.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Remove {{ removing()?.name }}?</DialogTitle>
+    <DialogDescription>
+      {{ removing()?.email }} loses access to {{ teamName() }} at once: its projects, keys, usage and billing. The API keys they created keep working, because keys belong to projects; revoke any they should take with them. To come back they need a new invitation.
+    </DialogDescription>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="removing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep them</button>
+      <button type="button" :disabled="busy()" @click="remove" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Remove member</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="revoking() !== null" @close="revoking.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Revoke the invitation for {{ revoking()?.email }}?</DialogTitle>
+    <DialogDescription>
+      The link in their email stops working and the seat it held is free again. You can invite them again later.
+    </DialogDescription>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Revoke invitation</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+@endsection

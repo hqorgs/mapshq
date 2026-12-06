@@ -38,8 +38,8 @@ export default {
    * unreachable.
    */
   proxy: {
-    prefixes: [],
-    paths: [],
+    prefixes: ['/v1/', '/two-factor', '/auth/passkeys'],
+    paths: ['/generate-two-factor-secret', '/enable-two-factor', '/disable-two-factor'],
   },
 
   /**

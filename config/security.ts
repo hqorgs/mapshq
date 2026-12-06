@@ -39,6 +39,12 @@ export default {
 
   // Named limiters, used as `throttle:<name>`.
   rateLimiters: {
+    // The dashboard playground (#124): each signed-in member's own budget
+    // (the limiter runs before the playground key is chosen, so it keys by
+    // the member), so trying queries never spends an integration's.
+    playground: {
+      limit: { max: mapshq.playground.perSecond, per: 'second' as const },
+    },
     // `/v1` (#74): each API key spends its own budget (the key middleware runs
     // first and names it), sized by its team's plan (`ratePerSecond` in
     // config/saas.ts, #76), or `mapshq.abuse.throttle.perSecond` while the key
@@ -47,14 +53,27 @@ export default {
     v1: {
       // A throttled key gets a budget of its own: the limit is cached per
       // limiter key, so the same key would keep its plan's limit until then.
-      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean } }) => `key:${request._apiKey?.id ?? 'none'}${request._maps?.throttled ? ':throttled' : ''}`,
+      // Keyless requests (e.g. bare OPTIONS) bucket per client IP rather than one shared global key.
+      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean }, headers?: Headers }) => {
+        if (request._apiKey?.id)
+          return `key:${request._apiKey.id}${request._maps?.throttled ? ':throttled' : ''}`
+        const ip = request.headers?.get?.('cf-connecting-ip') ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+        return `ip:${ip}`
+      },
       // Without a verified key the key middleware has already refused the request.
       limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean } }) => ({
-        max: request._maps?.throttled ? Math.min(mapshq.abuse.throttle.perSecond, request._maps.entitlements.ratePerSecond) : request._maps?.entitlements.ratePerSecond ?? 1,
+        max: request._maps?.throttled ? Math.min(mapshq.abuse.throttle.perSecond, request._maps.entitlements.ratePerSecond) : request._maps?.entitlements.ratePerSecond ?? 30,
         per: 'second' as const,
       }),
       refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }) =>
-        problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, { retryAfter })),
+        problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
+          retryAfter,
+          headers: {
+            'RateLimit-Limit': String(limit),
+            'RateLimit-Remaining': '0',
+            'RateLimit-Reset': String(Math.max(1, Math.ceil(retryAfter))),
+          },
+        })),
     },
   },
 

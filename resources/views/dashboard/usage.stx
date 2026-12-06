@@ -1,0 +1,337 @@
+<script server>
+/**
+ * Usage (#121): this period's billable units by day and by endpoint, for a
+ * range inside the period, with a CSV export of what is on show.
+ *
+ * Every number comes from one call to `/api/usage?daily=1`, the same report as
+ * `GET /v1/usage` (app/Billing/usage.ts); the page adds up its daily rows and
+ * counts nothing itself. The daily rows of a period sum to its monthly
+ * counters, so "This period" here equals the totals on the overview and the
+ * bill. Every team role may see usage (`usage.view`); a member the API turns
+ * away is told why rather than shown an empty page.
+ */
+import { config } from '@stacksjs/config'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Usage'
+const navActive = '/dashboard/usage'
+
+// How long a just-sent request can take to reach the report: one counter
+// flush (other processes' buffers) plus the report cache.
+const lagSeconds = Number(config.mapshq.metering.flushSeconds) + Number(config.mapshq.usage.cacheSeconds)
+
+defineClientPayload({ lagSeconds })
+</script>
+
+<script client>
+import type { DailyUsage, UsageReportBody } from '~/app/Billing/usage'
+
+type Endpoint = DailyUsage['meter']
+type Preset = 'today' | 'week' | 'period' | 'custom'
+
+const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
+  { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
+  { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
+  { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
+  { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
+  { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
+]
+const presetOptions = [
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: '7 days' },
+  { value: 'period', label: 'This period' },
+]
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const forbiddenMessage = state('')
+const busy = state(false)
+const report = state<UsageReportBody | null>(null)
+const loadedAt = state('')
+const preset = state<Preset>('period')
+const range = state({ start: '', end: '' })
+const endpoint = state<'all' | Endpoint>('all')
+
+const routeInfo = useRoute()
+
+async function call(path: string): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (res.status === 401) {
+      const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
+      navigate(`/login?next=${encodeURIComponent(next)}`)
+    }
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+/** `YYYY-MM-DD` in UTC, the calendar the usage rows are kept in. */
+function utcDay(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return utcDay(date)
+}
+
+function periodStart(): string {
+  return report()?.period.start.slice(0, 10) ?? utcDay(new Date())
+}
+
+/** The period's last day, or today if that comes first: nothing later has usage yet. */
+function periodLast(): string {
+  const end = report()?.period.end
+  const last = end ? utcDay(new Date(Date.parse(end) - 1)) : utcDay(new Date())
+  const today = utcDay(new Date())
+  return today < last ? today : last
+}
+
+function clamp(day: string): string {
+  return day < periodStart() ? periodStart() : day > periodLast() ? periodLast() : day
+}
+
+function choosePreset(value: string): void {
+  const last = periodLast()
+  if (value === 'today')
+    range.set({ start: last, end: last })
+  else if (value === 'week')
+    range.set({ start: clamp(addDays(last, -6)), end: last })
+  else
+    range.set({ start: periodStart(), end: last })
+  preset.set(value as Preset)
+}
+
+/** The picker hands back local calendar days; they are read as the same UTC days. */
+function pickRange(detail: { start: Date | string | null, end: Date | string | null } | null): void {
+  if (!detail || !detail.start || !detail.end) {
+    choosePreset('period')
+    return
+  }
+  const local = (value: Date | string): string => {
+    const date = new Date(value)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  const start = clamp(local(detail.start))
+  const end = clamp(local(detail.end))
+  range.set(start <= end ? { start, end } : { start: end, end: start })
+  preset.set('custom')
+}
+
+function chooseEndpoint(event: Event): void {
+  endpoint.set((event.target as HTMLSelectElement).value as 'all' | Endpoint)
+}
+
+function shown(): typeof ENDPOINTS {
+  return endpoint() === 'all' ? ENDPOINTS : ENDPOINTS.filter(e => e.value === endpoint())
+}
+
+function days(): string[] {
+  const { start, end } = range()
+  const list: string[] = []
+  if (!start || !end)
+    return list
+  for (let day = start; day <= end && list.length < 62; day = addDays(day, 1))
+    list.push(day)
+  return list
+}
+
+/** One row per day of the range, a column per endpoint on show, and their total. */
+function rows(): Array<Record<string, string | number>> {
+  const counts = new Map<string, number>()
+  for (const row of report()?.daily ?? [])
+    counts.set(`${row.day}|${row.meter}`, row.count)
+  return days().map((day) => {
+    const row: Record<string, string | number> = { day }
+    let total = 0
+    for (const e of shown()) {
+      const count = counts.get(`${day}|${e.value}`) ?? 0
+      row[e.value] = count
+      total += count
+    }
+    if (shown().length > 1)
+      row.total = total
+    return row
+  })
+}
+
+function columns(): Array<Record<string, string>> {
+  return [
+    { key: 'day', label: 'Day (UTC)', type: 'date' },
+    ...shown().map(e => ({ key: e.value, label: e.label, type: 'number' })),
+    ...(shown().length > 1 ? [{ key: 'total', label: 'Total', type: 'number' }] : []),
+  ]
+}
+
+/** What each endpoint on show used over the range. */
+function endpointTotals(): Array<{ value: Endpoint, label: string, billedAs: string, count: number }> {
+  const { start, end } = range()
+  return shown().map(e => ({
+    ...e,
+    count: (report()?.daily ?? [])
+      .filter(row => row.meter === e.value && row.day >= start && row.day <= end)
+      .reduce((sum, row) => sum + row.count, 0),
+  }))
+}
+
+function rangeTotal(billedAs: string): number {
+  return endpointTotals().filter(e => e.billedAs === billedAs).reduce((sum, e) => sum + e.count, 0)
+}
+
+function count(value: number | null | undefined): string {
+  return typeof value === 'number' ? value.toLocaleString() : 'Unlimited'
+}
+
+function dayLabel(day: string): string {
+  if (!day)
+    return ''
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+function rangeLabel(): string {
+  const { start, end } = range()
+  return start === end ? dayLabel(start) : `${dayLabel(start)} to ${dayLabel(end)}`
+}
+
+function fileName(): string {
+  const { start, end } = range()
+  return `mapshq-usage-${start}-to-${end}${endpoint() === 'all' ? '' : `-${endpoint()}`}`
+}
+
+function clipped(): boolean {
+  return preset() === 'week' && range().start === periodStart() && addDays(range().end, -6) < periodStart()
+}
+
+async function load(): Promise<void> {
+  busy.set(true)
+  const { status, data } = await call('/api/usage?daily=1')
+  busy.set(false)
+  if (status === 403) {
+    forbiddenMessage.set(message(data, 'You cannot see this team\'s usage.'))
+    view.set('forbidden')
+    return
+  }
+  if (status !== 200) {
+    pageError.set(message(data, 'Usage could not be loaded.'))
+    view.set('error')
+    return
+  }
+  report.set(data)
+  loadedAt.set(new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+  if (preset() === 'custom')
+    range.set({ start: clamp(range().start), end: clamp(range().end) })
+  else
+    choosePreset(preset())
+  view.set('ready')
+}
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Usage" description="Billable sessions and requests this period, by day and by endpoint." />
+
+<div :if="view() === 'loading'" class="py-8" aria-busy="true" data-usage="loading">
+  <span class="sr-only">Loading usage</span>
+  <Skeleton variant="text" :count="4" />
+</div>
+
+<div :if="view() === 'error'" class="py-8" data-usage="error">
+  <ErrorState title="Usage could not be loaded" :message="pageError()" :busy="busy()" @retry="load()" />
+</div>
+
+<div :if="view() === 'forbidden'" class="mt-8 p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-usage="forbidden">
+  <p class="font-medium">{{ forbiddenMessage() }}</p>
+  <p class="mt-2 text-fg-muted">Usage is shown to every member of a team. If you were invited, accept the invitation first; otherwise ask one of the team's owners or admins to check your role.</p>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col" data-usage="ready">
+  <div class="flex flex-wrap gap-4 items-end justify-between pt-8">
+    <div class="flex flex-wrap gap-4 items-end">
+      <div>
+        <p class="mb-1.5 font-medium text-fg-muted text-xs">Range</p>
+        <SegmentedControl label="Range" :value="preset()" :options="presetOptions" @change="choosePreset($event)" />
+      </div>
+      <div>
+        <p class="mb-1.5 font-medium text-fg-muted text-xs">Or pick days in this period</p>
+        <DateRangePicker :presets="[]" placeholder="Custom range" @change="pickRange($event)" />
+      </div>
+      <div>
+        <label for="usage-endpoint" class="block mb-1.5 font-medium text-fg-muted text-xs">Endpoint</label>
+        <select id="usage-endpoint" :value="endpoint()" @change="chooseEndpoint($event)" class="px-3 py-2 text-fg text-sm bg-surface border border-border rounded-control" data-usage="endpoint-filter">
+          <option value="all">All endpoints</option>
+          <option :for="e in ENDPOINTS" :value="e.value">{{ e.label }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="flex gap-3 items-center text-fg-muted text-xs" data-usage="freshness">
+      <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
+      <button type="button" :disabled="busy()" @click="load()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Refresh</button>
+    </div>
+  </div>
+  <p :if="clipped()" class="mt-3 text-fg-muted text-xs">This period began on {{ dayLabel(periodStart()) }}, so the range starts there.</p>
+
+  <Section title="Totals for the range" description="Units billed in the days shown, for the endpoints shown.">
+    <dl class="grid gap-4 sm:grid-cols-2" data-usage="totals">
+      <div class="p-6 bg-panel border border-line rounded-panel">
+        <dt class="font-medium text-fg-muted text-xs tracking-wide uppercase">Sessions</dt>
+        <dd class="mt-2 font-semibold tabular-nums text-2xl text-fg" data-usage-total="sessions">{{ count(rangeTotal('Sessions')) }}</dd>
+        <dd class="mt-1 text-fg-muted text-xs">{{ rangeLabel() }}</dd>
+      </div>
+      <div class="p-6 bg-panel border border-line rounded-panel">
+        <dt class="font-medium text-fg-muted text-xs tracking-wide uppercase">Requests</dt>
+        <dd class="mt-2 font-semibold tabular-nums text-2xl text-fg" data-usage-total="requests">{{ count(rangeTotal('Requests')) }}</dd>
+        <dd class="mt-1 text-fg-muted text-xs">{{ rangeLabel() }}</dd>
+      </div>
+    </dl>
+    <p class="mt-3 text-fg-muted text-xs">
+      This period so far:
+      <span :for="meter in report()?.meters ?? []" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
+      <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Plan and billing</a>
+    </p>
+  </Section>
+
+  <Section title="By endpoint" description="Which endpoints the units in the range went to.">
+    <div class="overflow-x-auto bg-panel border border-line rounded-panel">
+      <table class="w-full text-sm" data-usage="by-endpoint">
+        <caption class="sr-only">Usage by endpoint for the range shown</caption>
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-6 py-3 font-medium">Endpoint</th>
+            <th scope="col" class="px-6 py-3 font-medium">Billed as</th>
+            <th scope="col" class="px-6 py-3 font-medium text-right">Units</th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="row in endpointTotals()">
+            <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ row.label }}</th>
+            <td class="px-6 py-3 text-fg-muted">{{ row.billedAs }}</td>
+            <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </Section>
+
+  <Section title="By day" description="One row per UTC day. Sort by any column, filter the rows, and export what is shown as CSV.">
+    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') === 0" data-usage="empty-range">
+      <EmptyState title="No billable use in this range" description="Requests appear here once they are counted. Pick a longer range, or send a request with one of your keys." />
+    </div>
+    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') > 0" data-usage="by-day">
+      <DataGrid :rows="rows()" :columns="columns()" :fileName="fileName()" label="Usage by day" height="24rem" :selectable="false" />
+    </div>
+  </Section>
+</div>
+@endsection

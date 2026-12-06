@@ -9,11 +9,12 @@ export const href = $props.href || '/'
 export const size = $props.size === 'sm' ? 'sm' : 'md'
 export const wordmark = $bool($props.wordmark, true)
 export const label = $props.label || ''
+export const ariaLabel = label ? `MapsHQ ${label}` : 'MapsHQ home'
 export const markClasses = size === 'sm' ? 'size-6' : 'size-8'
 export const textClasses = size === 'sm' ? 'text-base' : 'text-lg'
 </script>
 
-<a href="{{ href }}" class="inline-flex gap-2 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="MapsHQ home">
+<a href="{{ href }}" class="inline-flex gap-2 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="{{ ariaLabel }}">
   <svg class="{{ markClasses }} shrink-0 text-accent-solid" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <rect width="64" height="64" rx="14" fill="currentColor" />
     <path class="text-accent-ink" fill="currentColor" d="M32 11c-8.6 0-15.5 6.7-15.5 15.1C16.5 37.4 32 53 32 53s15.5-15.6 15.5-26.9C47.5 17.7 40.6 11 32 11z" />
