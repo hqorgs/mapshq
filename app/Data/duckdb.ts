@@ -9,6 +9,7 @@
  */
 
 import { mkdirSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { path } from '@stacksjs/path'
 
 export interface DuckDbOptions {
@@ -29,8 +30,8 @@ export const DUCKDB_MAX_TEMP = '2GB'
  * where `DUCKDB_MAX_TEMP` bounds it.
  */
 export const DUCKDB_MEMORY_LIMIT = '2GB'
-/** Worker threads per DuckDB process; fewer threads hold fewer buffers at once. */
-export const DUCKDB_THREADS = 4
+/** Worker threads per DuckDB process; scaled to host CPUs (capped at 4) so 2-vCPU boxes hold half as many buffers. */
+export const DUCKDB_THREADS = Math.max(1, Math.min(4, availableParallelism()))
 
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
