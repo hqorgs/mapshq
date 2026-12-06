@@ -5,8 +5,8 @@
 
 ## Context
 
-MapsHQ answers address typeahead for North America and Europe from one EC2 box with 8 to 16 GiB of
-RAM. Overture alone carries 324M address points for the launch countries (B0). Typesense keeps its
+MapsHQ answers address typeahead for North America and Europe from one EC2 box with 8 GiB of RAM
+(decision by Chris, 2026-12-06; the first plan was 16 GiB). Overture alone carries 324M address points for the launch countries (B0). Typesense keeps its
 whole index in RAM and rebuilds it from disk on every start.
 
 ## Decision: two tiers
@@ -49,25 +49,36 @@ its conformance suite (#14).
 
 ## Memory budget
 
-| Component | 16 GiB box (`m7g.xlarge`) | 8 GiB box (`m7g.large`) |
-|---|---:|---:|
-| Typesense streets (measured) | 3.7 GB | 3.7 GB |
-| Typesense places and base (estimate) | 0.5 GB | 0.5 GB |
-| Bun sites, worker, scheduler (estimate) | 0.8 GB | 0.8 GB |
-| Postgres and Redis (estimate) | 0.8 GB | 0.6 GB |
-| OS (estimate) | 0.4 GB | 0.4 GB |
-| **Left for page cache (Tier 2, degraded-mode index)**|**~9.8 GB** | **~2.0 GB** |
+| Component | 8 GiB box (`m7g.large`), production | 8 GiB without the geopoint (#221) | 16 GiB box (`m7g.xlarge`), fallback |
+|---|---:|---:|---:|
+| Typesense streets (measured) | 3.7 GB | 2.5 GB | 3.7 GB |
+| Typesense places and base (estimate) | 0.5 GB | 0.5 GB | 0.5 GB |
+| Bun main, api and worker (systemd limits) | 1.15 GB | 1.15 GB | 1.15 GB |
+| Postgres and Redis (configured) | 0.35 GB | 0.35 GB | 0.8 GB |
+| OS (estimate) | 0.35 GB | 0.35 GB | 0.4 GB |
+| **Left for page cache (Tier 2, degraded-mode index)** | **~2.1 GB** | **~3.3 GB** | **~9.6 GB** |
+
+The box reports about 8.2 GB usable of its 8 GiB; the 16 GiB box about 16.4 GB.
 
 Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75% of it cached.
 
-- **16 GiB is the recommended size.** Tier 2 stays fully cached, with room for growth and for POIs
-  (#145).
-- **8 GiB is a candidate, not yet supported.** Tier 1 fits with room, which the planning estimates
-  did not show. With about 2 GB of page cache, 71 to 84% of Tier 2 stays cached: B5 measured p95
-  around 0.6 to 0.8 ms at that level on a local SSD, under the 1 ms target but with no margin, and
-  with five streets probed per suggestion most requests would touch at least one uncached page.
-  B2 (#6) decides it on `m7g.large` with the store on gp3. If it passes, 8 GiB becomes supported
-  and the box costs about $40 a month less.
+- **8 GiB (`m7g.large`) is the production size.** `config/cloud.ts` declares it and enforces each
+  line of the budget with systemd limits (Typesense `memoryHigh` 4.4 GB, the Bun units 1.15 GB
+  together, Postgres at 128 MB of shared buffers), so a service that outgrows its share is reclaimed
+  instead of evicting Tier 2 from the page cache. The 16 GiB column stays as the fallback size.
+- **Until the full release exists the box is mostly empty.** Tier 1 is measured at 150 to 171 bytes
+  per street, so a first release of a few countries leaves several GB of page cache.
+- **At the full B0 upper bound the margin is thin.** With about 2.1 GB of page cache, 74 to 88% of
+  Tier 2 stays cached. B5 measured p95 around 0.6 to 0.8 ms at that level on a local SSD: under the
+  1 ms target, without room to grow. B2 (#6) measures it on `m7g.large` with the store on gp3.
+- **The lever that makes 8 GiB comfortable is the indexed geopoint.** B1 measured 110 bytes per
+  street without it against 171 with it: 1.24 GB at the upper bound, which leaves about 3.3 GB of
+  page cache, more than all of Tier 2. Typesense uses the geopoint for the proximity sort in
+  `TypesenseStreetIndex` and for nearest-street lookups. Reverse lookups already have the Tier 2
+  quadkey cells; the proximity sort needs a cheaper key (a coarse cell id to filter the near
+  hypothesis on, with distance left to the reranker, which already weighs it). That change and its
+  memory and quality measurement are tracked in #221. It lands before the full release is
+  imported, not before the first deploy.
 
 ## Decision rule
 

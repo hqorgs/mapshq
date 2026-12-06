@@ -1,19 +1,29 @@
 # Deploying MapsHQ
 
-MapsHQ runs on **one AWS EC2 box** (Graviton, `m7g.xlarge`, 16 GiB) deployed by `buddy deploy`
+MapsHQ runs on **one AWS EC2 box** (Graviton, `m7g.large`, 8 GiB) deployed by `buddy deploy`
 through ts-cloud, with Typesense, Postgres and Redis on the box, a separate data volume, and
 Cloudflare in front. `mapshq.org` is registered at Porkbun and its DNS is delegated to Cloudflare.
 
 Map tiles are **not** deployed from here: they stay in the existing R2 bucket behind the tiles
 Worker declared in stacksjs/wildloop, which also answers on `tiles.mapshq.org`.
 
-> Status: not deployed yet. AWS server mode in Stacks and ts-cloud is being completed upstream
-> (stacksjs/stacks#3579, stacksjs/ts-cloud#250 to #258). Each section below is filled in by the
-> issue named in it.
+> Status: the deploy is configured (#89, #91, #94). The sections still marked "to be written" are
+> filled in by the issue named in them.
 
 ## Topology
 
-To be written by #89 (`config/cloud.ts`) and #90 (first deploy).
+`config/cloud.ts` is the whole description:
+
+- One `m7g.large` (2 vCPU, 8 GiB, arm64) in us-east-1 with a 30 GB gp3 root disk.
+- A 60 GB gp3 data volume at `/data`, snapshotted daily (7 kept): the Typesense data directory
+  (`/data/typesense`), the Tier 2 store and index releases (`/data/maps`).
+- Typesense 30.2, Postgres and Redis as managed services on the box, each held to its line of the
+  memory budget in `docs/adr/0001-search-architecture.md` by a systemd limit or a server setting.
+- Three sites behind the rpx gateway: `main` (mapshq.org, with the scheduler and one queue worker),
+  `api` (api.mapshq.org) and a redirect from `www`.
+- Commands reach the box over SSM. Port 22 is closed and there is no deploy SSH key.
+
+`./buddy deploy --prod --plan` prints what a deploy would provision and changes nothing.
 
 ## Public API paths
 
@@ -26,13 +36,30 @@ site (#89, #93), a route reaches customers at the same path, so `route.get('/sug
 
 ## DNS and Cloudflare
 
-To be written by #91 (delegation and records), #92 (`tiles.mapshq.org`) and #93 (proxy, TLS,
-origin lock).
+The zone is served by Cloudflare and the domain stays registered at Porkbun (`infrastructure.dns`
+in `config/cloud.ts`). On the first deploy ts-cloud creates the zone, copies Porkbun's records
+across, verifies them record for record and only then repoints the nameservers. The apex, `www` and
+`api` go through the Cloudflare proxy, with strict TLS to the origin's Let's Encrypt certificates.
+
+Still to be written: #92 (`tiles.mapshq.org`) and #93 (cache rules and the origin secret header).
 
 ## Secrets and the deploy workflow
 
-To be written by #94. Until then `.github/workflows/deploy.yml` is inert: it skips when the
-deploy secrets are not configured.
+Every production value is in the committed `.env.production`, each secret encrypted. The one
+GitHub Actions secret is `DOTENV_PRIVATE_KEY_PRODUCTION`, the private key from `.env.keys`
+(gitignored), which decrypts the rest. Set or change a value with:
+
+```bash
+./buddy env:set NAME --stdin --file .env.production
+```
+
+`.github/workflows/deploy.yml` runs `./buddy deploy --prod --yes` after CI passes on `main`, and on
+manual dispatch. The encrypted keys the deploy itself reads are `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY` (the box, its volume and SSM), `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` (the zone) and `PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation).
+The AWS key is the Stacks account's; the least-privilege deploy identity of #88 replaces it.
+
+Rotation is still to be written by #94.
 
 ## Stripe
 
