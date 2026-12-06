@@ -1,13 +1,13 @@
 # Deploying MapsHQ
 
 MapsHQ runs on **one AWS EC2 box** (Graviton, `m7g.large`, 8 GiB) deployed by `buddy deploy`
-through ts-cloud, with Typesense, Postgres and Redis on the box, a separate data volume, and
-Cloudflare in front. `mapshq.org` is registered at Porkbun and its DNS is delegated to Cloudflare.
+through ts-cloud, with Typesense, Postgres and Redis on the box and a separate data volume. `mapshq.org` is
+registered at Porkbun and its DNS is served by Cloudflare. Live since 2026-12-06.
 
 Map tiles are **not** deployed from here: they stay in the existing R2 bucket behind the tiles
 Worker declared in stacksjs/wildloop, which also answers on `tiles.mapshq.org`.
 
-> Status: the deploy is configured (#89, #91, #94). The sections still marked "to be written" are
+> Status: deployed (#89, #91, #94). The sections still marked "to be written" are
 > filled in by the issue named in them.
 
 ## Topology
@@ -37,9 +37,14 @@ site (#89, #93), a route reaches customers at the same path, so `route.get('/sug
 ## DNS and Cloudflare
 
 The zone is served by Cloudflare and the domain stays registered at Porkbun (`infrastructure.dns`
-in `config/cloud.ts`). On the first deploy ts-cloud creates the zone, copies Porkbun's records
-across, verifies them record for record and only then repoints the nameservers. The apex, `www` and
-`api` go through the Cloudflare proxy, with strict TLS to the origin's Let's Encrypt certificates.
+in `config/cloud.ts`). The first deploy created the zone and repointed the nameservers
+(needs ts-cloud 0.16.162 or later: older versions refused because Porkbun's parking records cannot be
+copied). Certificates are issued by Let's Encrypt on the box once the registry publishes the new
+nameservers, so the very first deploy needed one re-run.
+
+The records are DNS only for now: `mapshq.org`, `www` and `api` point straight at the box. Putting
+them behind the Cloudflare edge is `compute.proxy.cdn` in `config/cloud.ts`, which #93 adds together
+with the origin secret, so the box never accepts traffic that skipped the edge.
 
 Still to be written: #92 (`tiles.mapshq.org`) and #93 (cache rules and the origin secret header).
 

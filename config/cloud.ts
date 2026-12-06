@@ -151,14 +151,14 @@ export const tsCloud: TsCloudConfig = {
 
     dns: {
       // The zone is served by Cloudflare and the domain is registered at
-      // Porkbun (#91). On the first deploy ts-cloud creates the zone, copies
-      // Porkbun's records across, verifies them and only then repoints the
-      // nameservers. `tiles.mapshq.org` needs the zone in this account (#92).
+      // Porkbun (#91). The first deploy created the zone and repointed the
+      // nameservers. Records are DNS only until #93 puts the hosts behind the
+      // edge (`compute.proxy.cdn`) with an origin secret.
+      // `tiles.mapshq.org` needs the zone in this account (#92).
       provider: 'cloudflare',
       domain,
       registrar: {
         provider: 'porkbun',
-        proxied: [domain, `www.${domain}`, `api.${domain}`],
       },
       zone: {
         // The origin holds a real certificate, so the edge verifies it.
