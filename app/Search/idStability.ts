@@ -8,11 +8,11 @@
  * kept: a client holding it still gets the feature.
  */
 
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { config } from '@stacksjs/config'
 import { join } from 'node:path'
-import type { RedirectCounts, RedirectMap, RedirectRow } from './redirects'
-import { computeRedirects, readRedirects, writeRedirects } from './redirects'
+import type { RedirectCounts, RedirectRow } from './redirects'
+import { computeRedirects, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from './redirects'
 import { readStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
@@ -88,8 +88,139 @@ export function buildRedirects(fromDir: string, toDir: string, meta: { release: 
   return counts
 }
 
-/** Stability between two release directories, following the newer one's redirects. */
+/** Extract the distinct address house numbers on one encoded Tier 2 street blob. */
+function streetHouseNumbers(hn: Uint8Array): Set<string> {
+  const nums = new Set<string>()
+  for (const e of decodeStreet(hn).entries) {
+    if (e.isAddress && e.houseNumber) nums.add(e.houseNumber)
+  }
+  return nums
+}
+
+/**
+ * Stability between two release directories, following the newer one's redirects.
+ *
+ * Streams Tier 2 `addr-*.sqlite` shards one street at a time instead of loading
+ * hundreds of millions of `"streetId:houseNumber"` strings into JS Sets, keeping
+ * memory bounded (~50 MB) even on full North America + Europe releases.
+ */
 export function releaseStability(fromDir: string, toDir: string): IdStability {
-  const redirects: RedirectMap = readRedirects(toDir)
-  return idStability(releaseIds(fromDir), releaseIds(toDir), redirects)
+  const redirectsPath = join(toDir, REDIRECTS_FILE)
+  const redirectFile = existsSync(redirectsPath) ? openRedirects(redirectsPath) : null
+  const followStreet = (id: string): string | undefined => {
+    const s = redirectFile?.get(id)
+    return typeof s === 'string' ? s : undefined
+  }
+
+  const fromShardFiles = readdirSync(fromDir).filter(f => /^addr-[a-z0-9-]+\.sqlite$/.test(f))
+  const toShardFiles = readdirSync(toDir).filter(f => /^addr-[a-z0-9-]+\.sqlite$/.test(f))
+  const toStores = toShardFiles.map(f => ({ file: f, store: openStoreFile(join(toDir, f)) }))
+  const toByFile = new Map(toStores.map(s => [s.file, s.store]))
+
+  try {
+    // 1. Street stability (Tier 1 ids).
+    const toStreets = new Set<string>()
+    for (const doc of readStreetDocuments(toDir)) toStreets.add(doc.id)
+    let streetsBefore = 0
+    let streetsKept = 0
+    let streetsPresent = 0
+    const seenFromStreets = new Set<string>()
+    for (const doc of readStreetDocuments(fromDir)) {
+      if (seenFromStreets.has(doc.id)) continue
+      seenFromStreets.add(doc.id)
+      streetsBefore++
+      if (toStreets.has(doc.id)) {
+        streetsKept++
+        streetsPresent++
+        continue
+      }
+      const successor = followStreet(doc.id)
+      if (successor !== undefined && toStreets.has(successor))
+        streetsKept++
+    }
+    const streets: StabilityPart = {
+      before: streetsBefore,
+      kept: streetsKept,
+      added: toStreets.size - streetsPresent,
+      share: streetsBefore ? streetsKept / streetsBefore : 1,
+    }
+    seenFromStreets.clear()
+    toStreets.clear()
+
+    // 2. Address stability: stream Tier 2 shards without building 300M+ string Sets.
+    let totalAfterAddresses = 0
+    for (const { store } of toStores) {
+      for (const row of store.db.query('SELECT hn FROM street').iterate() as Iterable<{ hn: Uint8Array }>)
+        totalAfterAddresses += streetHouseNumbers(row.hn).size
+    }
+
+    const lookupInTo = (id: bigint, preferredFile: string): Uint8Array | null => {
+      const preferred = toByFile.get(preferredFile)
+      if (preferred) {
+        const hit = preferred.street.get(id) as { hn: Uint8Array } | null
+        if (hit) return hit.hn
+      }
+      for (const { file, store } of toStores) {
+        if (file === preferredFile) continue
+        const hit = store.street.get(id) as { hn: Uint8Array } | null
+        if (hit) return hit.hn
+      }
+      return null
+    }
+
+    let addrBefore = 0
+    let addrKept = 0
+    let addrPresent = 0
+    for (const file of fromShardFiles) {
+      const fromStore = openStoreFile(join(fromDir, file))
+      try {
+        for (const row of fromStore.db.query('SELECT id, hn FROM street').iterate() as Iterable<{ id: bigint, hn: Uint8Array }>) {
+          const fromNums = streetHouseNumbers(row.hn)
+          if (fromNums.size === 0) continue
+          addrBefore += fromNums.size
+
+          const directBlob = lookupInTo(row.id, file)
+          const directNums = directBlob ? streetHouseNumbers(directBlob) : null
+
+          let succNums: Set<string> | null | undefined
+          const getSuccNums = (): Set<string> | null => {
+            if (succNums !== undefined) return succNums
+            const succ = followStreet(row.id.toString())
+            if (!succ) {
+              succNums = null
+              return null
+            }
+            const blob = lookupInTo(BigInt(succ), file)
+            succNums = blob ? streetHouseNumbers(blob) : null
+            return succNums
+          }
+
+          for (const hn of fromNums) {
+            if (directNums?.has(hn)) {
+              addrKept++
+              addrPresent++
+            }
+            else if (getSuccNums()?.has(hn)) {
+              addrKept++
+            }
+          }
+        }
+      }
+      finally {
+        fromStore.close()
+      }
+    }
+
+    const addresses: StabilityPart = {
+      before: addrBefore,
+      kept: addrKept,
+      added: totalAfterAddresses - addrPresent,
+      share: addrBefore ? addrKept / addrBefore : 1,
+    }
+    return { streets, addresses }
+  }
+  finally {
+    for (const { store } of toStores) store.close()
+    redirectFile?.close()
+  }
 }

@@ -30,7 +30,7 @@ import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { placementRankSql, sourceTableSql } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
-import { canonicalStreetKey, StreetIdRegistry } from './StreetKey'
+import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import { foldText } from '../Search/normalize'
 
 /** Bump when conflated output changes for the same staged input. */
@@ -190,24 +190,39 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     await duckdbExec(`${keyTuplesSql(staged, keys)};`)
 
     await progress(15, `${country}: hashing street keys`)
-    const registry = options.registry ?? new StreetIdRegistry()
+    const registry = options.registry
     const idWriter = Bun.file(ids).writer()
     const keyWriter = Bun.file(keyText).writer()
-    const seen = new Set<bigint>()
     for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string }>(`SELECT k, region, locality, street FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const parts = { country, region: row.region, locality: row.locality, street: row.street }
-      const id = registry.add(parts)
-      idWriter.write(`${JSON.stringify({ k: row.k, id: id.toString(), sf: foldText(row.street), lf: foldText(row.locality) })}\n`)
-      if (!seen.has(id)) {
-        seen.add(id)
-        keyWriter.write(`${JSON.stringify({ id: id.toString(), key: canonicalStreetKey(parts) })}\n`)
+      const key = canonicalStreetKey(parts)
+      let id: bigint
+      let writeKey = true
+      if (registry) {
+        const before = registry.size
+        id = registry.addKey(key)
+        writeKey = registry.size !== before
       }
+      else {
+        id = streetIdOfKey(key)
+      }
+      const idStr = id.toString()
+      idWriter.write(`${JSON.stringify({ k: row.k, id: idStr, sf: foldText(row.street), lf: foldText(row.locality) })}\n`)
+      if (writeKey)
+        keyWriter.write(`${JSON.stringify({ id: idStr, key })}\n`)
     }
     await idWriter.end()
     await keyWriter.end()
 
-    await duckdbExec(`COPY (SELECT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'}) ORDER BY street_id) TO ${quoteSql(keysTmp)} (FORMAT parquet, COMPRESSION zstd);`)
+    await duckdbExec(`COPY (SELECT DISTINCT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'}) ORDER BY street_id) TO ${quoteSql(keysTmp)} (FORMAT parquet, COMPRESSION zstd);`)
     rmSync(keyText, { force: true })
+    if (!registry) {
+      const collisions = await Array.fromAsync(duckdbRows<{ id: string, keys: string[] }>(
+        `SELECT CAST(street_id AS VARCHAR) AS id, list(DISTINCT street_key ORDER BY street_key) AS keys FROM read_parquet(${quoteSql(keysTmp)}) GROUP BY street_id HAVING count(DISTINCT street_key) > 1 LIMIT 1`,
+      ))
+      if (collisions.length > 0)
+        throw new StreetIdCollisionError(BigInt(collisions[0]!.id), collisions[0]!.keys[0]!, collisions[0]!.keys[1]!)
+    }
 
     await progress(30, `${country}: deduplicating`)
     await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp })};`)

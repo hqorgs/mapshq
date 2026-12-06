@@ -37,7 +37,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
-import { StreetIdRegistry } from './StreetKey'
+import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 
 /** Bump when documents change for the same conflated input. */
 export const CLUSTERING_VERSION = 3
@@ -399,7 +399,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   let addresses = 0
   try {
     await progress(5, `${country}: clustering points by street`)
-    const registry = new StreetIdRegistry()
+    const splitRegistry = new StreetIdRegistry()
     const mapWriter = Bun.file(cellmap).writer()
     const splitWriter = Bun.file(splitText).writer()
     let currentId = ''
@@ -408,13 +408,16 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     const flush = (): void => {
       if (!currentId) return
       streetKeys++
-      registry.addKey(currentKey)
       const clusters = clusterCells(cells)
       if (clusters.length > 1) {
         splitStreets++
+        const parentId = BigInt(currentId)
         for (const cluster of clusters.slice(1)) {
           const key = splitKey(currentKey, cluster)
-          const doc = registry.addKey(key).toString()
+          const docId = splitRegistry.addKey(key)
+          if (docId === parentId)
+            throw new StreetIdCollisionError(docId, currentKey, key)
+          const doc = docId.toString()
           splitWriter.write(`${JSON.stringify({ id: doc, key })}\n`)
           for (const c of cluster) mapWriter.write(`${JSON.stringify({ id: currentId, cx: c.cx, cy: c.cy, doc })}\n`)
         }

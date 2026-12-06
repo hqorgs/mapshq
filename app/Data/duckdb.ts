@@ -9,7 +9,7 @@
  */
 
 import { mkdirSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, totalmem } from 'node:os'
 import { path } from '@stacksjs/path'
 
 export interface DuckDbOptions {
@@ -27,9 +27,9 @@ export const DUCKDB_MAX_TEMP = '2GB'
  * Memory per DuckDB process. Left to DuckDB's default (80% of RAM) a large
  * sort pushes the OS into swap, and swap files take free disk outside the
  * build directory; with a limit DuckDB spills to `temp_directory` instead,
- * where `DUCKDB_MAX_TEMP` bounds it.
+ * where `DUCKDB_MAX_TEMP` bounds it. Scaled to 1 GB on <= 8 GiB hosts.
  */
-export const DUCKDB_MEMORY_LIMIT = '2GB'
+export const DUCKDB_MEMORY_LIMIT = totalmem() <= 9 * 1024 * 1024 * 1024 ? '1GB' : '2GB'
 /** Worker threads per DuckDB process; scaled to host CPUs (capped at 4) so 2-vCPU boxes hold half as many buffers. */
 export const DUCKDB_THREADS = Math.max(1, Math.min(4, availableParallelism()))
 
