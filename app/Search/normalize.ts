@@ -159,17 +159,32 @@ export function foldText(input: string): string {
   if (len === 0)
     return ''
 
-  // Fast pure-ASCII path (no NFKD / regex): scans once, lowercases A-Z, and
-  // collapses non-alnum runs to single spaces. Falls back to the full Unicode
-  // path as soon as any code unit >= 0x80 is encountered.
+  // Fast pure-ASCII path (no NFKD / regex): scans once to check if the string
+  // is already folded (`[a-z0-9]` with single internal spaces and no
+  // leading/trailing space), returning `input` directly with zero allocations.
+  // Falls back to the full Unicode path as soon as any code unit >= 0x80 is seen.
   let isAscii = true
+  let alreadyFolded = true
+  let prevSpace = true
   for (let i = 0; i < len; i++) {
-    if (input.charCodeAt(i) >= 0x80) {
+    const c = input.charCodeAt(i)
+    if (c >= 0x80) {
       isAscii = false
       break
     }
+    if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
+      prevSpace = false
+    }
+    else if (c === 32 && !prevSpace) {
+      prevSpace = true
+    }
+    else {
+      alreadyFolded = false
+    }
   }
   if (isAscii) {
+    if (alreadyFolded && !prevSpace)
+      return input
     let out = ''
     let space = true
     for (let i = 0; i < len; i++) {

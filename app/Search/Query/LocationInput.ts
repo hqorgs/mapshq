@@ -41,10 +41,14 @@ export type LocationInput =
     locality?: string
   }
 
+const NEEDS_CANONICAL = /[º˚′’‘´`″“”\t\r\n]|''| {2}/
+
 /** Typographic marks to their ASCII forms, and runs of spaces to one. */
 function canonical(raw: string): string {
-  return raw
-    .trim()
+  const trimmed = raw.trim()
+  if (!trimmed || !NEEDS_CANONICAL.test(trimmed))
+    return trimmed
+  return trimmed
     .replace(/[º˚]/g, '°')
     .replace(/[′’‘´`]/g, '\'')
     .replace(/[″“”]|''/g, '"')
@@ -132,35 +136,63 @@ function fromAxes(a: Axis, b: Axis): LatLng[] {
   return readings(a.value, b.value)
 }
 
+function isHemisphereLetter(code: number): boolean {
+  // N/S/E/W or n/s/e/w
+  return code === 78 || code === 83 || code === 69 || code === 87
+    || code === 110 || code === 115 || code === 101 || code === 119
+}
+
 /** The location a query is, or null when it is text to search. */
 export function parseLocationInput(raw: string): LocationInput | null {
+  // Fast-reject plain text queries: every coordinate has a digit and every
+  // plus code has `+`.
+  let hasDigitOrPlus = false
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw.charCodeAt(i)
+    if ((c >= 48 && c <= 57) || c === 43) {
+      hasDigitOrPlus = true
+      break
+    }
+  }
+  if (!hasDigitOrPlus)
+    return null
+
   const q = canonical(raw)
   if (!q || q.length > 64)
     return null
 
-  const plus = PLUS_CODE.exec(q)
-  if (plus) {
-    const code = plus[1]!.toUpperCase()
-    if (isFullPlusCode(code))
-      return { kind: 'plus_code', code, full: true }
-    if (isShortPlusCode(code)) {
-      const locality = plus[2]?.trim()
-      return { kind: 'plus_code', code, full: false, ...(locality ? { locality } : {}) }
+  if (q.includes('+')) {
+    const plus = PLUS_CODE.exec(q)
+    if (plus) {
+      const code = plus[1]!.toUpperCase()
+      if (isFullPlusCode(code))
+        return { kind: 'plus_code', code, full: true }
+      if (isShortPlusCode(code)) {
+        const locality = plus[2]?.trim()
+        return { kind: 'plus_code', code, full: false, ...(locality ? { locality } : {}) }
+      }
+      return null
     }
-    return null
   }
 
-  const decimal = DECIMAL.exec(q) ?? COMMA_DECIMAL.exec(q)
+  const decimal = (q.includes('.') ? DECIMAL.exec(q) : null) ?? (q.includes(',') ? COMMA_DECIMAL.exec(q) : null)
   if (decimal) {
-    const [first, second] = [Number(decimal[1]!.replace(',', '.')), Number(decimal[2]!.replace(',', '.'))]
+    const first = Number(decimal[1]!.replace(',', '.'))
+    const second = Number(decimal[2]!.replace(',', '.'))
     const candidates = readings(first, second)
     return candidates.length ? { kind: 'coordinate', candidates } : null
   }
 
+  const startsHemi = isHemisphereLetter(q.charCodeAt(0))
+  const endsHemi = isHemisphereLetter(q.charCodeAt(q.length - 1))
+  const hasDegree = q.includes('°')
+  if (!startsHemi && !endsHemi && !hasDegree)
+    return null
+
   let axes: [Axis | null, Axis | null] | null = null
-  const leading = LEADING.exec(q)
-  const trailing = leading ? null : TRAILING.exec(q)
-  const bare = leading || trailing ? null : BARE.exec(q)
+  const leading = startsHemi ? LEADING.exec(q) : null
+  const trailing = !leading && endsHemi ? TRAILING.exec(q) : null
+  const bare = !leading && !trailing && hasDegree ? BARE.exec(q) : null
   if (leading)
     axes = [axis(leading[1], leading.slice(2, 6)), axis(leading[6], leading.slice(7, 11))]
   else if (trailing)

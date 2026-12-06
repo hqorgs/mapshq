@@ -89,37 +89,44 @@ function candidateId(c: RankCandidate): string {
   return hn ? `${c.hit.document.id}:${hn}` : c.hit.document.id
 }
 
-function score(c: RankCandidate, w: RankWeights, ctx: RankContext): ScoreParts {
-  const bucket = Math.min(w.buckets - 1, Math.max(0, Math.floor(c.hit.textScore * w.buckets)))
-  const isPlace = c.hit.document.kind !== 'street'
-  const tier = bucket * 2 + (isPlace ? 0 : 1)
-  const number = ctx.hasNumber && !isPlace ? NUMBER_SCORE[c.resolution?.numberHit ?? 'none'] : 0
-  const d = c.hit.distanceMeters
-  const distance = ctx.hasProximity && d !== undefined ? 1 / (1 + d / 1000 / w.distanceHalfKm) : 0
-  const imp = Math.max(0, c.hit.document.importance)
-  const importance = Math.min(1, Math.log1p(imp) / Math.log1p(w.importanceCeiling))
-  const shares: Array<[number, number]> = [[w.importance, importance]]
-  if (ctx.hasNumber) shares.push([w.number, number])
-  if (ctx.hasProximity) shares.push([w.distance, distance])
-  const total = shares.reduce((s, [wt]) => s + wt, 0)
-  const blend = total > 0 ? shares.reduce((s, [wt, v]) => s + wt * v, 0) / total : 0
-  return { bucket, tier, number, distance, importance, blend }
-}
-
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
-  const w = { ...DEFAULT_RANK_WEIGHTS, ...ctx.weights }
+  const limit = Math.max(0, ctx.limit)
+  if (candidates.length === 0 || limit === 0)
+    return []
+
+  const w = ctx.weights ? { ...DEFAULT_RANK_WEIGHTS, ...ctx.weights } : DEFAULT_RANK_WEIGHTS
   const tiers = w.buckets * 2
+  const logCeiling = Math.log1p(w.importanceCeiling)
+  const { hasNumber, hasProximity, debug } = ctx
+  const totalWeight = w.importance + (hasNumber ? w.number : 0) + (hasProximity ? w.distance : 0)
   const best = new Map<string, RankedCandidate>()
-  for (const c of candidates) {
-    const parts = score(c, w, ctx)
+
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i]!
+    const bucket = Math.min(w.buckets - 1, Math.max(0, Math.floor(c.hit.textScore * w.buckets)))
+    const isPlace = c.hit.document.kind !== 'street'
+    const tier = bucket * 2 + (isPlace ? 0 : 1)
+    const number = hasNumber && !isPlace ? NUMBER_SCORE[c.resolution?.numberHit ?? 'none'] : 0
+    const d = c.hit.distanceMeters
+    const distance = hasProximity && d !== undefined ? 1 / (1 + d / 1000 / w.distanceHalfKm) : 0
+    const imp = Math.max(0, c.hit.document.importance)
+    const importance = Math.min(1, Math.log1p(imp) / logCeiling)
+    const weighted = w.importance * importance + (hasNumber ? w.number * number : 0) + (hasProximity ? w.distance * distance : 0)
+    const blend = totalWeight > 0 ? weighted / totalWeight : 0
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
-    const relevance = (parts.tier + Math.min(parts.blend, 0.999999)) / tiers
+    const relevance = (tier + Math.min(blend, 0.999999)) / tiers
     const id = candidateId(c)
     const prev = best.get(id)
-    if (!prev || relevance > prev.relevance)
-      best.set(id, { ...c, id, relevance, ...(ctx.debug ? { parts } : {}) })
+    if (!prev || relevance > prev.relevance) {
+      best.set(
+        id,
+        debug
+          ? { ...c, id, relevance, parts: { bucket, tier, number, distance, importance, blend } }
+          : { ...c, id, relevance },
+      )
+    }
   }
-  return [...best.values()]
-    .sort((a, b) => b.relevance - a.relevance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .slice(0, Math.max(0, ctx.limit))
+  const out = [...best.values()]
+  out.sort((a, b) => b.relevance - a.relevance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return out.length > limit ? out.slice(0, limit) : out
 }

@@ -10,9 +10,10 @@ interface WatchedRequest {
   _maps?: MapsKeyContext
   _middlewareParams?: Record<string, unknown>
   _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+  _parsedSearchParams?: URLSearchParams
 }
 
-const ENDPOINTS: readonly GeocodeEndpoint[] = ['suggest', 'search', 'reverse', 'retrieve']
+const ENDPOINTS = new Set<string>(['suggest', 'search', 'reverse', 'retrieve'])
 
 function coordinate(params: URLSearchParams): { lat: number, lng: number } | null {
   const lat = params.get('lat')
@@ -38,15 +39,15 @@ export default new Middleware({
   async handle(request) {
     const req = request as unknown as WatchedRequest
     const endpoint = String(req._middlewareParams?.enumeration ?? '') as GeocodeEndpoint
-    if (!ENDPOINTS.includes(endpoint))
-      throw new Error(`WatchEnumeration: "enumeration:${endpoint}" names no endpoint; one of ${ENDPOINTS.join(', ')}`)
+    if (!ENDPOINTS.has(endpoint))
+      throw new Error(`WatchEnumeration: "enumeration:${endpoint}" names no endpoint; one of ${[...ENDPOINTS].join(', ')}`)
     const key = req._maps?.key
     if (!key || key.scopes.includes(INTERNAL_SCOPE))
       return
     ;(req._afterResponse ??= []).push(({ status }) => {
       if (status >= 400)
         return
-      const params = new URL(req.url).searchParams
+      const params = (req._parsedSearchParams ??= new URL(req.url).searchParams)
       const features = featuresOf({ endpoint, q: params.get('q'), sessionToken: params.get('session_token'), proximity: coordinate(params) })
       recordQuery(key.id, features).catch((error: unknown) => log.warn(`[abuse] could not count a request for key ${key.id}: ${error instanceof Error ? error.message : String(error)}`))
     })

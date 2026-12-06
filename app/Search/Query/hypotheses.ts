@@ -135,9 +135,20 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
   return best
 }
 
+/** Precomputed map from language to its primary or first speaking profile. */
+const PROFILE_BY_LANGUAGE: ReadonlyMap<Language, CountryProfile> = (() => {
+  const map = new Map<Language, CountryProfile>()
+  for (const lang of LANGUAGE_ORDER) {
+    const primary = PROFILES.find(p => p.languages[0] === lang) ?? PROFILES.find(p => p.languages.includes(lang))
+    if (primary)
+      map.set(lang, primary)
+  }
+  return map
+})()
+
 /** The profile that speaks a language as its canonical language, else the first that speaks it. */
 function profileForLanguage(language: Language): CountryProfile | undefined {
-  return PROFILES.find(p => p.languages[0] === language) ?? PROFILES.find(p => p.languages.includes(language))
+  return PROFILE_BY_LANGUAGE.get(language)
 }
 
 /**
@@ -149,15 +160,25 @@ function profileForLanguage(language: Language): CountryProfile | undefined {
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   const language = queryLanguage(query)
-  const explicit = (context.countries ?? []).map(c => profileFor(c)).filter((p): p is CountryProfile => !!p)
+  const explicit: CountryProfile[] = []
+  if (context.countries) {
+    for (let i = 0; i < context.countries.length; i++) {
+      const p = profileFor(context.countries[i]!)
+      if (p)
+        explicit.push(p)
+    }
+  }
 
   if (explicit.length) {
-    const rank = (p: CountryProfile): number => (!language ? 0 : p.languages[0] === language ? 0 : p.languages.includes(language) ? 1 : 2)
-    return explicit
-      .map((profile, order) => ({ profile, order }))
-      .sort((a, b) => rank(a.profile) - rank(b.profile) || a.order - b.order)
-      .slice(0, MAX_HYPOTHESES)
-      .map(({ profile }) => ({ profile, source: 'countries' as const }))
+    if (explicit.length > 1 && language) {
+      const rank = (p: CountryProfile): number => (p.languages[0] === language ? 0 : p.languages.includes(language) ? 1 : 2)
+      explicit.sort((a, b) => rank(a) - rank(b))
+    }
+    const count = Math.min(explicit.length, MAX_HYPOTHESES)
+    const out: ProfileChoice[] = []
+    for (let i = 0; i < count; i++)
+      out.push({ profile: explicit[i]!, source: 'countries' })
+    return out
   }
 
   const choices: ProfileChoice[] = []
@@ -316,7 +337,15 @@ function hypothesisFrom(
   return hypothesis
 }
 
-const key = (h: Hypothesis): string => JSON.stringify([h.search.text, h.houseNumber ?? null, h.postcode ?? null])
+function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
+  if (a.search.text !== b.search.text || a.postcode !== b.postcode)
+    return false
+  const ah = a.houseNumber
+  const bh = b.houseNumber
+  if (ah === bh)
+    return true
+  return !!ah && !!bh && ah.number === bh.number && ah.suffix === bh.suffix
+}
 
 /**
  * One or two hypotheses for a query. The second exists only when the first
@@ -331,8 +360,13 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   const [primary, secondary] = selectProfiles(query, context)
   const out: Hypothesis[] = []
   const add = (h: Hypothesis): void => {
-    if (out.length < MAX_HYPOTHESES && !out.some(o => key(o) === key(h)))
-      out.push(h)
+    if (out.length >= MAX_HYPOTHESES)
+      return
+    for (let i = 0; i < out.length; i++) {
+      if (sameHypothesis(out[i]!, h))
+        return
+    }
+    out.push(h)
   }
 
   const classified = classify(query, primary!.profile)

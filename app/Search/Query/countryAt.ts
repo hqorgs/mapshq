@@ -37,8 +37,12 @@ const SHAPES: readonly Shape[] = shapes.countries
 function inRing(lng: number, lat: number, ring: number[][]): boolean {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i] as [number, number]
-    const [xj, yj] = ring[j] as [number, number]
+    const pi = ring[i]!
+    const pj = ring[j]!
+    const xi = pi[0]!
+    const yi = pi[1]!
+    const xj = pj[0]!
+    const yj = pj[1]!
     if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)
       inside = !inside
   }
@@ -46,32 +50,56 @@ function inRing(lng: number, lat: number, ring: number[][]): boolean {
 }
 
 function inShape(lng: number, lat: number, shape: Shape): boolean {
-  const [w = 0, s = 0, e = 0, n = 0] = shape.bbox
-  if (lng < w || lng > e || lat < s || lat > n)
+  const bbox = shape.bbox
+  if (lng < (bbox[0] ?? 0) || lng > (bbox[2] ?? 0) || lat < (bbox[1] ?? 0) || lat > (bbox[3] ?? 0))
     return false
-  return shape.polygons.some(([outline, ...holes]) => !!outline && inRing(lng, lat, outline) && !holes.some(hole => inRing(lng, lat, hole)))
+  const polygons = shape.polygons
+  for (let p = 0; p < polygons.length; p++) {
+    const poly = polygons[p]!
+    const outline = poly[0]
+    if (!outline || !inRing(lng, lat, outline))
+      continue
+    let inHole = false
+    for (let h = 1; h < poly.length; h++) {
+      if (inRing(lng, lat, poly[h]!)) {
+        inHole = true
+        break
+      }
+    }
+    if (!inHole)
+      return true
+  }
+  return false
 }
 
-/** Distance in degrees (longitude scaled by latitude) from a point to a segment. */
-function segmentDistance(lng: number, lat: number, a: number[], b: number[], scale: number): number {
+/** Squared distance in degrees (longitude scaled by latitude) from a point to a segment. */
+function segmentDistanceSq(px: number, lat: number, a: number[], b: number[], scale: number): number {
   const ax = a[0]! * scale
   const ay = a[1]!
   const bx = b[0]! * scale
   const by = b[1]!
-  const px = lng * scale
   const dx = bx - ax
   const dy = by - ay
-  const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (lat - ay) * dy) / (dx * dx + dy * dy))) : 0
-  return Math.hypot(px - (ax + t * dx), lat - (ay + t * dy))
+  const lenSq = dx * dx + dy * dy
+  const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (lat - ay) * dy) / lenSq)) : 0
+  const rx = px - (ax + t * dx)
+  const ry = lat - (ay + t * dy)
+  return rx * rx + ry * ry
 }
 
-function distanceToShape(lng: number, lat: number, shape: Shape): number {
-  const scale = Math.cos((lat * Math.PI) / 180)
+function distanceSqToShape(lng: number, lat: number, shape: Shape, scale: number): number {
+  const px = lng * scale
   let best = Number.POSITIVE_INFINITY
-  for (const polygon of shape.polygons) {
-    for (const ring of polygon) {
-      for (let i = 1; i < ring.length; i++)
-        best = Math.min(best, segmentDistance(lng, lat, ring[i - 1]!, ring[i]!, scale))
+  const polygons = shape.polygons
+  for (let p = 0; p < polygons.length; p++) {
+    const polygon = polygons[p]!
+    for (let r = 0; r < polygon.length; r++) {
+      const ring = polygon[r]!
+      for (let i = 1; i < ring.length; i++) {
+        const dSq = segmentDistanceSq(px, lat, ring[i - 1]!, ring[i]!, scale)
+        if (dSq < best)
+          best = dSq
+      }
     }
   }
   return best
@@ -86,20 +114,27 @@ export function countryAt(point: LatLng): string | null {
   const { lat, lng } = point
   if (!Number.isFinite(lat) || !Number.isFinite(lng))
     return null
-  for (const shape of SHAPES) {
+  for (let i = 0; i < SHAPES.length; i++) {
+    const shape = SHAPES[i]!
     if (inShape(lng, lat, shape))
       return shape.code
   }
   let nearest: string | null = null
-  let nearestDistance = SNAP_DEGREES
-  for (const shape of SHAPES) {
-    const [w = 0, s = 0, e = 0, n = 0] = shape.bbox
+  let nearestDistanceSq = SNAP_DEGREES * SNAP_DEGREES
+  const scale = Math.cos((lat * Math.PI) / 180)
+  for (let i = 0; i < SHAPES.length; i++) {
+    const shape = SHAPES[i]!
+    const bbox = shape.bbox
+    const w = bbox[0] ?? 0
+    const s = bbox[1] ?? 0
+    const e = bbox[2] ?? 0
+    const n = bbox[3] ?? 0
     if (lng < w - SNAP_DEGREES * 2 || lng > e + SNAP_DEGREES * 2 || lat < s - SNAP_DEGREES || lat > n + SNAP_DEGREES)
       continue
-    const distance = distanceToShape(lng, lat, shape)
-    if (distance < nearestDistance) {
+    const distanceSq = distanceSqToShape(lng, lat, shape, scale)
+    if (distanceSq < nearestDistanceSq) {
       nearest = shape.code
-      nearestDistance = distance
+      nearestDistanceSq = distanceSq
     }
   }
   return nearest

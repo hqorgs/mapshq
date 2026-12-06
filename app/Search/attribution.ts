@@ -50,6 +50,8 @@ const isoDay = (v: string | undefined): string | undefined => /^\d{4}-\d{2}-\d{2
  * source version's date, then to `n.d.`: a raw placeholder is never shown.
  */
 export function fillCredit(text: string, dates: SourceDates = {}): string {
+  if (!text.includes('{'))
+    return text
   const versionDay = isoDay(dates.version)
   const updated = isoDay(dates.updated) ?? versionDay
   const downloaded = isoDay(dates.downloaded) ?? versionDay
@@ -62,12 +64,44 @@ const creditOf = (s: SourceCredit, dates?: ReadonlyMap<string, SourceDates>): st
 
 /** One line for a response: the distinct credits of these sources, sorted, joined with `; `. Unknown slugs are skipped. */
 export function creditLine(slugs: Iterable<string>, credits: ReadonlyMap<string, SourceCredit>, dates?: ReadonlyMap<string, SourceDates>): string {
-  const lines = new Set<string>()
+  let firstSlug: string | undefined
+  let firstLine: string | undefined
+  let seenSlugs: Set<string> | undefined
+  let lines: Set<string> | undefined
+
   for (const slug of slugs) {
+    if (slug === firstSlug)
+      continue
+    if (seenSlugs) {
+      if (seenSlugs.has(slug))
+        continue
+      seenSlugs.add(slug)
+    }
+    else if (firstSlug !== undefined) {
+      seenSlugs = new Set([firstSlug, slug])
+    }
+    else {
+      firstSlug = slug
+    }
+
     const s = credits.get(slug)
-    if (s) lines.add(creditOf(s, dates))
+    if (!s)
+      continue
+    const line = creditOf(s, dates)
+    if (lines) {
+      lines.add(line)
+    }
+    else if (firstLine === undefined) {
+      firstLine = line
+    }
+    else if (line !== firstLine) {
+      lines = new Set([firstLine, line])
+    }
   }
-  return [...lines].sort((a, b) => a.localeCompare(b)).join('; ')
+
+  if (lines)
+    return [...lines].sort((a, b) => a.localeCompare(b)).join('; ')
+  return firstLine ?? ''
 }
 
 /** The `/v1/attribution` body: sources grouped by country, optionally limited to some countries and to those in the active release. */

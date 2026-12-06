@@ -17,18 +17,29 @@ const LETTER = /^[a-z]$/
 const FRACTION = /^\d\/\d$/
 
 function sortCandidates(candidates: Candidate[]): Candidate[] {
+  if (candidates.length > 1)
+    candidates.sort((a, b) => b.confidence - a.confidence)
   return candidates
-    .map((candidate, order) => ({ candidate, order }))
-    .sort((a, b) => b.candidate.confidence - a.candidate.confidence || a.order - b.order)
-    .map(entry => entry.candidate)
+}
+
+function singleClassified(token: Token, candidates: Candidate[]): ClassifiedToken {
+  return {
+    text: token.text,
+    raw: token.raw,
+    shape: token.shape,
+    segment: token.segment,
+    span: [token.index, token.index],
+    partial: token.partial,
+    candidates: sortCandidates(candidates),
+  }
 }
 
 function merged(tokens: readonly Token[], text: string, candidates: Candidate[]): ClassifiedToken {
   const first = tokens[0]!
-  const last = tokens.at(-1)!
+  const last = tokens[tokens.length - 1]!
   return {
     text,
-    raw: tokens.map(t => t.raw).join(' '),
+    raw: tokens.length === 2 ? `${first.raw} ${last.raw}` : tokens.map(t => t.raw).join(' '),
     shape: first.shape,
     segment: first.segment,
     span: [first.index, last.index],
@@ -95,7 +106,15 @@ function wordCandidates(token: Token, profile: CountryProfile, others: Candidate
       out.push({ class: 'regionCode', confidence: token.partial ? 0.2 : 0.5, value: region })
   }
   if (token.shape === 'word' || token.shape === 'alnum') {
-    const strongest = Math.max(0, ...others.map(c => c.confidence), ...out.map(c => c.confidence))
+    let strongest = 0
+    for (let i = 0; i < others.length; i++) {
+      if (others[i]!.confidence > strongest)
+        strongest = others[i]!.confidence
+    }
+    for (let i = 0; i < out.length; i++) {
+      if (out[i]!.confidence > strongest)
+        strongest = out[i]!.confidence
+    }
     const value = token.partial ? token.text : canonicalWords([token.text], profile).join(' ')
     const ordinal = token.shape === 'alnum' && /^\d+(?:st|nd|rd|th)$/.test(token.text)
     out.push({ class: 'word', confidence: ordinal ? 0.7 : strongest ? Math.max(0.2, 1 - strongest) : 0.9, value })
@@ -180,7 +199,7 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
       i++
       continue
     }
-    out.push(merged([token], token.text, single(token, profile)))
+    out.push(singleClassified(token, single(token, profile)))
   }
 
   // Context: a postcode after the house number or at the start of a later segment

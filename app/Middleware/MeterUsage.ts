@@ -21,32 +21,45 @@ interface MeteredRequest {
   _middlewareParams?: Record<string, unknown>
   _responseHeaders?: Record<string, string>
   _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+  _parsedSearchParams?: URLSearchParams
 }
 
 /** Routes billed by suggest session (#54), named after the meter: `meter:geocode_requests,suggest`. */
 const SESSION_ROUTES = ['suggest', 'retrieve'] as const
 type SessionRoute = typeof SESSION_ROUTES[number]
 
+const PARSED_PARAMS = new Map<string, { meter: EndpointMeter, session: SessionRoute | null }>()
+
 function parseParams(raw: unknown): { meter: EndpointMeter, session: SessionRoute | null } {
-  const [meter, session, ...rest] = String(raw ?? '').split(',').map(part => part.trim())
+  const key = String(raw ?? '')
+  const cached = PARSED_PARAMS.get(key)
+  if (cached)
+    return cached
+  const [meter, session, ...rest] = key.split(',').map(part => part.trim())
   if (!meter || !(ENDPOINT_METERS as readonly string[]).includes(meter))
     throw new Error(`MeterUsage: "meter:${String(raw)}" names no meter; one of ${ENDPOINT_METERS.join(', ')}`)
   if (rest.length > 0 || (session && !(SESSION_ROUTES as readonly string[]).includes(session)))
     throw new Error(`MeterUsage: "meter:${String(raw)}": after the meter only ${SESSION_ROUTES.join(' or ')} may follow`)
-  return { meter: meter as EndpointMeter, session: (session as SessionRoute | undefined) ?? null }
+  const parsed = { meter: meter as EndpointMeter, session: (session as SessionRoute | undefined) ?? null }
+  if (PARSED_PARAMS.size < 32)
+    PARSED_PARAMS.set(key, parsed)
+  return parsed
 }
 
 /** How this request is expected to be billed, before its action decides (see `predictSuggest`). */
 async function predictUnit(request: MeteredRequest, session: SessionRoute | null): Promise<BillableUnit> {
   if (!session)
     return 'request'
-  let token: string | null
-  try {
-    token = parseSessionToken(new URL(request.url).searchParams.get('session_token'))
-  }
-  catch {
-    // A malformed token fails the action with 400, which bills nothing.
-    return 'none'
+  let token: string | null = null
+  if (request.url.includes('session_token=')) {
+    try {
+      const params = (request._parsedSearchParams ??= new URL(request.url).searchParams)
+      token = parseSessionToken(params.get('session_token'))
+    }
+    catch {
+      // A malformed token fails the action with 400, which bills nothing.
+      return 'none'
+    }
   }
   return session === 'suggest' ? await predictSuggest(token) : await predictRetrieve(token)
 }
@@ -87,8 +100,7 @@ export default new Middleware({
       return
 
     const billed: MeteredKey = { teamId: context.teamId, projectId: context.projectId, keyId: context.key.id }
-    await primeTeam(context.teamId)
-    const predicted = await predictUnit(req, session)
+    const [, predicted] = await Promise.all([primeTeam(context.teamId), predictUnit(req, session)])
     let admission: Admission | null = null
     if (predicted !== 'none') {
       const billingMeter = billingMeterOf(predicted, meter)
