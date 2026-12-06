@@ -58,6 +58,8 @@ export interface BuildAddressStoreOptions {
   release?: string
   /** Decode every blob after encoding and compare it with the input (the lossless check). Default true. */
   verify?: boolean
+  /** Record per-street blob byte lengths in `blobSizes` (default `true`; disable in production jobs to save ~56 MB/shard). */
+  collectSizes?: boolean
   /** Called every `progressEvery` streets. */
   onProgress?: (streets: number, addresses: number) => void
   progressEvery?: number
@@ -138,6 +140,7 @@ async function sha256(file: string): Promise<string> {
 /** Build one store file. Replaces an existing file of the same shard. */
 export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> | Iterable<StreetAddresses>, options: BuildAddressStoreOptions): Promise<BuildAddressStoreResult> {
   const verify = options.verify ?? true
+  const collectSizes = options.collectSizes ?? true
   const file = storeFileName(options.shard)
   const path = join(options.outDir, file)
   const manifestPath = join(options.outDir, manifestFileName(options.shard))
@@ -163,7 +166,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let addressCount = 0
   let verified = 0
   let blobBytes = 0
-  let sizes = new Uint32Array(1 << 16)
+  let sizes: Uint32Array | null = collectSizes ? new Uint32Array(1 << 16) : null
   try {
     db.run(`PRAGMA page_size = ${TIER2_PAGE_SIZE}`)
     db.run('PRAGMA journal_mode = OFF')
@@ -203,12 +206,14 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         verified += input.length
       }
       insert.run(street.id, blob)
-      if (streetCount === sizes.length) {
-        const grown = new Uint32Array(sizes.length * 2)
-        grown.set(sizes)
-        sizes = grown
+      if (sizes) {
+        if (streetCount === sizes.length) {
+          const grown = new Uint32Array(sizes.length * 2)
+          grown.set(sizes)
+          sizes = grown
+        }
+        sizes[streetCount] = blob.length
       }
-      sizes[streetCount] = blob.length
       blobBytes += blob.length
       streetCount++
       addressCount += input.length
@@ -278,7 +283,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     builtAt: new Date().toISOString(),
   }
   await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-  return { manifest, path, manifestPath, blobSizes: sizes.slice(0, streetCount), blobBytes, verified }
+  return { manifest, path, manifestPath, blobSizes: sizes ? sizes.subarray(0, streetCount) : new Uint32Array(0), blobBytes, verified }
 }
 
 /** One row of the staging contract the job reads (one address, already keyed by street id). */

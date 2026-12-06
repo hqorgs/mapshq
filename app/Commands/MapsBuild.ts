@@ -67,7 +67,15 @@ export default defineCommand((cli) => {
             for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: build.id as number, country })
           }
           if (step === 'cluster') {
-            for (const country of countries) await ClusterStreetsJob.dispatchNow({ indexBuildId: build.id as number, country, emitCountries: countries })
+            for (let i = 0; i < countries.length; i++) {
+              const last = i === countries.length - 1
+              await ClusterStreetsJob.dispatchNow({
+                indexBuildId: build.id as number,
+                country: countries[i]!,
+                emitCountries: last ? countries : undefined,
+                skipEmit: !last,
+              })
+            }
           }
         }
         log.success(`Done: ${steps.join(', ')}`)

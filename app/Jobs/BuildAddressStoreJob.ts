@@ -24,6 +24,7 @@ export default new Job({
       shard: payload.shard,
       release: payload.release,
       verify: payload.verify ?? true,
+      collectSizes: false,
       onProgress: (streets, addresses) => log.info(`[job] BuildAddressStoreJob ${payload.shard}: ${streets.toLocaleString()} streets, ${addresses.toLocaleString()} addresses`),
     })
     const seconds = ((performance.now() - started) / 1000).toFixed(0)

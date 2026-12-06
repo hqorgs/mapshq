@@ -315,11 +315,12 @@ export async function writeZstdLines(lines: AsyncIterable<string>, out: string):
   let parts: string[] = []
   let size = 0
   let count = 0
-  const flush = (): void => {
+  const flush = async (): Promise<void> => {
     if (size === 0) return
     writer.write(Bun.zstdCompressSync(encoder.encode(parts.join('')), { level: 9 }))
     parts = []
     size = 0
+    await writer.flush()
   }
   for await (const line of lines) {
     const text = `${line}\n`
@@ -327,9 +328,9 @@ export async function writeZstdLines(lines: AsyncIterable<string>, out: string):
     parts.push(text)
     size += text.length
     count++
-    if (size >= ZSTD_FRAME_BYTES) flush()
+    if (size >= ZSTD_FRAME_BYTES) await flush()
   }
-  flush()
+  await flush()
   await writer.end()
   return { sha256: hasher.digest('hex'), lines: count, bytes: Bun.file(out).size }
 }
@@ -519,8 +520,18 @@ export async function emitShards(buildDir: string, countries: readonly string[])
     const file = shardFile(buildDir, shard)
     const tmp = `${file}.tmp`
     const writer = Bun.file(tmp).writer()
+    const fileHasher = new Bun.CryptoHasher('sha256')
+    let bufferedBytes = 0
     for (const r of reports) {
-      for await (const chunk of Bun.file(r.docsFile).stream()) writer.write(chunk)
+      for await (const chunk of Bun.file(r.docsFile).stream()) {
+        fileHasher.update(chunk)
+        writer.write(chunk)
+        bufferedBytes += chunk.byteLength
+        if (bufferedBytes >= ZSTD_FRAME_BYTES) {
+          await writer.flush()
+          bufferedBytes = 0
+        }
+      }
     }
     await writer.end()
     renameSync(tmp, file)
@@ -530,7 +541,7 @@ export async function emitShards(buildDir: string, countries: readonly string[])
       countries: reports.map(r => r.country),
       documents: reports.reduce((s, r) => s + r.documents, 0),
       bytes: Bun.file(file).size,
-      sha256: await sha256File(file),
+      sha256: fileHasher.digest('hex'),
       contentHash: new Bun.CryptoHasher('sha256').update(reports.map(r => r.contentHash).join('\n')).digest('hex'),
       importanceVersion: IMPORTANCE_VERSION,
     }

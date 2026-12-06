@@ -14,6 +14,8 @@ export interface ClusterStreetsPayload {
   country: string
   /** Countries whose shards are re-emitted afterwards; defaults to every clustered country passed so far in this run. */
   emitCountries?: string[]
+  /** Skip shard emission until the final country in a multi-country batch finishes clustering. */
+  skipEmit?: boolean
 }
 
 /** B0 street keys per country (docs/benchmarks/b0.md) from the coverage matrix. */
@@ -63,14 +65,16 @@ export default new Job({
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 
-      await enterStatus(loadBuild(build.id as number), 'emitting')
-      const countries = [...new Set([...(payload.emitCountries ?? []), country])]
-      for (const shard of await emitShards(dir, countries)) {
-        const row = { index_build_id: build.id as number, kind: 'streets' as const, shard: shard.shard, path: shard.file, bytes: shard.bytes, sha256: shard.sha256, rows: shard.documents, contentHash: shard.contentHash }
-        const prior = BuildArtifact.where('index_build_id', build.id).where('kind', 'streets').where('shard', shard.shard).first()
-        if (prior) await prior.update(row)
-        else await BuildArtifact.create(row)
-        log.info(`[job] ClusterStreetsJob shard ${shard.shard} (${shard.countries.join(', ')}): ${shard.documents.toLocaleString()} documents, ${(shard.bytes / 1e6).toFixed(1)} MB, content ${shard.contentHash.slice(0, 16)}`)
+      if (!payload.skipEmit) {
+        await enterStatus(loadBuild(build.id as number), 'emitting')
+        const countries = [...new Set([...(payload.emitCountries ?? []), country])]
+        for (const shard of await emitShards(dir, countries)) {
+          const row = { index_build_id: build.id as number, kind: 'streets' as const, shard: shard.shard, path: shard.file, bytes: shard.bytes, sha256: shard.sha256, rows: shard.documents, contentHash: shard.contentHash }
+          const prior = BuildArtifact.where('index_build_id', build.id).where('kind', 'streets').where('shard', shard.shard).first()
+          if (prior) await prior.update(row)
+          else await BuildArtifact.create(row)
+          log.info(`[job] ClusterStreetsJob shard ${shard.shard} (${shard.countries.join(', ')}): ${shard.documents.toLocaleString()} documents, ${(shard.bytes / 1e6).toFixed(1)} MB, content ${shard.contentHash.slice(0, 16)}`)
+        }
       }
     }
     catch (error) {
