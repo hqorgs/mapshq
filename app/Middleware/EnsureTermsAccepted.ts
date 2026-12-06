@@ -48,21 +48,27 @@ export default new Middleware({
 
     const version = config.mapshq.legal.termsVersion
     const cacheKey = `${teamId}:${version}`
+    // Cache accepted teams in production only; test runs reuse team ids across `refreshDatabase()`.
+    const cacheEnabled = config.app.env === 'production'
     const now = Date.now()
-    const cachedUntil = acceptedCache.get(cacheKey)
-    if (cachedUntil !== undefined && cachedUntil > now) {
-      acceptedCache.delete(cacheKey)
-      acceptedCache.set(cacheKey, cachedUntil)
-      return
+    if (cacheEnabled) {
+      const cachedUntil = acceptedCache.get(cacheKey)
+      if (cachedUntil !== undefined && cachedUntil > now) {
+        acceptedCache.delete(cacheKey)
+        acceptedCache.set(cacheKey, cachedUntil)
+        return
+      }
     }
 
     const team = await Team.find(teamId)
     const status = termsStatus((team ?? {}) as never)
     if (!status.required) {
-      acceptedCache.delete(cacheKey)
-      acceptedCache.set(cacheKey, now + ACCEPTED_TTL_MS)
-      if (acceptedCache.size > MAX_ACCEPTED_CACHE)
-        acceptedCache.delete(acceptedCache.keys().next().value!)
+      if (cacheEnabled) {
+        acceptedCache.delete(cacheKey)
+        acceptedCache.set(cacheKey, now + ACCEPTED_TTL_MS)
+        if (acceptedCache.size > MAX_ACCEPTED_CACHE)
+          acceptedCache.delete(acceptedCache.keys().next().value!)
+      }
       return
     }
 
