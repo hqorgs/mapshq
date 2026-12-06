@@ -62,3 +62,7 @@ That ends with `/v1/suggest` answering from a small real release (Paris 8e); see
   commit a copy of the whole tree instead.
 
 Read more at [stacksjs.com/docs](https://stacksjs.com/docs).
+
+## License
+
+MapsHQ is released under the [MIT License](LICENSE.md).
