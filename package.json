@@ -61,7 +61,7 @@
     "@stacksjs/actions": "^0.75.797",
     "@stacksjs/env": "^0.75.797",
     "@stacksjs/path": "^0.75.797",
-    "@stacksjs/stx": "0.2.1012",
+    "@stacksjs/stx": "0.2.1017",
     "stacks": "^0.75.797"
   },
   "workspaces": [
@@ -79,10 +79,10 @@
   },
   "devDependencies": {
     "@actions/expressions": "0.3.61",
-    "@stacksjs/components": "0.2.1000",
+    "@stacksjs/components": "0.2.1017",
     "better-dx": "^0.2.44",
-    "bun-plugin-stx": "0.2.1000",
-    "ts-maps": "^0.5.12"
+    "bun-plugin-stx": "0.2.1017",
+    "ts-maps": "^0.5.20"
   },
   "overrides": {
     "ts-images": "0.2.35",
