@@ -14,12 +14,12 @@ const domain = env.APP_DOMAIN || 'mapshq.org'
  * systemd, so a service that outgrows its share is reclaimed or restarted
  * instead of pushing the Tier 2 files out of the page cache:
  *
- *   Typesense                 4.2 GB   budget; memoryHigh 4.4 GB, memoryMax 4.9 GB
- *   Bun: main, api, worker    1.15 GB  the sum of their memoryHigh
- *   Postgres                  0.25 GB  shared_buffers 128 MB, 40 connections
+ *   Typesense                 3.0 GB   budget without street geopoint (#221); memoryHigh 3.3 GB, memoryMax 3.8 GB
+ *   Bun: main, api, worker    0.83 GB  the sum of their memoryHigh (256M + 384M + 192M)
+ *   Postgres                  0.13 GB  shared_buffers 64 MB, 20 connections, no parallel workers
  *   Redis                     0.1 GB   counters and rate-limit state only
  *   OS                        0.35 GB
- *   page cache (Tier 2)       the rest, about 2.1 GB
+ *   page cache (Tier 2)       the rest, ~3.8 GB (exceeds the entire 2.4–2.8 GB Tier 2 store)
  *
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
@@ -101,28 +101,40 @@ export const tsCloud: TsCloudConfig = {
           version: '30.2',
           apiKey: env.TYPESENSE_API_KEY || '',
           dataDir: '/data/typesense',
-          memoryHigh: '4400M',
-          memoryMax: '4900M',
-          // Two cores, shared with the API: one request thread per core
-          // keeps a burst of searches from starving the Bun processes.
-          threadPoolSize: 4,
-          // Bound search result cache (~10-20 MB) for repeated typeahead prefixes.
-          cacheNumEntries: 2000,
+          // Streets no longer index `location` (#221), saving ~1.1 GB at full NA+EU scale.
+          memoryHigh: '3300M',
+          memoryMax: '3800M',
+          // Two cores, shared with the API: one thread per core avoids starving Bun
+          // and halves per-thread scratch arenas.
+          threadPoolSize: 2,
+          // Bound search result cache (~5-10 MB) for repeated typeahead prefixes.
+          cacheNumEntries: 1000,
           flags: {
-            'enable-search-analytics': false,
-            'enable-search-logging': false,
             'max-indexing-concurrency': 2,
             'num-collections-parallel-load': 1,
+            'num-documents-parallel-load': 500,
+            'housekeeping-interval': 60,
+            'db-compaction-interval': 86400,
+            'memory-used-max-percentage': 75,
+            'enable-lazy-filter': true,
+            'max-per-page': 50,
           },
         },
         postgres: {
           // Accounts, keys, billing and usage: small tables and few writers.
+          // Keeping buffers and worker processes lean leaves ~100 MB more for Tier 2 page cache.
           settings: {
-            shared_buffers: '128MB',
-            max_connections: 30,
+            shared_buffers: '64MB',
+            max_connections: 20,
+            idle_session_timeout: '60000',
             work_mem: '4MB',
-            maintenance_work_mem: '32MB',
-            effective_cache_size: '256MB',
+            temp_buffers: '4MB',
+            wal_buffers: '2MB',
+            maintenance_work_mem: '16MB',
+            effective_cache_size: '128MB',
+            autovacuum_max_workers: 1,
+            max_parallel_workers: 0,
+            max_parallel_workers_per_gather: 0,
           },
         },
         redis: true,
@@ -176,11 +188,11 @@ export const tsCloud: TsCloudConfig = {
         'bun node_modules/@stacksjs/buddy/dist/cli.js queue:table',
       ],
       queues: [
-        { connection: 'database', queue: 'default', processes: 1, timeout: 120, tries: 3, memory: 256 },
+        { connection: 'database', queue: 'default', processes: 1, timeout: 120, tries: 3, memory: 192 },
       ],
       scheduler: true,
-      memoryHigh: '384M',
-      memoryMax: '768M',
+      memoryHigh: '256M',
+      memoryMax: '512M',
       env: {
         APP_ENV: 'production',
         NODE_ENV: 'production',
@@ -196,15 +208,16 @@ export const tsCloud: TsCloudConfig = {
     api: {
       root: '.',
       domain: `api.${domain}`,
-      start: 'bun node_modules/@stacksjs/actions/dist/serve/api.js',
+      start: 'bun --smol node_modules/@stacksjs/actions/dist/serve/api.js',
       port: 3008,
       preStart: ['bun install --frozen-lockfile'],
-      memoryHigh: '512M',
-      memoryMax: '1G',
+      memoryHigh: '384M',
+      memoryMax: '768M',
       env: {
         HOST: '127.0.0.1',
         APP_ENV: 'production',
         NODE_ENV: 'production',
+        MAPS_STORE_WORKERS: '1',
       },
     },
 
