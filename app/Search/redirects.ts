@@ -205,8 +205,8 @@ export function openRedirects(file: string): RedirectFile {
   // A plain read-only open: Bun's SQLite on Linux does not parse `file:` URIs.
   const db = new Database(file, { readonly: true, safeIntegers: true })
   db.run('PRAGMA query_only = 1')
-  db.run('PRAGMA cache_size = -256')
-  db.run('PRAGMA mmap_size = 67108864')
+  db.run('PRAGMA cache_size = -128')
+  db.run('PRAGMA mmap_size = 0')
   const query = db.prepare('SELECT successor FROM redirect WHERE id = ?')
   return {
     get(id) {

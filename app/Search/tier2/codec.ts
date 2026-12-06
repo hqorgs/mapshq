@@ -229,16 +229,34 @@ const SOURCE_ESCAPE = 7
 class Predictor {
   private lat = 0
   private lng = 0
-  private readonly side: Array<[number, number] | undefined> = [undefined, undefined]
+  private has0 = false
+  private lat0 = 0
+  private lng0 = 0
+  private has1 = false
+  private lat1 = 0
+  private lng1 = 0
 
-  predict(number: number): [number, number] {
-    return this.side[number % 2] ?? [this.lat, this.lng]
+  predictLat(number: number): number {
+    return (number & 1) === 0 ? (this.has0 ? this.lat0 : this.lat) : (this.has1 ? this.lat1 : this.lat)
+  }
+
+  predictLng(number: number): number {
+    return (number & 1) === 0 ? (this.has0 ? this.lng0 : this.lng) : (this.has1 ? this.lng1 : this.lng)
   }
 
   update(number: number, lat: number, lng: number): void {
     this.lat = lat
     this.lng = lng
-    this.side[number % 2] = [lat, lng]
+    if ((number & 1) === 0) {
+      this.has0 = true
+      this.lat0 = lat
+      this.lng0 = lng
+    }
+    else {
+      this.has1 = true
+      this.lat1 = lat
+      this.lng1 = lng
+    }
   }
 }
 
@@ -379,9 +397,8 @@ export function encodeStreet(addresses: readonly AddressInput[]): Uint8Array {
     w.byte(flags)
     w.varint(g.number - prevNumber)
     if (g.suffix) w.varint(stringIndex.get(g.suffix)!)
-    const [pLat, pLng] = pred.predict(g.number)
-    w.zigzag(b.latE6 - pLat)
-    w.zigzag(b.lngE6 - pLng)
+    w.zigzag(b.latE6 - pred.predictLat(g.number))
+    w.zigzag(b.lngE6 - pred.predictLng(g.number))
     if (si >= SOURCE_ESCAPE) w.varint(si)
     if (postcode !== prevPostcode) w.varint(postcode === undefined ? 0 : stringIndex.get(postcode)! + 1)
     if (b.range) {
@@ -465,9 +482,8 @@ function* walk(blob: Uint8Array, sourceTable?: readonly string[]): Generator<Hou
     const flags = r.byte()
     number += r.varint()
     const suffix = flags & F_SUFFIX ? at(h.strings, r.varint(), 'suffix') : ''
-    const [pLat, pLng] = pred.predict(number)
-    const lat = pLat + r.zigzag()
-    const lng = pLng + r.zigzag()
+    const lat = pred.predictLat(number) + r.zigzag()
+    const lng = pred.predictLng(number) + r.zigzag()
     pred.update(number, lat, lng)
     const slot = flags >> SOURCE_SHIFT
     const si = slot === SOURCE_ESCAPE ? r.varint() : slot
@@ -646,33 +662,84 @@ export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntr
   return match
 }
 
+interface LazyHeader {
+  count: number
+  stringCount: number
+  strStarts: Int32Array
+  strLens: Int32Array
+  strCache: Array<string | undefined>
+  sources: number[]
+}
+
+function readLazyHeader(r: Reader, blobLen: number): LazyHeader {
+  const version = r.byte()
+  if (version !== TIER2_FORMAT_VERSION)
+    throw new Tier2FormatError(`unsupported Tier 2 blob version ${version} (this build reads ${TIER2_FORMAT_VERSION})`)
+  const count = r.count(3)
+  const stringCount = r.count(1)
+  const strStarts = new Int32Array(stringCount)
+  const strLens = new Int32Array(stringCount)
+  for (let i = 0; i < stringCount; i++) {
+    const len = r.varint()
+    const start = r.pos
+    if (start + len > blobLen)
+      throw new Tier2FormatError('blob truncated')
+    strStarts[i] = start
+    strLens[i] = len
+    r.pos = start + len
+  }
+  const sourceCount = r.count(1)
+  const sources: number[] = Array.from({ length: sourceCount })
+  for (let i = 0; i < sourceCount; i++) sources[i] = r.varint()
+  return { count, stringCount, strStarts, strLens, strCache: Array.from({ length: stringCount }), sources }
+}
+
 /**
- * Search a blob without decoding all of it: walks entries inline with zero
- * object/unit allocations for skipped entries below the target, and stops at
- * the first same-parity number past the target.
+ * Search a blob without decoding all of it: records string-table byte spans
+ * lazily, walks entries inline with zero object/string allocations for skipped
+ * entries below the target, and stops at the first same-parity number past the
+ * target. Also returns the total entry count to avoid a second header parse.
  */
-export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): HouseNumberMatch {
+export function scanHouseNumberWithCount(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): { count: number, match: HouseNumberMatch } {
   const { number: target, suffix: targetSuffix } = parseHouseNumber(houseNumber)
   const targetCanon = targetSuffix === '' ? '' : canonicalSuffix(targetSuffix)
   const targetParity = target % 2
   const match: HouseNumberMatch = { exact: [], sameNumber: [] }
 
   const r = new Reader(blob)
-  const h = readHeader(r)
+  const h = readLazyHeader(r, blob.length)
   let number = 0
   const pred = new Predictor()
-  let postcode: string | undefined
+  let postcodeIdx = -1
+
+  const decodeString = (i: number, what: string): string => {
+    if (i < 0 || i >= h.stringCount)
+      throw new Tier2FormatError(`${what} index ${i} out of range`)
+    let s = h.strCache[i]
+    if (s === undefined) {
+      const start = h.strStarts[i]!
+      const len = h.strLens[i]!
+      try {
+        s = fromUtf8.decode(blob.subarray(start, start + len))
+      }
+      catch {
+        throw new Tier2FormatError('string table is not valid UTF-8')
+      }
+      h.strCache[i] = s
+    }
+    return s
+  }
 
   // Track the nearest same-parity candidate below `target` as primitives so we
-  // only allocate its `HouseNumberEntry` / `UnitEntry[]` once at the end.
+  // only allocate its `HouseNumberEntry` / strings / `UnitEntry[]` once at the end.
   let hasBelow = false
   let belowNumber = 0
-  let belowSuffix = ''
+  let belowSuffixIdx = -1
   let belowLat = 0
   let belowLng = 0
   let belowPlacement: Placement = 'rooftop'
   let belowSourceId = 0
-  let belowPostcode: string | undefined
+  let belowPostcodeIdx = -1
   let belowUnitsPos = -1
 
   const decodeUnitsAt = (pos: number, baseLat: number, baseLng: number): { isAddress: boolean, units: UnitEntry[] } => {
@@ -685,7 +752,7 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
       throw new Tier2FormatError(`unit count ${unitCount} exceeds the blob`)
     const units: UnitEntry[] = Array.from({ length: unitCount })
     for (let u = 0; u < unitCount; u++)
-      units[u] = { unit: at(h.strings, r.varint(), 'unit'), latE6: baseLat + r.zigzag(), lngE6: baseLng + r.zigzag() }
+      units[u] = { unit: decodeString(r.varint(), 'unit'), latE6: baseLat + r.zigzag(), lngE6: baseLng + r.zigzag() }
     r.pos = saved
     return { isAddress, units }
   }
@@ -704,15 +771,16 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
 
   const buildEntry = (
     num: number,
-    suf: string,
+    sufIdx: number,
     lat: number,
     lng: number,
     placement: Placement,
     sourceId: number,
-    pc: string | undefined,
+    pcIdx: number,
     range: RangeSpan | undefined,
     unitsPos: number,
   ): HouseNumberEntry => {
+    const suf = sufIdx >= 0 ? decodeString(sufIdx, 'suffix') : ''
     const entry: HouseNumberEntry = {
       number: num,
       suffix: suf,
@@ -725,8 +793,8 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
     }
     if (sources)
       entry.source = at(sources, sourceId, 'global source')
-    if (pc !== undefined)
-      entry.postcode = pc
+    if (pcIdx >= 0)
+      entry.postcode = decodeString(pcIdx, 'postcode')
     if (range)
       entry.range = range
     if (unitsPos >= 0) {
@@ -740,16 +808,15 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
   for (let n = 0; n < h.count; n++) {
     const flags = r.byte()
     number += r.varint()
-    const suffix = flags & F_SUFFIX ? at(h.strings, r.varint(), 'suffix') : ''
-    const [pLat, pLng] = pred.predict(number)
-    const lat = pLat + r.zigzag()
-    const lng = pLng + r.zigzag()
+    const suffixIdx = flags & F_SUFFIX ? r.varint() : -1
+    const lat = pred.predictLat(number) + r.zigzag()
+    const lng = pred.predictLng(number) + r.zigzag()
     pred.update(number, lat, lng)
     const slot = flags >> SOURCE_SHIFT
     const si = slot === SOURCE_ESCAPE ? r.varint() : slot
     if (flags & F_POSTCODE) {
       const p = r.varint()
-      postcode = p === 0 ? undefined : at(h.strings, p - 1, 'postcode')
+      postcodeIdx = p === 0 ? -1 : p - 1
     }
     const placement = PLACEMENTS[flags & F_PLACEMENT]!
     const sourceId = at(h.sources, si, 'source')
@@ -772,18 +839,19 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
       if (target === 0)
         break
       if (placement !== 'range' && number % 2 === targetParity) {
-        match.above = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
+        match.above = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
         break
       }
       continue
     }
 
     if (number === target) {
+      const suffix = suffixIdx >= 0 ? decodeString(suffixIdx, 'suffix') : ''
       const suffixMatches = suffix === targetSuffix || (suffix === '' ? targetCanon === '' : canonicalSuffix(suffix) === targetCanon)
       const isRange = placement === 'range'
       const coversTarget = target !== 0 && !match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1))
       if (suffixMatches || !isRange || coversTarget) {
-        const entry = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
+        const entry = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
         if (suffixMatches) match.exact.push(entry)
         if (!isRange) match.sameNumber.push(entry)
         if (coversTarget) match.range = entry
@@ -795,25 +863,34 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
       continue
 
     if (!match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1)))
-      match.range = buildEntry(number, suffix, lat, lng, placement, sourceId, postcode, range, unitsPos)
+      match.range = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
 
     if (placement !== 'range' && number % 2 === targetParity) {
       hasBelow = true
       belowNumber = number
-      belowSuffix = suffix
+      belowSuffixIdx = suffixIdx
       belowLat = lat
       belowLng = lng
       belowPlacement = placement
       belowSourceId = sourceId
-      belowPostcode = postcode
+      belowPostcodeIdx = postcodeIdx
       belowUnitsPos = unitsPos
     }
   }
 
   if (hasBelow)
-    match.below = buildEntry(belowNumber, belowSuffix, belowLat, belowLng, belowPlacement, belowSourceId, belowPostcode, undefined, belowUnitsPos)
+    match.below = buildEntry(belowNumber, belowSuffixIdx, belowLat, belowLng, belowPlacement, belowSourceId, belowPostcodeIdx, undefined, belowUnitsPos)
 
-  return match
+  return { count: h.count, match }
+}
+
+/**
+ * Search a blob without decoding all of it: walks entries inline with zero
+ * object/unit allocations for skipped entries below the target, and stops at
+ * the first same-parity number past the target.
+ */
+export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): HouseNumberMatch {
+  return scanHouseNumberWithCount(blob, houseNumber, sources).match
 }
 
 /** Degrees from a stored coordinate. */

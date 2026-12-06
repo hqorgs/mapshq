@@ -26,17 +26,17 @@ export interface StoreFile {
 }
 
 /**
- * Cap per-connection user-space SQLite cache to interior b-tree pages (~0.4%
- * of shard size, clamped to 64 KiB .. 1 MiB) so 35 shards × workers don't
- * duplicate ~144 MiB of OS page cache inside Bun's heap on an 8 GiB box.
+ * Cap per-connection user-space SQLite cache to interior b-tree pages (~0.1%
+ * of shard size, clamped to 32 KiB .. 256 KiB) so 35 shards don't duplicate
+ * OS page cache inside Bun's heap on an 8 GiB box.
  */
 function cacheSizeKiB(file: string): number {
   try {
     const bytes = statSync(file).size
-    return Math.min(1024, Math.max(64, Math.ceil(bytes / 262_144)))
+    return Math.min(256, Math.max(32, Math.ceil(bytes / 1_048_576)))
   }
   catch {
-    return 256
+    return 128
   }
 }
 

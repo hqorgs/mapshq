@@ -11,7 +11,7 @@ import type { PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './Ad
 import type { StoreFile } from './tier2/reader'
 import type { RedirectFile } from './redirects'
 import { openRedirects } from './redirects'
-import { decodeStreet, entryCount, scanHouseNumber } from './tier2/codec'
+import { decodeStreet, scanHouseNumberWithCount } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
 declare const self: Worker
@@ -20,7 +20,12 @@ interface Shard extends StoreFile {
   name: string
 }
 
-const releases = new Map<number, Shard[]>()
+interface ReleaseShards {
+  all: Shard[]
+  byName: Map<string, Shard[]>
+}
+
+const releases = new Map<number, ReleaseShards>()
 const redirectFiles = new Map<number, RedirectFile>()
 
 function openShard(name: string, file: string, mmapBytes: number): Shard {
@@ -28,31 +33,32 @@ function openShard(name: string, file: string, mmapBytes: number): Shard {
 }
 
 function closeRelease(release: number): void {
-  for (const shard of releases.get(release) ?? []) shard.close()
+  for (const shard of releases.get(release)?.all ?? []) shard.close()
   releases.delete(release)
   redirectFiles.get(release)?.close()
   redirectFiles.delete(release)
 }
 
-function shardsFor(release: number): Shard[] {
+function shardsFor(release: number): ReleaseShards {
   const shards = releases.get(release)
   if (!shards) throw new Error(`release ${release} is not open in this worker`)
   return shards
 }
 
 function lookup(release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }>): StreetResult[] {
-  const shards = shardsFor(release)
+  const { all, byName } = shardsFor(release)
   return streets.map(({ id, country, houseNumber }) => {
     const key = BigInt(id)
-    const preferred = country ? shards.filter(s => s.name === country.toLowerCase()) : []
-    for (const shard of preferred.length ? preferred : shards) {
+    const candidates = (country ? byName.get(country.toLowerCase()) : undefined) ?? all
+    for (const shard of candidates) {
       const row = shard.street.get(key) as { hn: Uint8Array } | null
       if (!row) continue
       if (houseNumber === undefined) {
         const street = decodeStreet(row.hn, shard.sources)
         return { id, found: true, shard: shard.name, addresses: street.entries.length, entries: street.entries }
       }
-      return { id, found: true, shard: shard.name, addresses: entryCount(row.hn), match: scanHouseNumber(row.hn, houseNumber, shard.sources) }
+      const { count, match } = scanHouseNumberWithCount(row.hn, houseNumber, shard.sources)
+      return { id, found: true, shard: shard.name, addresses: count, match }
     }
     return { id, found: false }
   })
@@ -60,8 +66,10 @@ function lookup(release: number, streets: Array<{ id: string, country?: string, 
 
 function postcode(release: number, code: string, country: string): PostcodeHit | null {
   const normalized = code.replace(/\s+/g, '').toUpperCase()
-  for (const shard of shardsFor(release)) {
-    if (shard.name !== country.toLowerCase() || !shard.postcode) continue
+  const candidates = shardsFor(release).byName.get(country.toLowerCase())
+  if (!candidates) return null
+  for (const shard of candidates) {
+    if (!shard.postcode) continue
     const row = shard.postcode.get(normalized) as Record<string, unknown> | null
     if (row) return { code: normalized, country: country.toUpperCase(), shard: shard.name, row: Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'bigint' ? Number(v) : v])) }
   }
@@ -87,7 +95,14 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
             for (const s of opened) s.close()
             throw error
           }
-          releases.set(msg.release, opened)
+          const byName = new Map<string, Shard[]>()
+          for (const shard of opened) {
+            const key = shard.name.toLowerCase()
+            const list = byName.get(key)
+            if (list) list.push(shard)
+            else byName.set(key, [shard])
+          }
+          releases.set(msg.release, { all: opened, byName })
         }
         reply({ type: 'opened', req: msg.req })
         break
