@@ -145,7 +145,6 @@ const GREEK_PAIRS: Record<string, string> = {
 }
 
 const MARKS = /\p{M}+/gu
-const ASCII_ALNUM = /[a-z0-9]/
 
 /**
  * Fold text for search: Unicode NFKD, strip combining marks, lower case,
@@ -156,6 +155,39 @@ const ASCII_ALNUM = /[a-z0-9]/
  * Idempotent, pure, and free of locale-dependent behaviour.
  */
 export function foldText(input: string): string {
+  const len = input.length
+  if (len === 0)
+    return ''
+
+  // Fast pure-ASCII path (no NFKD / regex): scans once, lowercases A-Z, and
+  // collapses non-alnum runs to single spaces. Falls back to the full Unicode
+  // path as soon as any code unit >= 0x80 is encountered.
+  let isAscii = true
+  for (let i = 0; i < len; i++) {
+    if (input.charCodeAt(i) >= 0x80) {
+      isAscii = false
+      break
+    }
+  }
+  if (isAscii) {
+    let out = ''
+    let space = true
+    for (let i = 0; i < len; i++) {
+      let c = input.charCodeAt(i)
+      if (c >= 65 && c <= 90)
+        c += 32 // A-Z -> a-z
+      if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
+        out += String.fromCharCode(c)
+        space = false
+      }
+      else if (!space) {
+        out += ' '
+        space = true
+      }
+    }
+    return space ? out.slice(0, -1) : out
+  }
+
   const decomposed = input
     .normalize('NFKD')
     .toLowerCase()
@@ -178,11 +210,12 @@ export function foldText(input: string): string {
   }
 
   for (let i = 0; i < decomposed.length; i++) {
-    const ch = decomposed[i]!
-    if (ASCII_ALNUM.test(ch)) {
-      push(ch)
+    const code = decomposed.charCodeAt(i)
+    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57)) {
+      push(decomposed[i]!)
       continue
     }
+    const ch = decomposed[i]!
     const pair = GREEK_PAIRS[ch + (decomposed[i + 1] ?? '')]
     if (pair) {
       push(pair)

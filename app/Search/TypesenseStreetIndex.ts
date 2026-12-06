@@ -65,10 +65,10 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     id: doc.id,
     kind: doc.kind,
     name: doc.name,
-    name_alt: doc.name_alt ?? [],
+    ...(doc.name_alt?.length ? { name_alt: doc.name_alt } : {}),
     locality: doc.locality,
-    region: doc.region ?? [],
-    postcodes: doc.postcodes ?? [],
+    ...(doc.region?.length ? { region: doc.region } : {}),
+    ...(doc.postcodes?.length ? { postcodes: doc.postcodes } : {}),
     country: doc.country,
     location: [doc.location.lat, doc.location.lng],
     importance: doc.importance,
@@ -141,7 +141,13 @@ export class TypesenseStreetIndex implements StreetIndex {
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
     if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
     const sort = [`_text_match(buckets: ${s.buckets}):desc`]
-    if (h.proximity) sort.push(`location(${h.proximity.lat}, ${h.proximity.lng}, precision: ${s.geoPrecisionKm}km):asc`)
+    if (h.proximity) {
+      // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
+      // nearby callers share Typesense's bounded search cache.
+      const qLat = Math.round(h.proximity.lat * 100) / 100
+      const qLng = Math.round(h.proximity.lng * 100) / 100
+      sort.push(`location(${qLat}, ${qLng}, precision: ${s.geoPrecisionKm}km):asc`)
+    }
     sort.push('importance:desc')
     return {
       q: tokens.join(' '),
@@ -162,6 +168,8 @@ export class TypesenseStreetIndex implements StreetIndex {
       limit: h.limit ?? s.perPage,
       ...(s.searchCutoffMs > 0 ? { search_cutoff_ms: s.searchCutoffMs } : {}),
       highlight_fields: 'none',
+      use_cache: true,
+      cache_ttl: 60,
       sort_by: sort.join(','),
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
     }

@@ -132,7 +132,7 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
       postcode: postcode || null,
       city: city || null,
       state: state || null,
-      country_code: foldText(doc.country),
+      country_code: doc.country.toLowerCase(),
       // Confidence is how precisely an address or street was resolved (ADR 0004);
       // a place has no such grade, so it is left out rather than reported as `street`.
       ...(doc.kind === 'street' ? { confidence } : {}),
