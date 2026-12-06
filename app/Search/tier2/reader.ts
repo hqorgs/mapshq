@@ -40,14 +40,16 @@ function cacheSizeKiB(file: string): number {
   }
 }
 
-/** Open an immutable release file with SQLite's `immutable=1` URI flag when path is URI-safe. */
-function openImmutableReadonly(file: string): Database {
-  const uriSafe = !file.includes('?') && !file.includes('#')
-  return new Database(uriSafe ? `file:${file}?mode=ro&immutable=1` : file, { readonly: true, safeIntegers: true })
+/**
+ * Open a release file read-only. A `file:...?immutable=1` URI is not used:
+ * Bun's SQLite on Linux does not parse URI filenames, so the open fails there.
+ */
+function openReadonly(file: string): Database {
+  return new Database(file, { readonly: true, safeIntegers: true })
 }
 
 export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
-  const db = openImmutableReadonly(file)
+  const db = openReadonly(file)
   try {
     db.run('PRAGMA query_only = 1')
     db.run(`PRAGMA cache_size = -${cacheSizeKiB(file)}`)
