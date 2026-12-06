@@ -1,0 +1,23 @@
+<script server>
+/** Coverage changes (#126): the latest build per country against the published build before it. Staff only. */
+import { coverageOverview } from '~/app/Admin/pipeline'
+import { change } from '~/resources/data/admin'
+import { config } from '@stacksjs/config'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Coverage'
+const navActive = '/admin/coverage'
+const overview = await coverageOverview()
+const rows = overview.countries.map(c => ({ ...c, changeText: change(c.change) }))
+const threshold = `${(config.mapshq.coverage.regressionDrop * 100).toFixed(0)}%`
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Coverage changes" description="Per country, the latest build with coverage against the published build before it. A drop in address points beyond {{ threshold }}, or a lower level, is flagged." />
+<p class="py-4 text-fg-muted text-sm" data-admin="compared">
+  @if(overview.build)Build <a href="/admin/builds/{{ overview.build.id }}" class="font-mono underline">{{ overview.build.release }}</a> ({{ overview.build.status }})@if(overview.comparedWith) against <a href="/admin/builds/{{ overview.comparedWith.id }}" class="font-mono underline">{{ overview.comparedWith.release }}</a>@else, with no earlier published build@endif.@else No build has recorded coverage yet.@endif
+  The public view is <a href="/coverage" class="underline">/coverage</a>.
+</p>
+<CoverageChangeTable :rows="rows" />
+@endsection

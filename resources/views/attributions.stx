@@ -1,0 +1,68 @@
+<script server>
+/**
+ * The data sources page (#44, #128): every source the live release was built
+ * from, with its licence and the credit line its licence asks for. The same
+ * content as `GET /v1/attribution`, read through the same function, so the
+ * terms' promise that this page lists every credit holds by construction.
+ */
+import { liveAttribution } from '~/app/Search/runtime'
+import { NATURAL_EARTH_CREDIT } from '~/app/Data/CountryShapes'
+
+const pageTitle = 'Data sources'
+const pageDescription = 'The open data behind MapsHQ: every source in the live release, its licence and its credit line.'
+const canonicalPath = '/attributions'
+
+const live = await liveAttribution()
+const displayNames = new Intl.DisplayNames(['en'], { type: 'region' })
+const countryName = (code: string) => {
+  try {
+    return displayNames.of(code) ?? code
+  }
+  catch {
+    return code
+  }
+}
+const countries = live.countries
+  .map(c => ({ ...c, name: countryName(c.country), href: `/coverage/${c.country.toLowerCase()}` }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+const mapCredit = NATURAL_EARTH_CREDIT
+</script>
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <PageHeader eyebrow="Data" title="Data sources" description="MapsHQ is built from open data. These are the sources in the release the API serves now, with the licence each is published under and the credit it asks for." />
+
+  <Section id="credit" title="One-line credit" description="Show this where you display results, or link to this page with the label &quot;Data sources&quot;." width="prose">
+    <p class="text-fg" data-attributions="line">{{ live.attribution || 'No release is live yet.' }}</p>
+    <p class="mt-2 text-fg-muted text-sm">Release <span class="font-mono" data-attributions="release">{{ live.release ?? 'none yet' }}</span>. Each result names its source in <code>properties.source</code>, and <code>GET /v1/attribution</code> returns this page as JSON for your key.</p>
+  </Section>
+
+  <Section id="sources" title="By country">
+    @if(countries.length === 0)
+      <p class="text-fg-muted">No release is live yet, so no source is in use.</p>
+    @endif
+    <div class="grid gap-6 md:grid-cols-2">
+      @foreach(countries as country)
+        <section class="p-4 bg-panel border border-line rounded-panel" data-attributions-country="{{ country.country }}">
+          <h3 class="font-semibold text-fg"><a href="{{ country.href }}" class="underline-offset-4 hover:underline">{{ country.name }}</a></h3>
+          <ul class="mt-3 space-y-3 text-sm">
+            @foreach(country.sources as source)
+              <li>
+                <p class="font-medium text-fg">{{ source.name }}</p>
+                <p class="text-fg-muted">
+                  @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? 'Licence not recorded' }}@endif
+                </p>
+                <p class="text-fg">{{ source.credit }}</p>
+              </li>
+            @endforeach
+          </ul>
+        </section>
+      @endforeach
+    </div>
+  </Section>
+
+  <Section id="maps" title="Maps on this site" width="prose">
+    <p class="text-fg">The coverage map's country outlines: {{ mapCredit }} (public domain). They are drawn only, never part of the search data.</p>
+  </Section>
+</div>
+@endsection

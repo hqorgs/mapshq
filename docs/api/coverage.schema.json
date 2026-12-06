@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mapshq.org/api/coverage.schema.json",
+  "title": "MapsHQ coverage report",
+  "description": "GET /api/coverage.json (#128): per country, the level, counts, sources and known gaps of the live release.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "version", "release", "refreshedAt", "attribution", "countries", "reportProblem"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "integer", "enum": [1] },
+    "release": { "type": ["string", "null"] },
+    "refreshedAt": { "type": ["string", "null"], "format": "date-time" },
+    "attribution": { "type": "string" },
+    "reportProblem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": { "url": { "type": "string" } }
+    },
+    "countries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "regions", "updatedAt"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z]{2}$" },
+          "name": { "type": "string" },
+          "group": { "type": "string", "enum": ["north-america", "europe-overture", "europe-gap", "other"] },
+          "level": { "type": "string", "enum": ["rooftop", "street", "place", "not_covered"] },
+          "expectedLevel": { "type": ["string", "null"], "enum": ["rooftop", "street", "place", null] },
+          "addressPoints": { "type": "integer", "minimum": 0 },
+          "streets": { "type": "integer", "minimum": 0 },
+          "places": { "type": "integer", "minimum": 0 },
+          "postcodes": { "type": "integer", "minimum": 0 },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["slug", "name", "tier", "license", "licenseUrl", "credit"],
+              "properties": {
+                "slug": { "type": "string" },
+                "name": { "type": "string" },
+                "tier": { "type": "string", "enum": ["address", "street", "place", "postcode"] },
+                "license": { "type": ["string", "null"] },
+                "licenseUrl": { "type": ["string", "null"] },
+                "credit": { "type": "string" }
+              }
+            }
+          },
+          "knownGaps": { "type": "array", "items": { "type": "string" } },
+          "regions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "name", "expectedLevel", "note"],
+              "properties": {
+                "code": { "type": "string" },
+                "name": { "type": "string" },
+                "expectedLevel": { "type": "string", "enum": ["rooftop", "street", "place"] },
+                "note": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "updatedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      }
+    }
+  }
+}

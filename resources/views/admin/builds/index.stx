@@ -1,0 +1,18 @@
+<script server>
+/** Index builds (#126): every recent build with its status, duration, inputs and outputs. Staff only. */
+import { listBuilds } from '~/app/Admin/pipeline'
+import { badge } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Builds'
+const navActive = '/admin/builds'
+const builds = (await listBuilds(100)).map(b => ({ ...b, badge: badge(b.status), href: `/admin/builds/${b.id}` }))
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Index builds" description="The 100 most recent builds, newest first. A build is started with buddy maps:build; this page follows it." />
+<Section id="builds">
+  <BuildTable :builds="builds" />
+</Section>
+@endsection

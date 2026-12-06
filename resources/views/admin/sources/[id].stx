@@ -1,0 +1,57 @@
+<script server>
+/** One data source (#126): its licence, credit line, review notes and release history. Staff only. */
+import { sourceDetail } from '~/app/Admin/pipeline'
+import { badge, count, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const id = Number(params.id)
+const source = Number.isInteger(id) && id > 0 ? await sourceDetail(id) : null
+if (!source)
+  notFound()
+
+const pageTitle = source ? source.name : 'Data source'
+const navActive = '/admin/sources'
+const statusBadge = badge(source?.status ?? '')
+// The record-count trend, oldest first, as a change from the release before.
+const trend = (source?.releases ?? []).slice().reverse().map((r, i, all) => {
+  const prev = all[i - 1]?.rowCount
+  const diff = prev && r.rowCount !== null ? (r.rowCount - prev) / prev : null
+  return { ...r, diff: diff === null ? '—' : `${diff > 0 ? '+' : ''}${(diff * 100).toFixed(2)}%` }
+}).reverse()
+</script>
+@extends('admin')
+@section('content')
+@if(source)
+<p class="mb-4 text-sm"><a href="/admin/sources" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Data sources</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ source.name }}</span></p>
+<PageHeader eyebrow="{{ source.country }} · {{ source.provider }} · {{ source.tier }}" title="{{ source.name }}">
+  <span class="inline-block px-3 py-1 rounded-full text-sm font-medium {{ statusBadge }}" data-admin="status">{{ source.status }}</span>
+</PageHeader>
+
+<dl class="grid gap-4 sm:grid-cols-2 py-6">
+  <div><dt class="text-fg-muted text-sm">Licence</dt><dd class="mt-1 text-fg">@if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? '—' }}@endif@if(source.shareAlike) (share-alike)@endif</dd></div>
+  <div><dt class="text-fg-muted text-sm">Credit line</dt><dd class="mt-1 text-fg" data-admin="credit">{{ source.credit ?? '—' }}</dd></div>
+  <div class="sm:col-span-2"><dt class="text-fg-muted text-sm">Licence review notes</dt><dd class="mt-1 text-fg whitespace-pre-line" data-admin="notes">{{ source.notes ?? 'None recorded.' }}</dd></div>
+</dl>
+
+<Section id="releases" title="Releases" description="Every release ingested, newest first, with its record count and the builds that used it.">
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm" data-admin="releases">
+      <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Version</th><th class="pr-4 py-2 font-medium text-right">Records</th><th class="pr-4 py-2 font-medium text-right">Change</th><th class="pr-4 py-2 font-medium">Fetched</th><th class="pr-4 py-2 font-medium">Builds</th></tr></thead>
+      <tbody>
+        @foreach(trend as release)
+          <tr class="border-b border-line align-top" data-release="{{ release.version }}">
+            <td class="pr-4 py-2 font-mono">{{ release.version }}</td>
+            <td class="pr-4 py-2 tabular-nums text-right">{{ count(release.rowCount) }}</td>
+            <td class="pr-4 py-2 tabular-nums text-right">{{ release.diff }}</td>
+            <td class="pr-4 py-2 whitespace-nowrap">{{ when(release.fetchedAt) }}</td>
+            <td class="pr-4 py-2">@foreach(release.builds as b)<a href="/admin/builds/{{ b.id }}" class="mr-2 font-mono underline">{{ b.release }}</a>@endforeach</td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+    @if(trend.length === 0)<p class="py-4 text-fg-muted">No release ingested yet.</p>@endif
+  </div>
+</Section>
+@endif
+@endsection

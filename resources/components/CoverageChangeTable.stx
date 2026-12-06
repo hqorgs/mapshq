@@ -1,0 +1,40 @@
+{{-- Per-country coverage against a baseline build, for the admin pages (#126).
+
+  Props: `rows`, `CoverageChange` items from app/Admin/pipeline.ts with an
+  added `changeText`. A regression row is marked. --}}
+<script server>
+import { count } from '~/resources/data/admin'
+
+export const rows = $props.rows || []
+export const fmt = { count }
+</script>
+
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-sm" data-admin="coverage">
+    <thead class="text-fg-muted border-b border-line">
+      <tr>
+        <th scope="col" class="pr-4 py-2 font-medium">Country</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Level</th>
+        <th scope="col" class="pr-4 py-2 font-medium text-right">Address points</th>
+        <th scope="col" class="pr-4 py-2 font-medium text-right">Streets</th>
+        <th scope="col" class="pr-4 py-2 font-medium text-right">Change</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Flag</th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach(rows as row)
+        <tr class="border-b border-line" data-country="{{ row.country }}" data-regression="{{ row.regression ? 'yes' : 'no' }}">
+          <th scope="row" class="pr-4 py-2 font-medium font-mono text-fg">{{ row.country }}</th>
+          <td class="pr-4 py-2">{{ row.level }}@if(row.previousLevel && row.previousLevel !== row.level) <span class="text-fg-muted">(was {{ row.previousLevel }})</span>@endif</td>
+          <td class="pr-4 py-2 tabular-nums text-right">{{ fmt.count(row.addressPoints) }}</td>
+          <td class="pr-4 py-2 tabular-nums text-right">{{ fmt.count(row.streets) }}</td>
+          <td class="pr-4 py-2 tabular-nums text-right">{{ row.changeText }}</td>
+          <td class="pr-4 py-2">@if(row.regression)<span class="px-2 py-0.5 font-medium text-red-700 text-xs dark:text-red-400 bg-red-500/10 rounded-full">regression</span>@endif</td>
+        </tr>
+      @endforeach
+    </tbody>
+  </table>
+  @if(rows.length === 0)
+    <p class="py-4 text-fg-muted">No coverage recorded.</p>
+  @endif
+</div>

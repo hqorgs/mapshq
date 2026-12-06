@@ -1,0 +1,48 @@
+<script server>
+/** Data sources (#126): every source with its licence, credit line and latest release. Staff only. */
+import { listSources } from '~/app/Admin/pipeline'
+import { badge, count, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Data sources'
+const navActive = '/admin/sources'
+const sources = (await listSources()).map(s => ({ ...s, badge: badge(s.status), href: `/admin/sources/${s.id}` }))
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Data sources" description="Every source with its licence decision, the credit line it requires and its latest release. Licence decisions are in docs/legal/data-licences.md." />
+<div class="overflow-x-auto py-6">
+  <table class="w-full text-left text-sm" data-admin="sources">
+    <thead class="text-fg-muted border-b border-line">
+      <tr>
+        <th scope="col" class="pr-4 py-2 font-medium">Source</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Country</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Status</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Licence</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Credit line</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Latest release</th>
+        <th scope="col" class="pr-4 py-2 font-medium text-right">Records</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Checked</th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach(sources as source)
+        <tr class="border-b border-line align-top" data-source="{{ source.slug }}">
+          <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="{{ source.href }}" class="underline-offset-4 hover:underline">{{ source.name }}</a><br><span class="font-mono font-normal text-fg-muted text-xs">{{ source.slug }}</span></th>
+          <td class="pr-4 py-2">{{ source.country }}@if(source.region) / {{ source.region }}@endif</td>
+          <td class="pr-4 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium {{ source.badge }}">{{ source.status }}</span></td>
+          <td class="pr-4 py-2">{{ source.license ?? '—' }}@if(source.shareAlike) <span class="text-amber-700 dark:text-amber-400">share-alike</span>@endif</td>
+          <td class="pr-4 py-2 max-w-xs">{{ source.credit ?? '—' }}</td>
+          <td class="pr-4 py-2 font-mono">{{ source.latest ? source.latest.version : '—' }}</td>
+          <td class="pr-4 py-2 tabular-nums text-right">{{ count(source.latest ? source.latest.rowCount : null) }}</td>
+          <td class="pr-4 py-2 whitespace-nowrap">{{ when(source.checkedAt) }}</td>
+        </tr>
+      @endforeach
+    </tbody>
+  </table>
+  @if(sources.length === 0)
+    <p class="py-4 text-fg-muted">No sources; run the DataSource seeder.</p>
+  @endif
+</div>
+@endsection

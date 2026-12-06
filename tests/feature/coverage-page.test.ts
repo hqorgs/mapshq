@@ -1,0 +1,310 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { config } from '@stacksjs/config'
+import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
+import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
+import { http } from '@stacksjs/testing'
+import { refreshDatabase } from '@stacksjs/testing/database'
+import matrix from '../../database/data/coverage-matrix.json'
+import schema from '../../docs/api/coverage.schema.json'
+import { clearCountryExamples } from '../../app/Coverage/examples'
+import { clearCoverageReport } from '../../app/Coverage/report'
+import { COUNTRY_SHAPES_FILE, countryShapes } from '../../app/Data/CountryShapes'
+import CountryCoverage from '../../app/Models/CountryCoverage'
+import DataSource from '../../app/Models/DataSource'
+import IndexBuild from '../../app/Models/IndexBuild'
+import { streetIndex } from '../../app/Search/engine'
+import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
+import { writePointer } from '../../app/Search/release'
+import { reloadCredits, setAddressStore } from '../../app/Search/runtime'
+import { testKey } from '../fixtures/keys'
+import { activateSampleRelease } from '../fixtures/release'
+import { validateSchema } from '../fixtures/json-schema'
+
+/**
+ * The public coverage page and its JSON (#128): every launch country with a
+ * level, counts and sources that match the live release's coverage rows; the
+ * matrix's known gaps; licences and credit lines for every source shown; a
+ * blocked source shown as not covered; the release id and refresh date from
+ * the release pointer, changing on a swap without a deploy.
+ */
+
+interface ReportCountry {
+  code: string
+  name: string
+  group: string
+  level: string
+  addressPoints: number
+  streets: number
+  sources: Array<{ slug: string, license: string | null, credit: string }>
+  knownGaps: string[]
+  updatedAt: string | null
+}
+interface Report {
+  release: string | null
+  refreshedAt: string | null
+  attribution: string
+  countries: ReportCountry[]
+  reportProblem: { url: string }
+}
+
+const MATRIX = matrix as { countries: Array<{ code: string, knownGaps?: string[] }> }
+const FINISHED = '2026-11-20 08:30:00'
+
+async function seedBuild(release: string, rows: Array<{ country: string, level: string, sources: string[], addressPoints?: number, streets?: number, places?: number }>) {
+  const build = await IndexBuild.create({ release, status: 'published', finishedAt: FINISHED })
+  for (const row of rows) {
+    await CountryCoverage.create({
+      indexBuildId: build.id,
+      country: row.country,
+      level: row.level,
+      sources: JSON.stringify(row.sources),
+      addressPoints: row.addressPoints ?? 0,
+      streets: row.streets ?? 0,
+      places: row.places ?? 0,
+      postcodes: 0,
+    })
+  }
+}
+
+function goLive(release: string) {
+  setAddressStore(null, { id: release, sources: new Set(['overture-fr', 'overture-us-nad', 'geonames-pt', 'osm-gb']) })
+}
+
+async function report(): Promise<Report> {
+  const res = await http.get('/api/coverage.json')
+  expect(res.status).toBe(200)
+  return await res.json() as Report
+}
+
+const byCode = (r: Report, code: string) => r.countries.find(c => c.code === code)!
+
+/**
+ * A page as the server renders it, with the app's own stx config, and the
+ * status its server script set (`notFound()`). The router serves views
+ * through the same render; tests call it directly, as the other page tests do.
+ */
+async function page(view: string, params: Record<string, string> = {}): Promise<{ status: number, html: string }> {
+  const context: Record<string, unknown> = { params }
+  const html = await renderTemplate(resolve('resources/views', view), { options: await loadStxConfig(), context })
+  return { status: Number(context.__stxResponseStatus ?? 200), html }
+}
+
+describe('public coverage (#128)', () => {
+  const pointerBefore = config.mapshq.release.pointer
+  const scratch = mkdtempSync(join(tmpdir(), 'coverage-page-'))
+  let auth: Record<string, string> = {}
+  let restoreIndex: () => Promise<void> = async () => {}
+
+  beforeAll(async () => {
+    await refreshDatabase()
+    resetThrottle()
+    // A pointer of this file's own, so a developer's local release never leaks in.
+    config.mapshq.release.pointer = join(scratch, 'current.json')
+
+    await DataSource.create({ slug: 'overture-fr', name: 'Base Adresse Nationale', country: 'FR', provider: 'overture', tier: 'address', status: 'approved', licenseSpdx: 'etalab-2.0', licenseUrl: 'https://www.etalab.gouv.fr/licence-ouverte-open-licence/', attributionText: 'Base Adresse Nationale (adresse.data.gouv.fr), Licence Ouverte 2.0' })
+    await DataSource.create({ slug: 'overture-us-nad', name: 'National Address Database', country: 'US', provider: 'overture', tier: 'address', status: 'approved', licenseName: 'Public domain', attributionText: 'U.S. Department of Transportation, National Address Database' })
+    await DataSource.create({ slug: 'geonames-pt', name: 'GeoNames', country: 'PT', provider: 'geonames', tier: 'place', status: 'approved', licenseSpdx: 'CC-BY-4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', attributionText: 'GeoNames (geonames.org), CC BY 4.0' })
+    await DataSource.create({ slug: 'osm-gb', name: 'OpenStreetMap', country: 'GB', provider: 'osm', tier: 'address', status: 'blocked', licenseSpdx: 'ODbL-1.0', shareAlike: true, attributionText: '© OpenStreetMap contributors' })
+
+    await seedBuild('cov-r1', [
+      { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000 },
+      { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000 },
+      { country: 'PT', level: 'place', sources: ['geonames-pt'], places: 4_000 },
+      // Rows that name only a source the licence review blocked.
+      { country: 'GB', level: 'rooftop', sources: ['osm-gb'], addressPoints: 29_000_000, streets: 800_000 },
+      // A country outside the launch matrix that a build happened to produce.
+      { country: 'AD', level: 'street', sources: ['overture-fr'], streets: 900 },
+    ])
+    goLive('cov-r1')
+    reloadCredits()
+    clearCoverageReport()
+    clearCountryExamples()
+    const index = streetIndex()
+    if (!(index instanceof MemoryStreetIndex))
+      throw new Error('feature tests run on the memory engine')
+    restoreIndex = await activateSampleRelease(index, 'cov-sample')
+    auth = (await testKey(['geocode'])).headers
+  }, 120_000)
+
+  afterAll(async () => {
+    await restoreIndex()
+    config.mapshq.release.pointer = pointerBefore
+    setAddressStore(null, undefined)
+    clearCoverageReport()
+    clearCountryExamples()
+    reloadCredits()
+  })
+
+  it('validates against the published schema', async () => {
+    const body = await report()
+    expect(validateSchema(schema as never, body)).toEqual([])
+    const res = await http.get('/api/coverage.schema.json')
+    expect(res.status).toBe(200)
+    expect((await res.json() as { $id: string }).$id).toBe((schema as { $id: string }).$id)
+  })
+
+  it('lists every launch country, with the live release\'s level and counts', async () => {
+    const body = await report()
+    expect(body.release).toBe('cov-r1')
+    expect(body.refreshedAt).toBe('2026-11-20T08:30:00.000Z')
+    for (const { code } of MATRIX.countries)
+      expect(body.countries.some(c => c.code === code)).toBe(true)
+
+    const fr = byCode(body, 'FR')
+    expect(fr).toMatchObject({ name: 'France', group: 'europe-overture', level: 'rooftop', addressPoints: 26_000_000, streets: 1_200_000, updatedAt: '2026-11-20T08:30:00.000Z' })
+    expect(fr.sources.map(s => s.slug)).toEqual(['overture-fr'])
+    expect(byCode(body, 'PT').level).toBe('place')
+    expect(byCode(body, 'AD')).toMatchObject({ name: 'Andorra', group: 'other', level: 'street' })
+    // Sorted by name, as the page shows them.
+    const names = body.countries.map(c => c.name)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')))
+  })
+
+  it('shows a country filled only from a blocked source as not covered, and says why', async () => {
+    const gb = byCode(await report(), 'GB')
+    expect(gb.level).toBe('not_covered')
+    expect(gb.addressPoints).toBe(0)
+    expect(gb.streets).toBe(0)
+    expect(gb.sources).toEqual([])
+    expect(gb.knownGaps.some(g => g.includes('licence review') && g.includes('OpenStreetMap'))).toBe(true)
+  })
+
+  it('states the matrix\'s known gaps, and a launch country the release has no data for', async () => {
+    const body = await report()
+    for (const planned of MATRIX.countries) {
+      const shown = byCode(body, planned.code)
+      for (const gap of planned.knownGaps ?? [])
+        expect(shown.knownGaps).toContain(gap)
+    }
+    const de = byCode(body, 'DE')
+    expect(de.level).toBe('not_covered')
+    expect(de.knownGaps).toContain('The live release has no data for this country yet.')
+    expect(de.updatedAt).toBeNull()
+  })
+
+  it('gives every source shown a licence and a credit line, and the same attribution as /v1/attribution', async () => {
+    const body = await report()
+    for (const country of body.countries) {
+      for (const source of country.sources) {
+        expect(source.license).toBeTruthy()
+        expect(source.credit).toBeTruthy()
+      }
+    }
+    const v1 = await http.get('/v1/attribution', { query: { format: 'text' }, headers: auth })
+    expect(v1.status).toBe(200)
+    expect(body.attribution).toBe(await v1.text())
+    expect(body.attribution).toContain('Base Adresse Nationale')
+    expect(body.attribution).not.toContain('OpenStreetMap')
+  })
+
+  it('is cacheable by anyone: an ETag answered with 304, any origin, the release in a header', async () => {
+    const first = await http.get('/api/coverage.json')
+    const etag = first.headers.get('etag')!
+    expect(etag).toMatch(/^"[\w-]{22}"$/)
+    expect(first.headers.get('access-control-allow-origin')).toBe('*')
+    expect(first.headers.get('x-mapshq-release')).toBe('cov-r1')
+    expect(first.headers.get('cache-control')).toContain('public')
+    const again = await http.get('/api/coverage.json', { headers: { 'If-None-Match': etag } })
+    expect(again.status).toBe(304)
+  })
+
+  it('answers one country, case-insensitively, and 404 for one it has no entry for', async () => {
+    const fr = await http.get('/api/coverage/fr')
+    expect(fr.status).toBe(200)
+    const body = await fr.json() as { release: string, country: ReportCountry, examples: unknown[] }
+    expect(body.release).toBe('cov-r1')
+    expect(body.country.code).toBe('FR')
+    // The golden queries the live engine answers first: the sample release has rue de Miromesnil.
+    expect(body.examples).toContainEqual({ q: '75008 rue de', result: 'Rue de Miromesnil, 75008 Paris' })
+    for (const path of ['/api/coverage/zz', '/api/coverage/fra'])
+      expect((await http.get(path)).status).toBe(404)
+  })
+
+  it('renders the page from the report: release, refresh date, levels, gaps, attribution and the report link', async () => {
+    const { status, html } = await page('coverage/index.stx')
+    expect(status).toBe(200)
+    expect(html).toContain('<title>Coverage · MapsHQ</title>')
+    expect(html).not.toContain('could not be resolved')
+    expect(html).toContain('data-coverage="release">cov-r1<')
+    expect(html).toContain('20 November 2026')
+    expect(html).toMatch(/data-country="FR"[\s\S]*?data-level="rooftop"/)
+    expect(html).toMatch(/data-country="GB"[\s\S]*?data-level="not_covered"/)
+    expect(html).toContain('26,000,000')
+    expect(html).toContain('The live release has no data for this country yet.')
+    expect(html).toContain('Base Adresse Nationale (adresse.data.gouv.fr), Licence Ouverte 2.0')
+    expect(html).toContain(`href="${config.mapshq.coverage.reportUrl}"`)
+    for (const { code } of MATRIX.countries)
+      expect(html).toContain(`data-country="${code}"`)
+  })
+
+  it('renders a country page with its sources, licences, gaps and refresh date, and 404 for an unknown code', async () => {
+    const { status, html } = await page('coverage/[country].stx', { country: 'fr' })
+    expect(status).toBe(200)
+    expect(html).toContain('<title>Coverage in France · MapsHQ</title>')
+    expect(html).toContain('data-source="overture-fr"')
+    expect(html).toContain('etalab-2.0')
+    expect(html).toContain('data-coverage="release">cov-r1<')
+    expect(html).toContain('href="/dashboard/playground?q=75008%20rue%20de"')
+    expect(html).toContain('gives Rue de Miromesnil, 75008 Paris')
+
+    const gb = (await page('coverage/[country].stx', { country: 'GB' })).html
+    expect(gb).toContain('data-level="not_covered"')
+    expect(gb).toContain('licence review')
+
+    for (const country of ['zz', 'fra', ''])
+      expect((await page('coverage/[country].stx', { country })).status).toBe(404)
+  })
+
+  it('lists every source in the release with its licence on the data sources page, and no blocked one', async () => {
+    const { status, html } = await page('attributions.stx')
+    expect(status).toBe(200)
+    expect(html).toContain('data-attributions="release">cov-r1<')
+    expect(html).toContain('National Address Database')
+    expect(html).toContain('GeoNames (geonames.org), CC BY 4.0')
+    expect(html).not.toContain('© OpenStreetMap contributors')
+    expect(html).toContain('Made with Natural Earth')
+  })
+
+  it('serves the map only when the release has outlines, coloured by level', async () => {
+    expect((await http.get('/api/coverage.geojson')).status).toBe(404)
+
+    const dir = join(scratch, 'cov-r1')
+    mkdirSync(dir, { recursive: true })
+    const square = (x: number, y: number) => [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]]
+    const outlines = countryShapes({
+      type: 'FeatureCollection',
+      features: [
+        { properties: { ISO_A2_EH: 'FR' }, geometry: { type: 'Polygon', coordinates: square(2, 46) } },
+        { properties: { ISO_A2_EH: 'GB' }, geometry: { type: 'Polygon', coordinates: square(-2, 52) } },
+        { properties: { ISO_A2_EH: 'BR' }, geometry: { type: 'Polygon', coordinates: square(-50, -10) } },
+      ],
+    }, ['FR', 'GB', 'BR'])
+    writeFileSync(join(dir, COUNTRY_SHAPES_FILE), JSON.stringify(outlines))
+    writePointer('cov-r1', dir)
+    clearCoverageReport()
+
+    const res = await http.get('/api/coverage.geojson')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('application/geo+json')
+    const map = await res.json() as { release: string, credit: string, features: Array<{ properties: { code: string, level: string } }> }
+    expect(map.release).toBe('cov-r1')
+    expect(map.credit).toBe('Made with Natural Earth')
+    // Brazil has an outline but is not in the report, so it is not drawn.
+    expect(map.features.map(f => [f.properties.code, f.properties.level])).toEqual([['FR', 'rooftop'], ['GB', 'not_covered']])
+  })
+
+  it('shows a new release after a swap, without a deploy or a cache flush', async () => {
+    expect(byCode(await report(), 'FR').addressPoints).toBe(26_000_000)
+    await seedBuild('cov-r2', [{ country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_500_000, streets: 1_210_000 }])
+    goLive('cov-r2')
+    const body = await report()
+    expect(body.release).toBe('cov-r2')
+    expect(byCode(body, 'FR').addressPoints).toBe(26_500_000)
+    // Countries the new release has no rows for are no longer counted as covered.
+    expect(byCode(body, 'US').level).toBe('not_covered')
+    expect((await page('coverage/index.stx')).html).toContain('data-coverage="release">cov-r2<')
+  })
+})

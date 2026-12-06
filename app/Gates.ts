@@ -30,13 +30,15 @@ export default defineGates({
   gates: {
     /** Check if user can access admin area */
     'access-admin': (user: GateUser | null) => {
-      return user?.email?.endsWith('@stacksjs.com') ?? false
+      const role = (user as { role?: string } | null)?.role
+      const verified = Boolean((user as { email_verified_at?: string | null, emailVerifiedAt?: string | null } | null)?.email_verified_at || (user as { emailVerifiedAt?: string | null } | null)?.emailVerifiedAt)
+      return Boolean(user && verified && (role === 'admin' || role === 'super_admin' || user.email?.endsWith('@mapshq.org')))
     },
 
     /** Check if user can edit application settings */
     'edit-settings': (user: GateUser | null) => {
-      // Add your logic here
-      return user !== null
+      const role = (user as { role?: string } | null)?.role
+      return Boolean(user && (role === 'admin' || role === 'super_admin' || role === 'owner'))
     },
 
     /** Check if user can view dashboard */

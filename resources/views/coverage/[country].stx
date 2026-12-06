@@ -1,0 +1,111 @@
+<script server>
+/**
+ * One country's coverage (#128): its level, counts, the sources the live
+ * release used with their licences and credit lines, the known gaps, example
+ * queries that work today and when the data was refreshed. From the same
+ * report as the coverage page and `GET /api/coverage/{country}`.
+ */
+import { countryExamples } from '~/app/Coverage/examples'
+import { countryReport, coverageReport } from '~/app/Coverage/report'
+import { count, day, GROUPS, levelInfo } from '~/resources/data/coverage'
+
+const code = String(params.country ?? '')
+const country = /^[a-z]{2}$/i.test(code) ? await countryReport(code) : null
+if (!country)
+  notFound()
+
+const report = await coverageReport()
+const examples = country ? await countryExamples(country.code) : []
+const info = levelInfo(country?.level ?? 'not_covered')
+const expected = country?.expectedLevel ? levelInfo(country.expectedLevel) : null
+const pageTitle = country ? `Coverage in ${country.name}` : 'Coverage'
+const pageDescription = country ? `${country.name}: ${info.label.toLowerCase()}. Sources, licences, known gaps and example queries for MapsHQ address data.` : ''
+const canonicalPath = country ? `/coverage/${country.code.toLowerCase()}` : '/coverage'
+const navActive = '/coverage'
+const group = country ? (GROUPS[country.group] ?? country.group) : ''
+const stats = country
+  ? [
+      { label: 'Address points', value: count(country.addressPoints) },
+      { label: 'Streets', value: count(country.streets) },
+      { label: 'Places', value: count(country.places) },
+      { label: 'Postcodes', value: count(country.postcodes) },
+    ]
+  : []
+const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(q)}`
+</script>
+@extends('default')
+@section('content')
+@if(country)
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <p class="mb-4 text-sm"><a href="/coverage" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Coverage</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ country.name }}</span></p>
+  <PageHeader eyebrow="{{ group }}" title="{{ country.name }}" description="{{ info.description }}">
+    <span class="inline-block px-3 py-1 rounded-full text-sm font-medium {{ info.badge }}" data-level="{{ country.level }}">{{ info.label }}</span>
+  </PageHeader>
+
+  <dl class="grid gap-4 grid-cols-2 sm:grid-cols-4 py-6" data-coverage="counts">
+    @foreach(stats as stat)
+      <div>
+        <dt class="text-fg-muted text-sm">{{ stat.label }}</dt>
+        <dd class="mt-1 font-medium text-fg tabular-nums">{{ stat.value }}</dd>
+      </div>
+    @endforeach
+  </dl>
+  <p class="text-fg-muted text-sm">Data refreshed <span data-coverage="refreshed">{{ day(country.updatedAt ?? report.refreshedAt) }}</span>, release <span class="font-mono" data-coverage="release">{{ report.release ?? 'none yet' }}</span>.@if(expected && expected.label !== info.label) Planned level once every source is in: {{ expected.label.toLowerCase() }}.@endif</p>
+
+  <Section id="sources" title="Sources" description="What the live release used for this country, with the licence and the credit line each asks for." width="prose">
+    @if(country.sources.length === 0)
+      <p class="text-fg" data-coverage="no-sources">No source is in use for {{ country.name }} in this release.</p>
+    @endif
+    <ul class="space-y-4" data-coverage="sources">
+      @foreach(country.sources as source)
+        <li class="p-4 bg-panel border border-line rounded-panel" data-source="{{ source.slug }}">
+          <p class="font-medium text-fg">{{ source.name }}</p>
+          <p class="mt-1 text-fg-muted text-sm">
+            @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? 'Licence not recorded' }}@endif
+          </p>
+          <p class="mt-2 text-fg text-sm">{{ source.credit }}</p>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  @if(country.knownGaps.length)
+    <Section id="gaps" title="Known gaps" width="prose">
+      <ul class="pl-5 space-y-2 list-disc text-fg" data-coverage="gaps">
+        @foreach(country.knownGaps as gap)
+          <li>{{ gap }}</li>
+        @endforeach
+      </ul>
+    </Section>
+  @endif
+
+  @if(country.regions.length)
+    <Section id="regions" title="Regions" description="Parts of the country whose data differs from the rest." width="prose">
+      <ul class="space-y-2 text-fg" data-coverage="regions">
+        @foreach(country.regions as region)
+          <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.expectedLevel).label.toLowerCase() }}@if(region.note). {{ region.note }}@endif</li>
+        @endforeach
+      </ul>
+    </Section>
+  @endif
+
+  <Section id="examples" title="Queries that work" description="Checked against the live release: each gives the expected address as its first result." width="prose">
+    @if(examples.length === 0)
+      <p class="text-fg-muted" data-coverage="no-examples">No checked example queries for {{ country.name }} yet.</p>
+    @endif
+    <ul class="space-y-2" data-coverage="examples">
+      @foreach(examples as example)
+        <li class="flex flex-wrap gap-x-3 items-baseline">
+          <a href="{{ playground(example.q) }}" class="font-mono text-fg underline-offset-4 hover:underline">{{ example.q }}</a>
+          <span class="text-fg-muted text-sm">gives {{ example.result }}</span>
+        </li>
+      @endforeach
+    </ul>
+  </Section>
+
+  <Section id="report" title="Something wrong or missing?" width="prose">
+    <p class="text-fg">If an address in {{ country.name }} is missing or in the wrong place, <a href="{{ report.reportProblem.url }}" class="underline" data-coverage="report-problem">tell us</a>. The same data is at <a href="/api/coverage/{{ country.code.toLowerCase() }}" class="underline">/api/coverage/{{ country.code.toLowerCase() }}</a>.</p>
+  </Section>
+</div>
+@endif
+@endsection

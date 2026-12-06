@@ -139,3 +139,20 @@ route.group({ prefix: '/playground', middleware: ['auth', 'team', 'terms', 'twoF
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests,retrieve'])
   route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['playgroundKey:verify', 'meter:verify_requests'])
 })
+
+// The public coverage report (#128): what the coverage pages show, for anyone
+// and any origin, regenerated from the live release (app/Coverage/report.ts).
+route.get('/coverage.json', 'Actions/Coverage/ListCoverageAction').middleware('throttle:60,1')
+route.get('/coverage.schema.json', 'Actions/Coverage/CoverageSchemaAction')
+route.get('/coverage.geojson', 'Actions/Coverage/CoverageMapAction').middleware('throttle:60,1')
+route.get('/coverage/{country}', 'Actions/Coverage/ShowCountryCoverageAction').middleware('throttle:60,1')
+
+// The admin area's data pipeline views (#126): staff only, read only.
+route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () => {
+  route.get('/builds', 'Actions/Admin/ListBuildsAction')
+  route.get('/builds/{id}', 'Actions/Admin/ShowBuildAction')
+  route.get('/sources', 'Actions/Admin/ListSourcesAction')
+  route.get('/sources/{id}', 'Actions/Admin/ShowSourceAction')
+  route.get('/coverage', 'Actions/Admin/AdminCoverageAction')
+  route.get('/release', 'Actions/Admin/LiveReleaseAction')
+})

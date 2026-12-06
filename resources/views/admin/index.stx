@@ -1,0 +1,48 @@
+<script server>
+/**
+ * Admin overview (#126): the release this box serves, the latest builds and
+ * the coverage regressions of the latest build. Staff only.
+ */
+import { coverageOverview, listBuilds, liveRelease } from '~/app/Admin/pipeline'
+import { badge, duration, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Admin'
+const navActive = '/admin'
+const live = await liveRelease()
+const builds = (await listBuilds(5)).map(b => ({ ...b, badge: badge(b.status), href: `/admin/builds/${b.id}` }))
+const coverage = await coverageOverview()
+const regressions = coverage.countries.filter(c => c.regression)
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Data pipeline" description="What this box serves, the latest index builds and what changed." />
+
+<Section id="live" title="Live release">
+  <dl class="grid gap-4 grid-cols-2 sm:grid-cols-4" data-admin="live">
+    <div><dt class="text-fg-muted text-sm">Release</dt><dd class="mt-1 font-mono text-fg" data-admin="live-release">{{ live.release ?? 'none' }}</dd></div>
+    <div><dt class="text-fg-muted text-sm">Swapped in</dt><dd class="mt-1 text-fg">{{ when(live.activatedAt) }}</dd></div>
+    <div><dt class="text-fg-muted text-sm">Build</dt><dd class="mt-1 text-fg">@if(live.build)<a href="/admin/builds/{{ live.build.id }}" class="underline">#{{ live.build.id }}</a> ({{ live.build.status }})@else not recorded@endif</dd></div>
+    <div><dt class="text-fg-muted text-sm">Directory</dt><dd class="mt-1 break-all font-mono text-fg text-sm">{{ live.dir ?? '—' }}</dd></div>
+  </dl>
+  @if(live.serving)
+    <p class="mt-4 text-amber-700 text-sm dark:text-amber-400" data-admin="serving-mismatch">This process still serves {{ live.serving }}; it picks up the pointer's release on its next swap.</p>
+  @endif
+</Section>
+
+<Section id="builds" title="Latest builds" description="The five most recent; all of them are on the builds page.">
+  <BuildTable :builds="builds" />
+  <p class="mt-3 text-sm"><a href="/admin/builds" class="underline">All builds</a></p>
+</Section>
+
+<Section id="regressions" title="Coverage regressions">
+  @if(!coverage.build)
+    <p class="text-fg-muted">No build has recorded coverage yet.</p>
+  @elseif(regressions.length === 0)
+    <p class="text-fg" data-admin="no-regressions">None in build {{ coverage.build.release }}@if(coverage.comparedWith) against {{ coverage.comparedWith.release }}@endif.</p>
+  @else
+    <p class="text-fg" data-admin="regressions">{{ regressions.length }} in build {{ coverage.build.release }}: {{ regressions.map(r => r.country).join(', ') }}. <a href="/admin/coverage" class="underline">See the coverage table</a>.</p>
+  @endif
+</Section>
+@endsection

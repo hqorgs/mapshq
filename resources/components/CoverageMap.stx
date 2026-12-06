@@ -1,0 +1,68 @@
+{{-- The coverage map (#128): each reported country filled with its level's
+  colour, on the MapsHQ basemap.
+
+  Props: `tiles`, the tile host's base URL, and `src`, the GeoJSON of
+  `GET /api/coverage.geojson` (one feature per country with `code`, `name`
+  and `level`). Colours come from resources/data/coverage.ts, as the legend's
+  do. A country links to its coverage page. When the release has no outlines
+  (`src` answers 404) the map hides itself; the table below it carries the
+  same data. --}}
+<script server>
+import { LEVELS } from '~/resources/data/coverage'
+
+export const tiles = $props.tiles || ''
+export const src = $props.src || '/api/coverage.geojson'
+export const colors = Object.fromEntries(Object.entries(LEVELS).map(([level, info]) => [level, info.color]))
+</script>
+
+<script client>
+import 'ts-maps/styles.css'
+import { geoJSON, Map as MapView, styles } from 'ts-maps'
+
+const mapEl = useRef<HTMLDivElement>('mapEl')
+let map: MapView | null = null
+
+onMount(async () => {
+  const container = mapEl.value
+  if (!container)
+    return
+  const palette = JSON.parse(container.dataset.colors || '{}') as Record<string, string>
+  let data: { features?: Array<{ properties: { code: string, name: string, level: string } }> } | null = null
+  try {
+    const res = await fetch(container.dataset.src || '/api/coverage.geojson', { headers: { Accept: 'application/geo+json' } })
+    data = res.ok ? await res.json() : null
+  }
+  catch {
+    data = null
+  }
+  if (!data?.features?.length) {
+    container.hidden = true
+    return
+  }
+  const baseUrl = container.dataset.tiles || undefined
+  map = new MapView(container, { center: [50, -35], zoom: 2, style: styles.mapshq(baseUrl ? { baseUrl } : {}) })
+  const layer = geoJSON(data as never, {
+    style: (feature: any) => ({
+      color: '#ffffff',
+      weight: 1,
+      fillColor: palette[feature?.properties?.level] ?? palette.not_covered ?? '#9ca3af',
+      fillOpacity: 0.7,
+    }),
+    onEachFeature: (feature: any, shape: any) => {
+      const { code, name } = feature.properties
+      shape.bindTooltip?.(name, { sticky: true })
+      shape.on('click', () => {
+        window.location.href = `/coverage/${String(code).toLowerCase()}`
+      })
+    },
+  }).addTo(map)
+  map.fitBounds(layer.getBounds(), { padding: [16, 16], maxZoom: 4 })
+})
+
+onDestroy(() => {
+  map?.remove()
+  map = null
+})
+</script>
+
+<div ref="mapEl" data-tiles="{{ tiles }}" data-src="{{ src }}" data-colors="{{ JSON.stringify(colors) }}" class="overflow-hidden h-[28rem] w-full bg-surface border border-line rounded-panel" data-coverage="map" role="img" aria-label="Map of countries coloured by coverage level; the table below lists the same data"></div>
