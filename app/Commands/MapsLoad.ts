@@ -9,7 +9,7 @@ import { ExitCode } from '@stacksjs/types'
 import { readRelease } from '../Search/AddressStore'
 import { createStreetIndex } from '../Search/engine'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
-import { loadRelease, readStreetDocuments, releaseDir, writePointer } from '../Search/release'
+import { loadRelease, releaseDir, streamStreetDocuments, writePointer } from '../Search/release'
 
 interface Options { release: string, dir?: string }
 
@@ -24,11 +24,6 @@ export default defineCommand((cli) => {
           throw new Error('--release is required')
         const dir = options.dir ?? releaseDir(options.release)
 
-        // Check before pointing anything at it: a bad release must not go live.
-        let documents = 0
-        for (const _ of readStreetDocuments(dir)) documents++ // eslint-disable-line no-unused-vars
-        if (!documents)
-          throw new Error(`${dir} has no Tier 1 documents (streets-<shard>.jsonl[.zst])`)
         let tier2 = 'none (results will be street level)'
         try {
           const { shards } = readRelease(dir)
@@ -38,9 +33,19 @@ export default defineCommand((cli) => {
           log.warn(`Tier 2: ${error instanceof Error ? error.message : String(error)}`)
         }
 
+        // Stream each shard once: Typesense validates while importing (dropping
+        // the release on failure); the memory engine validates by streaming once.
         const index = createStreetIndex(config.mapshq.engine)
-        if (!(index instanceof MemoryStreetIndex))
-          await loadRelease(index, options.release, dir)
+        let documents = 0
+        if (index instanceof MemoryStreetIndex) {
+          for await (const _ of streamStreetDocuments(dir)) documents++ // eslint-disable-line no-unused-vars
+          if (!documents)
+            throw new Error(`${dir} has no Tier 1 documents (streets-<shard>.jsonl[.zst])`)
+        }
+        else {
+          const loaded = await loadRelease(index, options.release, dir)
+          documents = loaded.documents
+        }
         writePointer(options.release, dir)
         log.success(`Release ${options.release} is active: ${documents} streets; Tier 2 ${tier2}`)
         process.exitCode = ExitCode.Success

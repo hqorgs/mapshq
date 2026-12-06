@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { loadRelease, readPointer, readReleaseInfo, readStreetDocuments, ReleaseError, releaseDir, writePointer, writeReleaseInfo } from '../../../app/Search/release'
+import { loadRelease, readPointer, readReleaseInfo, readStreetDocuments, ReleaseError, releaseDir, streamStreetDocuments, writePointer, writeReleaseInfo } from '../../../app/Search/release'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { sampleDocuments } from '../../fixtures/sample'
 
@@ -51,12 +51,21 @@ describe('releases (#15)', () => {
     expect(readPointer(path)).toMatchObject({ release: 'sample', dir: '/srv/releases/sample' })
   })
 
-  it('reads compressed and plain documents, and names the file and line of a bad one', () => {
+  it('reads compressed and plain documents, and names the file and line of a bad one', async () => {
     const lines = sampleDocuments().map(importLine)
-    expect([...readStreetDocuments(writeRelease('zst', lines))].length).toBe(lines.length)
-    expect([...readStreetDocuments(writeRelease('plain', lines, false))].length).toBe(lines.length)
+    const zstDir = writeRelease('zst', lines)
+    const plainDir = writeRelease('plain', lines, false)
+    expect([...readStreetDocuments(zstDir)].length).toBe(lines.length)
+    expect([...readStreetDocuments(plainDir)].length).toBe(lines.length)
+    const streamed: StreetDocument[] = []
+    for await (const doc of streamStreetDocuments(zstDir)) streamed.push(doc)
+    expect(streamed.length).toBe(lines.length)
     const bad = writeRelease('bad', [lines[0], { ...lines[1], country: 'fr' }])
     expect(() => [...readStreetDocuments(bad)]).toThrow(/streets-sample\.jsonl\.zst:2: country/)
+    const collectBad = async () => {
+      for await (const _ of streamStreetDocuments(bad)) { /* drain */ }
+    }
+    await expect(collectBad()).rejects.toThrow(/streets-sample\.jsonl\.zst:2: country/)
   })
 
   it('loads a release into the memory engine, where suggest finds it', async () => {

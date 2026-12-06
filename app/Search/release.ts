@@ -14,9 +14,11 @@
 
 import type { SourceDates } from './attribution'
 import type { StreetDocument, StreetIndex } from './StreetIndex'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
+import { createInterface } from 'node:readline'
+import { createZstdDecompress } from 'node:zlib'
 import { config } from '@stacksjs/config'
 import { streetDocumentProblems, toSearchDocument } from '../Data/StreetDocument'
 
@@ -97,34 +99,82 @@ export function streetFiles(dir: string): string[] {
   return readdirSync(dir).filter(f => STREET_FILE.test(f)).sort().map(f => join(dir, f))
 }
 
-/** Every Tier 1 document of a release, checked line by line; a bad line fails with its file and line number. */
-export function* readStreetDocuments(dir: string): Generator<StreetDocument> {
+function parseStreetLine(file: string, line: number, row: string): StreetDocument {
+  const doc: unknown = JSON.parse(row)
+  const problems = streetDocumentProblems(doc)
+  if (problems.length)
+    throw new ReleaseError(`${file}:${line}: ${problems.join('; ')}`)
+  return toSearchDocument(doc as Parameters<typeof toSearchDocument>[0])
+}
+
+/**
+ * Stream every Tier 1 document of a release line by line with constant memory
+ * (< 10 MB even for multi-gigabyte zstd shards), checking each line as it goes.
+ */
+export async function* streamStreetDocuments(dir: string): AsyncGenerator<StreetDocument> {
   for (const file of streetFiles(dir)) {
-    const raw = readFileSync(file)
-    const text = new TextDecoder().decode(file.endsWith('.zst') ? Bun.zstdDecompressSync(raw) : raw)
+    const raw = createReadStream(file)
+    const input = file.endsWith('.zst') ? raw.pipe(createZstdDecompress()) : raw
+    const rl = createInterface({ input, crlfDelay: Infinity })
     let line = 0
-    for (const row of text.split('\n')) {
-      line++
-      if (!row.trim())
-        continue
-      const doc: unknown = JSON.parse(row)
-      const problems = streetDocumentProblems(doc)
-      if (problems.length)
-        throw new ReleaseError(`${file}:${line}: ${problems.join('; ')}`)
-      yield toSearchDocument(doc as Parameters<typeof toSearchDocument>[0])
+    try {
+      for await (const row of rl) {
+        line++
+        if (!row.trim())
+          continue
+        yield parseStreetLine(file, line, row)
+      }
+    }
+    finally {
+      rl.close()
+      raw.destroy()
     }
   }
 }
 
-/** Import a release's Tier 1 documents into `index` and make it the active one. */
+/**
+ * Synchronous reader for small fixtures/tests; production loaders should use
+ * `streamStreetDocuments` so multi-GB `.jsonl.zst` shards never sit whole in RAM.
+ */
+export function* readStreetDocuments(dir: string): Generator<StreetDocument> {
+  const decoder = new TextDecoder()
+  for (const file of streetFiles(dir)) {
+    const raw = readFileSync(file)
+    const text = decoder.decode(file.endsWith('.zst') ? Bun.zstdDecompressSync(raw) : raw)
+    let line = 0
+    let pos = 0
+    const len = text.length
+    while (pos < len) {
+      let end = text.indexOf('\n', pos)
+      if (end === -1)
+        end = len
+      line++
+      const row = text.slice(pos, end).trim()
+      pos = end + 1
+      if (!row)
+        continue
+      yield parseStreetLine(file, line, row)
+    }
+  }
+}
+
+/** Import a release's Tier 1 documents into `index` in a single streaming pass and make it active. */
 export async function loadRelease(index: StreetIndex, release: string, dir: string): Promise<{ documents: number }> {
   const files = streetFiles(dir)
   if (!files.length)
     throw new ReleaseError(`${dir} has no streets-<shard>.jsonl[.zst] files`)
   await index.createRelease(release)
-  const result = await index.import(release, readStreetDocuments(dir))
-  if (result.failed)
-    throw new ReleaseError(`${result.failed} documents of ${release} did not import: ${result.errors.slice(0, 3).join('; ')}`)
-  await index.activate(release)
-  return { documents: result.imported }
+  try {
+    const result = await index.import(release, streamStreetDocuments(dir))
+    if (result.failed)
+      throw new ReleaseError(`${result.failed} documents of ${release} did not import: ${result.errors.slice(0, 3).join('; ')}`)
+    if (!result.imported)
+      throw new ReleaseError(`${dir} has no Tier 1 documents (streets-<shard>.jsonl[.zst])`)
+    await index.activate(release)
+    return { documents: result.imported }
+  }
+  catch (error) {
+    await index.drop(release).catch(() => {})
+    throw error
+  }
 }
