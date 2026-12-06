@@ -22,9 +22,74 @@ import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenTypos } from './MemoryStreetIndex'
-import { IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
-/** The collection schema (#45): searchable text pre-folded by the shared normalizer; display fields stored, not indexed. */
+/** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
+const CELL_SCALE = 2
+const LAT_CELLS = 180 * CELL_SCALE
+const LNG_CELLS = 360 * CELL_SCALE
+
+export function geoCell(lat: number, lng: number): number {
+  const latIdx = Math.max(0, Math.min(LAT_CELLS - 1, Math.floor((lat + 90) * CELL_SCALE)))
+  const normLng = (((lng + 180) % 360) + 360) % 360
+  const lngIdx = Math.min(LNG_CELLS - 1, Math.floor(normLng * CELL_SCALE))
+  return (latIdx << 10) | lngIdx
+}
+
+/** 3×3 neighborhood of 0.5° cells (~165 km span) for quantized proximity search. */
+export function proximityCells(lat: number, lng: number): number[] {
+  const latIdx = Math.max(0, Math.min(LAT_CELLS - 1, Math.floor((lat + 90) * CELL_SCALE)))
+  const lngIdx = Math.min(LNG_CELLS - 1, Math.floor(((((lng + 180) % 360) + 360) % 360) * CELL_SCALE))
+  const out: number[] = []
+  for (let dLat = -1; dLat <= 1; dLat++) {
+    const la = latIdx + dLat
+    if (la < 0 || la >= LAT_CELLS) continue
+    const row = la << 10
+    for (let dLng = -1; dLng <= 1; dLng++) {
+      const lo = ((lngIdx + dLng) % LNG_CELLS + LNG_CELLS) % LNG_CELLS
+      out.push(row | lo)
+    }
+  }
+  return out
+}
+
+/** All 0.5° cells overlapping the circle of `radiusMeters` around `(lat, lng)`. */
+function cellsInRadius(lat: number, lng: number, radiusMeters: number): number[] {
+  const degLat = radiusMeters / 111_320
+  const cosLat = Math.max(0.05, Math.cos(lat * Math.PI / 180))
+  const degLng = Math.min(180, degLat / cosLat)
+  const minLatIdx = Math.max(0, Math.floor((lat - degLat + 90) * CELL_SCALE))
+  const maxLatIdx = Math.min(LAT_CELLS - 1, Math.floor((lat + degLat + 90) * CELL_SCALE))
+  const spanLng = Math.min(LNG_CELLS - 1, Math.ceil(degLng * CELL_SCALE) + 1)
+  const centerLngIdx = Math.min(LNG_CELLS - 1, Math.floor(((((lng + 180) % 360) + 360) % 360) * CELL_SCALE))
+  const fullLng = spanLng * 2 + 1 >= LNG_CELLS
+  const out: number[] = []
+  for (let la = minLatIdx; la <= maxLatIdx; la++) {
+    const row = la << 10
+    if (fullLng) {
+      for (let lo = 0; lo < LNG_CELLS; lo++) out.push(row | lo)
+    }
+    else {
+      for (let d = -spanLng; d <= spanLng; d++) {
+        const lo = ((centerLngIdx + d) % LNG_CELLS + LNG_CELLS) % LNG_CELLS
+        out.push(row | lo)
+      }
+    }
+  }
+  return out
+}
+
+/** True when every requested kind has an indexed Typesense `geopoint` (places & postcodes, not streets). */
+const usesIndexedLocation = (kinds?: readonly StreetKind[]): boolean =>
+  Boolean(kinds?.length && !kinds.includes('street'))
+
+/**
+ * The collection schema (#45, #221): searchable text pre-folded by the shared
+ * normalizer; display fields and street coordinates stored unindexed.
+ * `location` is only indexed for non-street documents (places/postcodes), saving
+ * ~61 B/street (~1.1 GB net across 20M streets) while `cell` supports coarse
+ * proximity filtering.
+ */
 export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
   fields: [
     { name: 'kind', type: 'string' },
@@ -34,7 +99,10 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'region', type: 'string[]', optional: true },
     { name: 'postcodes', type: 'string[]', optional: true },
     { name: 'country', type: 'string' },
-    { name: 'location', type: 'geopoint' },
+    { name: 'location', type: 'geopoint', optional: true },
+    { name: 'cell', type: 'int32', optional: true },
+    { name: 'lat', type: 'float', index: false, optional: true },
+    { name: 'lng', type: 'float', index: false, optional: true },
     { name: 'importance', type: 'int32' },
     { name: 'd_street', type: 'string', index: false, optional: true },
     { name: 'd_locality', type: 'string', index: false, optional: true },
@@ -61,6 +129,7 @@ export function collectionName(release: string): string {
 
 /** A document as stored in Typesense. */
 function toEngine(doc: StreetDocument): Record<string, unknown> {
+  const isStreet = doc.kind === 'street'
   return {
     id: doc.id,
     kind: doc.kind,
@@ -70,7 +139,10 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.region?.length ? { region: doc.region } : {}),
     ...(doc.postcodes?.length ? { postcodes: doc.postcodes } : {}),
     country: doc.country,
-    location: [doc.location.lat, doc.location.lng],
+    ...(isStreet
+      ? { lat: doc.location.lat, lng: doc.location.lng }
+      : { location: [doc.location.lat, doc.location.lng] }),
+    cell: geoCell(doc.location.lat, doc.location.lng),
     importance: doc.importance,
     ...(doc.display?.street !== undefined ? { d_street: doc.display.street } : {}),
     ...(doc.display?.locality !== undefined ? { d_locality: doc.display.locality } : {}),
@@ -85,6 +157,9 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
 /** A Typesense document back as the engine-neutral document. */
 function fromEngine(raw: Record<string, any>): StreetDocument {
   const display = { street: raw.d_street, locality: raw.d_locality, region: raw.d_region, postcode: raw.d_postcode }
+  const location = Array.isArray(raw.location)
+    ? { lat: Number(raw.location[0]), lng: Number(raw.location[1]) }
+    : { lat: Number(raw.lat), lng: Number(raw.lng) }
   return {
     id: String(raw.id),
     kind: raw.kind as StreetKind,
@@ -94,7 +169,7 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
     ...(raw.region?.length ? { region: raw.region } : {}),
     ...(raw.postcodes?.length ? { postcodes: raw.postcodes } : {}),
     country: raw.country,
-    location: { lat: raw.location[0], lng: raw.location[1] },
+    location,
     importance: Number(raw.importance),
     ...(Object.values(display).some(v => v !== undefined) ? { display: Object.fromEntries(Object.entries(display).filter(([, v]) => v !== undefined)) } : {}),
     ...(raw.bbox ? { bbox: raw.bbox } : {}),
@@ -132,7 +207,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
   }
 
-  private searchParams(h: StreetHypothesis, tokens: string[]): Record<string, unknown> {
+  private searchParams(h: StreetHypothesis, tokens: string[], extraCells?: number[]): Record<string, unknown> {
     const s = this.settings
     const fields = QUERY_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const weights = fields.map(f => s.queryByWeights[QUERY_FIELDS.indexOf(f)])
@@ -140,8 +215,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     const filters: string[] = []
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
     if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
+    if (extraCells?.length) filters.push(`cell:=[${extraCells.join(',')}]`)
     const sort = [`_text_match(buckets: ${s.buckets}):desc`]
-    if (h.proximity) {
+    if (h.proximity && usesIndexedLocation(h.kinds)) {
       // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
       // nearby callers share Typesense's bounded search cache.
       const qLat = Math.round(h.proximity.lat * 100) / 100
@@ -180,39 +256,95 @@ export class TypesenseStreetIndex implements StreetIndex {
     const prepared = hypotheses.map(h => ({ h, tokens: tokenize(h.text) }))
     const searchable = prepared.filter(p => p.tokens.length)
     if (!searchable.length) return hypotheses.map(() => [])
+
+    // Build one multi-search request per keystroke. When a hypothesis requests
+    // proximity and may return streets (which don't index `location`), send a
+    // coarse-cell local sub-query alongside the global sub-query and merge.
+    const searches: Array<Record<string, unknown>> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean }> = []
+    for (const p of searchable) {
+      if (p.h.proximity && !usesIndexedLocation(p.h.kinds)) {
+        const nearIdx = searches.length
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, proximityCells(p.h.proximity.lat, p.h.proximity.lng)) })
+        const globalIdx = searches.length
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens) })
+        plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true })
+      }
+      else {
+        const idx = searches.length
+        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens) })
+        plan.push({ p, indices: [idx], rerankProximity: false })
+      }
+    }
+
     const { results } = await this.guarded('search', signal => this.driver.multiSearch(
-      searchable.map(p => ({ index: collection, ...this.searchParams(p.h, p.tokens) })),
+      searches,
       {},
       { signal },
     ), options.signal)
+
     const byHypothesis = new Map<StreetHypothesis, StreetHit[]>()
-    searchable.forEach((p, i) => {
-      const result = results[i]
-      if (!result || result.error) throw new Error(`Typesense search failed: ${result?.error?.message ?? 'no result'}`)
-      byHypothesis.set(p.h, this.toHits(result.hits as Array<Record<string, any>>, p.h, p.tokens))
-    })
+    for (const entry of plan) {
+      const merged = new Map<string, Record<string, any>>()
+      for (const idx of entry.indices) {
+        const result = results[idx]
+        if (!result || result.error) throw new Error(`Typesense search failed: ${result?.error?.message ?? 'no result'}`)
+        for (const rawHit of result.hits as Array<Record<string, any>>) {
+          const id = String(rawHit.id)
+          const existing = merged.get(id)
+          if (!existing || Number(rawHit._meta?.textMatch ?? 0) > Number(existing._meta?.textMatch ?? 0))
+            merged.set(id, rawHit)
+        }
+      }
+      let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens)
+      if (entry.rerankProximity && entry.p.h.proximity) {
+        const limit = entry.p.h.limit ?? this.settings.perPage
+        hits.sort((a, b) => compareHits(a, b, this.settings.buckets))
+        if (hits.length > limit) hits = hits.slice(0, limit)
+      }
+      byHypothesis.set(entry.p.h, hits)
+    }
     return hypotheses.map(h => byHypothesis.get(h) ?? [])
   }
 
   private toHits(hits: Array<Record<string, any>>, h: StreetHypothesis, tokens: string[]): StreetHit[] {
     const best = Math.max(1, ...hits.map(hit => Number(hit._meta?.textMatch ?? 0)))
     const fields = h.fields ?? [...STREET_FIELDS]
+    const prefix = h.prefix ?? true
     return hits.map((hit) => {
       const { _meta, ...raw } = hit
       const document = fromEngine(raw)
-      // Typesense dropped trailing words when no document matched them all; find how many, as the memory engine reports it.
+      // Fast path: Typesense's `text_match_info` tells us when every token
+      // matched with zero typos (typo_prefix_score === 0 for exact, or <= 1
+      // when prefix is enabled and all tokens matched). Otherwise compute the
+      // contract's exact typo & dropped-token counts.
+      const tmi = _meta?.textMatchInfo as { tokens_matched?: number, typo_prefix_score?: number, num_tokens_dropped?: number } | undefined
       let dropped = 0
-      let typos = tokenTypos(document, tokens, fields, h.prefix ?? true)
-      while (typos === null && h.dropTokens && dropped < tokens.length - 1) {
-        dropped++
-        typos = tokenTypos(document, tokens.slice(0, tokens.length - dropped), fields, false)
+      let typos: number | null
+      if (
+        tmi
+        && Number(tmi.tokens_matched) === tokens.length
+        && Number(tmi.num_tokens_dropped ?? 0) === 0
+        && (Number(tmi.typo_prefix_score) === 0 || (prefix && Number(tmi.typo_prefix_score) === 1))
+      ) {
+        typos = 0
       }
+      else {
+        typos = tokenTypos(document, tokens, fields, prefix)
+        while (typos === null && h.dropTokens && dropped < tokens.length - 1) {
+          dropped++
+          typos = tokenTypos(document, tokens.slice(0, tokens.length - dropped), fields, false)
+        }
+      }
+      const distanceMeters = _meta?.geoDistanceMeters?.location !== undefined
+        ? Number(_meta.geoDistanceMeters.location)
+        : (h.proximity ? haversineMeters(h.proximity, document.location) : undefined)
       return {
         document,
         textScore: Math.min(1, Number(_meta?.textMatch ?? 0) / best) * ((tokens.length - dropped) / tokens.length),
         typos: typos ?? 0,
         ...(dropped ? { droppedTokens: dropped } : {}),
-        ...(_meta?.geoDistanceMeters?.location !== undefined ? { distanceMeters: Number(_meta.geoDistanceMeters.location) } : {}),
+        ...(distanceMeters !== undefined ? { distanceMeters } : {}),
       }
     })
   }
@@ -235,28 +367,78 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
     const collection = this.requireActive()
+    const limit = query.limit ?? 5
     const filters: string[] = []
     if (query.kinds?.length) filters.push(listFilter('kind', query.kinds))
     if (query.countries?.length) filters.push(listFilter('country', query.countries))
+
+    if (usesIndexedLocation(query.kinds)) {
+      const { results } = await this.guarded('nearest', signal => this.driver.multiSearch([{
+        index: collection,
+        q: '*',
+        query_by: 'name',
+        limit,
+        sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
+        filter_by: [
+          ...filters,
+          ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
+        ].join(' && ') || undefined,
+      }], {}, { signal }), options.signal)
+      const result = results[0]
+      if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
+      return (result.hits as Array<Record<string, any>>).map(({ _meta, ...raw }) => ({
+        document: fromEngine(raw),
+        textScore: 0,
+        typos: 0,
+        distanceMeters: Number(_meta?.geoDistanceMeters?.location ?? 0),
+      }))
+    }
+
+    // Streets do not index `location` (#221). Query the coarse `cell` neighborhood
+    // and rank candidates by exact haversine distance.
+    const candidateLimit = Math.min(250, Math.max(limit * 10, 50))
+    const rankRaw = (rawHits: Array<Record<string, any>>): StreetHit[] => {
+      const hits: StreetHit[] = []
+      for (const { _meta, ...raw } of rawHits) {
+        const document = fromEngine(raw)
+        const distanceMeters = haversineMeters(query.point, document.location)
+        if (query.maxMeters !== undefined && distanceMeters > query.maxMeters) continue
+        hits.push({ document, textScore: 0, typos: 0, distanceMeters })
+      }
+      hits.sort((a, b) => (a.distanceMeters! - b.distanceMeters!) || (b.document.importance - a.document.importance) || a.document.id.localeCompare(b.document.id))
+      return hits.slice(0, limit)
+    }
+
+    const bounded = query.maxMeters !== undefined && query.maxMeters <= 250_000
+    const cells = bounded
+      ? cellsInRadius(query.point.lat, query.point.lng, query.maxMeters!)
+      : proximityCells(query.point.lat, query.point.lng)
+
     const { results } = await this.guarded('nearest', signal => this.driver.multiSearch([{
       index: collection,
       q: '*',
       query_by: 'name',
-      limit: query.limit ?? 5,
-      sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
-      filter_by: [
-        ...filters,
-        ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
-      ].join(' && ') || undefined,
+      limit: candidateLimit,
+      sort_by: 'importance:desc',
+      filter_by: [...filters, `cell:=[${cells.join(',')}]`].join(' && '),
     }], {}, { signal }), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
-    return (result.hits as Array<Record<string, any>>).map(({ _meta, ...raw }) => ({
-      document: fromEngine(raw),
-      textScore: 0,
-      typos: 0,
-      distanceMeters: Number(_meta?.geoDistanceMeters?.location ?? 0),
-    }))
+    const local = rankRaw(result.hits as Array<Record<string, any>>)
+    if (bounded || local.length >= limit) return local
+
+    // Sparse area with no maxMeters (or > 250 km): fall back to wider scan.
+    const { results: fallbackResults } = await this.guarded('nearest', signal => this.driver.multiSearch([{
+      index: collection,
+      q: '*',
+      query_by: 'name',
+      limit: 250,
+      sort_by: 'importance:desc',
+      ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
+    }], {}, { signal }), options.signal)
+    const fallback = fallbackResults[0]
+    if (!fallback || fallback.error) throw new Error(`Typesense nearest failed: ${fallback?.error?.message ?? 'no result'}`)
+    return rankRaw(fallback.hits as Array<Record<string, any>>)
   }
 
   async health(): Promise<IndexHealth> {

@@ -83,7 +83,37 @@
       "name": "location",
       "type": "geopoint",
       "index": true,
-      "optional": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "cell",
+      "type": "int32",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "lat",
+      "type": "float",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "lng",
+      "type": "float",
+      "index": false,
+      "optional": true,
       "facet": false,
       "infix": false,
       "stem": false,
