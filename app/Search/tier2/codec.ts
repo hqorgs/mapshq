@@ -670,7 +670,7 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
   let belowSuffix = ''
   let belowLat = 0
   let belowLng = 0
-  let belowPlacement: Placement = 'point'
+  let belowPlacement: Placement = 'rooftop'
   let belowSourceId = 0
   let belowPostcode: string | undefined
   let belowUnitsPos = -1
@@ -710,7 +710,7 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
     placement: Placement,
     sourceId: number,
     pc: string | undefined,
-    range: AddressRange | undefined,
+    range: RangeSpan | undefined,
     unitsPos: number,
   ): HouseNumberEntry => {
     const entry: HouseNumberEntry = {
@@ -754,7 +754,7 @@ export function scanHouseNumber(blob: Uint8Array, houseNumber: string, sources?:
     const placement = PLACEMENTS[flags & F_PLACEMENT]!
     const sourceId = at(h.sources, si, 'source')
 
-    let range: AddressRange | undefined
+    let range: RangeSpan | undefined
     if (placement === 'range') {
       const v = r.varint()
       const parity = PARITIES[v % 4]
