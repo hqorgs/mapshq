@@ -23,6 +23,9 @@ node_modules
 # Commit both lockfiles. Pantry owns the complete machine and project graph;
 # Bun's lock remains the runtime package-manager lock used by Bun commands.
 
+# Social cards, drawn by `buddy generate:images` at deploy (config/images.ts).
+/public/social
+
 # QA
 test-results
 # `bun test --coverage` writes its report here (Bun's default coverageDir).

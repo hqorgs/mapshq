@@ -10,15 +10,21 @@
  * MapsHQ has not launched, so the samples are marked as illustrative and the
  * coverage is the level the matrix expects, not a measured one.
  */
+import { organizationData, softwareApplicationData } from '~/app/Support/seo'
 import { coverageLevels, coverageMap, coverageTotals, endpoints, homePlans, pipeline, sample, samples } from '~/resources/data/home'
 
 const navActive = ''
+const pageDescription = 'MapsHQ is an address autocomplete and geocoding API for North America and Europe, built on open address data, with a free plan.'
+// The organization and the product, for search results (#129).
+const structuredData = [organizationData(), softwareApplicationData()]
 const freePlan = homePlans[0]
 const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 1 }))
 </script>
 
 {{-- Hero --}}
 <section class="mx-auto pb-16 pt-14 px-4 sm:pb-20 sm:pt-20 sm:px-6 max-w-6xl" aria-labelledby="hero-title">
+  {{-- CommsHQ sends a new subscriber back here with ?subscribed=1 (#129). --}}
+  <p hidden role="status" class="mb-8 p-4 max-w-2xl text-fg bg-surface-raised border border-line rounded-panel" data-subscribed>Thanks. Check your inbox for an email asking you to confirm your subscription; nothing is sent until you do.</p>
   <p class="font-medium text-accent text-sm home-rise">Address autocomplete and geocoding</p>
   <h1 id="hero-title" class="mt-3 max-w-4xl font-semibold text-4xl text-fg tracking-tight sm:text-5xl home-rise">Find any address in North America and Europe as it is typed.</h1>
 
@@ -327,4 +333,9 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
   50% { opacity: 0; }
 }
 </style>
+
+<script client>
+if (new URLSearchParams(location.search).get('subscribed') === '1')
+  document.querySelector<HTMLElement>('[data-subscribed]')?.removeAttribute('hidden')
+</script>
 @endsection

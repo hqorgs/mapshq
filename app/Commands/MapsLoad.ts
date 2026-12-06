@@ -9,7 +9,7 @@ import { ExitCode } from '@stacksjs/types'
 import { readRelease } from '../Search/AddressStore'
 import { createStreetIndex } from '../Search/engine'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
-import { loadRelease, releaseDir, streamStreetDocuments, writePointer } from '../Search/release'
+import { activateRelease, loadRelease, releaseDir, streamStreetDocuments } from '../Search/release'
 
 interface Options { release: string, dir?: string }
 
@@ -46,7 +46,7 @@ export default defineCommand((cli) => {
           const loaded = await loadRelease(index, options.release, dir)
           documents = loaded.documents
         }
-        writePointer(options.release, dir)
+        await activateRelease(options.release, dir)
         log.success(`Release ${options.release} is active: ${documents} streets; Tier 2 ${tier2}`)
         process.exitCode = ExitCode.Success
       }

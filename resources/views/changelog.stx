@@ -1,0 +1,81 @@
+<script server>
+/**
+ * The public changelog (#129): notes on API, data, dashboard and SDK changes
+ * (content/changelog) and every data refresh (recorded when a release goes
+ * live), newest first, with an RSS feed and a subscribe form. Entries link by
+ * anchor; app/Changelog/entries.ts is the one list the page and the feed read.
+ */
+import { changelogItems, changeText } from '~/app/Changelog/entries'
+import { signupForm } from '~/app/Support/newsletter'
+
+const pageTitle = 'Changelog'
+const pageDescription = 'What changed in MapsHQ: API, data, dashboard and SDK changes, and every data refresh, newest first.'
+const canonicalPath = '/changelog'
+const navActive = '/changelog'
+const [items, signup] = await Promise.all([changelogItems(), signupForm()])
+const count = (n: number | null): string => n === null ? '—' : n.toLocaleString('en-US')
+const delta = changeText
+</script>
+
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
+  <PageHeader eyebrow="Changelog" title="What changed in MapsHQ" description="API, data, dashboard and SDK changes, and every data refresh.">
+    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm border border-line rounded-control hover:bg-surface-hover" data-changelog="feed">RSS feed</a>
+  </PageHeader>
+
+  @if(items.length === 0)
+    <p class="py-8 text-fg-muted" data-changelog="empty">Nothing yet.</p>
+  @endif
+
+  <ol class="divide-line divide-y" data-changelog="entries">
+    @foreach(items as item)
+      <li id="{{ item.id }}" class="py-8 scroll-mt-20" data-kind="{{ item.kind }}">
+        <article>
+          <header>
+            <p class="flex flex-wrap gap-2 items-center text-fg-muted text-sm">
+              <time datetime="{{ item.date }}">{{ item.day }}</time>
+              @foreach(item.tags as tag)
+                <span class="px-2 py-0.5 font-medium text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>
+              @endforeach
+            </p>
+            <h2 class="mt-2 font-semibold text-xl text-fg"><a href="#{{ item.id }}" class="hover:underline underline-offset-4">{{ item.title }}</a></h2>
+          </header>
+          @if(item.kind === 'note')
+            <div class="mt-4"><Prose>{!! item.html !!}</Prose></div>
+          @else
+            <p class="mt-3 text-fg-muted">{{ item.summary }}</p>
+            @if(item.refresh && item.refresh.changed.length)
+              <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm" data-changelog="countries">
+                  <thead class="text-fg-muted border-b border-line">
+                    <tr>
+                      <th scope="col" class="pr-4 py-2 font-medium">Country</th>
+                      <th scope="col" class="pr-4 py-2 font-medium">Level</th>
+                      <th scope="col" class="pr-4 py-2 font-medium text-right">Address points</th>
+                      <th scope="col" class="pr-4 py-2 font-medium text-right">Change</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @foreach(item.refresh.changed as c)
+                      <tr class="border-b border-line" data-country="{{ c.country }}">
+                        <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="hover:underline underline-offset-4">{{ c.name }}</a></th>
+                        <td class="pr-4 py-2">{{ c.level ?? 'not covered' }}@if(c.previousLevel && c.previousLevel !== c.level) <span class="text-fg-muted">(was {{ c.previousLevel }})</span>@endif</td>
+                        <td class="pr-4 py-2 tabular-nums text-right">{{ count(c.change === 'removed' ? null : c.addressPoints) }}</td>
+                        <td class="pr-4 py-2 tabular-nums text-right">{{ delta(c) }}</td>
+                      </tr>
+                    @endforeach
+                  </tbody>
+                </table>
+              </div>
+            @endif
+            <p class="mt-3 text-fg-muted text-sm">Release <span class="font-mono">{{ item.refresh?.release }}</span>@if(item.refresh?.previousRelease), replacing <span class="font-mono">{{ item.refresh.previousRelease }}</span>@endif. <a href="/coverage" class="underline underline-offset-4">Coverage today</a>.</p>
+          @endif
+        </article>
+      </li>
+    @endforeach
+  </ol>
+
+  <div class="mt-6"><SubscribeForm action="{{ signup?.submitUrl ?? '' }}" /></div>
+</div>
+@endsection

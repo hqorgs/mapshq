@@ -1,4 +1,5 @@
 import type { ImagesConfig } from '@stacksjs/types'
+import { socialCardPages } from '../resources/data/social-cards'
 
 /**
  * **Images Configuration**
@@ -19,36 +20,37 @@ export default {
   // Point at a `.ttf`; OpenType/CFF and WOFF2 are different outline formats
   // and will not load.
   //
-  // fonts: {
-  //   title: '@expo-google-fonts/inter/Inter_700Bold.ttf',
-  //   body: '@expo-google-fonts/inter/Inter_400Regular.ttf',
-  // },
+  // Inter (OFL-1.1), the face the site uses.
+  fonts: {
+    title: '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf',
+    body: '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf',
+  },
 
   // Shared palette. Positions are fractions of the canvas, so one definition
   // renders correctly at every size the generators produce.
   //
-  // background: {
-  //   color: '#0b0b0f',
-  //   gradient: { angle: 165, stops: [
-  //     { offset: 0, color: '#0b0b0f' },
-  //     { offset: 1, color: '#14141c' },
-  //   ] },
-  //   glows: [{ x: 0.84, y: 0.08, radius: 0.6, color: '#6366f138' }],
-  // },
-  // color: '#f5f5f7',
-  // accent: '#6366f1',
+  // The dark theme's page colours with the brand teal (resources/assets/styles/tokens.css).
+  background: {
+    color: '#071615',
+    gradient: { angle: 165, stops: [
+      { offset: 0, color: '#071615' },
+      { offset: 1, color: '#0c2423' },
+    ] },
+    glows: [{ x: 0.84, y: 0.08, radius: 0.6, color: '#3fbfb440' }],
+  },
+  color: '#f2fbfa',
+  accent: '#5fd4ca',
 
+  // One card per public page (#129), drawn at deploy (.github/workflows/deploy.yml)
+  // and found by the head partial from the page's path (app/Support/seo.ts).
+  // Only the 1200x630 `og` card: every consumer MapsHQ links reach takes it.
   social: {
-    enabled: false,
+    enabled: true,
     outputDir: 'public/social',
     publicPath: '/social',
-    // The `og` preset is the primary card and keeps the bare filename. The
-    // others exist because some consumers reserve a taller slot than 1.91:1
-    // and letterbox a wide card into it.
-    presets: ['og', 'square', 'portrait'],
-    // pages: [
-    //   { path: '/', title: 'Your headline here.', subtitle: 'One supporting line.' },
-    // ],
+    presets: ['og'],
+    brand: 'MapsHQ',
+    pages: socialCardPages(),
   },
 
   appStore: {

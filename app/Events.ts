@@ -22,6 +22,12 @@ declare module '@stacksjs/events' {
     'batch:completed': { teamId: number, id: string, rows: number, processed: number, matched: number, resultUrl: string }
     /** A batch geocoding job stopped for good (#142, #143); `refundedRows` rows it never ran went back to the allowance. */
     'batch:failed': { teamId: number, id: string, rows: number, processed: number, refundedRows: number }
+    /**
+     * A release became the one the API serves (#41, #129): `buddy maps:load`
+     * or `maps:sample` wrote the release pointer. `previous` is the release it
+     * replaced, null for the first. Not sent when the same release is loaded again.
+     */
+    'release:activated': { release: string, previous: string | null, dir: string, activatedAt: string }
   }
 }
 
@@ -50,4 +56,6 @@ export default defineEvents({
   'payment:failed': [],
   'batch:completed': [],
   'batch:failed': [],
+  // The public changelog's data-refresh entry (#129): app/Listeners/Changelog/RecordDataRefresh.ts.
+  'release:activated': [],
 })

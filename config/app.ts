@@ -1,5 +1,11 @@
 import type { AppConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
+import matrix from '../database/data/coverage-matrix.json'
+
+/** `/coverage/<code>` for every launch country. */
+function coverageCountryPaths(): string[] {
+  return matrix.countries.map(country => `/coverage/${country.code.toLowerCase()}`)
+}
 
 /**
  * **Application Configuration**
@@ -15,7 +21,8 @@ export default {
   description: 'Address autocomplete and geocoding API for North America and Europe.',
   env: env.APP_ENV ?? 'local',
   url: env.APP_URL ?? 'mapshq.org',
-  redirectUrls: [],
+  // Hosts that answer with a 301 to `url`, so each page has one URL (#129).
+  redirectUrls: ['www.mapshq.org'],
   debug: env.DEBUG ?? false,
   key: env.APP_KEY,
 
@@ -37,13 +44,15 @@ export default {
   // put in public/ wins over the generated one.
   seo: {
     sitemap: {
-      // Concrete URLs for dynamic routes, e.g. '/products/blue-mug'.
-      include: [],
-      exclude: [],
+      // The pages behind dynamic routes (#129): one per launch country, from
+      // the coverage matrix the country pages render. The blog's posts are
+      // added by Stacks from content/blog.
+      entries: () => coverageCountryPaths(),
+      exclude: ['/styleguide/'],
     },
     robots: {
-      // Added to the default '/api/'.
-      disallow: [],
+      // Added to the default '/api/': the signed-in areas and the API itself.
+      disallow: ['/dashboard/', '/admin/', '/v1/'],
     },
   },
 } satisfies AppConfig

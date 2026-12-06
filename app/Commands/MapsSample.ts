@@ -24,7 +24,7 @@ import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import { buildRedirects } from '../Search/idStability'
-import { readPointer, releaseDir, writePointer, writeReleaseInfo } from '../Search/release'
+import { activateRelease, readPointer, releaseDir, writeReleaseInfo } from '../Search/release'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
@@ -188,7 +188,7 @@ export default defineCommand((cli) => {
         }
 
         if (options.load)
-          writePointer(options.release, outDir)
+          await activateRelease(options.release, outDir)
         log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
         process.exitCode = ExitCode.Success
       }

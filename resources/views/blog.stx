@@ -1,0 +1,54 @@
+<script server>
+/**
+ * The blog (#129): published posts in content/blog, newest first (featured
+ * first), read with the Stacks CMS blog loader so drafts stay out. Because
+ * this page exists, Stacks serves the posts' feeds and sitemap as well:
+ * /blog/feed.xml, /blog/feed.json and /blog/sitemap.xml.
+ */
+import { formatPostDate, joinNames, loadPosts } from '@stacksjs/cms/blog'
+import { signupForm } from '~/app/Support/newsletter'
+import { postTags } from '~/app/Support/seo'
+
+const pageTitle = 'Blog'
+const pageDescription = 'How MapsHQ builds an address autocomplete and geocoding API on open data: data, search, infrastructure and product notes.'
+const canonicalPath = '/blog'
+const navActive = '/blog'
+const posts = loadPosts().map(post => ({
+  ...post,
+  day: formatPostDate(post.date),
+  byline: joinNames(post.authors.map(a => a.name).filter(Boolean)),
+  tags: postTags(post.frontmatter.tags),
+}))
+const signup = await signupForm()
+</script>
+
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
+  <PageHeader eyebrow="Blog" title="The MapsHQ blog" description="How we build an address API on open data.">
+    <a href="/blog/feed.xml" class="px-3 py-1.5 text-sm border border-line rounded-control hover:bg-surface-hover" data-blog="feed">RSS feed</a>
+  </PageHeader>
+
+  @if(posts.length === 0)
+    <p class="py-8 text-fg-muted" data-blog="empty">No posts yet.</p>
+  @endif
+
+  <ul class="divide-line divide-y" data-blog="posts">
+    @foreach(posts as post)
+      <li class="py-6" data-post="{{ post.slug }}">
+        <article>
+          <p class="text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ post.day }}</time> · {{ post.minutes }} min read</p>
+          <h2 class="mt-1 font-semibold text-xl text-fg"><a href="/blog/{{ post.slug }}" class="hover:underline underline-offset-4">{{ post.title }}</a></h2>
+          @if(post.description)<p class="mt-2 text-fg-muted">{{ post.description }}</p>@endif
+          <p class="flex flex-wrap gap-2 items-center mt-2 text-fg-soft text-sm">
+            @if(post.byline)<span>By {{ post.byline }}</span>@endif
+            @foreach(post.tags as tag)<span class="px-2 py-0.5 text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>@endforeach
+          </p>
+        </article>
+      </li>
+    @endforeach
+  </ul>
+
+  <div class="mt-6"><SubscribeForm action="{{ signup?.submitUrl ?? '' }}" heading="Get new posts by email" /></div>
+</div>
+@endsection

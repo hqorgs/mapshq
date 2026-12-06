@@ -3,6 +3,8 @@
 definePageMeta({ middleware: ['development'] })
 
 const pageTitle = 'Dashboard layout'
+// A design reference, not a page for search results.
+const noindex = true
 const navActive = '/dashboard'
 const shell = {
   team: 'Acme Logistics',

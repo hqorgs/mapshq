@@ -77,6 +77,21 @@ export default {
   redirects: {},
 
   /**
+   * **Trailing slashes**: `/pricing/` answers with a 301 to `/pricing`, so
+   * each page has one URL (#129). With `app.redirectUrls`, `www.` goes to
+   * the apex the same way.
+   */
+  trailingSlash: 'never',
+
+  /**
+   * **Rewrites**: a site path answered by an API route, the URL unchanged.
+   * The changelog's feed (#129) lives beside the page it mirrors.
+   */
+  rewrites: {
+    '/changelog/feed.xml': '/api/changelog/feed.xml',
+  },
+
+  /**
    * **Domains**
    *
    * Hosts whose home page is a page of the site.

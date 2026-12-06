@@ -1,0 +1,22 @@
+{{-- Subscribe to the changelog and blog by email (#129).
+
+  Props: `action`, the CommsHQ submit URL from app/Support/newsletter.ts
+  `signupForm()`. Without one (no CommsHQ key, no https origin) nothing is
+  drawn. The address goes straight to CommsHQ, which sends the confirmation
+  and returns the visitor to `/?subscribed=1`; MapsHQ never holds it. --}}
+<script server>
+export const action = $props.action || ''
+export const heading = $props.heading || 'Get the changelog by email'
+</script>
+
+@if(action)
+<form method="post" action="{{ action }}" class="p-5 bg-surface-raised border border-line rounded-panel" data-subscribe>
+  <h2 class="font-semibold text-base text-fg">{{ heading }}</h2>
+  <p class="mt-1 text-fg-muted text-sm">New features, data refreshes and posts, about once a month. We send a confirmation first; unsubscribe from any email.</p>
+  <div class="flex flex-col gap-2 sm:flex-row mt-4">
+    <label class="sr-only" for="subscribe-email">Email address</label>
+    <input id="subscribe-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" class="flex-1 px-3 py-2 text-sm bg-surface border border-line rounded-control" />
+    <button type="submit" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Subscribe</button>
+  </div>
+</form>
+@endif

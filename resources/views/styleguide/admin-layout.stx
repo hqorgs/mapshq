@@ -3,6 +3,8 @@
 definePageMeta({ middleware: ['development'] })
 
 const pageTitle = 'Admin layout'
+// A design reference, not a page for search results.
+const noindex = true
 const navActive = '/admin'
 const shell = {
   user: { name: 'Grace Hopper', email: 'grace@example.com' },

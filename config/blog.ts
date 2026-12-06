@@ -51,8 +51,8 @@ const siteUrl = appUrl && !/^https?:\/\//.test(appUrl) ? `https://${appUrl}` : a
 
 const config: BlogConfig = {
   subdomain: 'blog',
-  title: `${env.APP_NAME || 'Mapshq'} Blog`,
-  description: '',
+  title: 'MapsHQ blog',
+  description: 'How MapsHQ builds an address autocomplete and geocoding API on open data.',
   postsPerPage: 10,
   // `enableComments` and `enableSearch` are declared but not yet implemented
   // by the static blog builder - see the interface above. Left `true` so the
@@ -61,7 +61,7 @@ const config: BlogConfig = {
   enableRss: true,
   enableSitemap: true,
   enableSearch: true,
-  author: env.APP_NAME || 'Mapshq',
+  author: 'MapsHQ team',
   ...(siteUrl && { url: siteUrl }),
   nav: [
     { text: 'Home', link: '/' },
@@ -72,7 +72,7 @@ const config: BlogConfig = {
   colophon: '<a href="/blog/feed.xml">RSS</a>',
   social: {},
   theme: {
-    primaryColor: '#171717',
+    primaryColor: '#0d7377',
   },
 }
 

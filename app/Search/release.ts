@@ -20,6 +20,7 @@ import process from 'node:process'
 import { createInterface } from 'node:readline'
 import { createZstdDecompress } from 'node:zlib'
 import { config } from '@stacksjs/config'
+import { dispatchAsync } from '@stacksjs/events'
 import { streetDocumentProblems, toSearchDocument } from '../Data/StreetDocument'
 
 export interface ReleasePointer {
@@ -89,6 +90,26 @@ export function writePointer(release: string, dir: string, path = config.mapshq.
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, `${JSON.stringify(pointer, null, 2)}\n`)
   renameSync(tmp, path)
+  return pointer
+}
+
+/**
+ * Make `release` the one both tiers serve, and announce it: the pointer is
+ * written first, so a listener that reads it (the changelog, #129) sees the
+ * new release. Loading the release that is already live rewrites the pointer
+ * and announces nothing.
+ */
+export async function activateRelease(release: string, dir: string, path = config.mapshq.release.pointer): Promise<ReleasePointer> {
+  let previous: string | null = null
+  try {
+    previous = readPointer(path)?.release ?? null
+  }
+  catch {
+    // A pointer that cannot be read is replaced; there is no previous release to name.
+  }
+  const pointer = writePointer(release, dir, path)
+  if (previous !== release)
+    await dispatchAsync('release:activated', { release, previous, dir, activatedAt: pointer.activatedAt })
   return pointer
 }
 

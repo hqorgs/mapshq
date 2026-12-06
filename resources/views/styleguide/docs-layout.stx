@@ -3,6 +3,8 @@
 definePageMeta({ middleware: ['development'] })
 
 const pageTitle = 'Docs layout'
+// A design reference, not a page for search results.
+const noindex = true
 const docsActive = '/docs/quickstart'
 </script>
 

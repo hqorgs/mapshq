@@ -5,14 +5,20 @@
     pageTitle        the page's name; the document title becomes "Name · MapsHQ"
     pageDescription  one or two sentences for search results and link previews
     canonicalPath    the path search engines should index, when it differs from "/"
-    pageImage        a social preview image path; /images/og-default.png otherwise
+    pageImage        a social preview image path; the page's generated card
+                     (config/images.ts, built by `buddy generate:images`)
+                     otherwise, or /images/og-default.png when it has none
     noindex          true for pages that must not be indexed (the dashboard, admin)
+    ogType           'article' for a blog post or changelog entry; 'website' otherwise
+    article          for an article: { publishedTime, modifiedTime?, author?, tags? }
+    structuredData   schema.org JSON-LD: one object or a list (#129)
 
   A page that declares none of them describes the site. Stylesheets, fonts,
   favicons and the colour-mode boot script come from config/ui.ts `app`, which
   stx injects into every document. --}}
 <script server>
 import { config } from '@stacksjs/config'
+import { siteUrl as canonicalOrigin, socialImageFor } from '~/app/Support/seo'
 
 interface InheritedContext {
   pageTitle?: string
@@ -20,14 +26,15 @@ interface InheritedContext {
   canonicalPath?: string
   pageImage?: string
   noindex?: boolean
+  ogType?: 'website' | 'article'
+  article?: { publishedTime: string, modifiedTime?: string, author?: string, tags?: string[] }
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>
 }
 
 const appName = config.app.name || 'MapsHQ'
 
-// APP_URL is often a bare host (`mapshq.localhost`), which is not a valid
-// canonical href on its own.
-const rawUrl = String(config.app.url || '').replace(/\/+$/, '')
-const siteUrl = rawUrl && !/^https?:\/\//.test(rawUrl) ? `https://${rawUrl}` : rawUrl
+// APP_URL is often a bare host (`mapshq.localhost`); siteUrl() makes it an origin.
+const siteUrl = canonicalOrigin()
 
 const hasTitle = typeof pageTitle !== 'undefined' && Boolean(pageTitle)
 const headTitle = hasTitle ? `${pageTitle} · ${appName}` : `${appName}: address autocomplete and geocoding API`
@@ -36,9 +43,12 @@ const headDescription = typeof pageDescription !== 'undefined' && pageDescriptio
   : (config.app.description || `${appName} address autocomplete and geocoding API.`)
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? canonicalPath : '/'
 const canonicalUrl = siteUrl ? `${siteUrl}${headPath}` : ''
-const imagePath = typeof pageImage !== 'undefined' && pageImage ? pageImage : '/images/og-default.png'
+const imagePath = typeof pageImage !== 'undefined' && pageImage ? pageImage : socialImageFor(headPath)
 const imageUrl = siteUrl ? `${siteUrl}${imagePath}` : imagePath
 const robots = typeof noindex !== 'undefined' && noindex ? 'noindex, nofollow' : 'index, follow'
+const headType = typeof ogType !== 'undefined' && ogType === 'article' ? 'article' : 'website'
+const headArticle = headType === 'article' && typeof article !== 'undefined' && article ? article : null
+const headStructuredData = typeof structuredData !== 'undefined' && structuredData ? structuredData : null
 </script>
 <title>{{ headTitle }}</title>
 <meta name="description" content="{{ headDescription }}">
@@ -48,7 +58,13 @@ const robots = typeof noindex !== 'undefined' && noindex ? 'noindex, nofollow' :
   <meta property="og:url" content="{{ canonicalUrl }}">
 @endif
 <meta property="og:site_name" content="{{ appName }}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{{ headType }}">
+@if(headArticle)
+  <meta property="article:published_time" content="{{ headArticle.publishedTime }}">
+  @if(headArticle.modifiedTime)<meta property="article:modified_time" content="{{ headArticle.modifiedTime }}">@endif
+  @if(headArticle.author)<meta property="article:author" content="{{ headArticle.author }}">@endif
+  @foreach((headArticle.tags ?? []) as tag)<meta property="article:tag" content="{{ tag }}">@endforeach
+@endif
 <meta property="og:title" content="{{ headTitle }}">
 <meta property="og:description" content="{{ headDescription }}">
 <meta property="og:image" content="{{ imageUrl }}">
@@ -58,3 +74,6 @@ const robots = typeof noindex !== 'undefined' && noindex ? 'noindex, nofollow' :
 <meta name="twitter:title" content="{{ headTitle }}">
 <meta name="twitter:description" content="{{ headDescription }}">
 <meta name="twitter:image" content="{{ imageUrl }}">
+<link rel="alternate" type="application/rss+xml" title="MapsHQ changelog" href="{{ siteUrl }}/changelog/feed.xml">
+<link rel="alternate" type="application/rss+xml" title="MapsHQ blog" href="{{ siteUrl }}/blog/feed.xml">
+@structuredData(headStructuredData)

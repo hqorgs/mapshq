@@ -132,6 +132,13 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: bun install --frozen-lockfile
 
+      # One social card per public page (#129), from config/images.ts. The
+      # cards are not in git (public/social is ignored); the deploy ships the
+      # working tree, so drawing them here is what puts them on the server.
+      - name: Draw the social cards
+        if: steps.check.outputs.configured == 'true'
+        run: ./buddy generate:images --social
+
       - name: Deploy
         id: deploy
         if: steps.check.outputs.configured == 'true'
