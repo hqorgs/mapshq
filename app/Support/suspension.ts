@@ -27,7 +27,7 @@ interface Cached {
 }
 
 const cache = new Map<number, Cached>()
-const MAX_CACHED = 100_000
+const MAX_CACHED = 20_000
 
 function ttlMs(): number {
   return (config.auth.apiKeys?.cacheTtlSeconds ?? 30) * 1000
@@ -45,15 +45,20 @@ function parseDate(value: unknown): Date | null {
 
 /** Whether a team is suspended, and since when and why; null when it is not (or does not exist). */
 export async function teamSuspension(teamId: number): Promise<TeamSuspension | null> {
+  const now = Date.now()
   const hit = cache.get(teamId)
-  if (hit && hit.until > Date.now())
+  if (hit && hit.until > now) {
+    cache.delete(teamId)
+    cache.set(teamId, hit)
     return hit.value
+  }
   const team = await Team.find(teamId) as { suspended_at?: unknown, suspendedAt?: unknown, suspension_reason?: unknown, suspensionReason?: unknown } | undefined
   const since = parseDate(team?.suspended_at ?? team?.suspendedAt)
   const reason = String(team?.suspension_reason ?? team?.suspensionReason ?? '')
   const value = since ? { since, reason: reason || 'This account is suspended.' } : null
+  cache.delete(teamId)
   if (cache.size >= MAX_CACHED)
-    cache.clear()
+    cache.delete(cache.keys().next().value!)
   cache.set(teamId, { value, until: Date.now() + ttlMs() })
   return value
 }

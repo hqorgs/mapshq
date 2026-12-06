@@ -125,7 +125,7 @@ const counterKey = (keyId: number, window: number, counter: string): string => `
  * places as there are processes, which `PREFIX_STEP` allows for.
  */
 const lastOrdinal = new Map<number, number>()
-const MAX_TRACKED_KEYS = 50_000
+const MAX_TRACKED_KEYS = 10_000
 const PREFIX_STEP = 64
 
 /** Count one request's features in the key's current window. */

@@ -32,6 +32,7 @@ export async function findTeamProject(request: TeamAuthRequest, uuid: string) {
 }
 
 const teamOfProject = new Map<number, number>()
+const MAX_CACHED_PROJECTS = 20_000
 
 /**
  * The team a project belongs to, for the `/v1` hot path (#74), or null when
@@ -40,13 +41,17 @@ const teamOfProject = new Map<number, number>()
  */
 export async function projectTeamId(projectId: number): Promise<number | null> {
   const known = teamOfProject.get(projectId)
-  if (known !== undefined)
+  if (known !== undefined) {
+    teamOfProject.delete(projectId)
+    teamOfProject.set(projectId, known)
     return known
+  }
   const project = await Project.find(projectId)
   if (!project)
     return null
   const teamId = Number(project.team_id)
-  if (teamOfProject.size >= 100_000) teamOfProject.clear()
+  if (teamOfProject.size >= MAX_CACHED_PROJECTS)
+    teamOfProject.delete(teamOfProject.keys().next().value!)
   teamOfProject.set(projectId, teamId)
   return teamId
 }

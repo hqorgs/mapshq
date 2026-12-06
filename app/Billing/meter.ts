@@ -211,6 +211,7 @@ export function releaseUnit(admission: Admission): void {
 }
 
 const primed = new Map<number, Promise<void>>()
+const MAX_PRIMED_TEAMS = 20_000
 
 /**
  * Load a team's stored monthly totals the first time this process sees it,
@@ -222,6 +223,12 @@ export function primeTeam(teamId: number): Promise<void> {
   let running = primed.get(teamId)
   if (!running) {
     running = Promise.all([usageCounter.prime(teamId, 'sessions'), usageCounter.prime(teamId, 'requests')]).then(() => {})
+    if (primed.size >= MAX_PRIMED_TEAMS)
+      primed.delete(primed.keys().next().value!)
+    primed.set(teamId, running)
+  }
+  else {
+    primed.delete(teamId)
     primed.set(teamId, running)
   }
   return running
