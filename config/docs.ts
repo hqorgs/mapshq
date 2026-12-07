@@ -1,5 +1,6 @@
 import type { BunPressOptions } from '@stacksjs/bunpress'
 import { env } from '@stacksjs/env'
+import mapshq from './mapshq'
 
 /**
  * **Documentation Configuration**
@@ -18,7 +19,10 @@ const config: BunPressOptions = {
   docsDir: './docs',
   outDir: './dist/docs',
 
-  nav: [],
+  // The status page sits in the docs header as well as the site footer (#106).
+  nav: [
+    { text: 'Status', link: mapshq.statusUrl },
+  ],
 
   markdown: {
     title: `${env.APP_NAME || 'Mapshq'} Documentation`,
