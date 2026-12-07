@@ -148,6 +148,8 @@ route.group({ prefix: '/billing', middleware: ['auth', 'verified', 'twoFactor', 
 route.get('/usage', 'Actions/Usage/TeamUsageAction').middleware(['auth', 'team', 'twoFactor', teamCan('usage.view')])
 // Its requests over a range (#121): error rate, median latency, status and country.
 route.get('/usage/requests', 'Actions/Usage/TeamRequestStatsAction').middleware(['auth', 'team', 'twoFactor', teamCan('usage.view')]).rateLimit(60, 'minute')
+// The units each key spent over a range (#121): the usage page's "by key" table.
+route.get('/usage/keys', 'Actions/Usage/TeamKeyUsageAction').middleware(['auth', 'team', 'twoFactor', teamCan('usage.view')]).rateLimit(60, 'minute')
 
 // The dashboard playground (#124): the `/v1` actions, run for a key of the
 // current team that the member chose by id (app/Middleware/PlaygroundKey.ts),

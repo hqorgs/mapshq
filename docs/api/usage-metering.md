@@ -92,7 +92,8 @@ unlimited), `period`, `state`, `upgradeUrl` (the HQ usage shape), plus `overage`
 allowance on a paid plan), `projected` (this month's pace carried to its end) and
 `projectedOverage`. `daily=1` adds one row per day and endpoint meter, `{ day, meter, count, playground }`, where
 `playground` is the part of `count` spent in the dashboard playground; `project_id` and `key_id`
-narrow it to one project or key of the team. The numbers come from `app/Billing/usage.ts`, the same
+narrow it to one project or key of the team. `period=previous` reports last month instead, projected at
+what it used (it is over). The numbers come from `app/Billing/usage.ts`, the same
 function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
 written. A report is reused for `usage.cacheSeconds` (5).
 
@@ -104,6 +105,12 @@ answers `total`, `errors` (status 400 or more, refusals included), `serverErrors
 the last one), `byStatus`, `byCountry` (`{ country, count, errors }`, most first) and `daily`
 (`{ day, count, errors }`). A bad parameter is a 422 naming it. The overview takes `?key=<id>` to
 narrow its chart and these numbers to one key; the API keys page links each key's 14-day total there.
+
+`GET /api/usage/keys` (same access and limit) lists every key of the team, revoked ones included, with
+the units it spent over the same kind of range: `{ key_id, name, kind, revoked, project_id, project,
+sessions, requests, total }`, most first, narrowed by `project_id` or `endpoint`. It names keys, never
+any part of one, so every role that may see usage may read it. The usage page's "by key" table and its
+project and key filters read it; its "Last period" preset is `period=previous`.
 The country is a label from Cloudflare's header and is not used for anything else.
 
 ## Usage notices

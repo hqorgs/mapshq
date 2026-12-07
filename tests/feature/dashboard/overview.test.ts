@@ -129,15 +129,30 @@ describe('dashboard overview and usage pages (#121)', () => {
     it('renders on the dashboard layout as the Usage entry', () => {
       expect(html.usage).toContain('<title>Usage · MapsHQ</title>')
       expect(html.usage).toMatch(/href="\/dashboard\/usage"[^>]*aria-current="page"/)
-      expect(html.usage.match(/call\(["']\/api\/usage\?daily=1["']\)/g)).toHaveLength(1)
+      expect(html.usage.match(/call\(`\/api\/usage\?daily=1\$\{/g)).toHaveLength(1)
     })
 
-    it('has the range presets, the date range picker and the endpoint filter', () => {
-      for (const preset of ['Today', '7 days', 'This period'])
+    it('has the range presets, the date range picker and the endpoint, project and key filters', () => {
+      for (const preset of ['Today', '7 days', 'This period', 'Last period'])
         expect(html.usage).toContain(preset)
       expect(html.usage).toContain('data-stx-range-picker')
       expect(html.usage).toContain('data-usage="endpoint-filter"')
       expect(html.usage).toContain('<label for="usage-endpoint"')
+      expect(html.usage).toContain('data-usage="project-filter"')
+      expect(html.usage).toContain('data-usage="key-filter"')
+      // "Last period" reads the previous month's report.
+      expect(html.usage).toContain('&period=previous')
+    })
+
+    it('charts the range and breaks it down by key, by status and by caller country', () => {
+      expect(html.usage).toContain('data-usage="chart"')
+      expect(html.usage).toContain('data-stx-chart')
+      expect(html.usage).toContain('aria-label="Export Usage by key as CSV"')
+      expect(html.usage).toContain('call(`/api/usage/keys?')
+      expect(html.usage).toContain('call(`/api/usage/requests?')
+      expect(html.usage).toContain('data-usage="by-status"')
+      expect(html.usage).toContain('data-usage="by-country"')
+      expect(html.usage).toContain('data-usage="breakdown-unavailable"')
     })
 
     it('tables the range by endpoint and by day, with a CSV export of what is shown', () => {
@@ -147,7 +162,6 @@ describe('dashboard overview and usage pages (#121)', () => {
       expect(html.usage).toContain('aria-label="Export Usage by day as CSV"')
       expect(html.usage).toContain('data-usage="empty-range"')
       expect(html.usage).toContain('data-usage="forbidden"')
-      expect(html.usage).not.toContain('data-stx-chart')
     })
   })
 
@@ -175,6 +189,33 @@ describe('dashboard overview and usage pages (#121)', () => {
       expect(sum(m => m !== 'suggest_sessions')).toBe(used.requests)
       for (const row of page.daily)
         expect(row.day.startsWith(page.period.key)).toBe(true)
+    })
+
+    it('reports the previous period with period=previous, the same on the page and GET /v1/usage', async () => {
+      const now = new Date()
+      const previous = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 1)
+      const key = `${previous.toISOString().slice(0, 7)}`
+      const day = `${key}-15`
+      await db.insertInto('usage_daily').values({ team_id: acme.teamId, project_id: acme.projectId, api_key_id: keyId, meter: 'geocode_requests', day, source: 'api', count: 7 } as never).execute()
+
+      const page = await (await actingAs(acme.owner).get('/api/usage?daily=1&period=previous')).json() as Report
+      const v1 = await (await http.get('/v1/usage', { query: { daily: '1', period: 'previous' }, headers: readKey })).json() as Report
+      expect(page.period.key).toBe(key)
+      expect(page.period.end.slice(0, 7)).toBe(now.toISOString().slice(0, 7))
+      expect(page.daily).toEqual([{ day, meter: 'geocode_requests', count: 7, playground: 0 }])
+      expect(v1.period).toEqual(page.period)
+      expect(v1.daily).toEqual(page.daily)
+      // A period that is over is projected at what it used.
+      for (const meter of page.meters)
+        expect(meter.projected).toBe(meter.used)
+
+      // This period is untouched by it.
+      const current = await (await actingAs(acme.owner).get('/api/usage?daily=1')).json() as Report
+      expect(current.daily.some(row => row.day === day)).toBe(false)
+
+      const refused = await actingAs(acme.owner).get('/api/usage?period=last-year')
+      expect(refused.status).toBe(422)
+      expect(Object.keys((await refused.json() as { errors: Record<string, unknown> }).errors)).toEqual(['period'])
     })
 
     it('reports the state the quota banner shows', async () => {

@@ -10,8 +10,9 @@ import { readUsageFilters, UsageFilterError } from '../../Support/usage-filters'
  * used count, the allowance (`null` when unlimited), the state (`ok`, `warn`,
  * `over`), the overage so far and projected to the period's end; `daily=1`
  * adds the per-day series by endpoint meter, which `project_id` and `key_id`
- * narrow to one project or key of the team. (`key` is taken: it carries a
- * publishable key in tile and embed URLs.)
+ * narrow to one project or key of the team; `period=previous` reports last
+ * month instead. (`key` is taken: it carries a publishable key in tile and
+ * embed URLs.)
  *
  * Needs a secret key with the `usage:read` scope; publishable keys cannot
  * hold it. The numbers are the ones quotas decide on (app/Billing/usage.ts),

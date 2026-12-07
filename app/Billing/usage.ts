@@ -18,7 +18,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { evaluate, nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { entitlementsFor } from './entitlements'
-import { dailyCounter, ENDPOINT_METERS, parseDailyOwner, usageCounter } from './meter'
+import { BILLING_METER_OF, dailyCounter, ENDPOINT_METERS, parseDailyOwner, usageCounter } from './meter'
 import { allowanceOf, quotaPolicy, upgradeUrl } from './policy'
 
 export const BILLING_METERS: readonly BillingMeter[] = ['sessions', 'requests']
@@ -234,4 +234,49 @@ export async function keyUsageTrend(teamId: number, projectId: number, days = 14
       add(owner.keyId, delta.period, delta.meter, delta.delta)
   }
   return trend
+}
+
+/**
+ * Units each key of a team spent over a range of days, by billing meter: the
+ * usage page's "by key" table (#121). `usage_daily` for the range, plus what
+ * this process has counted and not yet written; narrowed to one project or
+ * one endpoint meter. A key with no use in the range is absent.
+ */
+export async function keyUsageTotals(
+  teamId: number,
+  range: { from: string, to: string, projectId?: number, endpoint?: EndpointMeter },
+): Promise<Map<number, Record<BillingMeter, number>>> {
+  const totals = new Map<number, Record<BillingMeter, number>>()
+  const add = (keyId: number, meter: string, count: number): void => {
+    if (!(ENDPOINT_METERS as readonly string[]).includes(meter) || (range.endpoint && meter !== range.endpoint))
+      return
+    const row = totals.get(keyId) ?? { sessions: 0, requests: 0 }
+    row[BILLING_METER_OF[meter as EndpointMeter]] += count
+    totals.set(keyId, row)
+  }
+  let query = db.selectFrom('usage_daily')
+    .select(['api_key_id', 'meter', 'count'])
+    .where('team_id', '=', teamId)
+    .where('day', '>=', range.from)
+    .where('day', '<=', range.to)
+  if (range.projectId !== undefined)
+    query = query.where('project_id', '=', range.projectId)
+  if (range.endpoint !== undefined)
+    query = query.where('meter', '=', range.endpoint)
+  const rows = await query.execute() as Array<{ api_key_id: number | string, meter: string, count: number | string }>
+  for (const row of rows)
+    add(Number(row.api_key_id), String(row.meter), Number(row.count))
+  for (const delta of dailyCounter.buffered(`${teamId}:`)) {
+    const owner = parseDailyOwner(delta.owner)
+    if (!owner || delta.period < range.from || delta.period > range.to)
+      continue
+    if (range.projectId !== undefined && owner.projectId !== range.projectId)
+      continue
+    add(owner.keyId, delta.meter, delta.delta)
+  }
+  for (const [keyId, row] of totals) {
+    if (row.sessions + row.requests === 0)
+      totals.delete(keyId)
+  }
+  return totals
 }

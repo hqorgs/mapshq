@@ -128,11 +128,40 @@ describe('request stats for the overview (#121)', () => {
     }
   })
 
+  it('lists every key of the team with the units it spent over the range', async () => {
+    const keys = async (query = '') => {
+      const res = await actingAs(owner).get(`/api/usage/keys${query}`)
+      return { status: res.status, body: await res.json() as { from: string, to: string, data: Array<Record<string, any>> } }
+    }
+    const { status, body } = await keys()
+    expect(status).toBe(200)
+    expect(body.to).toBe(today)
+    expect(body.data.map(k => k.name)).toEqual(['Server', 'Idle'])
+    // Only the answered searches are billed; the refused one is not.
+    expect(body.data[0]).toMatchObject({ key_id: keyUuid, kind: 'secret', revoked: false, project: 'Stats App', sessions: 0, requests: 4, total: 4 })
+    expect(body.data[1]).toMatchObject({ key_id: otherKeyUuid, total: 0 })
+    // Never any part of the key itself.
+    expect(Object.keys(body.data[0]!).sort()).toEqual(['key_id', 'kind', 'name', 'project', 'project_id', 'requests', 'revoked', 'sessions', 'total'])
+
+    expect((await keys('?endpoint=suggest_sessions')).body.data[0]).toMatchObject({ total: 0 })
+    expect((await keys('?from=2020-01-01&to=2020-01-31')).body.data.every(k => k.total === 0)).toBe(true)
+    const projectId = body.data[0]!.project_id
+    expect((await keys(`?project_id=${projectId}`)).body.data).toHaveLength(2)
+
+    for (const [query, param] of [[`?key_id=${keyUuid}`, 'key_id'], ['?project_id=00000000-0000-4000-8000-000000000000', 'project_id'], ['?from=2026-01-01&to=2026-06-30', 'to']] as const) {
+      const res = await actingAs(owner).get(`/api/usage/keys${query}`)
+      expect(res.status).toBe(422)
+      expect(Object.keys((await res.json() as { errors: Record<string, unknown> }).errors)).toEqual([param])
+    }
+  })
+
   it('shows the stats to every member, like usage, and nobody else', async () => {
     const viewer = await User.create({ name: 'StatsViewer', email: 'viewer@request-stats.test', password: 'correct horse battery staple' })
     await TeamMember.create({ team_id: teamId, user_id: viewer.id, role: 'viewer', status: 'active' })
     expect((await stats('', viewer)).status).toBe(200)
+    expect((await actingAs(viewer).get('/api/usage/keys')).status).toBe(200)
     const stranger = await User.create({ name: 'StatsStranger', email: 'stranger@request-stats.test', password: 'correct horse battery staple' })
     expect((await actingAs(stranger).get('/api/usage/requests')).status).toBeGreaterThanOrEqual(400)
+    expect((await actingAs(stranger).get('/api/usage/keys')).status).toBeGreaterThanOrEqual(400)
   })
 })

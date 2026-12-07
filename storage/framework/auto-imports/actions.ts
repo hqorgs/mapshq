@@ -81,6 +81,7 @@ export const actions = {
   'Actions/Team/TeamSettingsAction': '../../../app/Actions/Team/TeamSettingsAction.ts',
   'Actions/Team/UpdateTeamSecurityAction': '../../../app/Actions/Team/UpdateTeamSecurityAction.ts',
   'Actions/Team/UpdateTeamSettingsAction': '../../../app/Actions/Team/UpdateTeamSettingsAction.ts',
+  'Actions/Usage/TeamKeyUsageAction': '../../../app/Actions/Usage/TeamKeyUsageAction.ts',
   'Actions/Usage/TeamRequestStatsAction': '../../../app/Actions/Usage/TeamRequestStatsAction.ts',
   'Actions/Usage/TeamUsageAction': '../../../app/Actions/Usage/TeamUsageAction.ts',
   'Actions/Usage/UsageAction': '../../../app/Actions/Usage/UsageAction.ts',
