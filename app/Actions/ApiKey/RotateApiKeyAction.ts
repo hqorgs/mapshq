@@ -8,8 +8,10 @@ import { activeKeyCount, findTeamKey, presentKey } from '../../Support/apiKeys'
 import { auditKey } from '../../Support/audit'
 
 /**
- * Replace a key with a new one (#70). The old key keeps working for
- * `config.mapshq.keys.rotationOverlapSeconds` so clients can move without an
+ * Replace a key with a new one (#70). The old key keeps working for the
+ * overlap the member chose (`overlap_seconds`, one of
+ * `config.mapshq.keys.rotationOverlapChoices`, #122), or
+ * `rotationOverlapSeconds` when none is given, so clients can move without an
  * outage, then stops. The new key is in this response only.
  */
 export default new Action({
@@ -29,11 +31,22 @@ export default new Action({
     const max = config.mapshq.keys.maxPerProject
     if (await activeKeyCount(project.id as number) >= max)
       throw new HttpError(409, `A project can have at most ${max} active keys; revoke one before rotating.`)
-    const overlapSeconds = config.mapshq.keys.rotationOverlapSeconds
+    const overlapSeconds = rotationOverlap(request.get('overlap_seconds'))
     const { plaintext, key: successor } = await rotateApiKey(key.id, { overlapSeconds })
     await auditKey('rotated', project, key, { properties: { successor: successor.uuid, successor_hint: successor.hint, overlap_seconds: overlapSeconds } })
     // Mail (#105) and customer webhooks (#86) listen for this.
-    dispatch('key:rotated', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), previous: key.uuid, current: successor.uuid, oldKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString() })
+    dispatch('key:rotated', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), previous: key.uuid, current: successor.uuid, oldKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString(), name: successor.name, kind: successor.kind, hint: successor.hint, previousHint: key.hint })
     return response.json({ data: { ...presentKey(successor), key: plaintext, previousKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString() } }, 201)
   },
 })
+
+/** The overlap a rotation asked for: one of the configured choices, or the default when absent. */
+export function rotationOverlap(raw: unknown): number {
+  const choices = config.mapshq.keys.rotationOverlapChoices as readonly number[]
+  if (raw === undefined || raw === null || raw === '')
+    return config.mapshq.keys.rotationOverlapSeconds
+  const seconds = Number(raw)
+  if (!Number.isInteger(seconds) || !choices.includes(seconds))
+    throw new HttpError(422, `overlap_seconds must be one of ${choices.join(', ')}.`)
+  return seconds
+}

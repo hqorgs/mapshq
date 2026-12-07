@@ -28,6 +28,7 @@ const keyRules = {
   publishableScopes: [...PUBLISHABLE_SCOPES] as string[],
   defaultScopes: { publishable: ['geocode'], secret: ['geocode', 'verify', 'batch', 'tiles'] } as Record<string, string[]>,
   overlapSeconds: config.mapshq.keys.rotationOverlapSeconds,
+  overlapChoices: [...config.mapshq.keys.rotationOverlapChoices] as number[],
   maxPerProject: config.mapshq.keys.maxPerProject,
   cacheTtlSeconds: auth.apiKeys.cacheTtlSeconds,
   header: auth.apiKeys.header,
@@ -46,10 +47,12 @@ function duration(seconds: number): string {
 }
 
 const overlapText = duration(keyRules.overlapSeconds)
+/** The overlaps a rotation offers (#122), worded for the dialog. */
+const overlapOptions = keyRules.overlapChoices.map(seconds => ({ seconds, label: seconds === 0 ? 'None: stop the current key now' : duration(seconds) }))
 const cacheTtlText = duration(keyRules.cacheTtlSeconds)
 const keysDescription = `A revoked key, or a change to a key's rules, takes effect everywhere within ${cacheTtlText}.`
 
-defineClientPayload({ keyRules, overlapText, cacheTtlText })
+defineClientPayload({ keyRules, overlapText, overlapOptions, cacheTtlText })
 </script>
 
 <script client>
@@ -73,6 +76,8 @@ interface ApiKey {
   lastUsedAt: string | null
   revokedAt: string | null
   createdAt: string | null
+  /** Units per day over the last 14 days, oldest first (#122). */
+  usage_14d?: number[]
 }
 
 interface KeyForm {
@@ -121,6 +126,7 @@ const form = state<KeyForm>({ name: '', kind: 'publishable', scopes: ['geocode']
 const formError = state('')
 
 const rotating = state<ApiKey | null>(null)
+const rotationOverlap = state<number>(keyRules.overlapSeconds)
 const revoking = state<ApiKey | null>(null)
 
 // The full key from a create or rotate response, until its dialog closes.
@@ -419,6 +425,12 @@ async function saveKey(event: Event): Promise<void> {
   }
 }
 
+/** Open the rotate dialog with the default overlap chosen. */
+function openRotate(key: ApiKey): void {
+  rotationOverlap.set(keyRules.overlapSeconds)
+  rotating.set(key)
+}
+
 async function rotate(): Promise<void> {
   const key = rotating()
   if (!key || busy())
@@ -426,7 +438,7 @@ async function rotate(): Promise<void> {
   busy.set(true)
   actionError.set('')
   try {
-    const { status, data } = await call(`/api/projects/${encodeURIComponent(projectId())}/keys/${encodeURIComponent(key.id)}/rotate`, 'POST', {})
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(projectId())}/keys/${encodeURIComponent(key.id)}/rotate`, 'POST', { overlap_seconds: rotationOverlap() })
     rotating.set(null)
     if (status !== 201) {
       actionError.set(refused(status, data, 'The key could not be rotated.'))
@@ -542,6 +554,7 @@ load()
               <th scope="col" class="px-4 py-3 font-medium">Restricted to</th>
               <th scope="col" class="px-4 py-3 font-medium">Created</th>
               <th scope="col" class="px-4 py-3 font-medium">Last used</th>
+              <th scope="col" class="px-4 py-3 font-medium">Last 14 days</th>
               <th scope="col" class="px-4 py-3 font-medium">Status</th>
               <th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
             </tr>
@@ -563,11 +576,15 @@ load()
               </td>
               <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ day(key.createdAt) }}</td>
               <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ key.lastUsedAt ? moment(key.lastUsedAt) : 'Never' }}</td>
+              <td class="px-4 py-3 align-top" data-keys="trend">
+                <Sparkline :data="key.usage_14d || []" :label="`${key.name}: requests per day, last 14 days`" area className="w-28" />
+                <span class="block mt-1 text-fg-muted text-xs">{{ (key.usage_14d || []).reduce((a, b) => a + b, 0).toLocaleString('en-US') }} in 14 days</span>
+              </td>
               <td class="px-4 py-3 whitespace-nowrap align-top"><Badge size="sm" :variant="stateVariant(key)">{{ stateLabel(key) }}</Badge></td>
               <td class="px-4 py-3 text-right whitespace-nowrap align-top">
                 <div :if="canManage() && !key.revokedAt" class="flex gap-2 justify-end">
                   <button type="button" @click="openEdit(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Edit</button>
-                  <button :if="keyState(key) === 'active'" type="button" @click="rotating.set(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rotate</button>
+                  <button :if="keyState(key) === 'active'" type="button" @click="openRotate(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rotate</button>
                   <button type="button" @click="revoking.set(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Revoke</button>
                 </div>
               </td>
@@ -672,8 +689,12 @@ load()
   <DialogPanel className="max-w-md w-full">
     <DialogTitle>Rotate "{{ rotating()?.name }}"?</DialogTitle>
     <DialogDescription>
-      A new key with the same scopes and restrictions is issued now and shown once. The current key, {{ rotating()?.hint }}, keeps working for {{ overlapText }} so your clients can move without an outage, then stops on its own.
+      A new key with the same scopes and restrictions is issued now and shown once. The current key, {{ rotating()?.hint }}, keeps working for the overlap you choose so your clients can move without an outage, then stops on its own.
     </DialogDescription>
+    <label for="rotation-overlap" class="block mb-1.5 mt-4 font-medium text-fg-muted text-xs">Keep the current key working for</label>
+    <select id="rotation-overlap" data-keys="overlap" @change="rotationOverlap.set(Number($event.target.value))" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+      <option :for="option in overlapOptions" :value="option.seconds" :selected="rotationOverlap() === option.seconds">{{ option.label }}</option>
+    </select>
     <div class="flex gap-3 justify-end mt-6">
       <button type="button" @click="rotating.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
       <button type="button" :disabled="busy()" @click="rotate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Rotate key</button>

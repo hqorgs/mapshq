@@ -1,6 +1,7 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { updateApiKey } from '@stacksjs/auth'
 import { HttpError } from '@stacksjs/error-handling'
+import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { checkKeyRules, findTeamKey, presentKey, stringList } from '../../Support/apiKeys'
 import { auditKey } from '../../Support/audit'
@@ -34,8 +35,12 @@ export default new Action({
       if (JSON.stringify(before[field]) !== JSON.stringify(after[field]))
         changes[field] = { from: before[field], to: after[field] }
     }
-    if (Object.keys(changes).length > 0)
+    if (Object.keys(changes).length > 0) {
       await auditKey('updated', project, updated!, { changes })
+      // Mail to the team's key managers, naming what changed (#105, #122).
+      const fields = Object.keys(changes).map(field => ({ allowed_origins: 'allowedOrigins', allowed_ips: 'allowedIps' } as Record<string, string>)[field] ?? field)
+      dispatch('key:updated', { teamId: Number(project.team_id), projectId: Number(project.id), project: String(project.uuid), key: updated!.uuid, name: updated!.name, kind: updated!.kind, hint: updated!.hint, fields })
+    }
     return response.json({ data: presentKey(updated!) })
   },
 })

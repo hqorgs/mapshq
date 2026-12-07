@@ -154,7 +154,10 @@ const mapshq = {
 
   /** API keys (#70): how long a rotated key keeps working, so clients move without an outage. */
   keys: {
+    /** The overlap a rotation gets when it names none. */
     rotationOverlapSeconds: 24 * 60 * 60,
+    /** The overlaps a member may choose when rotating (#122): none, an hour, a day, a week. */
+    rotationOverlapChoices: [0, 60 * 60, 24 * 60 * 60, 7 * 24 * 60 * 60],
     /** Keys per project, a bound on abuse rather than a plan limit. */
     maxPerProject: 50,
     /**

@@ -3,9 +3,13 @@ import { defineEvents } from '@stacksjs/events'
 declare module '@stacksjs/events' {
   interface AppEvents {
     /** A project's API key was replaced (#70); the old one works until `oldKeyValidUntil`. */
-    'key:rotated': { teamId: number, projectId: number | undefined, project: string, previous: string | null, current: string | null, oldKeyValidUntil: string }
+    /** A key was created (#70); mailed to the team's key managers (#105, #122). */
+    'key:created': { teamId: number, projectId: number, project: string, key: string | null, name: string, kind: string, hint: string | null }
+    /** A key's name, scopes or restrictions changed; `fields` names what changed (#105, #122). */
+    'key:updated': { teamId: number, projectId: number, project: string, key: string | null, name: string, kind: string, hint: string | null, fields: string[] }
+    'key:rotated': { teamId: number, projectId: number | undefined, project: string, previous: string | null, current: string | null, oldKeyValidUntil: string, name?: string, kind?: string, hint?: string, previousHint?: string }
     /** A project's API key was revoked (#70); it stops working within the key cache's TTL. */
-    'key:revoked': { teamId: number, projectId: number | undefined, project: string, key: string | null, name: string, kind: string }
+    'key:revoked': { teamId: number, projectId: number | undefined, project: string, key: string | null, name: string, kind: string, hint?: string }
     /** A team's billing meter crossed a notice threshold this period (#81); emailed once. */
     'usage:threshold_reached': { teamId: number, meter: 'sessions' | 'requests', period: string, threshold: number, used: number, limit: number }
     /**
@@ -52,6 +56,8 @@ export default defineEvents({
   'user:registered': ['SendWelcomeEmail'],
   // Customer webhooks (#86) listen to the events below from app/Listeners/Webhooks/,
   // and batch mail (#143) from app/Listeners/Batch/, each declaring its own `listensTo`.
+  'key:created': [],
+  'key:updated': [],
   'key:rotated': [],
   'key:revoked': [],
   'usage:threshold_reached': [],

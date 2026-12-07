@@ -194,3 +194,44 @@ export async function hqMeterReadings(teamId: number): Promise<MeterReading[]> {
   const granted = await entitlementsFor(teamId)
   return report.meters.map(meter => ({ meter: meter.meter, used: meter.used, limit: meter.limit, period: meter.period, policy: quotaPolicy(granted) }))
 }
+
+/** UTC `YYYY-MM-DD` of the `days` days ending today, oldest first. */
+function trailingDays(days: number, now: Date): string[] {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  return Array.from({ length: days }, (_, i) => new Date(today - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10))
+}
+
+/**
+ * Units each key of a project spent per day over the last `days` days,
+ * oldest first, every endpoint meter together: the sparkline beside each key
+ * on the keys page (#122). One query for the whole project, plus what this
+ * process has counted and not yet written. A key with no use has all zeros.
+ */
+export async function keyUsageTrend(teamId: number, projectId: number, days = 14, now = new Date()): Promise<Map<number, number[]>> {
+  const span = trailingDays(days, now)
+  const index = new Map(span.map((day, i) => [day, i]))
+  const trend = new Map<number, number[]>()
+  const add = (keyId: number, day: string, meter: string, count: number): void => {
+    const at = index.get(day)
+    if (at === undefined || !(ENDPOINT_METERS as readonly string[]).includes(meter))
+      return
+    const row = trend.get(keyId) ?? Array.from({ length: days }, () => 0)
+    row[at]! += count
+    trend.set(keyId, row)
+  }
+  const rows = await db.selectFrom('usage_daily')
+    .select(['api_key_id', 'day', 'meter', 'count'])
+    .where('team_id', '=', teamId)
+    .where('project_id', '=', projectId)
+    .where('day', '>=', span[0]!)
+    .where('day', '<=', span[span.length - 1]!)
+    .execute() as Array<{ api_key_id: number | string, day: string, meter: string, count: number | string }>
+  for (const row of rows)
+    add(Number(row.api_key_id), String(row.day), String(row.meter), Number(row.count))
+  for (const delta of dailyCounter.buffered(`${teamId}:${projectId}:`)) {
+    const owner = parseDailyOwner(delta.owner)
+    if (owner && owner.projectId === projectId)
+      add(owner.keyId, delta.period, delta.meter, delta.delta)
+  }
+  return trend
+}

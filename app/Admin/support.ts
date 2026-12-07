@@ -172,6 +172,6 @@ export async function revokeCustomerKey(staff: Staff, teamId: number, keyUuid: s
   const record = { id: Number(key.id), uuid: key.uuid, name: key.name, kind: key.kind, hint: key.hint }
   // In the customer's own log, as when they revoke it themselves.
   await auditKey('revoked', project as { id: unknown, uuid: unknown, team_id: unknown }, record, { properties: { by: 'support' } })
-  dispatch('key:revoked', { teamId, projectId: Number(project.id), project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind })
+  dispatch('key:revoked', { teamId, projectId: Number(project.id), project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind, hint: String(key.hint) })
   await recordSupport(staff, 'key_revoked', teamId, `Revoked the key ${key.name} (${key.hint}) at the customer's request`, reason, { key: key.uuid })
 }

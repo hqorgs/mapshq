@@ -20,8 +20,8 @@ export default new Action({
       return response.json({ data: { id: key.uuid, revoked: true } })
     await revokeApiKey(key.id)
     await auditKey('revoked', project, key)
-    // Customer webhooks (#86) listen for this.
-    dispatch('key:revoked', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind })
+    // Customer webhooks (#86) and the key managers' mail (#105) listen for this.
+    dispatch('key:revoked', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind, hint: key.hint })
     return response.json({ data: { id: key.uuid, revoked: true } })
   },
 })

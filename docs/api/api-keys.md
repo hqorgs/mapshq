@@ -24,15 +24,18 @@ not in the dashboard after its dialog is closed.
   A team with no project yet creates its first one from the empty state.
 - **The list.** Each key's name, type, hint, scopes, origins or IP ranges, created and last used
   dates and status: active, valid until a date (a rotated key, or one created with an expiry),
-  expired or revoked. Revoked and expired keys are hidden until asked for. The page shows how many
+  expired or revoked, and a sparkline of its requests per day over the last 14 days with their
+  total. Revoked and expired keys are hidden until asked for. The page shows how many
   of the project's `keys.maxPerProject` (50) active keys are in use.
 - **Create.** Name, type, scopes, origins (publishable) or IP ranges (secret), and an optional
   expiry date. The form warns, and will not submit, while a publishable key has no origin.
 - **The new key.** Shown in the key field (`<SecretField>` from `@stacksjs/components`) with show
   and copy buttons, once. Closing the dialog drops it from the page's memory.
 - **Edit.** Rename a key or change its scopes and restrictions; the key itself does not change.
-- **Rotate.** Issues a new key with the same rules, shown once. The old key keeps working for
-  `keys.rotationOverlapSeconds` (24 hours), then stops on its own.
+- **Rotate.** Issues a new key with the same rules, shown once. The old key keeps working for the
+  overlap chosen in the dialog, one of `keys.rotationOverlapChoices` (none, an hour, a day or a
+  week; `keys.rotationOverlapSeconds`, 24 hours, is preselected), then stops on its own. None stops
+  it at once, for a key that leaked.
 - **Revoke.** After a confirmation stating the effect. Requests with the key are refused at once by
   the process that revoked it and within `auth.apiKeys.cacheTtlSeconds` (30 seconds) by every
   other one; the page states that figure.
@@ -51,6 +54,11 @@ Every create, change, rotation and revocation is written to the audit log
 `api_key.revoked`. Rotations and revocations are also sent to customer webhooks
 ([webhooks.md](webhooks.md)).
 
+Each of those changes is also emailed to the team's owners and admins who have not turned off the
+**API key changes** notice in their notification settings. The email names the project and the key
+by its label and last four characters, never the key or its hint, says which fields changed, and for
+a rotation when the previous key stops working; it links back to this page.
+
 ## Endpoints
 
 All under `/api/projects`, signed in, for the current team. Another team's project or key answers
@@ -63,15 +71,16 @@ All under `/api/projects`, signed in, for the current team. Another team's proje
 | `GET /api/projects/{project}/keys` | `keys.view` | `{ data: [key] }`, hints only |
 | `POST /api/projects/{project}/keys` | `keys.manage` | Creates a key; `201 { data: { ...key, key } }` |
 | `PATCH /api/projects/{project}/keys/{key}` | `keys.manage` | Changes `name`, `scopes`, `allowed_origins` or `allowed_ips` |
-| `POST /api/projects/{project}/keys/{key}/rotate` | `keys.manage` | `201 { data: { ...key, key, previousKeyValidUntil } }` |
+| `POST /api/projects/{project}/keys/{key}/rotate` `{ overlap_seconds? }` | `keys.manage` | `201 { data: { ...key, key, previousKeyValidUntil } }`; `overlap_seconds` is one of `keys.rotationOverlapChoices` |
 | `POST /api/projects/{project}/keys/{key}/revoke` | `keys.manage` | `{ data: { id, revoked: true } }` |
 
 A key is `{ id, name, kind, prefix, hint, scopes, allowedOrigins, allowedIps, expiresAt,
-lastUsedAt, revokedAt, createdAt }`. Creating takes `{ name, kind, scopes?, allowed_origins?,
+lastUsedAt, revokedAt, createdAt }`; the list adds `usage_14d`, its billed units per day over the last
+14 days, oldest first and today last. Creating takes `{ name, kind, scopes?, allowed_origins?,
 allowed_ips?, expires_at? }`; without scopes a publishable key gets `geocode` and a secret key every
 scope but `usage:read` and `debug`.
 
 | Status | When |
 |---|---|
 | 409 | The project is archived; the key is revoked (edit, rotate) or suspended (rotate); or the project already has `keys.maxPerProject` active keys (create, rotate). A rotated key counts until its overlap ends |
-| 422 | A missing or overlong name, an unknown scope, a scope a publishable key cannot hold, a publishable key without an origin, an origin on a secret key or an IP range on a publishable one, a malformed origin or IP range, or an expiry in the past |
+| 422 | A missing or overlong name, an unknown scope, a scope a publishable key cannot hold, a publishable key without an origin, an origin on a secret key or an IP range on a publishable one, a malformed origin or IP range, an expiry in the past, or an `overlap_seconds` that is not one of the choices |

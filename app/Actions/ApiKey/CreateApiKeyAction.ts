@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { createApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { HttpError } from '@stacksjs/error-handling'
+import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { auditKey } from '../../Support/audit'
@@ -47,6 +48,8 @@ export default new Action({
 
     const { plaintext, key } = await createApiKey({ owner, name: String(request.get('name')).trim(), ...rules, expiresAt: expires })
     await auditKey('created', project, key, { properties: { scopes: key.scopes } })
+    // Mail to the team's key managers (#105, #122).
+    dispatch('key:created', { teamId: Number(project.team_id), projectId: Number(project.id), project: String(project.uuid), key: key.uuid, name: key.name, kind: key.kind, hint: key.hint })
     return response.json({ data: { ...presentKey(key), key: plaintext } }, 201)
   },
 })

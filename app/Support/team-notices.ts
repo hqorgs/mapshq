@@ -50,6 +50,12 @@ export const TEAM_NOTICES = {
     roles: ['owner', 'admin'],
     ownersAlways: false,
   },
+  key_changes: {
+    label: 'API key changes',
+    description: 'A key was created, had its scopes or restrictions changed, was rotated or was revoked. The email names the key by its label and last four characters, never the key.',
+    roles: ['owner', 'admin'],
+    ownersAlways: false,
+  },
   batch_ended: {
     label: 'Batch geocoding results',
     description: 'A batch geocoding job finished or failed. It goes to the member who created the key that submitted it, or to owners and admins when nobody did.',

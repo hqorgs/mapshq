@@ -94,6 +94,9 @@ describe('batch notifications (#143)', () => {
       await TeamMember.create({ team_id: teamId, user_id: people[role].id, role, status: 'active' })
     }
     await recordTermsAcceptance(teamId, currentTermsVersion())
+    // The keys these tests make would mail owners and admins too (#105): only batch mail is under test.
+    for (const role of ['owner', 'admin'] as Role[])
+      await setNoticePreferences(people[role].id, { key_changes: false })
     await db.insertInto('subscriptions').values({ type: 'default', plan: 'mapshq_business_monthly', provider_id: 'sub_test_notify', provider_status: 'active', unit_price: 0, provider_type: 'stripe', owner_type: 'team', owner_id: String(teamId) } as never).execute()
     invalidateEntitlements({ type: 'team', id: teamId })
     const created = await actingAs(people.owner).post('/api/projects', { name: 'Geocoder' })

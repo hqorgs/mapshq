@@ -60,7 +60,7 @@ describe('API keys page (#122): rendering', () => {
   })
 
   it('has the project picker, the key list, the create control and the empty states', () => {
-    for (const marker of ['project', 'list', 'create', 'empty', 'no-projects', 'forbidden', 'view-only', 'origin-warning', 'snippet'])
+    for (const marker of ['project', 'list', 'create', 'empty', 'no-projects', 'forbidden', 'view-only', 'origin-warning', 'snippet', 'trend', 'overlap'])
       expect(html).toContain(`data-keys="${marker}"`)
     expect(html).toContain('data-stx-empty-state')
     expect(html).toContain('data-stx-code-block')
@@ -71,6 +71,12 @@ describe('API keys page (#122): rendering', () => {
     expect(html).toContain('data-stx-secret-field')
     expect(html).toContain('This cannot be undone')
     expect(html).toContain('this is the only time it is shown')
+  })
+
+  it('draws each key\'s last 14 days of requests as a sparkline, and offers the configured rotation overlaps', () => {
+    expect(html).toContain('data-stx-sparkline')
+    expect(html).toContain(':data="key.usage_14d || []"')
+    expect(html).toContain(`"overlapChoices":${JSON.stringify(config.mapshq.keys.rotationOverlapChoices)}`)
   })
 
   it('states the key-cache TTL and rotation overlap from config, and the scopes the API accepts', () => {
@@ -302,6 +308,27 @@ describe('API keys page (#122): the flows it drives', () => {
     expect(roleCan('member', 'keys.manage')).toBe(config.mapshq.teamPermissions['keys.manage'].includes('member'))
     const res = await create(developer, { name: 'Developer key', kind: 'secret', scopes: ['geocode'], allowed_origins: [], allowed_ips: [] })
     expect(res.status).toBe(roleCan('member', 'keys.manage') ? 201 : 403)
+  })
+
+  it('lists each key with its requests per day over the last 14 days, oldest first, today last', async () => {
+    const created = (await (await create(owner, { name: 'Trending', kind: 'secret', scopes: ['geocode'], allowed_origins: [], allowed_ips: [] })).json() as { data: Key }).data
+    const key = await db.selectFrom('api_keys').select(['id']).where('uuid', '=', created.id).executeTakeFirstOrThrow() as { id: number }
+    const owning = await db.selectFrom('projects').select(['id']).where('uuid', '=', project).executeTakeFirstOrThrow() as { id: number }
+    const row = { id: key.id, project_id: owning.id }
+    const today = new Date().toISOString().slice(0, 10)
+    const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10)
+    const longAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
+    for (const [day, meter, count] of [[today, 'geocode_requests', 7], [today, 'suggest_sessions', 3], [fiveDaysAgo, 'geocode_requests', 4], [longAgo, 'geocode_requests', 99]] as const)
+      await db.insertInto('usage_daily').values({ team_id: teamId, project_id: row.project_id, api_key_id: row.id, meter, day, source: 'api', count } as never).execute()
+
+    const listed = (await listKeys(owner)) as Array<Key & { usage_14d: number[] }>
+    const trend = listed.find(k => k.id === created.id)!.usage_14d
+    expect(trend).toHaveLength(14)
+    expect(trend[13]).toBe(10)
+    expect(trend[8]).toBe(4)
+    expect(trend.reduce((a, b) => a + b, 0)).toBe(14)
+    // A key with no traffic has a flat line, not a missing one.
+    expect(listed.filter(k => k.id !== created.id).every(k => k.usage_14d.length === 14)).toBe(true)
   })
 
   it('keeps another team out with 404', async () => {
