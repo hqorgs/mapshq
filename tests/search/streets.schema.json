@@ -170,6 +170,16 @@
       "locale": ""
     },
     {
+      "name": "d_localities",
+      "type": "string[]",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
       "name": "bbox",
       "type": "float[]",
       "index": false,
