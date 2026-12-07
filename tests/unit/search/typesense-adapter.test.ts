@@ -2,7 +2,7 @@ import type { SearchEngineDriver } from '@stacksjs/types'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
-import { TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, geoCell, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
 function fakeDriver(options: { hang?: boolean } = {}) {
@@ -58,6 +58,41 @@ describe('Typesense adapter (#46)', () => {
     const started = performance.now()
     await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
     expect(performance.now() - started).toBeLessThan(1000)
+  })
+
+  it('narrows a bbox to the cells it overlaps, for streets that have no indexed geopoint', async () => {
+    const { driver, calls } = fakeDriver()
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const bbox: [number, number, number, number] = [2.2, 48.8, 2.45, 48.9]
+    await index.search([{ text: 'rivoli', bbox }])
+    expect(calls[0]![0]!.filter_by).toBe(`cell:=[${geoCell(48.8, 2.2)}]`)
+
+    // With proximity too, the near sub-query keeps only the 3×3 cells inside the box.
+    await index.search([{ text: 'rivoli', bbox: [2, 48, 3, 49.4], proximity: { lat: 48.85, lng: 2.35 } }])
+    const [near, global] = calls[1]!
+    const nearCells = String(near!.filter_by).match(/\d+/g)!.map(Number)
+    const boxCells = cellsInBbox([2, 48, 3, 49.4])!
+    expect(nearCells.length).toBeGreaterThan(0)
+    expect(nearCells.every(c => boxCells.includes(c))).toBe(true)
+    expect(global!.filter_by).toBe(`cell:=[${boxCells.join(',')}]`)
+  })
+
+  it('crosses the antimeridian and leaves a continent-sized bbox to the exact filter', () => {
+    const cells = cellsInBbox([179.6, -17, -179.6, -16.6])!
+    expect(cells).toContain(geoCell(-16.8, 179.8))
+    expect(cells).toContain(geoCell(-16.8, -179.8))
+    expect(cells).not.toContain(geoCell(-16.8, 0))
+    expect(cellsInBbox([-130, 20, -60, 55])).toBeUndefined()
+  })
+
+  it('passes the caller\'s remaining time as search_cutoff_ms, never above the configured cutoff', async () => {
+    const { driver, calls } = fakeDriver()
+    config.mapshq.typesense.searchCutoffMs = 40
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    await index.search([{ text: 'pennsy' }], { cutoffMs: 12.3 })
+    await index.search([{ text: 'pennsy' }], { cutoffMs: 400 })
+    expect(calls[0]![0]!.search_cutoff_ms).toBe(13)
+    expect(calls[1]![0]!.search_cutoff_ms).toBe(40)
   })
 
   it('is unavailable with no active release', async () => {
