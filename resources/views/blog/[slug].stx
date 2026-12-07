@@ -22,11 +22,11 @@ const navActive = '/blog'
 const authors = post ? post.authors.map(a => a.name).filter(Boolean) : []
 const updated = post?.frontmatter.updated || undefined
 const tags = postTags(post?.frontmatter.tags)
-const ogType = 'article'
+const ogType = 'article' as const
 const article = post ? { publishedTime: post.date, ...(updated ? { modifiedTime: updated } : {}), ...(authors[0] ? { author: authors[0] } : {}), tags } : undefined
 // A post's own `image:` is its preview; otherwise its generated card.
 const pageImage = post?.image || socialImageFor(canonicalPath)
-const structuredData = post ? articleData({ title: post.title, description: post.description, path: canonicalPath, publishedTime: post.date, modifiedTime: updated, authors: authors.length ? authors : ['MapsHQ'], image: pageImage, tags }) : null
+const structuredData = post ? articleData({ title: post.title, description: post.description, path: canonicalPath, publishedTime: post.date, modifiedTime: updated, authors: authors.length ? authors : ['MapsHQ'], image: pageImage, tags }) : undefined
 const html = post ? renderPostBody(post.body, { publicDir: join(process.cwd(), 'public') }) : ''
 const day = post ? formatPostDate(post.date) : ''
 const byline = joinNames(authors)
