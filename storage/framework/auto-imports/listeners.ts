@@ -5,12 +5,15 @@
 // resolves. Values are paths rather than import thunks on purpose: thunks
 // would make every compilation that touches a name resolve every module.
 export const listeners = {
+  'Changelog/RecordDataRefresh': '../../../app/Listeners/Changelog/RecordDataRefresh.ts',
   'Legal/RecordSignupTerms': '../../../app/Listeners/Legal/RecordSignupTerms.ts',
   'Security/PasskeyAdded': '../../../app/Listeners/Security/PasskeyAdded.ts',
   'Security/PasskeyRemoved': '../../../app/Listeners/Security/PasskeyRemoved.ts',
   'Security/RecoveryCodesRegenerated': '../../../app/Listeners/Security/RecoveryCodesRegenerated.ts',
   'Security/TwoFactorDisabled': '../../../app/Listeners/Security/TwoFactorDisabled.ts',
   'Security/TwoFactorEnabled': '../../../app/Listeners/Security/TwoFactorEnabled.ts',
+  'Webhooks/BatchCompleted': '../../../app/Listeners/Webhooks/BatchCompleted.ts',
+  'Webhooks/BatchFailed': '../../../app/Listeners/Webhooks/BatchFailed.ts',
   'Webhooks/KeyRevoked': '../../../app/Listeners/Webhooks/KeyRevoked.ts',
   'Webhooks/KeyRotated': '../../../app/Listeners/Webhooks/KeyRotated.ts',
   'Webhooks/PaymentFailed': '../../../app/Listeners/Webhooks/PaymentFailed.ts',

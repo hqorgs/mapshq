@@ -1,0 +1,281 @@
+<script server>
+/**
+ * One customer account (#127): team, members, plan and subscription, usage
+ * against limits (the numbers the customer's overview shows), quota grants,
+ * projects with key labels, abuse flags, support history, and the support
+ * actions, each with a required reason. Keys appear by name and hint only.
+ * Staff only.
+ */
+import { customerAccount, customerUsage } from '~/app/Admin/customers'
+import { MAX_FLAG_DAYS } from '~/app/Admin/flags'
+import { MAX_GRANT_DAYS, MAX_TRIAL_DAYS } from '~/app/Admin/support'
+import { count, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const id = Number(params.id)
+const account = Number.isInteger(id) && id > 0 ? await customerAccount(id) : null
+if (!account)
+  notFound()
+const usage = account ? await customerUsage(account.team.id, 30) : null
+
+const pageTitle = account ? account.team.name : 'Customer'
+const navActive = '/admin/customers'
+const maxDay = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const grantMax = maxDay(MAX_GRANT_DAYS)
+const trialMax = maxDay(MAX_TRIAL_DAYS)
+const flagMax = maxDay(MAX_FLAG_DAYS)
+/** A flag value as text: on, off, or the JSON of a variant. */
+const flagText = (value: unknown): string => value === true ? 'on' : value === false || value === null ? 'off' : JSON.stringify(value)
+const busiestDay = usage ? Math.max(1, ...usage.days.map(d => usage.meters.reduce((sum, m) => sum + Number(d[m] ?? 0), 0))) : 1
+/** Units of `meter` that grants add to this period's allowance. */
+const grantedOf = (meter: string): number => account ? account.billing.granted[meter === 'sessions' ? 'sessions' : 'requests'] : 0
+const dayTotals = usage ? usage.days.map(d => ({ day: d.day, total: usage.meters.reduce((sum, m) => sum + Number(d[m] ?? 0), 0) })) : []
+
+defineClientPayload({ teamId: account?.team.id ?? 0 })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+const status = state('')
+
+/** POST a support action; reload on success so every panel shows the result. */
+async function act(event: SubmitEvent): Promise<void> {
+  event.preventDefault()
+  const form = event.target as HTMLFormElement
+  const body = Object.fromEntries(new FormData(form).entries())
+  status.set('Working…')
+  const res = await fetch(form.dataset.action ?? '', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (!res) {
+    status.set('Network error; nothing was changed.')
+    return
+  }
+  if (res.ok) {
+    location.reload()
+    return
+  }
+  const data = await res.json().catch(() => ({})) as { message?: string, error?: string }
+  status.set(data.message || data.error || `Refused (${res.status}).`)
+}
+
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]'))
+  form.addEventListener('submit', event => act(event as SubmitEvent))
+</script>
+
+@extends('admin')
+@section('content')
+@if(account)
+<p class="mb-4 text-sm"><a href="/admin/customers" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Customers</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ account.team.name }}</span></p>
+<PageHeader eyebrow="Team #{{ account.team.id }} · {{ account.billing.plan }} · {{ account.billing.status }}" title="{{ account.team.name }}">
+  @if(account.team.suspension)
+    <span class="inline-block px-3 py-1 font-medium text-red-700 text-sm dark:text-red-400 bg-red-500/10 rounded-full" data-admin="suspended">Suspended</span>
+  @endif
+  @if(account.internal)
+    <span class="inline-block px-3 py-1 font-medium text-accent text-sm bg-accent/10 rounded-full" data-admin="internal" title="One of our own apps: metered, never capped or invoiced">Internal</span>
+  @endif
+</PageHeader>
+
+<p class="py-2 text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
+
+<dl class="grid gap-4 grid-cols-2 sm:grid-cols-4 py-4">
+  <div><dt class="text-fg-muted text-sm">Created</dt><dd class="mt-1 text-fg">{{ when(account.team.createdAt) }}</dd></div>
+  <div><dt class="text-fg-muted text-sm">Terms accepted</dt><dd class="mt-1 text-fg">{{ when(account.team.termsAcceptedAt) }}</dd></div>
+  <div><dt class="text-fg-muted text-sm">Two-factor required</dt><dd class="mt-1 text-fg">{{ account.team.requireTwoFactor ? 'Yes' : 'No' }}</dd></div>
+  <div><dt class="text-fg-muted text-sm">Elsewhere</dt><dd class="flex gap-2 mt-1 text-fg text-sm">@if(account.links.logs)<a href="{{ account.links.logs }}" class="underline" rel="noopener">LogHQ</a>@endif @if(account.links.errors)<a href="{{ account.links.errors }}" class="underline" rel="noopener">BugHQ</a>@endif @if(account.links.stripe)<a href="{{ account.links.stripe }}" class="underline" rel="noopener">Stripe</a>@endif</dd></div>
+</dl>
+@if(account.team.suspension)
+  <p class="p-3 text-red-700 text-sm dark:text-red-400 bg-red-500/5 border border-red-500/20 rounded-panel">Since {{ when(account.team.suspension.since) }}. API callers see: “{{ account.team.suspension.reason }}”</p>
+@endif
+
+<Section id="usage" title="Usage this period" description="What the customer's overview shows.">
+  <div class="grid gap-4 sm:grid-cols-2" data-admin="usage">
+    @foreach(account.usage.meters as meter)
+      <div class="p-4 border border-line rounded-panel" data-meter="{{ meter.meter }}">
+        <p class="capitalize text-fg-muted text-sm">{{ meter.meter }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-2xl text-fg">{{ count(meter.used) }} <span class="font-normal text-base text-fg-muted">of {{ meter.limit === null ? 'unlimited' : count(meter.limit) }}</span></p>
+        <p class="mt-1 text-fg-muted text-sm">{{ meter.state }}@if(grantedOf(meter.meter)) · includes {{ count(grantedOf(meter.meter)) }} granted@endif</p>
+      </div>
+    @endforeach
+  </div>
+  @if(usage)
+  <div class="mt-6" data-admin="daily">
+    <p class="text-fg-muted text-sm">Last 30 days, all endpoints ({{ usage.from }} to {{ usage.to }})@if(usage.playground) · {{ count(usage.playground) }} from the playground@endif</p>
+    <div class="flex gap-px items-end mt-2 h-24" aria-hidden="true">
+      @foreach(dayTotals as d)
+        <div class="flex-1 bg-accent/60 rounded-t-sm" style="height: {{ Math.max(2, Math.round(d.total / busiestDay * 100)) }}%" title="{{ d.day }}: {{ count(d.total) }}"></div>
+      @endforeach
+    </div>
+    <table class="mt-4 w-full text-left text-sm" data-admin="usage-keys">
+      <caption class="sr-only">Units by key over 30 days</caption>
+      <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Key</th>@foreach(usage.meters as m)<th class="pr-4 py-2 font-medium text-right">{{ m }}</th>@endforeach</tr></thead>
+      <tbody>
+        @foreach(usage.keys as k)
+          <tr class="border-b border-line"><td class="pr-4 py-2">{{ k.name }} <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span></td>@foreach(usage.meters as m)<td class="pr-4 py-2 tabular-nums text-right">{{ count(k.byMeter[m] ?? 0) }}</td>@endforeach</tr>
+        @endforeach
+      </tbody>
+    </table>
+    <p class="mt-2 text-fg-muted text-xs">Status codes and countries are in the request logs (LogHQ).</p>
+  </div>
+  @endif
+</Section>
+
+<Section id="billing" title="Plan and subscription">
+  @if(account.billing.subscription)
+    <dl class="grid gap-4 grid-cols-2 sm:grid-cols-4" data-admin="subscription">
+      <div><dt class="text-fg-muted text-sm">Price</dt><dd class="mt-1 font-mono text-fg text-sm">{{ account.billing.subscription.pricingKey ?? '—' }}</dd></div>
+      <div><dt class="text-fg-muted text-sm">Stripe status</dt><dd class="mt-1 text-fg">{{ account.billing.subscription.status }}</dd></div>
+      <div><dt class="text-fg-muted text-sm">Trial ends</dt><dd class="mt-1 text-fg">{{ when(account.billing.subscription.trialEndsAt) }}</dd></div>
+      <div><dt class="text-fg-muted text-sm">Ends</dt><dd class="mt-1 text-fg">{{ when(account.billing.subscription.endsAt) }}</dd></div>
+    </dl>
+  @else
+    <p class="text-fg">Free plan, no subscription.</p>
+  @endif
+</Section>
+
+<Section id="actions" title="Support actions" description="Each needs a reason other staff will read on this page. Refunds and credit notes are in Stripe.">
+  <div class="grid gap-6 lg:grid-cols-2">
+    <form data-action="/api/admin/customers/{{ account.team.id }}/grants" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="grant-form">
+      <h3 class="font-medium text-fg">Temporary quota increase</h3>
+      <div class="flex gap-2">
+        <label class="flex-1 text-sm">Meter<select name="meter" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control"><option value="requests">requests</option><option value="sessions">sessions</option></select></label>
+        <label class="flex-1 text-sm">Units<input name="amount" type="number" min="1" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+        <label class="flex-1 text-sm">Until<input name="expires_at" type="date" max="{{ grantMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      </div>
+      <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Grant</button>
+    </form>
+
+    @if(account.billing.subscription && account.billing.subscription.status === 'trialing')
+    <form data-action="/api/admin/customers/{{ account.team.id }}/trial" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="trial-form">
+      <h3 class="font-medium text-fg">Extend the trial</h3>
+      <label class="text-sm">New trial end<input name="until" type="date" max="{{ trialMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Extend</button>
+    </form>
+    @endif
+
+    @if(account.team.suspension)
+    <form data-action="/api/admin/customers/{{ account.team.id }}/unsuspend" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="unsuspend-form">
+      <h3 class="font-medium text-fg">Restore API access</h3>
+      <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Restore</button>
+    </form>
+    @else
+    <form data-action="/api/admin/customers/{{ account.team.id }}/suspend" class="flex flex-col gap-2 p-4 border border-red-500/30 rounded-panel" data-admin="suspend-form">
+      <h3 class="font-medium text-fg">Suspend API access</h3>
+      <label class="text-sm">Reason, for staff<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <label class="text-sm">Message API callers see (optional)<input name="public_reason" maxlength="255" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-red-600 rounded-control">Suspend</button>
+    </form>
+    @endif
+  </div>
+</Section>
+
+<Section id="flags" title="Feature flags" description="Each flag's value for this account. A decision here outranks a rollout; one with an end date lapses then. All flags: /admin/flags.">
+  <ul class="divide-line divide-y" data-admin="flags">
+    @foreach(account.flags as flag)
+      <li class="flex flex-wrap gap-3 items-center py-3" data-flag="{{ flag.name }}" data-value="{{ flagText(flag.value) }}" data-source="{{ flag.source }}">
+        <span class="font-mono text-fg text-sm">{{ flag.name }}</span>
+        <span class="text-fg text-sm">{{ flagText(flag.value) }}</span>
+        <span class="text-fg-muted text-sm">@if(flag.source === 'decision')decided for this account@if(flag.expiresAt) until {{ when(flag.expiresAt) }}@endif @else default@endif</span>
+        <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ account.team.id }}" class="flex flex-wrap gap-2 ml-auto">
+          <label class="sr-only" for="flag-value-{{ flag.name }}">Value</label>
+          <select id="flag-value-{{ flag.name }}" name="value" class="px-2 py-1 text-sm bg-surface border border-line rounded-control"><option value="on">On</option><option value="off">Off</option></select>
+          <label class="sr-only" for="flag-until-{{ flag.name }}">Until (optional)</label>
+          <input id="flag-until-{{ flag.name }}" name="expires_at" type="date" max="{{ flagMax }}" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+          <label class="sr-only" for="flag-reason-{{ flag.name }}">Reason</label>
+          <input id="flag-reason-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Set</button>
+        </form>
+        @if(flag.source === 'decision')
+        <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ account.team.id }}/reset" class="flex gap-2">
+          <label class="sr-only" for="flag-reset-{{ flag.name }}">Reason</label>
+          <input id="flag-reset-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Reset</button>
+        </form>
+        @endif
+      </li>
+    @endforeach
+  </ul>
+  @if(account.flags.length === 0)<p class="text-fg-muted">No flags are defined.</p>@endif
+</Section>
+
+<Section id="grants" title="Quota grants">
+  @if(account.grants.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="grants">
+    @foreach(account.grants as grant)
+      <li class="flex flex-wrap gap-3 items-center py-3" data-grant="{{ grant.id }}" data-active="{{ grant.active ? 'yes' : 'no' }}">
+        <span class="font-medium text-fg">+{{ count(grant.amount) }} {{ grant.meter }}</span>
+        <span class="text-fg-muted text-sm">until {{ when(grant.expiresAt) }} · by {{ grant.grantedBy.name ?? `#${grant.grantedBy.id}` }} · “{{ grant.reason }}”</span>
+        @if(grant.revokedAt)<span class="text-fg-muted text-sm">ended {{ when(grant.revokedAt) }}</span>@elseif(grant.active)
+          <form data-action="/api/admin/customers/{{ account.team.id }}/grants/{{ grant.id }}/revoke" class="flex gap-2 ml-auto">
+            <label class="sr-only" for="grant-reason-{{ grant.id }}">Reason</label>
+            <input id="grant-reason-{{ grant.id }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">End now</button>
+          </form>
+        @else<span class="text-fg-muted text-sm">expired</span>@endif
+      </li>
+    @endforeach
+  </ul>
+</Section>
+
+<Section id="members" title="Members">
+  <ul class="divide-line divide-y" data-admin="members">
+    @foreach(account.members as m)
+      <li class="flex gap-3 py-2 text-sm"><span class="text-fg">{{ m.name ?? '—' }}</span><span class="text-fg-muted">{{ m.email }}</span><span class="ml-auto text-fg-muted">{{ m.role }} · {{ m.status }}</span></li>
+    @endforeach
+  </ul>
+</Section>
+
+<Section id="projects" title="Projects and keys" description="Keys by name and hint; the key itself is never stored in a form anyone can read.">
+  @foreach(account.projects as project)
+    <div class="py-3" data-project="{{ project.id }}">
+      <h3 class="font-medium text-fg">{{ project.name }}@if(project.archivedAt) <span class="font-normal text-fg-muted text-sm">archived</span>@endif</h3>
+      <ul class="mt-2 space-y-2">
+        @foreach(project.keys as k)
+          <li class="flex flex-wrap gap-3 items-center text-sm" data-key="{{ k.id }}">
+            <span class="text-fg">{{ k.name }}</span>
+            <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span>
+            <span class="text-fg-muted">{{ k.kind }} · {{ k.scopes.join(', ') }} · last used {{ when(k.lastUsedAt) }}</span>
+            @if(k.revokedAt)<span class="text-fg-muted">revoked {{ when(k.revokedAt) }}</span>@else
+              <form data-action="/api/admin/customers/{{ account.team.id }}/keys/{{ k.id }}/revoke" class="flex gap-2 ml-auto">
+                <label class="sr-only" for="key-reason-{{ k.id }}">Reason</label>
+                <input id="key-reason-{{ k.id }}" name="reason" required minlength="3" placeholder="Customer's request: ticket, reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+                <button type="submit" class="px-2 py-1 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control">Revoke</button>
+              </form>
+            @endif
+          </li>
+        @endforeach
+      </ul>
+      @if(project.keys.length === 0)<p class="mt-1 text-fg-muted text-sm">No keys.</p>@endif
+    </div>
+  @endforeach
+  @if(account.projects.length === 0)<p class="text-fg-muted">No projects.</p>@endif
+</Section>
+
+<Section id="abuse" title="Abuse flags" description="Recent windows the enumeration detector scored (#67).">
+  @if(account.abuse.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="space-y-1 text-sm" data-admin="abuse">
+    @foreach(account.abuse as a)
+      <li>{{ when(a.windowStart) }} · key #{{ a.keyId }} · {{ count(a.requests) }} requests · score {{ a.score }}@if(a.action) · {{ a.action }}@endif</li>
+    @endforeach
+  </ul>
+  @if(account.abuse.length)<p class="mt-2 text-sm"><a href="/admin/abuse" class="text-fg underline-offset-4 hover:underline">Reinstate a key or lift a throttle in Abuse review</a></p>@endif
+</Section>
+
+<Section id="support" title="Support history" description="Every support action on this account, with who took it and why.">
+  @if(account.support.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="support-log">
+    @foreach(account.support as entry)
+      <li class="py-2 text-sm" data-type="{{ entry.type }}"><span class="text-fg">{{ entry.description }}</span> <span class="text-fg-muted">· {{ entry.actor.name ?? 'staff' }} · {{ when(entry.createdAt) }}</span><br><span class="text-fg-muted">“{{ entry.reason }}”</span></li>
+    @endforeach
+  </ul>
+</Section>
+@endif
+@endsection

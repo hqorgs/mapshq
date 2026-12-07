@@ -43,8 +43,21 @@ request count, score, each signal's value and the window's counts. One row per k
 so two processes scanning the same window act once.
 
 Team alerts go to `MAPSHQ_ABUSE_EMAIL` and the configured chat channel; with neither set they are
-logged as warnings. A person reinstates a suspended key after review with `unsuspendApiKey`
-from `@stacksjs/auth`.
+logged as warnings.
+
+## Review
+
+Staff review the detector's decisions at `/admin/abuse`: the keys suspended now, each with the
+window that led to it and its strongest signals in words, and every recent scored window across
+accounts. Two actions, each needing a reason and filed in the account's support history:
+
+- **Reinstate** a suspended key: the suspension and any throttle are lifted (other processes
+  accept the key within the key cache's 30 seconds) and the account owners are emailed.
+- **Lift a throttle** before its 60 minutes are up.
+
+Either one starts the key's run of throttled windows afresh, so the windows that led to the review
+do not count toward the next suspension. The same actions are `POST
+/api/admin/abuse/keys/{key}/reinstate` and `.../unthrottle` for staff.
 
 **Internal keys** (the `internal` scope: probes and load tests) are never watched.
 

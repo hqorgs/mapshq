@@ -8,8 +8,9 @@
  *   use survives that; a harvest slows to a crawl.
  * - `suspend` (throttled for `abuse.suspendAfter` windows in a row): the key
  *   is suspended with the framework's `suspendApiKey` (`key_suspended`), the
- *   account owners are emailed and the team alerted. A person reinstates it
- *   after review (`unsuspendApiKey`).
+ *   account owners are emailed and the team alerted. Staff reinstate it
+ *   after review at /admin/abuse (app/Admin/abuse.ts), which also starts the
+ *   key's run of throttled windows afresh.
  *
  * Internal keys (the `internal` scope: probes, load tests) are never scored.
  * One row per key and window means two processes running the scan act once.
@@ -64,6 +65,35 @@ export async function clearThrottle(keyId: number): Promise<void> {
   throttled.delete(keyId)
 }
 
+const reviewedKey = (keyId: number): string => `abuse:reviewed:${keyId}`
+
+/**
+ * Note that staff reviewed the key at `at` and let it run again (reinstated
+ * or un-throttled it at /admin/abuse): windows that began before then no
+ * longer count toward a suspension, so the run that led to the review does
+ * not suspend the key again on its next busy window. Kept as long as a run
+ * can reach back.
+ */
+export async function markReviewed(keyId: number, at: number = Date.now()): Promise<void> {
+  const { windowMinutes, suspendAfter } = config.mapshq.abuse
+  await cache.set(reviewedKey(keyId), at, (suspendAfter + 1) * windowMinutes * 60)
+}
+
+/** Forget a review, so every recent window counts again. */
+export async function clearReview(keyId: number): Promise<void> {
+  await cache.del(reviewedKey(keyId))
+}
+
+async function reviewedAt(keyId: number): Promise<number> {
+  const value = Number(await cache.get(reviewedKey(keyId)))
+  return Number.isFinite(value) ? value : 0
+}
+
+/** Whether the key is throttled right now, read past the in-process cache (the admin view, after a change). */
+export async function isKeyThrottledNow(keyId: number): Promise<boolean> {
+  return await cache.has(throttleKey(keyId))
+}
+
 interface KeyRow { id: number, name: string, scopes: string[], ownerType: string, ownerId: number, suspended: boolean }
 
 async function keyRow(id: number): Promise<KeyRow | null> {
@@ -98,7 +128,7 @@ export function actionFor(score: number, throttledBefore: number): AbuseAction |
   return null
 }
 
-/** Windows in a row, ending just before `window`, in which the key was throttled. */
+/** Windows in a row, ending just before `window` and begun since staff last reviewed the key, in which the key was throttled. */
 async function throttledRun(keyId: number, window: number): Promise<number> {
   const size = config.mapshq.abuse.windowMinutes * 60_000
   const since = new Date(window - size * config.mapshq.abuse.suspendAfter).toISOString()
@@ -117,7 +147,8 @@ async function throttledRun(keyId: number, window: number): Promise<number> {
       return Date.parse(s)
     return Date.parse(`${s.replace(' ', 'T')}Z`)
   }
-  const throttledWindows = new Set(rows.filter(r => r.action === 'throttled' || r.action === 'suspended').map(r => parseUtcMs(r.window_start)))
+  const reviewed = await reviewedAt(keyId)
+  const throttledWindows = new Set(rows.filter(r => r.action === 'throttled' || r.action === 'suspended').map(r => parseUtcMs(r.window_start)).filter(start => start >= reviewed))
   let run = 0
   for (let w = window - size; throttledWindows.has(w); w -= size) run++
   return run

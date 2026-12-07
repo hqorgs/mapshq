@@ -12,6 +12,7 @@
 
 import { db } from '@stacksjs/database'
 import { entitlements, findPlan } from '@stacksjs/payments'
+import { isInternalAccount } from '../Support/features'
 
 /** The plan keys customers see in `GET /v1/usage`. Part of the API: never renamed. */
 export type PlanKey = 'free' | 'pro' | 'business'
@@ -27,7 +28,7 @@ export interface MapsEntitlements {
    * keeps its limits until Stripe gives up (#78).
    */
   status: 'active' | 'trialing' | 'past_due' | 'free'
-  /** Included per billing period, active quota grants added; `null` is unlimited. */
+  /** Included per billing period, active quota grants added; `null` is unlimited (and always for an internal account). */
   allowance: Record<BillingMeter, number | null>
   /** Of `allowance`, the units active quota grants add (#127); 0 without one. */
   granted: Record<BillingMeter, number>
@@ -35,8 +36,13 @@ export interface MapsEntitlements {
   ratePerSecond: number
   /** Team members, owners included. `null` is unlimited. */
   seats: number | null
-  /** Paid plans bill usage past the allowance; Free stops at it. */
+  /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
+  /**
+   * One of our own apps (#113, the `internal-account` flag): metered as usual,
+   * never capped by its plan, never invoiced for overage.
+   */
+  internal: boolean
   /** Paid plans may hide the "Powered by MapsHQ" badge; Free must show it. */
   unbranded: boolean
   periodStart: Date | null
@@ -103,8 +109,8 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     if (entry?.interval === 'year')
       hasOverage = false
   }
-  const extra = await activeGrants(Number(id))
-  const withGrant = (meter: BillingMeter): number | null => limits[meter] === null ? null : required(limits, plan, meter) + extra[meter]
+  const [extra, internal] = await Promise.all([activeGrants(Number(id)), isInternalAccount(Number(id))])
+  const withGrant = (meter: BillingMeter): number | null => internal || limits[meter] === null ? null : required(limits, plan, meter) + extra[meter]
   return {
     plan,
     status: granted.status === 'none' ? 'free' : granted.status,
@@ -115,7 +121,8 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     granted: extra,
     ratePerSecond: required(limits, plan, 'ratePerSecond'),
     seats: limits.seats === null ? null : required(limits, plan, 'seats'),
-    overage: hasOverage,
+    overage: hasOverage && !internal,
+    internal,
     unbranded: granted.features.includes('unbranded'),
     periodStart: granted.periodStart,
     periodEnd: granted.periodEnd,

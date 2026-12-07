@@ -1,0 +1,79 @@
+<script server>
+/**
+ * Customers (#127): find an account by what the customer gives support (team
+ * name, email, API key or its first characters, project id, request id), and
+ * the accounts that need attention: at an allowance, failing to pay, or
+ * suspended. Staff only.
+ */
+import { accountsNeedingAttention, searchCustomers } from '~/app/Admin/customers'
+import { count, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Customers'
+const navActive = '/admin/customers'
+const q = typeof query !== 'undefined' ? String(query.q ?? '').slice(0, 200) : ''
+const hits = q ? await searchCustomers(q) : []
+const attention = await accountsNeedingAttention()
+const MATCHED: Record<string, string> = { team: 'Team', member: 'Member', key: 'API key', project: 'Project', request: 'Request id' }
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Support" title="Customers" description="Find an account by team name, a member's email, an API key (whole, its hint, or its first characters), a project id or a request id." />
+
+<form method="get" action="/admin/customers" class="flex flex-wrap gap-3 py-6" role="search">
+  <label for="customer-search" class="sr-only">Search customers</label>
+  <input id="customer-search" name="q" type="search" value="{{ q }}" placeholder="acme, dana@acme.com, mapshq_sk_AbCd, a project or request id" autocomplete="off" class="flex-1 px-3 py-2 min-w-64 text-fg bg-surface border border-line rounded-control" />
+  <button type="submit" class="px-4 py-2 font-medium text-white bg-accent rounded-control">Search</button>
+</form>
+
+@if(q)
+<Section id="results" title="Results">
+  @if(hits.length === 0)
+    <p class="text-fg-muted" data-admin="no-results">Nothing matches “{{ q }}”.</p>
+  @else
+  <ul class="divide-line divide-y" data-admin="results">
+    @foreach(hits as hit)
+      <li class="flex flex-wrap gap-3 items-baseline py-3" data-team="{{ hit.teamId }}">
+        <a href="/admin/customers/{{ hit.teamId }}" class="font-medium text-fg underline-offset-4 hover:underline">{{ hit.name }}</a>
+        <span class="px-2 py-0.5 text-fg-muted text-xs bg-gray-500/10 rounded-full">{{ MATCHED[hit.matched] }}</span>
+        <span class="text-fg-muted text-sm">{{ hit.detail }}</span>
+      </li>
+    @endforeach
+  </ul>
+  @endif
+</Section>
+@endif
+
+<Section id="attention" title="Needs attention">
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div data-admin="over-quota">
+      <h3 class="font-medium text-fg">At an allowance this month</h3>
+      @if(attention.overQuota.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
+      <ul class="mt-2 space-y-1 text-sm">
+        @foreach(attention.overQuota as row)
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">{{ count(row.used) }} of {{ count(row.limit) }} {{ row.meter }}</span></li>
+        @endforeach
+      </ul>
+    </div>
+    <div data-admin="failed-payment">
+      <h3 class="font-medium text-fg">Failing to pay</h3>
+      @if(attention.failedPayment.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
+      <ul class="mt-2 space-y-1 text-sm">
+        @foreach(attention.failedPayment as row)
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">{{ row.status }}</span></li>
+        @endforeach
+      </ul>
+    </div>
+    <div data-admin="suspended">
+      <h3 class="font-medium text-fg">Suspended</h3>
+      @if(attention.suspended.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
+      <ul class="mt-2 space-y-1 text-sm">
+        @foreach(attention.suspended as row)
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">since {{ when(row.since) }}</span></li>
+        @endforeach
+      </ul>
+    </div>
+  </div>
+</Section>
+@endsection

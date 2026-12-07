@@ -1,0 +1,149 @@
+<script server>
+/**
+ * Feature flags (#127): every flag defined in app/Features, its rollout, the
+ * accounts staff decided it for, and recent changes; plus the keys whose
+ * traffic is never metered (`internal` scope, #107). Every change needs a
+ * reason and is filed in the audit log. Staff only.
+ */
+import { flagCatalog, flagHistory, internalKeys, MAX_FLAG_DAYS } from '~/app/Admin/flags'
+import { when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Feature flags'
+const navActive = '/admin/flags'
+const [flags, history, keys] = await Promise.all([flagCatalog(), flagHistory(30), internalKeys()])
+const flagMax = new Date(Date.now() + MAX_FLAG_DAYS * 86_400_000).toISOString().slice(0, 10)
+/** A flag value as text: on, off, or the JSON of a variant. */
+const flagText = (value: unknown): string => value === true ? 'on' : value === false || value === null ? 'off' : JSON.stringify(value)
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+const status = state('')
+
+/** POST a flag change; reload on success so every panel shows the result. */
+async function act(event: SubmitEvent): Promise<void> {
+  event.preventDefault()
+  const form = event.target as HTMLFormElement
+  const body = Object.fromEntries(new FormData(form).entries())
+  // The team is typed into the form, so the path is completed here.
+  const action = (form.dataset.action ?? '').replace('{team}', encodeURIComponent(String(body.team ?? '')))
+  status.set('Working…')
+  const res = await fetch(action, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (!res) {
+    status.set('Network error; nothing was changed.')
+    return
+  }
+  if (res.ok) {
+    location.reload()
+    return
+  }
+  const data = await res.json().catch(() => ({})) as { message?: string, error?: string }
+  status.set(data.message || data.error || `Refused (${res.status}).`)
+}
+
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]'))
+  form.addEventListener('submit', event => act(event as SubmitEvent))
+</script>
+
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Admin" title="Feature flags" description="Stacks feature flags defined in app/Features. A decision for one account outranks a rollout; either can end on a date." />
+
+<p class="py-2 text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
+
+@if(flags.length === 0)<p class="text-fg-muted">No flags are defined.</p>@endif
+
+@foreach(flags as flag)
+<Section id="flag-{{ flag.name }}" title="{{ flag.name }}" description="{{ flag.description ?? '' }}">
+  <div data-flag="{{ flag.name }}" data-rollout="{{ flag.rollout ? 'yes' : 'no' }}">
+    <div class="grid gap-6 lg:grid-cols-2">
+      <div class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="rollout">
+        <h3 class="font-medium text-fg">Rollout</h3>
+        @if(!flag.rollout)
+          <p class="text-fg-muted text-sm">Decided account by account; this flag takes no rollout.</p>
+        @else
+          @if(flag.running)
+            <p class="text-fg text-sm" data-percentage="{{ flag.running.percentage }}">{{ flagText(flag.running.value) }} for {{ flag.running.percentage }}% of accounts@if(flag.running.expiresAt) until {{ when(flag.running.expiresAt) }}@endif</p>
+            <form data-action="/api/admin/flags/{{ flag.name }}/rollout/clear" class="flex gap-2">
+              <label class="sr-only" for="clear-reason-{{ flag.name }}">Reason</label>
+              <input id="clear-reason-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+              <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Stop</button>
+            </form>
+          @else
+            <p class="text-fg-muted text-sm">None running; accounts without a decision get the flag's default.</p>
+          @endif
+          <form data-action="/api/admin/flags/{{ flag.name }}/rollout" class="flex flex-col gap-2">
+            <div class="flex gap-2">
+              <label class="flex-1 text-sm">Percent of accounts<input name="percentage" type="number" min="0" max="100" step="0.1" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+              <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+            </div>
+            <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+            <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Set rollout</button>
+          </form>
+        @endif
+      </div>
+
+      <form data-action="/api/admin/flags/{{ flag.name }}/teams/{team}" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="decide">
+        <h3 class="font-medium text-fg">Decide for one account</h3>
+        <div class="flex gap-2">
+          <label class="flex-1 text-sm">Team id<input name="team" type="number" min="1" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+          <label class="flex-1 text-sm">Value<select name="value" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control"><option value="on">On</option><option value="off">Off</option></select></label>
+          <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+        </div>
+        <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Set</button>
+      </form>
+    </div>
+
+    <h3 class="mt-6 font-medium text-fg">Decided for</h3>
+    @if(flag.decisions.length === 0)<p class="mt-1 text-fg-muted text-sm">No account.</p>@endif
+    <ul class="mt-1 divide-line divide-y" data-admin="decisions">
+      @foreach(flag.decisions as d)
+        <li class="flex flex-wrap gap-3 items-center py-2 text-sm" data-scope="{{ d.scopeKey }}" data-value="{{ flagText(d.value) }}">
+          @if(d.team)<a href="/admin/customers/{{ d.team.id }}#flags" class="text-fg underline-offset-4 hover:underline">{{ d.team.name }}</a> <span class="text-fg-muted">#{{ d.team.id }}</span>@else<span class="font-mono text-fg">{{ d.scopeKey }}</span>@endif
+          <span class="text-fg">{{ flagText(d.value) }}</span>
+          <span class="text-fg-muted">{{ d.expiresAt ? `until ${when(d.expiresAt)}` : 'until reset' }}</span>
+          @if(d.team)
+          <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ d.team.id }}/reset" class="flex gap-2 ml-auto">
+            <label class="sr-only" for="reset-{{ flag.name }}-{{ d.team.id }}">Reason</label>
+            <input id="reset-{{ flag.name }}-{{ d.team.id }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Reset</button>
+          </form>
+          @endif
+        </li>
+      @endforeach
+    </ul>
+  </div>
+</Section>
+@endforeach
+
+<Section id="internal-keys" title="Unmetered keys" description="Keys with the internal scope (status probes, load tests): their traffic is never metered, billed or watched for scraping. Created with buddy maps:internal-key; revoke one from its account page.">
+  @if(keys.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="internal-keys">
+    @foreach(keys as k)
+      <li class="flex flex-wrap gap-3 py-2 text-sm" data-key="{{ k.id }}">
+        <span class="text-fg">{{ k.name }}</span>
+        <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span>
+        <span class="text-fg-muted">{{ k.kind }} · {{ k.project.name }} · <a href="/admin/customers/{{ k.team.id }}#projects" class="underline-offset-4 hover:underline">{{ k.team.name }}</a> · last used {{ when(k.lastUsedAt) }}</span>
+      </li>
+    @endforeach
+  </ul>
+</Section>
+
+<Section id="history" title="Recent changes" description="Every flag change, with who made it and why.">
+  @if(history.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="flag-history">
+    @foreach(history as entry)
+      <li class="py-2 text-sm" data-type="{{ entry.type }}"><span class="text-fg">{{ entry.description }}</span> <span class="text-fg-muted">· {{ entry.actor.name ?? 'staff' }} · {{ when(entry.createdAt) }}</span><br><span class="text-fg-muted">“{{ entry.reason }}”</span></li>
+    @endforeach
+  </ul>
+</Section>
+@endsection

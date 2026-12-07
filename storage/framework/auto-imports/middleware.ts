@@ -8,6 +8,7 @@ export const middleware = {
   'DevelopmentOnly': '../../../app/Middleware/DevelopmentOnly.ts',
   'EnsureTermsAccepted': '../../../app/Middleware/EnsureTermsAccepted.ts',
   'MeterUsage': '../../../app/Middleware/MeterUsage.ts',
+  'PlaygroundKey': '../../../app/Middleware/PlaygroundKey.ts',
   'RequireMapsKey': '../../../app/Middleware/RequireMapsKey.ts',
   'RequireTwoFactor': '../../../app/Middleware/RequireTwoFactor.ts',
   'WatchEnumeration': '../../../app/Middleware/WatchEnumeration.ts',

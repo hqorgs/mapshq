@@ -6,7 +6,7 @@ import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { resetRateLimiters } from '@stacksjs/router'
 import { emailsTo, http, mailFake, restoreMail } from '@stacksjs/testing'
 import { prefixStreams } from '../../../app/Search/loadtest'
-import { clearThrottle, isKeyThrottled, scanKey } from '../../../app/Security/abuse'
+import { clearReview, clearThrottle, isKeyThrottled, markReviewed, scanKey } from '../../../app/Security/abuse'
 import { windowCounts, windowStart } from '../../../app/Security/enumeration'
 import { houseNumberWalk, prefixSweep } from '../../../app/Security/simulate'
 import { freshBillingState } from '../../fixtures/billing'
@@ -160,5 +160,23 @@ describe('enumeration detection (#67)', () => {
     expect(refused.status).toBe(403)
     expect(JSON.stringify(await refused.json())).toContain('suspended')
     await clearThrottle(k.id)
+  })
+
+  it('counts a reviewed key\'s throttled windows afresh from the review', async () => {
+    const k = await key()
+    const size = abuse.windowMinutes * 60_000
+    const window = windowStart(Date.now())
+    for (let i = 1; i < abuse.suspendAfter; i++) {
+      const stamp = new Date().toISOString()
+      await db.insertInto('abuse_signals').values({ api_key_id: k.id, team_id: k.teamId, window_start: new Date(window - i * size).toISOString(), requests: 500, score: 0.9, breakdown: '{}', action: 'throttled', created_at: stamp, updated_at: stamp } as never).execute()
+    }
+    // Staff lifted the throttle after those windows (app/Admin/abuse.ts).
+    await markReviewed(k.id, window - size + 1)
+    await send(k, prefixSweep(150, 'caa').map(q => ({ q })))
+    expect(await scanKey(k.id, window)).toMatchObject({ action: 'throttled', acted: true })
+    const row = await db.selectFrom('api_keys').select('suspended_at').where('id', '=', k.id).executeTakeFirst() as { suspended_at: unknown }
+    expect(row.suspended_at).toBeFalsy()
+    await clearThrottle(k.id)
+    await clearReview(k.id)
   })
 })

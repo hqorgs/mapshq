@@ -178,6 +178,9 @@ export async function reportOverage(options: ReportOverageOptions = {}): Promise
   for (const [teamId, meters] of byTeam) {
     try {
       const granted = await entitlementsFor(teamId)
+      // One of our own apps is never invoiced (#113), not even for a paid plan it has just left.
+      if (granted.internal)
+        continue
       let subscriptionId = granted.overage ? granted.subscriptionId : null
       let planKey: PlanKey = granted.plan
       let allowance = granted.allowance

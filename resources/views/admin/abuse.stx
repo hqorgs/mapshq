@@ -1,0 +1,118 @@
+<script server>
+/**
+ * Abuse review (#127, after #67): the keys the enumeration detector
+ * suspended, with the window that led to it; recent scored windows across
+ * every account; and recent decisions. Staff reinstate a key or lift a
+ * throttle here, with a reason filed in the audit log. Staff only.
+ */
+import { abuseQueue } from '~/app/Admin/abuse'
+import { count, when } from '~/resources/data/admin'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Abuse review'
+const navActive = '/admin/abuse'
+const queue = await abuseQueue()
+const score = (n: number): string => n.toFixed(2)
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+const status = state('')
+
+/** POST a review decision; reload on success so every panel shows the result. */
+async function act(event: SubmitEvent): Promise<void> {
+  event.preventDefault()
+  const form = event.target as HTMLFormElement
+  status.set('Working…')
+  const res = await fetch(form.dataset.action ?? '', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+  }).catch(() => null)
+  if (!res) {
+    status.set('Network error; nothing was changed.')
+    return
+  }
+  if (res.ok) {
+    location.reload()
+    return
+  }
+  const data = await res.json().catch(() => ({})) as { message?: string, error?: string }
+  status.set(data.message || data.error || `Refused (${res.status}).`)
+}
+
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]'))
+  form.addEventListener('submit', event => act(event as SubmitEvent))
+</script>
+
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Admin" title="Abuse review" description="The enumeration detector flags, throttles and suspends keys on its own. Decide here whether it was right." />
+
+<p class="py-2 text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
+
+<Section id="suspended" title="Suspended keys" description="Refused with key_suspended until reinstated. Reinstating also lifts the throttle, emails the account owners and starts the detector's count afresh.">
+  @if(queue.suspended.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="suspended">
+    @foreach(queue.suspended as k)
+      <li class="flex flex-col gap-2 py-3 text-sm" data-key="{{ k.id }}">
+        <div class="flex flex-wrap gap-3 items-baseline">
+          <span class="font-medium text-fg">{{ k.name }}</span>
+          <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span>
+          <span class="text-fg-muted">{{ k.kind }}@if(k.project) · {{ k.project.name }}@endif@if(k.team) · <a href="/admin/customers/{{ k.team.id }}#abuse" class="underline-offset-4 hover:underline">{{ k.team.name }}</a>@endif · suspended {{ when(k.suspendedAt) }}</span>
+        </div>
+        @if(k.latest)
+          <p class="text-fg-muted">Window from {{ when(k.latest.windowStart) }}: {{ count(k.latest.requests) }} requests, score {{ score(k.latest.score) }}@if(k.latest.reasons.length): {{ k.latest.reasons.join('; ') }}@endif.</p>
+        @else
+          <p class="text-fg-muted">No detector record: this key was suspended some other way.</p>
+        @endif
+        <form data-action="/api/admin/abuse/keys/{{ k.id }}/reinstate" class="flex gap-2">
+          <label class="sr-only" for="reinstate-{{ k.id }}">Reason</label>
+          <input id="reinstate-{{ k.id }}" name="reason" required minlength="3" maxlength="500" placeholder="Reason, e.g. what the customer told us" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+          <button type="submit" class="px-3 py-1 font-medium text-sm text-white bg-accent rounded-control">Reinstate</button>
+        </form>
+      </li>
+    @endforeach
+  </ul>
+</Section>
+
+<Section id="windows" title="Recent windows" description="Every window the detector scored at the flag threshold or above, newest first.">
+  @if(queue.windows.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="windows">
+    @foreach(queue.windows as w)
+      <li class="flex flex-col gap-1 py-2 text-sm" data-action="{{ w.action }}">
+        <div class="flex flex-wrap gap-3 items-baseline">
+          <span class="font-medium text-fg">{{ w.action }}</span>
+          <span class="text-fg-muted">{{ when(w.windowStart) }} · {{ count(w.requests) }} requests · score {{ score(w.score) }}</span>
+          @if(w.key)
+            <span class="text-fg-muted">{{ w.key.name }} <span class="font-mono text-xs">{{ w.key.hint }}</span>@if(w.key.team) · <a href="/admin/customers/{{ w.key.team.id }}#abuse" class="underline-offset-4 hover:underline">{{ w.key.team.name }}</a>@endif</span>
+            @if(w.key.revoked)<span class="text-fg-muted">revoked</span>@elseif(w.key.suspended)<span class="text-fg">suspended now</span>@elseif(w.key.throttled)<span class="text-fg">throttled now</span>@endif
+          @else
+            <span class="text-fg-muted">key no longer exists</span>
+          @endif
+        </div>
+        @if(w.reasons.length)<p class="text-fg-muted">{{ w.reasons.join('; ') }}</p>@endif
+        @if(w.key && w.key.throttled && !w.key.suspended && !w.key.revoked)
+          <form data-action="/api/admin/abuse/keys/{{ w.key.id }}/unthrottle" class="flex gap-2">
+            <label class="sr-only" for="unthrottle-{{ w.id }}">Reason</label>
+            <input id="unthrottle-{{ w.id }}" name="reason" required minlength="3" maxlength="500" placeholder="Reason" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Lift throttle</button>
+          </form>
+        @endif
+      </li>
+    @endforeach
+  </ul>
+</Section>
+
+<Section id="decisions" title="Recent decisions" description="Every reinstatement and lifted throttle, with who made it and why.">
+  @if(queue.decisions.length === 0)<p class="text-fg-muted">None.</p>@endif
+  <ul class="divide-line divide-y" data-admin="abuse-decisions">
+    @foreach(queue.decisions as entry)
+      <li class="py-2 text-sm" data-type="{{ entry.type }}"><span class="text-fg">{{ entry.description }}</span> <span class="text-fg-muted">· {{ entry.actor.name ?? 'staff' }} · {{ when(entry.createdAt) }}</span><br><span class="text-fg-muted">“{{ entry.reason }}”</span></li>
+    @endforeach
+  </ul>
+</Section>
+@endsection
