@@ -697,6 +697,12 @@ const envSchema = defineEnv({
     default: 'https://tiles.mapshq.org',
   },
 
+  // The public status page (#106, config/mapshq.ts `statusUrl`), linked from 5xx errors.
+  MAPS_STATUS_URL: {
+    validation: schema.string(),
+    default: 'https://status.mapshq.org',
+  },
+
   // The tiles Worker's key-status store (#159, config/mapshq.ts `tiles.keys`): a KV
   // namespace title on the Worker's Cloudflare account, the account id, and a token
   // with Workers KV Storage: Edit. Without the account id and token nothing is published.

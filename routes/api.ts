@@ -175,6 +175,10 @@ route.get('/coverage.schema.json', 'Actions/Coverage/CoverageSchemaAction')
 route.get('/coverage.geojson', 'Actions/Coverage/CoverageMapAction').middleware('throttle:60,1')
 route.get('/coverage/{country}', 'Actions/Coverage/ShowCountryCoverageAction').middleware('throttle:60,1')
 
+// The service status (#106): StatusHQ's monitors folded into one state, for
+// the dashboard's badge. Public, and read from StatusHQ once a minute at most.
+route.get('/status', 'Actions/Status/GetStatusAction').middleware('throttle:60,1')
+
 // The public changelog's feed (#129), on the site's origin through the
 // `/changelog/feed.xml` rewrite in config/server.ts.
 route.get('/changelog/feed.xml', 'Actions/Changelog/ChangelogFeedAction').middleware('throttle:60,1')

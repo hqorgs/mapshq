@@ -28,6 +28,9 @@ for people and may change.
 | 500 | `internal_error` | An unexpected failure; the body carries no detail, quote `request_id` to support |
 | 503 | `unavailable` | No index release is loaded; `Retry-After` is set |
 
+A 5xx body also carries `status_url`, the public status page (`https://status.mapshq.org`), where
+outages and incidents are reported (#106).
+
 ## Headers
 
 - `X-Request-Id` is on every response. A client may send its own (8 to 200 characters of

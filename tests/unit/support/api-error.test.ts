@@ -8,7 +8,8 @@ describe('API error model (#63)', () => {
       const res = problemResponse(new ApiError(code as keyof typeof API_ERRORS), 'req_abc12345')
       expect(res.status).toBe(status)
       expect(res.headers.get('content-type')).toBe('application/problem+json')
-      expect(await res.json()).toEqual({ type: `https://mapshq.org/errors/${code}`, title, status, code, detail: title, request_id: 'req_abc12345' })
+      const statusUrl = status >= 500 ? { status_url: 'https://status.mapshq.org' } : {}
+      expect(await res.json()).toEqual({ type: `https://mapshq.org/errors/${code}`, title, status, code, detail: title, request_id: 'req_abc12345', ...statusUrl })
     })
   }
 

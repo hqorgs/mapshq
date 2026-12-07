@@ -47,7 +47,7 @@ route.post('/api/cli/connect', (request: any) => hq.startConnect(hqRequest(reque
 // A CLI polls about once a second while the person approves.
 route.get('/api/cli/connect/{code}', (request: any) => hq.pollConnect(hqRequest(request), String(request.params?.code ?? ''))).rateLimit(120, 'minute')
 
-route.get('/api/v1/usage', (request: any) => hq.usage(hqRequest(request))).rateLimit(60, 'minute')
+route.get('/api/v1/usage', (request: any) => hq.usage(hqRequest(request))).rateLimit(60, 'minute').monitor({ expect: [401] })
 
 // Which app is asking, and the teams the member may connect it to. Signed in
 // only, and an unknown, expired or approved code all answer the same 404, so

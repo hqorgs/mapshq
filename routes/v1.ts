@@ -9,14 +9,15 @@ import { route } from '@stacksjs/router'
  * suggest or retrieve (`,suggest`, `,retrieve`) with a `session_token` counts
  * as its session instead, and one inside a session costs nothing.
  * `enumeration:` feeds scraping detection (#67) once a request is answered.
- * Attribution is free.
+ * Attribution is free. Unkeyed monitor probes see 401, so the routes that
+ * can be asked without parameters tell StatusHQ to expect exactly that (#106).
  */
 
 route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
-  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest'])
-  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['meter:geocode_requests', 'enumeration:search'])
-  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse'])
-  route.get('/attribution', 'Actions/Geocode/AttributionAction')
+  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
+  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
+  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
+  route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
 })
@@ -36,10 +37,10 @@ route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
 
 // TileJSON descriptor (ADR 0004): keys with `tiles` scope; points to tiles.mapshq.org.
 route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
-  route.get('/tiles.json', 'Actions/Geocode/TilesJsonAction')
+  route.get('/tiles.json', 'Actions/Geocode/TilesJsonAction').monitor({ expect: [401] })
 })
 
 // Usage (#83): secret keys with `usage:read`; never metered.
 route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
-  route.get('/usage', 'Actions/Usage/UsageAction')
+  route.get('/usage', 'Actions/Usage/UsageAction').monitor({ expect: [401] })
 })

@@ -1,6 +1,6 @@
 {{-- The top bar of the dashboard and admin layouts (#114): the menu button
   that opens the navigation drawer below 1024 px, the command palette, the
-  theme toggle and the user menu.
+  service status (dashboard only, #106), the theme toggle and the user menu.
 
   Props: `area` ("dashboard" or "admin"), `active` (the current page's href),
   `team` and `teams` for the team switcher (names; the switcher is shown in
@@ -97,6 +97,9 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
   </button>
 
   <div class="flex gap-1 items-center ml-auto">
+    @if(area === 'dashboard')
+      <StatusBadge />
+    @endif
     <ThemeToggle variant="button" />
 
     <Dropdown className="relative">

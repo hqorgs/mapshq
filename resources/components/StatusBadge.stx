@@ -1,0 +1,36 @@
+{{-- The service status in the dashboard's top bar (#106): a dot and a word,
+  from `GET /api/status` (app/Status/summary.ts, StatusHQ's monitors), linking
+  to the public status page. Shows nothing until it knows: while loading, and
+  when StatusHQ is not connected or did not answer (`unknown`), it stays
+  hidden rather than claim anything. --}}
+<script client>
+const status = state<'operational' | 'degraded' | 'outage' | 'unknown'>('unknown')
+const href = state('')
+
+const LABELS = { operational: 'All systems normal', degraded: 'Partial outage', outage: 'Major outage', unknown: '' } as const
+const DOTS = { operational: 'bg-success-solid', degraded: 'bg-warning-solid', outage: 'bg-danger-solid', unknown: 'bg-fg-soft' } as const
+
+onMount(async () => {
+  try {
+    const res = await fetch('/api/status', { headers: { Accept: 'application/json' } })
+    if (!res.ok)
+      return
+    const body = await res.json() as { state?: string, url?: string | null }
+    if (body.state === 'operational' || body.state === 'degraded' || body.state === 'outage')
+      status.set(body.state)
+    href.set(body.url || '')
+  }
+  catch {}
+})
+</script>
+
+<a
+  :href="href() || undefined"
+  :if="status() !== 'unknown'"
+  class="hidden sm:inline-flex gap-2 items-center px-2.5 h-8 text-fg-muted text-xs hover:text-fg border border-line rounded-pill hover:border-line-strong"
+  rel="noopener"
+  :aria-label="`Service status: ${LABELS[status()]}`"
+>
+  <span class="size-2 rounded-pill" :class="DOTS[status()]" aria-hidden="true"></span>
+  <span :text="LABELS[status()]"></span>
+</a>

@@ -13,6 +13,7 @@
  * `request_id` matches the response header and the log lines.
  */
 
+import { config } from '@stacksjs/config'
 import { IndexUnavailableError } from '../Search/StreetIndex'
 
 export const API_ERRORS = {
@@ -97,6 +98,8 @@ export interface ProblemBody {
   upgrade_url?: string
   /** ISO 8601: when a spent allowance renews. */
   reset_at?: string
+  /** On a 5xx: the public status page, where an outage is reported (#106). */
+  status_url?: string
 }
 
 export function problemBody(error: ApiError, requestId?: string): ProblemBody {
@@ -110,6 +113,7 @@ export function problemBody(error: ApiError, requestId?: string): ProblemBody {
     ...(error.param ? { param: error.param } : {}),
     ...(error.upgradeUrl ? { upgrade_url: error.upgradeUrl } : {}),
     ...(error.resetAt ? { reset_at: error.resetAt.toISOString() } : {}),
+    ...(error.status >= 500 && config.mapshq?.statusUrl ? { status_url: config.mapshq.statusUrl } : {}),
   }
 }
 
@@ -148,6 +152,7 @@ export const PROBLEM_SCHEMA: Record<string, unknown> = {
     param: { type: 'string' },
     upgrade_url: { type: 'string', format: 'uri' },
     reset_at: { type: 'string', format: 'date-time' },
+    status_url: { type: 'string', format: 'uri' },
   },
 }
 

@@ -78,6 +78,7 @@ export const actions = {
   'Actions/Project/RestoreProjectAction': '../../../app/Actions/Project/RestoreProjectAction.ts',
   'Actions/Project/UpdateProjectAction': '../../../app/Actions/Project/UpdateProjectAction.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
+  'Actions/Status/GetStatusAction': '../../../app/Actions/Status/GetStatusAction.ts',
   'Actions/Team/TeamContextAction': '../../../app/Actions/Team/TeamContextAction.ts',
   'Actions/Team/TeamSecurityAction': '../../../app/Actions/Team/TeamSecurityAction.ts',
   'Actions/Team/TeamSettingsAction': '../../../app/Actions/Team/TeamSettingsAction.ts',

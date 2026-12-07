@@ -325,6 +325,12 @@ const mapshq = {
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
   },
 
+  /**
+   * The public status page (#106, StatusHQ): linked from every 5xx error body
+   * as `status_url`, and from the dashboard's status badge. Empty to leave it out.
+   */
+  statusUrl: env.MAPS_STATUS_URL ?? 'https://status.mapshq.org',
+
   /** Vector tiles, served by the existing R2/Worker deployment (ADR 0005). */
   tiles: {
     /** Public tile origin (`tiles.mapshq.org`). */

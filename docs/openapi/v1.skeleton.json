@@ -2099,6 +2099,11 @@
           "param": {
             "type": "string",
             "description": "The request parameter at fault, for invalid_parameter."
+          },
+          "status_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "On a 5xx: the public status page, where outages are reported."
           }
         }
       },
