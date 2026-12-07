@@ -13,6 +13,7 @@
  * stacksjs/stacks#3574 (S30).
  */
 
+import type { PostcodeUnit } from '../../Data/Postcodes'
 import type { AddressInput, Placement, RangeSpan } from './codec'
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
@@ -60,6 +61,12 @@ export interface BuildAddressStoreOptions {
   verify?: boolean
   /** Record per-street blob byte lengths in `blobSizes` (default `true`; disable in production jobs to save ~56 MB/shard). */
   collectSizes?: boolean
+  /**
+   * Full unit postcodes of the shard's country (#30, app/Data/Postcodes.ts), for the
+   * `postcode` table `GET /v1/postcodes` reads (#156). No table when absent. A code
+   * given twice is merged: centroid weighted by addresses, extent joined.
+   */
+  postcodes?: AsyncIterable<PostcodeUnit> | Iterable<PostcodeUnit>
   /** Called every `progressEvery` streets. */
   onProgress?: (streets: number, addresses: number) => void
   progressEvery?: number
@@ -78,6 +85,8 @@ export interface AddressStoreManifest {
   pageSize: number
   streets: number
   addresses: number
+  /** Rows of the `postcode` table; 0 when the shard has none. */
+  postcodes: number
   sources: string[]
   quickCheck: string
   quickCheckMs: number
@@ -164,6 +173,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
 
   let streetCount = 0
   let addressCount = 0
+  let postcodeCount = 0
   let verified = 0
   let blobBytes = 0
   let sizes: Uint32Array | null = collectSizes ? new Uint32Array(1 << 16) : null
@@ -227,6 +237,51 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     }
     db.run('COMMIT')
 
+    if (options.postcodes) {
+      db.run(`CREATE TABLE postcode (
+  code TEXT PRIMARY KEY,
+  lat REAL NOT NULL,
+  lon REAL NOT NULL,
+  addresses INTEGER NOT NULL,
+  min_lon REAL NOT NULL,
+  min_lat REAL NOT NULL,
+  max_lon REAL NOT NULL,
+  max_lat REAL NOT NULL,
+  locality TEXT,
+  region TEXT,
+  source TEXT NOT NULL
+) WITHOUT ROWID`)
+      // In an upsert's SET, bare column names are the stored row and `excluded` the new one.
+      const addPostcode = db.prepare(`INSERT INTO postcode (code, lat, lon, addresses, min_lon, min_lat, max_lon, max_lat, locality, region, source)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (code) DO UPDATE SET
+  lat = (lat * addresses + excluded.lat * excluded.addresses) / (addresses + excluded.addresses),
+  lon = (lon * addresses + excluded.lon * excluded.addresses) / (addresses + excluded.addresses),
+  addresses = addresses + excluded.addresses,
+  min_lon = min(min_lon, excluded.min_lon),
+  min_lat = min(min_lat, excluded.min_lat),
+  max_lon = max(max_lon, excluded.max_lon),
+  max_lat = max(max_lat, excluded.max_lat),
+  locality = CASE WHEN excluded.addresses > addresses THEN excluded.locality ELSE locality END,
+  region = CASE WHEN excluded.addresses > addresses THEN excluded.region ELSE region END,
+  source = CASE WHEN excluded.addresses > addresses THEN excluded.source ELSE source END`)
+      db.run('BEGIN')
+      let pending = 0
+      for await (const unit of options.postcodes) {
+        if (!/^[A-Z0-9]{2,10}$/.test(unit.code))
+          throw new AddressStoreBuildError(`postcode ${JSON.stringify(unit.code)} is not compact upper case`)
+        addPostcode.run(unit.code, unit.lat, unit.lon, unit.addresses, unit.min_lon, unit.min_lat, unit.max_lon, unit.max_lat, unit.locality, unit.region, unit.source)
+        if (++pending === 50_000) {
+          db.run('COMMIT')
+          db.run('BEGIN')
+          pending = 0
+        }
+      }
+      db.run('COMMIT')
+      addPostcode.finalize()
+      postcodeCount = Number((db.query('SELECT count(*) AS n FROM postcode').get() as { n: number | bigint }).n)
+    }
+
     const addSource = db.prepare('INSERT INTO source (id, slug) VALUES (?, ?)')
     const addMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)')
     db.transaction(() => {
@@ -239,6 +294,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         release: options.release ?? '',
         streets: String(streetCount),
         addresses: String(addressCount),
+        postcodes: String(postcodeCount),
       }
       for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
     })()
@@ -277,6 +333,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     pageSize: TIER2_PAGE_SIZE,
     streets: streetCount,
     addresses: addressCount,
+    postcodes: postcodeCount,
     sources,
     quickCheck,
     quickCheckMs: Math.round(quickCheckMs),

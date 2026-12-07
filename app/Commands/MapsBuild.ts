@@ -6,6 +6,7 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig } from '../Data/BuildProgress'
 import { SOURCE_MAPPINGS } from '../Data/sources'
+import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
 import ConflateCountryJob from '../Jobs/ConflateCountryJob'
 import StageSourceJob, { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
@@ -13,7 +14,7 @@ import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import SourceRelease from '../Models/SourceRelease'
 
-export const BUILD_STEPS = ['stage', 'conflate', 'cluster'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes'] as const
 type Step = typeof BUILD_STEPS[number]
 
 interface Options { release?: string, countries: string, only?: string }
@@ -76,6 +77,9 @@ export default defineCommand((cli) => {
                 skipEmit: !last,
               })
             }
+          }
+          if (step === 'postcodes') {
+            for (const country of countries) await BuildPostcodesJob.dispatchNow({ indexBuildId: build.id as number, country })
           }
         }
         log.success(`Done: ${steps.join(', ')}`)

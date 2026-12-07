@@ -1,7 +1,6 @@
 import type { StreetAddresses } from '../../../app/Search/tier2/build'
-import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AddressStore, AddressStoreError, restartDelayMs } from '../../../app/Search/AddressStore'
@@ -31,17 +30,9 @@ function streets(extra: boolean): StreetAddresses[] {
 const ids = (n: number, from = 0): bigint[] => Array.from({ length: n }, (_, i) => BigInt(from + i + 1) * 1_000_003n)
 
 beforeAll(async () => {
-  await buildAddressStore(streets(false), { outDir: A, shard: 'fr', release: 'a' })
+  // Release A's shard carries a full unit postcode table (#30).
+  await buildAddressStore(streets(false), { outDir: A, shard: 'fr', release: 'a', postcodes: [{ code: '1012AB', lat: 52.37, lon: 4.89, addresses: 12, min_lon: 4.88, min_lat: 52.36, max_lon: 4.9, max_lat: 52.38, locality: 'Amsterdam', region: 'Noord-Holland', source: 'bag' }] })
   await buildAddressStore(streets(true), { outDir: B, shard: 'fr', release: 'b' })
-  // A full unit postcode table (#30) in release A's shard, then fix up the manifest size.
-  const file = join(A, 'addr-fr.sqlite')
-  const db = new Database(file)
-  db.run('CREATE TABLE postcode (code TEXT PRIMARY KEY, lat REAL, lon REAL, locality_id INTEGER) WITHOUT ROWID')
-  db.run('INSERT INTO postcode VALUES (\'1012AB\', 52.37, 4.89, 7)')
-  db.close()
-  const manifestPath = join(A, manifestFileName('fr'))
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  writeFileSync(manifestPath, JSON.stringify({ ...manifest, bytes: statSync(file).size }))
 })
 
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -105,7 +96,7 @@ describe('address store', () => {
     const store = await AddressStore.open({ path: A, workers: 1, timeoutMs: 2000 })
     try {
       const hit = await store.lookupPostcode('1012 ab', 'fr')
-      expect(hit.status === 'ok' && hit.hit?.row.locality_id).toBe(7)
+      expect(hit.status === 'ok' && hit.hit?.row.locality).toBe('Amsterdam')
       const miss = await store.lookupPostcode('9999 ZZ', 'FR')
       expect(miss.status === 'ok' && miss.hit).toBeNull()
     }

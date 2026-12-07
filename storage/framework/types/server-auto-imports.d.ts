@@ -221,6 +221,7 @@ declare global {
   const Websocket: typeof import('@stacksjs/defaults/app/Models/realtime/Websocket.ts')['default']
   const BuildAddressStoreJob: typeof import('../../../app/Jobs/BuildAddressStoreJob')['default']
   const BuildPlacesJob: typeof import('../../../app/Jobs/BuildPlacesJob')['default']
+  const BuildPostcodesJob: typeof import('../../../app/Jobs/BuildPostcodesJob')['default']
   const ClusterStreetsJob: typeof import('../../../app/Jobs/ClusterStreetsJob')['default']
   const ConflateCountryJob: typeof import('../../../app/Jobs/ConflateCountryJob')['default']
   const DetectEnumerationJob: typeof import('../../../app/Jobs/DetectEnumerationJob')['default']

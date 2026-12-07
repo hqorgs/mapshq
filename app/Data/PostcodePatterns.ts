@@ -22,6 +22,11 @@ export interface PostcodePattern {
   prefixes: readonly string[]
   /** The coarse prefix indexed on street documents (#30): outward code, FSA, Dutch digits. */
   coarse?: (compact: string) => string
+  /**
+   * The postcode a longer written form stands for, where the country has no
+   * unit postcodes: a US ZIP+4 is its ZIP. Areas and street documents use it.
+   */
+  area?: (compact: string) => string
   /** The display form. */
   format: (compact: string) => string
   /** One real code, display form. */
@@ -59,6 +64,7 @@ export const POSTCODE_PATTERNS: Readonly<Record<string, PostcodePattern>> = {
     partial: /^\d{1,9}$/,
     parts: [/^\d{5}$/, /^\d{4}$/],
     prefixes: [],
+    area: c => c.slice(0, 5),
     format: c => (c.length === 9 ? `${c.slice(0, 5)}-${c.slice(5)}` : c),
     example: '20500',
   },
@@ -188,9 +194,10 @@ export function formatPostcode(country: string, raw: string): string {
   return p && p.full.test(compact) ? p.format(compact) : compact
 }
 
-/** The coarse searchable prefix, or the whole compact code for countries without one. */
+/** The coarse searchable prefix (or the code a longer form stands for), or the whole compact code. */
 export function coarsePostcode(country: string, raw: string): string {
   const p = pattern(country)
   const compact = stripPostcodePrefix(country, raw)
-  return p?.coarse && p.full.test(compact) ? p.coarse(compact) : compact
+  if (!p?.full.test(compact)) return compact
+  return p.coarse ? p.coarse(compact) : p.area ? p.area(compact) : compact
 }

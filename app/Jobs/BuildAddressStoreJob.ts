@@ -2,6 +2,7 @@ import type { StagedAddressRow } from '../Search/tier2/build'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { duckdbRows } from '../Data/duckdb'
+import { readPostcodeUnits } from '../Data/Postcodes'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /**
@@ -16,7 +17,8 @@ export default new Job({
   tries: 1,
   timeout: 4 * 60 * 60,
 
-  async handle(payload: { input: string, outDir: string, shard: string, release?: string, verify?: boolean }) {
+  /** `postcodes`: the country's `units.ndjson` from BuildPostcodesJob (#30), for the store's `postcode` table. */
+  async handle(payload: { input: string, outDir: string, shard: string, release?: string, verify?: boolean, postcodes?: string }) {
     const started = performance.now()
     const rows = duckdbRows<StagedAddressRow>(stagedRowsSql(payload.input))
     const { manifest, path } = await buildAddressStore(groupStagedRows(rows), {
@@ -25,9 +27,10 @@ export default new Job({
       release: payload.release,
       verify: payload.verify ?? true,
       collectSizes: false,
+      ...(payload.postcodes ? { postcodes: readPostcodeUnits(payload.postcodes) } : {}),
       onProgress: (streets, addresses) => log.info(`[job] BuildAddressStoreJob ${payload.shard}: ${streets.toLocaleString()} streets, ${addresses.toLocaleString()} addresses`),
     })
     const seconds = ((performance.now() - started) / 1000).toFixed(0)
-    log.info(`[job] BuildAddressStoreJob wrote ${path}: ${manifest.streets} streets, ${manifest.addresses} addresses, ${(manifest.bytes / manifest.addresses).toFixed(2)} bytes per address, quick_check ${manifest.quickCheck} in ${manifest.quickCheckMs} ms, ${seconds} s`)
+    log.info(`[job] BuildAddressStoreJob wrote ${path}: ${manifest.streets} streets, ${manifest.addresses} addresses, ${manifest.postcodes} postcodes, ${(manifest.bytes / manifest.addresses).toFixed(2)} bytes per address, quick_check ${manifest.quickCheck} in ${manifest.quickCheckMs} ms, ${seconds} s`)
   },
 })

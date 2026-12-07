@@ -14,6 +14,7 @@ import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '
 import { conflateCountry } from '../Data/Conflation'
 import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
+import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
@@ -65,7 +66,7 @@ GROUP BY ALL`
 }
 
 /** Upserts the sample's `IndexBuild` and its country's `CountryCoverage` row. */
-async function recordSampleBuild(release: string, country: string, counts: { addressPoints: number, streets: number, places: number, sources: string[] }): Promise<void> {
+async function recordSampleBuild(release: string, country: string, counts: { addressPoints: number, streets: number, places: number, postcodes: number, sources: string[] }): Promise<void> {
   const finishedAt = new Date().toISOString().replace('T', ' ').slice(0, 19)
   const existing = IndexBuild.where('release', release).first()
   if (existing)
@@ -77,6 +78,7 @@ async function recordSampleBuild(release: string, country: string, counts: { add
     addressPoints: counts.addressPoints,
     streets: counts.streets,
     places: counts.places,
+    postcodes: counts.postcodes,
     level: (counts.addressPoints > 0 ? 'rooftop' : counts.streets > 0 ? 'street' : 'place') as 'rooftop' | 'street' | 'place',
     sources: JSON.stringify(counts.sources),
   }
@@ -136,6 +138,7 @@ export default defineCommand((cli) => {
         await conflateCountry({ buildDir, country, sources: sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string }))) })
         await clusterCountry({ buildDir, country })
         await emitShards(buildDir, [country])
+        const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
 
         // 3. Both tiers into the release directory.
         rmSync(outDir, { recursive: true, force: true })
@@ -145,6 +148,8 @@ export default defineCommand((cli) => {
         // The country's places (#29), so "paris" or "lyon" answers with the place itself.
         const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames') })
         copyFileSync(places.file, join(outDir, `places-${shard}.jsonl.zst`))
+        // Its postcode areas (#30), so "75008" or "SW1A" answers with the area.
+        copyFileSync(postcodes.docsFile, join(outDir, `postcodes-${shard}.jsonl.zst`))
         // Country outlines for the coverage map (#128): every country the report lists.
         try {
           const outlines = await buildCountryShapes({ codes: [...COVERAGE_MATRIX.countries.map(c => c.code), country], outDir, cacheDir: join(buildConfig().dir, 'sources', 'natural-earth') })
@@ -154,7 +159,7 @@ export default defineCommand((cli) => {
         catch (error) {
           log.warn(`No country outlines in this release, so the coverage page shows no map: ${error instanceof Error ? error.message : String(error)}`)
         }
-        const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release }) // Tier 2 shards are per country
+        const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release, ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) }) // Tier 2 shards are per country
 
         // What the release was built from, for credit-line dates (#44).
         const downloaded = new Date().toISOString().slice(0, 10)
@@ -177,6 +182,7 @@ export default defineCommand((cli) => {
           addressPoints: manifest.addresses,
           streets: manifest.streets,
           places: places.counts[country] ?? 0,
+          postcodes: postcodes.level === 'unit' ? postcodes.units : postcodes.areas,
           sources: Object.keys(dates),
         })
 
@@ -189,7 +195,7 @@ export default defineCommand((cli) => {
 
         if (options.load)
           await activateRelease(options.release, outDir)
-        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
+        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places, ${postcodes.areas.toLocaleString()} postcode areas${postcodes.units ? ` and ${postcodes.units.toLocaleString()} unit postcodes` : ''}${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
         process.exitCode = ExitCode.Success
       }
       catch (error) {

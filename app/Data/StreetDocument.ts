@@ -14,8 +14,8 @@ import type { StreetDocument as SearchDocument } from '../Search/StreetIndex'
 export interface StreetImportDocument {
   /** Street id (63-bit, app/Data/StreetKey.ts) as a decimal string; also the Tier 2 key. */
   id: string
-  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts). */
-  kind?: 'street' | 'place'
+  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts); `postcode` for a postcode area (#30, app/Data/Postcodes.ts). */
+  kind?: 'street' | 'place' | 'postcode'
   name: string
   name_alt: string[]
   /** Postal city, municipality, district: folded, distinct. */
@@ -35,6 +35,8 @@ export interface StreetImportDocument {
   d_locality: string
   d_region: string
   d_postcode: string
+  /** Display names of the localities a postcode area covers, most addresses first (#156); postcode documents only. */
+  d_localities?: string[]
   /** `DataSource` slug behind most of the street's addresses: the credit of a street-level result (#44). */
   source: string
 }
@@ -78,7 +80,8 @@ export function streetDocumentProblems(doc: unknown): string[] {
   str('d_region', false, true)
   str('d_postcode', false, true)
   str('source')
-  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place') p.push('kind is not street or place')
+  if (d.d_localities !== undefined && (!Array.isArray(d.d_localities) || d.d_localities.some(v => typeof v !== 'string' || v === ''))) p.push('d_localities is not a list of names')
+  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place' && d.kind !== 'postcode') p.push('kind is not street, place or postcode')
   return p
 }
 
@@ -99,7 +102,7 @@ export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
     country: doc.country,
     location: { lat: doc.location[0], lng: doc.location[1] },
     importance: doc.importance,
-    display: { street: doc.d_street, locality: doc.d_locality, region: doc.d_region, postcode: doc.d_postcode },
+    display: { street: doc.d_street, locality: doc.d_locality, region: doc.d_region, postcode: doc.d_postcode, ...(doc.d_localities?.length ? { localities: doc.d_localities } : {}) },
     bbox: doc.bbox,
     addresses: doc.n_addr,
     source: doc.source,

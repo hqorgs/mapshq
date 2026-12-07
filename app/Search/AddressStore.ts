@@ -77,7 +77,7 @@ export interface PostcodeHit {
   code: string
   country: string
   shard: string
-  /** The `postcode` table row (#30): `code`, `lat`, `lon`, `locality_id`. */
+  /** The `postcode` table row (#30, app/Search/tier2/build.ts): `code`, `lat`, `lon`, `addresses`, the extent, `locality`, `region`, `source`. */
   row: Record<string, unknown>
 }
 

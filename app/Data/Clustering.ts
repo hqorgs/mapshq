@@ -41,7 +41,7 @@ import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
 /** Bump when documents change for the same conflated input. */
-export const CLUSTERING_VERSION = 3
+export const CLUSTERING_VERSION = 4
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5

@@ -34,7 +34,7 @@ export interface StreetDocument {
   /** Higher is more important; the final tie-break. */
   importance: number
   /** Stored, not indexed: display strings for the formatter. */
-  display?: { street?: string, locality?: string, region?: string, postcode?: string }
+  display?: { street?: string, locality?: string, region?: string, postcode?: string, /** A postcode area's localities, most addresses first (#156). */ localities?: string[] }
   bbox?: [number, number, number, number]
   /** Number of address points on the street (Tier 2), 0 for places. */
   addresses?: number
