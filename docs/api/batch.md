@@ -14,13 +14,14 @@ ts-maps' `MapsHQBatchGeocoder` wraps all four. It splits larger inputs into seve
 
 ## Submitting
 
-Send JSON, `{ "rows": [...], "countries"?: ["fr"], "language"?: "fr" }`. Each row is one of:
+Send JSON, `{ "rows": [...], "countries"?: ["fr"], "language"?: "fr", "notify"?: { "email"?: false, "webhook"?: true } }`.
+Each row is one of:
 
 - an address as a string, or `{ "q": "..." }`
 - structured fields: `{ "line", "city"?, "postalCode"?, "region"?, "country"? }`
 
-You can also send `text/csv` with a header row using the same column names. Pass `countries` and
-`language` as query parameters with CSV.
+You can also send `text/csv` with a header row using the same column names. Pass `countries`,
+`language`, `notify_email` and `notify_webhook` as query parameters with CSV.
 
 Each field is at most 200 characters, the same as `q` on `/v1/suggest`. A row's `country` is an
 ISO 3166-1 alpha-2 code. It limits that row only, and takes precedence over the job's `countries`.
@@ -53,9 +54,27 @@ Results are kept for `privacy.retention.batchFilesDays` (7 days) and then delete
 
 ## Being told when a job ends
 
-`POST /v1/batch` takes no callback URL; a `webhook_url` is refused with `400 invalid_parameter`.
-To be notified, register a [webhook endpoint](webhooks.md) for `batch.completed` and `batch.failed`.
-Deliveries are signed, retried and logged, and the address is checked on every attempt.
+When a job finishes or fails for good, MapsHQ tells you two ways (#143):
+
+- **A webhook.** Every [webhook endpoint](webhooks.md) of the team that subscribes to
+  `batch.completed` or `batch.failed` gets one signed delivery, retried until it is answered
+  and logged with each attempt. The payload carries the job's `id`, `rows`, `processed`, its
+  `created_at` and `finished_at`, and for a finished job `matched`, `result_url` and
+  `result_expires_at`, when the results are deleted. `POST /v1/batch` takes no callback URL; a
+  `webhook_url` is refused with `400 invalid_parameter`.
+- **An email** to the member who created the key that submitted the job, with a link to the
+  dashboard. A key nobody created in the dashboard (an HQ connection, for example), or whose
+  creator has left the team, has the email go to the team's owners and admins. Each person can
+  turn these emails off for themselves ("Batch geocoding results" in their notification settings).
+
+Both are on unless the project's settings turn them off (Dashboard → Projects → Edit). A job can
+choose for itself with `notify`: `{ "email": false }` sends no email for that job, `{ "webhook":
+false }` no webhook, and both `false` sends neither. An option it leaves out follows the project.
+`notify` takes only `email` and `webhook`, each `true` or `false`; anything else is refused with
+`400 invalid_parameter`.
+
+Dashboard → Batches lists the team's jobs with their progress, what each was told to send, and
+every attempt to deliver its webhook.
 
 ## How it runs
 

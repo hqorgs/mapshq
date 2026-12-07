@@ -92,6 +92,10 @@ route.get('/audit-log', 'Actions/Audit/ListAuditLogAction').middleware(['auth', 
 route.get('/audit-log/export', 'Actions/Audit/ExportAuditLogAction').middleware(['auth', 'team', 'twoFactor', teamCan('audit.view')]).rateLimit(10, 'minute')
 route.get('/audit-log/actors', 'Actions/Audit/AuditActorsAction').middleware(['auth', 'team', 'twoFactor', teamCan('audit.view')])
 
+// The team's batch geocoding jobs (#142, #143), with the webhook deliveries
+// each one caused. Jobs are submitted with a secret key on POST /v1/batch.
+route.get('/batches', 'Actions/Batch/ListBatchesAction').middleware(['auth', 'team', 'terms', 'twoFactor', teamCan('keys.view')])
+
 // Customer webhooks (#86): the team's endpoints, their signing secrets, test
 // events and delivery logs. Another team's endpoint is a 404.
 route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('webhooks.manage')] }, () => {

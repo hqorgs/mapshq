@@ -799,6 +799,24 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "batch_email",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": true
+          },
+          {
+            "name": "batch_webhook",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": true
           }
         ],
         "indexes": [
@@ -2055,6 +2073,33 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": true
+          },
+          {
+            "name": "notify_webhook",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": true
+          },
+          {
+            "name": "webhook_message_id",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
           }
         ],
         "indexes": [
@@ -2275,7 +2320,7 @@
       }
     ]
   },
-  "hash": "530674333a14d820170aa68a79ebd1c445c191d39247cb83a8a49def37a744e4",
+  "hash": "638520f5bc0f8f0151738004b57a859aad53b65b911f819ecfa5ab30f410e76e",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-06T21:55:19.570Z"
+  "updatedAt": "2026-12-07T01:33:14.737Z"
 }

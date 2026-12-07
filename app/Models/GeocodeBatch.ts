@@ -57,5 +57,10 @@ export default defineModel({
     error: { required: false, fillable: false, validation: { rule: schema.string().max(1000) }, factory: () => null },
     startedAt: { required: false, fillable: false, validation: { rule: schema.timestamp() }, factory: () => null },
     finishedAt: { required: false, fillable: false, validation: { rule: schema.timestamp() }, factory: () => null },
+    /** Whether the end of the job is emailed and sent to webhooks (#143): `notify` on submit, else the project's defaults. */
+    notifyEmail: { required: false, fillable: false, default: true, validation: { rule: schema.boolean() }, factory: () => true },
+    notifyWebhook: { required: false, fillable: false, default: true, validation: { rule: schema.boolean() }, factory: () => true },
+    /** The `X-Webhook-Id` its `batch.completed` or `batch.failed` went out under: the dashboard lists those deliveries beside it (#143). */
+    webhookMessageId: { required: false, fillable: false, validation: { rule: schema.string().max(64) }, factory: () => null },
   },
 } as const)

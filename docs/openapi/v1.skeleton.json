@@ -588,6 +588,21 @@
                   "language": {
                     "type": "string",
                     "maxLength": 35
+                  },
+                  "notify": {
+                    "type": "object",
+                    "description": "What the job sends when it ends (#143); an option left out follows the project's settings, both on by default.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": "boolean",
+                        "description": "Email the member who created the submitting key."
+                      },
+                      "webhook": {
+                        "type": "boolean",
+                        "description": "Send batch.completed or batch.failed to the team's webhook endpoints."
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -632,7 +647,27 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "description": "Every row is admitted against the monthly allowance before the job is accepted, all or none. A team may have 3 jobs queued or running at once (429 rate_limited past that). Completion and failure are the batch.completed and batch.failed webhooks."
+        "description": "Every row is admitted against the monthly allowance before the job is accepted, all or none. A team may have 3 jobs queued or running at once (429 rate_limited past that). Completion and failure are the batch.completed and batch.failed webhooks.",
+        "parameters": [
+          {
+            "name": "notify_email",
+            "in": "query",
+            "required": false,
+            "description": "With a CSV body: `notify.email`.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "notify_webhook",
+            "in": "query",
+            "required": false,
+            "description": "With a CSV body: `notify.webhook`.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
       }
     },
     "/v1/batch/{id}": {
@@ -2088,7 +2123,10 @@
           "rows",
           "processed",
           "matched",
-          "result_url"
+          "result_url",
+          "result_expires_at",
+          "created_at",
+          "finished_at"
         ],
         "properties": {
           "api_version": {
@@ -2116,6 +2154,19 @@
           "result_url": {
             "type": "string",
             "description": "Path of the NDJSON results, relative to the API base; GET it with a secret key."
+          },
+          "result_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the results and the job are deleted."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -2128,7 +2179,9 @@
           "status",
           "rows",
           "processed",
-          "refunded_rows"
+          "refunded_rows",
+          "created_at",
+          "finished_at"
         ],
         "properties": {
           "api_version": {
@@ -2153,6 +2206,14 @@
           "refunded_rows": {
             "type": "integer",
             "description": "Rows the job never ran, given back to the monthly allowance."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

@@ -36,8 +36,8 @@ export default {
    *
    * The events a team's endpoints may subscribe to; anything else is refused
    * at subscription and at dispatch. Listeners in app/Listeners/Webhooks/
-   * turn MapsHQ's internal events into these; app/Search/batch.ts sends the
-   * batch events (#142, #143).
+   * turn MapsHQ's internal events into these, the batch events (#142, #143)
+   * included unless the job's `notify.webhook` is off.
    */
   webhooks: {
     events: {

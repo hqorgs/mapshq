@@ -50,6 +50,12 @@ export const TEAM_NOTICES = {
     roles: ['owner', 'admin'],
     ownersAlways: false,
   },
+  batch_ended: {
+    label: 'Batch geocoding results',
+    description: 'A batch geocoding job finished or failed. It goes to the member who created the key that submitted it, or to owners and admins when nobody did.',
+    roles: ['owner', 'admin', 'member'],
+    ownersAlways: false,
+  },
 } as const satisfies Record<string, TeamNoticeDefinition>
 
 export type TeamNotice = keyof typeof TEAM_NOTICES

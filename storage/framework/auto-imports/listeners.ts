@@ -5,6 +5,8 @@
 // resolves. Values are paths rather than import thunks on purpose: thunks
 // would make every compilation that touches a name resolve every module.
 export const listeners = {
+  'Batch/MailBatchCompleted': '../../../app/Listeners/Batch/MailBatchCompleted.ts',
+  'Batch/MailBatchFailed': '../../../app/Listeners/Batch/MailBatchFailed.ts',
   'Changelog/RecordDataRefresh': '../../../app/Listeners/Changelog/RecordDataRefresh.ts',
   'Legal/RecordSignupTerms': '../../../app/Listeners/Legal/RecordSignupTerms.ts',
   'Security/PasskeyAdded': '../../../app/Listeners/Security/PasskeyAdded.ts',

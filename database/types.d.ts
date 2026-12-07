@@ -425,6 +425,17 @@ declare module '@stacksjs/database' {
       categorizable_id: number
       categorizable_type: string
     }
+    changelog_entries: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      release: string
+      previous_release: string
+      published_at: string
+      address_points: number
+      countries: unknown
+    }
     ci_run_states: {
       // columns
       repo_full_name: string
@@ -893,6 +904,33 @@ declare module '@stacksjs/database' {
       status: "completed" | "failed"
       summary: unknown
       occurred_at: string
+    }
+    geocode_batches: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      project_id: number
+      api_key_id: number
+      status: "queued" | "running" | "completed" | "failed" | "cancelled"
+      rows: number
+      processed: number
+      matched: number
+      countries: string
+      language: string
+      input_path: string
+      result_path: string
+      admission: string
+      billed_day: string
+      refunded: number
+      error: string
+      started_at: string
+      finished_at: string
+      notify_email: number
+      notify_webhook: number
+      webhook_message_id: string
     }
     gift_cards: {
       // columns
@@ -1565,6 +1603,8 @@ declare module '@stacksjs/database' {
       name: string
       slug: string
       archived_at: string
+      batch_email: number
+      batch_webhook: number
       team_id: number
     }
     quarantined_files: {
@@ -1632,6 +1672,20 @@ declare module '@stacksjs/database' {
       worker_id: string
       snapshot: string
       heartbeat_at: number | bigint
+    }
+    quota_grants: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      meter: "sessions" | "requests"
+      amount: number
+      reason: string
+      granted_by: number
+      expires_at: string
+      revoked_at: string
+      revoked_by: number
     }
     receipts: {
       // columns
@@ -2031,6 +2085,7 @@ declare module '@stacksjs/database' {
       suspension_reason: string
       usage_warnings: number
       require_two_factor: number
+      default_project_id: number
     }
     transactions: {
       // columns
@@ -2065,6 +2120,7 @@ declare module '@stacksjs/database' {
       api_key_id: number
       meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows"
       day: string
+      source: "api" | "playground"
       count: number
     }
     usage_events: {

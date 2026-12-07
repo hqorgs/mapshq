@@ -1,0 +1,375 @@
+<script server>
+/**
+ * Webhook endpoints (#86, #143): the HTTPS addresses MapsHQ signs and sends
+ * events to, their delivery logs, test events and signing secrets.
+ *
+ * Everything here goes through `/api/webhooks` (app/Actions/Webhook/). A
+ * signing secret is shown once, when the endpoint is created or its secret
+ * rotated; the page never has it again. Only roles holding `webhooks.manage`
+ * (config/mapshq.ts `teamPermissions`) reach the API; anyone else is told so.
+ * The email sent when an endpoint is switched off links here
+ * (`webhooks.dashboardUrl`).
+ */
+import mapshq from '~/config/mapshq'
+import notification from '~/config/notification'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Webhooks'
+const navActive = '/dashboard/webhooks'
+const managers = (mapshq.teamPermissions['webhooks.manage'] as readonly string[]).map(role => `${role}s`).join(', ')
+const maxFailures = notification.webhooks?.disableAfterFailures ?? null
+
+defineClientPayload({ managers, maxFailures })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface Endpoint {
+  id: string
+  url: string
+  events: string[]
+  status: 'enabled' | 'disabled'
+  failure_count: number
+  disabled_at: string | null
+  disabled_reason: string | null
+  previous_secret_valid_until: string | null
+  created_at: string | null
+}
+
+interface Delivery {
+  id: string
+  event: string
+  attempt: number
+  status: string
+  status_code: number | null
+  duration_ms: number | null
+  response_excerpt: string | null
+  created_at: string | null
+}
+
+interface EventInfo {
+  name: string
+  description: string
+}
+
+// loading | ready | denied | error
+const view = state('loading')
+const pageError = state('')
+const endpoints = state<Endpoint[]>([])
+const catalogue = state<EventInfo[]>([])
+const notice = state('')
+const actionError = state('')
+const busy = state(false)
+
+const formOpen = state(false)
+const form = state<{ url: string, events: string[] }>({ url: '', events: ['*'] })
+const formError = state('')
+
+const deleting = state<Endpoint | null>(null)
+const openLog = state('')
+const deliveries = state<Delivery[]>([])
+const logBusy = state(false)
+
+// The secret from a create or rotate response, until its dialog closes.
+const issued = state({ open: false, url: '', secret: '', previousValidUntil: '' })
+
+const routeInfo = useRoute()
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      navigate(`/login?next=${encodeURIComponent(routeInfo.path)}`)
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
+  }
+}
+
+function message(data: any, fallback: string): string {
+  return String(data?.error || data?.message || fallback)
+}
+
+function moment(value: string | null): string {
+  if (!value)
+    return '-'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+async function load(): Promise<void> {
+  const [list, events] = await Promise.all([call('/api/webhooks'), call('/api/webhooks/events')])
+  if (list.status === 403) {
+    pageError.set(message(list.data, `Only the team's ${managers} manage webhooks.`))
+    view.set('denied')
+    return
+  }
+  if (list.status !== 200) {
+    pageError.set(message(list.data, 'The webhook endpoints could not be loaded.'))
+    view.set('error')
+    return
+  }
+  endpoints.set(Array.isArray(list.data?.data) ? list.data.data : [])
+  catalogue.set(Array.isArray(events.data?.data) ? events.data.data : [])
+  view.set('ready')
+}
+
+function openForm(): void {
+  form.set({ url: '', events: ['*'] })
+  formError.set('')
+  formOpen.set(true)
+}
+
+function toggleEvent(name: string, event: Event): void {
+  const checked = (event.target as HTMLInputElement).checked
+  const current = form().events.filter(e => e !== '*')
+  const next = checked ? [...new Set([...current, name])] : current.filter(e => e !== name)
+  form.set({ ...form(), events: next.length ? next : ['*'] })
+}
+
+function everyEvent(event: Event): void {
+  form.set({ ...form(), events: (event.target as HTMLInputElement).checked ? ['*'] : [] })
+}
+
+async function create(): Promise<void> {
+  if (busy())
+    return
+  if (!form().events.length) {
+    formError.set('Choose at least one event, or every event.')
+    return
+  }
+  busy.set(true)
+  formError.set('')
+  try {
+    const { status, data } = await call('/api/webhooks', 'POST', { url: form().url.trim(), events: form().events })
+    if (status !== 201) {
+      formError.set(message(data, 'The endpoint could not be added.'))
+      return
+    }
+    formOpen.set(false)
+    issued.set({ open: true, url: data.data.url, secret: data.data.secret, previousValidUntil: '' })
+    await load()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function act(endpoint: Endpoint, path: string, method: string, body: unknown, done: (data: any) => string | void): Promise<void> {
+  if (busy())
+    return
+  busy.set(true)
+  actionError.set('')
+  notice.set('')
+  try {
+    const { status, data } = await call(`/api/webhooks/${encodeURIComponent(endpoint.id)}${path}`, method, body)
+    if (status < 200 || status >= 300) {
+      actionError.set(message(data, 'That did not work. Try again.'))
+      return
+    }
+    const text = done(data)
+    if (text)
+      notice.set(text)
+    await load()
+    if (openLog() === endpoint.id)
+      await loadLog(endpoint.id)
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+const setEnabled = (endpoint: Endpoint, enabled: boolean): Promise<void> =>
+  act(endpoint, '', 'PATCH', { enabled }, () => enabled ? `Sending to ${endpoint.url} again.` : `Stopped sending to ${endpoint.url}.`)
+
+const sendTest = (endpoint: Endpoint): Promise<void> =>
+  act(endpoint, '/test', 'POST', {}, () => `A test event is on its way to ${endpoint.url}; its result shows in the delivery log.`)
+
+const rotate = (endpoint: Endpoint): Promise<void> =>
+  act(endpoint, '/rotate-secret', 'POST', {}, (data) => {
+    issued.set({ open: true, url: endpoint.url, secret: data.data.secret, previousValidUntil: data.data.previous_secret_valid_until })
+  })
+
+async function remove(): Promise<void> {
+  const endpoint = deleting()
+  if (!endpoint)
+    return
+  deleting.set(null)
+  await act(endpoint, '', 'DELETE', undefined, () => `${endpoint.url} was deleted. Nothing more is sent to it.`)
+}
+
+async function loadLog(id: string): Promise<void> {
+  logBusy.set(true)
+  try {
+    const { status, data } = await call(`/api/webhooks/${encodeURIComponent(id)}/deliveries?limit=25`)
+    deliveries.set(status === 200 && Array.isArray(data?.data) ? data.data : [])
+  }
+  finally {
+    logBusy.set(false)
+  }
+}
+
+async function toggleLog(endpoint: Endpoint): Promise<void> {
+  if (openLog() === endpoint.id) {
+    openLog.set('')
+    return
+  }
+  openLog.set(endpoint.id)
+  await loadLog(endpoint.id)
+}
+
+const redeliver = (endpoint: Endpoint, delivery: Delivery): Promise<void> =>
+  act(endpoint, `/deliveries/${encodeURIComponent(delivery.id)}/redeliver`, 'POST', {}, () => `${delivery.event} is being sent again.`)
+
+function issuedSecret(): string {
+  return issued().secret
+}
+
+function closeIssued(): void {
+  // The secret leaves memory with the dialog; nothing can show it again.
+  issued.set({ open: false, url: '', secret: '', previousValidUntil: '' })
+}
+
+const eventsLabel = (endpoint: Endpoint): string => endpoint.events.includes('*') ? 'Every event' : endpoint.events.join(', ')
+
+load()
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Webhooks" description="HTTPS endpoints MapsHQ signs and sends events to: finished batches, usage thresholds, key changes and subscription changes." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
+<div :if="view() === 'denied'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-webhooks="denied" data-requires="webhooks.manage">
+  <p>{{ pageError() }}</p>
+  <p class="mt-1 text-fg-muted"><a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">See what each role can do</a>.</p>
+</div>
+
+<div :if="view() === 'ready'" class="flex flex-col gap-4 mt-6" data-webhooks="ready">
+  <div class="flex flex-wrap gap-3 items-center justify-between">
+    <p class="max-w-2xl text-fg-muted text-sm">Each delivery is signed with the endpoint's secret. <a href="/docs/api/webhooks" class="text-link underline underline-offset-4 hover:text-link-hover">How to verify a signature</a>.</p>
+    <button type="button" @click="openForm()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control" data-webhooks="add">Add endpoint</button>
+  </div>
+  <p :if="notice()" role="status" class="px-3 py-2 text-fg text-sm bg-surface-raised border border-line rounded-control">{{ notice() }}</p>
+  <p :if="actionError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ actionError() }}</p>
+
+  <div :if="endpoints().length === 0" data-webhooks="empty">
+    <EmptyState title="No endpoints" description="Add an HTTPS endpoint to hear when a batch finishes, a usage threshold is crossed or a key changes, instead of polling." />
+  </div>
+
+  <article :for="endpoint in endpoints()" :data-endpoint="endpoint.id" class="p-5 bg-panel border border-line rounded-panel">
+    <header class="flex flex-wrap gap-3 items-start justify-between">
+      <div class="min-w-0">
+        <p class="break-all font-mono text-fg text-sm">{{ endpoint.url }}</p>
+        <p class="mt-0.5 text-fg-muted text-xs">{{ eventsLabel(endpoint) }} · added {{ moment(endpoint.created_at) }}</p>
+      </div>
+      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${endpoint.status === 'enabled' ? 'text-success-soft-ink border-success-line' : 'text-danger-soft-ink border-danger-line'}`">{{ endpoint.status === 'enabled' ? 'On' : 'Off' }}</span>
+    </header>
+
+    <p :if="endpoint.status === 'disabled'" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">Switched off {{ moment(endpoint.disabled_at) }}{{ endpoint.disabled_reason ? `: ${endpoint.disabled_reason}` : '' }}. Events that happen while it is off are not sent to it.</p>
+    <p :if="endpoint.status === 'enabled' && endpoint.failure_count > 0" class="mt-3 text-fg-muted text-xs">{{ endpoint.failure_count }} failed deliveries in a row{{ maxFailures ? `; it is switched off after ${maxFailures}` : '' }}.</p>
+    <p :if="endpoint.previous_secret_valid_until" class="mt-3 text-fg-muted text-xs">The previous signing secret is also accepted until {{ moment(endpoint.previous_secret_valid_until) }}.</p>
+
+    <div class="flex flex-wrap gap-2 mt-4">
+      <button :if="endpoint.status === 'enabled'" type="button" :disabled="busy()" @click="sendTest(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="test">Send test event</button>
+      <button type="button" :disabled="busy()" @click="toggleLog(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="log">{{ openLog() === endpoint.id ? 'Hide deliveries' : 'Deliveries' }}</button>
+      <button type="button" :disabled="busy()" @click="rotate(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="rotate">Rotate secret</button>
+      <button type="button" :disabled="busy()" @click="setEnabled(endpoint, endpoint.status !== 'enabled')" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="toggle">{{ endpoint.status === 'enabled' ? 'Switch off' : 'Switch on' }}</button>
+      <button type="button" :disabled="busy()" @click="deleting.set(endpoint)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-endpoint-action="delete">Delete</button>
+    </div>
+
+    <div :if="openLog() === endpoint.id" class="mt-4" data-endpoint-log>
+      <p :if="logBusy()" class="text-fg-muted text-xs">Loading deliveries...</p>
+      <p :if="!logBusy() && deliveries().length === 0" class="text-fg-soft text-xs">Nothing has been sent to this endpoint yet.</p>
+      <table :if="!logBusy() && deliveries().length > 0" class="w-full text-xs">
+        <thead class="text-fg-soft text-left">
+          <tr>
+            <th scope="col" class="pr-3 py-1 font-medium">Event</th>
+            <th scope="col" class="pr-3 py-1 font-medium">Attempt</th>
+            <th scope="col" class="pr-3 py-1 font-medium">Result</th>
+            <th scope="col" class="pr-3 py-1 font-medium">When</th>
+            <th scope="col" class="py-1 font-medium"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="delivery in deliveries()" :data-delivery="delivery.id">
+            <td class="pr-3 py-1.5 font-mono text-fg">{{ delivery.event }}</td>
+            <td class="pr-3 py-1.5 text-fg">{{ delivery.attempt }}</td>
+            <td class="pr-3 py-1.5 text-fg">{{ delivery.status }}{{ delivery.status_code === null ? '' : ` ${delivery.status_code}` }}{{ delivery.duration_ms === null ? '' : ` · ${delivery.duration_ms} ms` }}</td>
+            <td class="pr-3 py-1.5 text-fg-muted whitespace-nowrap">{{ moment(delivery.created_at) }}</td>
+            <td class="py-1.5 text-right"><button :if="endpoint.status === 'enabled'" type="button" :disabled="busy()" @click="redeliver(endpoint, delivery)" class="text-link underline underline-offset-4 hover:text-link-hover disabled:opacity-60">Send again</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</div>
+
+<Dialog :open="formOpen()" @close="formOpen.set(false)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-lg w-full">
+    <DialogTitle>Add endpoint</DialogTitle>
+    <DialogDescription>MapsHQ sends a signed POST to this address for each event you choose. It must be public HTTPS.</DialogDescription>
+    <form @submit.prevent="create()" class="flex flex-col gap-4 mt-4">
+      <div>
+        <label for="webhook-url" class="block mb-1.5 font-medium text-fg-muted text-xs">URL</label>
+        <input id="webhook-url" type="url" required placeholder="https://example.com/webhooks/mapshq" :value="form().url" @input="form.set({ ...form(), url: $event.target.value })" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control" />
+      </div>
+      <fieldset>
+        <legend class="mb-1.5 font-medium text-fg-muted text-xs">Events</legend>
+        <label class="flex gap-2 items-center text-fg text-sm"><input type="checkbox" :checked="form().events.includes('*')" @change="everyEvent($event)" /> Every event, including ones added later</label>
+        <div class="flex flex-col gap-1.5 mt-2 pl-1">
+          <label :for="event in catalogue()" class="flex gap-2 items-start text-sm">
+            <input type="checkbox" class="mt-1" :checked="form().events.includes(event.name)" :disabled="form().events.includes('*')" @change="toggleEvent(event.name, $event)" />
+            <span><span class="font-mono text-fg text-xs">{{ event.name }}</span><span class="block text-fg-muted text-xs">{{ event.description }}</span></span>
+          </label>
+        </div>
+      </fieldset>
+      <p :if="formError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ formError() }}</p>
+      <div class="flex gap-3 justify-end">
+        <button type="button" @click="formOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Add endpoint</button>
+      </div>
+    </form>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="issued().open" @close="closeIssued()" closeOnBackdrop="false">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-lg w-full">
+    <DialogTitle>{{ issued().previousValidUntil ? 'Secret rotated' : 'Endpoint added' }}</DialogTitle>
+    <DialogDescription>The signing secret for {{ issued().url }}. Copy it now: this is the only time it is shown.</DialogDescription>
+    <div class="mt-4">
+      <SecretField label="Signing secret" :resolve="issuedSecret" :revealTimeout="0" />
+    </div>
+    <p :if="issued().previousValidUntil" class="mt-3 text-fg text-sm">Deliveries are signed with both secrets until {{ moment(issued().previousValidUntil) }}, so your receiver can switch without missing one.</p>
+    <div class="flex justify-end mt-6">
+      <button type="button" @click="closeIssued()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">I have copied it</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+
+<Dialog :open="deleting() !== null" @close="deleting.set(null)">
+  <DialogBackdrop />
+  <DialogPanel className="max-w-md w-full">
+    <DialogTitle>Delete this endpoint?</DialogTitle>
+    <DialogDescription>Nothing more is sent to {{ deleting()?.url }}, and its delivery log goes with it. This cannot be undone.</DialogDescription>
+    <div class="flex gap-3 justify-end mt-6">
+      <button type="button" @click="deleting.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" :disabled="busy()" @click="remove()" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Delete endpoint</button>
+    </div>
+  </DialogPanel>
+</Dialog>
+@endsection

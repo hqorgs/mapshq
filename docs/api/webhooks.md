@@ -5,8 +5,9 @@ revoked, usage crosses a notice threshold, the monthly allowance runs out, the p
 or a renewal payment fails (#86). Register an HTTPS endpoint, pick the events, and MapsHQ
 posts each one to it, signed.
 
-Owners, admins and members manage endpoints (`webhooks.manage` in `config/mapshq.ts`).
-Billing members and viewers cannot. A team has at most 10 endpoints.
+Owners, admins and members manage endpoints, in Dashboard → Webhooks or with `/api/webhooks`
+(`webhooks.manage` in `config/mapshq.ts`). Billing members and viewers cannot. A team has at
+most 10 endpoints.
 
 ## Events
 
@@ -18,12 +19,13 @@ Billing members and viewers cannot. A team has at most 10 endpoints.
 | `quota.exceeded` | A plan without overage (Free) used its whole monthly allowance of a meter. Requests are refused until `resets_at`; sent once per meter per month | `meter`, `period`, `used`, `limit`, `resets_at` |
 | `subscription.updated` | The plan, the subscription's status or its end date changed | `plan`, `status`, `previous_plan`, `previous_status`, `ends_at` |
 | `payment.failed` | A renewal payment failed. `next_attempt` is null once retries have stopped | `attempt`, `next_attempt` |
-| `batch.completed` | A batch geocoding job finished. Download the results from `result_url` with a secret key | `id`, `status`, `rows`, `processed`, `matched`, `result_url` |
-| `batch.failed` | A batch geocoding job stopped for good. The `refunded_rows` rows it never ran went back to the allowance | `id`, `status`, `rows`, `processed`, `refunded_rows` |
+| `batch.completed` | A batch geocoding job finished. Download the results from `result_url` with a secret key before `result_expires_at` | `id`, `status`, `rows`, `processed`, `matched`, `result_url`, `result_expires_at`, `created_at`, `finished_at` |
+| `batch.failed` | A batch geocoding job stopped for good. The `refunded_rows` rows it never ran went back to the allowance | `id`, `status`, `rows`, `processed`, `refunded_rows`, `created_at`, `finished_at` |
 | `webhook.test` | You asked for a test event | `message` |
 
 Every event's `data` also carries `api_version` (`v1`) and `team_id`. A batch job is reported
-here and nowhere else: `POST /v1/batch` takes no callback address. `GET /api/webhooks/events` lists the events, and the
+here, unless it was submitted with `notify.webhook` off or its project turns batch webhooks off
+([batch geocoding](batch.md#being-told-when-a-job-ends)); `POST /v1/batch` takes no callback address. `GET /api/webhooks/events` lists the events, and the
 OpenAPI document (`docs/openapi/v1.skeleton.json`, `webhooks`) has the schema of each.
 
 ## What a delivery looks like

@@ -22,8 +22,10 @@
  *
  * Completion and failure are the `batch:completed` and `batch:failed` events,
  * which app/Listeners/Webhooks/ sends to the team's signed webhook endpoints as
- * `batch.completed` and `batch.failed`; never to an address given with the
- * request.
+ * `batch.completed` and `batch.failed`, never to an address given with the
+ * request, and app/Listeners/Batch/ emails to the member who created the
+ * submitting key (#143). A job's `notify` turns either off; it defaults to its
+ * project's settings.
  */
 
 import type { Admission } from '@stacksjs/hq/meter'
@@ -77,8 +79,70 @@ export interface BatchJobRecord {
   error: string | null
   started_at: string | null
   finished_at: string | null
+  /** SQLite answers 0 or 1, Postgres a boolean (#143). */
+  notify_email: boolean | number | null
+  notify_webhook: boolean | number | null
+  webhook_message_id: string | null
   created_at: string
   updated_at: string | null
+}
+
+/** What a job tells the team when it ends (#143). */
+export interface BatchNotify {
+  email: boolean
+  webhook: boolean
+}
+
+/** A stored flag read back: unset means on, the default. */
+const flagOf = (value: unknown): boolean => value === null || value === undefined || value === true || Number(value) === 1
+
+/** What a stored job was told to send when it ends. */
+export function batchNotifyOf(job: Pick<BatchJobRecord, 'notify_email' | 'notify_webhook'>): BatchNotify {
+  return { email: flagOf(job.notify_email), webhook: flagOf(job.notify_webhook) }
+}
+
+/**
+ * Remember the message id a job's end went out under, so the dashboard can
+ * list those deliveries beside the job (#143). Nothing to remember when the
+ * team has no endpoint for the event.
+ */
+export async function recordBatchWebhook(publicId: string, deliveries: ReadonlyArray<{ messageId: string }>): Promise<void> {
+  const messageId = deliveries[0]?.messageId
+  if (!messageId)
+    return
+  await db.updateTable('geocode_batches').set({ webhook_message_id: messageId, updated_at: now() } as never).where('public_id', '=', publicId).execute()
+}
+
+/** When a job's files are deleted: `privacy.retention.batchFilesDays` after it was submitted. */
+export function batchExpiresAt(createdAt: string): string {
+  const days = Number(config.mapshq.privacy.retention.batchFilesDays || 7)
+  return new Date(new Date(createdAt).getTime() + days * 86_400_000).toISOString()
+}
+
+/** A project's defaults for its jobs' `notify`: both on unless turned off in the project's settings. */
+export async function projectBatchNotify(projectId: number): Promise<BatchNotify> {
+  const row = await db.selectFrom('projects').select(['batch_email', 'batch_webhook']).where('id', '=', projectId).executeTakeFirst() as { batch_email: unknown, batch_webhook: unknown } | undefined
+  return { email: flagOf(row?.batch_email), webhook: flagOf(row?.batch_webhook) }
+}
+
+/**
+ * The `notify` a submit asked for, over the project's defaults: an object
+ * with optional boolean `email` and `webhook`. Anything else is refused.
+ */
+export function parseBatchNotify(raw: unknown, defaults: BatchNotify): BatchNotify {
+  if (raw === undefined || raw === null)
+    return defaults
+  if (typeof raw !== 'object' || Array.isArray(raw))
+    throw new ApiError('invalid_parameter', 'notify must be an object like { "email": false, "webhook": true }', { param: 'notify' })
+  const out = { ...defaults }
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (name !== 'email' && name !== 'webhook')
+      throw new ApiError('invalid_parameter', `notify has no option ${JSON.stringify(name).slice(0, 40)}; it takes email and webhook`, { param: 'notify' })
+    if (typeof value !== 'boolean')
+      throw new ApiError('invalid_parameter', `notify.${name} must be true or false`, { param: `notify.${name}` })
+    out[name] = value
+  }
+  return out
 }
 
 export interface BatchJobView {
@@ -273,6 +337,8 @@ export async function createBatchJob(input: {
   countries?: string[]
   language?: string
   billing: BatchBilling
+  /** What to send when the job ends; the project's defaults when absent. */
+  notify?: BatchNotify
 }): Promise<BatchJobView> {
   const maxRows = batchMaxRows()
   if (input.rows.length < 1 || input.rows.length > maxRows)
@@ -286,6 +352,7 @@ export async function createBatchJob(input: {
 
   const stamp = now()
   const admission = input.billing.admission
+  const notify = input.notify ?? await projectBatchNotify(input.projectId)
   try {
     await db.insertInto('geocode_batches').values({
       public_id: publicId,
@@ -302,6 +369,8 @@ export async function createBatchJob(input: {
       admission: admission?.accept && admission.counted ? JSON.stringify({ meter: admission.meter, counted: admission.counted }) : null,
       billed_day: input.billing.billedDay ?? null,
       refunded: 0,
+      notify_email: notify.email,
+      notify_webhook: notify.webhook,
       created_at: stamp,
       updated_at: stamp,
     } as never).execute()
@@ -521,8 +590,9 @@ export async function runBatchJob(publicId: string): Promise<void> {
   if (processed !== Number(job.rows))
     throw new Error(`[batch] ${publicId} read ${processed} of its ${job.rows} rows from the input file`)
 
+  const finishedAt = now()
   const done = await db.updateTable('geocode_batches')
-    .set({ status: 'completed', processed, matched, finished_at: now(), updated_at: now() } as never)
+    .set({ status: 'completed', processed, matched, finished_at: finishedAt, updated_at: finishedAt } as never)
     .where('id', '=', job.id)
     .where('status', '=', 'running')
     .executeTakeFirst()
@@ -531,7 +601,20 @@ export async function runBatchJob(publicId: string): Promise<void> {
   if (existsSync(job.input_path))
     rmSync(job.input_path, { force: true })
 
-  await dispatchAsync('batch:completed', { teamId: Number(job.team_id), id: publicId, rows: Number(job.rows), processed, matched, resultUrl: `/v1/batch/${publicId}/results` })
+  await dispatchAsync('batch:completed', {
+    teamId: Number(job.team_id),
+    projectId: Number(job.project_id),
+    apiKeyId: Number(job.api_key_id),
+    id: publicId,
+    rows: Number(job.rows),
+    processed,
+    matched,
+    resultUrl: `/v1/batch/${publicId}/results`,
+    createdAt: new Date(job.created_at).toISOString(),
+    finishedAt,
+    expiresAt: batchExpiresAt(job.created_at),
+    notify: batchNotifyOf(job),
+  })
 }
 
 /**
@@ -547,15 +630,27 @@ export async function failBatchJob(publicId: string, error: unknown): Promise<vo
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000)
   log.error(`[batch] job ${publicId} failed: ${message}`)
   const processed = Math.min(completeResultLines(job.result_path), Number(job.rows))
+  const finishedAt = now()
   const marked = await db.updateTable('geocode_batches')
-    .set({ status: 'failed', processed, error: message, finished_at: now(), updated_at: now() } as never)
+    .set({ status: 'failed', processed, error: message, finished_at: finishedAt, updated_at: finishedAt } as never)
     .where('id', '=', job.id)
     .where('status', 'in', ACTIVE)
     .executeTakeFirst()
   if (changed(marked) !== 1)
     return
   const refunded = await refundUnprocessed(job, processed)
-  await dispatchAsync('batch:failed', { teamId: Number(job.team_id), id: publicId, rows: Number(job.rows), processed, refundedRows: refunded })
+  await dispatchAsync('batch:failed', {
+    teamId: Number(job.team_id),
+    projectId: Number(job.project_id),
+    apiKeyId: Number(job.api_key_id),
+    id: publicId,
+    rows: Number(job.rows),
+    processed,
+    refundedRows: refunded,
+    createdAt: new Date(job.created_at).toISOString(),
+    finishedAt,
+    notify: batchNotifyOf(job),
+  })
 }
 
 /**

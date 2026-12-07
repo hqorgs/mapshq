@@ -5,7 +5,8 @@ import { config } from '@stacksjs/config'
 import { dayPeriod, nextPeriodStart } from '@stacksjs/hq/meter'
 import { getTraceId } from '@stacksjs/router'
 import { upgradeUrl } from '../../Billing/policy'
-import { activeBatchCount, batchMaxRows, createBatchJob, normalizeBatchRow, parseBatchCsv } from '../../Search/batch'
+import type { BatchNotify } from '../../Search/batch'
+import { activeBatchCount, batchMaxRows, createBatchJob, normalizeBatchRow, parseBatchCsv, parseBatchNotify, projectBatchNotify } from '../../Search/batch'
 import { parseCountries } from '../../Search/params'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
@@ -50,6 +51,8 @@ export default new Action({
       let rows
       let countries: string[] | undefined
       let language: string | undefined
+      let notify: BatchNotify
+      const defaults = await projectBatchNotify(maps.projectId)
 
       if (contentType.includes('text/csv')) {
         const reqAny = request as unknown as { _rawBody?: string, text?: () => Promise<string>, raw?: Request, body?: unknown }
@@ -63,6 +66,20 @@ export default new Action({
                 ? reqAny.body
                 : ''
         rows = parseBatchCsv(text)
+        // A CSV body has no room for options: `notify_email` and `notify_webhook` ride in the query.
+        const flag = (name: 'email' | 'webhook'): boolean | undefined => {
+          const raw = request.get(`notify_${name}`)
+          if (raw === undefined || raw === null || raw === '')
+            return undefined
+          if (raw === 'true' || raw === true)
+            return true
+          if (raw === 'false' || raw === false)
+            return false
+          throw invalidParameter(`notify_${name}`, `notify_${name} must be true or false`)
+        }
+        const email = flag('email')
+        const webhook = flag('webhook')
+        notify = parseBatchNotify({ ...(email !== undefined ? { email } : {}), ...(webhook !== undefined ? { webhook } : {}) }, defaults)
         const rawCountries = request.get('countries')
         if (rawCountries) {
           countries = parseCountries(name => (name === 'countries' ? String(rawCountries) : undefined), {
@@ -114,6 +131,7 @@ export default new Action({
         }
         if (typeof body.language === 'string' && body.language.trim())
           language = body.language.trim().slice(0, 35)
+        notify = parseBatchNotify(body.notify, defaults)
       }
 
       const maxActive = Number(config.mapshq.batch.maxActivePerTeam || 3)
@@ -139,6 +157,7 @@ export default new Action({
         ...(countries ? { countries } : {}),
         ...(language ? { language } : {}),
         billing: { apiKeyId: maps.key.id, admission, billedDay: dayPeriod() },
+        notify,
       })
 
       req._billableQuantity = rows.length

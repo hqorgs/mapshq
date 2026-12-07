@@ -28,5 +28,9 @@ export default defineModel({
     name: { required: true, fillable: true, validation: { rule: schema.string().min(1).max(100) }, factory: faker => faker.commerce.productName() },
     slug: { required: true, fillable: true, validation: { rule: schema.string().min(1).max(100) }, factory: faker => faker.helpers.slugify(faker.lorem.words(2)).toLowerCase() },
     archivedAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
+    // What a batch geocoding job of this project tells the team when it ends
+    // (#143), unless the job's own `notify` says otherwise.
+    batchEmail: { required: false, fillable: true, default: true, validation: { rule: schema.boolean() }, factory: () => true },
+    batchWebhook: { required: false, fillable: true, default: true, validation: { rule: schema.boolean() }, factory: () => true },
   },
 } as const)

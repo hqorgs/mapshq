@@ -1,0 +1,217 @@
+<script server>
+/**
+ * Batch geocoding jobs (#142, #143): every job the team submitted on
+ * `POST /v1/batch`, newest first, with its progress, what it was told to send
+ * when it ended, and each attempt to deliver its `batch.completed` or
+ * `batch.failed` webhook.
+ *
+ * Everything here reads `/api/batches` (app/Support/batch-dashboard.ts). A
+ * job's results are downloaded with a secret key, never from the dashboard,
+ * so the page shows the request to make. Its files are deleted
+ * `privacy.retention.batchFilesDays` after it was submitted.
+ */
+import mapshq from '~/config/mapshq'
+
+definePageMeta({ middleware: ['auth'] })
+
+const pageTitle = 'Batches'
+const navActive = '/dashboard/batches'
+const retentionDays = mapshq.privacy.retention.batchFilesDays
+
+defineClientPayload({ retentionDays })
+</script>
+
+<script client>
+interface Delivery {
+  id: string
+  event: string
+  url: string | null
+  attempt: number
+  status: string
+  status_code: number | null
+  duration_ms: number | null
+  created_at: string
+  completed_at: string | null
+}
+
+interface Batch {
+  id: string
+  project: { uuid: string, name: string }
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+  rows: number
+  processed: number
+  matched: number
+  result_url: string | null
+  error: string | null
+  notify: { email: boolean, webhook: boolean }
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  expires_at: string
+  deliveries: Delivery[]
+}
+
+// loading | ready | forbidden | error
+const view = state('loading')
+const pageError = state('')
+const batches = state<Batch[]>([])
+const busy = state(false)
+const routeInfo = useRoute()
+
+function loginRedirect(): void {
+  navigate(`/login?next=${encodeURIComponent(routeInfo.path)}`)
+}
+
+async function load(): Promise<void> {
+  busy.set(true)
+  try {
+    const res = await fetch('/api/batches?limit=50', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (res.status === 401) {
+      loginRedirect()
+      return
+    }
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 403) {
+      pageError.set(String(data?.message || data?.error || 'You do not have access to this team\'s batches.'))
+      view.set('forbidden')
+      return
+    }
+    if (res.status !== 200) {
+      pageError.set(String(data?.message || data?.error || 'The batches could not be loaded.'))
+      view.set('error')
+      return
+    }
+    batches.set(Array.isArray(data.data) ? data.data : [])
+    view.set('ready')
+  }
+  catch {
+    pageError.set('Network error. Please check your connection and try again.')
+    view.set('error')
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+const count = (n: number): string => n.toLocaleString()
+
+function moment(value: string | null): string {
+  if (!value)
+    return '-'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+function percent(batch: Batch): number {
+  return batch.rows > 0 ? Math.min(100, Math.round((batch.processed / batch.rows) * 100)) : 0
+}
+
+const STATUS_TONE: Record<Batch['status'], string> = {
+  queued: 'text-fg-muted border-line',
+  running: 'text-accent-soft-ink border-accent',
+  completed: 'text-success-soft-ink border-success-line',
+  failed: 'text-danger-soft-ink border-danger-line',
+  cancelled: 'text-fg-muted border-line',
+}
+
+function notifyLabel(batch: Batch): string {
+  const on = [batch.notify.email ? 'email' : '', batch.notify.webhook ? 'webhook' : ''].filter(Boolean)
+  return on.length ? on.join(' and ') : 'nothing'
+}
+
+function deliveryLabel(delivery: Delivery): string {
+  const code = delivery.status_code === null ? '' : ` ${delivery.status_code}`
+  return `${delivery.status}${code}`
+}
+
+const downloadCommand = (batch: Batch): string => `curl -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" https://api.mapshq.org${batch.result_url}`
+
+const live = (): boolean => batches().some(b => b.status === 'queued' || b.status === 'running')
+
+load()
+// A running job's progress moves while the page is open.
+setInterval(() => {
+  if (view() === 'ready' && live() && !busy())
+    load()
+}, 5000)
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Batches" description="Batch geocoding jobs submitted with POST /v1/batch: their progress, results and the notifications they sent when they ended." />
+
+<p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
+<div :if="view() === 'error' || view() === 'forbidden'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel" data-batches="error">{{ pageError() }}</div>
+
+<div :if="view() === 'ready'" class="flex flex-col gap-4 mt-6" data-batches="ready">
+  <div :if="batches().length === 0" data-batches="empty">
+    <EmptyState title="No batches yet" description="Submit up to 100,000 rows to POST /v1/batch with a secret key, and the job shows here while it runs." />
+  </div>
+
+  <article :for="batch in batches()" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">
+    <header class="flex flex-wrap gap-3 items-start justify-between">
+      <div class="min-w-0">
+        <p class="break-all font-mono text-fg text-sm">{{ batch.id }}</p>
+        <p class="mt-0.5 text-fg-muted text-xs">{{ batch.project.name }} · submitted {{ moment(batch.created_at) }}</p>
+      </div>
+      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${STATUS_TONE[batch.status]}`" data-batch-status>{{ batch.status }}</span>
+    </header>
+
+    <div class="mt-4">
+      <div class="overflow-hidden h-2 bg-surface-sunken rounded-pill" role="progressbar" :aria-valuenow="percent(batch)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${batch.id} progress`">
+        <div class="h-full bg-accent-solid" :style="`width: ${percent(batch)}%`"></div>
+      </div>
+      <p class="mt-2 text-fg-muted text-xs">{{ count(batch.processed) }} of {{ count(batch.rows) }} rows processed · {{ count(batch.matched) }} matched</p>
+    </div>
+
+    <dl class="grid gap-3 sm:grid-cols-3 mt-4 text-xs">
+      <div>
+        <dt class="text-fg-soft">Finished</dt>
+        <dd class="mt-0.5 text-fg">{{ moment(batch.finished_at) }}</dd>
+      </div>
+      <div>
+        <dt class="text-fg-soft">Files deleted</dt>
+        <dd class="mt-0.5 text-fg">{{ moment(batch.expires_at) }}</dd>
+      </div>
+      <div>
+        <dt class="text-fg-soft">Sends when it ends</dt>
+        <dd class="mt-0.5 text-fg" data-batch-notify>{{ notifyLabel(batch) }}</dd>
+      </div>
+    </dl>
+
+    <p :if="batch.error" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ batch.error }}</p>
+
+    <div :if="batch.result_url" class="mt-4">
+      <p class="text-fg-muted text-xs">Download the results with a secret key of {{ batch.project.name }}:</p>
+      <pre class="overflow-x-auto mt-1 px-3 py-2 font-mono text-fg text-xs bg-surface border border-line rounded-control"><code>{{ downloadCommand(batch) }}</code></pre>
+    </div>
+
+    <div class="mt-4" data-batch-deliveries>
+      <p class="font-medium text-fg-muted text-xs">Webhook deliveries</p>
+      <p :if="batch.deliveries.length === 0" class="mt-1 text-fg-soft text-xs">{{ !batch.notify.webhook ? 'Not sent: this job was told not to.' : batch.finished_at ? 'None: no endpoint subscribes to this event.' : 'Sent when the job ends.' }}</p>
+      <table :if="batch.deliveries.length > 0" class="mt-2 w-full text-xs">
+        <thead class="text-fg-soft text-left">
+          <tr>
+            <th scope="col" class="pr-3 py-1 font-medium">Event</th>
+            <th scope="col" class="pr-3 py-1 font-medium">Endpoint</th>
+            <th scope="col" class="pr-3 py-1 font-medium">Attempt</th>
+            <th scope="col" class="pr-3 py-1 font-medium">Result</th>
+            <th scope="col" class="py-1 font-medium">When</th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          <tr :for="delivery in batch.deliveries" :data-delivery="delivery.id">
+            <td class="pr-3 py-1.5 font-mono text-fg">{{ delivery.event }}</td>
+            <td class="pr-3 py-1.5 break-all text-fg">{{ delivery.url || '-' }}</td>
+            <td class="pr-3 py-1.5 text-fg">{{ delivery.attempt }}</td>
+            <td class="pr-3 py-1.5 text-fg">{{ deliveryLabel(delivery) }}</td>
+            <td class="py-1.5 text-fg-muted whitespace-nowrap">{{ moment(delivery.created_at) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p :if="batch.deliveries.length > 0" class="mt-1 text-fg-soft text-xs">Send one again from the endpoint's delivery log in <a href="/dashboard/webhooks" class="text-link underline underline-offset-4 hover:text-link-hover">Webhooks</a>.</p>
+    </div>
+  </article>
+  <p :if="batches().length > 0" class="text-fg-soft text-xs">A job's input and results are deleted {{ retentionDays }} days after it was submitted. The 50 most recent jobs are shown.</p>
+</div>
+@endsection

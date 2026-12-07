@@ -61,6 +61,7 @@ export const dashboardGroups: NavGroup[] = [
       { label: 'Projects', href: '/dashboard/projects', icon: 'i-hugeicons-folder-01' },
       { label: 'API keys', href: '/dashboard/keys', icon: 'i-hugeicons-key-01' },
       { label: 'Usage', href: '/dashboard/usage', icon: 'i-hugeicons-chart-line-data-01' },
+      { label: 'Batches', href: '/dashboard/batches', icon: 'i-hugeicons-layers-01' },
       { label: 'Playground', href: '/dashboard/playground', icon: 'i-hugeicons-search-01' },
     ],
   },
@@ -69,6 +70,7 @@ export const dashboardGroups: NavGroup[] = [
     links: [
       { label: 'Members', href: '/dashboard/members', icon: 'i-hugeicons-user-group' },
       { label: 'Billing', href: '/dashboard/billing', icon: 'i-hugeicons-credit-card' },
+      { label: 'Webhooks', href: '/dashboard/webhooks', icon: 'i-hugeicons-webhook' },
       { label: 'Audit log', href: '/dashboard/audit', icon: 'i-hugeicons-file-validation' },
       { label: 'Settings', href: '/dashboard/settings', icon: 'i-hugeicons-settings-02' },
     ],

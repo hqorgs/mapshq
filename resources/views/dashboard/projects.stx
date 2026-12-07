@@ -48,7 +48,12 @@ interface Project {
   slug: string
   archived_at: string | null
   created_at: string | null
+  /** SQLite answers 0 or 1: what its batch jobs send when they end (#143), unless a job says otherwise. */
+  batch_email?: boolean | number | null
+  batch_webhook?: boolean | number | null
 }
+
+const on = (value: unknown): boolean => value === null || value === undefined || value === true || Number(value) === 1
 
 // loading | ready | denied | forbidden | error
 const view = state('loading')
@@ -69,6 +74,7 @@ const createError = state('')
 const renaming = state<Project | null>(null)
 const renameValue = state('')
 const renameError = state('')
+const batchNotify = state({ email: true, webhook: true })
 const archiving = state<Project | null>(null)
 
 const routeInfo = useRoute()
@@ -220,6 +226,11 @@ function openRename(project: Project): void {
   renaming.set(project)
   renameValue.set(project.name)
   renameError.set('')
+  batchNotify.set({ email: on(project.batch_email), webhook: on(project.batch_webhook) })
+}
+
+function setBatchNotify(field: 'email' | 'webhook', event: Event): void {
+  batchNotify.set({ ...batchNotify(), [field]: (event.target as HTMLInputElement).checked })
 }
 
 function setRename(event: Event): void {
@@ -240,13 +251,13 @@ async function rename(event: Event): Promise<void> {
   renameError.set('')
   notice.set('')
   try {
-    const { status, data } = await call(`/api/projects/${encodeURIComponent(project.uuid)}`, 'PATCH', { name })
+    const { status, data } = await call(`/api/projects/${encodeURIComponent(project.uuid)}`, 'PATCH', { name, batch_email: batchNotify().email, batch_webhook: batchNotify().webhook })
     if (status !== 200) {
-      renameError.set(refuse(status, data, 'The project could not be renamed.'))
+      renameError.set(refuse(status, data, 'The project could not be saved.'))
       return
     }
     renaming.set(null)
-    notice.set(`Renamed "${project.name}" to "${data.data.name}". Its keys and usage are unchanged.`)
+    notice.set(data.data.name === project.name ? `Saved "${project.name}".` : `Renamed "${project.name}" to "${data.data.name}". Its keys and usage are unchanged.`)
     await loadProjects()
   }
   finally {
@@ -369,7 +380,7 @@ load()
             <td class="px-4 py-3 text-right whitespace-nowrap">
               <div class="flex gap-2 justify-end">
                 <a :if="!project.archived_at" :href="`/dashboard/keys?project=${encodeURIComponent(project.uuid)}`" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">API keys</a>
-                <button :if="canManage() && !project.archived_at" type="button" @click="openRename(project)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control" data-projects="rename">Rename</button>
+                <button :if="canManage() && !project.archived_at" type="button" @click="openRename(project)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control" data-projects="rename">Edit</button>
                 <button :if="canManage() && !project.archived_at" type="button" @click="archiving.set(project)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-projects="archive">Archive</button>
                 <button :if="canManage() && project.archived_at" type="button" :disabled="busy()" @click="restore(project)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-projects="restore">Restore</button>
               </div>
@@ -385,17 +396,23 @@ load()
 <Dialog :open="renaming() !== null" @close="renaming.set(null)">
   <DialogBackdrop />
   <DialogPanel className="max-w-md w-full">
-    <DialogTitle>Rename "{{ renaming()?.name }}"</DialogTitle>
-    <DialogDescription>Its keys, usage and history stay with it; only the name and its short form change.</DialogDescription>
+    <DialogTitle>Edit "{{ renaming()?.name }}"</DialogTitle>
+    <DialogDescription>Its keys, usage and history stay with it whatever you change here.</DialogDescription>
     <form @submit="rename" class="flex flex-col gap-4 mt-4">
       <div :if="renameError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ renameError() }}</div>
       <div>
         <label for="rename-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Name</label>
         <input id="rename-project" type="text" required maxlength="100" :value="renameValue()" @input="setRename($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
       </div>
+      <fieldset data-projects="batch-notify">
+        <legend class="mb-1.5 font-medium text-fg-muted text-xs">When a batch geocoding job ends</legend>
+        <label class="flex gap-2 items-center text-fg text-sm"><input type="checkbox" :checked="batchNotify().email" @change="setBatchNotify('email', $event)" data-projects="batch-email" /> Email the member who created the key that submitted it</label>
+        <label class="flex gap-2 items-center mt-1.5 text-fg text-sm"><input type="checkbox" :checked="batchNotify().webhook" @change="setBatchNotify('webhook', $event)" data-projects="batch-webhook" /> Send batch.completed or batch.failed to the team's webhooks</label>
+        <p class="mt-1.5 text-fg-muted text-xs">A job can choose otherwise with <span class="font-mono">notify</span> on POST /v1/batch.</p>
+      </fieldset>
       <div class="flex gap-3 justify-end">
         <button type="button" @click="renaming.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
-        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Rename</button>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save</button>
       </div>
     </form>
   </DialogPanel>

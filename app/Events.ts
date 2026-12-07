@@ -18,10 +18,14 @@ declare module '@stacksjs/events' {
     'subscription:updated': { teamId: number, subscription: string, status: string, plan: 'free' | 'pro' | 'business' | null, previousStatus: string | null, previousPlan: 'free' | 'pro' | 'business' | null, endsAt: string | null }
     /** A team's renewal payment failed (#78); Stripe retries until `nextAttempt` is null. */
     'payment:failed': { teamId: number, subscription: string, invoiceId?: string | null, attempt: number, nextAttempt: string | null }
-    /** A batch geocoding job finished (#142, #143); its results are at `resultUrl`. */
-    'batch:completed': { teamId: number, id: string, rows: number, processed: number, matched: number, resultUrl: string }
+    /**
+     * A batch geocoding job finished (#142, #143); its results are at
+     * `resultUrl` until `expiresAt`. `notify` is what the job was told to send: an email
+     * (app/Listeners/Batch/), a webhook (app/Listeners/Webhooks/), or neither.
+     */
+    'batch:completed': { teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, matched: number, resultUrl: string, createdAt: string, finishedAt: string, expiresAt: string, notify: { email: boolean, webhook: boolean } }
     /** A batch geocoding job stopped for good (#142, #143); `refundedRows` rows it never ran went back to the allowance. */
-    'batch:failed': { teamId: number, id: string, rows: number, processed: number, refundedRows: number }
+    'batch:failed': { teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, refundedRows: number, createdAt: string, finishedAt: string, notify: { email: boolean, webhook: boolean } }
     /**
      * A release became the one the API serves (#41, #129): `buddy maps:load`
      * or `maps:sample` wrote the release pointer. `previous` is the release it
@@ -47,7 +51,7 @@ export default defineEvents({
   // eventName: ['Listener1', 'Listener2'] -> listeners resolve from ./app/Listeners/*, then ./app/Actions/*
   'user:registered': ['SendWelcomeEmail'],
   // Customer webhooks (#86) listen to the events below from app/Listeners/Webhooks/,
-  // each declaring its own `listensTo`; mail (#105) will join them.
+  // and batch mail (#143) from app/Listeners/Batch/, each declaring its own `listensTo`.
   'key:rotated': [],
   'key:revoked': [],
   'usage:threshold_reached': [],
