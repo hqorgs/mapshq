@@ -39,6 +39,18 @@ interface BillingStatus {
 type Invoice = InvoicePage['data'][number]
 type PlanPrice = PlanOption['prices'][number]
 
+/** `GET /api/billing/plan/preview`: what a switch would come to, in minor units (app/Billing/subscriptions.ts). */
+interface PlanPreview {
+  plan: string
+  at: 'now' | 'period_end'
+  effective_at: string
+  invoice_at: string
+  currency: string
+  prorated: number
+  total: number
+  amount_due: number
+}
+
 // loading | ready | forbidden | error
 const view = state('loading')
 const pageError = state('')
@@ -56,6 +68,8 @@ const busy = state('')
 const actionError = state('')
 const notice = state('')
 const confirmCancel = state(false)
+// A switch between paid prices waits here, with Stripe's preview, until it is confirmed (#123).
+const review = state<{ priceKey: string, preview: PlanPreview } | null>(null)
 const interval = state('month')
 
 const details = state({ name: '', line1: '', line2: '', city: '', postal_code: '', state: '', country: '', tax_type: '', tax_value: '' })
@@ -228,14 +242,36 @@ async function choose(priceKey: string | undefined): Promise<void> {
       actionError.set(message(data, 'Checkout could not be started.'))
       return
     }
-    const { status: code, data } = await call('/api/billing/plan', 'POST', { plan: priceKey })
+    // Show what the switch comes to first; it is made once confirmed.
+    const { status: code, data } = await call(`/api/billing/plan/preview?plan=${encodeURIComponent(priceKey)}`)
+    if (code !== 200 || !data.data) {
+      actionError.set(message(data, 'What this change would cost could not be worked out. Nothing has changed.'))
+      return
+    }
+    review.set({ priceKey, preview: data.data })
+  }
+  finally {
+    busy.set('')
+  }
+}
+
+/** Make the switch shown in the review. */
+async function confirmChange(): Promise<void> {
+  const pending = review()
+  if (busy() || !pending)
+    return
+  busy.set(pending.priceKey)
+  actionError.set('')
+  try {
+    const { status: code, data } = await call('/api/billing/plan', 'POST', { plan: pending.priceKey })
     if (code >= 300 || code === 0) {
       actionError.set(message(data, 'The plan could not be changed.'))
       return
     }
+    review.set(null)
     notice.set(data.data?.at === 'period_end'
-      ? `Your plan changes to ${planName(priceOf(priceKey)?.plan)} on ${day(data.data.effective_at)}.`
-      : `You are now on ${planName(priceOf(priceKey)?.plan)}.`)
+      ? `Your plan changes to ${planName(priceOf(pending.priceKey)?.plan)} on ${day(data.data.effective_at)}.`
+      : `You are now on ${planName(priceOf(pending.priceKey)?.plan)}.`)
     await load()
   }
   finally {
@@ -314,6 +350,35 @@ function fillDetails(value: BillingAccount['details']): void {
   })
 }
 
+/** One address from `/api/billing/address/suggest`, as the form's fields. */
+interface AddressSuggestion {
+  text: string
+  line1: string
+  line2: string
+  city: string
+  postal_code: string
+  state: string
+  country: string
+}
+
+/** The address lookup's source: MapsHQ's own suggest, narrowed to the country already entered. */
+async function findAddress(query: string, { signal }: { signal: AbortSignal }): Promise<Array<{ label: string, value: AddressSuggestion }>> {
+  const country = details().country.trim()
+  const res = await fetch(`/api/billing/address/suggest?q=${encodeURIComponent(query)}${/^[a-z]{2}$/i.test(country) ? `&country=${country}` : ''}`, { signal, credentials: 'same-origin', headers: { Accept: 'application/json' } })
+  if (!res.ok)
+    throw new Error(`Address lookup failed (${res.status})`)
+  const body = await res.json() as { data?: AddressSuggestion[] }
+  return (body.data ?? []).map(address => ({ label: address.text, value: address }))
+}
+
+/** A picked address fills the fields, which stay editable. */
+function pickAddress(address: AddressSuggestion | null | undefined): void {
+  if (!address || typeof address !== 'object')
+    return
+  details.set({ ...details(), line1: address.line1, line2: address.line2, city: address.city, postal_code: address.postal_code, state: address.state, country: address.country })
+  detailsSaved.set(false)
+}
+
 function setDetail(field: string, event: Event): void {
   details.set({ ...details(), [field]: (event.target as HTMLInputElement).value })
   detailsSaved.set(false)
@@ -372,6 +437,7 @@ load()
       Your plan stays active meanwhile; if every retry fails the team moves to Free.
       <a :if="account().past_due?.hosted_invoice_url" :href="account().past_due?.hosted_invoice_url" target="_blank" rel="noopener" class="underline underline-offset-4">Pay the invoice now</a>
     </p>
+    <button type="button" :disabled="busy() !== ''" @click="portal" class="mt-3 px-4 py-2 font-medium text-sm bg-panel hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-billing="update-card">Update your card</button>
   </div>
   <div :if="actionError()" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
   <div :if="notice()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
@@ -441,6 +507,16 @@ load()
       </div>
     </div>
     <p :if="cancelling()" class="mt-3 text-fg-muted text-xs">Keep your plan first to change it.</p>
+    <div :if="review()" role="region" aria-label="Confirm the plan change" class="mt-4 p-6 bg-panel border border-accent rounded-panel" data-billing="change-review">
+      <p class="font-medium text-fg">Switch to {{ planName(priceOf(review()?.priceKey)?.plan) }} ({{ priceOf(review()?.priceKey)?.interval }}ly)?</p>
+      <p :if="review()?.preview.at === 'now'" class="mt-2 text-fg text-sm">The switch applies now. Your next invoice, on {{ day(review()?.preview.invoice_at) }}, comes to {{ money(review()?.preview.amount_due, review()?.preview.currency) }}. That includes {{ money(review()?.preview.prorated, review()?.preview.currency) }} for the rest of this period on the new plan, after credit for the time left on your current one.</p>
+      <p :if="review()?.preview.at === 'period_end'" class="mt-2 text-fg text-sm">The switch applies on {{ day(review()?.preview.effective_at) }}, when this period ends; nothing changes until then. Your first invoice on the new plan, on that day, comes to {{ money(review()?.preview.total, review()?.preview.currency) }}.</p>
+      <p class="mt-1 text-fg-muted text-xs">Amounts are Stripe's preview, before any usage still to be counted this period.</p>
+      <div class="flex flex-wrap gap-3 mt-4">
+        <button type="button" :disabled="busy() !== ''" @click="confirmChange" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Confirm the switch</button>
+        <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Not now</button>
+      </div>
+    </div>
   </Section>
 
   <Section title="Payment method" description="The card Stripe charges. Cards are added and changed in Stripe's secure billing portal.">
@@ -493,6 +569,17 @@ load()
         <div class="sm:col-span-2">
           <label for="billing-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Company or name</label>
           <input id="billing-name" type="text" required maxlength="200" autocomplete="organization" :value="details().name" @input="setDetail('name', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div class="sm:col-span-2" data-billing="address-lookup">
+          <p class="mb-1.5 font-medium text-fg-muted text-xs">Find your address</p>
+          <Combobox :source="findAddress" :debounce="200" :minLength="3" :limit="5" @change="pickAddress($event)">
+            <ComboboxInput aria-label="Find your address" placeholder="Start typing a street address" className="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control" />
+            <ComboboxOptions className="mt-1 py-1 text-sm bg-panel border border-line rounded-control shadow-lg">
+              <p slot="empty" class="px-3 py-2 text-fg-muted">No address matches. Type it in below.</p>
+              <p slot="error" class="px-3 py-2 text-fg-muted">Address lookup is unavailable just now. Type the address in below.</p>
+            </ComboboxOptions>
+          </Combobox>
+          <p class="mt-1 text-fg-muted text-xs">Looked up with MapsHQ itself, never counted against your plan. A pick fills in the fields below, which you can still edit.</p>
         </div>
         <div class="sm:col-span-2">
           <label for="billing-line1" class="block mb-1.5 font-medium text-fg-muted text-xs">Address</label>

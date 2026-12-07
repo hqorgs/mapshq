@@ -23,6 +23,8 @@ team's owners and billing members reach them (`app/Billing/subscriptions.ts`):
 | `GET /api/billing/invoices/upcoming` | The next invoice so far, and with overage projected to the period's end; `data: null` on Free or when the plan ends with the period (#82) |
 | `GET /api/billing/account` | What Stripe holds for the billing page (#123): the renewal date, `cancel_at_period_end`, `trial_end`, the card on file (brand, last four, expiry), a failed payment (`past_due`: amount, Stripe's next retry, the invoice to pay) and the billing details |
 | `PUT /api/billing/details` `{ name, address, tax_id }` | Sets the name, address (`line1`, `line2`, `city`, `postal_code`, `state`, two-letter `country`) and one tax id (`{ type, value }`, Stripe's types such as `eu_vat`, or `null` to remove it) on the team's customer. An unchanged tax id is kept so Stripe does not verify it again; one Stripe rejects is a 422. 404 before the team has subscribed. Audited as `billing.details_updated` |
+| `GET /api/billing/plan/preview` `?plan` | What switching to a paid price would come to, changing nothing (#123): `at` (`now` for a dearer price, `period_end` for a cheaper one, as `POST /api/billing/plan` would do it), `effective_at`, `invoice_at`, `currency`, and Stripe's preview of the next invoice in minor units: `prorated` (the proration lines, credit for unused time included), `total`, `amount_due` and its `lines` (`description`, `amount`, `proration`). 409 for the team's current price, 422 for a price that is not on sale, 404 on Free (checkout instead) |
+| `GET /api/billing/address/suggest` `?q&country` | Addresses for the details form as they are typed (#123): up to five, each as the form's fields (`line1` in the country's own order, `line2`, `city`, `postal_code`, `state`, `country`) plus the suggestion's `text`. Answered by MapsHQ's own suggest and never metered; a query under three characters gets `[]`, one over `suggest.maxLength` a 422; `country` narrows the lookup when MapsHQ covers it. 60 a minute |
 
 Checkout and plan changes take an `Idempotency-Key` header: a retried request with the same key
 gets the same checkout session or plan change from Stripe, never a second one. Stripe sends the
@@ -39,7 +41,12 @@ pages; `?daily=1` adds the per-day series.
 plan with its renewal or end date and the next invoice's estimate, usage against the allowance with
 the projected overage, plan changes (checkout for a team on Free), cancel and resume, the card on
 file with a link into the Stripe portal to change it, the invoices, and the billing details form.
-A failed payment shows a banner with Stripe's next retry and a link to pay the invoice. Members who
+Choosing a paid plan does not switch it: the page asks Stripe what the switch comes to (`GET
+/api/billing/plan/preview`) and shows when it applies and what the next invoice will be, prorated
+credit included, and only "Confirm the switch" makes the change. The details form looks the
+address up as it is typed (`GET /api/billing/address/suggest`), and a pick fills in the fields,
+which stay editable. A failed payment shows a banner with Stripe's next retry, a link to pay the
+invoice and an "Update your card" button into the Stripe portal. Members who
 are not owners or billing members are told who manages billing; the API refuses them either way.
 
 A monthly price is billed with its monthly overage prices. Stripe bills every price on a

@@ -2,6 +2,7 @@ import type { FakeStripe } from '../../fixtures/stripe'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { invalidateEntitlements } from '@stacksjs/payments'
+import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { actingAs, featureTest, http } from '@stacksjs/testing'
 import { usageCounter } from '../../../app/Billing/meter'
 import { clearUsageCache } from '../../../app/Billing/usage'
@@ -175,9 +176,28 @@ describe('billing page (#123)', () => {
     expect(Array.isArray(daily.daily)).toBe(true)
   })
 
+  it('renders the page with a confirmation before any plan change, a card fix when payment failed, and the address lookup', async () => {
+    const html = await renderTemplate('resources/views/dashboard/billing.stx', { options: await loadStxConfig(process.cwd()) })
+    const review = html.slice(html.indexOf('data-billing="change-review"'))
+    expect(html).toContain('data-billing="change-review"')
+    expect(review).toContain('Confirm the switch')
+    expect(review).toContain('Not now')
+    expect(html).toContain('/api/billing/plan/preview?plan=')
+    // Choosing a paid plan previews it; only the confirmation changes it.
+    expect(html.indexOf('/api/billing/plan/preview?plan=')).toBeLessThan(html.indexOf('async function confirmChange'))
+    const pastDue = html.slice(html.indexOf('data-billing="past-due"'), html.indexOf('data-billing="plan"'))
+    expect(pastDue).toContain('data-billing="update-card"')
+    expect(pastDue).toContain('Update your card')
+    const lookup = html.slice(html.indexOf('data-billing="address-lookup"'))
+    expect(lookup).toContain('Find your address')
+    expect(lookup).toContain('No address matches. Type it in below.')
+    expect(html).toContain('/api/billing/address/suggest?q=')
+  })
+
   it('shows the account and details only to the team\'s owners and billing members', async () => {
     expect((await actingAs(developer).get('/api/billing/account')).status).toBe(403)
     expect((await actingAs(developer).put('/api/billing/details', details)).status).toBe(403)
+    expect((await actingAs(developer).get('/api/billing/address/suggest?q=unter den linden')).status).toBe(403)
     expect((await featureTest().get('/api/billing/account')).status).toBe(401)
     expect((await featureTest().get('/api/usage')).status).toBe(401)
   })

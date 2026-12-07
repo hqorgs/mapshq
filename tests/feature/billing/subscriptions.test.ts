@@ -172,6 +172,49 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     expect(await status()).toMatchObject({ plan: 'pro', price: 'mapshq_pro_monthly', pending_change: null })
   })
 
+  it('previews a plan change with Stripe\'s prorated amounts and changes nothing (#123)', async () => {
+    const subscription = [...stripeFake.subscriptions.values()][0]!
+    stripeFake.previews.set(subscription.id, {
+      currency: 'usd',
+      total: 6450,
+      amount_due: 6450,
+      lines: { object: 'list', data: [
+        { description: 'Unused time on Pro after 6 Dec 2026', amount: -2550, parent: { subscription_item_details: { proration: true } } },
+        { description: 'Remaining time on Business after 6 Dec 2026', amount: 9000, parent: { subscription_item_details: { proration: true } } },
+        { description: '1 × Business (at $99.00 / month)', amount: 9900, proration: false },
+        { description: 'Overage, older API shape', amount: 0, proration: true },
+      ] },
+    })
+    const changes = () => stripeFake.requests.filter(r => r.method === 'POST' && (r.path.startsWith('/v1/subscriptions') || r.path.startsWith('/v1/subscription_schedules'))).length
+    const before = changes()
+
+    const response = await actingAs(billing).get('/api/billing/plan/preview?plan=mapshq_business_monthly')
+    expect(response.status).toBe(200)
+    const { data } = await response.json() as { data: Record<string, any> }
+    expect(data).toMatchObject({ plan: 'mapshq_business_monthly', at: 'now', currency: 'usd', prorated: -2550 + 9000, total: 6450, amount_due: 6450 })
+    expect(data.lines).toEqual([
+      { description: 'Unused time on Pro after 6 Dec 2026', amount: -2550, proration: true },
+      { description: 'Remaining time on Business after 6 Dec 2026', amount: 9000, proration: true },
+      { description: '1 × Business (at $99.00 / month)', amount: 9900, proration: false },
+      { description: 'Overage, older API shape', amount: 0, proration: true },
+    ])
+    expect(Date.parse(data.effective_at)).toBeLessThanOrEqual(Date.now())
+    expect(Date.parse(data.invoice_at)).toBeGreaterThan(Date.now())
+
+    // Stripe was asked about the target plan, prorated from now, and nothing about the subscription moved.
+    const asked = stripeFake.requests.filter(r => r.path === '/v1/invoices/create_preview').at(-1)!
+    expect(asked.body).toMatchObject({ customer: subscription.customer, subscription: subscription.id, subscription_details: { proration_behavior: 'create_prorations' } })
+    expect(JSON.stringify(asked.body)).toContain('price_mapshq_business_monthly')
+    expect(changes()).toBe(before)
+    expect(await status()).toMatchObject({ plan: 'pro', price: 'mapshq_pro_monthly', pending_change: null })
+
+    // The current plan has nothing to preview; an unknown or missing plan is refused; only billing roles may ask.
+    expect((await actingAs(owner).get('/api/billing/plan/preview?plan=mapshq_pro_monthly')).status).toBe(409)
+    expect((await actingAs(owner).get('/api/billing/plan/preview?plan=mapshq_gold_monthly')).status).toBe(422)
+    expect((await actingAs(owner).get('/api/billing/plan/preview')).status).toBe(422)
+    expect((await actingAs(developer).get('/api/billing/plan/preview?plan=mapshq_business_monthly')).status).toBe(403)
+  })
+
   it('cancels at the period\'s end, resumes, and opens the portal on the team\'s customer', async () => {
     const cancelled = await actingAs(owner).post('/api/billing/cancel')
     expect(cancelled.status).toBe(200)

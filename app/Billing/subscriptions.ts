@@ -29,7 +29,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
 import { isBillable } from '@stacksjs/orm'
-import { cancelPendingPlanChange, changePlan as changeStripePlan, findPlan, invalidateEntitlements, manageBillingPortal, manageSubscription, pendingPlanChange, planCheckout, stacksIdempotencyKey } from '@stacksjs/payments'
+import { cancelPendingPlanChange, changePlan as changeStripePlan, findPlan, invalidateEntitlements, manageBillingPortal, manageSubscription, pendingPlanChange, planCheckout, previewPlanChange, stacksIdempotencyKey } from '@stacksjs/payments'
 import Team from '../Models/Team'
 import { auditBilling } from '../Support/audit'
 import { roleCan } from '../Support/team-permissions'
@@ -184,6 +184,51 @@ export interface PlanChangeResult {
   cancelledPending?: boolean
 }
 
+/**
+ * When a move between two paid prices applies: tier first (pro < business),
+ * then interval (month -> year commits upward now; year -> month waits for the
+ * period's end so the annual prepayment is kept).
+ */
+function changeTiming(current: ReturnType<typeof paidPricing>, target: ReturnType<typeof paidPricing>): 'now' | 'period_end' {
+  const tierDelta = PLAN_TIER[target.plan] - PLAN_TIER[current.plan]
+  const isUpgrade = tierDelta > 0 || (tierDelta === 0 && current.interval === 'month' && target.interval === 'year')
+  return isUpgrade ? 'now' : 'period_end'
+}
+
+/** What moving to a price would come to, from Stripe's preview of the next invoice (#123). Amounts in minor units. */
+export interface PlanChangePreviewBody {
+  plan: string
+  at: 'now' | 'period_end'
+  effective_at: string
+  invoice_at: string
+  currency: string
+  prorated: number
+  total: number
+  amount_due: number
+  lines: Array<{ description: string | null, amount: number, proration: boolean }>
+}
+
+/** Preview `changePlan` for the same price: the same timing, Stripe's amounts, nothing changed. */
+export async function previewChange(actor: BillingActor, pricingKey: unknown): Promise<PlanChangePreviewBody> {
+  const target = paidPricing(pricingKey)
+  const subscription = await requireSubscription(actor.teamId)
+  if (target.key === subscription.pricingKey)
+    throw new HttpError(409, `The team is already on ${target.key}.`)
+  const at = changeTiming(paidPricing(subscription.pricingKey), target)
+  const preview = await previewPlanChange(subscription.providerId, target.key, { at })
+  return {
+    plan: target.key,
+    at,
+    effective_at: preview.effectiveAt.toISOString(),
+    invoice_at: preview.invoiceAt.toISOString(),
+    currency: preview.currency,
+    prorated: preview.prorated,
+    total: preview.total,
+    amount_due: preview.amountDue,
+    lines: preview.lines,
+  }
+}
+
 /** Move the team to `pricingKey`: an upgrade now, a downgrade at the period's end. */
 export async function changePlan(actor: BillingActor, pricingKey: unknown, idempotencyKey?: string | null): Promise<PlanChangeResult> {
   const target = paidPricing(pricingKey)
@@ -195,12 +240,7 @@ export async function changePlan(actor: BillingActor, pricingKey: unknown, idemp
     }
     throw new HttpError(409, `The team is already on ${target.key}.`)
   }
-  const current = paidPricing(subscription.pricingKey)
-  // Compare tier first (pro < business), then interval (month -> year commits
-  // upward now; year -> month downgrades at period end so annual prepay is kept).
-  const tierDelta = PLAN_TIER[target.plan] - PLAN_TIER[current.plan]
-  const isUpgrade = tierDelta > 0 || (tierDelta === 0 && current.interval === 'month' && target.interval === 'year')
-  const at = isUpgrade ? 'now' : 'period_end'
+  const at = changeTiming(paidPricing(subscription.pricingKey), target)
   const change = await changeStripePlan(subscription.providerId, target.key, { at, idempotencyKey: keyFor('plan', idempotencyKey, actor.teamId, target.key, at) })
   invalidateEntitlements({ type: 'team', id: actor.teamId })
   await auditBilling('billing.plan_change_requested', actor.teamId, at === 'now' ? `Changed the plan to ${target.plan}` : `Scheduled a change to ${target.plan} at the period's end`, {

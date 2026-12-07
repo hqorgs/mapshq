@@ -133,6 +133,7 @@ route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', 'twoFac
 route.group({ prefix: '/billing', middleware: ['auth', 'verified', 'twoFactor', teamCan('billing.manage'), 'terms'] }, () => {
   route.get('/', 'Actions/Billing/BillingStatusAction')
   route.post('/checkout', 'Actions/Billing/StartCheckoutAction')
+  route.get('/plan/preview', 'Actions/Billing/PreviewPlanChangeAction')
   route.post('/plan', 'Actions/Billing/ChangePlanAction')
   route.post('/cancel', 'Actions/Billing/CancelSubscriptionAction')
   route.post('/resume', 'Actions/Billing/ResumeSubscriptionAction')
@@ -141,6 +142,8 @@ route.group({ prefix: '/billing', middleware: ['auth', 'verified', 'twoFactor', 
   route.get('/invoices/upcoming', 'Actions/Billing/UpcomingInvoiceAction')
   route.get('/account', 'Actions/Billing/BillingAccountAction')
   route.put('/details', 'Actions/Billing/UpdateBillingDetailsAction')
+  // The billing details form's address lookup (#123): MapsHQ's own suggest, never metered.
+  route.get('/address/suggest', 'Actions/Billing/SuggestBillingAddressAction').rateLimit(60, 'minute')
 })
 
 // The current team's usage this month (#121, #123): GET /v1/usage for the
