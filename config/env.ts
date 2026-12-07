@@ -697,6 +697,22 @@ const envSchema = defineEnv({
     default: 'https://tiles.mapshq.org',
   },
 
+  // The tiles Worker's key-status store (#159, config/mapshq.ts `tiles.keys`): a KV
+  // namespace title on the Worker's Cloudflare account, the account id, and a token
+  // with Workers KV Storage: Edit. Without the account id and token nothing is published.
+  MAPS_TILE_KEYS_NAMESPACE: {
+    validation: schema.string(),
+    default: 'mapshq-tile-keys',
+  },
+  MAPS_TILE_KEYS_ACCOUNT_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_TILE_KEYS_API_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // Batch geocoding result directory (`POST /v1/batch`, config/mapshq.ts `batch`).
   MAPS_BATCH_DIR: {
     validation: schema.string(),

@@ -6,7 +6,8 @@ one project, and a project to one team. There are two kinds:
 - **Publishable** (`mapshq_pk_…`): for browsers and apps. Scopes `geocode` and `tiles` only, and
   only from the origins listed on the key. `https://*.example.com` allows every subdomain of
   example.com; a bare `*` or a whole top-level domain is refused. A publishable key needs at least
-  one origin, because anyone who opens your site can read it.
+  one origin, because anyone who opens your site can read it. Tiles on `tiles.mapshq.org` take
+  only publishable keys with the `tiles` scope (`tiles.md`).
 - **Secret** (`mapshq_sk_…`): for servers. Any scope (`geocode`, `verify`, `batch`, `tiles`,
   `usage:read`, `debug`), optionally limited to IPv4 or IPv6 addresses and CIDR ranges. `debug`
   lets `debug=1` on `/v1/suggest` and `/v1/search` return the ranking breakdown (`search.md`); it

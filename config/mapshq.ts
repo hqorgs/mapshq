@@ -325,10 +325,23 @@ const mapshq = {
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
   },
 
-  /** Legal documents (#87, resources/views/legal/, app/Legal/). Raising */
+  /** Vector tiles, served by the existing R2/Worker deployment (ADR 0005). */
   tiles: {
-    /** Public tile origin served by the existing R2/Worker deployment (`tiles.mapshq.org`). */
+    /** Public tile origin (`tiles.mapshq.org`). */
     baseUrl: env.MAPS_TILES_URL ?? 'https://tiles.mapshq.org',
+    /**
+     * The key-status store the tiles Worker checks keys against (#159,
+     * app/Tiles/keyStatus.ts): a Workers KV namespace, by title, on the
+     * Cloudflare account that runs the Worker, which binds it as
+     * `MAPSHQ_KEYS`. The token needs `Workers KV Storage: Edit` on that
+     * account. Without an account id and token nothing is published, and the
+     * Worker refuses every key.
+     */
+    keys: {
+      namespace: env.MAPS_TILE_KEYS_NAMESPACE ?? 'mapshq-tile-keys',
+      accountId: env.MAPS_TILE_KEYS_ACCOUNT_ID ?? '',
+      apiToken: env.MAPS_TILE_KEYS_API_TOKEN ?? '',
+    },
   },
 
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */

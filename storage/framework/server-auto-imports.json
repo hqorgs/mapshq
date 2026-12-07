@@ -139,6 +139,7 @@
     "PruneRetainedDataJob": true,
     "PruneWebhookDeliveriesJob": true,
     "PublishScheduledPagesJob": true,
+    "PublishTileKeysJob": true,
     "Pulse": true,
     "PurgeCdnJob": true,
     "QuarantinedFile": true,

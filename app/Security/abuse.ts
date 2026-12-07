@@ -29,6 +29,7 @@ import { teamRecipients } from '../Billing/notices'
 import { INTERNAL_SCOPE } from '../Billing/meter'
 import { abuseDetected, keySuspendedForAbuse } from '../Notifications/AbuseDetected'
 import { projectTeamId } from '../Support/projects'
+import { queueTileKeyPublish } from '../Tiles/keyStatus'
 import { scoreWindow, windowCounts, windowStart } from './enumeration'
 
 const throttleKey = (keyId: number): string => `abuse:throttled:${keyId}`
@@ -219,8 +220,10 @@ export async function scanKey(keyId: number, window: number): Promise<ScanResult
 
   if (action === 'throttled' || action === 'suspended')
     await throttleKeyFor(keyId)
-  if (action === 'suspended')
+  if (action === 'suspended') {
     await suspendApiKey(keyId)
+    await queueTileKeyPublish()
+  }
 
   const abuseCase = { action, keyId, keyName: key.name, teamId: teamId ?? 0, windowStart: windowDate, requests: counts.requests, score: score.score, signals: score.signals }
   log.warn(`[abuse] key ${keyId} ${action}: score ${score.score} over ${counts.requests} requests from ${windowDate.toISOString()}`)

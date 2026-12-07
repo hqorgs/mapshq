@@ -32,6 +32,10 @@ export default function (): void {
   // Matches config/mapshq.ts abuse.windowMinutes.
   schedule.job('DetectEnumerationJob').everyTenMinutes()
 
+  // Which keys may load tiles, published to the tiles Worker's key store (#159).
+  // Key changes also publish at once; this catches expiries and anything missed.
+  schedule.job('PublishTileKeysJob').everyFiveMinutes()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

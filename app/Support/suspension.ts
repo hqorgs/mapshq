@@ -15,6 +15,7 @@
 
 import { config } from '@stacksjs/config'
 import Team from '../Models/Team'
+import { queueTileKeyPublish } from '../Tiles/keyStatus'
 
 export interface TeamSuspension {
   since: Date
@@ -74,6 +75,8 @@ export async function suspendTeam(teamId: number, reason: string): Promise<boole
     return false
   await Team.forceUpdate(teamId, { suspendedAt: new Date().toISOString(), suspensionReason: text })
   cache.delete(teamId)
+  // Tiles are checked at the edge, which only learns of this from its key store (#159).
+  await queueTileKeyPublish()
   return true
 }
 
@@ -83,6 +86,7 @@ export async function reinstateTeam(teamId: number): Promise<boolean> {
     return false
   await Team.forceUpdate(teamId, { suspendedAt: null, suspensionReason: null })
   cache.delete(teamId)
+  await queueTileKeyPublish()
   return true
 }
 

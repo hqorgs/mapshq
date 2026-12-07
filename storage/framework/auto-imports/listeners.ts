@@ -18,6 +18,7 @@ export const listeners = {
   'Security/RecoveryCodesRegenerated': '../../../app/Listeners/Security/RecoveryCodesRegenerated.ts',
   'Security/TwoFactorDisabled': '../../../app/Listeners/Security/TwoFactorDisabled.ts',
   'Security/TwoFactorEnabled': '../../../app/Listeners/Security/TwoFactorEnabled.ts',
+  'Tiles/PublishTileKeys': '../../../app/Listeners/Tiles/PublishTileKeys.ts',
   'Webhooks/BatchCompleted': '../../../app/Listeners/Webhooks/BatchCompleted.ts',
   'Webhooks/BatchFailed': '../../../app/Listeners/Webhooks/BatchFailed.ts',
   'Webhooks/KeyRevoked': '../../../app/Listeners/Webhooks/KeyRevoked.ts',
