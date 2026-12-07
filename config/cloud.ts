@@ -83,19 +83,8 @@ export const tsCloud: TsCloudConfig = {
         encrypted: true,
       },
 
-      // Index data lives off the root disk: the Typesense data directory, the
-      // Tier 2 SQLite files and two releases side by side during a swap. Sized
-      // for that with room to spare; a volume can grow later but never shrink.
-      volumes: {
-        data: {
-          size: 60,
-          mountPath: '/data',
-          type: 'gp3',
-          encrypted: true,
-          snapshots: { schedule: 'daily', retention: { count: 7 } },
-        },
-      },
-
+      // Shared hq-production-app (r8g.xlarge) owns the root/data volumes,
+      // PostgreSQL 16, Redis, and Typesense 30.2 (/data/typesense).
       webServer: 'rpx',
       proxy: {
         engine: 'rpx',
@@ -126,50 +115,6 @@ export const tsCloud: TsCloudConfig = {
             },
           },
         },
-      },
-
-      managedServices: {
-        typesense: {
-          version: '30.2',
-          apiKey: env.TYPESENSE_API_KEY || '',
-          dataDir: '/data/typesense',
-          // Streets no longer index `location` (#221), saving ~1.1 GB at full NA+EU scale.
-          memoryHigh: '3300M',
-          memoryMax: '3800M',
-          // Two cores, shared with the API: one thread per core avoids starving Bun
-          // and halves per-thread scratch arenas.
-          threadPoolSize: 2,
-          // Bound search result cache (~5-10 MB) for repeated typeahead prefixes.
-          cacheNumEntries: 1000,
-          flags: {
-            'max-indexing-concurrency': 2,
-            'num-collections-parallel-load': 1,
-            'num-documents-parallel-load': 500,
-            'housekeeping-interval': 60,
-            'db-compaction-interval': 86400,
-            'memory-used-max-percentage': 75,
-            'enable-lazy-filter': true,
-            'max-per-page': 50,
-          },
-        },
-        postgres: {
-          // Accounts, keys, billing and usage: small tables and few writers.
-          // Keeping buffers and worker processes lean leaves ~100 MB more for Tier 2 page cache.
-          settings: {
-            shared_buffers: '64MB',
-            max_connections: 20,
-            idle_session_timeout: '60000',
-            work_mem: '4MB',
-            temp_buffers: '4MB',
-            wal_buffers: '2MB',
-            maintenance_work_mem: '16MB',
-            effective_cache_size: '128MB',
-            autovacuum_max_workers: 1,
-            max_parallel_workers: 0,
-            max_parallel_workers_per_gather: 0,
-          },
-        },
-        redis: true,
       },
     },
 
