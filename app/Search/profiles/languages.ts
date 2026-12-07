@@ -202,8 +202,9 @@ export const STREET_TYPES: readonly StreetType[] = [
  * Each must be a street-type form of the same language.
  */
 export const COMPOUND_SUFFIXES: Partial<Record<Language, readonly string[]>> = {
-  de: ['strasse', 'str', 'weg', 'gasse', 'platz', 'allee'],
-  nl: ['steenweg', 'straat', 'str', 'laan', 'weg', 'plein'],
+  // A glued short form is as common as the full one (`Hauptpl.`, `Stationspln`).
+  de: ['strasse', 'str', 'weg', 'gasse', 'platz', 'pl', 'allee'],
+  nl: ['steenweg', 'straat', 'str', 'laan', 'weg', 'plein', 'pln'],
   da: ['gaden', 'gade', 'vejen', 'vej', 'alle', 'pladsen', 'plads'],
   no: ['gaten', 'gata', 'gate', 'veien', 'vegen', 'vei', 'veg', 'plass', 'plassen', 'alle', 'torget', 'torg'],
   sv: ['gatan', 'gata', 'vagen', 'vag', 'torget', 'torg', 'allen'],
