@@ -144,9 +144,10 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: ./buddy deploy --${{ github.event.inputs.environment == 'staging' && 'staging' || github.event.inputs.environment == 'development' && 'dev' || 'prod' }} --yes
         env:
-          # Decrypts .env.production, which carries the deploy's AWS and DNS
-          # credentials as well as the app's own values. The box is reached
-          # over SSM, so there is no SSH key.
+          # Decrypts .env.production, which carries the deploy's SSH key
+          # (DEPLOY_SSH_KEY, trusted by the shared HQ host) and its DNS
+          # credentials as well as the app's own values. Buddy writes the key
+          # to a private file for this run only.
           DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
           # macOS resource forks in a tarball built on a developer machine make
           # the extraction on the server noisy and occasionally fatal.

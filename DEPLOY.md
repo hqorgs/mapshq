@@ -14,14 +14,17 @@ Worker declared in stacksjs/wildloop, which also answers on `tiles.mapshq.org`.
 
 `config/cloud.ts` is the whole description:
 
-- One `m7g.large` (2 vCPU, 8 GiB, arm64) in us-east-1 with a 30 GB gp3 root disk.
-- A 60 GB gp3 data volume at `/data`, snapshotted daily (7 kept): the Typesense data directory
-  (`/data/typesense`), the Tier 2 store and index releases (`/data/maps`).
-- Typesense 30.2, Postgres and Redis as managed services on the box, each held to its line of the
-  memory budget in `docs/adr/0001-search-architecture.md` by a systemd limit or a server setting.
-- Three sites behind the rpx gateway: `main` (mapshq.org, with the scheduler and one queue worker),
-  `api` (api.mapshq.org) and a redirect from `www`.
-- Commands reach the box over SSM. Port 22 is closed and there is no deploy SSH key.
+- MapsHQ is a tenant of the shared HQ host (`cloud: { provider: 'ssh', attachTo: 'hq' }`,
+  `ubuntu@184.197.11.148`), alongside the other HQ apps. It moved there from its own AWS box on
+  2026-12-07; that box no longer exists.
+- The shared host owns the disks, PostgreSQL 16, Redis and Typesense 30.2. MapsHQ declares none of
+  them and gets its own database and its own installs under `/var/www/mapshq-main` and
+  `/var/www/mapshq-api`.
+- Three sites behind the host's rpx gateway: `main` (mapshq.org, with the scheduler and one queue
+  worker), `api` (api.mapshq.org) and a redirect from `www`.
+- Commands reach the host over SSH as `ubuntu`, with the `mapshq-deploy@github-actions` key. Its
+  public half is in the host's `authorized_keys`; its private half is `DEPLOY_SSH_KEY`, encrypted
+  in `.env.production`.
 
 `./buddy deploy --prod --plan` prints what a deploy would provision and changes nothing.
 
@@ -91,10 +94,9 @@ GitHub Actions secret is `DOTENV_PRIVATE_KEY_PRODUCTION`, the private key from `
 ```
 
 `.github/workflows/deploy.yml` runs `./buddy deploy --prod --yes` after CI passes on `main`, and on
-manual dispatch. The encrypted keys the deploy itself reads are `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY` (the box, its volume and SSM), `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` (the zone) and `PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation).
-The AWS key is the Stacks account's; the least-privilege deploy identity of #88 replaces it.
+manual dispatch. The encrypted keys the deploy itself reads are `DEPLOY_SSH_KEY` (the
+login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the zone) and
+`PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation).
 
 Rotation is still to be written by #94.
 
