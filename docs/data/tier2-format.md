@@ -28,7 +28,24 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 - `source` is the store's global source table: blobs refer to sources by `source.id`, and the
   resolved address reports `source.slug`.
 - `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
-  `release`, `streets`, `addresses`, `postcodes` and `postcode_streets`.
+  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets` and `street_keys`.
+
+Every shard also has address verification's key index (#141):
+
+```sql
+CREATE TABLE street_key (postcode TEXT NOT NULL, name TEXT NOT NULL, street_id INTEGER NOT NULL,
+  PRIMARY KEY (postcode, name, street_id)) WITHOUT ROWID;
+```
+
+- One row for each full postcode and street spelling written on the street's addresses, keyed by
+  `verifyKeyOf` (`app/Search/tier2/verifyKey.ts`): the postcode compact and lower case, any country
+  prefix dropped (`sw1a2aa`, `00024`), and the street's canonical name, the Tier 1 `name` form
+  (`friedrich str`). `POST /v1/verify` keys the address it is asked about with the same function,
+  so a lookup is one primary-key range read. An address without a full postcode or a street name
+  has no row.
+- The table is read only when it exists: a file built before it answers that the shard has no
+  key index, and verification falls back to search. The staging input carries the street as
+  written in a `street` column for it.
 
 A shard of a country with unit postcodes (GB, CA, NL, IE, PT; #30) has two more tables:
 

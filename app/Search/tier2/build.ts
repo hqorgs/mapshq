@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path'
 import { unitPostcodeKey } from '../../Data/PostcodePatterns'
 import { NORMALIZATION_VERSION } from '../normalize'
 import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses } from './codec'
+import { verifyKeyOf } from './verifyKey'
 
 /** `PRAGMA application_id` of every Tier 2 file: 'MHQ2'. */
 export const TIER2_APPLICATION_ID = 0x4D485132
@@ -44,6 +45,12 @@ export interface AddressRecord {
   source: string
   placement: Placement
   range?: RangeSpan
+  /**
+   * The street as the source wrote it on this address. With the address's
+   * postcode it keys the `street_key` table address verification reads
+   * (#141); an address without either is left out of that table.
+   */
+  street?: string | null
 }
 
 export interface StreetAddresses {
@@ -94,6 +101,8 @@ export interface AddressStoreManifest {
   postcodes: number
   /** Rows of the `postcode_street` table (unit postcode and street pairs); 0 when the shard has none. */
   postcodeStreets: number
+  /** Rows of the `street_key` table (postcode, canonical street name and street id) address verification reads (#141). */
+  streetKeys: number
   sources: string[]
   quickCheck: string
   quickCheckMs: number
@@ -182,6 +191,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let addressCount = 0
   let postcodeCount = 0
   let postcodeStreetCount = 0
+  let streetKeyCount = 0
   const country = (options.country ?? options.shard).toUpperCase()
   let verified = 0
   let blobBytes = 0
@@ -195,7 +205,24 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     db.run('CREATE TABLE street (id INTEGER PRIMARY KEY, hn BLOB NOT NULL)')
     db.run('CREATE TABLE source (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE)')
     db.run('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID')
+    // Address verification's key index (#141): a full postcode and a canonical
+    // street name to the streets with an address written that way.
+    db.run('CREATE TABLE street_key (postcode TEXT NOT NULL, name TEXT NOT NULL, street_id INTEGER NOT NULL, PRIMARY KEY (postcode, name, street_id)) WITHOUT ROWID')
     const insert = db.prepare('INSERT INTO street (id, hn) VALUES (?, ?)')
+    const addStreetKey = db.prepare('INSERT OR IGNORE INTO street_key (postcode, name, street_id) VALUES (?, ?, ?)')
+    // A street repeats its spelling and postcode on most addresses: key each pair once.
+    const keyCache = new Map<string, string | null>()
+    const keyOf = (postcode: string, street: string): string | null => {
+      const raw = `${postcode}\u0000${street}`
+      let key = keyCache.get(raw)
+      if (key === undefined) {
+        const k = verifyKeyOf(country, postcode, street)
+        key = k ? `${k.postcode}\u0000${k.name}` : null
+        if (keyCache.size > 100_000) keyCache.clear()
+        keyCache.set(raw, key)
+      }
+      return key
+    }
     // Which streets each unit postcode has addresses on. Codes no unit row
     // names (a typo in the source) are dropped once the units are in.
     if (options.postcodes)
@@ -230,6 +257,16 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         verified += input.length
       }
       insert.run(street.id, blob)
+      const keys = new Set<string>()
+      for (const a of street.addresses) {
+        if (!a.postcode || !a.street) continue
+        const key = keyOf(a.postcode, a.street)
+        if (key) keys.add(key)
+      }
+      for (const key of keys) {
+        const [postcode, name] = key.split('\u0000') as [string, string]
+        addStreetKey.run(postcode, name, street.id)
+      }
       if (addPostcodeStreet) {
         const written = new Set<string>()
         for (const a of street.addresses) {
@@ -262,6 +299,8 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         options.onProgress(streetCount, addressCount)
     }
     db.run('COMMIT')
+    addStreetKey.finalize()
+    streetKeyCount = Number((db.query('SELECT count(*) AS n FROM street_key').get() as { n: number | bigint }).n)
 
     if (options.postcodes) {
       db.run(`CREATE TABLE postcode (
@@ -325,6 +364,7 @@ ON CONFLICT (code) DO UPDATE SET
         addresses: String(addressCount),
         postcodes: String(postcodeCount),
         postcode_streets: String(postcodeStreetCount),
+        street_keys: String(streetKeyCount),
       }
       for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
     })()
@@ -365,6 +405,7 @@ ON CONFLICT (code) DO UPDATE SET
     addresses: addressCount,
     postcodes: postcodeCount,
     postcodeStreets: postcodeStreetCount,
+    streetKeys: streetKeyCount,
     sources,
     quickCheck,
     quickCheckMs: Math.round(quickCheckMs),
@@ -388,6 +429,8 @@ export interface StagedAddressRow {
   range_parity: RangeSpan['parity'] | null
   range_end_lat_e6: number | null
   range_end_lng_e6: number | null
+  /** The street as written on this address (#141). Absent in staging files written before the key index. */
+  street?: string | null
 }
 
 /** Group staged rows (sorted by street id) into streets. */
@@ -408,6 +451,7 @@ export async function* groupStagedRows(rows: AsyncIterable<StagedAddressRow> | I
       postcode: row.postcode,
       source: row.source,
       placement: row.placement,
+      ...(row.street ? { street: row.street } : {}),
       ...(row.range_end !== null && row.range_parity !== null
         ? { range: { end: row.range_end, parity: row.range_parity, endLatE6: row.range_end_lat_e6 ?? row.lat_e6, endLngE6: row.range_end_lng_e6 ?? row.lng_e6 } }
         : {}),
@@ -424,7 +468,7 @@ const quote = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
  */
 export function stagedRowsSql(input: string): string {
   // Ordered by the BIGINT column, not the VARCHAR alias the rows carry.
-  return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6
+  return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street
 FROM read_parquet(${quote(input)}) s
 ORDER BY s.street_id`
 }

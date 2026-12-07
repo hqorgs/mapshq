@@ -40,8 +40,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents change for the same conflated input. */
-export const CLUSTERING_VERSION = 4
+/** Bump when documents or the Tier 2 input change for the same conflated input (5: the Tier 2 input carries `street`, #141). */
+export const CLUSTERING_VERSION = 5
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -178,7 +178,9 @@ export function tier2InputSql(conflated: string, cellmap: string, out: string): 
     CAST(NULL AS INTEGER) AS range_end,
     CAST(NULL AS VARCHAR) AS range_parity,
     CAST(NULL AS INTEGER) AS range_end_lat_e6,
-    CAST(NULL AS INTEGER) AS range_end_lng_e6
+    CAST(NULL AS INTEGER) AS range_end_lng_e6,
+    -- The street as written, which keys address verification's index (#141).
+    c.street
   FROM read_parquet(${quoteSql(conflated)}) c
   LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
   WHERE NOT c.duplicate AND c.number IS NOT NULL

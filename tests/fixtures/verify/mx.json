@@ -1,0 +1,269 @@
+{
+  "country": "MX",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Avenida Juárez",
+      "locality": "Ciudad de México",
+      "region": "CDMX",
+      "postcode": "06050",
+      "lat": 19.4352,
+      "lng": -99.1412,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Calle Hidalgo",
+      "locality": "San Pedro Cholula",
+      "region": "Puebla",
+      "postcode": "72760",
+      "lat": 19.063,
+      "lng": -98.306,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Calle Hidalgo",
+      "locality": "San Andrés Cholula",
+      "region": "Puebla",
+      "postcode": "72760",
+      "lat": 19.063,
+      "lng": -98.26599999999999,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "Av. Juárez 12",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "Avenida Juárez 14",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "Av. Juárez 11",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "Av. Juárez 20",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "Av. Juárez 16",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "Av. Juárez 900",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "Av. Juárez",
+        "city": "Ciudad de México",
+        "postalCode": "06050",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "Av. Juárez 12",
+        "city": "Ciudad de México",
+        "postalCode": "06000",
+        "region": "CDMX"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "Calle Hidalgo 3",
+        "city": "San Pedro Cholula",
+        "postalCode": "72760",
+        "region": "Puebla"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "Calle Hidalgo 4",
+        "city": "Elsewhere",
+        "postalCode": "72760",
+        "region": "Puebla"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "Calle Hidalgo 5",
+        "city": "Elsewhere",
+        "postalCode": "72760",
+        "region": "Puebla"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "Calle Hidalgo",
+        "city": "Elsewhere",
+        "postalCode": "72760",
+        "region": "Puebla"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "Zzyzxq 7",
+        "city": "Ciudad de México",
+        "postalCode": "06050"
+      },
+      "expect": null
+    }
+  ]
+}

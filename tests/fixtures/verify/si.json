@@ -1,0 +1,254 @@
+{
+  "country": "SI",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Slovenska cesta",
+      "locality": "Ljubljana",
+      "postcode": "1000",
+      "lat": 46.052,
+      "lng": 14.503,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Cerkvena ulica",
+      "locality": "Domžale",
+      "postcode": "1230",
+      "lat": 46.138,
+      "lng": 14.594,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Cerkvena ulica",
+      "locality": "Kamnik",
+      "postcode": "1230",
+      "lat": 46.138,
+      "lng": 14.633999999999999,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "Slovenska c. 12",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "Slovenska cesta 14",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "Slovenska c. 11",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "Slovenska c. 20",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "Slovenska c. 16",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "Slovenska c. 900",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "Slovenska c.",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "Slovenska c. 12",
+        "city": "Ljubljana",
+        "postalCode": "1001"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "Cerkvena ul. 3",
+        "city": "Domžale",
+        "postalCode": "1230"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "Cerkvena ul. 4",
+        "city": "Elsewhere",
+        "postalCode": "1230"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "Cerkvena ul. 5",
+        "city": "Elsewhere",
+        "postalCode": "1230"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "Cerkvena ul.",
+        "city": "Elsewhere",
+        "postalCode": "1230"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "Zzyzxq 7",
+        "city": "Ljubljana",
+        "postalCode": "1000"
+      },
+      "expect": null
+    }
+  ]
+}

@@ -19,7 +19,7 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
-import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, StreetLookup, StreetRef } from './AddressStore'
+import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
 import type { ResultEnvelope } from './types'
@@ -68,6 +68,8 @@ export interface SuggestDeps {
     lookupPostcode?: (code: string, country: string) => Promise<PostcodeLookup>
     /** A page of the addresses on a full unit postcode (#156, `include=addresses`). */
     lookupPostcodeAddresses?: (code: string, country: string, page: { limit: number, offset: number }) => Promise<PostcodeAddressLookup>
+    /** The streets a verification key names (#141, `POST /v1/verify`). */
+    lookupStreetKey?: (country: string, postcode: string, name: string) => Promise<StreetKeyLookup>
   } | null
   /** Active release id, reported in `X-MapsHQ-Release` even when Tier 2 is not probed. */
   release?: string

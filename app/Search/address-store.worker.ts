@@ -7,7 +7,7 @@
  * Files are opened by `openStoreFile` (`tier2/reader.ts`).
  */
 
-import type { PostcodeAddress, PostcodeAddressPage, PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
+import type { PostcodeAddress, PostcodeAddressPage, PostcodeHit, StreetKeyHits, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
 import type { StoreFile } from './tier2/reader'
 import type { RedirectFile } from './redirects'
 import { openRedirects } from './redirects'
@@ -111,6 +111,17 @@ function postcodeAddresses(release: number, code: string, country: string, limit
   return { supported: true, total: all.length, addresses: all.slice(offset, offset + limit) }
 }
 
+/** The streets of the country's shards keyed by (postcode, canonical name) (#141). */
+function streetKey(release: number, country: string, postcode: string, name: string): StreetKeyHits {
+  const candidates = (shardsFor(release).byName.get(country.toLowerCase()) ?? []).filter(s => s.streetKey)
+  if (!candidates.length) return { supported: false, ids: [] }
+  const ids = new Set<string>()
+  for (const shard of candidates) {
+    for (const { street_id } of shard.streetKey!.all(postcode, name) as Array<{ street_id: bigint | number }>) ids.add(String(street_id))
+  }
+  return { supported: true, ids: [...ids] }
+}
+
 function reply(message: WorkerReply): void {
   self.postMessage(message)
 }
@@ -166,6 +177,13 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           break
         }
         reply({ type: 'postcodeAddresses', req: msg.req, ...postcodeAddresses(msg.release, msg.code, msg.country, msg.limit, msg.offset) })
+        break
+      case 'streetKey':
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
+        reply({ type: 'streetKey', req: msg.req, ...streetKey(msg.release, msg.country, msg.postcode, msg.name) })
         break
       case 'redirect': {
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {

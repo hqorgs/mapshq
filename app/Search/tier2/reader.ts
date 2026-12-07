@@ -22,6 +22,8 @@ export interface StoreFile {
   postcode?: Statement
   /** `SELECT street_id FROM postcode_street WHERE code = ?`, alongside `postcode`. */
   postcodeStreets?: Statement
+  /** `SELECT street_id FROM street_key WHERE postcode = ? AND name = ?`: address verification's key index (#141). Absent in files built before it. */
+  streetKey?: Statement
   /** The global source table: index is `sourceId`, value is the slug. */
   sources: string[]
   close: () => void
@@ -67,16 +69,19 @@ export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
     const street = db.prepare('SELECT hn FROM street WHERE id = ?')
     const postcode = hasTable('postcode') ? db.prepare('SELECT * FROM postcode WHERE code = ?') : undefined
     const postcodeStreets = hasTable('postcode_street') ? db.prepare('SELECT street_id FROM postcode_street WHERE code = ? ORDER BY street_id') : undefined
+    const streetKey = hasTable('street_key') ? db.prepare('SELECT street_id FROM street_key WHERE postcode = ? AND name = ? ORDER BY street_id') : undefined
     return {
       db,
       street,
       postcode,
       postcodeStreets,
+      streetKey,
       sources,
       close: () => {
         street.finalize()
         postcode?.finalize()
         postcodeStreets?.finalize()
+        streetKey?.finalize()
         db.close()
       },
     }

@@ -1,0 +1,269 @@
+{
+  "country": "US",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Pennsylvania Avenue NW",
+      "locality": "Washington",
+      "region": "DC",
+      "postcode": "20500",
+      "lat": 38.8977,
+      "lng": -77.0365,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Church Street",
+      "locality": "Hampden",
+      "region": "MA",
+      "postcode": "01036",
+      "lat": 42.064,
+      "lng": -72.412,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Church Street",
+      "locality": "Wilbraham",
+      "region": "MA",
+      "postcode": "01036",
+      "lat": 42.064,
+      "lng": -72.372,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "12 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "14 Pennsylvania Avenue NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "11 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "20 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "16 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "900 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20500",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "12 Pennsylvania Ave NW",
+        "city": "Washington",
+        "postalCode": "20004",
+        "region": "DC"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "3 Church St",
+        "city": "Hampden",
+        "postalCode": "01036",
+        "region": "MA"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "4 Church St",
+        "city": "Elsewhere",
+        "postalCode": "01036",
+        "region": "MA"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "5 Church St",
+        "city": "Elsewhere",
+        "postalCode": "01036",
+        "region": "MA"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "Church St",
+        "city": "Elsewhere",
+        "postalCode": "01036",
+        "region": "MA"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "7 Zzyzxq",
+        "city": "Washington",
+        "postalCode": "20500"
+      },
+      "expect": null
+    }
+  ]
+}

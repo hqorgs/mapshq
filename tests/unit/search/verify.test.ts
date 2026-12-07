@@ -1,7 +1,13 @@
+import type { SuggestDeps } from '../../../app/Search/suggest'
 import type { MapsHqResult } from '../../../app/Search/types'
 import type { VerifyAddressInput } from '../../../app/Search/verify'
 import { describe, expect, it } from 'bun:test'
-import { verifyConflict } from '../../../app/Search/verify'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { foldText } from '../../../app/Search/normalize'
+import { profileFor } from '../../../app/Search/profiles'
+import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
+import { verifyAddress, verifyConflict } from '../../../app/Search/verify'
 
 /**
  * `POST /v1/verify` must not answer with a different address than the one it
@@ -45,5 +51,58 @@ describe('verifyConflict', () => {
 
   it('refuses an address whose postcode and city both disagree', () => {
     expect(verifyConflict(candidate({ ...match, city: 'Philadelphia', postcode: '19106' }), whiteHouse)).toBe('locality')
+  })
+})
+
+describe('verifyAddress without the key index', () => {
+  /** Two streets of one name on one postcode, in two villages, each with a number 5. */
+  async function twinDeps(): Promise<SuggestDeps> {
+    const profile = profileFor('DE')!
+    const street = (id: string, locality: string, lng: number) => ({ id, locality, lng })
+    const streets = [street('11', 'Großbeeren', 13.3093), street('12', 'Diedersdorf', 13.3493)]
+    const index = new MemoryStreetIndex()
+    await index.createRelease('twins')
+    await index.import('twins', streets.map(s => ({
+      id: s.id,
+      kind: 'street' as const,
+      ...canonicalStreet('Lindenstraße', profile),
+      locality: [foldText(s.locality)],
+      postcodes: ['14979'],
+      country: 'DE',
+      location: { lat: 52.3555, lng: s.lng },
+      importance: 100,
+      display: { street: 'Lindenstraße', locality: s.locality, postcode: '14979' },
+      addresses: 1,
+      source: 'de-register',
+    })).map(({ alt, ...doc }) => ({ ...doc, name_alt: alt })))
+    await index.activate('twins')
+    const blobs = new Map(streets.map(s => [s.id, encodeStreet([{ houseNumber: '5', placement: 'rooftop', sourceId: 0, latE6: fromDegrees(52.3555), lngE6: fromDegrees(s.lng), postcode: '14979' }])]))
+    return {
+      index,
+      store: {
+        async lookupStreets(refs) {
+          return {
+            status: 'ok',
+            release: 'twins',
+            streets: refs.map((r) => {
+              const blob = blobs.get(String(r.id))
+              if (!blob) return { id: String(r.id), found: false }
+              const decoded = decodeStreet(blob, ['de-register'])
+              return { id: String(r.id), found: true, addresses: 1, ...(r.houseNumber ? { match: findHouseNumber(decoded, r.houseNumber) } : { entries: decoded.entries }) }
+            }),
+          }
+        },
+      },
+      attribution: sources => sources.join('; '),
+    }
+  }
+
+  it('answers null when two candidates agree with the address equally, and the one the city names otherwise', async () => {
+    const deps = await twinDeps()
+    const tie = await verifyAddress({ line: 'Lindenstraße 5', city: 'Elsewhere', postalCode: '14979', country: 'DE' }, deps)
+    expect(tie.method).toBe('search')
+    expect(tie.result).toBeNull()
+    const named = await verifyAddress({ line: 'Lindenstraße 5', city: 'Diedersdorf', postalCode: '14979', country: 'DE' }, deps)
+    expect(named.result).toMatchObject({ city: 'Diedersdorf', confidence: 'rooftop', line: 'Lindenstraße 5' })
   })
 })

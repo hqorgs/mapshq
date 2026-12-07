@@ -1,17 +1,43 @@
 /**
- * Structured address verification (`POST /v1/verify`, ADR 0004): normalizes
- * and verifies a structured postal address (`line`, `city`, `postalCode`,
- * optional `region`, `country`) against the active Tier 1 + Tier 2 release,
- * returning the `VerifiedAddress` shape ts-maps' `MapsHQAddressVerifier` reads.
+ * Structured address verification (`POST /v1/verify`, ADR 0004, #141):
+ * verifies a structured postal address (`line`, `city`, `postalCode`,
+ * optional `region`, `country`) against the active Tier 1 + Tier 2 release and
+ * answers it in its standardized form, as the `VerifiedAddress` ts-maps'
+ * `MapsHQAddressVerifier` reads, or with null.
+ *
+ * Two ways in, the deterministic one first:
+ *
+ * 1. The key. The line is read with the country's profile (the query parser
+ *    suggest uses), and the full postcode with the canonical street name is
+ *    looked up in the Tier 2 `street_key` table (`tier2/verifyKey.ts`). The
+ *    streets it names are checked against the city, and the house number is
+ *    resolved on them as suggest resolves it.
+ * 2. When the key names nothing (a misspelt street, a wrong postcode, no
+ *    country, a release without the index), a search: suggest over the whole
+ *    address, every candidate that contradicts the input set aside.
+ *
+ * Either way the answer must be unique: two candidates as good as each other
+ * answer null, because verifying is for storing the corrected address, and
+ * a guess between two is worse than none. `rooftop` is only ever the store's
+ * own placement of that number: a street without the number is
+ * `interpolated` or `street`, never `rooftop`.
  */
 
+import type { CountryProfile } from './CountryProfile'
+import type { Resolution } from './resolveHouseNumber'
 import type { GeoParams } from './params'
+import type { StreetDocument } from './StreetIndex'
 import type { SuggestConfig, SuggestDeps, SuggestStage } from './suggest'
 import type { MapsHqResult, ResultConfidence } from './types'
-import type { CountryProfile } from './CountryProfile'
+import { formatPostcode, isPostcode } from '../Data/PostcodePatterns'
+import { canonicalWords, formatAddress } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
+import { buildHypotheses } from './Query/hypotheses'
+import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
+import { toDegrees } from './tier2/codec'
+import { verifyKeyOf } from './tier2/verifyKey'
 
 export type VerifiedConfidence = 'rooftop' | 'interpolated' | 'street'
 
@@ -38,35 +64,45 @@ export interface VerifiedAddress {
   country?: string
 }
 
+/** How an answer was found: the Tier 2 key index, or the search fallback. */
+export type VerifyMethod = 'key' | 'search'
+
 export interface VerifyOutcome {
   result: VerifiedAddress | null
   attribution: string
   timings: Partial<Record<SuggestStage, number>>
   degraded: boolean
   release?: string
+  /** Which way in decided the answer (null results included). */
+  method: VerifyMethod
 }
 
 function compactCode(value: string | null | undefined): string {
   return String(value ?? '').replace(/[\s-]+/g, '').toLowerCase()
 }
 
-function mapConfidence(confidence: ResultConfidence | undefined, hasHouseNumber: boolean): VerifiedConfidence {
-  if (confidence === 'rooftop')
-    return 'rooftop'
-  if (confidence === 'interpolated')
-    return 'interpolated'
-  if (confidence === 'street')
-    return 'street'
-  return hasHouseNumber ? 'rooftop' : 'street'
+/** A result's confidence as verification reports it: a result that does not say is street level, never `rooftop`. */
+function mapConfidence(confidence: ResultConfidence | undefined): VerifiedConfidence {
+  return confidence === 'rooftop' || confidence === 'interpolated' ? confidence : 'street'
 }
+
+/**
+ * Two candidates whose agreement scores are this close are a tie: neither is
+ * the answer. Scores move in steps of 0.05 or more, so this only catches
+ * candidates the input cannot tell apart.
+ */
+export const VERIFY_TIE_MARGIN = 0.01
 
 const DIRECTIONS = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest'])
 
-/** Folded words of a street line, numbers dropped, street types and short forms made canonical. */
+/**
+ * Folded words of a street line, numbers dropped, made canonical as the index
+ * makes them: street types and short forms to their canonical form, glued
+ * types split off (`Friedrichstr.` and `Friedrichstraße` are both `friedrich str`).
+ */
 function streetWords(text: string, profile: CountryProfile | undefined): string[] {
-  return foldText(text).split(/[^\p{L}\p{N}]+/u)
-    .filter(word => word && !/^\d/.test(word))
-    .map(word => profile?.streetTypes.get(word) ?? profile?.words.get(word) ?? word)
+  const words = foldText(text).split(/[^\p{L}\p{N}]+/u).filter(word => word && !/^\d/.test(word))
+  return profile ? canonicalWords(words, profile) : words
 }
 
 /** The house number written in a street line (`1600 Pennsylvania Ave`, `Hauptstraße 12a`), folded, or null. */
@@ -194,15 +230,156 @@ function agreementScore(result: MapsHqResult, input: VerifyAddressInput): number
 }
 
 /** Format a verified street line from the matched result, preserving house number and unit. */
-function buildLine(result: MapsHqResult, fallbackLine: string): string {
+function buildLine(result: MapsHqResult, input: VerifyAddressInput, country: string | undefined): string {
   const props = result.properties ?? {}
-  const houseNumber = typeof props.housenumber === 'string' ? props.housenumber.trim() : ''
   const street = typeof props.street === 'string' ? props.street.trim() : ''
+  if (!street)
+    return input.line.trim()
+  // A street-level answer keeps the number asked about: it is the address's, on the street found.
+  const houseNumber = (typeof props.housenumber === 'string' && props.housenumber.trim()) || lineHouseNumber(input.line) || ''
   const unit = typeof props.unit === 'string' ? props.unit.trim() : ''
-  const base = [houseNumber, street].filter(Boolean).join(' ')
-  if (!base)
-    return fallbackLine.trim()
-  return unit ? `${base} ${unit}` : base
+  const profile = country ? profileFor(country) : undefined
+  if (!profile)
+    return [houseNumber, street, unit].filter(Boolean).join(' ')
+  return standardLine(profile, street, houseNumber || undefined, unit || undefined)
+}
+
+const now = (): number => performance.now()
+
+function inputCountry(input: VerifyAddressInput): string | undefined {
+  if (input.country && /^[a-z]{2}$/i.test(input.country.trim()))
+    return input.country.trim().toUpperCase()
+  return input.countries?.length === 1 ? input.countries[0]!.toUpperCase() : undefined
+}
+
+/** Whether a street's locality is the city asked for (either containing the other, as `Paris` and `Paris 8e Arrondissement`). */
+function localityAgrees(doc: StreetDocument, city: string): boolean {
+  const names = [...doc.locality, doc.display?.locality ? foldText(doc.display.locality) : ''].filter(Boolean)
+  return names.some(name => name === city || name.includes(city) || city.includes(name))
+}
+
+function capitalize(word: string): string {
+  return word ? word[0]!.toUpperCase() + word.slice(1) : word
+}
+
+/** The standardized first line: the street as the release writes it, the number in the country's position. */
+function standardLine(profile: CountryProfile, street: string, houseNumber: string | undefined, unit: string | undefined): string {
+  return formatAddress({ number: houseNumber ?? null, street, unit: unit ?? null }, profile)
+}
+
+/** The standardized postcode: the country's display form when it is a full code, else as given. */
+function standardPostcode(country: string, code: string): string {
+  return isPostcode(country, code) ? formatPostcode(country, code) : code.trim()
+}
+
+interface KeyCandidate {
+  doc: StreetDocument
+  resolution: Resolution
+}
+
+type KeyAttempt =
+  | { status: 'answer', result: VerifiedAddress | null, source?: string, degraded: boolean, release?: string }
+  | { status: 'miss', degraded: boolean, release?: string }
+
+/** Exactly one candidate, or none: the uniqueness rule. */
+function unique<T>(list: readonly T[]): T | null {
+  return list.length === 1 ? list[0]! : null
+}
+
+/**
+ * The deterministic way in: the line read with the country's profile, its
+ * street and the full postcode looked up in the Tier 2 key index, the city
+ * checked, the number resolved. A miss hands over to the search.
+ */
+async function verifyByKey(input: VerifyAddressInput, country: string, deps: SuggestDeps, config: SuggestConfig, timings: Partial<Record<SuggestStage, number>>): Promise<KeyAttempt> {
+  const store = deps.store
+  const profile = profileFor(country)
+  if (!store?.lookupStreetKey || !profile)
+    return { status: 'miss', degraded: false }
+
+  let t = now()
+  // A trailing space: every word of the line is complete, none is matched as a prefix.
+  const [reading] = buildHypotheses(`${input.line.trim()} `, { countries: [country] })
+  const words = (reading?.search.text ?? '').split(' ').filter(word => word && word !== reading?.postcode)
+  const key = verifyKeyOf(country, input.postalCode, words.join(' '))
+  timings.parse = (timings.parse ?? 0) + now() - t
+  if (!reading || !key)
+    return { status: 'miss', degraded: false }
+
+  t = now()
+  const hits = await store.lookupStreetKey(country, key.postcode, key.name)
+  timings.tier2 = (timings.tier2 ?? 0) + now() - t
+  if (hits.status !== 'ok')
+    return { status: 'miss', degraded: true }
+  if (!hits.supported || !hits.ids.length)
+    return { status: 'miss', degraded: false, release: hits.release || undefined }
+
+  t = now()
+  const docs = (await deps.index.get(hits.ids)).filter(doc => doc.kind === 'street' && doc.country === country)
+  timings.tier1 = (timings.tier1 ?? 0) + now() - t
+  if (!docs.length)
+    return { status: 'miss', degraded: false, release: hits.release || undefined }
+
+  // The city narrows the streets to the ones in it; when none is, the city may
+  // be the one thing wrong (a postal town for its village), and the postcode
+  // with the street still decide, if they name one street.
+  const city = foldText(input.city)
+  const inCity = city ? docs.filter(doc => localityAgrees(doc, city)) : docs
+  const streets = inCity.length ? inCity : docs
+
+  const houseNumber = reading.houseNumber ? reading.houseNumber.number + reading.houseNumber.suffix : undefined
+  const unitText = reading.unit?.value ? `${capitalize(reading.unit.designator)} ${reading.unit.value.toUpperCase()}` : undefined
+  const release = hits.release || undefined
+  const answer = (picked: KeyCandidate | null, degraded = false): KeyAttempt => {
+    if (!picked)
+      return { status: 'answer', result: null, degraded, ...(release ? { release } : {}) }
+    const { doc, resolution } = picked
+    const unit = reading.unit?.value && resolution.entry?.units?.find(u => u.unit.toLowerCase() === reading.unit!.value.toLowerCase())
+    const location = unit ? { lat: toDegrees(unit.latE6), lng: toDegrees(unit.lngE6) } : (resolution.location ?? doc.location)
+    const number = resolution.numberHit === 'none' ? houseNumber : (resolution.houseNumber ?? houseNumber)
+    const source = resolution.sources[0] ?? doc.source ?? 'mapshq'
+    const region = doc.display?.region ?? input.region?.trim()
+    const result: VerifiedAddress = {
+      line: standardLine(profile, doc.display?.street ?? doc.name, number, unit ? `${capitalize(reading.unit!.designator)} ${unit.unit}` : unitText),
+      city: doc.display?.locality ?? input.city.trim(),
+      postalCode: standardPostcode(country, resolution.postcode ?? input.postalCode),
+      latitude: location.lat,
+      longitude: location.lng,
+      source,
+      confidence: resolution.confidence,
+      ...(region ? { region } : {}),
+      country,
+    }
+    return { status: 'answer', result, source, degraded, ...(release ? { release } : {}) }
+  }
+
+  if (!houseNumber) {
+    const doc = unique(streets)
+    return answer(doc ? { doc, resolution: resolveHouseNumber({ street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }) } : null)
+  }
+
+  t = now()
+  const lookup = await store.lookupStreets(streets.map(doc => ({ id: doc.id, country, houseNumber })))
+  timings.tier2 = (timings.tier2 ?? 0) + now() - t
+  if (lookup.status !== 'ok') {
+    // The numbers cannot be read: one street is still an answer, at street level.
+    const doc = unique(streets)
+    return answer(doc ? { doc, resolution: resolveHouseNumber({ houseNumber, street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }) } : null, true)
+  }
+  const candidates: KeyCandidate[] = streets.map((doc, i) => {
+    const found = lookup.streets[i]
+    return {
+      doc,
+      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
+    }
+  })
+  // The number written on exactly one of the streets is the address; on two, it is ambiguous.
+  const exact = candidates.filter(c => c.resolution.numberHit === 'exact')
+  if (exact.length)
+    return answer(unique(exact))
+  if (candidates.length === 1)
+    return answer(candidates[0]!)
+  return answer(unique(candidates.filter(c => c.resolution.numberHit === 'interpolated')))
 }
 
 /** Verify a structured postal address against the active search release. */
@@ -211,13 +388,39 @@ export async function verifyAddress(
   deps: SuggestDeps,
   config: SuggestConfig = DEFAULT_SUGGEST_CONFIG,
 ): Promise<VerifyOutcome> {
+  const timings: Partial<Record<SuggestStage, number>> = {}
+  const country = inputCountry(input)
+  let keyDegraded = false
+  if (country) {
+    const keyed = await verifyByKey(input, country, deps, config, timings)
+    if (keyed.status === 'answer') {
+      return {
+        result: keyed.result,
+        attribution: deps.attribution(keyed.source ? [keyed.source] : []),
+        timings,
+        degraded: keyed.degraded,
+        method: 'key',
+        ...(keyed.release ? { release: keyed.release } : deps.release ? { release: deps.release } : {}),
+      }
+    }
+    keyDegraded = keyed.degraded
+  }
+  const searched = await verifyBySearch(input, country, deps, config)
+  for (const [stage, ms] of Object.entries(searched.timings) as Array<[SuggestStage, number]>) timings[stage] = (timings[stage] ?? 0) + ms
+  return { ...searched, timings, degraded: searched.degraded || keyDegraded }
+}
+
+/**
+ * The search fallback: suggest over the whole address, then the candidate
+ * that agrees with the input best among those nothing contradicts, when no
+ * other agrees as well.
+ */
+async function verifyBySearch(input: VerifyAddressInput, country: string | undefined, deps: SuggestDeps, config: SuggestConfig): Promise<VerifyOutcome> {
   const parts = [input.line.trim(), input.city.trim(), input.region?.trim(), input.postalCode.trim()].filter(Boolean)
   const q = parts.join(', ')
   const countries = input.countries?.length
     ? input.countries.map(c => c.toUpperCase())
-    : input.country && /^[a-z]{2}$/i.test(input.country.trim())
-      ? [input.country.trim().toUpperCase()]
-      : undefined
+    : country ? [country] : undefined
 
   const params: GeoParams = {
     limit: 5,
@@ -227,57 +430,42 @@ export async function verifyAddress(
   }
 
   const outcome = await suggest({ q, params, complete: true }, deps, config)
-  const candidates = outcome.body.results
-  if (!candidates.length) {
-    return {
-      result: null,
-      attribution: outcome.body.attribution,
-      timings: outcome.timings,
-      degraded: outcome.degraded,
-      ...(outcome.release ? { release: outcome.release } : {}),
-    }
-  }
+  const none = (): VerifyOutcome => ({
+    result: null,
+    attribution: outcome.body.attribution,
+    timings: outcome.timings,
+    degraded: outcome.degraded,
+    method: 'search',
+    ...(outcome.release ? { release: outcome.release } : {}),
+  })
 
-  // The highest-agreement candidate among those nothing contradicts; none is `result: null`.
-  let best: MapsHqResult | undefined
-  let bestScore = Number.NEGATIVE_INFINITY
-  for (const candidate of candidates) {
-    if (verifyConflict(candidate, input))
-      continue
-    const score = agreementScore(candidate, input)
-    if (score > bestScore) {
-      best = candidate
-      bestScore = score
-    }
-  }
-  if (!best) {
-    return {
-      result: null,
-      attribution: outcome.body.attribution,
-      timings: outcome.timings,
-      degraded: outcome.degraded,
-      ...(outcome.release ? { release: outcome.release } : {}),
-    }
-  }
+  const scored = outcome.body.results
+    .filter(candidate => !verifyConflict(candidate, input))
+    .map(candidate => ({ candidate, score: agreementScore(candidate, input) }))
+    .sort((a, b) => b.score - a.score)
+  const [first, second] = scored
+  // Nothing agrees, or two agree as well as each other: no answer.
+  if (!first || (second && first.score - second.score < VERIFY_TIE_MARGIN))
+    return none()
+  const best = first.candidate
 
   const props = best.properties ?? {}
-  const hasHouseNumber = typeof props.housenumber === 'string' && props.housenumber.trim().length > 0
-  const confidence = mapConfidence(props.confidence as ResultConfidence | undefined, hasHouseNumber)
+  const confidence = mapConfidence(props.confidence as ResultConfidence | undefined)
   const city = (typeof props.city === 'string' && props.city.trim()) || input.city.trim()
   const postalCode = (typeof props.postcode === 'string' && props.postcode.trim()) || input.postalCode.trim()
   const region = (typeof props.state === 'string' && props.state.trim()) || input.region?.trim() || undefined
-  const country = (typeof props.country_code === 'string' && props.country_code.trim().toUpperCase()) || (input.country?.trim().toUpperCase() || undefined)
+  const resultCountry = (typeof props.country_code === 'string' && props.country_code.trim().toUpperCase()) || country
 
   const verified: VerifiedAddress = {
-    line: buildLine(best, input.line),
+    line: buildLine(best, input, resultCountry),
     city,
-    postalCode,
+    postalCode: resultCountry ? standardPostcode(resultCountry, postalCode) : postalCode,
     latitude: best.center.lat,
     longitude: best.center.lng,
     source: (typeof props.source === 'string' && props.source.trim()) || 'mapshq',
     confidence,
     ...(region ? { region } : {}),
-    ...(country ? { country } : {}),
+    ...(resultCountry ? { country: resultCountry } : {}),
   }
 
   return {
@@ -285,6 +473,7 @@ export async function verifyAddress(
     attribution: outcome.body.attribution,
     timings: outcome.timings,
     degraded: outcome.degraded,
+    method: 'search',
     ...(outcome.release ? { release: outcome.release } : {}),
   }
 }

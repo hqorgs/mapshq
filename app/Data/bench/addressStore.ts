@@ -83,7 +83,8 @@ export function stagingSql(extract: string, keys: string, map: string, out: stri
     CAST(NULL AS INTEGER) AS range_end,
     CAST(NULL AS VARCHAR) AS range_parity,
     CAST(NULL AS INTEGER) AS range_end_lat_e6,
-    CAST(NULL AS INTEGER) AS range_end_lng_e6
+    CAST(NULL AS INTEGER) AS range_end_lng_e6,
+    a.street
   FROM read_parquet(${quote(extract)}) a
   JOIN read_parquet(${quote(keys)}) k USING (region, locality, street)
   JOIN read_csv(${quote(map)}, header = true, columns = {'k': 'BIGINT', 'street_id': 'BIGINT'}) m USING (k)

@@ -1,0 +1,254 @@
+{
+  "country": "IE",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Grafton Street",
+      "locality": "Dublin",
+      "postcode": "D02 VF25",
+      "lat": 53.342,
+      "lng": -6.26,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Church Road",
+      "locality": "Malahide",
+      "postcode": "K36 E2F4",
+      "lat": 53.45,
+      "lng": -6.154,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Church Road",
+      "locality": "Portmarnock",
+      "postcode": "K36 E2F4",
+      "lat": 53.45,
+      "lng": -6.114,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "12 Grafton St",
+        "city": "Dublin",
+        "postalCode": "d02vf25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "14 Grafton Street",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "11 Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "20 Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "16 Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "900 Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "12 Grafton St",
+        "city": "Dublin",
+        "postalCode": "D02 XY45"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "3 Church Rd",
+        "city": "Malahide",
+        "postalCode": "K36 E2F4"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "4 Church Rd",
+        "city": "Elsewhere",
+        "postalCode": "K36 E2F4"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "5 Church Rd",
+        "city": "Elsewhere",
+        "postalCode": "K36 E2F4"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "Church Rd",
+        "city": "Elsewhere",
+        "postalCode": "K36 E2F4"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "7 Zzyzxq",
+        "city": "Dublin",
+        "postalCode": "D02 VF25"
+      },
+      "expect": null
+    }
+  ]
+}

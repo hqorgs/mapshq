@@ -111,6 +111,17 @@ export type PostcodeAddressLookup = ({ status: 'ok', release: string } & Postcod
 /** What an id this release does not serve became (#58): `found` false when the release knows nothing of it. */
 export type RedirectLookup = { status: 'ok', release: string, found: boolean, successor: string | null } | Unavailable
 
+/**
+ * The streets a verification key names (#141): `supported` is false when no
+ * shard of the country has the key index (a release built before it).
+ */
+export interface StreetKeyHits {
+  supported: boolean
+  ids: string[]
+}
+
+export type StreetKeyLookup = ({ status: 'ok', release: string } & StreetKeyHits) | Unavailable
+
 export interface AddressStoreStats {
   release: string | null
   draining: string[]
@@ -132,6 +143,7 @@ export type WorkerRequest =
   | { type: 'postcode', req: number, release: number, code: string, country: string, deadlineEpochMs?: number }
   | { type: 'postcodeAddresses', req: number, release: number, code: string, country: string, limit: number, offset: number, deadlineEpochMs?: number }
   | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
+  | { type: 'streetKey', req: number, release: number, country: string, postcode: string, name: string, deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
@@ -140,6 +152,7 @@ export type WorkerReply =
   | { type: 'postcode', req: number, hit: PostcodeHit | null }
   | ({ type: 'postcodeAddresses', req: number } & PostcodeAddressPage)
   | { type: 'redirect', req: number, found: boolean, successor: string | null }
+  | ({ type: 'streetKey', req: number } & StreetKeyHits)
   | { type: 'error', req: number, message: string }
 
 export class AddressStoreError extends Error {
@@ -380,7 +393,7 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
@@ -437,6 +450,17 @@ export class AddressStore {
     if ('status' in result) return result
     if (result.reply.type !== 'redirect') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, found: result.reply.found, successor: result.reply.successor }
+  }
+
+  /**
+   * The streets with an address written on `postcode` under the canonical
+   * street `name` (#141, `tier2/verifyKey.ts`), from the country's shards.
+   */
+  async lookupStreetKey(country: string, postcode: string, name: string): Promise<StreetKeyLookup> {
+    const result = await this.request({ type: 'streetKey', country, postcode, name })
+    if ('status' in result) return result
+    if (result.reply.type !== 'streetKey') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    return { status: 'ok', release: result.release.label, supported: result.reply.supported, ids: result.reply.ids }
   }
 
   /** Diagnostics: keep every worker busy for `ms`, as a stalled disk would (tests, load harness). */

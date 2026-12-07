@@ -1,0 +1,254 @@
+{
+  "country": "ES",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Avenida de la Constitución",
+      "locality": "Sevilla",
+      "postcode": "41004",
+      "lat": 37.3858,
+      "lng": -5.9935,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Calle Mayor",
+      "locality": "Alpedrete",
+      "postcode": "28430",
+      "lat": 40.66,
+      "lng": -4.02,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Calle Mayor",
+      "locality": "Collado Mediano",
+      "postcode": "28430",
+      "lat": 40.66,
+      "lng": -3.9799999999999995,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "Avda. de la Constitución 12",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "Avenida de la Constitución 14",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "Avda. de la Constitución 11",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "Avda. de la Constitución 20",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "Avda. de la Constitución 16",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "Avda. de la Constitución 900",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "Avda. de la Constitución",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "Avda. de la Constitución 12",
+        "city": "Sevilla",
+        "postalCode": "41001"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "Calle Mayor 3",
+        "city": "Alpedrete",
+        "postalCode": "28430"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "Calle Mayor 4",
+        "city": "Elsewhere",
+        "postalCode": "28430"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "Calle Mayor 5",
+        "city": "Elsewhere",
+        "postalCode": "28430"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "Calle Mayor",
+        "city": "Elsewhere",
+        "postalCode": "28430"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "Zzyzxq 7",
+        "city": "Sevilla",
+        "postalCode": "41004"
+      },
+      "expect": null
+    }
+  ]
+}

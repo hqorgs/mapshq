@@ -30,7 +30,7 @@ You can also send `text/csv` with a header row using the same column names. Pass
 | `mode` | Each row | Its `result` | Key scopes |
 |---|---|---|---|
 | `search` (default) | Geocoded like `GET /v1/search`, free-form or structured | A `GeocodingResult`, or `null` | `batch` |
-| `verify` | Checked like `POST /v1/verify`; must have `line`, `city` and `postalCode` | A `VerifiedAddress`, or `null` when nothing in the data agrees with it | `batch` and `verify` |
+| `verify` | Checked like `POST /v1/verify`; must have `line`, `city` and `postalCode` | A `VerifiedAddress`, or `null` when nothing in the data agrees with it or two candidates do equally ([verify.md](verify.md)) | `batch` and `verify` |
 
 A `verify` job with a row that lacks `line`, `city` or `postalCode` is refused with
 `422 unprocessable` naming the row, and a key without the `verify` scope gets
