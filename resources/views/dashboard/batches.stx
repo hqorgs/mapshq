@@ -120,6 +120,10 @@ const STATUS_TONE: Record<Batch['status'], string> = {
   cancelled: 'text-fg-muted border-line',
 }
 
+function statusTone(batch: Batch): string {
+  return STATUS_TONE[batch.status] ?? STATUS_TONE.queued
+}
+
 function notifyLabel(batch: Batch): string {
   const on = [batch.notify.email ? 'email' : '', batch.notify.webhook ? 'webhook' : ''].filter(Boolean)
   return on.length ? on.join(' and ') : 'nothing'
@@ -180,7 +184,7 @@ setInterval(() => {
         <p class="break-all font-mono text-fg text-sm">{{ batch.id }}</p>
         <p class="mt-0.5 text-fg-muted text-xs">{{ batch.project.name }} · <span data-batch-mode>{{ batch.mode === 'verify' ? 'verification' : 'geocoding' }}</span> · submitted {{ moment(batch.created_at) }}</p>
       </div>
-      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${STATUS_TONE[batch.status]}`" data-batch-status>{{ batch.status }}</span>
+      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${statusTone(batch)}`" data-batch-status>{{ batch.status }}</span>
     </header>
 
     <div class="mt-4">

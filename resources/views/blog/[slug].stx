@@ -22,11 +22,11 @@ const navActive = '/blog'
 const authors = post ? post.authors.map(a => a.name).filter(Boolean) : []
 const updated = post?.frontmatter.updated || undefined
 const tags = postTags(post?.frontmatter.tags)
-const ogType = 'article'
+const ogType = 'article' as const
 const article = post ? { publishedTime: post.date, ...(updated ? { modifiedTime: updated } : {}), ...(authors[0] ? { author: authors[0] } : {}), tags } : undefined
 // A post's own `image:` is its preview; otherwise its generated card.
 const pageImage = post?.image || socialImageFor(canonicalPath)
-const structuredData = post ? articleData({ title: post.title, description: post.description, path: canonicalPath, publishedTime: post.date, modifiedTime: updated, authors: authors.length ? authors : ['MapsHQ'], image: pageImage, tags }) : null
+const structuredData = post ? articleData({ title: post.title, description: post.description, path: canonicalPath, publishedTime: post.date, modifiedTime: updated, authors: authors.length ? authors : ['MapsHQ'], image: pageImage, tags }) : undefined
 const html = post ? renderPostBody(post.body, { publicDir: join(process.cwd(), 'public') }) : ''
 const day = post ? formatPostDate(post.date) : ''
 const byline = joinNames(authors)
@@ -43,10 +43,10 @@ const signup = await signupForm()
   <p class="mb-4 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Blog</a></p>
   <header class="pb-6 border-b border-line">
     <h1 class="font-semibold text-3xl text-fg tracking-tight sm:text-4xl">{{ post.title }}</h1>
-    @if(post.description)<p class="mt-3 text-lg text-fg-muted">{{ post.description }}</p>@endif
+    @if(post.description)<p class="mt-3 text-fg-muted text-lg">{{ post.description }}</p>@endif
     <p class="mt-4 text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ day }}</time> · {{ post.minutes }} min read@if(byline) · By {{ byline }}@endif</p>
     @if(tags.length)
-      <p class="flex flex-wrap gap-2 mt-3" data-post="tags">@foreach(tags as tag)<span class="px-2 py-0.5 text-xs text-fg-muted bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>@endforeach</p>
+      <p class="flex flex-wrap gap-2 mt-3" data-post="tags">@foreach(tags as tag)<span class="px-2 py-0.5 text-fg-muted text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>@endforeach</p>
     @endif
   </header>
   <div class="mt-8"><Prose>{!! html !!}</Prose></div>
