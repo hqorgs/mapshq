@@ -6,14 +6,9 @@ import { parseUsageHeader } from '@stacksjs/hq/meter'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
-import { refreshDatabase } from '@stacksjs/testing/database'
-import { dailyCounter, flushUsage, resetUsageMeters, usageCounter } from '../../../app/Billing/meter'
-import { streetIndex } from '../../../app/Search/engine'
-import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { setAddressStore } from '../../../app/Search/runtime'
+import { flushUsage, usageCounter } from '../../../app/Billing/meter'
 import { freshBillingState } from '../../fixtures/billing'
 import { testProject } from '../../fixtures/keys'
-import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
 /**
  * Quotas (#80): a Free team is refused at its monthly allowance with 429

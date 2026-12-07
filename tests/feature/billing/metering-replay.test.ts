@@ -4,16 +4,11 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { runShutdownHooks } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
-import { refreshDatabase } from '@stacksjs/testing/database'
 import type { EndpointMeter } from '../../../app/Billing/meter'
-import { BILLING_METER_OF, dailyCounter, flushUsage, INTERNAL_SCOPE, resetUsageMeters, usageCounter } from '../../../app/Billing/meter'
-import { streetIndex } from '../../../app/Search/engine'
+import { BILLING_METER_OF, flushUsage, INTERNAL_SCOPE } from '../../../app/Billing/meter'
 import Project from '../../../app/Models/Project'
-import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { setAddressStore } from '../../../app/Search/runtime'
 import { freshBillingState } from '../../fixtures/billing'
 import { testProject } from '../../fixtures/keys'
-import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
 /**
  * Metering is exact (#75): a recorded request log, replayed through the API,

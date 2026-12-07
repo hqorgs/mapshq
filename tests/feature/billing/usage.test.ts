@@ -6,16 +6,11 @@ import { parseUsageHeader } from '@stacksjs/hq/meter'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { actingAs, http } from '@stacksjs/testing'
-import { refreshDatabase } from '@stacksjs/testing/database'
-import { dailyCounter, flushUsage, resetUsageMeters, usageCounter } from '../../../app/Billing/meter'
+import { flushUsage } from '../../../app/Billing/meter'
 import { clearUsageCache, hqMeterReadings, usageReport } from '../../../app/Billing/usage'
 import Project from '../../../app/Models/Project'
-import { streetIndex } from '../../../app/Search/engine'
-import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { setAddressStore } from '../../../app/Search/runtime'
 import { freshBillingState } from '../../fixtures/billing'
 import { testProject } from '../../fixtures/keys'
-import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
 /**
  * `GET /v1/usage` and `X-HQ-Usage` (#83): the team's monthly counters per
