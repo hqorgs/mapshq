@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createApiKey } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
@@ -14,7 +15,7 @@ import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { setAddressStore } from '../../../app/Search/runtime'
 import { buildAddressStore } from '../../../app/Search/tier2/build'
-import { testKey } from '../../fixtures/keys'
+import { testKey, testProject } from '../../fixtures/keys'
 
 /**
  * `GET /v1/postcodes/{country}/{code}` (#156), end to end: area documents in
@@ -150,10 +151,19 @@ describe('GET /v1/postcodes/{country}/{code} (#156)', () => {
     expect(body.addresses).toMatchObject({ total: 1, offset: 0, limit: 25 })
     expect(body.addresses.results[0]).toMatchObject({ id: 'mhq:address:1:10', properties: { house_number: '10', street: 'Downing Street', postcode: 'SW1A 2AA' } })
     expect((await (await lookup('GB', 'SW1A 2AA', { include: 'addresses', offset: '1' })).json<typeof body>()).addresses.results).toEqual([])
-    // Free pages at most 25 addresses.
-    const tooMany = await lookup('GB', 'SW1A 2AA', { include: 'addresses', limit: '26' })
+    // The page is capped by the plan's `postcodeAddresses`: 500 on Business, the suite's plan...
+    expect((await lookup('GB', 'SW1A 2AA', { include: 'addresses', limit: '500' })).status).toBe(200)
+    const tooMany = await lookup('GB', 'SW1A 2AA', { include: 'addresses', limit: '501' })
     expect(tooMany.status).toBe(400)
     expect(await tooMany.json<Problem>()).toMatchObject({ code: 'invalid_parameter', param: 'limit' })
+    // ...and 25 on Free.
+    const { projectId } = await testProject('Postcode Free')
+    const { plaintext } = await createApiKey({ owner: { type: 'Project', id: projectId }, name: 'free', kind: 'secret', scopes: ['geocode'] })
+    const onFree = (limit: string) => http.get('/v1/postcodes/GB/SW1A%202AA', { query: { include: 'addresses', limit }, headers: { 'X-MapsHQ-Key': plaintext } })
+    expect((await onFree('25')).status).toBe(200)
+    const overFree = await onFree('26')
+    expect(overFree.status).toBe(400)
+    expect(await overFree.json<Problem>()).toMatchObject({ code: 'invalid_parameter', param: 'limit' })
   })
 
   it('refuses include=addresses on an area, an unknown include, and paging without it', async () => {
