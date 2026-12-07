@@ -187,7 +187,7 @@ describe('members page (#125): the flows it drives', () => {
       const list = await listPeople(people[role])
       expect(list.team).toEqual({ id: team.id, name: 'Members Page Co' })
       expect(list.members).toHaveLength(ROLES.length)
-      expect(Object.keys(list.members[0]!).sort()).toEqual(['email', 'id', 'joinedAt', 'name', 'role', 'status', 'userId'])
+      expect(Object.keys(list.members[0]!).sort()).toEqual(['email', 'id', 'joinedAt', 'lastActiveAt', 'name', 'role', 'status', 'userId'])
       expect(list.invitations).toEqual([])
     }
     for (const role of ['billing', 'member', 'viewer'] as Role[])
@@ -231,10 +231,7 @@ describe('members page (#125): the flows it drives', () => {
     expect(tokenIn('robin@members-page.test')).toBeTruthy()
   })
 
-  // The framework's resend action files nothing in the activity feed
-  // (storage/framework/defaults/app/Actions/Dashboard/Teams/TeamInvitationResendAction.ts):
-  // reported upstream. This turns red, to be made a plain test, once it does.
-  it.failing('files a resent invitation in the audit log', async () => {
+  it('files a resent invitation in the audit log', async () => {
     const entries = await audit('?action=team.*')
     expect(entries.some(e => /resen[dt]/.test(e.action))).toBe(true)
   })

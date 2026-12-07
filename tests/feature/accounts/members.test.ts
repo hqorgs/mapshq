@@ -91,12 +91,13 @@ describe('team members, roles and invitations (#84)', () => {
       ['patch', `/api/team-members/${viewer!.id}`, { role: 'owner' }],
       ['post', '/api/team-members', { team_id: team.id, user_id: people.viewer.id, role: 'owner' }],
       ['delete', `/api/team-members/${(await memberRow(people.owner.id))!.id}`, {}],
-      ['patch', `/api/teams/${team.id}`, { name: 'Taken' }],
-      ['delete', `/api/teams/${team.id}`, {}],
     ] as const) {
       const status = (await (actingAs(people.viewer) as any)[method](path, body)).status
       expect([404, 405]).toContain(status)
     }
+    // Renaming and deleting the team are the framework's team actions, for its managers and its owner.
+    expect((await actingAs(people.viewer).patch(`/api/teams/${team.id}`, { name: 'Taken' })).status).toBe(403)
+    expect((await actingAs(people.viewer).delete(`/api/teams/${team.id}`, {})).status).toBe(403)
     expect((await memberRow(people.viewer.id))!.role).toBe('viewer')
     expect((await memberRow(people.owner.id))!.role).toBe('owner')
     expect((await db.selectFrom('teams').select(['name']).where('id', '=', team.id).executeTakeFirst() as { name: string }).name).toBe('Members Co')
