@@ -36,7 +36,8 @@ import type { BillingMeter, PlanKey } from './entitlements'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
-import { databaseUsageReportLedger, findPlan, invoiceOverageSlice, invoicePendingOverage, reportOverageSlice, reportUsage } from '@stacksjs/payments'
+import * as payments from '@stacksjs/payments'
+import { databaseUsageReportLedger, findPlan, reportOverageSlice, reportUsage } from '@stacksjs/payments'
 import { entitlementsFor } from './entitlements'
 import { teamCustomer } from './invoices'
 import { BILLING_METER_OF } from './meter'
@@ -71,9 +72,9 @@ export interface ReportOverageOptions {
   /** Which days were reported. @default the database ledger */
   ledger?: UsageReportLedger
   /** Bills a day of an ended subscription as invoice items. @default invoiceOverageSlice (Stripe) */
-  invoice?: typeof invoiceOverageSlice
+  invoice?: (slice: any, options: any, ledger: UsageReportLedger) => Promise<{ skipped: boolean, reported: number }>
   /** Puts those items on an invoice. @default invoicePendingOverage (Stripe) */
-  invoicePending?: typeof invoicePendingOverage
+  invoicePending?: (customer: string, options: any) => Promise<unknown>
 }
 
 /** How long after a day ends its counts are final. */
@@ -123,8 +124,9 @@ export async function reportOverage(options: ReportOverageOptions = {}): Promise
   const now = options.now ?? new Date()
   const ledger = options.ledger ?? databaseUsageReportLedger()
   const report = options.report ?? reportUsage
-  const invoice = options.invoice ?? invoiceOverageSlice
-  const invoicePending = options.invoicePending ?? invoicePendingOverage
+  const paymentsCompat = payments as Record<string, any>
+  const invoice = options.invoice ?? paymentsCompat.invoiceOverageSlice
+  const invoicePending = options.invoicePending ?? paymentsCompat.invoicePendingOverage
   const closedBefore = now.getTime() - settleMs()
   const oldest = dayOf(new Date(now.getTime() - STRIPE_LOOKBACK_DAYS * DAY_MS))
   const previousMonth = monthStart(new Date(monthStart(now).getTime() - DAY_MS))
@@ -241,6 +243,10 @@ export async function reportOverage(options: ReportOverageOptions = {}): Promise
               sliceEnd: new Date(`${day}T23:59:59Z`),
             }
             if (ended) {
+              if (typeof invoice !== 'function') {
+                log.warn(`[overage] invoiceOverageSlice unavailable in @stacksjs/payments; skipping ended-subscription slice for team ${teamId} ${meter} ${day}`)
+                continue
+              }
               const result = await invoice(slice, {
                 price: terms.priceKey,
                 sliceStart: new Date(`${day}T00:00:00Z`),
@@ -268,6 +274,10 @@ export async function reportOverage(options: ReportOverageOptions = {}): Promise
       // Every run, not only one that billed a day: items a crashed run left
       // pending are invoiced by the next.
       if (ended && customer) {
+        if (typeof invoicePending !== 'function') {
+          log.warn(`[overage] invoicePendingOverage unavailable in @stacksjs/payments; skipping final invoice for team ${teamId}`)
+          continue
+        }
         try {
           await invoicePending(customer, {
             automaticTax: Boolean(config.mapshq.billing.automaticTax),
