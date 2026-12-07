@@ -120,8 +120,37 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         @endforeach
       </tbody>
     </table>
-    <p class="mt-2 text-fg-muted text-xs">Status codes and countries are in the request logs (LogHQ).</p>
   </div>
+  <div class="grid gap-4 md:grid-cols-3 mt-6" data-admin="answers">
+    <div>
+      <p class="font-medium text-fg text-sm">Answers</p>
+      <dl class="grid gap-2 grid-cols-2 mt-2 text-sm">
+        <dt class="text-fg-muted">Requests</dt><dd class="tabular-nums text-fg text-right">{{ count(usage.answers.total) }}</dd>
+        <dt class="text-fg-muted">Error rate</dt><dd class="tabular-nums text-fg text-right">{{ usage.answers.errorRate === null ? '—' : `${(usage.answers.errorRate * 100).toFixed(2)}%` }}</dd>
+        <dt class="text-fg-muted">Server errors</dt><dd class="tabular-nums text-fg text-right">{{ count(usage.answers.serverErrors) }}</dd>
+        <dt class="text-fg-muted">Median latency</dt><dd class="tabular-nums text-fg text-right">{{ usage.answers.medianMs === null ? '—' : `${usage.answers.medianOver ? 'over ' : ''}${usage.answers.medianMs} ms` }}</dd>
+      </dl>
+    </div>
+    <table class="w-full text-left text-sm" data-admin="statuses">
+      <caption class="mb-2 font-medium text-fg text-left text-sm">Status codes</caption>
+      <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Status</th><th class="py-2 font-medium text-right">Requests</th></tr></thead>
+      <tbody>
+        @foreach(usage.answers.byStatus.slice(0, 10) as s)
+          <tr class="border-b border-line"><td class="pr-4 py-2 font-mono {{ s.status >= 500 ? 'text-danger' : s.status >= 400 ? 'text-warning' : 'text-fg' }}">{{ s.status }}</td><td class="py-2 tabular-nums text-right">{{ count(s.count) }}</td></tr>
+        @endforeach
+      </tbody>
+    </table>
+    <table class="w-full text-left text-sm" data-admin="countries">
+      <caption class="mb-2 font-medium text-fg text-left text-sm">Top countries</caption>
+      <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Country</th><th class="pr-4 py-2 font-medium text-right">Requests</th><th class="py-2 font-medium text-right">Errors</th></tr></thead>
+      <tbody>
+        @foreach(usage.answers.byCountry.slice(0, 10) as c)
+          <tr class="border-b border-line"><td class="pr-4 py-2 font-mono">{{ c.country === 'XX' ? 'Unknown' : c.country }}</td><td class="pr-4 py-2 tabular-nums text-right">{{ count(c.count) }}</td><td class="py-2 tabular-nums text-right">{{ count(c.errors) }}</td></tr>
+        @endforeach
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2 text-fg-muted text-xs">Countries are Cloudflare's reading of each caller's address. Individual requests are in the request logs (LogHQ).</p>
   @endif
 </Section>
 

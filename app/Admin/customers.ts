@@ -11,9 +11,12 @@
 
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { createHqClient } from '@stacksjs/hq'
 import { hashApiKey } from '@stacksjs/security'
 import type { BillingMeter } from '../Billing/entitlements'
+import type { RequestStatsReport } from '../Billing/request-stats'
 import { activeGrants, entitlementsFor } from '../Billing/entitlements'
+import { requestStatsReport } from '../Billing/request-stats'
 import { usageReport } from '../Billing/usage'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
 import { teamSuspension } from '../Support/suspension'
@@ -104,6 +107,37 @@ async function requestHits(q: string): Promise<CustomerHit[]> {
   })
 }
 
+/** What a request id can look like: the router's UUIDs and a client's own well-formed `X-Request-Id`. */
+const REQUEST_ID = /^[\w.:-]{8,128}$/
+/** A request line's message names its account (app/Support/requestLog.ts `requestLogMessage`). */
+const REQUEST_LINE = /^[A-Z]+ (\/v1\/\S*) (\d{3}) in [\d.]+ ms \(team (\d+), key \d+\)$/
+
+/**
+ * The account a `/v1` request id belongs to, from its line in LogHQ's request
+ * logs (#102), whose message names the team. Only answers that were logged
+ * have a line: every error and slow answer, a sample of the rest. Nothing
+ * when LogHQ is not connected (`LOGHQ_READ_KEY`, `LOGHQ_PROJECT_ID`) or does
+ * not answer in time: a reader never throws into the page.
+ */
+async function loggedRequestHits(q: string): Promise<CustomerHit[]> {
+  const loghq = config.services.loghq as { url?: string, readKey?: string, project?: string } | undefined
+  if (!loghq?.url || !loghq.readKey || !loghq.project || !REQUEST_ID.test(q))
+    return []
+  const client = createHqClient({ services: { loghq: { url: loghq.url, readKey: loghq.readKey, project: loghq.project } }, timeoutMs: 3000 })
+  const page = await client.logs.list({ request: q, channel: 'mapshq', limit: 5 })
+  if (!page.ok)
+    return []
+  const found = page.data.logs.flatMap((entry) => {
+    const line = REQUEST_LINE.exec(entry.message)
+    return line && entry.requestId === q ? [{ teamId: Number(line[3]), detail: `${line[1]} ${line[2]}` }] : []
+  })
+  const teams = await teamsById(found.map(f => f.teamId))
+  return found.flatMap((f) => {
+    const team = teams.get(f.teamId)
+    return team ? [{ teamId: team.id, uuid: team.uuid, name: team.name, matched: 'request' as const, detail: f.detail }] : []
+  })
+}
+
 async function projectHits(q: string): Promise<CustomerHit[]> {
   const byUuid = UUID.test(q)
   if (!byUuid && !/^\d+$/.test(q))
@@ -140,14 +174,15 @@ async function teamHits(q: string): Promise<CustomerHit[]> {
 
 /**
  * Accounts matching a team name, a member's email, an API key (whole, hint or
- * first characters), a project id or uuid, or a request id from the audit
- * trail. Request ids of `/v1` calls live in LogHQ's request logs (#102).
+ * first characters), a project id or uuid, or a request id: of an account
+ * change, from the audit trail, or of a logged `/v1` answer, from LogHQ's
+ * request logs (#102).
  */
 export async function searchCustomers(raw: string): Promise<CustomerHit[]> {
   const q = raw.trim()
   if (!q)
     return []
-  const groups = await Promise.all([keyHits(q), UUID.test(q) ? requestHits(q) : [], projectHits(q), memberHits(q), teamHits(q)])
+  const groups = await Promise.all([keyHits(q), UUID.test(q) ? requestHits(q) : [], loggedRequestHits(q), projectHits(q), memberHits(q), teamHits(q)])
   const seen = new Set<string>()
   const out: CustomerHit[] = []
   for (const hit of groups.flat()) {
@@ -340,13 +375,20 @@ export interface CustomerUsage {
   keys: Array<{ id: string | null, name: string, hint: string, total: number, byMeter: Record<string, number> }>
   /** Usage that came from the dashboard playground rather than the customer's own calls. */
   playground: number
+  /**
+   * Every answer the account's keys got over the window (#121): error rate,
+   * median latency, the status-code mix and the callers' countries, the same
+   * numbers the customer's overview shows.
+   */
+  answers: RequestStatsReport
 }
 
 /**
  * A team's traffic over the last `days` days, by day, endpoint and key, from
  * the daily meter rows (#75), which trail live traffic by up to the meter's
- * flush interval (`config.mapshq.metering.flushSeconds`). Status codes and countries are in the request
- * logs (LogHQ, #102), which this box does not keep.
+ * flush interval (`config.mapshq.metering.flushSeconds`), with the answers
+ * those calls got (status, country, latency) from `request_stats` (#121).
+ * Individual requests are in the request logs (LogHQ, #102).
  */
 export async function customerUsage(teamId: number, days = 30, now: Date = new Date()): Promise<CustomerUsage> {
   const span = Math.min(Math.max(Math.trunc(days) || 30, 1), 366)
@@ -354,7 +396,10 @@ export async function customerUsage(teamId: number, days = 30, now: Date = new D
   const start = new Date(end.getTime() - (span - 1) * 86_400_000)
   const from = start.toISOString().slice(0, 10)
   const to = end.toISOString().slice(0, 10)
-  const rows = await db.selectFrom('usage_daily').selectAll().where('team_id', '=', teamId).where('day', '>=', from).where('day', '<=', to).execute() as Array<Record<string, any>>
+  const [rows, answers] = await Promise.all([
+    db.selectFrom('usage_daily').selectAll().where('team_id', '=', teamId).where('day', '>=', from).where('day', '<=', to).execute() as Promise<Array<Record<string, any>>>,
+    requestStatsReport(teamId, { from, to }),
+  ])
 
   const meters = ENDPOINT_METERS
   const byDay = new Map<string, Record<string, number>>()
@@ -391,6 +436,7 @@ export async function customerUsage(teamId: number, days = 30, now: Date = new D
       return { id: info?.uuid ?? null, name: info?.name ?? 'Deleted key', hint: info?.hint ?? '', total: Object.values(byMeter).reduce((a, b) => a + b, 0), byMeter }
     }).sort((a, b) => b.total - a.total),
     playground,
+    answers,
   }
 }
 

@@ -117,6 +117,42 @@ describe('admin: customers and support (#127)', () => {
     expect(await search('   ')).toEqual([])
   })
 
+  it('finds the account of a logged /v1 request by its id, from the request logs in LogHQ (#102)', async () => {
+    const asked: URL[] = []
+    const loghq = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url)
+        asked.push(url)
+        const id = url.searchParams.get('request')
+        const logs = id === 'client-req-7f3a9c'
+          ? [{ id: '1', level: 'warning', message: `GET /v1/suggest 400 in 3.1 ms (team ${teamId}, key 9)`, channel: 'mapshq', timestamp: new Date().toISOString(), request_id: id }]
+          : []
+        return Response.json({ logs, nextCursor: null })
+      },
+    })
+    const services = config.services as { loghq: Record<string, unknown> }
+    const before = { ...services.loghq }
+    const search = async (q: string) => await json(await actingAs(staff).get(`/api/admin/customers?q=${encodeURIComponent(q)}`)) as Array<{ teamId: number, matched: string, detail: string }>
+    Object.assign(services.loghq, { url: `http://localhost:${loghq.port}`, readKey: 'loghq_read_test', project: 'mapshq-test' })
+    try {
+      expect(await search('client-req-7f3a9c')).toContainEqual(expect.objectContaining({ teamId, matched: 'request', detail: '/v1/suggest 400' }))
+      expect(asked.at(-1)!.pathname).toBe('/api/projects/mapshq-test/logs')
+      expect(asked.at(-1)!.searchParams.get('channel')).toBe('mapshq')
+      expect((await search('client-req-unknown')).filter(h => h.matched === 'request')).toEqual([])
+      // Not a request id's shape: LogHQ is not asked.
+      const count = asked.length
+      await search('acme geo')
+      expect(asked.length).toBe(count)
+    }
+    finally {
+      Object.assign(services.loghq, before)
+      loghq.stop(true)
+    }
+    // LogHQ not connected: nothing is asked, nothing breaks.
+    expect((await search('client-req-7f3a9c')).filter(h => h.matched === 'request')).toEqual([])
+  })
+
   it('shows the account with the usage the customer sees, and keys by hint only', async () => {
     for (let i = 0; i < 2; i++)
       expect((await http.get('/v1/search', { query: { q: 'pennsylvania' }, headers })).status).toBe(200)
@@ -135,6 +171,9 @@ describe('admin: customers and support (#127)', () => {
     const usage = await json(await actingAs(staff).get(`/api/admin/customers/${teamId}/usage?days=7`))
     expect(usage.days).toHaveLength(7)
     expect(usage.keys[0]).toMatchObject({ id: key.uuid, total: 2 })
+    // The answers those calls got, as the customer's overview counts them (#121).
+    expect(usage.answers).toMatchObject({ total: 2, errors: 0, serverErrors: 0, errorRate: 0, byStatus: [{ status: 200, count: 2 }], byCountry: [{ country: 'XX', count: 2, errors: 0 }] })
+    expect(usage.answers.medianMs).toBeGreaterThanOrEqual(0)
     expect((await actingAs(staff).get('/api/admin/customers/999999')).status).toBe(404)
   })
 
@@ -259,6 +298,11 @@ describe('admin: customers and support (#127)', () => {
     expect(html).toContain('data-meter="requests"')
     expect(html).toContain('data-type="support.suspended"')
     expect(html).toContain('data-admin="grant-form"')
+    const answers = html.slice(html.indexOf('data-admin="answers"'))
+    expect(answers).toContain('data-admin="statuses"')
+    expect(answers).toContain('data-admin="countries"')
+    expect(answers).toMatch(/>200<\/td>/)
+    expect(answers).toContain('Unknown')
     for (const secret of secrets)
       expect(html.includes(secret)).toBe(false)
     expect((await page('admin/customers/[id].stx', { params: { id: '999999' } })).status).toBe(404)
