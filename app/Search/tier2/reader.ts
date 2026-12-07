@@ -20,6 +20,8 @@ export interface StoreFile {
   street: Statement
   /** `SELECT * FROM postcode WHERE code = ?`, when the shard has full unit postcodes (#30). */
   postcode?: Statement
+  /** `SELECT street_id FROM postcode_street WHERE code = ?`, alongside `postcode`. */
+  postcodeStreets?: Statement
   /** The global source table: index is `sourceId`, value is the slug. */
   sources: string[]
   close: () => void
@@ -61,17 +63,20 @@ export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
     if (version !== TIER2_FORMAT_VERSION)
       throw new Error(`${file} has Tier 2 format version ${version}, this build reads ${TIER2_FORMAT_VERSION}`)
     const sources = (db.query('SELECT slug FROM source ORDER BY id').all() as Array<{ slug: string }>).map(s => s.slug)
-    const hasPostcodes = db.query('SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'postcode\'').get() !== null
+    const hasTable = (name: string): boolean => db.query('SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = ?').get(name) !== null
     const street = db.prepare('SELECT hn FROM street WHERE id = ?')
-    const postcode = hasPostcodes ? db.prepare('SELECT * FROM postcode WHERE code = ?') : undefined
+    const postcode = hasTable('postcode') ? db.prepare('SELECT * FROM postcode WHERE code = ?') : undefined
+    const postcodeStreets = hasTable('postcode_street') ? db.prepare('SELECT street_id FROM postcode_street WHERE code = ? ORDER BY street_id') : undefined
     return {
       db,
       street,
       postcode,
+      postcodeStreets,
       sources,
       close: () => {
         street.finalize()
         postcode?.finalize()
+        postcodeStreets?.finalize()
         db.close()
       },
     }

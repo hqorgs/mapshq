@@ -29,7 +29,7 @@ import { writeZstdLines } from './Clustering'
 import { conflatedFile } from './Conflation'
 import { duckdbRows } from './duckdb'
 import { placeImportance, PEOPLE_PER_ADDRESS } from './Importance'
-import { POSTCODE_PATTERNS } from './PostcodePatterns'
+import { canonicalPostcode, POSTCODE_PATTERNS } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 import { freshWriter } from './sink'
@@ -58,22 +58,7 @@ export function postcodeLevel(country: string): PostcodeLevel {
   return !p ? 'none' : p.coarse ? 'unit' : 'area'
 }
 
-/**
- * The compact, lower-case code of a value with spaces and punctuation
- * already removed, or null when it is not a full postcode of the country.
- * A written country prefix (`L1009`, `NL1012AB`) is dropped.
- */
-export function canonicalPostcode(country: string, alnum: string): string | null {
-  const p = POSTCODE_PATTERNS[country.toUpperCase()]
-  if (!p) return null
-  const code = alnum.toLowerCase()
-  if (p.full.test(code)) return code
-  for (const prefix of p.prefixes) {
-    const rest = code.startsWith(prefix) ? code.slice(prefix.length) : ''
-    if (rest && p.full.test(rest)) return rest
-  }
-  return null
-}
+export { canonicalPostcode }
 
 /** The display form of a canonical code. */
 export function displayPostcode(country: string, code: string): string {

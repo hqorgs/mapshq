@@ -36,6 +36,8 @@ export interface MapsEntitlements {
   ratePerSecond: number
   /** Team members, owners included. `null` is unlimited. */
   seats: number | null
+  /** The largest page of a postcode's addresses (`include=addresses`, #156). */
+  postcodeAddresses: number
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -121,6 +123,7 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     granted: extra,
     ratePerSecond: required(limits, plan, 'ratePerSecond'),
     seats: limits.seats === null ? null : required(limits, plan, 'seats'),
+    postcodeAddresses: required(limits, plan, 'postcodeAddresses'),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

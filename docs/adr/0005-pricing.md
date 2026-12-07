@@ -27,6 +27,8 @@
   not. Data-source attribution (`/v1/attribution`) applies to every plan.
 - Paid plans have a soft cap: overage is billed, and warnings go out at 80% and 100% of the
   included amount (#80, #81). Customers can set a spend cap (#202).
+- A postcode's address list (`GET /v1/postcodes/{country}/{code}?include=addresses`, #156) is paged;
+  the largest page is 25 addresses on Free, 100 on Pro and 500 on Business (`postcodeAddresses`).
 - Annual billing: two months free (Pro $290 / year, Business $1,990 / year).
 - Trials: none; the Free plan is the trial.
 

@@ -54,6 +54,7 @@ describe('team entitlements (#76)', () => {
       allowance: { sessions: free.limits.sessions, requests: free.limits.requests },
       ratePerSecond: free.limits.ratePerSecond,
       seats: free.limits.seats,
+      postcodeAddresses: free.limits.postcodeAddresses,
       overage: false,
       unbranded: false,
     })
@@ -70,6 +71,7 @@ describe('team entitlements (#76)', () => {
       allowance: { sessions: pro.limits.sessions, requests: pro.limits.requests },
       ratePerSecond: pro.limits.ratePerSecond,
       seats: pro.limits.seats,
+      postcodeAddresses: pro.limits.postcodeAddresses,
       overage: true,
       unbranded: true,
     })

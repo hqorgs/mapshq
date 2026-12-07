@@ -494,6 +494,39 @@
               "type": "string",
               "maxLength": 20
             }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "`addresses`: add a page of the addresses on a full unit postcode",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "addresses"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Address page size, with include=addresses: default 25, at most the plan's postcodeAddresses",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Addresses to skip, with include=addresses",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
           }
         ],
         "responses": {
@@ -609,6 +642,35 @@
                         },
                         "source": {
                           "type": "string"
+                        }
+                      }
+                    },
+                    "addresses": {
+                      "type": "object",
+                      "required": [
+                        "total",
+                        "offset",
+                        "limit",
+                        "results"
+                      ],
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/GeocodingResult"
+                          }
                         }
                       }
                     },

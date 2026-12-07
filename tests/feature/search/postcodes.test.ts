@@ -50,7 +50,7 @@ const root = mkdtempSync(join(tmpdir(), 'mapshq-postcode-api-'))
 let store: AddressStore
 let auth: Record<string, string> = {}
 let keyId = 0
-const lookup = (country: string, code: string) => http.get(`/v1/postcodes/${country}/${encodeURIComponent(code)}`, { headers: auth })
+const lookup = (country: string, code: string, query: Record<string, string> = {}) => http.get(`/v1/postcodes/${country}/${encodeURIComponent(code)}`, { query, headers: auth })
 
 describe('GET /v1/postcodes/{country}/{code} (#156)', () => {
   beforeAll(async () => {
@@ -63,6 +63,7 @@ describe('GET /v1/postcodes/{country}/{code} (#156)', () => {
     await index.import('postcodes', [
       area('GB', 'sw1a', 51.502, -0.135, 'London', 'England', 4),
       area('FR', '75008', 48.868, 2.311, 'Paris', 'Île-de-France', 2),
+      { id: '1', kind: 'street', name: 'downing street', locality: ['london'], region: ['england'], postcodes: ['sw1a2aa', 'sw1a'], country: 'GB', location: { lat: 51.5034, lng: -0.1277 }, importance: 10, display: { street: 'Downing Street', locality: 'London', region: 'England', postcode: 'SW1A 2AA' }, addresses: 1, source: 'reg-gb' },
     ])
     await index.activate('postcodes')
 
@@ -139,6 +140,31 @@ describe('GET /v1/postcodes/{country}/{code} (#156)', () => {
     }
     finally {
       setAddressStore(store)
+    }
+  })
+
+  it('include=addresses lists the addresses on a unit postcode, paged within the plan', async () => {
+    const res = await lookup('GB', 'SW1A 2AA', { include: 'addresses' })
+    expect(res.status).toBe(200)
+    const body = await res.json<PostcodeBody & { addresses: { total: number, offset: number, limit: number, results: GeocodingResult[] } }>()
+    expect(body.addresses).toMatchObject({ total: 1, offset: 0, limit: 25 })
+    expect(body.addresses.results[0]).toMatchObject({ id: 'mhq:address:1:10', properties: { house_number: '10', street: 'Downing Street', postcode: 'SW1A 2AA' } })
+    expect((await (await lookup('GB', 'SW1A 2AA', { include: 'addresses', offset: '1' })).json<typeof body>()).addresses.results).toEqual([])
+    // Free pages at most 25 addresses.
+    const tooMany = await lookup('GB', 'SW1A 2AA', { include: 'addresses', limit: '26' })
+    expect(tooMany.status).toBe(400)
+    expect(await tooMany.json<Problem>()).toMatchObject({ code: 'invalid_parameter', param: 'limit' })
+  })
+
+  it('refuses include=addresses on an area, an unknown include, and paging without it', async () => {
+    for (const [code, query, param] of [
+      ['SW1A', { include: 'addresses' }, 'include'],
+      ['SW1A 2AA', { include: 'streets' }, 'include'],
+      ['SW1A 2AA', { limit: '5' }, 'limit'],
+    ] as const) {
+      const res = await lookup('GB', code, query)
+      expect(res.status).toBe(400)
+      expect(await res.json<Problem>()).toMatchObject({ code: 'invalid_parameter', param })
     }
   })
 

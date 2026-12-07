@@ -83,6 +83,31 @@ export interface PostcodeHit {
 
 export type PostcodeLookup = { status: 'ok', release: string, hit: PostcodeHit | null } | Unavailable
 
+/** One address on a unit postcode: a base number, or one unit hung off it. */
+export interface PostcodeAddress {
+  /** The street (Tier 1 document id) it is on. */
+  streetId: string
+  houseNumber: string
+  unit: string | null
+  latE6: number
+  lngE6: number
+  placement: HouseNumberEntry['placement']
+  source: string
+}
+
+/**
+ * A page of the addresses on one unit postcode (#156), in street id and
+ * house-number order. `supported` is false when the country's shard keeps
+ * no postcode streets (no unit postcodes, or a store built before them).
+ */
+export interface PostcodeAddressPage {
+  supported: boolean
+  total: number
+  addresses: PostcodeAddress[]
+}
+
+export type PostcodeAddressLookup = ({ status: 'ok', release: string } & PostcodeAddressPage) | Unavailable
+
 /** What an id this release does not serve became (#58): `found` false when the release knows nothing of it. */
 export type RedirectLookup = { status: 'ok', release: string, found: boolean, successor: string | null } | Unavailable
 
@@ -105,6 +130,7 @@ export type WorkerRequest =
   | { type: 'close', req: number, release: number }
   | { type: 'lookup', req: number, release: number, streets: Array<{ id: string, country?: string, houseNumber?: string }>, deadlineEpochMs?: number }
   | { type: 'postcode', req: number, release: number, code: string, country: string, deadlineEpochMs?: number }
+  | { type: 'postcodeAddresses', req: number, release: number, code: string, country: string, limit: number, offset: number, deadlineEpochMs?: number }
   | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
@@ -112,6 +138,7 @@ export type WorkerReply =
   | { type: 'opened' | 'closed' | 'paused', req: number }
   | { type: 'streets', req: number, streets: StreetResult[] }
   | { type: 'postcode', req: number, hit: PostcodeHit | null }
+  | ({ type: 'postcodeAddresses', req: number } & PostcodeAddressPage)
   | { type: 'redirect', req: number, found: boolean, successor: string | null }
   | { type: 'error', req: number, message: string }
 
@@ -353,7 +380,7 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'redirect', id: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
@@ -389,6 +416,15 @@ export class AddressStore {
     if ('status' in result) return result
     if (result.reply.type !== 'postcode') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, hit: result.reply.hit }
+  }
+
+  /** A page of the addresses on a full unit postcode (#156), from the country's shard. */
+  async lookupPostcodeAddresses(code: string, country: string, page: { limit: number, offset: number }): Promise<PostcodeAddressLookup> {
+    const result = await this.request({ type: 'postcodeAddresses', code, country, limit: page.limit, offset: page.offset })
+    if ('status' in result) return result
+    if (result.reply.type !== 'postcodeAddresses') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    const { supported, total, addresses } = result.reply
+    return { status: 'ok', release: result.release.label, supported, total, addresses }
   }
 
   /**

@@ -9,16 +9,21 @@
  * the unit ids suggest hands out.
  */
 
-import type { PostcodeLookup } from './AddressStore'
+import type { PostcodeAddressLookup, PostcodeLookup } from './AddressStore'
 import type { ResultCandidate } from './format'
+import type { GeocodingResult } from './types'
 import type { LatLng, StreetDocument, StreetIndex } from './StreetIndex'
 import { canonicalPostcode, postcodeArea, postcodeId, postcodeLevel } from '../Data/Postcodes'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
+import { formatResults } from './format'
+import { toDegrees } from './tier2/codec'
 
 export interface PostcodeStore {
   lookupPostcode: (code: string, country: string) => Promise<PostcodeLookup>
+  /** A page of the addresses on a unit postcode (`include=addresses`). */
+  lookupPostcodeAddresses: (code: string, country: string, page: { limit: number, offset: number }) => Promise<PostcodeAddressLookup>
 }
 
 export interface PostcodeDeps {
@@ -232,4 +237,53 @@ export function postcodeAreaPrefix(country: string, q: string): string {
     if (pattern.parts[0].test(compact.slice(0, i))) return compact.slice(0, i)
   }
   return compact
+}
+
+/** A page of the addresses on one unit postcode, as geocoding results. */
+export interface PostcodeAddresses {
+  /** Addresses on the postcode in the data, across every page. */
+  total: number
+  offset: number
+  limit: number
+  results: GeocodingResult[]
+}
+
+/**
+ * The addresses on a unit postcode `record` (#156, `include=addresses`), a
+ * page at a time, in street and house-number order. Each is a result like
+ * suggest's, with an address id `GET /v1/retrieve/{id}` answers. Null when
+ * the country's data keeps no address lists; `unavailable` when the store
+ * cannot answer.
+ */
+export async function findPostcodeAddresses(record: PostcodeRecord, deps: PostcodeDeps & { language?: string }, page: { limit: number, offset: number }): Promise<PostcodeAddresses | null> {
+  if (record.level !== 'unit') return null
+  if (!deps.store?.lookupPostcodeAddresses)
+    throw new ApiError('unavailable', 'Postcode address lists are served from the address store, which is not available', { retryAfter: 5 })
+  const code = record.postcode.replace(/\s+/g, '').toUpperCase()
+  const lookup = await deps.store.lookupPostcodeAddresses(code, record.country, page)
+  if (lookup.status !== 'ok')
+    throw new ApiError('unavailable', 'The address store did not answer', { retryAfter: 1 })
+  if (!lookup.supported) return null
+  const ids = [...new Set(lookup.addresses.map(a => a.streetId))]
+  const streets = new Map((ids.length ? await deps.index.get(ids) : []).map(d => [d.id, d]))
+  const candidates: ResultCandidate[] = []
+  for (const a of lookup.addresses) {
+    const doc = streets.get(a.streetId)
+    // The index and the store are on different releases: leave the address out rather than mislabel it.
+    if (doc?.kind !== 'street') continue
+    candidates.push({
+      document: doc,
+      id: encodeFeatureId({ kind: 'address', id: doc.id, number: a.houseNumber, ...(a.unit ? { unit: a.unit } : {}) }),
+      source: a.source || (doc.source ?? 'mapshq'),
+      relevance: 1,
+      houseNumber: a.houseNumber,
+      ...(a.unit ? { unit: a.unit } : {}),
+      location: { lat: toDegrees(a.latE6), lng: toDegrees(a.lngE6) },
+      postcode: record.postcode,
+      confidence: a.placement === 'parcel' ? 'interpolated' : 'rooftop',
+      accuracy: a.placement,
+    })
+  }
+  const body = formatResults(candidates, '', { bbox: false, ...(deps.language ? { language: deps.language } : {}) })
+  return { total: lookup.total, offset: page.offset, limit: page.limit, results: body.results }
 }

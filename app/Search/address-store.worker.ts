@@ -7,10 +7,11 @@
  * Files are opened by `openStoreFile` (`tier2/reader.ts`).
  */
 
-import type { PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
+import type { PostcodeAddress, PostcodeAddressPage, PostcodeHit, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
 import type { StoreFile } from './tier2/reader'
 import type { RedirectFile } from './redirects'
 import { openRedirects } from './redirects'
+import { unitPostcodeKey } from '../Data/PostcodePatterns'
 import { decodeStreet, scanHouseNumberWithCount } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
@@ -76,6 +77,40 @@ function postcode(release: number, code: string, country: string): PostcodeHit |
   return null
 }
 
+/**
+ * The addresses on one unit postcode (#156): the streets `postcode_street`
+ * names, decoded, keeping the entries whose postcode reads as the same code.
+ * A unit hung off a number is an address of its own; a number that exists
+ * only to carry units is not.
+ */
+function postcodeAddresses(release: number, code: string, country: string, limit: number, offset: number): PostcodeAddressPage {
+  const normalized = code.replace(/\s+/g, '').toUpperCase()
+  const candidates = (shardsFor(release).byName.get(country.toLowerCase()) ?? []).filter(s => s.postcodeStreets)
+  if (!candidates.length) return { supported: false, total: 0, addresses: [] }
+  const all: PostcodeAddress[] = []
+  // A street's postcodes repeat on most of its entries: read each written form once.
+  const keys = new Map<string, string | null>()
+  const keyOf = (raw: string): string | null => {
+    let key = keys.get(raw)
+    if (key === undefined) keys.set(raw, key = unitPostcodeKey(country, raw))
+    return key
+  }
+  for (const shard of candidates) {
+    for (const { street_id } of shard.postcodeStreets!.all(normalized) as Array<{ street_id: bigint | number }>) {
+      const row = shard.street.get(street_id) as { hn: Uint8Array } | null
+      if (!row) continue
+      const streetId = String(street_id)
+      for (const entry of decodeStreet(row.hn, shard.sources).entries) {
+        if (!entry.postcode || keyOf(entry.postcode) !== normalized) continue
+        const base = { streetId, houseNumber: entry.houseNumber, placement: entry.placement, source: entry.source ?? shard.sources[entry.sourceId] ?? '' }
+        if (entry.isAddress) all.push({ ...base, unit: null, latE6: entry.latE6, lngE6: entry.lngE6 })
+        for (const u of entry.units ?? []) all.push({ ...base, unit: u.unit, latE6: u.latE6, lngE6: u.lngE6 })
+      }
+    }
+  }
+  return { supported: true, total: all.length, addresses: all.slice(offset, offset + limit) }
+}
+
 function reply(message: WorkerReply): void {
   self.postMessage(message)
 }
@@ -124,6 +159,13 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           break
         }
         reply({ type: 'postcode', req: msg.req, hit: postcode(msg.release, msg.code, msg.country) })
+        break
+      case 'postcodeAddresses':
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
+        reply({ type: 'postcodeAddresses', req: msg.req, ...postcodeAddresses(msg.release, msg.code, msg.country, msg.limit, msg.offset) })
         break
       case 'redirect': {
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {

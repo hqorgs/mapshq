@@ -10,6 +10,7 @@ import { buildCountryPostcodes, canonicalPostcode, postcodeArea, postcodeId, pos
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { streetDocumentProblems } from '../../app/Data/StreetDocument'
+import { AddressStore } from '../../app/Search/AddressStore'
 import { openStoreFile } from '../../app/Search/tier2/reader'
 import { buildAddressStore } from '../../app/Search/tier2/build'
 
@@ -141,5 +142,53 @@ describe('postcodes (#30)', () => {
     const noTable = openStoreFile(plainPath)
     expect(noTable.postcode).toBeUndefined()
     noTable.close()
+  })
+
+  it('lists the addresses on a unit postcode, a page at a time, however each was written', async () => {
+    const { report } = await buildCountryPostcodes({ buildDir: root, country: 'GB' })
+    const outDir = join(root, 'tier2-list')
+    const at = (lat: number, lng: number) => ({ latE6: Math.round(lat * 1e6), lngE6: Math.round(lng * 1e6) })
+    const { manifest } = await buildAddressStore([
+      { id: 10n, addresses: [
+        { houseNumber: '10', ...at(51.5034, -0.1277), postcode: 'SW1A 2AA', source: 'reg-gb', placement: 'rooftop' },
+        { houseNumber: '11', ...at(51.5035, -0.1278), postcode: 'sw1a2aa', source: 'reg-gb', placement: 'entrance' },
+        { houseNumber: '12', unit: 'Flat 1', ...at(51.5036, -0.1279), postcode: 'SW1A-2AA', source: 'reg-gb', placement: 'rooftop' },
+        { houseNumber: '70', ...at(51.5010, -0.1419), postcode: 'SW1A 1AA', source: 'reg-gb', placement: 'rooftop' },
+        // Not a code the units name: never listed.
+        { houseNumber: '99', ...at(51.5000, -0.1400), postcode: 'SW1A 9ZZ', source: 'reg-gb', placement: 'rooftop' },
+      ] },
+      { id: 20n, addresses: [
+        { houseNumber: '1', ...at(51.5171, -0.0980), postcode: 'EC1A 1BB', source: 'reg-gb', placement: 'parcel' },
+        { houseNumber: '2', ...at(51.5040, -0.1270), postcode: 'SW1A 2AA', source: 'os', placement: 'rooftop' },
+      ] },
+    ], { outDir, shard: 'gb', release: 'list', postcodes: readPostcodeUnits(report.unitsFile!) })
+    // SW1A2AA on both streets, SW1A1AA and EC1A1BB on one each; SW1A9ZZ dropped.
+    expect(manifest.postcodeStreets).toBe(4)
+    await buildAddressStore([{ id: 30n, addresses: [{ houseNumber: '1', latE6: 48_863_000, lngE6: 2_335_000, postcode: '75001', source: 'ban', placement: 'rooftop' }] }], { outDir, shard: 'fr', release: 'list' })
+
+    const store = await AddressStore.open({ path: outDir, workers: 1, timeoutMs: 2000 })
+    try {
+      const page = await store.lookupPostcodeAddresses('SW1A 2AA', 'gb', { limit: 10, offset: 0 })
+      expect(page.status).toBe('ok')
+      if (page.status !== 'ok') return
+      expect(page).toMatchObject({ supported: true, total: 4 })
+      expect(page.addresses.map(a => [a.streetId, a.houseNumber, a.unit, a.placement, a.source])).toEqual([
+        ['10', '10', null, 'rooftop', 'reg-gb'],
+        ['10', '11', null, 'entrance', 'reg-gb'],
+        ['10', '12', 'Flat 1', 'rooftop', 'reg-gb'],
+        ['20', '2', null, 'rooftop', 'os'],
+      ])
+      expect(page.addresses[0]).toMatchObject({ latE6: 51_503_400, lngE6: -127_700 })
+
+      const second = await store.lookupPostcodeAddresses('SW1A2AA', 'GB', { limit: 2, offset: 2 })
+      expect(second.status === 'ok' && second.addresses.map(a => a.houseNumber)).toEqual(['12', '2'])
+      const none = await store.lookupPostcodeAddresses('EC1A9ZZ', 'GB', { limit: 10, offset: 0 })
+      expect(none.status === 'ok' && [none.supported, none.total]).toEqual([true, 0])
+      const fr = await store.lookupPostcodeAddresses('75001', 'FR', { limit: 10, offset: 0 })
+      expect(fr.status === 'ok' && fr.supported).toBe(false)
+    }
+    finally {
+      await store.close()
+    }
   })
 })

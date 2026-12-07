@@ -28,7 +28,25 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 - `source` is the store's global source table: blobs refer to sources by `source.id`, and the
   resolved address reports `source.slug`.
 - `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
-  `release`, `streets` and `addresses`.
+  `release`, `streets`, `addresses`, `postcodes` and `postcode_streets`.
+
+A shard of a country with unit postcodes (GB, CA, NL, IE, PT; #30) has two more tables:
+
+```sql
+CREATE TABLE postcode (code TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL,
+  addresses INTEGER NOT NULL, min_lon REAL NOT NULL, min_lat REAL NOT NULL, max_lon REAL NOT NULL,
+  max_lat REAL NOT NULL, locality TEXT, region TEXT, source TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE postcode_street (code TEXT NOT NULL, street_id INTEGER NOT NULL,
+  PRIMARY KEY (code, street_id)) WITHOUT ROWID;
+```
+
+- `postcode.code` is the full unit postcode, compact and upper case (`SW1A2AA`), with its centroid,
+  extent, address count, and the locality, region and source with most of its addresses
+  (`GET /v1/postcodes`, #156).
+- `postcode_street` names the streets with at least one address on each of those codes. A
+  postcode's address list (`include=addresses`) decodes those streets and keeps the entries whose
+  postcode reads as the same code. Both tables are optional: a reader without them answers that the
+  shard has no unit postcodes.
 - `PRAGMA user_version` is the format version and `PRAGMA application_id` is `0x4D485132` ("MHQ2").
 - Page size 4096. Rows are inserted in ascending id order into an empty table, so leaf pages are
   full without a VACUUM. The file is left in rollback-journal mode so a read-only open needs no

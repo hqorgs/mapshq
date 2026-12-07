@@ -165,6 +165,33 @@ function pattern(country: string): PostcodePattern | undefined {
   return POSTCODE_PATTERNS[country.toUpperCase()]
 }
 
+/**
+ * The compact, lower-case code of a value with spaces and punctuation
+ * already removed, or null when it is not a full postcode of the country.
+ * A written country prefix (`L1009`, `NL1012AB`) is dropped.
+ */
+export function canonicalPostcode(country: string, alnum: string): string | null {
+  const p = pattern(country)
+  if (!p) return null
+  const code = alnum.toLowerCase()
+  if (p.full.test(code)) return code
+  for (const prefix of p.prefixes) {
+    const rest = code.startsWith(prefix) ? code.slice(prefix.length) : ''
+    if (rest && p.full.test(rest)) return rest
+  }
+  return null
+}
+
+/**
+ * The key a full unit postcode is stored under in Tier 2 (`SW1A2AA`): compact,
+ * upper case, prefix dropped. Null when `raw` is not a full code, or the
+ * country has no unit postcodes.
+ */
+export function unitPostcodeKey(country: string, raw: string): string | null {
+  if (!pattern(country)?.coarse) return null
+  return canonicalPostcode(country, raw.replace(/[^0-9a-z]/gi, ''))?.toUpperCase() ?? null
+}
+
 /** Strip a country prefix (`L-1234` to `1234`) when the country declares it. */
 export function stripPostcodePrefix(country: string, raw: string): string {
   const p = pattern(country)

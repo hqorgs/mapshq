@@ -44,7 +44,7 @@ export default {
       description: 'Address autocomplete and geocoding for side projects, with MapsHQ attribution.',
       pricing: [],
       // A hard cap: past these the API answers 429 with an upgrade link (#80).
-      limits: { sessions: 10_000, requests: 10_000, ratePerSecond: 10, seats: 1 },
+      limits: { sessions: 10_000, requests: 10_000, ratePerSecond: 10, seats: 1, postcodeAddresses: 25 },
       features: [],
     },
     {
@@ -59,7 +59,7 @@ export default {
         { key: 'mapshq_pro_sessions_overage', price: 0.15, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
         { key: 'mapshq_pro_requests_overage', price: 0.075, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
       ],
-      limits: { sessions: 100_000, requests: 100_000, ratePerSecond: 50, seats: 5 },
+      limits: { sessions: 100_000, requests: 100_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_pro_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
@@ -78,7 +78,7 @@ export default {
         { key: 'mapshq_business_sessions_overage', price: 0.1, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
         { key: 'mapshq_business_requests_overage', price: 0.05, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
       ],
-      limits: { sessions: 1_000_000, requests: 1_000_000, ratePerSecond: 200, seats: 20 },
+      limits: { sessions: 1_000_000, requests: 1_000_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_business_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },

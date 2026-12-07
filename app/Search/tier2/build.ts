@@ -18,6 +18,7 @@ import type { AddressInput, Placement, RangeSpan } from './codec'
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { unitPostcodeKey } from '../../Data/PostcodePatterns'
 import { NORMALIZATION_VERSION } from '../normalize'
 import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses } from './codec'
 
@@ -65,8 +66,12 @@ export interface BuildAddressStoreOptions {
    * Full unit postcodes of the shard's country (#30, app/Data/Postcodes.ts), for the
    * `postcode` table `GET /v1/postcodes` reads (#156). No table when absent. A code
    * given twice is merged: centroid weighted by addresses, extent joined.
+   * With it, `postcode_street` records which streets have addresses on each
+   * of those codes, for a postcode's address list (`include=addresses`).
    */
   postcodes?: AsyncIterable<PostcodeUnit> | Iterable<PostcodeUnit>
+  /** The shard's country, whose postcode format reads the addresses' codes. Default: the shard name. */
+  country?: string
   /** Called every `progressEvery` streets. */
   onProgress?: (streets: number, addresses: number) => void
   progressEvery?: number
@@ -87,6 +92,8 @@ export interface AddressStoreManifest {
   addresses: number
   /** Rows of the `postcode` table; 0 when the shard has none. */
   postcodes: number
+  /** Rows of the `postcode_street` table (unit postcode and street pairs); 0 when the shard has none. */
+  postcodeStreets: number
   sources: string[]
   quickCheck: string
   quickCheckMs: number
@@ -174,6 +181,8 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let streetCount = 0
   let addressCount = 0
   let postcodeCount = 0
+  let postcodeStreetCount = 0
+  const country = (options.country ?? options.shard).toUpperCase()
   let verified = 0
   let blobBytes = 0
   let sizes: Uint32Array | null = collectSizes ? new Uint32Array(1 << 16) : null
@@ -187,6 +196,11 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     db.run('CREATE TABLE source (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE)')
     db.run('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID')
     const insert = db.prepare('INSERT INTO street (id, hn) VALUES (?, ?)')
+    // Which streets each unit postcode has addresses on. Codes no unit row
+    // names (a typo in the source) are dropped once the units are in.
+    if (options.postcodes)
+      db.run('CREATE TABLE postcode_street (code TEXT NOT NULL, street_id INTEGER NOT NULL, PRIMARY KEY (code, street_id)) WITHOUT ROWID')
+    const addPostcodeStreet = options.postcodes ? db.prepare('INSERT OR IGNORE INTO postcode_street (code, street_id) VALUES (?, ?)') : undefined
 
     let lastId = -1n
     let batch = 0
@@ -216,6 +230,18 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         verified += input.length
       }
       insert.run(street.id, blob)
+      if (addPostcodeStreet) {
+        const written = new Set<string>()
+        for (const a of street.addresses) {
+          if (a.postcode) written.add(a.postcode)
+        }
+        const codes = new Set<string>()
+        for (const raw of written) {
+          const key = unitPostcodeKey(country, raw)
+          if (key) codes.add(key)
+        }
+        for (const code of codes) addPostcodeStreet.run(code, street.id)
+      }
       if (sizes) {
         if (streetCount === sizes.length) {
           const grown = new Uint32Array(sizes.length * 2)
@@ -280,6 +306,9 @@ ON CONFLICT (code) DO UPDATE SET
       db.run('COMMIT')
       addPostcode.finalize()
       postcodeCount = Number((db.query('SELECT count(*) AS n FROM postcode').get() as { n: number | bigint }).n)
+      db.run('DELETE FROM postcode_street WHERE code NOT IN (SELECT code FROM postcode)')
+      postcodeStreetCount = Number((db.query('SELECT count(*) AS n FROM postcode_street').get() as { n: number | bigint }).n)
+      addPostcodeStreet?.finalize()
     }
 
     const addSource = db.prepare('INSERT INTO source (id, slug) VALUES (?, ?)')
@@ -295,6 +324,7 @@ ON CONFLICT (code) DO UPDATE SET
         streets: String(streetCount),
         addresses: String(addressCount),
         postcodes: String(postcodeCount),
+        postcode_streets: String(postcodeStreetCount),
       }
       for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
     })()
@@ -334,6 +364,7 @@ ON CONFLICT (code) DO UPDATE SET
     streets: streetCount,
     addresses: addressCount,
     postcodes: postcodeCount,
+    postcodeStreets: postcodeStreetCount,
     sources,
     quickCheck,
     quickCheckMs: Math.round(quickCheckMs),

@@ -38,6 +38,35 @@ canonical form, its centre and extent, how many addresses it covers, the localit
   results suggest hands out.
 - The response carries `X-MapsHQ-Release`, like the other geocoding endpoints.
 
+## The addresses on a postcode
+
+`GET /v1/postcodes/{country}/{code}?include=addresses[&limit=<n>][&offset=<n>]` adds the addresses on a full unit
+postcode, in street and house-number order, a page at a time:
+
+```json
+{
+  "postcode": { "code": "SW1A 2AA", "level": "unit", "…": "…" },
+  "addresses": {
+    "total": 4,
+    "offset": 0,
+    "limit": 25,
+    "results": [
+      { "id": "mhq:address:1:10", "text": "10 Downing Street, London SW1A 2AA", "center": { "lat": 51.5034, "lng": -0.1277 },
+        "properties": { "type": "house", "house_number": "10", "street": "Downing Street", "postcode": "SW1A 2AA", "confidence": "rooftop", "accuracy": "rooftop" } }
+    ]
+  },
+  "attribution": "© …"
+}
+```
+
+- Each result is a geocoding result like suggest's, with an address id `GET /v1/retrieve/{id}` answers. A flat or
+  suite on the postcode is a result of its own, with `properties.unit`.
+- `limit` defaults to 25 and is at most the plan's page size: 25 on Free, 100 on Pro, 500 on Business (ADR 0005,
+  `postcodeAddresses`). `offset` skips that many; `total` counts every page.
+- Only a unit postcode has a list. `include=addresses` on an area, or for a country whose data keeps no lists, is
+  `400 invalid_parameter` naming `include`; `limit` or `offset` without it is `400` naming them.
+- The page costs one request, like the lookup without it.
+
 ## Coverage
 
 What a country's data supports depends on its postcode system:
@@ -59,8 +88,9 @@ in the source data) are counted in the build report and never indexed.
 |---|---|---|
 | 400 | `invalid_parameter` (`param: "country"`) | `country` is not the ISO code of a covered country |
 | 400 | `invalid_parameter` (`param: "code"`) | `code` is not a postcode or postcode area of the country |
+| 400 | `invalid_parameter` (`param: "include"`, `"limit"` or `"offset"`) | See the addresses on a postcode, above |
 | 404 | `not_found` | The country has no postcode data, or the data has no such postcode |
-| 503 | `unavailable` | A unit postcode was asked and the address store could not answer: retry after `Retry-After`. Never a false 404 |
+| 503 | `unavailable` | A unit postcode (or its address list) was asked and the address store could not answer: retry after `Retry-After`. Never a false 404 |
 
 ## In suggest and retrieve
 
@@ -81,6 +111,7 @@ country's postcodes is flagged and slowed the same way.
 `buddy maps:build --only postcodes` (`BuildPostcodesJob`, `app/Data/Postcodes.ts`) groups each conflated country's
 addresses by postcode. Each area becomes a Tier 1 document of kind `postcode` (`postcodes-<shard>.jsonl.zst`, loaded
 with the street documents); for unit countries, each full code becomes a row of the `postcode` table in
-`addr-<cc>.sqlite`, merged by address count when two sources give the same code.
+`addr-<cc>.sqlite`, merged by address count when two sources give the same code, and `postcode_street` records the
+streets each code has addresses on, for the address list (docs/data/tier2-format.md).
 
 Implementation: `app/Actions/Lookup/PostcodeAction.ts`, `app/Search/postcodes.ts`.

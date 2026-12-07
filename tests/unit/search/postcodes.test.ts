@@ -1,4 +1,4 @@
-import type { PostcodeLookup } from '../../../app/Search/AddressStore'
+import type { PostcodeAddress, PostcodeAddressLookup, PostcodeLookup } from '../../../app/Search/AddressStore'
 import type { GeoParams } from '../../../app/Search/params'
 import type { StreetDocument } from '../../../app/Search/StreetIndex'
 import type { SuggestDeps } from '../../../app/Search/suggest'
@@ -7,7 +7,7 @@ import { postcodeId } from '../../../app/Data/Postcodes'
 import { coarsePostcode } from '../../../app/Data/PostcodePatterns'
 import { decodeFeatureId, encodeFeatureId, FeatureIdError } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { findPostcode, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
+import { findPostcode, findPostcodeAddresses, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
 import { retrieve } from '../../../app/Search/retrieve'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -39,7 +39,35 @@ const DOCS: StreetDocument[] = [
   area('FR', '75001', { lat: 48.863, lng: 2.335, locality: 'Paris', region: 'Île-de-France', addresses: 2 }),
   area('FR', '75008', { lat: 48.868, lng: 2.311, locality: 'Paris', region: 'Île-de-France', addresses: 2, display: { street: '75008', locality: 'Paris', region: 'Île-de-France', postcode: '75008', localities: ['Paris', 'Neuilly-sur-Seine'] } }),
   area('US', '20500', { lat: 38.8977, lng: -77.0365, locality: 'Washington', region: 'District of Columbia', addresses: 5 }),
+  {
+    id: '777',
+    kind: 'street',
+    name: 'downing street',
+    locality: ['london'],
+    region: ['england'],
+    postcodes: ['sw1a2aa', 'sw1a'],
+    country: 'GB',
+    location: { lat: 51.5034, lng: -0.1276 },
+    importance: 50,
+    display: { street: 'Downing Street', locality: 'London', region: 'England', postcode: 'SW1A 2AA' },
+    addresses: 3,
+    source: 'reg-gb',
+  },
 ]
+
+const LISTED: PostcodeAddress[] = [
+  { streetId: '777', houseNumber: '10', unit: null, latE6: 51_503_400, lngE6: -127_700, placement: 'rooftop', source: 'reg-gb' },
+  { streetId: '777', houseNumber: '12', unit: 'Flat 1', latE6: 51_503_600, lngE6: -127_900, placement: 'parcel', source: 'os' },
+  // On a street the index does not have (another release): left out.
+  { streetId: '999', houseNumber: '1', unit: null, latE6: 51_500_000, lngE6: -127_000, placement: 'rooftop', source: 'reg-gb' },
+]
+let listedPages: Array<{ limit: number, offset: number }> = []
+const listing = (supported: boolean) => async (code: string, country: string, page: { limit: number, offset: number }): Promise<PostcodeAddressLookup> => {
+  listedPages.push(page)
+  return code === 'SW1A2AA' && country === 'GB'
+    ? { status: 'ok', release: 'sample', supported, total: supported ? 7 : 0, addresses: supported ? LISTED : [] }
+    : { status: 'ok', release: 'sample', supported, total: 0, addresses: [] }
+}
 
 const UNITS: Record<string, Record<string, unknown>> = {
   SW1A2AA: { code: 'SW1A2AA', lat: 51.5035, lon: -0.1278, addresses: 3n, min_lon: -0.1279, min_lat: 51.5034, max_lon: -0.1277, max_lat: 51.5036, locality: 'London', region: 'England', source: 'reg-gb' },
@@ -259,5 +287,34 @@ describe('postcodes in suggest and retrieve', () => {
     const id = encodeFeatureId({ kind: 'postcode', id: postcodeId('FR', '75008') })
     const { body } = await retrieve(id, deps(null), { maxInterpolationGapMeters: 100 })
     expect(body.results[0]).toMatchObject({ id, properties: { type: 'postcode', postcode: '75008', city: 'Paris' } })
+  })
+})
+
+describe('the addresses on a unit postcode (include=addresses)', () => {
+  const withList = (lookupPostcodeAddresses: ReturnType<typeof listing> | null) => ({
+    index,
+    store: { lookupPostcode: workingStore, ...(lookupPostcodeAddresses ? { lookupPostcodeAddresses } : {}) },
+  })
+
+  it('answers a page of results with address ids, the store\'s points and the postcode', async () => {
+    listedPages = []
+    const record = (await findPostcode(readPostcode('GB', 'SW1A 2AA')!, deps()))!
+    const page = (await findPostcodeAddresses(record, withList(listing(true)), { limit: 3, offset: 4 }))!
+    expect(listedPages).toEqual([{ limit: 3, offset: 4 }])
+    expect(page).toMatchObject({ total: 7, offset: 4, limit: 3 })
+    expect(page.results.map(r => r.id)).toEqual(['mhq:address:777:10', 'mhq:address:777:12:Flat%201'])
+    expect(page.results[0]).toMatchObject({ center: { lat: 51.5034, lng: -0.1277 }, properties: { house_number: '10', street: 'Downing Street', postcode: 'SW1A 2AA', confidence: 'rooftop', accuracy: 'rooftop', source: 'reg-gb' } })
+    expect(page.results[1]!.properties).toMatchObject({ unit: 'Flat 1', confidence: 'interpolated', accuracy: 'parcel', source: 'os' })
+  })
+
+  it('is null for an area or where the data keeps no lists, and unavailable without the store', async () => {
+    const area = (await findPostcode(readPostcode('GB', 'SW1A')!, deps()))!
+    expect(await findPostcodeAddresses(area, withList(listing(true)), { limit: 3, offset: 0 })).toBeNull()
+    const unit = (await findPostcode(readPostcode('GB', 'SW1A 2AA')!, deps()))!
+    expect(await findPostcodeAddresses(unit, withList(listing(false)), { limit: 3, offset: 0 })).toBeNull()
+    const error = await findPostcodeAddresses(unit, withList(null), { limit: 3, offset: 0 }).catch((e: unknown) => e)
+    expect((error as ApiError).code).toBe('unavailable')
+    const down = await findPostcodeAddresses(unit, { index, store: { lookupPostcodeAddresses: async () => ({ status: 'unavailable', reason: 'timeout' }) } }, { limit: 3, offset: 0 }).catch((e: unknown) => e)
+    expect((down as ApiError).code).toBe('unavailable')
   })
 })
