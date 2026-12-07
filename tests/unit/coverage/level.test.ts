@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'bun:test'
+import { COVERAGE_LEVEL_RANK, COVERAGE_LEVELS, coverageLevel } from '../../../app/Coverage/level'
+import { LEVEL_ORDER, LEVELS } from '../../../resources/data/coverage'
+
+/** A country's coverage level from its build counts (#128). */
+describe('coverageLevel (#128)', () => {
+  it('is rooftop when most address points sit on the building, interpolated when most come from ranges or parcels', () => {
+    expect(coverageLevel({ addressPoints: 100, streets: 10 })).toBe('rooftop')
+    expect(coverageLevel({ addressPoints: 100, interpolated: 50, streets: 10 })).toBe('rooftop')
+    expect(coverageLevel({ addressPoints: 100, interpolated: 51, streets: 10 })).toBe('interpolated')
+  })
+
+  it('falls back to streets, then postcodes, then places', () => {
+    expect(coverageLevel({ addressPoints: 0, streets: 3, postcodes: 9, places: 9 })).toBe('street')
+    expect(coverageLevel({ addressPoints: 0, streets: 0, postcodes: 9, places: 9 })).toBe('postcode')
+    expect(coverageLevel({ addressPoints: 0, streets: 0, places: 9 })).toBe('place')
+  })
+
+  it('ranks every level, best first, and the coverage pages describe each one in that order', () => {
+    const ranked = [...COVERAGE_LEVELS].sort((a, b) => COVERAGE_LEVEL_RANK[b] - COVERAGE_LEVEL_RANK[a])
+    expect(ranked).toEqual([...COVERAGE_LEVELS])
+    expect(LEVEL_ORDER).toEqual([...COVERAGE_LEVELS, 'not_covered'])
+    for (const level of LEVEL_ORDER)
+      expect(LEVELS[level].label.length).toBeGreaterThan(0)
+  })
+})

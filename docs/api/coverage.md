@@ -41,7 +41,10 @@ a minute per IP.
 }
 ```
 
-- `level` is what the data reaches: `rooftop` (address points), `street`, `place`, or `not_covered`.
+- `level` is what the data reaches: `rooftop` (address points, most on the building or its entrance),
+  `interpolated` (address points, most placed along an address range or on a parcel), `street` (streets,
+  no address points), `postcode` (postcodes, no streets), `place` (cities, towns and villages only), or
+  `not_covered`. The build decides it from its counts (`app/Coverage/level.ts`).
 - **A country is `not_covered`, with zero counts, when the live release has no rows for it, or when
   its only sources are ones the licence review blocked** (docs/legal/data-licences.md). The page says
   which, in `knownGaps`, instead of hiding the distinction.

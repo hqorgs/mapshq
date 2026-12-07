@@ -9,6 +9,7 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
 import matrix from '../../database/data/coverage-matrix.json'
+import { coverageLevel } from '../Coverage/level'
 import { buildConfig } from '../Data/BuildProgress'
 import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '../Data/Clustering'
 import { conflateCountry } from '../Data/Conflation'
@@ -66,7 +67,7 @@ GROUP BY ALL`
 }
 
 /** Upserts the sample's `IndexBuild` and its country's `CountryCoverage` row. */
-async function recordSampleBuild(release: string, country: string, counts: { addressPoints: number, streets: number, places: number, postcodes: number, sources: string[] }): Promise<void> {
+async function recordSampleBuild(release: string, country: string, counts: { addressPoints: number, interpolated: number, streets: number, places: number, postcodes: number, sources: string[] }): Promise<void> {
   const finishedAt = new Date().toISOString().replace('T', ' ').slice(0, 19)
   const existing = IndexBuild.where('release', release).first()
   if (existing)
@@ -79,7 +80,8 @@ async function recordSampleBuild(release: string, country: string, counts: { add
     streets: counts.streets,
     places: counts.places,
     postcodes: counts.postcodes,
-    level: (counts.addressPoints > 0 ? 'rooftop' : counts.streets > 0 ? 'street' : 'place') as 'rooftop' | 'street' | 'place',
+    interpolated: counts.interpolated,
+    level: coverageLevel(counts),
     sources: JSON.stringify(counts.sources),
   }
   const prior = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
@@ -135,7 +137,7 @@ export default defineCommand((cli) => {
           blockedSlugs: sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string),
           knownSlugs: new Set(sources.map(s => s.slug as string)),
         })
-        await conflateCountry({ buildDir, country, sources: sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string }))) })
+        const { report: conflated } = await conflateCountry({ buildDir, country, sources: sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string }))) })
         await clusterCountry({ buildDir, country })
         await emitShards(buildDir, [country])
         const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
@@ -180,6 +182,7 @@ export default defineCommand((cli) => {
         // release gate (#40), so its build stops at `emitting`.
         await recordSampleBuild(options.release, country, {
           addressPoints: manifest.addresses,
+          interpolated: conflated.interpolated ?? 0,
           streets: manifest.streets,
           places: places.counts[country] ?? 0,
           postcodes: postcodes.level === 'unit' ? postcodes.units : postcodes.areas,

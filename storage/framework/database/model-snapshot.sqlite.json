@@ -190,7 +190,9 @@
             "defaultValue": "street",
             "enumValues": [
               "rooftop",
+              "interpolated",
               "street",
+              "postcode",
               "place"
             ]
           },
@@ -238,6 +240,15 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "interpolated",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
           }
         ],
         "indexes": [
@@ -2101,6 +2112,19 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 64
+          },
+          {
+            "name": "mode",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "search",
+            "enumValues": [
+              "search",
+              "verify"
+            ]
           }
         ],
         "indexes": [
@@ -2321,7 +2345,7 @@
       }
     ]
   },
-  "hash": "718ebebffa272ab3eb314b59fdd78195220a92ad5515e07f4e3d134c0a5511f8",
+  "hash": "33f0599aa84002945e505adb83a75649449ad313de91332c56c04a9b39c4190f",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-07T02:32:26.430Z"
+  "updatedAt": "2026-12-07T04:19:19.881Z"
 }

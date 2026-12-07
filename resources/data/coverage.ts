@@ -22,11 +22,23 @@ export const LEVELS: Record<ReportLevel, LevelInfo> = {
     color: '#16a34a',
     badge: 'bg-green-500/10 text-green-700 dark:text-green-400',
   },
+  interpolated: {
+    label: 'Interpolated addresses',
+    description: 'House numbers resolve along an address range or to a parcel, near the address rather than on it.',
+    color: '#65a30d',
+    badge: 'bg-lime-500/10 text-lime-700 dark:text-lime-400',
+  },
   street: {
     label: 'Street level',
     description: 'Streets are searchable; house numbers fall back to the street.',
     color: '#2563eb',
     badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
+  },
+  postcode: {
+    label: 'Postcodes only',
+    description: 'Postcodes resolve to their area; there are no streets.',
+    color: '#7c3aed',
+    badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
   },
   place: {
     label: 'Places only',
@@ -43,7 +55,7 @@ export const LEVELS: Record<ReportLevel, LevelInfo> = {
 }
 
 /** The legend's order, best first. */
-export const LEVEL_ORDER: ReportLevel[] = ['rooftop', 'street', 'place', 'not_covered']
+export const LEVEL_ORDER: ReportLevel[] = ['rooftop', 'interpolated', 'street', 'postcode', 'place', 'not_covered']
 
 /** A level's rank for sorting, best first. */
 export function levelRank(level: string): number {

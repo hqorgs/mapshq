@@ -131,6 +131,8 @@ export interface ConflateReport {
   duplicateRate: number
   ambiguous: number
   addresses: number
+  /** Conflated addresses placed along an address range or on a parcel (`range`, `parcel`): the coverage level's `interpolated` share (#128). */
+  interpolated: number
   streets: number
   /** Duplicates removed per (kept source, removed source). */
   pairs: PairCount[]
@@ -237,8 +239,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   }
 
   await progress(85, `${country}: counting`)
-  const [totals] = await Array.fromAsync(duckdbRows<{ rows: number, dup: number, amb: number, streets: number }>(
-    `SELECT count(*) AS rows, count(*) FILTER (WHERE duplicate) AS dup, count(*) FILTER (WHERE ambiguous) AS amb, count(DISTINCT street_id) FILTER (WHERE NOT duplicate) AS streets FROM read_parquet(${quoteSql(out)})`,
+  const [totals] = await Array.fromAsync(duckdbRows<{ rows: number, dup: number, amb: number, interp: number, streets: number }>(
+    `SELECT count(*) AS rows, count(*) FILTER (WHERE duplicate) AS dup, count(*) FILTER (WHERE ambiguous) AS amb, count(*) FILTER (WHERE NOT duplicate AND placement IN ('range', 'parcel')) AS interp, count(DISTINCT street_id) FILTER (WHERE NOT duplicate) AS streets FROM read_parquet(${quoteSql(out)})`,
   ))
   const pairs = (await Array.fromAsync(duckdbRows<PairCount>(
     `SELECT anchor_slug AS kept, source_slug AS removed, count(*) AS rows FROM read_parquet(${quoteSql(out)}) WHERE duplicate GROUP BY ALL ORDER BY rows DESC, kept, removed`,
@@ -254,6 +256,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
     ambiguous: Number(totals!.amb),
     addresses: rowsIn - duplicatesRemoved,
+    interpolated: Number(totals!.interp),
     streets: Number(totals!.streets),
     pairs,
     file: out,

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
+import { coverageLevel } from '../Coverage/level'
 import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, emitShards } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
@@ -60,8 +61,17 @@ export default new Job({
 
       const conflated = await readConflateReport(dir, country)
       const staged = await readStageReport(dir, country, 'overture-addresses')
-      const coverage = { index_build_id: build.id as number, country, addressPoints: conflated?.addresses ?? report.addresses, streets: report.documents, level: (report.addresses > 0 ? 'rooftop' : 'street') as 'rooftop' | 'street', sources: JSON.stringify(Object.keys(staged?.sources ?? {})) }
       const existing = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
+      const counts = {
+        addressPoints: conflated?.addresses ?? report.addresses,
+        // A report from before #128 counted no placements: its addresses read as rooftop, as they always did.
+        interpolated: conflated?.interpolated ?? 0,
+        streets: report.documents,
+        // Postcodes and places are counted by their own steps; a re-run keeps what they found.
+        postcodes: Number(existing?.postcodes ?? 0),
+        places: Number(existing?.places ?? 0),
+      }
+      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(Object.keys(staged?.sources ?? {}), existing?.sources)) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 
@@ -84,3 +94,14 @@ export default new Job({
     }
   },
 })
+
+/**
+ * The sources a country's coverage row names after clustering: what was
+ * staged, plus a GeoNames source `maps:places` already credited for the
+ * country's places (#128), which staging knows nothing about.
+ */
+function clusterSources(staged: string[], existing: unknown): string[] {
+  const prior = typeof existing === 'string' ? JSON.parse(existing) as unknown : existing
+  const places = Array.isArray(prior) ? prior.filter((slug): slug is string => typeof slug === 'string' && slug.startsWith('geonames-')) : []
+  return [...new Set([...staged, ...places])]
+}

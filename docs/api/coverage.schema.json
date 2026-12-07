@@ -28,7 +28,7 @@
           "code": { "type": "string", "pattern": "^[A-Z]{2}$" },
           "name": { "type": "string" },
           "group": { "type": "string", "enum": ["north-america", "europe-overture", "europe-gap", "other"] },
-          "level": { "type": "string", "enum": ["rooftop", "street", "place", "not_covered"] },
+          "level": { "type": "string", "enum": ["rooftop", "interpolated", "street", "postcode", "place", "not_covered"] },
           "expectedLevel": { "type": ["string", "null"], "enum": ["rooftop", "street", "place", null] },
           "addressPoints": { "type": "integer", "minimum": 0 },
           "streets": { "type": "integer", "minimum": 0 },

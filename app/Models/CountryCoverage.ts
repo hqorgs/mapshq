@@ -1,7 +1,9 @@
 import { defineModel } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
 
-export const COVERAGE_LEVELS = ['rooftop', 'street', 'place'] as const
+/** What a country's data reaches, best first; decided by `coverageLevel` (app/Coverage/level.ts). */
+export const COVERAGE_LEVELS = ['rooftop', 'interpolated', 'street', 'postcode', 'place'] as const
+export type CoverageLevel = typeof COVERAGE_LEVELS[number]
 
 /** Per-country counts for one build; feeds the release gate (#40) and the public coverage page (#128). */
 export default defineModel({
@@ -21,6 +23,8 @@ export default defineModel({
   attributes: {
     country: { required: true, fillable: true, validation: { rule: schema.string().min(2).max(2) }, factory: faker => faker.helpers.arrayElement(['US', 'FR', 'DE']) },
     addressPoints: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: faker => faker.number.int({ min: 0, max: 1e8 }) },
+    /** Address points placed along an address range or on a parcel rather than on the building (#128). */
+    interpolated: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: () => 0 },
     streets: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: faker => faker.number.int({ min: 0, max: 1e7 }) },
     places: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: faker => faker.number.int({ min: 0, max: 1e5 }) },
     postcodes: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: faker => faker.number.int({ min: 0, max: 1e5 }) },

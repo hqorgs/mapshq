@@ -33,7 +33,7 @@ import { activeRelease, sourceCredits } from '../Search/runtime'
 
 export const COVERAGE_REPORT_VERSION = 1
 export const COVERAGE_SCHEMA_PATH = '/api/coverage.schema.json'
-/** What a country's data reaches: an address point, a street, a place, or nothing yet. */
+/** What a country's data reaches (app/Coverage/level.ts), or nothing yet. */
 export const REPORT_LEVELS = [...COVERAGE_LEVELS, 'not_covered'] as const
 export type ReportLevel = typeof REPORT_LEVELS[number]
 const CACHE_MS = 60_000

@@ -7,6 +7,8 @@ import { downloadGeoNames, parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-m
 import { writeZstdLines } from '../Data/Clustering'
 import { placeDocuments } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
+import { coverageLevel } from '../Coverage/level'
+import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
 
 export interface BuildPlacesPayload {
@@ -17,6 +19,8 @@ export interface BuildPlacesPayload {
   /** Where the GeoNames downloads are kept between builds. */
   cacheDir: string
   dataset?: GeoNamesDataset
+  /** The build whose `CountryCoverage` rows get each country's place count (#128); none when absent. */
+  indexBuildId?: number
 }
 
 export interface PlacesReport {
@@ -55,7 +59,30 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
   const report: PlacesReport = { dataset, file, places: documents.length, counts, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  if (payload.indexBuildId !== undefined)
+    await recordPlaceCoverage(payload.indexBuildId, report.counts)
   return report
+}
+
+/**
+ * Each country's place count on its coverage row for the build (#128). A
+ * country with addresses or streets keeps its level; one with only places
+ * gets a row of its own at `place`, credited to its GeoNames source.
+ */
+export async function recordPlaceCoverage(indexBuildId: number, counts: Record<string, number>): Promise<void> {
+  for (const [code, places] of Object.entries(counts)) {
+    const country = code.toUpperCase()
+    const existing = CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
+    if (existing) {
+      const level = coverageLevel({ addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
+      const sources = new Set<string>(JSON.parse(String(existing.sources ?? '[]')) as string[])
+      sources.add(`geonames-${country.toLowerCase()}`)
+      await existing.update({ places, level, sources: JSON.stringify([...sources]) })
+    }
+    else {
+      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel({ addressPoints: 0, streets: 0, places }), sources: JSON.stringify([`geonames-${country.toLowerCase()}`]) })
+    }
+  }
 }
 
 /**

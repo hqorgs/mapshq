@@ -7,6 +7,7 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig } from '../Data/BuildProgress'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
+import IndexBuild from '../Models/IndexBuild'
 
 interface Options { countries?: string, release?: string, dataset?: string }
 
@@ -20,7 +21,10 @@ export default defineCommand((cli) => {
       try {
         const countries = options.countries ? options.countries.split(',').map(c => c.trim().toUpperCase()).filter(Boolean) : config.mapshq.countries
         const release = options.release ?? buildConfig().overtureRelease
+        // The build of this release, if `maps:build` started one: its coverage gets the place counts (#128).
+        const build = IndexBuild.where('release', release).first()
         const report = await buildPlaces({
+          ...(build ? { indexBuildId: Number(build.id) } : {}),
           countries,
           outDir: join(buildConfig().dir, release, 'places'),
           cacheDir: join(buildConfig().dir, 'sources', 'geonames'),

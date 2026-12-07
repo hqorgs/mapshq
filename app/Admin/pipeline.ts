@@ -8,6 +8,7 @@
 import type { BuildSteps } from '../Data/BuildProgress'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
 import { readPointer } from '../Search/release'
 import { activeRelease } from '../Search/runtime'
 
@@ -81,7 +82,7 @@ export interface LiveRelease {
   build: { id: number, status: string } | null
 }
 
-const LEVEL_RANK: Record<string, number> = { rooftop: 3, street: 2, place: 1 }
+const LEVEL_RANK: Record<string, number> = COVERAGE_LEVEL_RANK
 
 const num = (v: unknown): number => Number(v ?? 0) || 0
 
