@@ -94,6 +94,31 @@ export const tsCloud: TsCloudConfig = {
         engine: 'rpx',
         onDemandTls: true,
         onDemandTlsEmail: `hello@${domain}`,
+
+        // Every hostname the gateway answers for goes through Cloudflare's
+        // edge (#93). The edge stamps `X-Origin-Verify` on each request and
+        // rpx refuses a request without it, so nobody reaches the box by its
+        // address. Port 80 stays open for certificate challenges, which is why
+        // this is a shared secret and not a firewall allowlist.
+        cdn: {
+          provider: 'cloudflare',
+          secret: env.CDN_ORIGIN_SECRET || undefined,
+          cloudflare: {
+            cache: {
+              // Every page carries a per-visitor CSRF cookie and token, and
+              // the origin sends `no-store` for it: documents are never held
+              // at the edge.
+              documentEdgeTtl: 0,
+              // Held at the edge for the default 30 days and purged by every
+              // deploy. A day in the browser, not a year: files under
+              // `public/` that are not fingerprinted match the same rule.
+              assetBrowserTtl: 86_400,
+              // The API, the dashboards and the sign-in flow answer per
+              // caller. `/v1/suggest` gets its own edge policy in #62.
+              bypassPaths: ['/api', '/v1', '/hq', '/dashboard', '/admin', '/login', '/register', '/logout', '/cli', '/billing', '/legal/accept'],
+            },
+          },
+        },
       },
 
       managedServices: {
@@ -152,8 +177,7 @@ export const tsCloud: TsCloudConfig = {
     dns: {
       // The zone is served by Cloudflare and the domain is registered at
       // Porkbun (#91). The first deploy created the zone and repointed the
-      // nameservers. Records are DNS only until #93 puts the hosts behind the
-      // edge (`compute.proxy.cdn`) with an origin secret.
+      // nameservers; `compute.proxy.cdn` above puts the hosts behind the edge.
       // `tiles.mapshq.org` needs the zone in this account (#92).
       provider: 'cloudflare',
       domain,

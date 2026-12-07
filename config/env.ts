@@ -293,6 +293,12 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // Log every query the builder runs. Development only (config/query-builder.ts).
+  DB_VERBOSE: {
+    validation: schema.boolean(),
+    default: false,
+  },
+
   DB_HOST: {
     validation: schema.string(),
     default: 'localhost',
@@ -585,6 +591,13 @@ const envSchema = defineEnv({
   MAPS_RANK_DISTANCE_HALF_KM: {
     validation: schema.number(),
     default: 25,
+  },
+
+  // The header value Cloudflare's edge stamps on every request and rpx
+  // requires (#93, config/cloud.ts `compute.proxy.cdn`). Rotation is in DEPLOY.md.
+  CDN_ORIGIN_SECRET: {
+    validation: schema.string(),
+    default: '',
   },
 
   // Key for the query hashes stored in place of raw queries (#112, config/mapshq.ts `privacy`).

@@ -42,11 +42,43 @@ in `config/cloud.ts`). The first deploy created the zone and repointed the names
 copied). Certificates are issued by Let's Encrypt on the box once the registry publishes the new
 nameservers, so the very first deploy needed one re-run.
 
-The records are DNS only for now: `mapshq.org`, `www` and `api` point straight at the box. Putting
-them behind the Cloudflare edge is `compute.proxy.cdn` in `config/cloud.ts`, which #93 adds together
-with the origin secret, so the box never accepts traffic that skipped the edge.
+`mapshq.org`, `www`, `api` and `dashboard` go through the Cloudflare proxy (`compute.proxy.cdn` in
+`config/cloud.ts`, #93), with Full (strict) TLS to the box's Let's Encrypt certificates.
 
-Still to be written: #92 (`tiles.mapshq.org`) and #93 (cache rules and the origin secret header).
+- **Origin lockdown.** The edge adds `X-Origin-Verify` with the value of `CDN_ORIGIN_SECRET` to
+  every request it forwards, and rpx refuses a request for these hosts without it. Nobody reaches the
+  box by its address. Port 80 stays open to the world for certificate challenges, so there is no
+  firewall allowlist of Cloudflare ranges beside it.
+- **Cache.** Files with an asset extension are held at the edge for 30 days and purged by every
+  deploy; browsers keep them for a day. HTML is never held: every page carries a per-visitor CSRF
+  cookie and token. `/api`, `/v1`, `/hq`, `/dashboard`, `/admin` and the sign-in routes bypass the
+  cache outright. `/v1/suggest` gets its own edge policy in #62.
+- **Client address.** The router believes `CF-Connecting-IP` when the hop that delivered the
+  request is a Cloudflare address, so throttling and logs see the caller and not the edge. Nothing
+  is configured for it; `trustedProxies` in `config/security.ts` stays unset.
+
+### Rotating the origin secret
+
+```bash
+openssl rand -hex 32 | tr -d '\n' | ./buddy env:set CDN_ORIGIN_SECRET --stdin --file .env.production
+```
+
+Commit `.env.production` and push. The deploy reloads rpx with the new value and then rewrites the
+edge rule, so for the seconds in between the edge still sends the old value and requests are
+refused with 403. ts-cloud holds one value at a time; accepting the previous one during the change
+is stacksjs/ts-cloud#273. Confirm afterwards with the two requests under "Checking the edge".
+
+### Checking the edge
+
+```bash
+# Straight to the box: refused.
+curl -sk -o /dev/null -w '%{http_code}\n' --resolve mapshq.org:443:52.200.164.234 https://mapshq.org/
+# Through Cloudflare: 200, and an asset is a HIT on the second request.
+curl -sI https://mapshq.org/ | grep -i '^server'
+curl -sI https://mapshq.org/favicon.svg | grep -i cf-cache-status
+```
+
+Still to be written: #92 (`tiles.mapshq.org`).
 
 ## Secrets and the deploy workflow
 
