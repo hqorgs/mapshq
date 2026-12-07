@@ -1,5 +1,7 @@
 import type { DatabaseConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
+
+const isProduction = ['production', 'prod'].includes(String(env.APP_ENV || ''))
 /**
  * **Database Configuration**
  *
@@ -291,7 +293,7 @@ export default {
       /**
        * Enable detailed query analysis
        */
-      enabled: env.DB_QUERY_LOGGING_ANALYSIS_ENABLED ?? true,
+      enabled: env.DB_QUERY_LOGGING_ANALYSIS_ENABLED ?? !isProduction,
 
       /**
        * Analyze all queries, not just slow ones
@@ -301,12 +303,12 @@ export default {
       /**
        * Collect EXPLAIN plans for SELECT queries
        */
-      explainPlan: env.DB_QUERY_LOGGING_EXPLAIN_PLAN ?? true,
+      explainPlan: env.DB_QUERY_LOGGING_EXPLAIN_PLAN ?? !isProduction,
 
       /**
        * Generate optimization suggestions
        */
-      suggestions: env.DB_QUERY_LOGGING_SUGGESTIONS ?? true,
+      suggestions: env.DB_QUERY_LOGGING_SUGGESTIONS ?? !isProduction,
     },
   },
 } satisfies DatabaseConfig

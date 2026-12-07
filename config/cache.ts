@@ -33,7 +33,7 @@ export default {
   /**
    * Maximum number of keys (-1 = unlimited)
    */
-  maxKeys: -1,
+  maxKeys: 20000,
 
   /**
    * Clone values on get/set (disable for better performance with immutable data)
@@ -45,8 +45,8 @@ export default {
      * Memory driver configuration
      */
     memory: {
-      maxKeys: -1,
-      checkPeriod: 600,
+      maxKeys: 20000,
+      checkPeriod: 120,
       deleteOnExpire: true,
     },
 
