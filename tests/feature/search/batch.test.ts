@@ -13,9 +13,11 @@ import { admitUnit, flushUsage, resetUsageMeters, usageCounter } from '../../../
 import { cancelBatchJob, completeResultLines, failBatchJob, runBatchJob } from '../../../app/Search/batch'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { setAddressStore } from '../../../app/Search/runtime'
 import { teamOwner } from '../../../app/Webhooks/customer'
 import { featureProject, testProject } from '../../fixtures/keys'
 import { activateSampleRelease } from '../../fixtures/release'
+import { sampleStore } from '../../fixtures/sample'
 
 /**
  * Batch geocoding (#142, #143): every row admitted before the job is
@@ -56,6 +58,8 @@ describe('batch geocoding (#142, #143)', () => {
     if (!(index instanceof MemoryStreetIndex))
       throw new Error('feature tests run on the memory engine')
     restoreRelease = await activateSampleRelease(index, 'batch-sample')
+    // The sample's Tier 2 store too: verify mode resolves house numbers (rooftop), which Tier 1 alone cannot.
+    setAddressStore(sampleStore())
     await bootAppListeners({ base: process.cwd() })
     freeRequests = freePlan().limits.requests ?? null
   }, 60_000)
@@ -70,6 +74,7 @@ describe('batch geocoding (#142, #143)', () => {
     invalidateEntitlements()
     resetWebhooks()
     await restoreRelease()
+    setAddressStore(null, null)
   })
 
   it('counts exactly one unit per row, and reports completion to the team\'s endpoints, signed', async () => {
