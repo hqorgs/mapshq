@@ -26,6 +26,13 @@ feature flag, set by staff at `/admin/flags`) is counted as usual, but its plan 
   `GET /v1/usage` (#83) read it.
 - `usage_daily`: per API key, endpoint meter, UTC day and `source`, with the key's project and team,
   for the dashboard's breakdown. A team's daily rows sum to its monthly counters.
+- `request_stats`: every answer a key's request got, billed or not, per key, endpoint meter, UTC
+  day, status, caller country (`CF-IPCountry`, `XX` when unknown) and `source`: a count, the total
+  time to answer, and a histogram of that time in buckets up to 10, 25, 50, 100, 250, 500 and
+  1000 ms, plus one for slower answers. It feeds the dashboard's error rate, median latency and
+  status and country breakdowns (#121) and is never what anyone is billed for. Counted in memory and
+  written on the same flush interval as the counters, with an upsert that adds on the database's
+  side; a failed write is logged and dropped.
 
 ## The playground
 
@@ -88,6 +95,16 @@ allowance on a paid plan), `projected` (this month's pace carried to its end) an
 narrow it to one project or key of the team. The numbers come from `app/Billing/usage.ts`, the same
 function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
 written. A report is reused for `usage.cacheSeconds` (5).
+
+The dashboard reads the answers behind the bill from `GET /api/usage/requests` (signed in, the
+`usage.view` permission, 60 a minute). `from` and `to` are UTC days, inclusive, at most 92 days
+apart, and default to this month so far; `project_id`, `key_id` and `endpoint` narrow it. It
+answers `total`, `errors` (status 400 or more, refusals included), `serverErrors` (500 or more),
+`errorRate`, `medianMs` (interpolated from the buckets; `medianOver` is true when the median is past
+the last one), `byStatus`, `byCountry` (`{ country, count, errors }`, most first) and `daily`
+(`{ day, count, errors }`). A bad parameter is a 422 naming it. The overview takes `?key=<id>` to
+narrow its chart and these numbers to one key; the API keys page links each key's 14-day total there.
+The country is a label from Cloudflare's header and is not used for anything else.
 
 ## Usage notices
 

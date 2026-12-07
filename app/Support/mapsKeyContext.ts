@@ -10,7 +10,10 @@
 import type { ApiKeyRecord } from '@stacksjs/auth'
 import type { MapsEntitlements } from '../Billing/entitlements'
 import type { UsageSource } from '../Models/UsageDaily'
+import type { EndpointMeter } from '../Billing/meter'
 import { entitlementsFor } from '../Billing/entitlements'
+import { recordRequest } from '../Billing/request-stats'
+import { ENDPOINT_METERS } from '../Models/UsageDaily'
 import { isKeyThrottled } from '../Security/abuse'
 import { projectTeamId } from './projects'
 import { teamSuspension } from './suspension'
@@ -55,4 +58,36 @@ export function attachMapsKey(request: object, context: MapsKeyContext): void {
     _apiKeyOwner: { type: context.key.ownerType, id: context.key.ownerId },
     _maps: context,
   })
+  observeRequest(request as ObservableRequest, context)
+}
+
+interface ObservableRequest {
+  headers?: Headers
+  _middlewareParams?: Record<string, unknown>
+  _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+}
+
+/**
+ * Count the answer this request gets, whatever it is (#121): a success, the
+ * limiter's 429, a quota refusal or an error, with its time and the caller's
+ * country. Only metered routes (`meter:<endpoint>`) are counted, under the
+ * endpoint meter the route names; a request is counted once, whatever it is
+ * billed as.
+ */
+function observeRequest(request: ObservableRequest, context: MapsKeyContext): void {
+  const meter = String(request._middlewareParams?.meter ?? '').split(',')[0]!.trim()
+  if (!(ENDPOINT_METERS as readonly string[]).includes(meter))
+    return
+  const endpoint = meter as EndpointMeter
+  const country = request.headers?.get?.('cf-ipcountry') ?? null
+  ;(request._afterResponse ??= []).push(({ status, durationMs }) => recordRequest({
+    teamId: context.teamId,
+    projectId: context.projectId,
+    keyId: context.key.id,
+    endpoint,
+    status,
+    durationMs,
+    country,
+    source: context.source,
+  }))
 }

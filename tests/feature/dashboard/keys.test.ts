@@ -76,6 +76,8 @@ describe('API keys page (#122): rendering', () => {
   it('draws each key\'s last 14 days of requests as a sparkline, and offers the configured rotation overlaps', () => {
     expect(html).toContain('data-stx-sparkline')
     expect(html).toContain(':data="key.usage_14d || []"')
+    // The total links to the overview narrowed to the key (#121).
+    expect(html).toContain('`/dashboard?key=${encodeURIComponent(key.id)}`')
     expect(html).toContain(`"overlapChoices":${JSON.stringify(config.mapshq.keys.rotationOverlapChoices)}`)
   })
 

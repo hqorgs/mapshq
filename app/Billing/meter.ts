@@ -36,6 +36,7 @@ import type { UsageSource } from '../Models/UsageDaily'
 import type { BillingMeter } from './entitlements'
 import { ENDPOINT_METERS, USAGE_SOURCES } from '../Models/UsageDaily'
 import { getSharedRedis } from '../Support/redis'
+import { flushRequestStats, resetRequestStats } from './request-stats'
 
 export { ENDPOINT_METERS }
 export type EndpointMeter = typeof ENDPOINT_METERS[number]
@@ -258,7 +259,7 @@ export function primeTeam(teamId: number): Promise<void> {
 
 /** Write every buffered unit now: on shutdown, and in tests. */
 export async function flushUsage(): Promise<void> {
-  await Promise.all([usageCounter.flush(), dailyCounter.flush()])
+  await Promise.all([usageCounter.flush(), dailyCounter.flush(), flushRequestStats()])
 }
 
 /**
@@ -269,6 +270,7 @@ export async function flushUsage(): Promise<void> {
 export function resetUsageMeters(): void {
   usageCounter.reset()
   dailyCounter.reset()
+  resetRequestStats()
   primed.clear()
   admissionStore = undefined
 }

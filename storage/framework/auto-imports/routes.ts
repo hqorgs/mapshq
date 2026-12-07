@@ -8,12 +8,14 @@
 // For more information, please visit: https://stacksjs.com/docs
 export const routeNames = {
   'contact.send': '/api/contact',
+  'email.change': '/email/change/{token}',
   'email.confirm': '/api/email/confirm',
   'email.resend': '/email/verification-notification',
   'email.subscribe': '/api/email/subscribe',
   'email.unsubscribe': '/api/email/unsubscribe',
   'email.unsubscribe.oneclick': '/api/email/unsubscribe',
   'email.verify': '/verify-email/{id}/{token}',
+  'feedback.store': '/api/feedback/{token}',
   'newsletter.webhooks': '/api/newsletter/webhooks/{provider}',
 } as const
 

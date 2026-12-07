@@ -101,6 +101,7 @@ declare global {
   const IndexBuild: typeof import('../../../app/Models/IndexBuild')['default']
   const Project: typeof import('../../../app/Models/Project')['default']
   const QuotaGrant: typeof import('../../../app/Models/QuotaGrant')['default']
+  const RequestStat: typeof import('../../../app/Models/RequestStat')['default']
   const SourceRelease: typeof import('../../../app/Models/SourceRelease')['default']
   const Subscription: typeof import('../../../app/Models/Subscription')['default']
   const Team: typeof import('../../../app/Models/Team')['default']

@@ -12,6 +12,12 @@
  * keys for the key and its origins, the report for the first request. A
  * member the usage API turns away is told why; an account with no traffic
  * sees the checklist and the quickstart instead of empty tables.
+ *
+ * Below the meters, a chart of the period by day and the answers the API gave
+ * (`/api/usage/requests`, app/Billing/request-stats.ts): requests answered,
+ * the error rate, the median time to answer, and the mix by status and by
+ * caller country. `?key=<id>` narrows the chart and the answers to one key;
+ * the meters stay the team's, since the allowance is the team's.
  */
 import { config } from '@stacksjs/config'
 
@@ -28,6 +34,7 @@ defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1' })
 </script>
 
 <script client>
+import type { RequestStatsReport } from '~/app/Billing/request-stats'
 import type { DailyUsage, MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
 
 type Endpoint = DailyUsage['meter']
@@ -35,6 +42,8 @@ type Endpoint = DailyUsage['meter']
 type StepState = 'done' | 'todo' | 'unknown'
 
 interface KeySummary {
+  /** The key's public id (a uuid). */
+  id: string
   name: string
   kind: string
   hint: string
@@ -60,11 +69,17 @@ const busy = state(false)
 const report = state<UsageReportBody | null>(null)
 const loadedAt = state('')
 
+// loading | ready | unavailable (the stats failed; the rest of the page stands)
+const statsView = state('loading')
+const stats = state<RequestStatsReport | null>(null)
+
 const checklistLoaded = state(false)
 const emailVerified = state<StepState>('unknown')
 const keys = state<KeySummary[] | null>(null)
 
 const routeInfo = useRoute()
+const keyFilter = new URLSearchParams(routeInfo.query || '').get('key') || ''
+const scopeQuery = keyFilter ? `&key_id=${encodeURIComponent(keyFilter)}` : ''
 
 async function call(path: string): Promise<{ status: number, data: any }> {
   try {
@@ -133,6 +148,46 @@ function endpointTotals(): Array<{ label: string, billedAs: string, count: numbe
   return ENDPOINTS.map(e => ({ ...e, count: daily.filter(row => row.meter === e.value).reduce((sum, row) => sum + row.count, 0) }))
 }
 
+/** One row per day of the period with any use: typeahead sessions and the requests of every other endpoint. */
+function dailyRows(): Array<{ day: string, sessions: number, requests: number }> {
+  const days = new Map<string, { day: string, sessions: number, requests: number }>()
+  for (const row of report()?.daily ?? []) {
+    const day = days.get(row.day) ?? { day: row.day, sessions: 0, requests: 0 }
+    if (row.meter === 'suggest_sessions')
+      day.sessions += row.count
+    else
+      day.requests += row.count
+    days.set(row.day, day)
+  }
+  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day))
+}
+
+/** A status as "200 OK": the code and what it means to a caller. */
+function statusLabel(status: number): string {
+  const names: Record<number, string> = { 200: 'OK', 400: 'Bad request', 401: 'No or unknown key', 403: 'Refused for this key', 404: 'Not found', 422: 'Invalid parameters', 429: 'Rate or quota limit', 500: 'Server error', 503: 'Unavailable' }
+  return names[status] ? `${status} ${names[status]}` : String(status)
+}
+
+function countryLabel(code: string): string {
+  if (code === 'XX')
+    return 'Unknown'
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code) || code
+  }
+  catch {
+    return code
+  }
+}
+
+function share(part: number, whole: number): string {
+  return whole > 0 ? `${(part / whole * 100).toFixed(part / whole < 0.01 && part > 0 ? 2 : 1)}%` : ''
+}
+
+/** The filtered key's name, once the keys are listed. */
+function filteredKeyName(): string {
+  return (keys() ?? []).find(k => k.id === keyFilter)?.name || ''
+}
+
 function liveKeys(): KeySummary[] {
   return (keys() ?? []).filter(k => !k.revokedAt)
 }
@@ -168,9 +223,23 @@ function snippet(): string {
   ].join('\n')
 }
 
+async function loadStats(): Promise<void> {
+  const start = report()?.period.start
+  const from = start ? start.slice(0, 10) : ''
+  const query = `${from ? `from=${from}` : ''}${scopeQuery}`.replace(/^&/, '')
+  const { status, data } = await call(`/api/usage/requests${query ? `?${query}` : ''}`)
+  if (status !== 200) {
+    stats.set(null)
+    statsView.set('unavailable')
+    return
+  }
+  stats.set(data)
+  statsView.set('ready')
+}
+
 async function loadUsage(): Promise<void> {
   busy.set(true)
-  const { status, data } = await call('/api/usage?daily=1')
+  const { status, data } = await call(`/api/usage?daily=1${scopeQuery}`)
   busy.set(false)
   if (status === 403) {
     forbiddenMessage.set(message(data, 'You cannot see this team\'s usage.'))
@@ -185,6 +254,7 @@ async function loadUsage(): Promise<void> {
   report.set(data)
   loadedAt.set(new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
   view.set('ready')
+  await loadStats()
 }
 
 async function loadChecklist(): Promise<void> {
@@ -269,6 +339,70 @@ loadChecklist()
         <p :if="checklistLoaded() && keys() !== null && !publishableKey()" class="text-fg text-sm">Create a publishable key on the <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">API keys</a> page, then call the API from your site:</p>
         <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-surface rounded-control" aria-label="Quickstart"><code>{{ snippet() }}</code></pre>
         <p class="mt-3 text-fg-muted text-xs">Every request is described in the <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">API docs</a>.</p>
+      </div>
+    </Section>
+  </div>
+
+  <div :if="hasTraffic()" data-overview="activity">
+    <Section title="By day" description="Typeahead sessions and requests per day this period.">
+      <p :if="keyFilter" class="mb-4 text-fg-muted text-sm" data-overview="key-filter">Showing the key <span class="font-medium text-fg">{{ filteredKeyName() || keyFilter }}</span> only. The allowance above is the team's. <a href="/dashboard" class="text-link underline underline-offset-4 hover:text-link-hover">Show every key</a></p>
+      <div class="p-4 bg-panel border border-line rounded-panel">
+        <LineChart :data="dailyRows()" x="day" :series="[{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Typeahead sessions' }]" formatY="number" xLabel="Day" label="Requests and typeahead sessions per day this period" :height="220" emptyText="Nothing counted on any day of this period yet" />
+      </div>
+    </Section>
+
+    <Section title="Answers" description="Every answer the API gave your keys this period, refusals included. A failed request is never billed.">
+      <div :if="statsView() === 'unavailable'" class="p-4 text-fg-muted text-sm bg-panel border border-line rounded-panel" data-overview="stats-unavailable">The answers could not be loaded just now. The usage above is unaffected; press Refresh to try again.</div>
+      <div :if="statsView() !== 'unavailable'" data-overview="stats">
+        <StatGroup label="Answers this period" :columns="3">
+          <StatCard label="Requests answered" :value="stats()?.total" :loading="statsView() === 'loading'" />
+          <StatCard label="Error rate" :value="stats()?.errorRate ?? undefined" format="percent" trend="down-good" :loading="statsView() === 'loading'" />
+          <StatCard label="Median time to answer" :value="stats()?.medianMs ?? undefined" format="duration" trend="down-good" :loading="statsView() === 'loading'" />
+        </StatGroup>
+        <p :if="stats()?.medianOver" class="mt-2 text-fg-muted text-xs">Half of the answers took longer than {{ stats()?.medianMs }} ms, the slowest bucket we measure.</p>
+        <p :if="(stats()?.serverErrors ?? 0) > 0" class="mt-2 text-warning text-xs" data-overview="server-errors">{{ count(stats()?.serverErrors ?? 0) }} of the errors were our own failures (5xx). They are not billed.</p>
+
+        <div :if="(stats()?.total ?? 0) > 0" class="grid gap-4 lg:grid-cols-2 mt-4">
+          <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-overview="by-status">
+            <table class="w-full text-sm">
+              <caption class="sr-only">This period's answers by status</caption>
+              <thead class="text-fg-muted text-left text-xs">
+                <tr class="border-b border-line">
+                  <th scope="col" class="px-6 py-3 font-medium">Status</th>
+                  <th scope="col" class="px-6 py-3 font-medium text-right">Answers</th>
+                  <th scope="col" class="px-6 py-3 font-medium text-right">Share</th>
+                </tr>
+              </thead>
+              <tbody class="divide-line divide-y">
+                <tr :for="row in stats()?.byStatus ?? []">
+                  <th scope="row" class="px-6 py-3 font-normal text-left" :class="row.status >= 400 ? 'text-danger' : 'text-fg'">{{ statusLabel(row.status) }}</th>
+                  <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
+                  <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ share(row.count, stats()?.total ?? 0) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-overview="by-country">
+            <table class="w-full text-sm">
+              <caption class="sr-only">This period's answers by caller country, top ten</caption>
+              <thead class="text-fg-muted text-left text-xs">
+                <tr class="border-b border-line">
+                  <th scope="col" class="px-6 py-3 font-medium">Caller country</th>
+                  <th scope="col" class="px-6 py-3 font-medium text-right">Answers</th>
+                  <th scope="col" class="px-6 py-3 font-medium text-right">Errors</th>
+                </tr>
+              </thead>
+              <tbody class="divide-line divide-y">
+                <tr :for="row in (stats()?.byCountry ?? []).slice(0, 10)">
+                  <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ countryLabel(row.country) }}</th>
+                  <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
+                  <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ count(row.errors) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p :if="(stats()?.total ?? 0) > 0" class="mt-3 text-fg-muted text-xs">The country is where the request reached our network from, as Cloudflare reports it; "Unknown" covers anonymising networks and requests that did not come through it.</p>
       </div>
     </Section>
   </div>

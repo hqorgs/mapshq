@@ -18,7 +18,7 @@ export interface UsageFilters {
 }
 
 export class UsageFilterError extends Error {
-  constructor(readonly param: 'daily' | 'project_id' | 'key_id', message: string) {
+  constructor(readonly param: 'daily' | 'project_id' | 'key_id' | 'from' | 'to' | 'endpoint' | 'period', message: string) {
     super(message)
     this.name = 'UsageFilterError'
   }
@@ -30,7 +30,17 @@ export async function readUsageFilters(teamId: number, get: (name: string) => st
   if (dailyParam && !['0', '1', 'true', 'false'].includes(dailyParam))
     throw new UsageFilterError('daily', 'daily must be 1 or 0')
   const daily = dailyParam === '1' || dailyParam === 'true'
+  const scope = await readScopeFilters(teamId, get)
+  if ((scope.filters.project_id || scope.filters.key_id) && !daily)
+    throw new UsageFilterError(scope.filters.project_id ? 'project_id' : 'key_id', 'project_id and key_id narrow the daily series; add daily=1')
+  return { daily, ...scope }
+}
 
+/**
+ * `project_id` and `key_id`: uuids of the team's own project or key, read as
+ * their ids. Shared by the usage report and the request stats (#121).
+ */
+export async function readScopeFilters(teamId: number, get: (name: string) => string): Promise<Omit<UsageFilters, 'daily'>> {
   const project = get('project_id')
   const key = get('key_id')
   let projectId: number | undefined
@@ -55,8 +65,5 @@ export async function readUsageFilters(teamId: number, get: (name: string) => st
       throw new UsageFilterError('key_id', 'key_id must be the id of an API key in this team')
     keyId = found
   }
-  if ((project || key) && !daily)
-    throw new UsageFilterError(project ? 'project_id' : 'key_id', 'project_id and key_id narrow the daily series; add daily=1')
-
-  return { daily, projectId, keyId, filters: { ...(project ? { project_id: project } : {}), ...(key ? { key_id: key } : {}) } }
+  return { projectId, keyId, filters: { ...(project ? { project_id: project } : {}), ...(key ? { key_id: key } : {}) } }
 }

@@ -156,6 +156,7 @@
     "Release": true,
     "ReleaseExpiredHoldsJob": true,
     "ReportOverageJob": true,
+    "RequestStat": true,
     "ResumeSleepingWorkflowsJob": true,
     "Review": true,
     "RollupDailyAnalyticsJob": true,

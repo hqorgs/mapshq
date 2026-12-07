@@ -77,7 +77,7 @@ describe('dashboard overview and usage pages (#121)', () => {
     })
 
     it('loads the usage panel in one call to the same report as GET /v1/usage', () => {
-      expect(html.overview.match(/call\(["']\/api\/usage\?daily=1["']\)/g)).toHaveLength(1)
+      expect(html.overview.match(/call\(`\/api\/usage\?daily=1\$\{scopeQuery\}`\)/g)).toHaveLength(1)
       expect(html.overview).not.toMatch(/["']\/api\/usage["']/)
     })
 
@@ -101,9 +101,27 @@ describe('dashboard overview and usage pages (#121)', () => {
       expect(html.overview).toMatch(/lagSeconds = \d+/)
     })
 
-    it('draws no chart that could render empty', () => {
-      expect(html.overview).not.toContain('data-stx-chart')
+    it('charts the period by day only for an account with traffic, from the report it already loaded', () => {
+      const activity = html.overview.slice(html.overview.indexOf('data-overview="activity"'))
+      expect(html.overview).toContain('data-overview="activity"')
+      expect(activity).toContain('data-stx-chart')
+      expect(activity).toContain('Requests and typeahead sessions per day this period')
+      // The chart says what an empty period means rather than the stock text.
       expect(html.overview).not.toContain('No data to show yet')
+    })
+
+    it('shows the answers: requests, error rate, median time, by status and by country', () => {
+      expect(html.overview.match(/call\(`\/api\/usage\/requests/g)).toHaveLength(1)
+      for (const label of ['Requests answered', 'Error rate', 'Median time to answer'])
+        expect(html.overview).toContain(label)
+      expect(html.overview).toContain('data-overview="by-status"')
+      expect(html.overview).toContain('data-overview="by-country"')
+      expect(html.overview).toContain('data-overview="stats-unavailable"')
+    })
+
+    it('narrows the chart and the answers to one key with ?key=', () => {
+      expect(html.overview).toContain('data-overview="key-filter"')
+      expect(html.overview).toContain('key_id=${encodeURIComponent(keyFilter)}')
     })
   })
 
