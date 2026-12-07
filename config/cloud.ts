@@ -34,7 +34,14 @@ export const tsCloud: TsCloudConfig = {
   stateDir: 'storage/cloud',
 
   cloud: {
-    provider: 'aws',
+    provider: 'ssh',
+    // Deploy onto the shared HQ production Graviton4 r8g.xlarge box (`hq-production-app`).
+    attachTo: 'hq',
+  },
+
+  ssh: {
+    hosts: [{ host: '184.197.11.148', user: 'ubuntu', sudo: true }],
+    hostKey: 'accept-new',
   },
 
   mode: 'server',
