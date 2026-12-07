@@ -14,6 +14,7 @@ role may do is one matrix, `teamPermissions` in `config/mapshq.ts` (#84):
 | `members.manage`: invite, change roles, remove members | yes | yes | | | |
 | `audit.view`: the audit log ([audit-log.md](audit-log.md)) | yes | yes | | | |
 | `webhooks.manage`: webhook endpoints ([webhooks.md](webhooks.md)) | yes | yes | | yes | |
+| `batches.download`: download batch results in the dashboard ([batch.md](batch.md)) | yes | yes | | yes | |
 | `terms.accept`: accept the terms of service for the team | yes | yes | | | |
 
 Routes take a permission as `team:<roles>` middleware through `teamCan()`

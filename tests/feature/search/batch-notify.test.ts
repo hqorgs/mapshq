@@ -137,6 +137,15 @@ describe('batch notifications (#143)', () => {
     expect(new Date(String(data.finished_at)).getTime()).toBeGreaterThanOrEqual(new Date(String(data.created_at)).getTime())
     expect(new Date(String(data.result_expires_at)).getTime() - new Date(String(data.created_at)).getTime()).toBe(7 * 86_400_000)
 
+    expect(String(mail[0]!.html ?? mail[0]!.text)).toContain(`/dashboard/batches#${job.id}`)
+
+    const download = await actingAs(people.member).get(`/api/batches/${job.id}/results`)
+    expect(download.status).toBe(200)
+    expect(download.headers.get('content-disposition')).toBe(`attachment; filename="${job.id}.ndjson"`)
+    expect((await download.text()).trim().split('\n').map(line => JSON.parse(line).status)).toEqual(['matched', 'matched'])
+    expect((await actingAs(people.viewer).get(`/api/batches/${job.id}/results`)).status).toBe(403)
+    expect((await actingAs(people.owner).get('/api/batches/batch_doesnotexist/results')).status).toBe(404)
+
     const listed = (await batches()).find(b => b.id === job.id)!
     expect(listed).toMatchObject({ status: 'completed', notify: { email: true, webhook: true } })
     expect(listed.deliveries).toEqual([expect.objectContaining({ event: 'batch.completed', url: 'http://127.0.0.1:9/batches', attempt: 1 })])

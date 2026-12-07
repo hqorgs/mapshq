@@ -50,7 +50,9 @@ reads:
 {"row":2,"status":"failed","result":null,"reason":"...","input":{"q":"..."}}
 ```
 
-Results are kept for `privacy.retention.batchFilesDays` (7 days) and then deleted with the job.
+Download them with `GET /v1/batch/{id}/results` and a secret key, or from Dashboard → Batches
+(owners, admins and members: `batches.download`). Results are kept for
+`privacy.retention.batchFilesDays` (7 days) and then deleted with the job.
 
 ## Being told when a job ends
 
@@ -63,7 +65,7 @@ When a job finishes or fails for good, MapsHQ tells you two ways (#143):
   `result_expires_at`, when the results are deleted. `POST /v1/batch` takes no callback URL; a
   `webhook_url` is refused with `400 invalid_parameter`.
 - **An email** to the member who created the key that submitted the job, with a link to the
-  dashboard. A key nobody created in the dashboard (an HQ connection, for example), or whose
+  job in the dashboard, where they download the results. A key nobody created in the dashboard (an HQ connection, for example), or whose
   creator has left the team, has the email go to the team's owners and admins. Each person can
   turn these emails off for themselves ("Batch geocoding results" in their notification settings).
 

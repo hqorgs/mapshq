@@ -6,9 +6,11 @@
  * `batch.failed` webhook.
  *
  * Everything here reads `/api/batches` (app/Support/batch-dashboard.ts). A
- * job's results are downloaded with a secret key, never from the dashboard,
- * so the page shows the request to make. Its files are deleted
- * `privacy.retention.batchFilesDays` after it was submitted.
+ * finished job's results download from `/api/batches/{id}/results` for roles
+ * holding `batches.download`; the page also shows the request a secret key
+ * makes, for scripts. Its files are deleted
+ * `privacy.retention.batchFilesDays` after it was submitted. The job's email
+ * links here with `#<id>`, which scrolls to the job.
  */
 import mapshq from '~/config/mapshq'
 
@@ -56,6 +58,7 @@ const view = state('loading')
 const pageError = state('')
 const batches = state<Batch[]>([])
 const busy = state(false)
+const canDownload = state(false)
 const routeInfo = useRoute()
 
 function loginRedirect(): void {
@@ -83,6 +86,7 @@ async function load(): Promise<void> {
     }
     batches.set(Array.isArray(data.data) ? data.data : [])
     view.set('ready')
+    focusLinkedBatch()
   }
   catch {
     pageError.set('Network error. Please check your connection and try again.')
@@ -126,8 +130,28 @@ function deliveryLabel(delivery: Delivery): string {
 
 const downloadCommand = (batch: Batch): string => `curl -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" https://api.mapshq.org${batch.result_url}`
 
+const resultsHref = (batch: Batch): string => `/api/batches/${encodeURIComponent(batch.id)}/results`
+
+/** The email about a job links to `/dashboard/batches#<id>`: bring that job into view once. */
+let linkedShown = false
+function focusLinkedBatch(): void {
+  const id = decodeURIComponent(window.location.hash.slice(1))
+  if (linkedShown || !id)
+    return
+  linkedShown = true
+  requestAnimationFrame(() => document.querySelector(`[data-batch="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' }))
+}
+
+/** Whether this member may download results: `batches.download` from `/api/team`. */
+async function loadPermissions(): Promise<void> {
+  const res = await fetch('/api/team', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(() => null)
+  const data = res?.ok ? await res.json().catch(() => null) : null
+  canDownload.set(data?.data?.permissions?.['batches.download'] === true)
+}
+
 const live = (): boolean => batches().some(b => b.status === 'queued' || b.status === 'running')
 
+loadPermissions()
 load()
 // A running job's progress moves while the page is open.
 setInterval(() => {
@@ -148,7 +172,7 @@ setInterval(() => {
     <EmptyState title="No batches yet" description="Submit up to 100,000 rows to POST /v1/batch with a secret key, and the job shows here while it runs." />
   </div>
 
-  <article :for="batch in batches()" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">
+  <article :for="batch in batches()" :id="batch.id" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">
     <header class="flex flex-wrap gap-3 items-start justify-between">
       <div class="min-w-0">
         <p class="break-all font-mono text-fg text-sm">{{ batch.id }}</p>
@@ -182,7 +206,8 @@ setInterval(() => {
     <p :if="batch.error" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ batch.error }}</p>
 
     <div :if="batch.result_url" class="mt-4">
-      <p class="text-fg-muted text-xs">Download the results with a secret key of {{ batch.project.name }}:</p>
+      <a :if="canDownload()" :href="resultsHref(batch)" :download="`${batch.id}.ndjson`" class="inline-flex px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control" data-batch-download>Download results</a>
+      <p class="mt-3 text-fg-muted text-xs">From a script, with a secret key of {{ batch.project.name }}:</p>
       <pre class="overflow-x-auto mt-1 px-3 py-2 font-mono text-fg text-xs bg-surface border border-line rounded-control"><code>{{ downloadCommand(batch) }}</code></pre>
     </div>
 

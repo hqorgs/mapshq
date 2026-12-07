@@ -367,6 +367,8 @@ const mapshq = {
     'members.manage': ['owner', 'admin'],
     'audit.view': ['owner', 'admin'],
     'webhooks.manage': ['owner', 'admin', 'member'],
+    // A batch's results are the customer's own addresses: the roles that could make a secret key and fetch them anyway (#143).
+    'batches.download': ['owner', 'admin', 'member'],
     'terms.accept': ['owner', 'admin'],
   } satisfies Record<string, readonly string[]>,
 }

@@ -39,6 +39,7 @@ export const actions = {
   'Actions/Audit/AuditActorsAction': '../../../app/Actions/Audit/AuditActorsAction.ts',
   'Actions/Audit/ExportAuditLogAction': '../../../app/Actions/Audit/ExportAuditLogAction.ts',
   'Actions/Audit/ListAuditLogAction': '../../../app/Actions/Audit/ListAuditLogAction.ts',
+  'Actions/Batch/DownloadBatchResultsAction': '../../../app/Actions/Batch/DownloadBatchResultsAction.ts',
   'Actions/Batch/ListBatchesAction': '../../../app/Actions/Batch/ListBatchesAction.ts',
   'Actions/Billing/BillingAccountAction': '../../../app/Actions/Billing/BillingAccountAction.ts',
   'Actions/Billing/BillingStatusAction': '../../../app/Actions/Billing/BillingStatusAction.ts',

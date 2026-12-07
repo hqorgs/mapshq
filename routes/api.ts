@@ -95,6 +95,7 @@ route.get('/audit-log/actors', 'Actions/Audit/AuditActorsAction').middleware(['a
 // The team's batch geocoding jobs (#142, #143), with the webhook deliveries
 // each one caused. Jobs are submitted with a secret key on POST /v1/batch.
 route.get('/batches', 'Actions/Batch/ListBatchesAction').middleware(['auth', 'team', 'terms', 'twoFactor', teamCan('keys.view')])
+route.get('/batches/{id}/results', 'Actions/Batch/DownloadBatchResultsAction').middleware(['auth', 'team', 'terms', 'twoFactor', teamCan('batches.download')])
 
 // Customer webhooks (#86): the team's endpoints, their signing secrets, test
 // events and delivery logs. Another team's endpoint is a 404.

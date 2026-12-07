@@ -35,6 +35,7 @@ const permissionLabels: Record<Permission, string> = {
   'members.manage': 'Invite people, change roles and remove members',
   'audit.view': 'See and export the audit log',
   'webhooks.manage': 'Add, change and remove webhook endpoints',
+  'batches.download': 'Download the results of batch geocoding jobs',
   'terms.accept': 'Accept the terms of service for the team',
 }
 
