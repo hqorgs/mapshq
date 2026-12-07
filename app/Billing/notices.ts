@@ -89,13 +89,12 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     return []
   const last = thresholds[thresholds.length - 1]!
 
-  // The query builder answers where it is written, so these are rows, not promises.
-  const totals = db.selectFrom('usage_counters').select(['owner', 'meter', 'used'])
+  const totals = await db.selectFrom('usage_counters').select(['owner', 'meter', 'used'])
     .where('period', '=', period)
     .where('meter', 'in', [...BILLING_METERS])
     .where('used', '>', 0)
     .execute() as Array<{ owner: string, meter: BillingMeter, used: number | string }>
-  const done = db.selectFrom('usage_notices').select(['team_id', 'meter', 'threshold'])
+  const done = await db.selectFrom('usage_notices').select(['team_id', 'meter', 'threshold'])
     .where('period', '=', period)
     .execute()
   const noticed = new Set(done.map(d => `${d.team_id}:${d.meter}:${d.threshold}`))

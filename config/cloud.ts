@@ -40,8 +40,10 @@ export const tsCloud: TsCloudConfig = {
   },
 
   ssh: {
-    hosts: [{ host: '184.197.11.148', user: 'ubuntu', sudo: true }],
+    hosts: [{ host: '184.197.11.148', user: 'ubuntu' }],
     hostKey: 'accept-new',
+    // `sudo` is set for the connection, not per host.
+    sudo: true,
   },
 
   mode: 'server',

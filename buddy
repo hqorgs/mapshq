@@ -8,7 +8,8 @@ USER_LOCAL_BIN="${HOME}/.local/bin"
 PANTRY_INSTALLER="${ROOT_DIR}/storage/framework/scripts/pantry-install"
 # The standalone shell uses the exact acquisition cohort; once Bun runs,
 # Buddy checks the caller's and project's declared SDK ranges.
-PANTRY_VERSION="${PANTRY_VERSION:-0.11.205}"
+PANTRY_VERSION="${PANTRY_VERSION:-0.11.231}"
+PANTRY_VERSION="${PANTRY_VERSION#v}"
 PANTRY_BOOTSTRAP_TIMEOUT_SECONDS="${PANTRY_BOOTSTRAP_TIMEOUT_SECONDS:-600}"
 PANTRY_DEPENDENCIES_TIMEOUT_SECONDS="${PANTRY_DEPENDENCIES_TIMEOUT_SECONDS:-1200}"
 
@@ -197,6 +198,20 @@ run_with_timeout() {
   return "$command_status"
 }
 
+# An existing Pantry on PATH may be any release in the pinned series at or
+# above the pin (`^X.Y.Z` within the same minor), which is what Buddy's declared
+# ts-pantry range accepts. A binary this script downloads must be the exact pin.
+pantry_version_matches() {
+  case "$1" in "pantry $PANTRY_VERSION"|"pantry $PANTRY_VERSION "*) return 0 ;; esac
+  [ "${2:-exact}" = compatible ] || return 1
+  have=${1#pantry }
+  [ "$have" != "$1" ] || return 1
+  have=${have%% *}
+  case "$have" in *[!0-9.]*|*.*.*.*|.*|*.|*..*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+  [ "${have%.*}" = "${PANTRY_VERSION%.*}" ] || return 1
+  [ "${have##*.}" -ge "${PANTRY_VERSION##*.}" ] 2>/dev/null
+}
+
 verify_pantry() {
   # Run in this shell so interruption cleanup still owns the active probe.
   VERSION_OUTPUT=$(mktemp "${TMPDIR:-/tmp}/buddy-pantry-version.XXXXXX") || return 1
@@ -212,17 +227,28 @@ verify_pantry() {
     printf 'Could not run pantry --version (exit %s). Pantry %s is required. Install it and put it first on PATH, then retry.\n%s\n' "$probe_status" "$PANTRY_VERSION" "$actual" >&2
     return 1
   fi
-  case "$actual" in
-    "pantry $PANTRY_VERSION"|"pantry $PANTRY_VERSION "*) return 0 ;;
-    *)
-      printf 'Pantry %s is required, but pantry --version returned: %s\nInstall the required version and put it first on PATH, then retry.\n' "$PANTRY_VERSION" "$actual" >&2
-      return 1
-      ;;
-  esac
+  pantry_version_matches "$actual" "${1:-exact}" && return 0
+  if [ "${1:-exact}" = compatible ]; then
+    printf 'Pantry %s or a newer %s.x is required, but pantry --version returned: %s\nInstall a compatible version and put it first on PATH, then retry.\n' "$PANTRY_VERSION" "${PANTRY_VERSION%.*}" "$actual" >&2
+  else
+    printf 'Pantry %s is required, but pantry --version returned: %s\nInstall the required version and put it first on PATH, then retry.\n' "$PANTRY_VERSION" "$actual" >&2
+  fi
+  return 1
 }
 
 is_usable_bun() {
-  [ -x "$1" ] && sh -c '"$1" --version >/dev/null 2>&1' sh "$1" 2>/dev/null
+  [ -x "$1" ] && { "$1" --version >/dev/null 2>&1; } 2>/dev/null
+}
+
+# Zero-fork check for whether a directory exists and contains at least one entry.
+dir_has_entries() {
+  [ -d "$1" ] || return 1
+  for _entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ -e "$_entry" ] || [ -L "$_entry" ]; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Run buddy with the correct PATH and NODE_PATH for pantry resolution.
@@ -260,7 +286,7 @@ run_buddy() {
   # it buys nothing; a directory with packages in it is the whole module root
   # for a pantry-installed app, and leaving it off is what makes `buddy` die on
   # `Cannot find module '@stacksjs/env'` from a preload.
-  if [ -d "${PANTRY_DIR}" ] && [ -n "$(ls -A "${PANTRY_DIR}" 2>/dev/null)" ]; then
+  if dir_has_entries "${PANTRY_DIR}"; then
     exec env PATH="${PANTRY_LOCAL_BIN}:${PATH}:${USER_LOCAL_BIN}" NODE_PATH="${ROOT_DIR}/node_modules:${PANTRY_DIR}${NODE_PATH:+:${NODE_PATH}}" "${BUN_CMD}" ${CONDITIONS} "${BUDDY_ENTRY}" "$@"
   fi
   exec env PATH="${PANTRY_LOCAL_BIN}:${PATH}:${USER_LOCAL_BIN}" "${BUN_CMD}" ${CONDITIONS} "${BUDDY_ENTRY}" "$@"
@@ -318,7 +344,7 @@ if ! command -v pantry >/dev/null 2>&1; then
 fi
 
 if [ "$pantry_bootstrap_failed" = "0" ] && command -v pantry >/dev/null 2>&1; then
-  if verify_pantry; then
+  if verify_pantry compatible; then
     run_with_timeout "${PANTRY_DEPENDENCIES_TIMEOUT_SECONDS}" pantry install || pantry_bootstrap_failed=1
   else
     pantry_bootstrap_failed=1

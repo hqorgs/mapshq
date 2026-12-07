@@ -130,6 +130,7 @@ storage/backups/
 # is shared guidance every agent reads, so it is authored and committed, and
 # `setup:ai` only ever seeds it when it is missing.
 /.claude
+/.agents
 /.codex
 /.gemini
 /CLAUDE.md
