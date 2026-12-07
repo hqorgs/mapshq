@@ -40,8 +40,10 @@ export const tsCloud: TsCloudConfig = {
   },
 
   ssh: {
-    hosts: [{ host: '184.197.11.148', user: 'ubuntu', sudo: true }],
+    hosts: [{ host: '184.197.11.148', user: 'ubuntu' }],
     hostKey: 'accept-new',
+    // The deploy user is not root: remote scripts run through `sudo -n`.
+    sudo: true,
   },
 
   mode: 'server',
