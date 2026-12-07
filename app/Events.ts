@@ -23,9 +23,9 @@ declare module '@stacksjs/events' {
      * `resultUrl` until `expiresAt`. `notify` is what the job was told to send: an email
      * (app/Listeners/Batch/), a webhook (app/Listeners/Webhooks/), or neither.
      */
-    'batch:completed': { teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, matched: number, resultUrl: string, createdAt: string, finishedAt: string, expiresAt: string, notify: { email: boolean, webhook: boolean } }
+    'batch:completed': { teamId: number, projectId: number, apiKeyId: number, id: string, mode: 'search' | 'verify', rows: number, processed: number, matched: number, resultUrl: string, createdAt: string, finishedAt: string, expiresAt: string, notify: { email: boolean, webhook: boolean } }
     /** A batch geocoding job stopped for good (#142, #143); `refundedRows` rows it never ran went back to the allowance. */
-    'batch:failed': { teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, refundedRows: number, createdAt: string, finishedAt: string, notify: { email: boolean, webhook: boolean } }
+    'batch:failed': { teamId: number, projectId: number, apiKeyId: number, id: string, mode: 'search' | 'verify', rows: number, processed: number, refundedRows: number, createdAt: string, finishedAt: string, notify: { email: boolean, webhook: boolean } }
     /**
      * A release became the one the API serves (#41, #129): `buddy maps:load`
      * or `maps:sample` wrote the release pointer. `previous` is the release it

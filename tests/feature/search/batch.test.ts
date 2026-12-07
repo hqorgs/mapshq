@@ -28,14 +28,14 @@ import { activateSampleRelease } from '../../fixtures/release'
 type Plan = { key: string, limits: Record<string, number | null> }
 const freePlan = (): Plan => (config.saas as unknown as { plans: Plan[] }).plans.find(p => p.key === 'free')!
 
-interface Job { id: string, status: string, rows: number, processed: number, result_url: string | null }
+interface Job { id: string, mode: string, status: string, rows: number, processed: number, result_url: string | null }
 
-async function batchKey(projectId: number): Promise<string> {
-  return (await createApiKey({ owner: { type: 'Project', id: projectId }, name: `Batch ${projectId}`, kind: 'secret', scopes: ['batch'] })).plaintext
+async function batchKey(projectId: number, scopes: string[] = ['batch']): Promise<string> {
+  return (await createApiKey({ owner: { type: 'Project', id: projectId }, name: `Batch ${projectId}`, kind: 'secret', scopes })).plaintext
 }
 
-function submit(key: string, rows: unknown[]): Promise<Response> {
-  return http.post('/v1/batch', { headers: { 'X-MapsHQ-Key': key }, body: { rows } })
+function submit(key: string, rows: unknown[], extra: Record<string, unknown> = {}): Promise<Response> {
+  return http.post('/v1/batch', { headers: { 'X-MapsHQ-Key': key }, body: { rows, ...extra } })
 }
 
 const rowsOf = (n: number, q = 'Pennsylvania Ave NW, Washington'): Array<{ q: string }> => Array.from({ length: n }, () => ({ q }))
@@ -251,5 +251,78 @@ describe('batch geocoding (#142, #143)', () => {
     expect(await db.selectFrom('geocode_batches').where('public_id', '=', publicId).selectAll().executeTakeFirst()).toBeUndefined()
     // A worker still holding it finds nothing to do.
     await runBatchJob(publicId)
+  })
+  it('mode verify checks each structured row like POST /v1/verify, and says so in the job and its webhook', async () => {
+    const { teamId, projectId } = await testProject('Batch Verify')
+    const key = await batchKey(projectId, ['batch', 'verify'])
+    await createWebhookEndpoint(teamOwner(teamId), { url: 'http://127.0.0.1:9/verify-batches', events: ['batch.completed'] })
+
+    const res = await submit(key, [
+      { line: '1600 Pennsylvania Ave NW', city: 'Washington', region: 'DC', postalCode: '20500', country: 'US' },
+      { line: '99999 Nonexistent Zzzzz Way', city: 'Nowhereville', postalCode: '99999' },
+    ], { mode: 'verify' })
+    expect(res.status).toBe(202)
+    const job = await res.json() as Job
+    expect(job.mode).toBe('verify')
+
+    const status = await (await http.get(`/v1/batch/${job.id}`, { headers: { 'X-MapsHQ-Key': key } })).json() as Job
+    expect(status).toMatchObject({ mode: 'verify', status: 'completed', rows: 2, processed: 2 })
+    const row = await batchRow(job.id)
+    expect(row.mode).toBe('verify')
+    expect(Number(row.matched)).toBe(1)
+
+    const lines = readFileSync(row.result_path, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    expect(lines[0]).toMatchObject({ row: 0, status: 'matched', result: { postalCode: '20500', confidence: 'rooftop', country: 'US' } })
+    // A VerifiedAddress, not a geocoding result.
+    expect(typeof lines[0].result.latitude).toBe('number')
+    expect(lines[0].result.properties).toBeUndefined()
+    expect(lines[1]).toMatchObject({ row: 1, status: 'unmatched', result: null })
+
+    for (let i = 0; i < 100 && queued.length === 0; i++)
+      await Bun.sleep(10)
+    expect(queued).toHaveLength(1)
+    const delivery = await findWebhookDelivery(queued[0]!)
+    expect(JSON.parse(delivery!.payload)).toMatchObject({ type: 'batch.completed', data: { id: job.id, mode: 'verify', rows: 2, matched: 1 } })
+  })
+
+  it('a search job says it searched; refuses an unknown mode, a verify row without its fields, and a key without verify, counting nothing', async () => {
+    const { teamId, projectId } = await testProject('Batch Verify Refusals')
+    const searchOnly = await batchKey(projectId)
+    const both = await batchKey(projectId, ['batch', 'verify'])
+    await flushUsage()
+    const before = await usageCounter.read(teamId, 'requests')
+
+    const search = await submit(searchOnly, rowsOf(1))
+    expect(search.status).toBe(202)
+    expect((await search.json() as Job).mode).toBe('search')
+    await flushUsage()
+    const afterSearch = await usageCounter.read(teamId, 'requests')
+    expect(afterSearch).toBe(before + 1)
+
+    const unknown = await submit(both, rowsOf(1), { mode: 'reverse' })
+    expect(unknown.status).toBe(400)
+    expect(await unknown.json()).toMatchObject({ code: 'invalid_parameter', param: 'mode' })
+
+    const freeForm = await submit(both, [{ line: '1600 Pennsylvania Ave NW', city: 'Washington', postalCode: '20500' }, 'Pennsylvania Ave NW, Washington'], { mode: 'verify' })
+    expect(freeForm.status).toBe(422)
+    const problem = await freeForm.json() as { code: string, detail: string }
+    expect(problem.code).toBe('unprocessable')
+    expect(problem.detail).toContain('rows[1]')
+
+    const noScope = await submit(searchOnly, [{ line: '1600 Pennsylvania Ave NW', city: 'Washington', postalCode: '20500' }], { mode: 'verify' })
+    expect(noScope.status).toBe(403)
+    expect(await noScope.json()).toMatchObject({ code: 'scope_not_allowed', param: 'mode' })
+
+    await flushUsage()
+    expect(await usageCounter.read(teamId, 'requests')).toBe(afterSearch)
+  })
+
+  it('takes mode from the query with a CSV body', async () => {
+    const { projectId } = await testProject('Batch Verify CSV')
+    const key = await batchKey(projectId, ['batch', 'verify'])
+    const csv = 'line,city,region,postalCode,country\n1600 Pennsylvania Ave NW,Washington,DC,20500,US\n'
+    const res = await http.post('/v1/batch?mode=verify', { headers: { 'X-MapsHQ-Key': key, 'Content-Type': 'text/csv' }, body: csv })
+    expect(res.status).toBe(202)
+    expect(await res.json()).toMatchObject({ mode: 'verify', rows: 1 })
   })
 })

@@ -7,7 +7,7 @@
 import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
 import { batchExpiresAt, batchNotifyOf, presentBatchJob } from '../Search/batch'
-import type { BatchJobRecord, BatchNotify, BatchJobState } from '../Search/batch'
+import type { BatchJobRecord, BatchJobState, BatchMode, BatchNotify } from '../Search/batch'
 
 export interface BatchDelivery {
   id: string
@@ -24,6 +24,7 @@ export interface BatchDelivery {
 export interface DashboardBatch {
   id: string
   project: { uuid: string, name: string }
+  mode: BatchMode
   status: BatchJobState
   rows: number
   processed: number

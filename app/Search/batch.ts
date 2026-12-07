@@ -4,8 +4,15 @@
  *
  * Up to 100,000 rows as JSON (`rows` of free-form strings, `{ q }`, or
  * structured `{ line, city, postalCode, region?, country? }` objects) or
- * `text/csv`. Each row runs through the live search pipeline and gets one
- * NDJSON result line, in the shape `ts-maps`'s `MapsHQBatchGeocoder` reads:
+ * `text/csv`. A job has a `mode` (#142):
+ * - `search` (the default): each row runs through the live search pipeline,
+ *   like `/v1/search`, and its result is a `GeocodingResult`.
+ * - `verify`: each row is a structured address (`line`, `city`, `postalCode`)
+ *   checked like `POST /v1/verify`, and its result is a `VerifiedAddress`.
+ *   The key needs the `verify` scope as well as `batch`.
+ *
+ * Each row gets one NDJSON result line, in the shape `ts-maps`'s
+ * `MapsHQBatchGeocoder` reads:
  * `{ row, status: 'matched' | 'unmatched' | 'failed', result, reason?, input }`.
  *
  * Durable and bounded:
@@ -46,8 +53,40 @@ import { refundDaily, releaseUnit } from '../Billing/meter'
 import { ApiError } from '../Support/ApiError'
 import { suggestConfig, suggestDeps } from './runtime'
 import { suggest } from './suggest'
+import { verifyAddress } from './verify'
 
 export type BatchJobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+/** What a job does with each row (#142): geocode it like `/v1/search`, or check it like `POST /v1/verify`. */
+export type BatchMode = 'search' | 'verify'
+export const BATCH_MODES: readonly BatchMode[] = ['search', 'verify']
+
+/** A stored mode read back: a job from before modes existed searched. */
+export function batchModeOf(job: Pick<BatchJobRecord, 'mode'>): BatchMode {
+  return job.mode === 'verify' ? 'verify' : 'search'
+}
+
+/** The `mode` a submit asked for; `search` when absent. Anything else is refused. */
+export function parseBatchMode(raw: unknown): BatchMode {
+  if (raw === undefined || raw === null || raw === '')
+    return 'search'
+  if (typeof raw === 'string' && (BATCH_MODES as readonly string[]).includes(raw))
+    return raw as BatchMode
+  throw new ApiError('invalid_parameter', `mode must be one of ${BATCH_MODES.join(', ')}`, { param: 'mode' })
+}
+
+/**
+ * Verifying needs a structured address: every row of a `verify` job must
+ * have `line`, `city` and `postalCode`, as `POST /v1/verify` does. Refused
+ * before anything is stored or counted, naming the first row that lacks one.
+ */
+export function assertVerifiableRows(rows: readonly BatchInputRow[]): void {
+  rows.forEach((row, index) => {
+    const missing = (['line', 'city', 'postalCode'] as const).filter(name => !row[name])
+    if (missing.length)
+      throw new ApiError('unprocessable', `rows[${index}] needs ${missing.join(', ')} to be verified (mode "verify" takes structured addresses)`, { param: 'rows' })
+  })
+}
 
 export interface BatchInputRow {
   q?: string
@@ -66,6 +105,8 @@ export interface BatchJobRecord {
   project_id: number
   api_key_id: number
   status: BatchJobState
+  /** Null on a job stored before modes existed: it searched. */
+  mode: BatchMode | null
   rows: number
   processed: number
   matched: number
@@ -147,6 +188,7 @@ export function parseBatchNotify(raw: unknown, defaults: BatchNotify): BatchNoti
 
 export interface BatchJobView {
   id: string
+  mode: BatchMode
   status: BatchJobState
   rows: number
   processed: number
@@ -185,9 +227,10 @@ const now = (): string => new Date().toISOString()
 const changed = (result: unknown): number => Number((result as { numUpdatedRows?: bigint | number } | undefined)?.numUpdatedRows ?? 0)
 
 /** The public API shape of a job. */
-export function presentBatchJob(row: Pick<BatchJobRecord, 'public_id' | 'status' | 'rows' | 'processed'>): BatchJobView {
+export function presentBatchJob(row: Pick<BatchJobRecord, 'public_id' | 'mode' | 'status' | 'rows' | 'processed'>): BatchJobView {
   return {
     id: row.public_id,
+    mode: batchModeOf(row),
     status: row.status,
     rows: Number(row.rows),
     processed: Number(row.processed),
@@ -314,6 +357,38 @@ function queryForRow(row: BatchInputRow): { q: string, countries?: string[] } {
   return { q, ...(row.country ? { countries: [row.country.toUpperCase()] } : {}) }
 }
 
+type Deps = Awaited<ReturnType<typeof suggestDeps>>
+type Cfg = ReturnType<typeof suggestConfig>
+
+/** A `search` row: the best result the search pipeline finds, as `/v1/search` would. A row's `country` beats the job's `countries`. */
+async function searchRow(input: BatchInputRow, countries: string[] | undefined, language: string | null, deps: Deps, cfg: Cfg): Promise<MapsHqResult | null> {
+  const { q, countries: rowCountries } = queryForRow(input)
+  const scope = rowCountries ?? countries
+  const params: GeoParams = {
+    limit: 1,
+    ...(scope ? { countries: scope } : {}),
+    ...(language ? { language } : {}),
+  }
+  const outcome = await suggest({ q, params, complete: true }, deps, cfg)
+  return outcome.body.results[0] ?? null
+}
+
+/** A `verify` row: the `VerifiedAddress` `POST /v1/verify` would answer, or null when nothing agrees with it. */
+async function verifyRow(input: BatchInputRow, countries: string[] | undefined, language: string | null, deps: Deps, cfg: Cfg) {
+  // Checked on submit; a row written before that check would otherwise verify an empty field.
+  if (!input.line || !input.city || !input.postalCode)
+    throw new Error('the row needs line, city and postalCode to be verified')
+  const outcome = await verifyAddress({
+    line: input.line,
+    city: input.city,
+    postalCode: input.postalCode,
+    ...(input.region ? { region: input.region } : {}),
+    ...(input.country ? { country: input.country } : countries ? { countries } : {}),
+    ...(language ? { language } : {}),
+  }, deps, cfg)
+  return outcome.result
+}
+
 /** Jobs a team has queued or running. */
 export async function activeBatchCount(teamId: number): Promise<number> {
   const rows = await db.selectFrom('geocode_batches')
@@ -334,6 +409,8 @@ export async function createBatchJob(input: {
   teamId: number
   projectId: number
   rows: BatchInputRow[]
+  /** `search` when absent. */
+  mode?: BatchMode
   countries?: string[]
   language?: string
   billing: BatchBilling
@@ -343,6 +420,9 @@ export async function createBatchJob(input: {
   const maxRows = batchMaxRows()
   if (input.rows.length < 1 || input.rows.length > maxRows)
     throw new ApiError('unprocessable', `Batch must contain between 1 and ${maxRows} rows`, { param: 'rows' })
+  const mode = input.mode ?? 'search'
+  if (mode === 'verify')
+    assertVerifiableRows(input.rows)
 
   const publicId = `batch_${randomUUID().replace(/-/g, '')}`
   const dir = batchDir()
@@ -360,6 +440,7 @@ export async function createBatchJob(input: {
       project_id: input.projectId,
       api_key_id: input.billing.apiKeyId,
       status: 'queued',
+      mode,
       rows: input.rows.length,
       processed: 0,
       matched: 0,
@@ -389,7 +470,7 @@ export async function createBatchJob(input: {
     throw error
   }
 
-  return { id: publicId, status: 'queued', rows: input.rows.length, processed: 0, result_url: null }
+  return { id: publicId, mode, status: 'queued', rows: input.rows.length, processed: 0, result_url: null }
 }
 
 async function findBatch(publicId: string): Promise<BatchJobRecord | undefined> {
@@ -562,17 +643,12 @@ export async function runBatchJob(publicId: string): Promise<void> {
     return changed(updated) === 1
   }
 
+  const mode = batchModeOf(job)
   for await (const input of inputRows(job.input_path, processed)) {
-    const { q, countries: rowCountries } = queryForRow(input)
-    const scope = rowCountries ?? countries
-    const params: GeoParams = {
-      limit: 1,
-      ...(scope ? { countries: scope } : {}),
-      ...(job.language ? { language: job.language } : {}),
-    }
     try {
-      const outcome = await suggest({ q, params, complete: true }, deps, cfg)
-      const best: MapsHqResult | null = outcome.body.results[0] ?? null
+      const best = mode === 'verify'
+        ? await verifyRow(input, countries, job.language, deps, cfg)
+        : await searchRow(input, countries, job.language, deps, cfg)
       if (best)
         matched++
       chunk.push(JSON.stringify({ row: processed, status: best ? 'matched' : 'unmatched', result: best, input }))
@@ -606,6 +682,7 @@ export async function runBatchJob(publicId: string): Promise<void> {
     projectId: Number(job.project_id),
     apiKeyId: Number(job.api_key_id),
     id: publicId,
+    mode,
     rows: Number(job.rows),
     processed,
     matched,
@@ -644,6 +721,7 @@ export async function failBatchJob(publicId: string, error: unknown): Promise<vo
     projectId: Number(job.project_id),
     apiKeyId: Number(job.api_key_id),
     id: publicId,
+    mode: batchModeOf(job),
     rows: Number(job.rows),
     processed,
     refundedRows: refunded,

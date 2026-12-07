@@ -11,6 +11,7 @@ export default defineListener({
       return
     const deliveries = await sendTeamWebhook(event.teamId, 'batch.failed', {
       id: event.id,
+      mode: event.mode,
       status: 'failed',
       rows: event.rows,
       processed: event.processed,

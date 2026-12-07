@@ -811,6 +811,14 @@
                       ]
                     }
                   },
+                  "mode": {
+                    "enum": [
+                      "search",
+                      "verify"
+                    ],
+                    "default": "search",
+                    "description": "`search` geocodes each row like GET /v1/search; `verify` checks each row like POST /v1/verify, needs `line`, `city` and `postalCode` on every row and a key with the `verify` scope too (#142)."
+                  },
                   "countries": {
                     "type": "array",
                     "items": {
@@ -882,6 +890,19 @@
         },
         "description": "Every row is admitted against the monthly allowance before the job is accepted, all or none. A team may have 3 jobs queued or running at once (429 rate_limited past that). Completion and failure are the batch.completed and batch.failed webhooks.",
         "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "With a CSV body: `mode`.",
+            "schema": {
+              "enum": [
+                "search",
+                "verify"
+              ],
+              "default": "search"
+            }
+          },
           {
             "name": "notify_email",
             "in": "query",
@@ -1989,6 +2010,12 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "search",
+              "verify"
+            ]
           },
           "status": {
             "enum": [

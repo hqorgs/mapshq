@@ -10,6 +10,7 @@
  * each of whom may turn the notice off too.
  */
 
+import type { BatchMode } from '../Search/batch'
 import type { NoticeRecipient } from './team-notices'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
@@ -54,15 +55,15 @@ async function projectName(projectId: number): Promise<string> {
 }
 
 export type BatchEnded =
-  | { outcome: 'completed', teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, matched: number }
-  | { outcome: 'failed', teamId: number, projectId: number, apiKeyId: number, id: string, rows: number, processed: number, refundedRows: number }
+  | { outcome: 'completed', teamId: number, projectId: number, apiKeyId: number, id: string, mode: BatchMode, rows: number, processed: number, matched: number }
+  | { outcome: 'failed', teamId: number, projectId: number, apiKeyId: number, id: string, mode: BatchMode, rows: number, processed: number, refundedRows: number }
 
 /** Email the job's recipients; returns how many were sent. A failed send is logged, never thrown. */
 export async function mailBatchEnded(job: BatchEnded): Promise<number> {
   const recipients = await batchRecipients(job.teamId, job.apiKeyId)
   if (!recipients.length)
     return 0
-  const facts = { id: job.id, project: await projectName(job.projectId), rows: job.rows, processed: job.processed }
+  const facts = { id: job.id, mode: job.mode, project: await projectName(job.projectId), rows: job.rows, processed: job.processed }
   const payload = job.outcome === 'completed'
     ? batchCompleted({ ...facts, matched: job.matched })
     : batchFailed({ ...facts, refundedRows: job.refundedRows })

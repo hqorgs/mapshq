@@ -13,7 +13,7 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: 'Batch job status: `{ id, status, rows, processed, result_url }`' },
+    200: { description: 'Batch job status: `{ id, mode, status, rows, processed, result_url }`' },
     ...problemResponses('not_found', 'internal_error'),
   },
 

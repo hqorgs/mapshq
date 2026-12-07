@@ -1,12 +1,13 @@
 import type { Admission } from '@stacksjs/hq/meter'
 import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
 import { Action } from '@stacksjs/actions/runtime'
+import { apiKeyHasScopes } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { dayPeriod, nextPeriodStart } from '@stacksjs/hq/meter'
 import { getTraceId } from '@stacksjs/router'
 import { upgradeUrl } from '../../Billing/policy'
-import type { BatchNotify } from '../../Search/batch'
-import { activeBatchCount, batchMaxRows, createBatchJob, normalizeBatchRow, parseBatchCsv, parseBatchNotify, projectBatchNotify } from '../../Search/batch'
+import type { BatchMode, BatchNotify } from '../../Search/batch'
+import { activeBatchCount, assertVerifiableRows, batchMaxRows, createBatchJob, normalizeBatchRow, parseBatchCsv, parseBatchMode, parseBatchNotify, projectBatchNotify } from '../../Search/batch'
 import { parseCountries } from '../../Search/params'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
@@ -21,7 +22,8 @@ interface BatchRequest {
  * `POST /v1/batch` (ADR 0004, #142): submit up to 100,000 rows for
  * asynchronous batch geocoding as JSON or `text/csv`.
  *
- * Requires a secret API key with the `batch` scope. Every row is metered
+ * Requires a secret API key with the `batch` scope; `mode: "verify"`, which
+ * checks each row like `POST /v1/verify`, needs the `verify` scope too. Every row is metered
  * under `batch_rows` (the `requests` billing meter) and admitted before the
  * job is accepted, all or none: a Free team whose remaining allowance is
  * smaller than the batch is refused with 429 and nothing is counted. A team
@@ -36,8 +38,8 @@ export default new Action({
   method: 'POST',
 
   responses: {
-    202: { description: 'Batch job accepted: `{ id, status, rows, processed, result_url }`' },
-    ...problemResponses('invalid_parameter', 'unprocessable', 'rate_limited', 'quota_exceeded', 'unavailable', 'internal_error'),
+    202: { description: 'Batch job accepted: `{ id, mode, status, rows, processed, result_url }`' },
+    ...problemResponses('invalid_parameter', 'unprocessable', 'scope_not_allowed', 'rate_limited', 'quota_exceeded', 'unavailable', 'internal_error'),
   },
 
   async handle(request) {
@@ -52,6 +54,7 @@ export default new Action({
       let countries: string[] | undefined
       let language: string | undefined
       let notify: BatchNotify
+      let mode: BatchMode
       const defaults = await projectBatchNotify(maps.projectId)
 
       if (contentType.includes('text/csv')) {
@@ -66,6 +69,7 @@ export default new Action({
                 ? reqAny.body
                 : ''
         rows = parseBatchCsv(text)
+        mode = parseBatchMode(request.get('mode'))
         // A CSV body has no room for options: `notify_email` and `notify_webhook` ride in the query.
         const flag = (name: 'email' | 'webhook'): boolean | undefined => {
           const raw = request.get(`notify_${name}`)
@@ -132,6 +136,15 @@ export default new Action({
         if (typeof body.language === 'string' && body.language.trim())
           language = body.language.trim().slice(0, 35)
         notify = parseBatchNotify(body.notify, defaults)
+        mode = parseBatchMode(body.mode)
+      }
+
+      // Verifying in bulk is still verifying: a key that may not call POST /v1/verify may not do it by the thousand.
+      if (mode === 'verify') {
+        if (!apiKeyHasScopes(maps.key, ['verify']))
+          throw new ApiError('scope_not_allowed', 'mode "verify" needs a key with the verify scope as well as batch', { param: 'mode' })
+        // Before anything is admitted or counted.
+        assertVerifiableRows(rows)
       }
 
       const maxActive = Number(config.mapshq.batch.maxActivePerTeam || 3)
@@ -154,6 +167,7 @@ export default new Action({
         teamId: maps.teamId,
         projectId: maps.projectId,
         rows,
+        mode,
         ...(countries ? { countries } : {}),
         ...(language ? { language } : {}),
         billing: { apiKeyId: maps.key.id, admission, billedDay: dayPeriod() },

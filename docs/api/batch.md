@@ -5,7 +5,7 @@ key with the `batch` scope, so call it from a server.
 
 | Request | Answer |
 |---|---|
-| `POST /v1/batch` | `202` with the job: `{ id, status, rows, processed, result_url }` |
+| `POST /v1/batch` | `202` with the job: `{ id, mode, status, rows, processed, result_url }` |
 | `GET /v1/batch/{id}` | The job's progress |
 | `GET /v1/batch/{id}/results` | The results as NDJSON, once `status` is `completed` |
 | `DELETE /v1/batch/{id}` | Cancels the job and deletes it with its files |
@@ -14,14 +14,29 @@ ts-maps' `MapsHQBatchGeocoder` wraps all four. It splits larger inputs into seve
 
 ## Submitting
 
-Send JSON, `{ "rows": [...], "countries"?: ["fr"], "language"?: "fr", "notify"?: { "email"?: false, "webhook"?: true } }`.
+Send JSON, `{ "rows": [...], "mode"?: "search", "countries"?: ["fr"], "language"?: "fr", "notify"?: { "email"?: false, "webhook"?: true } }`.
 Each row is one of:
 
 - an address as a string, or `{ "q": "..." }`
 - structured fields: `{ "line", "city"?, "postalCode"?, "region"?, "country"? }`
 
-You can also send `text/csv` with a header row using the same column names. Pass `countries`,
-`language`, `notify_email` and `notify_webhook` as query parameters with CSV.
+You can also send `text/csv` with a header row using the same column names. Pass `mode`,
+`countries`, `language`, `notify_email` and `notify_webhook` as query parameters with CSV.
+
+### Modes
+
+`mode` says what the job does with each row:
+
+| `mode` | Each row | Its `result` | Key scopes |
+|---|---|---|---|
+| `search` (default) | Geocoded like `GET /v1/search`, free-form or structured | A `GeocodingResult`, or `null` | `batch` |
+| `verify` | Checked like `POST /v1/verify`; must have `line`, `city` and `postalCode` | A `VerifiedAddress`, or `null` when nothing in the data agrees with it | `batch` and `verify` |
+
+A `verify` job with a row that lacks `line`, `city` or `postalCode` is refused with
+`422 unprocessable` naming the row, and a key without the `verify` scope gets
+`403 scope_not_allowed`; nothing is stored or counted either way. Any other `mode` is
+`400 invalid_parameter`. A row's `matched` status means it geocoded (`search`) or verified
+(`verify`).
 
 Each field is at most 200 characters, the same as `q` on `/v1/suggest`. A row's `country` is an
 ISO 3166-1 alpha-2 code. It limits that row only, and takes precedence over the job's `countries`.
@@ -42,12 +57,18 @@ Input that breaks these rules is refused with `422 unprocessable` before anythin
 ## Results
 
 The result file has one JSON line per row, in input order, in the shape `MapsHQBatchGeocoder`
-reads:
+reads. For a `search` job:
 
 ```json
 {"row":0,"status":"matched","result":{ "...": "a ts-maps GeocodingResult" },"input":{"q":"10 Downing St, London"}}
 {"row":1,"status":"unmatched","result":null,"input":{"line":"1 Nowhere Rd"}}
 {"row":2,"status":"failed","result":null,"reason":"...","input":{"q":"..."}}
+```
+
+For a `verify` job, `result` is the `VerifiedAddress` `POST /v1/verify` answers:
+
+```json
+{"row":0,"status":"matched","result":{"line":"10 Downing Street","city":"London","postalCode":"SW1A 2AA","latitude":51.5034,"longitude":-0.1277,"source":"reg-gb","confidence":"rooftop","country":"GB"},"input":{"line":"10 downing st","city":"London","postalCode":"SW1A2AA"}}
 ```
 
 Download them with `GET /v1/batch/{id}/results` and a secret key, or from Dashboard → Batches
@@ -60,7 +81,7 @@ When a job finishes or fails for good, MapsHQ tells you two ways (#143):
 
 - **A webhook.** Every [webhook endpoint](webhooks.md) of the team that subscribes to
   `batch.completed` or `batch.failed` gets one signed delivery, retried until it is answered
-  and logged with each attempt. The payload carries the job's `id`, `rows`, `processed`, its
+  and logged with each attempt. The payload carries the job's `id`, `mode`, `rows`, `processed`, its
   `created_at` and `finished_at`, and for a finished job `matched`, `result_url` and
   `result_expires_at`, when the results are deleted. `POST /v1/batch` takes no callback URL; a
   `webhook_url` is refused with `400 invalid_parameter`.

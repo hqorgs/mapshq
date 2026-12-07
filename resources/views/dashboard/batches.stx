@@ -39,6 +39,8 @@ interface Delivery {
 interface Batch {
   id: string
   project: { uuid: string, name: string }
+  /** `search` geocodes each row, `verify` checks a structured address (#142). */
+  mode: 'search' | 'verify'
   status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
   rows: number
   processed: number
@@ -176,7 +178,7 @@ setInterval(() => {
     <header class="flex flex-wrap gap-3 items-start justify-between">
       <div class="min-w-0">
         <p class="break-all font-mono text-fg text-sm">{{ batch.id }}</p>
-        <p class="mt-0.5 text-fg-muted text-xs">{{ batch.project.name }} · submitted {{ moment(batch.created_at) }}</p>
+        <p class="mt-0.5 text-fg-muted text-xs">{{ batch.project.name }} · <span data-batch-mode>{{ batch.mode === 'verify' ? 'verification' : 'geocoding' }}</span> · submitted {{ moment(batch.created_at) }}</p>
       </div>
       <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${STATUS_TONE[batch.status]}`" data-batch-status>{{ batch.status }}</span>
     </header>
@@ -185,7 +187,7 @@ setInterval(() => {
       <div class="overflow-hidden h-2 bg-surface-sunken rounded-pill" role="progressbar" :aria-valuenow="percent(batch)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${batch.id} progress`">
         <div class="h-full bg-accent-solid" :style="`width: ${percent(batch)}%`"></div>
       </div>
-      <p class="mt-2 text-fg-muted text-xs">{{ count(batch.processed) }} of {{ count(batch.rows) }} rows processed · {{ count(batch.matched) }} matched</p>
+      <p class="mt-2 text-fg-muted text-xs">{{ count(batch.processed) }} of {{ count(batch.rows) }} rows processed · {{ count(batch.matched) }} {{ batch.mode === 'verify' ? 'verified' : 'matched' }}</p>
     </div>
 
     <dl class="grid gap-3 sm:grid-cols-3 mt-4 text-xs">

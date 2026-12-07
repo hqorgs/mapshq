@@ -7,6 +7,6 @@ export default defineListener({
   async handle(event) {
     if (!event.notify.email)
       return
-    await mailBatchEnded({ outcome: 'failed', teamId: event.teamId, projectId: event.projectId, apiKeyId: event.apiKeyId, id: event.id, rows: event.rows, processed: event.processed, refundedRows: event.refundedRows })
+    await mailBatchEnded({ outcome: 'failed', teamId: event.teamId, projectId: event.projectId, apiKeyId: event.apiKeyId, id: event.id, mode: event.mode, rows: event.rows, processed: event.processed, refundedRows: event.refundedRows })
   },
 })

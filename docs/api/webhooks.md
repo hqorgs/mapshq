@@ -19,8 +19,8 @@ most 10 endpoints.
 | `quota.exceeded` | A plan without overage (Free) used its whole monthly allowance of a meter. Requests are refused until `resets_at`; sent once per meter per month | `meter`, `period`, `used`, `limit`, `resets_at` |
 | `subscription.updated` | The plan, the subscription's status or its end date changed | `plan`, `status`, `previous_plan`, `previous_status`, `ends_at` |
 | `payment.failed` | A renewal payment failed. `next_attempt` is null once retries have stopped | `attempt`, `next_attempt` |
-| `batch.completed` | A batch geocoding job finished. Download the results from `result_url` with a secret key before `result_expires_at` | `id`, `status`, `rows`, `processed`, `matched`, `result_url`, `result_expires_at`, `created_at`, `finished_at` |
-| `batch.failed` | A batch geocoding job stopped for good. The `refunded_rows` rows it never ran went back to the allowance | `id`, `status`, `rows`, `processed`, `refunded_rows`, `created_at`, `finished_at` |
+| `batch.completed` | A batch geocoding job finished. Download the results from `result_url` with a secret key before `result_expires_at` | `id`, `mode`, `status`, `rows`, `processed`, `matched`, `result_url`, `result_expires_at`, `created_at`, `finished_at` |
+| `batch.failed` | A batch geocoding job stopped for good. The `refunded_rows` rows it never ran went back to the allowance | `id`, `mode`, `status`, `rows`, `processed`, `refunded_rows`, `created_at`, `finished_at` |
 | `webhook.test` | You asked for a test event | `message` |
 
 Every event's `data` also carries `api_version` (`v1`) and `team_id`. A batch job is reported
