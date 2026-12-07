@@ -9,6 +9,8 @@ const loghq = {
   key: services.loghq.key,
   baseUrl: services.loghq.url,
   project: env.LOGHQ_PROJECT || env.APP_NAME,
+  // Every MapsHQ line is on one channel (#102): `channel:mapshq` in LogHQ.
+  channel: 'mapshq',
   level: 'info',
   environments: REMOTE_TELEMETRY_ENVIRONMENTS,
 } satisfies LogHqLoggingOptions
