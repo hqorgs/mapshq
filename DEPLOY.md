@@ -1,7 +1,7 @@
 # Deploying MapsHQ
 
-MapsHQ runs on **one AWS EC2 box** (Graviton, `m7g.large`, 8 GiB) deployed by `buddy deploy`
-through ts-cloud, with Typesense, Postgres and Redis on the box and a separate data volume. `mapshq.org` is
+MapsHQ runs as a tenant of **the shared HQ host**, deployed by `buddy deploy` through ts-cloud,
+using that host's Typesense, Postgres and Redis. `mapshq.org` is
 registered at Porkbun and its DNS is served by Cloudflare. Live since 2026-12-06.
 
 Map tiles are **not** deployed from here: they stay in the existing R2 bucket behind the tiles
@@ -74,8 +74,8 @@ is stacksjs/ts-cloud#273. Confirm afterwards with the two requests under "Checki
 ### Checking the edge
 
 ```bash
-# Straight to the box: refused.
-curl -sk -o /dev/null -w '%{http_code}\n' --resolve mapshq.org:443:52.200.164.234 https://mapshq.org/
+# Straight to the host: no answer (000). Port 443 there does not accept the public internet.
+curl -sk -m 8 -o /dev/null -w '%{http_code}\n' --resolve mapshq.org:443:184.197.11.148 https://mapshq.org/
 # Through Cloudflare: 200, and an asset is a HIT on the second request.
 curl -sI https://mapshq.org/ | grep -i '^server'
 curl -sI https://mapshq.org/favicon.svg | grep -i cf-cache-status
