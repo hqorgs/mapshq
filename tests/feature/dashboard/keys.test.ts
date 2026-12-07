@@ -86,7 +86,7 @@ describe('API keys page (#122): rendering', () => {
 
   it('is behind the auth middleware', async () => {
     const source = await Bun.file(PAGE).text()
-    expect(source).toContain('definePageMeta({ middleware: [\'auth\'] })')
+    expect(source).toContain('definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')
   })
 })
 

@@ -94,7 +94,8 @@ describe('settings pages (#125): rendering', () => {
   it('renders every page on the dashboard layout, behind auth, with Settings active in the sidebar', () => {
     for (const page of Object.keys(PAGES) as Page[]) {
       expect(html[page]).toContain('data-area="dashboard"')
-      expect(source[page]).toContain('definePageMeta({ middleware: [\'auth\'] })')
+      // The team two-factor requirement holds every page but the one a member enrols on (#125).
+      expect(source[page]).toContain(page === 'security' ? 'definePageMeta({ middleware: [\'auth\'] })' : 'definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')
       expect(source[page]).toContain('const navActive = \'/dashboard/settings\'')
       expect(html[page]).toMatch(/href="\/dashboard\/settings"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/settings"/)
     }

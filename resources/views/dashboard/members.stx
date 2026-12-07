@@ -17,7 +17,7 @@
 import auth from '~/config/auth'
 import mapshq from '~/config/mapshq'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Members'
 const navActive = '/dashboard/members'

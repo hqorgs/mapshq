@@ -13,7 +13,7 @@
  */
 import { plans } from '~/resources/data/billing'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Billing'
 const navActive = '/dashboard/billing'

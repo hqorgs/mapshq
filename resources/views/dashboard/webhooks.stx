@@ -13,7 +13,7 @@
 import mapshq from '~/config/mapshq'
 import notification from '~/config/notification'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Webhooks'
 const navActive = '/dashboard/webhooks'

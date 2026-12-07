@@ -51,7 +51,7 @@ describe('audit log page (#125): rendering', () => {
     expect(html).toContain('data-area="dashboard"')
     expect(html).toContain('<title>Audit log · MapsHQ</title>')
     expect(html).toMatch(/href="\/dashboard\/audit"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/audit"/)
-    expect(await Bun.file(PAGE).text()).toContain('definePageMeta({ middleware: [\'auth\'] })')
+    expect(await Bun.file(PAGE).text()).toContain('definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')
   })
 
   it('has the actor, action and date filters, the export link, the list, paging and its empty and refused states', () => {

@@ -11,7 +11,7 @@
  */
 import mapshq from '~/config/mapshq'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Audit log'
 const navActive = '/dashboard/audit'

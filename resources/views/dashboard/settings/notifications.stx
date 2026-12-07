@@ -12,7 +12,7 @@
  * Security alerts about the person's own account and a key suspended for
  * abuse are not notices: they always go out, and the page says so.
  */
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Notifications'
 const navActive = '/dashboard/settings'

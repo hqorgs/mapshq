@@ -18,7 +18,7 @@ import { config } from '@stacksjs/config'
 import { KEY_SCOPES, PUBLISHABLE_SCOPES } from '~/app/Support/apiKeys'
 import auth from '~/config/auth'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'API keys'
 const navActive = '/dashboard/keys'

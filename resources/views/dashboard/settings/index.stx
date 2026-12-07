@@ -18,7 +18,7 @@
  */
 import auth from '~/config/auth'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Team settings'
 const navActive = '/dashboard/settings'

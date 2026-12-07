@@ -73,8 +73,24 @@ route.group({ prefix: '/legal/terms', middleware: ['auth', 'team'] }, () => {
 // holds. Every member may read it and the team's settings; owners and admins
 // change the settings (default project, early usage warnings).
 route.get('/team', 'Actions/Team/TeamContextAction').middleware(['auth', 'team'])
-route.get('/team/settings', 'Actions/Team/TeamSettingsAction').middleware(['auth', 'team'])
+route.get('/team/settings', 'Actions/Team/TeamSettingsAction').middleware(['auth', 'team', 'twoFactor'])
 route.patch('/team/settings', 'Actions/Team/UpdateTeamSettingsAction').middleware(['auth', 'team', 'twoFactor', teamCan('members.manage')])
+
+// The framework's people routes for a team (storage/framework/defaults/routes/dashboard.ts),
+// registered here first so they also pass the team two-factor requirement (#125): a
+// member without a second factor cannot list, invite, change or remove people, rename,
+// delete or hand the team over, while the team in `{id}` requires one. Same actions and
+// rate limits as the framework's; first registration wins. Switching to and leaving a
+// team stay open.
+route.patch('/teams/{id}', 'Actions/Teams/UpdateTeamAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(20, 'minute')
+route.delete('/teams/{id}', 'Actions/Teams/DeleteTeamAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(5, 'minute')
+route.get('/teams/{id}/people', 'Actions/Teams/TeamPeopleAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(60, 'minute')
+route.post('/teams/{id}/invitations', 'Actions/Teams/InviteTeamMemberAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(20, 'minute')
+route.post('/teams/{id}/invitations/{invitationId}/resend', 'Actions/Teams/ResendTeamInvitationAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(10, 'minute')
+route.delete('/teams/{id}/invitations/{invitationId}', 'Actions/Teams/RevokeTeamInvitationAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(30, 'minute')
+route.patch('/teams/{id}/members/{memberId}', 'Actions/Teams/UpdateTeamMemberAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(30, 'minute')
+route.delete('/teams/{id}/members/{memberId}', 'Actions/Teams/RemoveTeamMemberAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(30, 'minute')
+route.post('/teams/{id}/transfer-ownership', 'Actions/Teams/TransferTeamOwnershipAction').middleware(['auth', 'twoFactor:pathTeam']).rateLimit(5, 'minute')
 
 // Which team emails the signed-in person receives (#125), in every team.
 route.get('/account/notifications', 'Actions/Account/NotificationSettingsAction').middleware(['auth'])
@@ -129,7 +145,7 @@ route.group({ prefix: '/billing', middleware: ['auth', 'verified', 'twoFactor', 
 
 // The current team's usage this month (#121, #123): GET /v1/usage for the
 // dashboard, signed in rather than keyed. Every role may see it.
-route.get('/usage', 'Actions/Usage/TeamUsageAction').middleware(['auth', 'team', teamCan('usage.view')])
+route.get('/usage', 'Actions/Usage/TeamUsageAction').middleware(['auth', 'team', 'twoFactor', teamCan('usage.view')])
 
 // The dashboard playground (#124): the `/v1` actions, run for a key of the
 // current team that the member chose by id (app/Middleware/PlaygroundKey.ts),

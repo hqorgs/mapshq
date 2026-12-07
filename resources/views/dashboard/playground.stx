@@ -19,7 +19,7 @@
  */
 import { config } from '@stacksjs/config'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Playground'
 const navActive = '/dashboard/playground'

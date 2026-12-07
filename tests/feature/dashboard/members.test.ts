@@ -45,7 +45,7 @@ describe('members page (#125): rendering', () => {
     expect(html).toContain('data-area="dashboard"')
     expect(html).toContain('<title>Members · MapsHQ</title>')
     expect(html).toMatch(/href="\/dashboard\/members"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/members"/)
-    expect(await Bun.file(PAGE).text()).toContain('definePageMeta({ middleware: [\'auth\'] })')
+    expect(await Bun.file(PAGE).text()).toContain('definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')
   })
 
   it('reads /api/team first and loads people only for a role holding members.manage', () => {

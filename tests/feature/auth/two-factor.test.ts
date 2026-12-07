@@ -267,6 +267,56 @@ describe('a team that requires two-factor authentication (#72)', () => {
     expect(((await refused.json()) as { error: string }).error).toContain('two-factor')
   })
 
+  it('holds back the whole dashboard and the team\'s APIs, but not the page to enrol on (#125)', async () => {
+    const eve = await person('Eve')
+    await TeamMember.create({ team_id: teamId, user_id: eve.id, role: 'admin', status: 'active' })
+
+    // Every dashboard page but security declares it; Stacks runs page middleware like route middleware.
+    const pages = [...new Bun.Glob('resources/views/dashboard/**/*.stx').scanSync('.')]
+    expect(pages.length).toBeGreaterThan(10)
+    for (const page of pages) {
+      const source = await Bun.file(page).text()
+      if (!source.includes('definePageMeta('))
+        continue
+      expect(source).toContain(page.endsWith('settings/security.stx') ? 'definePageMeta({ middleware: [\'auth\'] })' : 'definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')
+    }
+
+    // The overview's usage, and the framework's people routes for this team.
+    const inTeam = () => actingAs(eve).withHeaders({ Cookie: `active_team=${teamId}` })
+    for (const path of ['/api/usage', '/api/team/settings', `/api/teams/${teamId}/people`]) {
+      const refused = await inTeam().get(path)
+      expect(refused.status).toBe(403)
+      expect(await refused.json()).toMatchObject({ code: 'two_factor_required' })
+    }
+    const invite = await inTeam().post(`/api/teams/${teamId}/invitations`, { email: 'zed@example.com', role: 'member' })
+    expect(invite.status).toBe(403)
+    expect(await invite.json()).toMatchObject({ code: 'two_factor_required' })
+    // Nor rename or delete it.
+    for (const refused of [await inTeam().patch(`/api/teams/${teamId}`, { name: 'Renamed' }), await inTeam().delete(`/api/teams/${teamId}`, { name: 'x', password: 'x' })]) {
+      expect(refused.status).toBe(403)
+      expect(await refused.json()).toMatchObject({ code: 'two_factor_required' })
+    }
+
+    // Switching to another team that does not require it changes nothing for this one.
+    const other = await teamOf({ owner: eve })
+    const inOther = () => actingAs(eve).withHeaders({ Cookie: `active_team=${other}` })
+    expect((await inOther().get(`/api/teams/${teamId}/people`)).status).toBe(403)
+    // ...while the other team's own people, and its usage, are hers to see.
+    expect((await inOther().get(`/api/teams/${other}/people`)).status).toBe(200)
+    expect((await inOther().get('/api/usage')).status).toBe(200)
+    // A team she is not in answers as the framework does, saying nothing of its policy.
+    const stranger = await teamOf({ owner: await person('Fay') })
+    await db.updateTable('teams').set({ require_two_factor: true } as never).where('id', '=', stranger).execute()
+    expect((await actingAs(eve).get(`/api/teams/${stranger}/people`)).status).toBe(404)
+
+    // What she needs to enrol stays open.
+    expect((await inTeam().get('/api/team/security')).status).toBe(200)
+
+    await addPasskey(eve)
+    expect((await actingAs(eve).get(`/api/teams/${teamId}/people`)).status).toBe(200)
+    expect((await actingAs(eve).withHeaders({ Cookie: `active_team=${teamId}` }).get('/api/usage')).status).toBe(200)
+  })
+
   it('can be turned off again', async () => {
     expect((await actingAs(ada).patch('/api/team/security', { require_two_factor: false })).status).toBe(200)
     const cid = await person('Dee')

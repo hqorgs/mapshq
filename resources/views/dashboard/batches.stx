@@ -14,7 +14,7 @@
  */
 import mapshq from '~/config/mapshq'
 
-definePageMeta({ middleware: ['auth'] })
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
 const pageTitle = 'Batches'
 const navActive = '/dashboard/batches'
