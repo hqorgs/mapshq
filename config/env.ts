@@ -637,6 +637,21 @@ const envSchema = defineEnv({
     default: 10,
   },
 
+  // Request logs (#102, config/mapshq.ts `logging`): the share of ordinary answers
+  // logged, the time past which every answer is, and the most lines a minute.
+  MAPS_LOG_SAMPLE_RATE: {
+    validation: schema.number(),
+    default: 0.01,
+  },
+  MAPS_LOG_SLOW_MS: {
+    validation: schema.number(),
+    default: 60,
+  },
+  MAPS_LOG_MAX_PER_MINUTE: {
+    validation: schema.number(),
+    default: 6000,
+  },
+
   // Tier 1 engine (#14, config/mapshq.ts `engine`).
   MAPS_ENGINE: {
     validation: schema.enum(['typesense', 'meilisearch', 'memory']),

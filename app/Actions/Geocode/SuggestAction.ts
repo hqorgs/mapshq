@@ -85,6 +85,8 @@ export default new Action({
       headers.set('X-MapsHQ-Billable', billing.unit)
       if (billing.restarted)
         headers.set('X-MapsHQ-Session', 'new') // the token's limit was reached, it was closed by a retrieve, or it went idle
+      // For the request log (#102, app/Support/requestLog.ts).
+      Object.assign(request, { _resultCount: outcome.body.results.length })
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })
     }
     catch (error) {

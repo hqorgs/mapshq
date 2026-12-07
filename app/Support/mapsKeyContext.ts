@@ -13,9 +13,11 @@ import type { UsageSource } from '../Models/UsageDaily'
 import type { EndpointMeter } from '../Billing/meter'
 import { entitlementsFor } from '../Billing/entitlements'
 import { recordRequest } from '../Billing/request-stats'
+import { getTraceId } from '@stacksjs/router'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
 import { isKeyThrottled } from '../Security/abuse'
 import { projectTeamId } from './projects'
+import { logRequest } from './requestLog'
 import { teamSuspension } from './suspension'
 
 /** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
@@ -62,17 +64,23 @@ export function attachMapsKey(request: object, context: MapsKeyContext): void {
 }
 
 interface ObservableRequest {
+  method?: string
+  url?: string
   headers?: Headers
+  _requestId?: string
   _middlewareParams?: Record<string, unknown>
   _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
+  /** How many results the answer held, set by the action that built it (#102). */
+  _resultCount?: number
 }
 
 /**
  * Count the answer this request gets, whatever it is (#121): a success, the
  * limiter's 429, a quota refusal or an error, with its time and the caller's
- * country. Only metered routes (`meter:<endpoint>`) are counted, under the
- * endpoint meter the route names; a request is counted once, whatever it is
- * billed as.
+ * country, and log it when the request-log rules say so (#102,
+ * app/Support/requestLog.ts). Only metered routes (`meter:<endpoint>`) are
+ * counted, under the endpoint meter the route names; a request is counted
+ * once, whatever it is billed as.
  */
 function observeRequest(request: ObservableRequest, context: MapsKeyContext): void {
   const meter = String(request._middlewareParams?.meter ?? '').split(',')[0]!.trim()
@@ -80,14 +88,31 @@ function observeRequest(request: ObservableRequest, context: MapsKeyContext): vo
     return
   const endpoint = meter as EndpointMeter
   const country = request.headers?.get?.('cf-ipcountry') ?? null
-  ;(request._afterResponse ??= []).push(({ status, durationMs }) => recordRequest({
-    teamId: context.teamId,
-    projectId: context.projectId,
-    keyId: context.key.id,
-    endpoint,
-    status,
-    durationMs,
-    country,
-    source: context.source,
-  }))
+  const requestId = request._requestId ?? getTraceId() ?? null
+  ;(request._afterResponse ??= []).push(({ status, durationMs }) => {
+    recordRequest({
+      teamId: context.teamId,
+      projectId: context.projectId,
+      keyId: context.key.id,
+      endpoint,
+      status,
+      durationMs,
+      country,
+      source: context.source,
+    })
+    logRequest({
+      requestId,
+      method: request.method ?? 'GET',
+      url: request.url ?? '',
+      status,
+      durationMs,
+      endpoint,
+      teamId: context.teamId,
+      projectId: context.projectId,
+      keyId: context.key.id,
+      source: context.source,
+      country,
+      results: request._resultCount,
+    })
+  })
 }

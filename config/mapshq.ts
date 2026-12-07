@@ -180,6 +180,21 @@ const mapshq = {
   },
 
   /**
+   * Request logs (#102, app/Support/requestLog.ts, docs/operations/logging.md):
+   * one structured line per `/v1` answer to LogHQ, channel `mapshq`. Every
+   * error and every answer slower than `slowMs` (the suggest p95 budget) is
+   * logged; other answers, 429s among them, one in `1 / sampleRate`. A line
+   * never holds the query, only `redactQuery`'s hash, length and shape, unless
+   * staff turned on `debug-query-logging` for the team. At most `maxPerMinute`
+   * lines a minute leave a process; the rest are counted as dropped.
+   */
+  logging: {
+    sampleRate: env.MAPS_LOG_SAMPLE_RATE ?? 0.01,
+    slowMs: env.MAPS_LOG_SLOW_MS ?? 60,
+    maxPerMinute: env.MAPS_LOG_MAX_PER_MINUTE ?? 6000,
+  },
+
+  /**
    * Monthly allowances (#80, app/Billing/policy.ts). A plan without overage
    * (Free) is refused once its allowance is spent; a paid plan is served and
    * bills the overage (#79).

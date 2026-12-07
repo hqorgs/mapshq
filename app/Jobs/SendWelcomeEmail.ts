@@ -22,7 +22,6 @@ export default new Job({
       return
     }
 
-    log.debug(`[job] Sending welcome email to ${email}`)
 
     const { html, text } = await template('welcome', {
       subject: 'Welcome!',
@@ -40,7 +39,8 @@ export default new Job({
       text,
     })
 
-    log.info(`[job] Welcome email sent to ${email}`)
+    // The address is personal data and stays out of the logs (#102, #112).
+    log.info('[job] Welcome email sent')
   },
 })
 

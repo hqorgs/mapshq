@@ -62,6 +62,8 @@ export default new Action({
       })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
+      // For the request log (#102, app/Support/requestLog.ts).
+      Object.assign(request, { _resultCount: outcome.body.results.length })
       return new Response(JSON.stringify(outcome.body), { status: 200, headers })
     }
     catch (error) {

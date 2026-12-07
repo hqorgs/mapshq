@@ -65,6 +65,8 @@ export default new Action({
       const release = activeRelease()
       if (release)
         headers.set('X-MapsHQ-Release', release.id)
+      // For the request log (#102, app/Support/requestLog.ts).
+      Object.assign(request, { _resultCount: body.results.length })
       return new Response(JSON.stringify(body), { status: 200, headers })
     }
     catch (error) {

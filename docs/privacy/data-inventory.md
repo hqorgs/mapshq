@@ -11,7 +11,7 @@ end-user queries are therefore processed in the United States until the EU-only 
 
 | Category | Where | Purpose | Retention | Who can read it |
 |---|---|---|---|---|
-| End-user queries | Never stored verbatim. Request logs keep `redactQuery` output only: a keyed hash, the length, the token shape | Abuse detection, cache tuning, repeat counting | Request logs: 30 days | MapsHQ operators |
+| End-user queries | Never stored verbatim. Request logs (LogHQ, sampled, `docs/operations/logging.md`) keep `redactQuery` output only: a keyed hash, the length, the token shape. The one exception: while staff have a team on `debug-query-logging` for a support case, with the team's consent and an end date, that team's lines carry the query as typed | Abuse detection, cache tuning, repeat counting, support cases | Request logs: 30 days | MapsHQ operators |
 | End-user IP addresses | Memory only (rate limiting, `CF-IPCountry` defaulting); stored truncated (`truncateIp`: IPv4 /24, IPv6 /48) | Rate limiting, abuse detection | With the request log: 30 days | MapsHQ operators |
 | Suggest session tokens | Memory and the usage counter; random, client-generated, not linked to an end user | Billing a typing session as one unit | 24 hours | Nobody reads them individually |
 | Enumeration counters | Shared cache, per key and ten-minute window: keyed hashes of a query's first three characters and of the street beside a house number, the number, a 0.05° proximity cell, counts. No query text | Scraping and enumeration detection (#67) | Expire one window after the window they count (about 20 minutes) | Nobody reads them individually |
