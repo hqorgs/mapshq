@@ -19,14 +19,17 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
-import type { RedirectLookup, StreetLookup, StreetRef } from './AddressStore'
+import type { PostcodeLookup, RedirectLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
+import type { PostcodeRecord } from './postcodes'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { resolveLocation } from './location'
 import { buildHypotheses } from './Query/hypotheses'
+import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
+import { findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { rank } from './rank'
@@ -61,6 +64,8 @@ export interface SuggestDeps {
     lookupStreets: (ids: ReadonlyArray<StreetRef>) => Promise<StreetLookup>
     /** What an id the release no longer serves became (#58); `/v1/retrieve` only. */
     redirect?: (id: string) => Promise<RedirectLookup>
+    /** A full unit postcode (#30, #156). */
+    lookupPostcode?: (code: string, country: string) => Promise<PostcodeLookup>
   } | null
   /** Active release id, reported in `X-MapsHQ-Release` even when Tier 2 is not probed. */
   release?: string
@@ -103,7 +108,7 @@ function kindsFor(types: GeoParams['types']): StreetKind[] | undefined {
   return [...kinds]
 }
 
-function inBbox(hit: StreetHit, bbox: NonNullable<GeoParams['bbox']>): boolean {
+function inBbox(hit: Pick<StreetHit, 'document'>, bbox: NonNullable<GeoParams['bbox']>): boolean {
   const [w, s, e, n] = bbox
   const { lat, lng } = hit.document.location
   if (lat < s || lat > n)
@@ -138,6 +143,25 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     return { body, timings, degraded: false, ...(deps.release ? { release: deps.release } : {}) }
   }
 
+  // A full unit postcode (`SW1A 2AA`) is answered from Tier 2 and shown first (#156).
+  const wantsPostcode = !params.types || params.types.includes('postcode')
+  const units: PostcodeRecord[] = []
+  let unitsDegraded = false
+  if (wantsPostcode) {
+    for (const reading of unitPostcodeReadings(q, params.countries)) {
+      try {
+        const record = await findPostcode(reading, deps)
+        if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
+      }
+      catch (error) {
+        if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+        unitsDegraded = true
+      }
+    }
+  }
+  if (params.types?.every(t => t === 'postcode'))
+    return suggestPostcodes(q, request, deps, config, { units, degraded: unitsDegraded, timings, lap, remaining: () => Math.max(1, config.deadlineMs - (now() - start)) })
+
   // 1. Parse into at most two readings.
   const hypotheses = buildHypotheses(tokenize(q), {
     ...(params.countries ? { countries: params.countries } : {}),
@@ -149,7 +173,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     for (const h of hypotheses) h.search.prefix = false
   }
   lap('parse')
-  if (!hypotheses.length)
+  if (!hypotheses.length && !units.length)
     return empty()
 
   const kinds = kindsFor(params.types)
@@ -265,10 +289,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   })
   lap('rank')
 
-  // 5. Format with each result's own country profile.
-  const sources = new Set<string>()
+  // 5. Format with each result's own country profile, unit postcodes first.
+  const sources = new Set<string>(units.map(u => u.source))
   const publicIds: string[] = []
-  const results: ResultCandidate[] = ranked.map((r) => {
+  const results: ResultCandidate[] = units.map(u => postcodeCandidate(u))
+  const textResults: ResultCandidate[] = ranked.slice(0, Math.max(0, params.limit - units.length)).map((r) => {
     const res = r.resolution
     const hit = res && res.numberHit !== 'none'
     const doc = r.hit.document
@@ -290,12 +315,78 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       ...(res ? { confidence: res.confidence, accuracy: res.accuracy } : {}),
     }
   })
+  results.push(...textResults)
   const body = formatResults(results, deps.attribution([...sources]), { bbox: false, ...(params.language ? { language: params.language } : {}) })
   if (request.debug)
-    (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
+    (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
   lap('format')
 
-  return { body, timings, degraded, ...(release ? { release } : {}) }
+  return { body, timings, degraded: degraded || unitsDegraded, ...(release ? { release } : {}) }
+}
+
+interface PostcodeSuggestState {
+  units: PostcodeRecord[]
+  degraded: boolean
+  timings: SuggestOutcome['timings']
+  lap: (stage: SuggestStage) => void
+  remaining: () => number
+}
+
+/**
+ * `types=postcode` (#156): postcodes as they are typed. The part of the
+ * query that names an area is searched as a prefix among the postcode
+ * documents of the countries in scope (`SW1A 2` finds `SW1A`, `750` finds
+ * `75001` to `75020`), after any unit postcode the whole query is.
+ */
+async function suggestPostcodes(q: string, request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig, state: PostcodeSuggestState): Promise<SuggestOutcome> {
+  const { params } = request
+  const scope = params.countries?.length ? params.countries : Object.keys(POSTCODE_PATTERNS)
+  const byPrefix = new Map<string, string[]>()
+  for (const country of scope) {
+    const prefix = postcodeAreaPrefix(country, q)
+    if (prefix) byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), country.toUpperCase()])
+  }
+  state.lap('parse')
+  const searches: StreetHypothesis[] = [...byPrefix.entries()].map(([text, countries]) => ({
+    text,
+    prefix: !request.complete,
+    countries,
+    kinds: ['postcode'],
+    limit: config.candidatesPerHypothesis,
+    ...(params.proximity ? { proximity: params.proximity } : {}),
+    ...(params.bbox ? { bbox: params.bbox } : {}),
+  }))
+  let hits: StreetHit[] = []
+  if (searches.length) {
+    const signal = AbortSignal.timeout(state.remaining())
+    try {
+      hits = (await deps.index.search(searches, { signal, cutoffMs: state.remaining() })).flat()
+    }
+    catch (error) {
+      if (signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
+        throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
+      throw error
+    }
+  }
+  state.lap('tier1')
+  // An exact area first, then by text match, then the larger area, then nearer.
+  const exact = new Set(byPrefix.keys())
+  const seen = new Set<string>()
+  const areas = hits
+    .filter(h => h.document.kind === 'postcode' && (!params.bbox || inBbox(h, params.bbox)))
+    .sort((a, b) => Number(exact.has(b.document.name)) - Number(exact.has(a.document.name))
+      || b.textScore - a.textScore
+      || b.document.importance - a.document.importance
+      || (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0))
+    .filter(h => !seen.has(h.document.id) && seen.add(h.document.id))
+  state.lap('rank')
+  const candidates: ResultCandidate[] = [
+    ...state.units.map(u => postcodeCandidate(u)),
+    ...areas.map(h => ({ document: h.document, id: encodeFeatureId({ kind: 'postcode', id: h.document.id }), source: h.document.source ?? 'mapshq', relevance: exact.has(h.document.name) ? 1 : Math.max(0, Math.min(1, h.textScore)) })),
+  ].slice(0, params.limit)
+  const body = formatResults(candidates, deps.attribution([...new Set(candidates.map(c => c.source))]), { bbox: false, ...(params.language ? { language: params.language } : {}) })
+  state.lap('format')
+  return { body, timings: state.timings, degraded: state.degraded, ...(deps.release ? { release: deps.release } : {}) }
 }
 
 /**

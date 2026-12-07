@@ -18,6 +18,7 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse'])
   route.get('/attribution', 'Actions/Geocode/AttributionAction')
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
+  route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
 })
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.

@@ -1605,7 +1605,8 @@
               "geocode_requests",
               "reverse_requests",
               "verify_requests",
-              "batch_rows"
+              "batch_rows",
+              "postcode_requests"
             ]
           },
           {
@@ -2320,7 +2321,7 @@
       }
     ]
   },
-  "hash": "638520f5bc0f8f0151738004b57a859aad53b65b911f819ecfa5ab30f410e76e",
+  "hash": "718ebebffa272ab3eb314b59fdd78195220a92ad5515e07f4e3d134c0a5511f8",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-07T01:33:14.737Z"
+  "updatedAt": "2026-12-07T02:32:26.430Z"
 }

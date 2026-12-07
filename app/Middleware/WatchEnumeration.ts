@@ -13,7 +13,7 @@ interface WatchedRequest {
   _parsedSearchParams?: URLSearchParams
 }
 
-const ENDPOINTS = new Set<string>(['suggest', 'search', 'reverse', 'retrieve'])
+const ENDPOINTS = new Set<string>(['suggest', 'search', 'reverse', 'retrieve', 'postcode'])
 
 function coordinate(params: URLSearchParams): { lat: number, lng: number } | null {
   const proximity = params.get('proximity')
@@ -31,6 +31,25 @@ function coordinate(params: URLSearchParams): { lat: number, lng: number } | nul
     return null
   const point = { lat: Number(lat), lng: Number(lng) }
   return Number.isFinite(point.lat) && Number.isFinite(point.lng) ? point : null
+}
+
+/**
+ * The text a request asked for. A postcode lookup carries it in the path
+ * (`/v1/postcodes/GB/SW1A2AA`), so a sweep through a country's postcodes
+ * shows the same prefix and sequence signals a sweep through suggest does.
+ */
+function queryOf(endpoint: GeocodeEndpoint, url: URL, params: URLSearchParams): string | null {
+  if (endpoint !== 'postcode')
+    return params.get('q')
+  const last = url.pathname.split('/').filter(Boolean).pop()
+  if (!last)
+    return null
+  try {
+    return decodeURIComponent(last)
+  }
+  catch {
+    return last
+  }
 }
 
 /**
@@ -56,8 +75,9 @@ export default new Middleware({
     ;(req._afterResponse ??= []).push(({ status }) => {
       if (status >= 400)
         return
-      const params = (req._parsedSearchParams ??= new URL(req.url).searchParams)
-      const features = featuresOf({ endpoint, q: params.get('q'), sessionToken: params.get('session_token'), proximity: coordinate(params) })
+      const url = new URL(req.url)
+      const params = (req._parsedSearchParams ??= url.searchParams)
+      const features = featuresOf({ endpoint, q: queryOf(endpoint, url, params), sessionToken: params.get('session_token'), proximity: coordinate(params) })
       recordQuery(key.id, features).catch((error: unknown) => log.warn(`[abuse] could not count a request for key ${key.id}: ${error instanceof Error ? error.message : String(error)}`))
     })
   },

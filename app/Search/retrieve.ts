@@ -8,7 +8,8 @@
  * the release's redirects (#58). A merged feature answers as its successor,
  * with the successor's id in the body and in `X-MapsHQ-Current-Id`; an
  * address follows its street and keeps its number. A removed feature answers
- * 410 `gone`. An id no release ever issued answers 404.
+ * 410 `gone`. An id no release ever issued answers 404. A unit postcode
+ * (#156) is read from Tier 2 again.
  */
 
 import type { FeatureRef } from './FeatureId'
@@ -19,6 +20,7 @@ import { ApiError } from '../Support/ApiError'
 import { decodeFeatureId, decodePointId, encodeFeatureId, FeatureIdError } from './FeatureId'
 import { resolveLocation } from './location'
 import { formatResults } from './format'
+import { findUnitById, postcodeCandidate } from './postcodes'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 
@@ -46,6 +48,16 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
   catch (error) {
     if (error instanceof FeatureIdError) throw new ApiError('not_found', `No feature has the id ${id}`)
     throw error
+  }
+
+  // A unit postcode (#156) lives in Tier 2, under the area document its id names.
+  if (ref.kind === 'postcode' && ref.postcode) {
+    const unit = await findUnitById(ref.id, ref.postcode, deps)
+    if (!unit)
+      throw new ApiError('not_found', `No feature has the id ${id} in the current release`)
+    const candidate = postcodeCandidate(unit)
+    const body = formatResults([candidate], deps.attribution([candidate.source]), { ...(options.language ? { language: options.language } : {}) })
+    return { body, degraded: false, ...(deps.release ? { release: deps.release } : {}) }
   }
 
   let [doc] = await deps.index.get([ref.id])

@@ -470,6 +470,177 @@
         }
       }
     },
+    "/v1/postcodes/{country}/{code}": {
+      "get": {
+        "operationId": "postcode",
+        "summary": "Look up one postcode",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "path",
+            "required": true,
+            "description": "ISO 3166-1 alpha-2 code of a covered country",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "The postcode or postcode area, in any case, with or without its space or country prefix",
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "postcode",
+                    "attribution"
+                  ],
+                  "properties": {
+                    "postcode": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "code",
+                        "country_code",
+                        "level",
+                        "area",
+                        "center",
+                        "bbox",
+                        "addresses",
+                        "localities",
+                        "hierarchy",
+                        "source"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Public id; retrievable with GET /v1/retrieve/{id}"
+                        },
+                        "code": {
+                          "type": "string",
+                          "description": "Canonical display form"
+                        },
+                        "country_code": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "unit",
+                            "area"
+                          ]
+                        },
+                        "area": {
+                          "type": "string"
+                        },
+                        "center": {
+                          "type": "object",
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "bbox": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 4,
+                          "maxItems": 4,
+                          "description": "[west, south, east, north] of its addresses"
+                        },
+                        "addresses": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "localities": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "hierarchy": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "locality",
+                                  "region",
+                                  "country"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "source": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "attribution": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/verify": {
       "post": {
         "operationId": "verify",

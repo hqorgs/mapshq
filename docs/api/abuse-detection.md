@@ -7,7 +7,7 @@ on the same key is left alone (#67).
 
 ## What is watched
 
-Every successful `/v1/suggest`, `/v1/search`, `/v1/reverse` and `/v1/retrieve` request is
+Every successful `/v1/suggest`, `/v1/search`, `/v1/reverse`, `/v1/retrieve` and `/v1/postcodes` request is
 reduced, after the response is sent, to a few features counted per key in ten-minute windows
 (`abuse.windowMinutes` in `config/mapshq.ts`):
 

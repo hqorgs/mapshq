@@ -49,6 +49,7 @@ const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
   { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
   { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
   { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
+  { value: 'postcode_requests', label: 'Postcode lookups', billedAs: 'Requests' },
 ]
 
 // loading | ready | forbidden | error

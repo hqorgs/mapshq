@@ -6,6 +6,9 @@
  * - An `address` id adds the house number as the source spells it, and
  *   optionally a unit; both are percent-encoded, so the id stays one URL
  *   path segment whatever the number holds (`12 bis`, `12/3`, `221B`).
+ * - A `postcode` id may add a full unit postcode, compact and upper case
+ *   (`mhq:postcode:<area id>:SW1A2AA`, #156): the unit lives in Tier 2, and
+ *   `id` is the Tier 1 document of the area it belongs to.
  *
  * `mhq` is the format version: a future encoding uses another prefix and
  * this decoder keeps reading the old one. Clients must treat ids as opaque;
@@ -23,7 +26,11 @@ export interface FeatureRef {
   number?: string
   /** For `address`: the unit, when the address is a secondary one. */
   unit?: string
+  /** For `postcode`: a full unit postcode in the area `id` names, compact and upper case. */
+  postcode?: string
 }
+
+const UNIT_POSTCODE = /^[A-Z0-9]{2,10}$/
 
 const PREFIX = 'mhq'
 const UINT64_MAX = 18446744073709551615n
@@ -45,6 +52,11 @@ const part = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, c 
 
 export function encodeFeatureId(ref: FeatureRef): string {
   assertDocumentId(ref.id)
+  if (ref.postcode !== undefined) {
+    if (ref.kind !== 'postcode' || !UNIT_POSTCODE.test(ref.postcode))
+      throw new FeatureIdError('only a postcode id carries a unit postcode, compact and upper case')
+    return `${PREFIX}:postcode:${ref.id}:${ref.postcode}`
+  }
   if (ref.kind !== 'address') {
     if (ref.number !== undefined || ref.unit !== undefined)
       throw new FeatureIdError(`a ${ref.kind} id carries no house number or unit`)
@@ -64,6 +76,11 @@ export function decodeFeatureId(value: string): FeatureRef {
   if (!kind || !(FEATURE_KINDS as readonly string[]).includes(kind) || !id || rest.length)
     throw new FeatureIdError('malformed id')
   assertDocumentId(id)
+  if (kind === 'postcode' && number !== undefined) {
+    if (unit !== undefined || !UNIT_POSTCODE.test(number))
+      throw new FeatureIdError('malformed id')
+    return { kind: 'postcode', id, postcode: number }
+  }
   if (kind !== 'address') {
     if (number !== undefined)
       throw new FeatureIdError('malformed id')

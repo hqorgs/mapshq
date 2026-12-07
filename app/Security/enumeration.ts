@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { foldText } from '../Search/normalize'
 import { getSharedRedis } from '../Support/redis'
 
-export type GeocodeEndpoint = 'suggest' | 'search' | 'reverse' | 'retrieve'
+export type GeocodeEndpoint = 'suggest' | 'search' | 'reverse' | 'retrieve' | 'postcode'
 
 export interface QueryFeatures {
   endpoint: GeocodeEndpoint
