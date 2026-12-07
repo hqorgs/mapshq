@@ -35,6 +35,8 @@ export const tsCloud: TsCloudConfig = {
 
   cloud: {
     provider: 'aws',
+    // Deploy onto the shared HQ production Graviton4 r8g.xlarge box (`hq-production-app`).
+    attachTo: 'hq',
   },
 
   mode: 'server',
