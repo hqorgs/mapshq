@@ -196,6 +196,7 @@
     "RelayOutboxJob": true,
     "Release": true,
     "ReleaseExpiredHoldsJob": true,
+    "RemindCompareReviewJob": true,
     "ReportOverageJob": true,
     "RequestStat": true,
     "RequestWindow": true,

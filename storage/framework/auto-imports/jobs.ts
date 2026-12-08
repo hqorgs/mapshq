@@ -41,6 +41,7 @@ export { default as ReconcileSubscriptionsJob } from '../../../app/Jobs/Reconcil
 export { default as RefreshIndexJob } from '../../../app/Jobs/RefreshIndexJob'
 export { default as RefreshIpDatabaseJob } from '../../../app/Jobs/RefreshIpDatabaseJob'
 export { default as RefreshRegionExtractsJob } from '../../../app/Jobs/RefreshRegionExtractsJob'
+export { default as RemindCompareReviewJob } from '../../../app/Jobs/RemindCompareReviewJob'
 export { default as ReportOverageJob } from '../../../app/Jobs/ReportOverageJob'
 export { default as SendUsageNoticesJob } from '../../../app/Jobs/SendUsageNoticesJob'
 export { default as SendWelcomeEmail } from '../../../app/Jobs/SendWelcomeEmail'

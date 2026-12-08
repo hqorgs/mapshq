@@ -85,6 +85,10 @@ export default function (): void {
   // Hourly evaluation of customer monthly spend caps and custom usage alerts (#202).
   schedule.job('EvaluateSpendJob').hourly()
 
+  // The comparison pages' quarterly re-verification (#117): mails ops the day the
+  // competitor facts fall due, then weekly until lastVerified moves forward.
+  schedule.job('RemindCompareReviewJob').dailyAt('09:00')
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

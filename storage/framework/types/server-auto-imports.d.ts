@@ -282,6 +282,7 @@ declare global {
   const RefreshIndexJob: typeof import('../../../app/Jobs/RefreshIndexJob')['default']
   const RefreshIpDatabaseJob: typeof import('../../../app/Jobs/RefreshIpDatabaseJob')['default']
   const RefreshRegionExtractsJob: typeof import('../../../app/Jobs/RefreshRegionExtractsJob')['default']
+  const RemindCompareReviewJob: typeof import('../../../app/Jobs/RemindCompareReviewJob')['default']
   const ReportOverageJob: typeof import('../../../app/Jobs/ReportOverageJob')['default']
   const SendUsageNoticesJob: typeof import('../../../app/Jobs/SendUsageNoticesJob')['default']
   const SendWelcomeEmail: typeof import('../../../app/Jobs/SendWelcomeEmail')['default']

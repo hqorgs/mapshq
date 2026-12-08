@@ -1,7 +1,7 @@
 {
   "lastVerified": "2026-12-01",
   "reviewEvery": "quarter",
-  "notes": "Competitor facts for the comparison pages (#117) and the pricing calculator. Every claim carries a source id; every source carries the date it was read. Quote only the vendor's own pages. Re-verify each quarter and update lastVerified.",
+  "notes": "Competitor facts for the comparison pages (#117) and the pricing calculator. Every claim carries a source id; every source carries the date it was read. Quote only the vendor's own pages. Re-verify each quarter and update lastVerified; RemindCompareReviewJob mails ops when it falls due (app/Compare/review.ts).",
   "scenarios": [
     { "key": "hobby", "label": "Hobby", "sessions": 10000, "requests": 10000 },
     { "key": "growing", "label": "Growing", "sessions": 100000, "requests": 100000 },
