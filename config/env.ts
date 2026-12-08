@@ -764,6 +764,16 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: 'storage/maps/batches',
   },
+
+  // Queue prefixes (`config/queue.ts`).
+  QUEUE_FAILED_PREFIX: {
+    validation: schema.string(),
+    default: 'mapshq:failed',
+  },
+  QUEUE_BATCH_PREFIX: {
+    validation: schema.string(),
+    default: 'mapshq:batches',
+  },
 })
 
 export default envSchema
