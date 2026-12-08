@@ -30,6 +30,7 @@ import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
 import { isBillable } from '@stacksjs/orm'
 import { cancelPendingPlanChange, changePlan as changeStripePlan, findPlan, invalidateEntitlements, manageBillingPortal, manageSubscription, pendingPlanChange, planCheckout, previewPlanChange, stacksIdempotencyKey } from '@stacksjs/payments'
+import { trackProductEvent } from '../Analytics/events'
 import Team from '../Models/Team'
 import { auditBilling } from '../Support/audit'
 import { roleCan } from '../Support/team-permissions'
@@ -194,6 +195,7 @@ export async function startCheckout(actor: BillingActor, pricingKey: unknown, id
       metadata: { team_id: String(actor.teamId), plan: pricing.plan, user_id: String(actor.userId) },
       idempotencyKey: keyFor('checkout', idempotencyKey, actor.teamId, pricing.key),
     })
+    void trackProductEvent('upgrade_started', { plan: pricing.plan })
     return { id: session.id, url: session.url, expiresAt: session.expiresAt }
   }
   finally {

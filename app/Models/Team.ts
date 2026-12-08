@@ -243,6 +243,18 @@ export default defineModel({
       },
       factory: () => null,
     },
+
+    // When one of the team's keys first got an answer from `/v1` (#103): the
+    // funnel's last step. Written once, by app/Analytics/first-request.ts.
+    firstRequestAt: {
+      order: 18,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.timestamp(),
+      },
+      factory: () => null,
+    },
   },
 
   dashboard: {

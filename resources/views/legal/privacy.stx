@@ -59,7 +59,7 @@ const webhookDeliveriesKept = webhookRetentionDays === false
 
   <h2 id="website">4. Our website and dashboard</h2>
   <ul>
-    <li><strong>Analytics without cookies.</strong> We count page views with AnalyticsHQ, which sets no cookies and records no search text and no account identifiers.</li>
+    <li><strong>Analytics without cookies.</strong> We count page views with AnalyticsHQ, which sets no cookies, honours Do Not Track and records no search text and no account identifiers. Our servers also count a few product steps there (an account created, a key created, a first API call, an upgrade) with nothing that identifies who took them.</li>
     <li><strong>Cookies.</strong> The dashboard uses only cookies needed to keep you signed in and to protect forms (a session cookie and a CSRF cookie). Your light or dark theme choice is kept in your browser's local storage and never sent to us. We use no advertising or tracking cookies, so we show no cookie banner.</li>
     <li><strong>Fonts and assets</strong> are served from our own domain; loading our pages makes no requests to third-party font or tracking services.</li>
   </ul>

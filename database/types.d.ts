@@ -2424,6 +2424,7 @@ declare module '@stacksjs/database' {
       spend_alert_thresholds: string
       subaccount_quota: number
       subaccount_rate_per_second: number
+      first_request_at: string
     }
     tile_health_checks: {
       // columns

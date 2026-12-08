@@ -1123,6 +1123,14 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "first_request_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -5864,7 +5872,7 @@
       }
     ]
   },
-  "hash": "bbbc54b909bd09d09365bab9f843ef175fde8e9565a9a41969c8e732886ebd7d",
+  "hash": "c72691e4bf185bf110f3221cbcbf5dbbdca4d03c432a70a45ea27b5033d0d5c8",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T15:51:11.513Z"
+  "updatedAt": "2026-12-08T15:58:01.459Z"
 }

@@ -31,7 +31,7 @@ end-user queries are therefore processed in the United States until the EU-only 
 | Batch uploads and results | Object storage | Batch geocoding (M142) | 7 days after completion | The uploading team |
 | Invoices and payment records | Stripe; subscription rows in Postgres | Billing, tax | As tax law requires: kept after the team is deleted and never erased by the closed-account purge | The customer's billing role; MapsHQ billing |
 | Error reports | BugHQ: the error, its stack, the request id, route, team, project, key id (never the key) and plan; for a job, its name and attempts. No query text ([error reporting](../operations/error-reporting.md)) | Fixing defects | BugHQ's retention | MapsHQ engineers |
-| Site analytics | AnalyticsHQ, cookie-free, no query text, no account identifiers | Product decisions | AnalyticsHQ's retention | MapsHQ |
+| Site analytics | AnalyticsHQ, cookie-free, honours Do Not Track: page views (none on pages whose path carries a token, nor on staff pages, `config/analytics.ts`), and product events sent by the server (`signup_completed`, `key_created`, `first_request`, `upgrade_started`, `upgrade_completed`) as counts with only a key kind, plan or meter name. No query text, addresses, emails, keys or account identifiers | Product decisions: the signup-to-first-request funnel | AnalyticsHQ's retention | MapsHQ |
 
 ## Rules that tests enforce
 
@@ -41,6 +41,8 @@ end-user queries are therefore processed in the United States until the EU-only 
   asserts its request-log records against it.
 - `redactQuery` refuses an empty key, so a deployment without `MAPS_QUERY_HASH_KEY` cannot
   silently store unkeyed, dictionary-reversible hashes.
+- A product event carries only the properties `PRODUCT_EVENTS` allows it, each with one of the values
+  listed there (`app/Analytics/events.ts`); anything else is dropped before it is sent.
 
 ## Data-subject requests
 
@@ -63,6 +65,5 @@ end-user queries are therefore processed in the United States until the EU-only 
 
 ## Still to wire
 
-- The analytics property allowlist (M103).
 - Self-service deletion of a person's user account ([stacksjs/stacks#3654](https://github.com/stacksjs/stacks/issues/3654)).
 - A LogHQ retention MapsHQ can set ([hqorgs/loghq#48](https://github.com/hqorgs/loghq/issues/48)).

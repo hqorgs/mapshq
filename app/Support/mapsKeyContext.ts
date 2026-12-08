@@ -11,6 +11,7 @@ import type { ApiKeyRecord } from '@stacksjs/auth'
 import type { MapsEntitlements } from '../Billing/entitlements'
 import type { UsageSource } from '../Models/UsageDaily'
 import type { EndpointMeter } from '../Billing/meter'
+import { noteFirstRequest } from '../Analytics/first-request'
 import { entitlementsFor } from '../Billing/entitlements'
 import { recordRequest } from '../Billing/request-stats'
 import { getTraceId } from '@stacksjs/router'
@@ -132,6 +133,7 @@ function observeRequest(request: ObservableRequest, context: MapsKeyContext): vo
       source: context.source,
       ...(route ? { route } : {}),
     })
+    void noteFirstRequest({ teamId: context.teamId, endpoint, status, source: context.source })
     logRequest({
       requestId,
       method: request.method ?? 'GET',
