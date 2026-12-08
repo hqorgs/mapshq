@@ -16,4 +16,6 @@ export default {
   hq: { path: 'hq', prefix: '' },
   api: 'api',
   v1: 'v1',
+  compat: 'compat',
+  integrations: 'integrations',
 } satisfies RouteRegistry

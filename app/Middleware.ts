@@ -53,6 +53,7 @@ export default defineMiddleware({
   'terms': 'EnsureTermsAccepted',
   'twoFactor': 'RequireTwoFactor',
   'mapsKey': 'RequireMapsKey',
+  'compatKey': 'RequireCompatKey',
   'playgroundKey': 'PlaygroundKey',
   'meter': 'MeterUsage',
   'permanent': 'EnsurePermanentEntitlement',
