@@ -27,8 +27,8 @@ env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/a
 
 The page audits wait on three upstream fixes that are merged but not yet released: stx 478c9e4
 (the theme toggle's name in server HTML), Stacks 974e368 (server-rendered names on the dashboard
-fields) and Stacks fd18ed01 (the audit skipping cloaked templates). Until a release past
-`@stacksjs/components` 0.2.1020 and `@stacksjs/testing` and `@stacksjs/defaults` 0.75.800 is
+fields) and Stacks fd18ed01 (the audit skipping cloaked templates). `@stacksjs/components`
+0.2.1021 carries the stx fix; until `@stacksjs/testing` and `@stacksjs/defaults` past 0.75.800 are
 installed, the audits are skipped. buddy-bot's bump turns them on.
 
 Automated audits do not cover everything. Before a release, also do the demo, signup, key creation
@@ -134,16 +134,12 @@ Import stx composables from their own module (`@stacksjs/stx/composables/use-key
 the barrel. A page's module registry serves an imported module whole, and the barrel added 38 KB of
 blocking script to every dashboard page (stacksjs/stx#2333).
 
-The playground's map follows the page's state, so it can't be a deferred island. It is meant to
-load ts-maps with `await import('ts-maps')` once the page is up, which stx c1962bc39af serves as a
-separate file (stacksjs/stx#2332). stx 0.2.1020 and earlier leave that call unbundled, so until a
-later release is installed the map imports ts-maps statically. While it does, the playground is held
-to 395 KB blocking and 460 KB in total.
+The playground's map follows the page's state, so it can't be a deferred island. It loads ts-maps
+with `import('ts-maps')` once the page is up, which stx serves as a separate file
+(stacksjs/stx#2332), so the library is not in the page's blocking script.
 
 The coverage map is a `client="visible"` island, so ts-maps (288 KB) loads when the map scrolls
-into view. stx 38194788653 makes that work. Until a release with that change is installed, the
-coverage page still loads ts-maps in the head and has a higher budget of 390 KB blocking and 425 KB
-in total.
+into view.
 
 **Web vitals.** With `PERF_LIGHTHOUSE=1` the test runs Lighthouse's mobile profile (a mid-range
 phone on a throttled connection) on every public route above, and on one dashboard page of each
@@ -157,16 +153,13 @@ with the member's session cookie and points Lighthouse at it. Each route must st
 | Total blocking time (the lab measure of interaction latency) | 200 ms |
 | Cumulative layout shift | 0.1 |
 
-Five pages are over a bar for a reason fixed upstream. Until the release with the fix is installed,
+Two pages are over a bar for a reason fixed upstream. Until the release with the fix is installed,
 each is held to its CI measurement plus about 10 per cent, so it can't get worse. Each hold lifts
 on its own once the upgrade is installed (`HELD_VITALS` in the test):
 
 | Page | Held to | Fixed by |
 |---|---|---|
-| `/` | TBT 1.7 s | stx c95d1a5b72a: color mode no longer forces a layout on load |
-| `/coverage` | LCP 3.5 s | stx 38194788653: the map's modules load with the island |
 | `/login`, `/register` | CLS 1 and 0.16 | stacks e9a232713e: the forms render complete from the server, reaching the app with `buddy upgrade` |
-| `/dashboard/playground` | LCP 4 s | stx c1962bc39af, then the map's switch to `import()` |
 
 ```bash
 bun test ./tests/perf/budgets.test.ts

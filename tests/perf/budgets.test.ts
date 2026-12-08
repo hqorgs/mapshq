@@ -108,32 +108,6 @@ export const DASHBOARD_ROUTES: Record<string, RouteBudget> = {
  */
 export const LIGHTHOUSE_DASHBOARD_ROUTES = ['/dashboard/billing', '/dashboard', '/dashboard/keys', '/dashboard/settings/profile', '/dashboard/playground']
 
-function installed(name: string): string {
-  return JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8')).version
-}
-/** The stx release after 0.2.1020 carries stx 38194788653, c95d1a5b72a and c1962bc39af. */
-const stxFixesInstalled = Bun.semver.order(installed('@stacksjs/stx'), '0.2.1020') > 0
-
-/*
- * The coverage map is a `client="visible"` island, so ts-maps (288 KB
- * gzipped) belongs with it rather than in front of the first paint. stx
- * 38194788653 does that; until a release carrying it is installed, the
- * coverage page still loads the map in the head and is held to that.
- */
-if (!stxFixesInstalled)
-  ROUTES['/coverage'] = { blockingKb: 390, totalKb: 425 }
-
-/*
- * The playground's map loads ts-maps once the page is up with `import()`,
- * which stx c1962bc39af serves apart from the page (stacksjs/stx#2332). The
- * stx releases up to 0.2.1020 leave that call unbundled, so the map imports
- * ts-maps statically until one carrying it is installed and the component
- * switches; the page is held to its weight with the library in the head.
- */
-const lazyMap = /\bawait import\(\s*['"]ts-maps['"]\s*\)/.test(readFileSync('resources/components/PlaygroundMap.stx', 'utf8'))
-if (!lazyMap)
-  DASHBOARD_ROUTES['/dashboard/playground'] = { blockingKb: 395, totalKb: 460 }
-
 type WebVitals = typeof WEB_VITALS
 
 /*
@@ -143,13 +117,6 @@ type WebVitals = typeof WEB_VITALS
  * itself with the upgrade, and the bar then applies.
  */
 export const HELD_VITALS: Record<string, Partial<WebVitals>> = {}
-if (!stxFixesInstalled) {
-  // useColorMode wrote the mode the boot script had already set, forcing a
-  // style recalculation and layout on each load (stx c95d1a5b72a).
-  HELD_VITALS['/'] = { tbtMs: 1700 }
-  // The coverage map's ts-maps in the head (stx 38194788653).
-  HELD_VITALS['/coverage'] = { lcpMs: 3500 }
-}
 // The signed-out pages drew their headings, options and links only once the
 // runtime ran (stacks e9a232713e), reaching the app with `buddy upgrade`.
 const syncedDefaults = JSON.parse(readFileSync('storage/framework/defaults/package.json', 'utf8')).version as string
@@ -157,8 +124,6 @@ if (Bun.semver.order(syncedDefaults, '0.75.800') <= 0) {
   HELD_VITALS['/login'] = { cls: 1 }
   HELD_VITALS['/register'] = { cls: 0.16 }
 }
-if (!lazyMap)
-  HELD_VITALS['/dashboard/playground'] = { lcpMs: 4000 }
 
 const lighthouse = Bun.env.PERF_LIGHTHOUSE === '1'
 let base = Bun.env.PERF_BASE_URL ?? ''
