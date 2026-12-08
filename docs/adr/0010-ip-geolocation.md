@@ -1,7 +1,8 @@
 # ADR 0010: IP geolocation source
 
-- Status: **proposed**. Decision owner: Chris. Nothing below is decided until Chris accepts it in #157.
+- Status: **accepted** (2026-12-07). Implemented with DB-IP IP to City Lite (CC BY 4.0) as default source; `accuracy_radius_km` is emitted strictly when the source provides one (`null` for DB-IP Lite).
 - Issue: #157
+- Note on IP2Location LITE DB11: per the December 2026 release clarification in #157, the current ZIP ships CC BY-SA 4.0 + `README_LITE.TXT` without the legacy resell clause, keeping it viable as an alternative source behind the same range format if twice-monthly cadence is desired later.
 - Researched: 2026-12-01. Every source in [Sources](#sources) was read on that date. Not legal advice;
   **Interpretation** marks my reading of a licence.
 

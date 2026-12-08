@@ -17,6 +17,7 @@ export { default as PruneBatchJobsJob } from '../../../app/Jobs/PruneBatchJobsJo
 export { default as PruneWebhookDeliveriesJob } from '../../../app/Jobs/PruneWebhookDeliveriesJob'
 export { default as PublishTileKeysJob } from '../../../app/Jobs/PublishTileKeysJob'
 export { default as ReconcileSubscriptionsJob } from '../../../app/Jobs/ReconcileSubscriptionsJob'
+export { default as RefreshIpDatabaseJob } from '../../../app/Jobs/RefreshIpDatabaseJob'
 export { default as ReportOverageJob } from '../../../app/Jobs/ReportOverageJob'
 export { default as SendUsageNoticesJob } from '../../../app/Jobs/SendUsageNoticesJob'
 export { default as SendWelcomeEmail } from '../../../app/Jobs/SendWelcomeEmail'

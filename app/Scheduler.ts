@@ -40,6 +40,9 @@ export default function (): void {
   // Each run rewrites the hours it reads; the newest few minutes wait for the next.
   schedule.job('CollectTileUsageJob').everyTenMinutes()
 
+  // Monthly IP geolocation range database refresh (#157, ADR 0010).
+  schedule.job('RefreshIpDatabaseJob').monthly()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

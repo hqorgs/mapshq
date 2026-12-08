@@ -297,6 +297,18 @@ const mapshq = {
     placeFallbackMeters: 25_000,
   },
 
+  /** IP geolocation (`GET /v1/ip`, #157, ADR 0010, `app/Search/Lookup/IpLookup.ts`). */
+  ip: {
+    /** Path to the compact read-only IPv4/IPv6 range SQLite database. */
+    path: 'storage/maps/ip.sqlite',
+    /** Monthly DB-IP IP to City Lite CSV URL (`{version}` expands to `YYYY-MM`). */
+    sourceUrl: 'https://download.db-ip.com/free/dbip-city-lite-{version}.csv.gz',
+    sourceSlug: 'db-ip-lite',
+    attribution: 'IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0',
+    /** When true, `/v1/suggest` falls back to country-level IP bias if neither `proximity` nor `CF-IPCountry` is present. */
+    biasSuggest: true,
+  },
+
   /**
    * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
    * tier, the blend of house-number hit, closeness and importance orders

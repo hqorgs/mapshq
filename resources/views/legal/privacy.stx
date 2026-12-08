@@ -41,7 +41,7 @@ const webhookDeliveriesKept = webhookRetentionDays === false
   <p>To answer a request we receive the text typed (for example a partial address), optional location hints (coordinates, a bounding box, country codes), the requesting IP address and the API key. We use them only to return results, bill the customer, keep the Service secure and fix faults.</p>
   <ul>
     <li><strong>We never store search text as it was typed.</strong> Request logs keep a keyed one-way hash of the normalised query, its length and the shape of its words (letters, digits, punctuation), which lets us spot abuse and repeated queries without being able to read them back.</li>
-    <li><strong>IP addresses</strong> are used in memory for rate limiting and for a country hint when the request gives none, and are stored only shortened (IPv4 to the first three octets, IPv6 to the first 48 bits) with the request log.</li>
+    <li><strong>IP addresses</strong> are used in memory for rate limiting, IP geolocation lookups (<code>GET /v1/ip</code>) and a country hint when the request gives none; looked-up addresses are never stored, and caller IPs are stored only shortened (IPv4 to the first three octets, IPv6 to the first 48 bits) with the request log.</li>
     <li>Request logs are deleted after <strong>{{ retention.requestLogs }}</strong>.</li>
     <li>Session tokens, which group the keystrokes of one search for billing, are random values created by the customer's application and are not linked to a person. They are kept for <strong>{{ retention.sessions }}</strong>.</li>
     <li>Files uploaded for batch geocoding, and their results, are deleted <strong>{{ retention.batchFiles }}</strong> after the job completes.</li>

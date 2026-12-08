@@ -161,6 +161,7 @@
     "Redirect": true,
     "Referral": true,
     "ReferralCode": true,
+    "RefreshIpDatabaseJob": true,
     "RelayOutboxJob": true,
     "Release": true,
     "ReleaseExpiredHoldsJob": true,

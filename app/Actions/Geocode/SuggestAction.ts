@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
+import { ipLookup, resolveCallerIp } from '../../Search/Lookup/IpLookup'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
 import { debugAllowed } from '../../Search/debug'
@@ -55,14 +56,20 @@ export default new Action({
         throw invalidParameter('q', `q must be at most ${config.mapshq.suggest.maxLength} characters`)
 
       const { params: limits, countries } = config.mapshq
+      let ipCountry = request.headers.get('cf-ipcountry')
+      if (!ipCountry && config.mapshq.ip.biasSuggest && !request.get('proximity')) {
+        const callerIp = resolveCallerIp(request.headers)
+        if (callerIp)
+          ipCountry = ipLookup()?.lookup(callerIp)?.country ?? null
+      }
       const params = parseGeoParams(name => request.get(name) as string | null | undefined, {
         covered: countries,
         maxCountries: limits.maxCountries,
         maxLimit: limits.maxLimit,
         defaultLimit: limits.defaultLimit,
-        // `CF-IPCountry` is trusted only behind the origin check (#93).
-        originVerified: false,
-        ipCountry: request.headers.get('cf-ipcountry'),
+        // `CF-IPCountry` is trusted only behind the origin check (#93); local IP lookup provides country-only bias (#157).
+        originVerified: Boolean(!request.headers.get('cf-ipcountry') && ipCountry),
+        ipCountry,
       })
 
       const token = parseSessionToken(request.get('session_token'))
