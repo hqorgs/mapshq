@@ -2,7 +2,8 @@ import { Action } from '@stacksjs/actions/runtime'
 import { getTraceId } from '@stacksjs/router'
 import { parseLanguage } from '../../Search/params'
 import { listCategories } from '../../Search/Query/CategoryDetector'
-import { problemResponse, problemResponses } from '../../Support/ApiError'
+import { problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { documentedParams } from '../../Search/paramDocs'
 
 /**
  * `GET /v1/categories` (#151): lists the public POI category taxonomy and
@@ -12,6 +13,9 @@ export default new Action({
   name: 'CategoriesAction',
   description: 'List public POI categories and localized labels',
   method: 'GET',
+
+  validations: documentedParams('language'),
+  validationResponse: errors => validationProblem(errors, getTraceId()),
 
   responses: {
     200: { description: '`{ categories: [{ id, label, labels }] }`' },

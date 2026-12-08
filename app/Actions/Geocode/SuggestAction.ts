@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
+import { documentedParams } from '../../Search/paramDocs'
 import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
@@ -39,7 +40,10 @@ export default new Action({
     q: {
       rule: schema.string().max(config.mapshq.suggest.maxLength),
       message: `q must be at most ${config.mapshq.suggest.maxLength} characters.`,
+      description: 'The text typed so far. Empty or very short text answers `{ results: [] }` rather than an error.',
+      example: '10 rue de rivoli',
     },
+    ...documentedParams('proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types', 'categories', 'limit', 'session_token', 'debug'),
   },
 
   validationResponse: errors => validationProblem(errors, getTraceId()),

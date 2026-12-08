@@ -7,7 +7,8 @@ import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, retrieveCall } from '../../Search/Session'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
-import { problemResponse, problemResponses } from '../../Support/ApiError'
+import { problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { documentedParams } from '../../Search/paramDocs'
 
 /**
  * Resolve the canonical feature id from the request.
@@ -40,6 +41,9 @@ export default new Action({
   name: 'RetrieveAction',
   description: 'The full result for a suggestion\'s id; ends its suggest session',
   method: 'GET',
+
+  validations: documentedParams('session_token', 'language', 'include'),
+  validationResponse: errors => validationProblem(errors, getTraceId()),
 
   responses: {
     200: { description: 'The feature: `{ results: [GeocodingResult], attribution, storage }`' },

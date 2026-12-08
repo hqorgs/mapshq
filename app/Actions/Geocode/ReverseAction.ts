@@ -4,6 +4,7 @@ import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { parseGeoParams, parsePoint } from '../../Search/params'
+import { documentedParams } from '../../Search/paramDocs'
 import { DEFAULT_REVERSE_CONFIG, reverse } from '../../Search/reverse'
 import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
@@ -20,8 +21,9 @@ export default new Action({
   method: 'GET',
 
   validations: {
-    lat: { rule: schema.number().min(-90).max(90), message: 'lat must be a number from -90 to 90.' },
-    lng: { rule: schema.number().min(-180).max(180), message: 'lng must be a number from -180 to 180.' },
+    lat: { rule: schema.number().min(-90).max(90), message: 'lat must be a number from -90 to 90.', description: 'Latitude of the point to describe, in decimal degrees.', example: 48.8606 },
+    lng: { rule: schema.number().min(-180).max(180), message: 'lng must be a number from -180 to 180.', description: 'Longitude of the point to describe, in decimal degrees.', example: 2.3376 },
+    ...documentedParams('radius', 'language', 'types', 'categories', 'limit', 'include'),
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
