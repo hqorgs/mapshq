@@ -12,6 +12,7 @@ export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountry
 export { default as DetectEnumerationJob } from '../../../app/Jobs/DetectEnumerationJob'
 export { default as ExportCorrectionsJob } from '../../../app/Jobs/ExportCorrectionsJob'
 export { default as GeocodeBatchJob } from '../../../app/Jobs/GeocodeBatchJob'
+export { default as IngestOverturePlacesJob } from '../../../app/Jobs/IngestOverturePlacesJob'
 export { default as PruneAuditLogJob } from '../../../app/Jobs/PruneAuditLogJob'
 export { default as PruneBatchJobsJob } from '../../../app/Jobs/PruneBatchJobsJob'
 export { default as PruneWebhookDeliveriesJob } from '../../../app/Jobs/PruneWebhookDeliveriesJob'

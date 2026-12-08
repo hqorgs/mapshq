@@ -126,11 +126,14 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'region', type: 'string[]', optional: true },
     { name: 'postcodes', type: 'string[]', optional: true },
     { name: 'country', type: 'string' },
+    { name: 'category', type: 'string', optional: true },
+    { name: 'categories', type: 'string[]', optional: true },
     { name: 'location', type: 'geopoint', optional: true },
     { name: 'cell', type: 'int32', optional: true },
     { name: 'lat', type: 'float', index: false, optional: true },
     { name: 'lng', type: 'float', index: false, optional: true },
     { name: 'importance', type: 'int32' },
+    { name: 'd_name', type: 'string', index: false, optional: true },
     { name: 'd_street', type: 'string', index: false, optional: true },
     { name: 'd_locality', type: 'string', index: false, optional: true },
     { name: 'd_region', type: 'string', index: false, optional: true },
@@ -168,11 +171,14 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.region?.length ? { region: doc.region } : {}),
     ...(doc.postcodes?.length ? { postcodes: doc.postcodes } : {}),
     country: doc.country,
+    ...(doc.category ? { category: doc.category } : {}),
+    ...(doc.categories?.length ? { categories: doc.categories } : {}),
     ...(isStreet
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
     importance: doc.importance,
+    ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
     ...(doc.display?.street !== undefined ? { d_street: doc.display.street } : {}),
     ...(doc.display?.locality !== undefined ? { d_locality: doc.display.locality } : {}),
     ...(doc.display?.region !== undefined ? { d_region: doc.display.region } : {}),
@@ -202,8 +208,11 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   if (raw.name_alt?.length) doc.name_alt = raw.name_alt
   if (raw.region?.length) doc.region = raw.region
   if (raw.postcodes?.length) doc.postcodes = raw.postcodes
-  if (raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length || raw.d_names !== undefined) {
+  if (raw.category) doc.category = raw.category
+  if (raw.categories?.length) doc.categories = raw.categories
+  if (raw.d_name !== undefined || raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length || raw.d_names !== undefined) {
     const display: NonNullable<StreetDocument['display']> = {}
+    if (raw.d_name !== undefined) display.name = raw.d_name
     if (raw.d_street !== undefined) display.street = raw.d_street
     if (raw.d_locality !== undefined) display.locality = raw.d_locality
     if (raw.d_region !== undefined) display.region = raw.d_region
@@ -277,8 +286,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     const filters: string[] = []
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
     if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
+    if (h.categories?.length) filters.push(listFilter('categories', h.categories))
     if (cells?.length) filters.push(`cell:=[${cells.join(',')}]`)
-    const sort = [`_text_match(buckets: ${s.buckets}):desc`]
+    const isWildcard = tokens.length === 0 && Boolean(h.categories?.length)
+    const sort = isWildcard ? [] : [`_text_match(buckets: ${s.buckets}):desc`]
     if (h.proximity && usesIndexedLocation(h.kinds)) {
       // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
       // nearby callers share Typesense's bounded search cache.
@@ -291,7 +302,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       ? (s.searchCutoffMs > 0 ? Math.min(s.searchCutoffMs, Math.ceil(cutoffMs)) : Math.ceil(cutoffMs))
       : s.searchCutoffMs
     return {
-      q: tokens.join(' '),
+      q: isWildcard ? '*' : tokens.join(' '),
       query_by: fields.join(','),
       query_by_weights: weights.join(','),
       // The last token is a prefix while typing; `region` never is (ADR 0001).
@@ -320,7 +331,7 @@ export class TypesenseStreetIndex implements StreetIndex {
   async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
     const collection = this.requireActive()
     const prepared = hypotheses.map(h => ({ h, tokens: tokenize(h.text) }))
-    const searchable = prepared.filter(p => p.tokens.length)
+    const searchable = prepared.filter(p => p.tokens.length || p.h.categories?.length)
     if (!searchable.length) return hypotheses.map(() => [])
 
     // Build one multi-search request per keystroke. When a hypothesis requests

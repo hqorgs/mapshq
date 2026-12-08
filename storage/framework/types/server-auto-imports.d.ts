@@ -237,6 +237,7 @@ declare global {
   const DetectEnumerationJob: typeof import('../../../app/Jobs/DetectEnumerationJob')['default']
   const ExportCorrectionsJob: typeof import('../../../app/Jobs/ExportCorrectionsJob')['default']
   const GeocodeBatchJob: typeof import('../../../app/Jobs/GeocodeBatchJob')['default']
+  const IngestOverturePlacesJob: typeof import('../../../app/Jobs/IngestOverturePlacesJob')['default']
   const PruneAuditLogJob: typeof import('../../../app/Jobs/PruneAuditLogJob')['default']
   const PruneBatchJobsJob: typeof import('../../../app/Jobs/PruneBatchJobsJob')['default']
   const PruneWebhookDeliveriesJob: typeof import('../../../app/Jobs/PruneWebhookDeliveriesJob')['default']

@@ -14,7 +14,7 @@ export type StreetField = typeof STREET_FIELDS[number]
 /** Default per-field weights (ADR: query_by_weights 8,6,4,4,2). */
 export const DEFAULT_FIELD_WEIGHTS: Record<StreetField, number> = { name: 8, name_alt: 6, locality: 4, postcodes: 4, region: 2 }
 
-export type StreetKind = 'street' | 'place' | 'postcode'
+export type StreetKind = 'street' | 'place' | 'postcode' | 'poi'
 
 export interface LatLng { lat: number, lng: number }
 
@@ -30,11 +30,16 @@ export interface StreetDocument {
   postcodes?: string[]
   /** ISO 3166-1 alpha-2, upper case. */
   country: string
+  /** Primary public POI category (`coffee`, `pharmacy`, ...; `kind: 'poi'` only, #145/#151). */
+  category?: string
+  /** All matching POI categories (`kind: 'poi'` only, #145/#151). */
+  categories?: string[]
   location: LatLng
   /** Higher is more important; the final tie-break. */
   importance: number
   /** Stored, not indexed: display strings for the formatter. */
   display?: {
+    name?: string
     street?: string
     locality?: string
     region?: string
@@ -63,6 +68,8 @@ export interface StreetHypothesis {
   countries?: string[]
   /** Restrict to these kinds. */
   kinds?: StreetKind[]
+  /** Restrict POI hits to these public categories (#145, #151). */
+  categories?: string[]
   /** Bias ranking toward this point (ties within a text-match bucket break by distance). */
   proximity?: LatLng
   /** Restrict hits to this bounding box `[west, south, east, north]`. */

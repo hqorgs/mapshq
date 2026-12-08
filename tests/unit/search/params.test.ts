@@ -61,9 +61,9 @@ describe('request parameters (#57)', () => {
     refused('language=french!', 'language')
   })
 
-  it('types: a subset of address, street, place, postcode', () => {
-    expect(parse('types=street,PLACE,street').types).toEqual(['street', 'place'])
-    refused('types=street,poi', 'types')
+  it('types: a subset of address, street, place, postcode, poi', () => {
+    expect(parse('types=street,PLACE,poi,street').types).toEqual(['street', 'place', 'poi'])
+    refused('types=street,unknown', 'types')
   })
 
   it('limit: 1 to the maximum', () => {

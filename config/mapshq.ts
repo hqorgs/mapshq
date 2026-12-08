@@ -309,6 +309,16 @@ const mapshq = {
     biasSuggest: true,
   },
 
+  /** POI search and category discovery (#145, #151, docs/benchmarks/poi.md). */
+  poi: {
+    /** Global gate for POI results; teams can also be gated via the `poi_search` feature flag. */
+    enabled: true,
+    /** Minimum Overture POI importance score (0..1000) staged into Tier 1 (~3M POIs at 600). */
+    minImportance: 600,
+    /** Maximum search radius in metres for proximity-ranked category queries. */
+    maxCategoryRadiusMeters: 25_000,
+  },
+
   /**
    * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
    * tier, the blend of house-number hit, closeness and importance orders

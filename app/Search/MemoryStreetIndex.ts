@@ -106,8 +106,31 @@ export class MemoryStreetIndex implements StreetIndex {
     return hypotheses.map((h) => {
       options.signal?.throwIfAborted()
       const tokens = tokenize(h.text)
-      if (!tokens.length) return []
+      if (!tokens.length && !h.categories?.length) return []
       const fields = h.fields ?? [...STREET_FIELDS]
+      if (!tokens.length && h.categories?.length) {
+        // Pure category search (#151): match by category filter and rank by distance from proximity, then importance.
+        const hits: StreetHit[] = []
+        for (const doc of docs) {
+          if (h.countries?.length && !h.countries.includes(doc.country)) continue
+          if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
+          const docCats = doc.categories?.length ? doc.categories : (doc.category ? [doc.category] : [])
+          if (!h.categories.some(c => docCats.includes(c))) continue
+          if (h.bbox) {
+            const [w, s, e, n] = h.bbox
+            const { lat, lng } = doc.location
+            if (lat < s || lat > n) continue
+            if (w <= e ? (lng < w || lng > e) : (lng < w && lng > e)) continue
+          }
+          const distanceMeters = h.proximity ? haversineMeters(h.proximity, doc.location) : undefined
+          hits.push({ document: doc, textScore: 1, typos: 0, ...(distanceMeters !== undefined ? { distanceMeters } : {}) })
+        }
+        return hits.sort((a, b) => {
+          if (a.distanceMeters !== undefined && b.distanceMeters !== undefined && a.distanceMeters !== b.distanceMeters)
+            return a.distanceMeters - b.distanceMeters
+          return b.document.importance - a.document.importance || a.document.id.localeCompare(b.document.id)
+        }).slice(0, h.limit ?? 30)
+      }
       const attempts = h.dropTokens ? tokens.length : 1
       for (let dropped = 0; dropped < attempts; dropped++) {
         const hits = this.scan(docs, h, tokens.slice(0, tokens.length - dropped), fields, dropped === 0 ? (h.prefix ?? true) : false, dropped, tokens.length)
@@ -147,6 +170,10 @@ export class MemoryStreetIndex implements StreetIndex {
     for (const doc of docs) {
       if (h.countries?.length && !h.countries.includes(doc.country)) continue
       if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
+      if (h.categories?.length) {
+        const docCats = doc.categories?.length ? doc.categories : (doc.category ? [doc.category] : [])
+        if (!h.categories.some(c => docCats.includes(c))) continue
+      }
       if (h.bbox) {
         const [w, s, e, n] = h.bbox
         const { lat, lng } = doc.location

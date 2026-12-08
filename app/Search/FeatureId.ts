@@ -15,7 +15,7 @@
  * the API docs say so, and only this module parses them.
  */
 
-export const FEATURE_KINDS = ['street', 'place', 'postcode', 'address'] as const
+export const FEATURE_KINDS = ['street', 'place', 'postcode', 'address', 'poi'] as const
 export type FeatureKind = typeof FEATURE_KINDS[number]
 
 export interface FeatureRef {

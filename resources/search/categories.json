@@ -1,0 +1,500 @@
+[
+  {
+    "id": "coffee",
+    "overture": ["coffee_shop", "cafe", "tea_room", "bakery_cafe"],
+    "labels": {
+      "en": "Coffee & Cafe",
+      "fr": "Café",
+      "de": "Café",
+      "es": "Cafetería",
+      "it": "Caffetteria",
+      "nl": "Koffiebar",
+      "pt": "Café",
+      "pl": "Kawiarnia",
+      "sv": "Kafé",
+      "da": "Café",
+      "no": "Kafé",
+      "fi": "Kahvila"
+    },
+    "synonyms": {
+      "en": ["coffee", "coffee shop", "cafe", "espresso", "coffeehouse"],
+      "fr": ["cafe", "cafes", "salon de the"],
+      "de": ["kaffee", "cafe", "kaffeehaus"],
+      "es": ["cafe", "cafeteria"],
+      "it": ["caffe", "caffetteria", "bar caffe"],
+      "nl": ["koffie", "koffiebar", "cafe"],
+      "pt": ["cafe", "cafetaria"],
+      "pl": ["kawa", "kawiarnia"],
+      "sv": ["kaffe", "kafe", "fik"],
+      "fi": ["kahvi", "kahvila"]
+    }
+  },
+  {
+    "id": "restaurant",
+    "overture": ["restaurant", "fast_food_restaurant", "bistro", "diner", "pizzeria"],
+    "labels": {
+      "en": "Restaurant",
+      "fr": "Restaurant",
+      "de": "Restaurant",
+      "es": "Restaurante",
+      "it": "Ristorante",
+      "nl": "Restaurant",
+      "pt": "Restaurante",
+      "pl": "Restauracja",
+      "sv": "Restaurang",
+      "da": "Restaurant",
+      "no": "Restaurant",
+      "fi": "Ravintola"
+    },
+    "synonyms": {
+      "en": ["restaurant", "restaurants", "dining", "food", "eatery", "bistro"],
+      "fr": ["restaurant", "restaurants", "bistro", "brasserie"],
+      "de": ["restaurant", "restaurants", "gaststatte", "lokal"],
+      "es": ["restaurante", "restaurantes", "comida"],
+      "it": ["ristorante", "ristoranti", "trattoria", "pizzeria"],
+      "nl": ["restaurant", "restaurants", "eetcafe"],
+      "pt": ["restaurante", "restaurantes"],
+      "pl": ["restauracja", "restauracje"],
+      "sv": ["restaurang", "restauranger"],
+      "fi": ["ravintola", "ravintolat"]
+    }
+  },
+  {
+    "id": "pharmacy",
+    "overture": ["pharmacy", "drugstore", "chemist"],
+    "labels": {
+      "en": "Pharmacy",
+      "fr": "Pharmacie",
+      "de": "Apotheke",
+      "es": "Farmacia",
+      "it": "Farmacia",
+      "nl": "Apotheek",
+      "pt": "Farmácia",
+      "pl": "Apteka",
+      "sv": "Apotek",
+      "da": "Apotek",
+      "no": "Apotek",
+      "fi": "Apteekki"
+    },
+    "synonyms": {
+      "en": ["pharmacy", "pharmacies", "drugstore", "chemist"],
+      "fr": ["pharmacie", "pharmacies"],
+      "de": ["apotheke", "apotheken"],
+      "es": ["farmacia", "farmacias"],
+      "it": ["farmacia", "farmacie"],
+      "nl": ["apotheek", "apotheken"],
+      "pt": ["farmacia", "farmacias"],
+      "pl": ["apteka", "apteki"],
+      "sv": ["apotek"],
+      "da": ["apotek"],
+      "no": ["apotek"],
+      "fi": ["apteekki"]
+    }
+  },
+  {
+    "id": "hospital",
+    "overture": ["hospital", "emergency_room", "medical_center", "clinic"],
+    "labels": {
+      "en": "Hospital & Clinic",
+      "fr": "Hôpital",
+      "de": "Krankenhaus",
+      "es": "Hospital",
+      "it": "Ospedale",
+      "nl": "Ziekenhuis",
+      "pt": "Hospital",
+      "pl": "Szpital",
+      "sv": "Sjukhus",
+      "fi": "Sairaala"
+    },
+    "synonyms": {
+      "en": ["hospital", "hospitals", "clinic", "emergency room", "urgent care"],
+      "fr": ["hopital", "hopitaux", "clinique", "urgences"],
+      "de": ["krankenhaus", "klinik", "spital"],
+      "es": ["hospital", "clinica", "urgencias"],
+      "it": ["ospedale", "clinica", "pronto soccorso"],
+      "nl": ["ziekenhuis", "kliniek"],
+      "sv": ["sjukhus", "vardcentral"],
+      "fi": ["sairaala", "terveysasema"]
+    }
+  },
+  {
+    "id": "grocery",
+    "overture": ["grocery_store", "supermarket", "convenience_store", "organic_grocery_store"],
+    "labels": {
+      "en": "Grocery & Supermarket",
+      "fr": "Supermarché",
+      "de": "Supermarkt",
+      "es": "Supermercado",
+      "it": "Supermercato",
+      "nl": "Supermarkt",
+      "pt": "Supermercado",
+      "pl": "Supermarket",
+      "sv": "Matbutik",
+      "fi": "Ruokakauppa"
+    },
+    "synonyms": {
+      "en": ["grocery", "groceries", "grocery store", "supermarket", "supermarkets"],
+      "fr": ["supermarche", "epicerie"],
+      "de": ["supermarkt", "lebensmittel"],
+      "es": ["supermercado", "tienda de comestibles"],
+      "it": ["supermercato", "alimentari"],
+      "nl": ["supermarkt", "kruidenier"],
+      "sv": ["matbutik", "livsmedelsbutik", "supermarket"],
+      "fi": ["ruokakauppa", "supermarket"]
+    }
+  },
+  {
+    "id": "fuel",
+    "overture": ["gas_station", "fuel_station", "petrol_station"],
+    "labels": {
+      "en": "Gas & Fuel Station",
+      "fr": "Station-service",
+      "de": "Tankstelle",
+      "es": "Gasolinera",
+      "it": "Distributore di benzina",
+      "nl": "Tankstation",
+      "pt": "Posto de combustível",
+      "pl": "Stacja paliw",
+      "sv": "Bensinstation",
+      "fi": "Huoltoasema"
+    },
+    "synonyms": {
+      "en": ["gas station", "fuel", "petrol station", "gas"],
+      "fr": ["station service", "essence"],
+      "de": ["tankstelle", "tanken"],
+      "es": ["gasolinera", "combustible"],
+      "it": ["benzinaio", "distributore"],
+      "nl": ["tankstation", "benzinepomp"],
+      "sv": ["bensinstation", "mack"],
+      "fi": ["huoltoasema", "bensa"]
+    }
+  },
+  {
+    "id": "ev_charging",
+    "overture": ["ev_charging_station", "electric_vehicle_charging_station"],
+    "labels": {
+      "en": "EV Charging",
+      "fr": "Borne de recharge",
+      "de": "Ladestation",
+      "es": "Cargador eléctrico",
+      "it": "Colonnina di ricarica",
+      "nl": "Laadpaal",
+      "sv": "Laddstation",
+      "fi": "Latausasema"
+    },
+    "synonyms": {
+      "en": ["ev charging", "ev charger", "charging station", "supercharger"],
+      "fr": ["borne de recharge", "recharge electrique"],
+      "de": ["ladestation", "ladesaule"],
+      "es": ["cargador electrico", "estacion de carga"],
+      "nl": ["laadpaal", "laadstation"]
+    }
+  },
+  {
+    "id": "hotel",
+    "overture": ["hotel", "motel", "hostel", "bed_and_breakfast", "resort"],
+    "labels": {
+      "en": "Hotel & Lodging",
+      "fr": "Hôtel",
+      "de": "Hotel",
+      "es": "Hotel",
+      "it": "Hotel",
+      "nl": "Hotel",
+      "pt": "Hotel",
+      "pl": "Hotel",
+      "sv": "Hotell",
+      "fi": "Hotelli"
+    },
+    "synonyms": {
+      "en": ["hotel", "hotels", "motel", "hostel", "lodging"],
+      "fr": ["hotel", "hotels", "auberge"],
+      "de": ["hotel", "hotels", "unterkunft"],
+      "es": ["hotel", "hoteles", "hostal"],
+      "it": ["hotel", "albergo", "alberghi"],
+      "nl": ["hotel", "hotels"],
+      "sv": ["hotell"],
+      "fi": ["hotelli"]
+    }
+  },
+  {
+    "id": "bank",
+    "overture": ["bank", "credit_union"],
+    "labels": {
+      "en": "Bank",
+      "fr": "Banque",
+      "de": "Bank",
+      "es": "Banco",
+      "it": "Banca",
+      "nl": "Bank",
+      "pt": "Banco",
+      "pl": "Bank",
+      "sv": "Bank",
+      "fi": "Pankki"
+    },
+    "synonyms": {
+      "en": ["bank", "banks", "credit union"],
+      "fr": ["banque", "banques"],
+      "de": ["bank", "sparkasse"],
+      "es": ["banco", "bancos"],
+      "it": ["banca", "banche"],
+      "nl": ["bank", "banken"],
+      "fi": ["pankki"]
+    }
+  },
+  {
+    "id": "atm",
+    "overture": ["atm"],
+    "labels": {
+      "en": "ATM",
+      "fr": "Distributeur de billets",
+      "de": "Geldautomat",
+      "es": "Cajero automático",
+      "it": "Bancomat",
+      "nl": "Geldautomaat",
+      "sv": "Bankomat",
+      "fi": "Pankkiautomaatti"
+    },
+    "synonyms": {
+      "en": ["atm", "atms", "cash machine", "cashpoint"],
+      "fr": ["distributeur", "dab"],
+      "de": ["geldautomat", "bankomat"],
+      "es": ["cajero", "cajero automatico"],
+      "it": ["bancomat", "atm"],
+      "nl": ["geldautomaat", "pinautomaat"],
+      "sv": ["bankomat"]
+    }
+  },
+  {
+    "id": "parking",
+    "overture": ["parking", "parking_garage", "parking_lot"],
+    "labels": {
+      "en": "Parking",
+      "fr": "Parking",
+      "de": "Parkplatz",
+      "es": "Aparcamiento",
+      "it": "Parcheggio",
+      "nl": "Parkeerplaats",
+      "sv": "Parkering",
+      "fi": "Pysäköinti"
+    },
+    "synonyms": {
+      "en": ["parking", "parking lot", "parking garage", "car park"],
+      "fr": ["parking", "stationnement"],
+      "de": ["parkplatz", "parkhaus"],
+      "es": ["aparcamiento", "parking"],
+      "it": ["parcheggio"],
+      "nl": ["parkeerplaats", "parkeergarage"],
+      "sv": ["parkering", "parkeringshus"]
+    }
+  },
+  {
+    "id": "transit",
+    "overture": ["train_station", "subway_station", "bus_station", "tram_station", "ferry_terminal"],
+    "labels": {
+      "en": "Transit Station",
+      "fr": "Gare & Métro",
+      "de": "Bahnhof",
+      "es": "Estación",
+      "it": "Stazione",
+      "nl": "Station",
+      "sv": "Station",
+      "fi": "Asema"
+    },
+    "synonyms": {
+      "en": ["train station", "subway", "metro", "bus station", "transit"],
+      "fr": ["gare", "metro", "arret de bus"],
+      "de": ["bahnhof", "u bahn", "s bahn"],
+      "es": ["estacion de tren", "metro"],
+      "it": ["stazione", "metro"],
+      "nl": ["treinstation", "metrostation"]
+    }
+  },
+  {
+    "id": "airport",
+    "overture": ["airport", "international_airport", "airfield"],
+    "labels": {
+      "en": "Airport",
+      "fr": "Aéroport",
+      "de": "Flughafen",
+      "es": "Aeropuerto",
+      "it": "Aeroporto",
+      "nl": "Luchthaven",
+      "sv": "Flygplats",
+      "fi": "Lentoasema"
+    },
+    "synonyms": {
+      "en": ["airport", "airports"],
+      "fr": ["aeroport", "aeroports"],
+      "de": ["flughafen"],
+      "es": ["aeropuerto"],
+      "it": ["aeroporto"],
+      "nl": ["luchthaven", "vliegveld"],
+      "sv": ["flygplats"],
+      "fi": ["lentoasema", "lentokentta"]
+    }
+  },
+  {
+    "id": "park",
+    "overture": ["park", "national_park", "dog_park", "playground", "botanical_garden"],
+    "labels": {
+      "en": "Park",
+      "fr": "Parc",
+      "de": "Park",
+      "es": "Parque",
+      "it": "Parco",
+      "nl": "Park",
+      "sv": "Park",
+      "fi": "Puisto"
+    },
+    "synonyms": {
+      "en": ["park", "parks", "playground", "dog park"],
+      "fr": ["parc", "parcs", "jardin public"],
+      "de": ["park", "stadtpark", "spielplatz"],
+      "es": ["parque", "parques"],
+      "it": ["parco", "parchi"],
+      "nl": ["park", "stadspark"],
+      "fi": ["puisto"]
+    }
+  },
+  {
+    "id": "bakery",
+    "overture": ["bakery", "pastry_shop"],
+    "labels": {
+      "en": "Bakery",
+      "fr": "Boulangerie",
+      "de": "Bäckerei",
+      "es": "Panadería",
+      "it": "Panificio",
+      "nl": "Bakkerij",
+      "sv": "Bageri",
+      "fi": "Leipomo"
+    },
+    "synonyms": {
+      "en": ["bakery", "bakeries", "pastry shop"],
+      "fr": ["boulangerie", "patisserie"],
+      "de": ["backerei", "konditorei"],
+      "es": ["panaderia", "pasteleria"],
+      "it": ["panificio", "forno", "pasticceria"],
+      "nl": ["bakkerij", "bakker"],
+      "sv": ["bageri"],
+      "fi": ["leipomo"]
+    }
+  },
+  {
+    "id": "bar",
+    "overture": ["bar", "pub", "cocktail_bar", "wine_bar", "brewery"],
+    "labels": {
+      "en": "Bar & Pub",
+      "fr": "Bar",
+      "de": "Bar & Kneipe",
+      "es": "Bar",
+      "it": "Bar",
+      "nl": "Bar & Café",
+      "sv": "Bar & Pub",
+      "fi": "Baari"
+    },
+    "synonyms": {
+      "en": ["bar", "bars", "pub", "pubs", "cocktail bar", "brewery"],
+      "fr": ["bar", "bars", "pub"],
+      "de": ["bar", "kneipe", "biergarten"],
+      "es": ["bar", "bares", "cerveceria"],
+      "it": ["bar", "pub", "enoteca"],
+      "nl": ["bar", "kroeg", "pub"],
+      "fi": ["baari", "pubi"]
+    }
+  },
+  {
+    "id": "gym",
+    "overture": ["gym", "fitness_center", "yoga_studio"],
+    "labels": {
+      "en": "Gym & Fitness",
+      "fr": "Salle de sport",
+      "de": "Fitnessstudio",
+      "es": "Gimnasio",
+      "it": "Palestra",
+      "nl": "Sportschool",
+      "sv": "Gym",
+      "fi": "Kuntosali"
+    },
+    "synonyms": {
+      "en": ["gym", "gyms", "fitness", "fitness center"],
+      "fr": ["salle de sport", "gym"],
+      "de": ["fitnessstudio", "gym"],
+      "es": ["gimnasio"],
+      "it": ["palestra"],
+      "nl": ["sportschool", "fitness"],
+      "sv": ["gym"],
+      "fi": ["kuntosali"]
+    }
+  },
+  {
+    "id": "museum",
+    "overture": ["museum", "art_gallery", "history_museum"],
+    "labels": {
+      "en": "Museum & Gallery",
+      "fr": "Musée",
+      "de": "Museum",
+      "es": "Museo",
+      "it": "Museo",
+      "nl": "Museum",
+      "sv": "Museum",
+      "fi": "Museo"
+    },
+    "synonyms": {
+      "en": ["museum", "museums", "art gallery"],
+      "fr": ["musee", "musees", "galerie"],
+      "de": ["museum", "museen"],
+      "es": ["museo", "museos"],
+      "it": ["museo", "musei"],
+      "nl": ["museum", "musea"],
+      "fi": ["museo"]
+    }
+  },
+  {
+    "id": "library",
+    "overture": ["library", "public_library"],
+    "labels": {
+      "en": "Library",
+      "fr": "Bibliothèque",
+      "de": "Bibliothek",
+      "es": "Biblioteca",
+      "it": "Biblioteca",
+      "nl": "Bibliotheek",
+      "sv": "Bibliotek",
+      "fi": "Kirjasto"
+    },
+    "synonyms": {
+      "en": ["library", "libraries"],
+      "fr": ["bibliotheque"],
+      "de": ["bibliothek", "bucherei"],
+      "es": ["biblioteca"],
+      "it": ["biblioteca"],
+      "nl": ["bibliotheek"],
+      "sv": ["bibliotek"],
+      "fi": ["kirjasto"]
+    }
+  },
+  {
+    "id": "post_office",
+    "overture": ["post_office", "shipping_center"],
+    "labels": {
+      "en": "Post Office",
+      "fr": "Poste",
+      "de": "Postfiliale",
+      "es": "Correos",
+      "it": "Ufficio postale",
+      "nl": "Postkantoor",
+      "sv": "Postombud",
+      "fi": "Posti"
+    },
+    "synonyms": {
+      "en": ["post office", "mail", "usps"],
+      "fr": ["poste", "bureau de poste", "la poste"],
+      "de": ["post", "postfiliale"],
+      "es": ["correos", "oficina de correos"],
+      "it": ["ufficio postale", "poste"],
+      "nl": ["postkantoor"],
+      "fi": ["posti"]
+    }
+  }
+]

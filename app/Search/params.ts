@@ -18,7 +18,7 @@
 import type { LatLng } from './StreetIndex'
 import { invalidParameter } from '../Support/ApiError'
 
-export const RESULT_TYPES = ['address', 'street', 'place', 'postcode'] as const
+export const RESULT_TYPES = ['address', 'street', 'place', 'postcode', 'poi'] as const
 export type ResultType = typeof RESULT_TYPES[number]
 
 export interface GeoParams {
@@ -29,6 +29,8 @@ export interface GeoParams {
   biasCountry?: string
   language?: string
   types?: ResultType[]
+  /** Public POI categories to filter by (`categories=coffee,pharmacy`, #151). */
+  categories?: string[]
   limit: number
 }
 
@@ -149,6 +151,20 @@ function parseTypes(get: Getter): ResultType[] | undefined {
   return types as ResultType[]
 }
 
+function parseCategories(get: Getter): string[] | undefined {
+  const raw = present(get, 'categories')
+  if (!raw)
+    return undefined
+  const list = [...new Set(raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean))]
+  if (list.length > 10)
+    throw invalidParameter('categories', 'At most 10 categories')
+  for (const c of list) {
+    if (!/^[a-z0-9_]{1,40}$/.test(c))
+      throw invalidParameter('categories', `Invalid category slug: ${c}`)
+  }
+  return list
+}
+
 function parseLimit(get: Getter, options: ParamOptions): number {
   const raw = present(get, 'limit')
   if (!raw)
@@ -164,6 +180,7 @@ export function parseGeoParams(get: Getter, options: ParamOptions): GeoParams {
   const countries = parseCountries(get, options)
   const language = parseLanguage(get)
   const types = parseTypes(get)
+  const categories = parseCategories(get)
   const limit = parseLimit(get, options)
 
   const params: GeoParams = { limit }
@@ -172,6 +189,7 @@ export function parseGeoParams(get: Getter, options: ParamOptions): GeoParams {
   if (countries) params.countries = countries
   if (language) params.language = language.toLowerCase()
   if (types) params.types = types
+  if (categories) params.categories = categories
   const ip = options.ipCountry?.trim().toUpperCase()
   if (!countries && !proximity && options.originVerified && ip && options.covered.includes(ip))
     params.biasCountry = ip

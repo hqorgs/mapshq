@@ -25,7 +25,7 @@ import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { toDegrees } from './tier2/codec'
 
-export type ReversePrecision = 'address' | 'street' | 'postcode' | 'place'
+export type ReversePrecision = 'address' | 'street' | 'postcode' | 'place' | 'poi'
 
 export const REVERSE_PRECISION: ReversePrecision = 'place'
 

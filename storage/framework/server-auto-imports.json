@@ -90,6 +90,7 @@
     "HttpError": true,
     "I18n": true,
     "IndexBuild": true,
+    "IngestOverturePlacesJob": true,
     "Inspire": true,
     "Job": true,
     "Label": true,

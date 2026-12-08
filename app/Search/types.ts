@@ -15,7 +15,7 @@ export type ResultConfidence = 'rooftop' | 'interpolated' | 'street'
 export type ResultAccuracy = 'rooftop' | 'entrance' | 'parcel' | 'range' | 'interpolated' | 'centroid'
 
 /** `placeType` values MapsHQ emits. */
-export type ResultPlaceType = 'address' | 'place' | 'postcode' | 'region' | 'district' | 'country'
+export type ResultPlaceType = 'address' | 'place' | 'postcode' | 'region' | 'district' | 'country' | 'poi'
 
 /** A MapsHQ result: a ts-maps `GeocodingResult` with the stable id (#58) alongside. */
 export type MapsHqResult = GeocodingResult & { id?: string }

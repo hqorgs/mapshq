@@ -28,6 +28,7 @@ import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { resolveLocation } from './location'
 import { buildHypotheses } from './Query/hypotheses'
+import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
@@ -169,6 +170,70 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (params.types?.every(t => t === 'postcode'))
     return suggestPostcodes(q, request, deps, config, { units, degraded: unitsDegraded, timings, lap, remaining: () => Math.max(1, config.deadlineMs - (now() - start)) })
 
+  // Category search (#151): e.g. "coffee near me" or "pharmacy".
+  // Only triggers when POI results are allowed and the query is purely a category phrase.
+  const allowsPoi = !params.types || params.types.includes('poi')
+  const detectedCategory = allowsPoi && !params.categories?.length ? detectCategoryQuery(q, params.language) : null
+  if (detectedCategory) {
+    lap('parse')
+    if (!params.proximity && !params.bbox) {
+      // Without location context, return a category suggestion rather than an arbitrary global POI list (#151).
+      lap('format')
+      return {
+        body: {
+          results: [{
+            id: `mhq:category:${detectedCategory.id}`,
+            text: detectedCategory.label,
+            center: { lat: 0, lng: 0 },
+            placeType: 'poi',
+            relevance: 1,
+            properties: {
+              id: `mhq:category:${detectedCategory.id}`,
+              name: detectedCategory.label,
+              type: 'category',
+              category: detectedCategory.id,
+              suggestion_kind: 'category',
+            },
+          }],
+          attribution: deps.attribution([]),
+        },
+        timings,
+        degraded: false,
+        ...(deps.release ? { release: deps.release } : {}),
+      }
+    }
+    const signal = AbortSignal.timeout(Math.max(1, config.deadlineMs - (now() - start)))
+    const [poiHits] = await deps.index.search([{
+      text: '',
+      kinds: ['poi'],
+      categories: [detectedCategory.id],
+      ...(params.countries ? { countries: params.countries } : {}),
+      ...(params.proximity ? { proximity: params.proximity } : {}),
+      ...(params.bbox ? { bbox: params.bbox } : {}),
+      limit: params.limit,
+    }], { signal, cutoffMs: Math.max(1, config.deadlineMs - (now() - start)) })
+    lap('tier1')
+    const filtered = params.bbox ? (poiHits ?? []).filter(h => inBbox(h, params.bbox!)) : (poiHits ?? [])
+    // Order strictly by ascending distance when proximity is given (#151).
+    const ordered = [...filtered].sort((a, b) => {
+      if (a.distanceMeters !== undefined && b.distanceMeters !== undefined && a.distanceMeters !== b.distanceMeters)
+        return a.distanceMeters - b.distanceMeters
+      return b.document.importance - a.document.importance
+    }).slice(0, params.limit)
+    const formatted = formatResults(
+      ordered.map((hit, idx) => ({
+        document: hit.document,
+        id: encodeFeatureId({ kind: 'poi', id: hit.document.id }),
+        source: hit.document.source ?? 'overture-places',
+        relevance: Math.max(0.5, 1 - idx * 0.05),
+      })),
+      deps.attribution([...new Set(ordered.map(h => h.document.source ?? 'overture-places'))]),
+      { bbox: !!request.complete, ...(params.language ? { language: params.language } : {}) },
+    )
+    lap('format')
+    return { body: formatted, timings, degraded: false, ...(deps.release ? { release: deps.release } : {}) }
+  }
+
   // 1. Parse into at most two readings.
   const hypotheses = buildHypotheses(tokenize(q), {
     ...(params.countries ? { countries: params.countries } : {}),
@@ -190,6 +255,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...h.search,
     limit: config.candidatesPerHypothesis,
     ...(kinds ? { kinds } : {}),
+    ...(params.categories?.length ? { categories: params.categories } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
     ...(params.bbox ? { bbox: params.bbox } : {}),
   }))

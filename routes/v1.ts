@@ -18,6 +18,7 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
   route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })
+  route.get('/categories', 'Actions/Geocode/CategoriesAction').monitor({ expect: [401] })
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['permanent', 'meter:geocode_requests,retrieve', 'enumeration:retrieve'])
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
   route.get('/timezone', 'Actions/Lookup/TimezoneAction').middleware(['meter:timezone_requests']).monitor({ expect: [401] })

@@ -81,7 +81,9 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     return null
 
   const houseNumber = doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : ''
-  const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : ''
+  const street = doc.kind === 'street'
+    ? (names.street ?? doc.display?.street ?? doc.name)
+    : (doc.kind === 'poi' ? (doc.display?.street ?? '') : '')
   const city = names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
   const state = doc.display?.region ?? doc.region?.[0] ?? ''
   const rawPostcode = candidate.postcode ?? doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
@@ -104,6 +106,15 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     name = postcode || doc.name
     text = formatAddress({ postcode: postcode || doc.name, city, state }, profile)
   }
+  else if (doc.kind === 'poi') {
+    placeType = 'poi'
+    type = doc.category ?? 'poi'
+    name = doc.display?.name ?? doc.name
+    const addrLine = street || city || postcode
+      ? formatAddress({ street, postcode, city, state }, profile)
+      : state
+    text = [name, addrLine].filter(Boolean).join(', ')
+  }
   else {
     placeType = candidate.placeType ?? 'place'
     type = placeType === 'place' ? 'city' : placeType
@@ -125,6 +136,7 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
       ...(candidate.id ? { id: candidate.id } : {}),
       name,
       type,
+      ...(doc.kind === 'poi' && doc.category ? { category: doc.category } : {}),
       house_number: houseNumber || null,
       housenumber: houseNumber || null,
       street: street || null,

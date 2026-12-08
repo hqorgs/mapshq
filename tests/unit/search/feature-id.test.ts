@@ -13,6 +13,7 @@ describe('feature ids (#58)', () => {
       { kind: 'street', id: '0' },
       { kind: 'place', id: '18446744073709551615' },
       { kind: 'postcode', id: '42' },
+      { kind: 'poi', id: '99' },
       { kind: 'address', id: '7', number: '12 bis' },
       { kind: 'address', id: '7', number: '12/3', unit: 'Apt 4:B' },
       { kind: 'address', id: '7', number: 'Hauptstraße 1½' },
@@ -25,7 +26,7 @@ describe('feature ids (#58)', () => {
   })
 
   it('refuses anything this version did not produce', () => {
-    for (const bad of ['', 'abc', 'mhq2:street:1', 'mhq:poi:1', 'mhq:street:01', 'mhq:street:18446744073709551616', 'mhq:street:1:2', 'mhq:address:1', 'mhq:address:1:', 'mhq:address:1:%E0%A4%A', 'mhq:address:1:12:a:b', 'mhq:address:1:12%20bis:'])
+    for (const bad of ['', 'abc', 'mhq2:street:1', 'mhq:unknown:1', 'mhq:street:01', 'mhq:street:18446744073709551616', 'mhq:street:1:2', 'mhq:address:1', 'mhq:address:1:', 'mhq:address:1:%E0%A4%A', 'mhq:address:1:12:a:b', 'mhq:address:1:12%20bis:'])
       expect(() => decodeFeatureId(bad), bad).toThrow(FeatureIdError)
     // A second spelling of the same feature is refused, so each feature has one id.
     expect(() => decodeFeatureId('mhq:address:1:12%2Fa')).not.toThrow()
