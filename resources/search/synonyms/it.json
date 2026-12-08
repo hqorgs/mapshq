@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "language": "it",
+  "notes": "Italian title and saint-prefix synonyms (#148).",
+  "synonyms": {
+    "santa": ["santa", "sta"],
+    "santo": ["santo", "sto"],
+    "dottore": ["dottore", "dott"],
+    "professore": ["professore", "prof"],
+    "generale": ["generale", "gen"]
+  }
+}

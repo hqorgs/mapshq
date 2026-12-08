@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "language": "nl",
+  "notes": "Dutch title and saint-prefix synonyms (#148).",
+  "synonyms": {
+    "sint": ["sint", "st"],
+    "dokter": ["dokter", "dr"],
+    "burgemeester": ["burgemeester", "burg"],
+    "professor": ["professor", "prof"],
+    "koningin": ["koningin", "kon"]
+  }
+}

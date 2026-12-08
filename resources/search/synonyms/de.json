@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "language": "de",
+  "notes": "German title and saint-prefix synonyms (#148).",
+  "synonyms": {
+    "sankt": ["sankt", "st"],
+    "doktor": ["doktor", "dr"],
+    "professor": ["professor", "prof"],
+    "buergermeister": ["burgermeister", "bgm"],
+    "kaiser": ["kaiser", "ksr"]
+  }
+}

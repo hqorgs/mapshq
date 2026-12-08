@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "language": "fr",
+  "notes": "French honorific and place-prefix synonyms not folded unconditionally (#148).",
+  "synonyms": {
+    "saint": ["saint", "st"],
+    "sainte": ["sainte", "ste"],
+    "docteur": ["docteur", "dr"],
+    "general": ["general", "gen"],
+    "marechal": ["marechal", "mal"],
+    "president": ["president", "pres"],
+    "professeur": ["professeur", "pr"]
+  }
+}

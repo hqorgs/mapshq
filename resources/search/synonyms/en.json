@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "language": "en",
+  "notes": "Ambiguous or multi-way equivalences not unconditionally folded at index time (#148).",
+  "synonyms": {
+    "saint": ["saint", "st"],
+    "mount": ["mount", "mt"],
+    "fort": ["fort", "ft"],
+    "doctor": ["doctor", "dr"],
+    "center": ["center", "centre"],
+    "mlk": ["mlk", "martin luther king"],
+    "jfk": ["jfk", "john f kennedy"],
+    "height": ["heights", "hts"],
+    "point": ["point", "pt"],
+    "harbor": ["harbor", "harbour"]
+  }
+}

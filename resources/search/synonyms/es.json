@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "language": "es",
+  "notes": "Spanish title and saint-prefix synonyms (#148).",
+  "synonyms": {
+    "santa": ["santa", "sta"],
+    "santo": ["santo", "sto"],
+    "doctor": ["doctor", "dr"],
+    "general": ["general", "gral"],
+    "ingeniero": ["ingeniero", "ing"],
+    "licenciado": ["licenciado", "lic"]
+  }
+}
