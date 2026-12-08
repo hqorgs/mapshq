@@ -82,6 +82,8 @@ const detailsSaved = state(false)
 
 const routeInfo = useRoute()
 const checkout = new URLSearchParams(routeInfo.query).get('checkout') || ''
+// A plan chosen on the pricing page (#116): `?plan=<price key>`, kept through sign-in by `loginRedirect`.
+const requestedPlan = new URLSearchParams(routeInfo.query).get('plan') || ''
 const freePlan = plans.find((p: PlanOption) => p.key === 'free')
 
 function loginRedirect(): void {
@@ -174,6 +176,26 @@ function priceFor(plan: PlanOption): PlanPrice | undefined {
 
 const paid = () => status().plan !== 'free' && status().price !== null
 const cancelling = () => Boolean(status().ends_at) || account().cancel_at_period_end
+
+/**
+ * Carry on with the plan picked on the pricing page: checkout for a team on
+ * Free, or the review of what the switch comes to on a paid plan, exactly as
+ * if its button here had been pressed. Only a recurring price this page
+ * offers is taken, and only once: the parameter leaves the address bar first.
+ */
+async function startRequestedPlan(): Promise<void> {
+  if (!requestedPlan || view() !== 'ready')
+    return
+  const params = new URLSearchParams(routeInfo.query)
+  params.delete('plan')
+  const rest = params.toString()
+  window.history.replaceState(null, '', rest ? `${routeInfo.path}?${rest}` : routeInfo.path)
+  const price = priceOf(requestedPlan)
+  if (!price || requestedPlan === status().price || cancelling())
+    return
+  interval.set(price.interval)
+  await choose(requestedPlan)
+}
 
 async function load(): Promise<void> {
   const first = await call('/api/billing')
@@ -410,7 +432,7 @@ async function saveDetails(event: Event): Promise<void> {
   detailsSaved.set(true)
 }
 
-load()
+load().then(startRequestedPlan)
 </script>
 
 @extends('dashboard')

@@ -1,0 +1,182 @@
+@extends('default')
+@section('content')
+<script server>
+/**
+ * Pricing (#116). Every plan, price, allowance, rate and feature on this page
+ * is read from config/saas.ts through resources/data/pricing.ts, and the
+ * calculator runs resources/data/estimate.ts, which bills the way overage is
+ * invoiced (#79). Nothing here types a number in, so the page cannot disagree
+ * with what billing enforces.
+ *
+ * Each paid plan's button links to /dashboard/billing?plan=<price>, for the
+ * interval the toggle shows: that page starts checkout for exactly that price
+ * (#77), or signs the visitor in first and comes back.
+ */
+import config from '~/config/mapshq'
+import { estimatePlans, perThousand, pricingFeatures, pricingPlans, pricingStructuredData, sessionTerms } from '~/resources/data/pricing'
+
+const navActive = '/pricing'
+const pageTitle = 'Pricing'
+const pageDescription = 'MapsHQ plans and prices: a free plan, then Pro and Business with higher allowances and per-1,000 overage. Billed per typeahead session and per request.'
+const canonicalPath = '/pricing'
+const structuredData = [pricingStructuredData()]
+
+const freePlan = estimatePlans.find(plan => plan.prices.month === null && plan.prices.year === null)
+const freeAllowance = freePlan ? `${freePlan.allowance.sessions.toLocaleString('en-US')} typeahead sessions and ${freePlan.allowance.requests.toLocaleString('en-US')} requests` : ''
+const lowestSessionRate = Math.min(...estimatePlans.filter(plan => plan.overage).map(plan => plan.overage!.sessions))
+
+const supportEmail = config.support.email
+const noticeThresholds = config.quota.noticeThresholds.map(n => `${n}%`).join(' and ')
+// The calculator's starting example.
+const initialUsage = { sessions: 50_000, requests: 20_000 }
+
+defineClientPayload({ estimatePlans, initialUsage })
+</script>
+
+<script client>
+import { cheapest, dollars, estimateAll, units } from '../data/estimate'
+
+const sessions = state(String(initialUsage.sessions))
+const requests = state(String(initialUsage.requests))
+
+const usage = () => ({ sessions: units(sessions()), requests: units(requests()) })
+const best = () => cheapest(estimatePlans, usage())
+const rows = () => estimateAll(estimatePlans, usage())
+
+function setSessions(event: Event): void {
+  sessions.set((event.target as HTMLInputElement).value)
+}
+
+function setRequests(event: Event): void {
+  requests.set((event.target as HTMLInputElement).value)
+}
+
+const intervalLabel = (interval: string): string => interval === 'year' ? 'yearly' : 'monthly'
+</script>
+
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
+  <PageHeader eyebrow="Pricing" title="Pay per session, not per keystroke" description="Start free. Every suggestion a person sees while typing one address counts as one session, and every other call as one request." />
+
+  <div class="py-8" data-pricing="plans">
+    <PricingTable :plans="pricingPlans" :features="pricingFeatures" interval="month" label="MapsHQ plans">
+      @foreach(pricingPlans as plan)
+        <PricingPlan :plan="plan">
+          <template #cta>
+            <a href="{{ plan.ctas.month.href }}" data-price-interval="month" data-pricing-cta="{{ plan.id }}" data-cta-interval="month" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.month.label }}</a>
+            <a href="{{ plan.ctas.year.href }}" data-price-interval="year" data-pricing-cta="{{ plan.id }}" data-cta-interval="year" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.year.label }}</a>
+          </template>
+        </PricingPlan>
+      @endforeach
+      <template #footnotes>
+        <p>Prices are in US dollars, before tax. Overage is billed on monthly plans only: a yearly plan stops at its monthly allowance, like Free.</p>
+      </template>
+    </PricingTable>
+  </div>
+
+  @if(freePlan)
+  <Section id="free-limit" title="What happens at the Free limit" width="prose">
+    <div class="text-fg-muted text-sm" data-pricing="free-limit">
+      <p>Free includes {{ freeAllowance }} a month. Past either, the API answers <code class="font-mono">429</code> with a link to upgrade, until the month ends or the team moves to a paid plan; nothing is charged and nothing is billed later.</p>
+      <p class="mt-3">A typeahead session that started under the limit runs to its end, so nobody is cut off mid-address.</p>
+    </div>
+  </Section>
+  @endif
+
+  <Section id="calculator" title="Estimate your bill" description="Enter a month of usage to see the cheapest plan, with overage, worked out the way it is invoiced.">
+    <div class="grid gap-8 lg:grid-cols-5" data-pricing="calculator">
+      <form class="flex flex-col gap-4 lg:col-span-2" onsubmit="return false">
+        <div>
+          <label for="calc-sessions" class="block font-medium text-fg text-sm">Typeahead sessions a month</label>
+          <input id="calc-sessions" type="number" inputmode="numeric" min="0" step="1000" :value="sessions()" @input="setSessions($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-border rounded-control">
+        </div>
+        <div>
+          <label for="calc-requests" class="block font-medium text-fg text-sm">Other requests a month</label>
+          <input id="calc-requests" type="number" inputmode="numeric" min="0" step="1000" :value="requests()" @input="setRequests($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-border rounded-control">
+          <p class="mt-1 text-fg-muted text-xs">Search, reverse, verify, retrieve outside a session, and each batch row.</p>
+        </div>
+      </form>
+
+      <div class="lg:col-span-3">
+        <div class="p-5 bg-panel border border-line rounded-panel" aria-live="polite" data-pricing="estimate">
+          <p :if="best()" class="text-fg-muted text-sm">Cheapest: <span class="font-medium text-fg">{{ best()?.name }} ({{ intervalLabel(best()?.interval ?? 'month') }})</span></p>
+          <p :if="best()" class="mt-1 font-semibold tabular-nums text-3xl text-fg">{{ dollars(best()?.total ?? 0) }}<span class="font-normal text-fg-muted text-sm"> a month</span></p>
+          <p :if="!best()" class="text-fg text-sm">No plan's allowance covers this on yearly billing, and no monthly plan bills overage for it. Write to <a href="mailto:{{ supportEmail }}" class="text-link hover:text-link-hover">{{ supportEmail }}</a> about a custom plan.</p>
+        </div>
+        <table class="mt-4 w-full text-sm" data-pricing="estimates">
+          <caption class="sr-only">The month's cost on every plan</caption>
+          <thead>
+            <tr class="text-fg-muted text-left border-b border-line">
+              <th scope="col" class="pr-4 py-2 font-medium">Plan</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">Plan price</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">Overage</th>
+              <th scope="col" class="py-2 font-medium text-right">Month</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for="row in rows()" class="border-b border-line">
+              <th scope="row" class="pr-4 py-2 font-normal text-fg">{{ row.name }} <span class="text-fg-muted">({{ intervalLabel(row.interval) }})</span></th>
+              <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ dollars(row.base) }}</td>
+              <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ row.fits ? dollars(row.overage.sessions + row.overage.requests) : '—' }}</td>
+              <td class="py-2 tabular-nums text-fg text-right">{{ row.fits ? dollars(row.total) : 'Over the allowance' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="mt-2 text-fg-muted text-xs">A yearly price is shown as a twelfth of the year. Before tax.</p>
+      </div>
+    </div>
+  </Section>
+
+  <Section id="units" title="What counts" width="prose">
+    <dl class="flex flex-col gap-5 text-sm" data-pricing="units">
+      <div>
+        <dt class="font-medium text-fg">A typeahead session</dt>
+        <dd class="mt-1 text-fg-muted">Suggestions for one address, from the first keystroke to the pick: up to {{ sessionTerms.maxSuggests }} suggest calls and one retrieve sharing a session token, ending after {{ sessionTerms.idleMinutes }} minutes without a call. The whole session costs one unit, however much is typed. Overage from {{ perThousand(lowestSessionRate) }} sessions.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">A request</dt>
+        <dd class="mt-1 text-fg-muted">Any other answer: a search, a reverse geocode, a verification, a retrieve outside a session, each row of a batch, a postcode, timezone or boundary lookup. Only successful answers count; errors and refusals are never billed.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">A permanent geocoding request</dt>
+        <dd class="mt-1 text-fg-muted">A search, retrieve, verification or batch row asked for with <code class="font-mono">permanent=true</code>, whose results you may keep in your own database for good. Counted on its own allowance instead of requests, on Pro and Business. Ordinary results are for display and short-lived caching. <a href="/docs/api/permanent" class="text-link hover:text-link-hover">How permanent results work</a>.</dd>
+      </div>
+    </dl>
+  </Section>
+
+  <Section id="attribution" title="Attribution" width="prose">
+    <div class="text-fg-muted text-sm" data-pricing="attribution">
+      <p>On Free, show "Powered by MapsHQ" near the results. Paid plans may remove it.</p>
+      <p class="mt-3">The open address data behind every result keeps its own credit lines on every plan: each result names its source, and <code class="font-mono">GET /v1/attribution</code> lists the lines to show. <a href="/attributions" class="text-link hover:text-link-hover">Data sources and licences</a>.</p>
+    </div>
+  </Section>
+
+  <Section id="faq" title="Questions" width="prose">
+    <dl class="flex flex-col gap-5 text-sm" data-pricing="faq">
+      <div>
+        <dt class="font-medium text-fg">Is there a rate limit?</dt>
+        <dd class="mt-1 text-fg-muted">Yes, per team: the requests-per-second row in the table above. Past it the API answers <code class="font-mono">429</code> with a <code class="font-mono">Retry-After</code> header.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">How is overage billed?</dt>
+        <dd class="mt-1 text-fg-muted">On monthly paid plans, each unit past the allowance is billed at the plan's rate on the next invoice. The team's owners and billing members are emailed as usage passes {{ noticeThresholds }} of the allowance.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">Can I cancel?</dt>
+        <dd class="mt-1 text-fg-muted">Any time, from the dashboard. The plan stays active until the end of the period you paid for, then the team moves to Free.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">Invoices and tax</dt>
+        <dd class="mt-1 text-fg-muted">Every invoice is in the dashboard's billing page. Add a VAT or tax id at checkout or in billing settings and it appears on the invoices that follow.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">Where does the data come from?</dt>
+        <dd class="mt-1 text-fg-muted">Open address registers and open data, under the licences listed on the <a href="/coverage" class="text-link hover:text-link-hover">coverage page</a>. Coverage differs by country.</dd>
+      </div>
+      <div>
+        <dt class="font-medium text-fg">Fair use</dt>
+        <dd class="mt-1 text-fg-muted">The API is for looking addresses up for your users. Sweeping it to copy the address data is against the <a href="/legal/acceptable-use" class="text-link hover:text-link-hover">acceptable use policy</a> and is throttled. For bulk work use batch geocoding.</dd>
+      </div>
+    </dl>
+  </Section>
+</div>
+@endsection
