@@ -18,6 +18,8 @@ interface MeteredRequest {
   _permanent?: boolean
   /** `session` (starts a billable session), `none` (inside one already counted) or `request`. */
   _billable?: BillableUnit
+  /** Optional explicit endpoint meter override (e.g. `navigation` sessions, #180). */
+  _billableMeter?: EndpointMeter
   /** Units in one request: a batch's rows. Default 1. */
   _billableQuantity?: number
   /**
@@ -158,7 +160,9 @@ export default new Middleware({
       // from a middleware that ran after this one (the dashboard's `terms`).
       const unit = status < 200 || status >= 300 ? 'none' : (req._permanent ? 'request' : (req._billable ?? 'request'))
       const quantity = Number.isFinite(req._billableQuantity) ? Math.max(0, Math.floor(req._billableQuantity!)) : 1
-      const spent: EndpointMeter = req._permanent ? 'geocode_permanent' : (unit === 'session' ? 'suggest_sessions' : meter)
+      const spent: EndpointMeter = req._permanent
+        ? 'geocode_permanent'
+        : (req._billableMeter ?? (unit === 'session' ? 'suggest_sessions' : meter))
       if (unit === 'none' || quantity === 0) {
         if (admission)
           releaseUnit(admission)

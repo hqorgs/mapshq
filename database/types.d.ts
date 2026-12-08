@@ -1836,7 +1836,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
+      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation"
       day: string
       status: number
       country: string
@@ -2293,7 +2293,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
+      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation"
       day: string
       source: "api" | "playground"
       count: number
@@ -2304,7 +2304,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces" | "customStyles" | "extracts" | "extractMaxZoom"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces" | "customStyles" | "extracts" | "extractMaxZoom" | "matrixElementsPerRequest" | "isochroneMaxMinutes" | "isochroneMaxMeters" | "matchPointsPerRequest" | "optimizeMaxStops" | "elevationPointsPerRequest"
       quantity: number
       idempotency_key: string
       metadata: unknown

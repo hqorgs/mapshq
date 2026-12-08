@@ -529,6 +529,33 @@ const mapshq = {
   },
 
   /**
+   * Routing engine configuration (#172–#180, ADR 0006).
+   * Private Valhalla instance reached strictly through MapsHQ actions.
+   */
+  routing: {
+    /** Private Valhalla base URL (never exposed publicly). */
+    url: 'http://127.0.0.1:8002',
+    /** Request timeout to the private routing engine in milliseconds. */
+    timeoutMs: 8_000,
+    /** Supported travel profiles. */
+    profiles: ['driving', 'walking', 'cycling'] as const,
+    /** Hard waypoint cap for Directions API (#173). */
+    maxWaypoints: 25,
+    /** Hard contour cap for Isochrone API (#175). */
+    maxContours: 4,
+    /** Cache TTL in seconds for identical isochrone requests (#175). */
+    isochroneCacheSeconds: 300,
+    /** Distance threshold (meters) beyond which Map Matching splits a trace into separate matchings (#176). */
+    matchGapMeters: 1_500,
+    /** Time gap threshold (seconds) beyond which Map Matching splits a trace into separate matchings (#176). */
+    matchGapSeconds: 300,
+    /** Active navigation session TTL in seconds (#180). */
+    navigationSessionIdleSeconds: 1_800,
+    /** ODbL attribution included in every routing response (ADR 0006). */
+    attribution: 'Routing data © OpenStreetMap contributors (ODbL 1.0)',
+  },
+
+  /**
    * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
    * `termsVersion` asks every team to accept the terms again at its next
    * signed-in request (app/Middleware/EnsureTermsAccepted.ts). Raise it only

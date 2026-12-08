@@ -1,7 +1,25 @@
 import { defineModel } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
 
-export const ENDPOINT_METERS = ['suggest_sessions', 'geocode_requests', 'geocode_permanent', 'reverse_requests', 'verify_requests', 'batch_rows', 'postcode_requests', 'timezone_requests', 'boundary_requests', 'tilequery_requests'] as const
+export const ENDPOINT_METERS = [
+  'suggest_sessions',
+  'geocode_requests',
+  'geocode_permanent',
+  'reverse_requests',
+  'verify_requests',
+  'batch_rows',
+  'postcode_requests',
+  'timezone_requests',
+  'boundary_requests',
+  'tilequery_requests',
+  'directions',
+  'matrix_elements',
+  'isochrone_contours',
+  'match',
+  'optimize_stops',
+  'elevation',
+  'navigation',
+] as const
 
 /**
  * Where a unit was spent: a client calling `/v1` (`api`), or a team member in

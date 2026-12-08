@@ -19,11 +19,11 @@ import { HttpError } from '@stacksjs/error-handling'
 import { findTeamProject } from './projects'
 
 /** `debug` lets a server see the ranking breakdown on `/v1/suggest` and `/v1/search` with `debug=1` (#124). */
-export const KEY_SCOPES = ['geocode', 'verify', 'batch', 'tiles', 'usage:read', 'debug'] as const
+export const KEY_SCOPES = ['geocode', 'verify', 'batch', 'tiles', 'routing', 'datasets', 'usage:read', 'debug'] as const
 export type KeyScope = typeof KEY_SCOPES[number]
 
 /** What a browser key may do: no verification, batch, usage reads or ranking breakdowns (#64, #124). */
-export const PUBLISHABLE_SCOPES: readonly KeyScope[] = ['geocode', 'tiles']
+export const PUBLISHABLE_SCOPES: readonly KeyScope[] = ['geocode', 'tiles', 'routing']
 
 /** The owner reference keys use for a project. */
 export const projectOwner = (projectId: number) => ({ type: 'Project', id: projectId })

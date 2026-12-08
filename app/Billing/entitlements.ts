@@ -46,6 +46,18 @@ export interface MapsEntitlements {
   extracts: number | null
   /** Maximum zoom allowed for custom PMTiles extracts (#171). */
   extractMaxZoom: number
+  /** Maximum elements (origins x destinations) per Matrix API call (#174). */
+  matrixElementsPerRequest: number
+  /** Maximum time contour (minutes) for Isochrone API (#175). */
+  isochroneMaxMinutes: number
+  /** Maximum distance contour (meters) for Isochrone API (#175). */
+  isochroneMaxMeters: number
+  /** Maximum GPS trace points per Map Matching request (#176). */
+  matchPointsPerRequest: number
+  /** Maximum stops per Route Optimization request (#177). */
+  optimizeMaxStops: number
+  /** Maximum points per Elevation API request (#178). */
+  elevationPointsPerRequest: number
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -139,6 +151,12 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     customStyles: internal || limits.customStyles === null ? null : (typeof limits.customStyles === 'number' ? limits.customStyles : 0),
     extracts: internal || limits.extracts === null ? null : (typeof limits.extracts === 'number' ? limits.extracts : 0),
     extractMaxZoom: internal ? 14 : (typeof limits.extractMaxZoom === 'number' ? limits.extractMaxZoom : 10),
+    matrixElementsPerRequest: internal ? 2_500 : (typeof limits.matrixElementsPerRequest === 'number' ? limits.matrixElementsPerRequest : 25),
+    isochroneMaxMinutes: internal ? 120 : (typeof limits.isochroneMaxMinutes === 'number' ? limits.isochroneMaxMinutes : 30),
+    isochroneMaxMeters: internal ? 100_000 : (typeof limits.isochroneMaxMeters === 'number' ? limits.isochroneMaxMeters : 25_000),
+    matchPointsPerRequest: internal ? 2_000 : (typeof limits.matchPointsPerRequest === 'number' ? limits.matchPointsPerRequest : 100),
+    optimizeMaxStops: internal ? 25 : (typeof limits.optimizeMaxStops === 'number' ? limits.optimizeMaxStops : 10),
+    elevationPointsPerRequest: internal ? 2_000 : (typeof limits.elevationPointsPerRequest === 'number' ? limits.elevationPointsPerRequest : 100),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

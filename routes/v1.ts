@@ -79,3 +79,15 @@ route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'thro
 route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.post('/feedback', 'Actions/Feedback/SubmitCorrectionAction').skipCsrf()
 })
+
+// Routing & navigation APIs (#173–#180, ADR 0006): driving/walking/cycling directions,
+// matrix, isochrone, map matching, route optimization, and elevation.
+route.group({ middleware: ['cors', 'mapsKey:routing', 'throttle:v1'] }, () => {
+  route.get('/directions', 'Actions/Routing/DirectionsAction').middleware(['meter:directions']).monitor({ expect: [401] })
+  route.post('/directions', 'Actions/Routing/DirectionsAction').middleware(['meter:directions']).skipCsrf()
+  route.post('/matrix', 'Actions/Routing/MatrixAction').middleware(['meter:matrix_elements']).skipCsrf()
+  route.get('/isochrone', 'Actions/Routing/IsochroneAction').middleware(['meter:isochrone_contours']).monitor({ expect: [401] })
+  route.post('/match', 'Actions/Routing/MatchAction').middleware(['meter:match']).skipCsrf()
+  route.post('/optimize', 'Actions/Routing/OptimizeAction').middleware(['meter:optimize_stops']).skipCsrf()
+  route.post('/elevation', 'Actions/Routing/ElevationAction').middleware(['meter:elevation']).skipCsrf()
+})

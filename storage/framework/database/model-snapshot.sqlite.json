@@ -1631,7 +1631,14 @@
               "postcode_requests",
               "timezone_requests",
               "boundary_requests",
-              "tilequery_requests"
+              "tilequery_requests",
+              "directions",
+              "matrix_elements",
+              "isochrone_contours",
+              "match",
+              "optimize_stops",
+              "elevation",
+              "navigation"
             ]
           },
           {
@@ -2418,7 +2425,14 @@
               "postcode_requests",
               "timezone_requests",
               "boundary_requests",
-              "tilequery_requests"
+              "tilequery_requests",
+              "directions",
+              "matrix_elements",
+              "isochrone_contours",
+              "match",
+              "optimize_stops",
+              "elevation",
+              "navigation"
             ]
           },
           {
@@ -3863,7 +3877,7 @@
       }
     ]
   },
-  "hash": "9527d2fa11acb9e533b43de07fbe5418e101ff078b6e75b40aea3ccfbf042104",
+  "hash": "52ddec7710479a1c42d67612df7fe4d0a1cf7fb0361bccefb0413c6c232892ef",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T04:29:42.702Z"
+  "updatedAt": "2026-12-08T04:43:15.880Z"
 }
