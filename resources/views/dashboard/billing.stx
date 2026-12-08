@@ -11,6 +11,7 @@
  * (`config/mapshq.ts` `billing.returnPath`), with `?checkout=success` or
  * `?checkout=cancelled` after a checkout.
  */
+import { BILLING_METER_LABELS } from '~/app/Billing/labels'
 import { plans } from '~/resources/data/billing'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
@@ -18,7 +19,9 @@ definePageMeta({ middleware: ['auth', 'twoFactor'] })
 const pageTitle = 'Billing'
 const navActive = '/dashboard/billing'
 
-defineClientPayload({ plans })
+const meterLabels = { ...BILLING_METER_LABELS }
+
+defineClientPayload({ plans, meterLabels })
 </script>
 
 <script client>
@@ -151,7 +154,7 @@ function priceOf(priceKey: string | null | undefined): { amount: number, interva
 }
 
 function meterLabel(meter: string): string {
-  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter
+  return (meterLabels as Record<string, string>)[meter] ?? meter
 }
 
 function percent(used: number, limit: number | null): number {

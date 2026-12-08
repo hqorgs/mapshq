@@ -111,7 +111,8 @@ describe('hq:connect mapshq routes (#109, #110)', () => {
     const usage = await http.get('/api/v1/usage', { headers: { Authorization: `Bearer ${grant.readKey}` } })
     expect(usage.status).toBe(200)
     const meters = await usage.json() as Array<Record<string, any>>
-    expect(meters.map(m => m.meter).sort()).toEqual(['requests', 'sessions', 'tiles'])
+    // The billing meters of the plan (permanent geocoding counted apart, #144) and the tiles served.
+    expect(meters.map(m => m.meter).sort()).toEqual(['geocode_permanent', 'requests', 'sessions', 'tiles'])
     expect(meters.find(m => m.meter === 'tiles')).toMatchObject({ used: 0, limit: null })
     expect((await http.get('/api/v1/usage', { headers: { Authorization: `Bearer ${grant.ingestKey}` } })).status).toBe(401)
 

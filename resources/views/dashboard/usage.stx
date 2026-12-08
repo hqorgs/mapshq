@@ -17,6 +17,7 @@
  * both for the range and filters on show.
  */
 import { config } from '@stacksjs/config'
+import { ENDPOINT_OPTIONS } from '~/app/Billing/labels'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -27,10 +28,13 @@ const navActive = '/dashboard/usage'
 // flush (other processes' buffers) plus the report cache.
 const lagSeconds = Number(config.mapshq.metering.flushSeconds) + Number(config.mapshq.usage.cacheSeconds)
 
-defineClientPayload({ lagSeconds })
+const endpoints = [...ENDPOINT_OPTIONS]
+
+defineClientPayload({ lagSeconds, endpoints })
 </script>
 
 <script client>
+import type { EndpointOption } from '~/app/Billing/labels'
 import type { RequestStatsReport } from '~/app/Billing/request-stats'
 import type { DailyUsage, UsageReportBody } from '~/app/Billing/usage'
 
@@ -49,19 +53,8 @@ interface KeyUsage {
   total: number
 }
 
-const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
-  { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
-  { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
-  { value: 'geocode_permanent', label: 'Permanent geocoding', billedAs: 'Permanent requests' },
-  { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
-  { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
-  { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
-  { value: 'postcode_requests', label: 'Postcode lookups', billedAs: 'Requests' },
-  { value: 'timezone_requests', label: 'Timezone lookups', billedAs: 'Requests' },
-  { value: 'boundary_requests', label: 'Boundary lookups', billedAs: 'Requests' },
-  { value: 'tilequery_requests', label: 'Tilequery', billedAs: 'Requests' },
-  { value: 'ip_requests', label: 'IP geolocation', billedAs: 'Requests' },
-]
+// Every endpoint meter, labelled once in app/Billing/labels.ts.
+const ENDPOINTS: readonly EndpointOption[] = endpoints
 const presetOptions = [
   { value: 'today', label: 'Today' },
   { value: 'week', label: '7 days' },
@@ -242,17 +235,19 @@ function rows(): Array<Record<string, string | number>> {
   })
 }
 
-/** The chart's rows: requests and typeahead sessions per day, or the one endpoint on show. */
+/** The chart's rows: requests and sessions (typeahead, navigation) per day, or the one endpoint on show. */
 function chartRows(): Array<Record<string, string | number>> {
-  const requestEndpoints = ENDPOINTS.filter(e => e.billedAs === 'Requests')
+  const sessionEndpoints = ENDPOINTS.filter(e => e.billing === 'sessions')
+  const requestEndpoints = ENDPOINTS.filter(e => e.billing !== 'sessions')
+  const sum = (row: Record<string, string | number | undefined>, list: typeof ENDPOINTS) => list.reduce((total, e) => total + Number(row[e.value] ?? 0), 0)
   return rows().map((row): Record<string, string | number> => endpoint() === 'all'
-    ? { day: row.day!, sessions: Number(row.suggest_sessions ?? 0), requests: requestEndpoints.reduce((sum, e) => sum + Number(row[e.value] ?? 0), 0) }
+    ? { day: row.day!, sessions: sum(row, sessionEndpoints), requests: sum(row, requestEndpoints) }
     : { day: row.day!, units: Number(row[endpoint()] ?? 0) })
 }
 
 function chartSeries(): Array<{ key: string, label: string }> {
   if (endpoint() === 'all')
-    return [{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Typeahead sessions' }]
+    return [{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Sessions' }]
   return [{ key: 'units', label: ENDPOINTS.find(e => e.value === endpoint())?.label ?? 'Units' }]
 }
 

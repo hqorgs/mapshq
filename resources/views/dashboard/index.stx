@@ -23,6 +23,7 @@
  * report's `tiles`, #160): counted, never limited, collected every ten minutes.
  */
 import { config } from '@stacksjs/config'
+import { BILLING_METER_LABELS, ENDPOINT_OPTIONS } from '~/app/Billing/labels'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -33,14 +34,17 @@ const navActive = '/dashboard'
 // flush (other processes' buffers) plus the report cache.
 const lagSeconds = Number(config.mapshq.metering.flushSeconds) + Number(config.mapshq.usage.cacheSeconds)
 
-defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1' })
+const endpoints = [...ENDPOINT_OPTIONS]
+const meterLabels = { ...BILLING_METER_LABELS }
+
+defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1', endpoints, meterLabels })
 </script>
 
 <script client>
+import type { EndpointOption } from '~/app/Billing/labels'
 import type { RequestStatsReport } from '~/app/Billing/request-stats'
-import type { DailyUsage, MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
+import type { MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
 
-type Endpoint = DailyUsage['meter']
 // done | todo | unknown (the member's role cannot see what the step depends on)
 type StepState = 'done' | 'todo' | 'unknown'
 
@@ -55,19 +59,8 @@ interface KeySummary {
   revokedAt: string | null
 }
 
-const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
-  { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
-  { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
-  { value: 'geocode_permanent', label: 'Permanent geocoding', billedAs: 'Permanent requests' },
-  { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
-  { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
-  { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
-  { value: 'postcode_requests', label: 'Postcode lookups', billedAs: 'Requests' },
-  { value: 'timezone_requests', label: 'Timezone lookups', billedAs: 'Requests' },
-  { value: 'boundary_requests', label: 'Boundary lookups', billedAs: 'Requests' },
-  { value: 'tilequery_requests', label: 'Tilequery', billedAs: 'Requests' },
-  { value: 'ip_requests', label: 'IP geolocation', billedAs: 'Requests' },
-]
+// Every endpoint meter, labelled once in app/Billing/labels.ts.
+const ENDPOINTS: readonly EndpointOption[] = endpoints
 
 // loading | ready | forbidden | error
 const view = state('loading')
@@ -113,7 +106,7 @@ function count(value: number | null | undefined): string {
 }
 
 function meterLabel(meter: string): string {
-  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter === 'geocode_permanent' ? 'Permanent geocoding requests' : meter
+  return (meterLabels as Record<string, string>)[meter] ?? meter
 }
 
 function planName(key: string | undefined): string {
@@ -156,12 +149,13 @@ function endpointTotals(): Array<{ label: string, billedAs: string, count: numbe
   return ENDPOINTS.map(e => ({ ...e, count: daily.filter(row => row.meter === e.value).reduce((sum, row) => sum + row.count, 0) }))
 }
 
-/** One row per day of the period with any use: typeahead sessions and the requests of every other endpoint. */
+/** One row per day of the period with any use: sessions (typeahead, navigation) and the requests of every other endpoint. */
 function dailyRows(): Array<{ day: string, sessions: number, requests: number }> {
+  const sessionMeters = new Set(ENDPOINTS.filter(e => e.billing === 'sessions').map(e => e.value as string))
   const days = new Map<string, { day: string, sessions: number, requests: number }>()
   for (const row of report()?.daily ?? []) {
     const day = days.get(row.day) ?? { day: row.day, sessions: 0, requests: 0 }
-    if (row.meter === 'suggest_sessions')
+    if (sessionMeters.has(row.meter))
       day.sessions += row.count
     else
       day.requests += row.count
@@ -357,10 +351,10 @@ loadChecklist()
   </div>
 
   <div :if="hasTraffic()" data-overview="activity">
-    <Section title="By day" description="Typeahead sessions and requests per day this period.">
+    <Section title="By day" description="Sessions and requests per day this period.">
       <p :if="keyFilter" class="mb-4 text-fg-muted text-sm" data-overview="key-filter">Showing the key <span class="font-medium text-fg">{{ filteredKeyName() || keyFilter }}</span> only. The allowance above is the team's. <a href="/dashboard" class="text-link underline underline-offset-4 hover:text-link-hover">Show every key</a></p>
       <div class="p-4 bg-panel border border-line rounded-panel">
-        <LineChart :data="dailyRows()" x="day" :series="[{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Typeahead sessions' }]" formatY="number" xLabel="Day" label="Requests and typeahead sessions per day this period" :height="220" emptyText="Nothing counted on any day of this period yet" />
+        <LineChart :data="dailyRows()" x="day" :series="[{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Sessions' }]" formatY="number" xLabel="Day" label="Requests and sessions per day this period" :height="220" emptyText="Nothing counted on any day of this period yet" />
       </div>
     </Section>
 

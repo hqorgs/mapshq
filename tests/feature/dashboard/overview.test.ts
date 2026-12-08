@@ -9,6 +9,7 @@ import { flushUsage, recordUsage } from '../../../app/Billing/meter'
 import { clearUsageCache } from '../../../app/Billing/usage'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
+import { ENDPOINT_OPTIONS } from '../../../app/Billing/labels'
 import { ENDPOINT_METERS } from '../../../app/Models/UsageDaily'
 import { freshBillingState } from '../../fixtures/billing'
 
@@ -107,7 +108,7 @@ describe('dashboard overview and usage pages (#121)', () => {
       const activity = html.overview.slice(html.overview.indexOf('data-overview="activity"'))
       expect(html.overview).toContain('data-overview="activity"')
       expect(activity).toContain('data-stx-chart')
-      expect(activity).toContain('Requests and typeahead sessions per day this period')
+      expect(activity).toContain('Requests and sessions per day this period')
       // The chart says what an empty period means rather than the stock text.
       expect(html.overview).not.toContain('No data to show yet')
     })
@@ -169,11 +170,16 @@ describe('dashboard overview and usage pages (#121)', () => {
 
   describe('both pages', () => {
     it('offer every endpoint meter in their filters, and label the permanent geocoding meter as its own', () => {
+      // One labelled list (app/Billing/labels.ts), handed to both pages.
+      expect(ENDPOINT_OPTIONS.map(e => e.value)).toEqual([...ENDPOINT_METERS])
+      expect(ENDPOINT_OPTIONS.every(e => e.label && e.label !== e.value)).toBe(true)
+      expect(ENDPOINT_OPTIONS.find(e => e.value === 'geocode_permanent')).toMatchObject({ billedAs: 'Permanent requests', billing: 'geocode_permanent' })
+      expect(ENDPOINT_OPTIONS.find(e => e.value === 'navigation')).toMatchObject({ billedAs: 'Sessions', billing: 'sessions' })
       for (const file of ['resources/views/dashboard/index.stx', 'resources/views/dashboard/usage.stx']) {
         const page = readFileSync(file, 'utf8')
-        for (const meter of ENDPOINT_METERS)
-          expect(page).toContain(`value: '${meter}'`)
-        expect(page).toContain("billedAs: 'Permanent requests'")
+        expect(page).toMatch(/import \{[^}]*ENDPOINT_OPTIONS[^}]*\} from '~\/app\/Billing\/labels'/)
+        expect(page).toContain('const ENDPOINTS: readonly EndpointOption[] = endpoints')
+        expect(page).not.toMatch(/value: 'suggest_sessions', label:/)
       }
     })
   })
