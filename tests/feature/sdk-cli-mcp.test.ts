@@ -7,6 +7,7 @@ import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import { flushUsage } from '../../app/Billing/meter'
 import { runCli } from '../../packages/cli/src/cli'
+import { runMcpEval } from '../../packages/mcp/eval'
 import { createClient, MapsHQError } from '../../packages/sdk/src/index'
 import { freshBillingState } from '../fixtures/billing'
 import { testProject } from '../fixtures/keys'
@@ -172,7 +173,7 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     expect(batchOut.rows).toBe(2)
   })
 
-  it('hosted MCP endpoint POST /v1/mcp (#189) rejects unauthenticated requests, lists 4 tools, and executes geocode', async () => {
+  it('hosted MCP endpoint POST /v1/mcp (#189) rejects unauthenticated requests, lists 10 tools, executes geocode, and passes eval suite', async () => {
     const unauth = await http.post('/v1/mcp', {
       body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     })
@@ -185,7 +186,13 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     expect(listRes.status).toBe(200)
     const listed = await listRes.json() as { result: { tools: Array<{ name: string }> } }
     expect(listed.result.tools.map(t => t.name).sort()).toEqual([
+      'directions',
+      'elevation',
       'geocode',
+      'ip_geolocate',
+      'isochrone',
+      'lookup_boundaries',
+      'lookup_timezone',
       'reverse_geocode',
       'suggest_addresses',
       'verify_address',
@@ -203,19 +210,53 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     expect(callRes.status).toBe(200)
     const called = await callRes.json() as { result: { structuredContent: { results: unknown[] } } }
     expect(Array.isArray(called.result.structuredContent.results)).toBe(true)
+
+    const evalSummary = await runMcpEval()
+    expect(evalSummary.failed).toEqual([])
+    expect(evalSummary.passed).toBe(evalSummary.total)
   })
 
-  it('generated multi-language clients (#187) and Postman collection (#194) exist and match OpenAPI spec', () => {
+  it('SDK builds staticMapUrl and exposes datasets, tilesets, geofences, extracts, exports, and accounts namespaces (#186)', () => {
+    const sdk = createClient({ key: 'mapshq_pk_demo', baseUrl: 'https://api.mapshq.org' })
+    const imgUrl = sdk.staticMapUrl({
+      style: 'streets',
+      position: '13.405,52.52,12',
+      size: '600x400@2x',
+      markers: ['13.405,52.52'],
+    })
+    expect(imgUrl).toContain('/v1/static/streets/13.405%2C52.52%2C12/600x400%402x?')
+    expect(imgUrl).toContain('key=mapshq_pk_demo')
+    expect(typeof sdk.datasets.export).toBe('function')
+    expect(typeof sdk.tilesets.tileJson).toBe('function')
+    expect(typeof sdk.geofences.states).toBe('function')
+    expect(typeof sdk.extracts.create).toBe('function')
+    expect(typeof sdk.exports.create).toBe('function')
+    expect(typeof sdk.accounts.unsuspend).toBe('function')
+  })
+
+  it('generated multi-language clients (#187), OpenAPI spec, Postman collection, and all README examples (#194) exist and match', () => {
     for (const rel of [
       'clients/python/mapshq/client.py',
       'clients/go/client.go',
       'clients/php/src/Client.php',
       'clients/ruby/lib/mapshq/client.rb',
       'examples/mapshq.postman_collection.json',
+      'examples/html-form/index.html',
+      'examples/react/AddressAutocomplete.tsx',
+      'examples/vue/AddressAutocomplete.vue',
+      'examples/svelte/AddressAutocomplete.svelte',
+      'examples/solid/AddressAutocomplete.tsx',
+      'examples/nuxt/useMapsHQAddress.ts',
+      'examples/stx/address-form.stx',
+      'examples/react-native/AddressInput.tsx',
+      'examples/bun-server/index.ts',
+      'examples/batch-csv/sample.csv',
     ]) {
       expect(existsSync(join(process.cwd(), rel))).toBe(true)
     }
+    const spec = JSON.parse(readFileSync(join(process.cwd(), 'docs/openapi/v1.skeleton.json'), 'utf8')) as { paths: Record<string, unknown> }
+    expect(Object.keys(spec.paths).length).toBeGreaterThanOrEqual(60)
     const collection = JSON.parse(readFileSync(join(process.cwd(), 'examples/mapshq.postman_collection.json'), 'utf8')) as { item: unknown[] }
-    expect(collection.item.length).toBeGreaterThan(5)
+    expect(collection.item.length).toBeGreaterThanOrEqual(70)
   })
 })

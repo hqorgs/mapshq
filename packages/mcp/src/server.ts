@@ -86,6 +86,89 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'directions',
+    description: 'Compute driving, walking, or cycling turn-by-turn directions between two or more lat/lng waypoints.',
+    inputSchema: {
+      type: 'object',
+      required: ['waypoints'],
+      properties: {
+        waypoints: {
+          type: 'array',
+          minItems: 2,
+          items: { type: 'object', required: ['lat', 'lng'], properties: { lat: { type: 'number' }, lng: { type: 'number' } } },
+        },
+        profile: { type: 'string', enum: ['driving', 'walking', 'cycling'] },
+        alternatives: { type: 'boolean' },
+        language: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'isochrone',
+    description: 'Compute reachable travel-time or distance polygons from a center point.',
+    inputSchema: {
+      type: 'object',
+      required: ['lat', 'lng', 'contours'],
+      properties: {
+        lat: { type: 'number', minimum: -90, maximum: 90 },
+        lng: { type: 'number', minimum: -180, maximum: 180 },
+        contours: { type: 'array', items: { type: 'number' }, description: 'Contour thresholds (minutes or meters)' },
+        profile: { type: 'string', enum: ['driving', 'walking', 'cycling'] },
+        contourMetric: { type: 'string', enum: ['time', 'distance'] },
+      },
+    },
+  },
+  {
+    name: 'elevation',
+    description: 'Look up Copernicus DEM surface elevation in meters for one or more lat/lng coordinates.',
+    inputSchema: {
+      type: 'object',
+      required: ['points'],
+      properties: {
+        points: {
+          type: 'array',
+          minItems: 1,
+          items: { type: 'object', required: ['lat', 'lng'], properties: { lat: { type: 'number' }, lng: { type: 'number' } } },
+        },
+      },
+    },
+  },
+  {
+    name: 'lookup_timezone',
+    description: 'Return the IANA timezone, UTC offset, and DST status at a WGS84 latitude/longitude.',
+    inputSchema: {
+      type: 'object',
+      required: ['lat', 'lng'],
+      properties: {
+        lat: { type: 'number', minimum: -90, maximum: 90 },
+        lng: { type: 'number', minimum: -180, maximum: 180 },
+      },
+    },
+  },
+  {
+    name: 'lookup_boundaries',
+    description: 'Return the containing administrative boundaries (country, region, locality) at a coordinate.',
+    inputSchema: {
+      type: 'object',
+      required: ['lat', 'lng'],
+      properties: {
+        lat: { type: 'number', minimum: -90, maximum: 90 },
+        lng: { type: 'number', minimum: -180, maximum: 180 },
+        levels: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
+    name: 'ip_geolocate',
+    description: 'Geolocate an IPv4 or IPv6 address to city, region, country, and approximate coordinates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        address: { type: 'string', description: 'Optional IPv4/IPv6 address (defaults to caller IP)' },
+      },
+    },
+  },
 ] as const
 
 export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient): Promise<JsonRpcResponse> {
@@ -162,6 +245,62 @@ export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient
           limit: typeof args.limit === 'number' ? args.limit : 5,
           language: typeof args.language === 'string' ? args.language : undefined,
         })
+      }
+      else if (name === 'directions') {
+        const rawWps = Array.isArray(args.waypoints) ? args.waypoints : []
+        if (rawWps.length < 2) throw new Error('directions requires at least 2 waypoints')
+        const waypoints = rawWps.map((w) => {
+          const obj = w as { lat?: unknown, lng?: unknown }
+          return { lat: Number(obj.lat), lng: Number(obj.lng) }
+        })
+        data = await client.directions({
+          waypoints,
+          profile: (args.profile === 'walking' || args.profile === 'cycling' ? args.profile : 'driving'),
+          alternatives: Boolean(args.alternatives),
+          language: typeof args.language === 'string' ? args.language : undefined,
+        })
+      }
+      else if (name === 'isochrone') {
+        const lat = Number(args.lat)
+        const lng = Number(args.lng)
+        const contours = Array.isArray(args.contours) ? args.contours.map(Number).filter(Number.isFinite) : []
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || contours.length === 0)
+          throw new Error('isochrone requires finite lat, lng, and non-empty contours[]')
+        data = await client.isochrone({
+          center: { lat, lng },
+          contours,
+          profile: (args.profile === 'walking' || args.profile === 'cycling' ? args.profile : 'driving'),
+          contourMetric: args.contourMetric === 'distance' ? 'distance' : 'time',
+        })
+      }
+      else if (name === 'elevation') {
+        const rawPts = Array.isArray(args.points) ? args.points : []
+        if (rawPts.length === 0) throw new Error('elevation requires non-empty points[]')
+        const points = rawPts.map((p) => {
+          const obj = p as { lat?: unknown, lng?: unknown }
+          return { lat: Number(obj.lat), lng: Number(obj.lng) }
+        })
+        data = await client.elevation({ points })
+      }
+      else if (name === 'lookup_timezone') {
+        const lat = Number(args.lat)
+        const lng = Number(args.lng)
+        if (!Number.isFinite(lat) || !Number.isFinite(lng))
+          throw new Error('lookup_timezone requires finite lat and lng')
+        data = await client.timezone(lat, lng)
+      }
+      else if (name === 'lookup_boundaries') {
+        const lat = Number(args.lat)
+        const lng = Number(args.lng)
+        if (!Number.isFinite(lat) || !Number.isFinite(lng))
+          throw new Error('lookup_boundaries requires finite lat and lng')
+        data = await client.boundaries(lat, lng, {
+          levels: Array.isArray(args.levels) ? args.levels.map(String) : undefined,
+        })
+      }
+      else if (name === 'ip_geolocate') {
+        const address = typeof args.address === 'string' && args.address.trim() ? args.address.trim() : undefined
+        data = await client.ip(address)
       }
       else {
         return {

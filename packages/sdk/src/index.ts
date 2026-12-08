@@ -103,10 +103,67 @@ export interface MapsHQClient {
   timezone: (lat: number, lng: number, opts?: RequestOptions) => Promise<Record<string, unknown>>
   boundaries: (lat: number, lng: number, opts?: RequestOptions & { levels?: string[] | string }) => Promise<Record<string, unknown>>
   ip: (address?: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  directions: (body: { waypoints: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', alternatives?: boolean, language?: string, session_token?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  directions: (body: { waypoints: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', alternatives?: boolean, language?: string, geometries?: 'points' | 'polyline6' | 'geojson', session_token?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
   matrix: (body: { origins: Array<{ lat: number, lng: number }>, destinations: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', metric?: 'time' | 'distance' | 'both' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
   isochrone: (params: { center: { lat: number, lng: number }, contours: number[], profile?: 'driving' | 'walking' | 'cycling', contourMetric?: 'time' | 'distance' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  match: (body: { coordinates: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', timestamps?: number[], radiuses?: number[] }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  optimize: (body: { stops: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', source?: 'first' | 'any', roundtrip?: boolean }, opts?: RequestOptions) => Promise<Record<string, unknown>>
   elevation: (body: { points?: Array<{ lat: number, lng: number }>, line?: Array<{ lat: number, lng: number }> | string, samples?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  boundary: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  boundaryGeoJson: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  styles: (opts?: RequestOptions) => Promise<Record<string, unknown>>
+  style: (spec: string, opts?: RequestOptions & { terrain?: boolean }) => Promise<Record<string, unknown>>
+  /** Build a signed/keyed Static Maps API image URL (`/v1/static/...`). */
+  staticMapUrl: (params: { style: string, position: string, size: string, format?: 'png' | 'svg', markers?: string[], path?: string }) => string
+  datasets: {
+    list: (opts?: RequestOptions) => Promise<Record<string, unknown>>
+    create: (body: { name: string, description?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    get: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    update: (id: string, body: { name?: string, description?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    delete: (id: string, opts?: RequestOptions) => Promise<void>
+    export: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    listFeatures: (id: string, params?: { bbox?: [number, number, number, number] | string, near?: { lat: number, lng: number } | string, radius?: number, limit?: number, offset?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    createFeature: (id: string, feature: Record<string, unknown>, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    getFeature: (id: string, featureId: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    upsertFeature: (id: string, featureId: string, feature: Record<string, unknown>, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    deleteFeature: (id: string, featureId: string, opts?: RequestOptions) => Promise<void>
+    import: (id: string, body: Record<string, unknown> | string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  }
+  tilesets: {
+    create: (body: { dataset_id: string, name?: string, tileset_id?: string, minzoom?: number, maxzoom?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    get: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    tileJson: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    delete: (id: string, opts?: RequestOptions) => Promise<void>
+  }
+  geofences: {
+    list: (opts?: RequestOptions) => Promise<Record<string, unknown>>
+    create: (body: Record<string, unknown>, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    get: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    states: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    update: (id: string, body: Record<string, unknown>, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    delete: (id: string, opts?: RequestOptions) => Promise<void>
+    evaluate: (body: { subject: string, lat: number, lng: number, timestamp?: number | string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  }
+  extracts: {
+    create: (body: { bbox?: [number, number, number, number], polygon?: Record<string, unknown>, minzoom?: number, maxzoom?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    get: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  }
+  exports: {
+    create: (body: { type: string, format?: 'csv' | 'json', month?: string, batch_id?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    get: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  }
+  accounts: {
+    list: (opts?: RequestOptions) => Promise<Record<string, unknown>>
+    create: (body: { name: string, monthly_quota?: number, rate_per_second?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    update: (id: number | string, body: { name?: string, monthly_quota?: number | null, rate_per_second?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    usage: (opts?: RequestOptions) => Promise<Record<string, unknown>>
+    listKeys: (id: number | string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    createKey: (id: number | string, body: { name?: string, kind?: 'secret' | 'publishable', scopes?: string[], allowed_origins?: string[] }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    revokeKey: (id: number | string, keyId: number | string, opts?: RequestOptions) => Promise<void>
+    suspend: (id: number | string, reason?: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    unsuspend: (id: number | string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+    delete: (id: number | string, opts?: RequestOptions) => Promise<void>
+  }
   /** Create an autocomplete session helper that reuses one `session_token` across suggest calls and final retrieve. */
   session: (token?: string) => SessionClient
   /** Low-level authenticated request helper. */
@@ -297,6 +354,104 @@ export function createClient(options: ClientOptions): MapsHQClient {
 
     elevation(body, opts) {
       return request<Record<string, unknown>>('POST', '/v1/elevation', body, opts)
+    },
+
+    match(body, opts) {
+      return request<Record<string, unknown>>('POST', '/v1/match', body, opts)
+    },
+
+    optimize(body, opts) {
+      return request<Record<string, unknown>>('POST', '/v1/optimize', body, opts)
+    },
+
+    boundary(id, opts) {
+      return request<Record<string, unknown>>('GET', `/v1/boundaries/${encodeURIComponent(id)}`, undefined, opts)
+    },
+
+    boundaryGeoJson(id, opts) {
+      return request<Record<string, unknown>>('GET', `/v1/boundaries/${encodeURIComponent(id)}/geojson`, undefined, opts)
+    },
+
+    styles(opts) {
+      return request<Record<string, unknown>>('GET', '/v1/styles', undefined, opts)
+    },
+
+    style(spec, opts) {
+      const q = buildQuery({ terrain: opts?.terrain ? 'true' : undefined })
+      return request<Record<string, unknown>>('GET', `/v1/styles/${encodeURIComponent(spec)}${q}`, undefined, opts)
+    },
+
+    staticMapUrl(params) {
+      const qs = new URLSearchParams()
+      qs.set('key', options.key)
+      if (params.format) qs.set('format', params.format)
+      if (params.path) qs.set('path', params.path)
+      for (const m of params.markers ?? []) qs.append('marker', m)
+      return `${baseUrl}/v1/static/${encodeURIComponent(params.style)}/${encodeURIComponent(params.position)}/${encodeURIComponent(params.size)}?${qs.toString()}`
+    },
+
+    datasets: {
+      list: opts => request<Record<string, unknown>>('GET', '/v1/datasets', undefined, opts),
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/datasets', body, opts),
+      get: (id, opts) => request<Record<string, unknown>>('GET', `/v1/datasets/${encodeURIComponent(id)}`, undefined, opts),
+      update: (id, body, opts) => request<Record<string, unknown>>('PATCH', `/v1/datasets/${encodeURIComponent(id)}`, body, opts),
+      async delete(id, opts) { await rawRequest('DELETE', `/v1/datasets/${encodeURIComponent(id)}`, undefined, opts) },
+      export: (id, opts) => request<Record<string, unknown>>('GET', `/v1/datasets/${encodeURIComponent(id)}/export`, undefined, opts),
+      listFeatures: (id, params, opts) => {
+        const q = buildQuery({
+          bbox: formatBbox(params?.bbox),
+          near: formatProximity(params?.near),
+          radius: params?.radius,
+          limit: params?.limit,
+          offset: params?.offset,
+        })
+        return request<Record<string, unknown>>('GET', `/v1/datasets/${encodeURIComponent(id)}/features${q}`, undefined, opts)
+      },
+      createFeature: (id, feature, opts) => request<Record<string, unknown>>('POST', `/v1/datasets/${encodeURIComponent(id)}/features`, feature, opts),
+      getFeature: (id, featureId, opts) => request<Record<string, unknown>>('GET', `/v1/datasets/${encodeURIComponent(id)}/features/${encodeURIComponent(featureId)}`, undefined, opts),
+      upsertFeature: (id, featureId, feature, opts) => request<Record<string, unknown>>('PUT', `/v1/datasets/${encodeURIComponent(id)}/features/${encodeURIComponent(featureId)}`, feature, opts),
+      async deleteFeature(id, featureId, opts) { await rawRequest('DELETE', `/v1/datasets/${encodeURIComponent(id)}/features/${encodeURIComponent(featureId)}`, undefined, opts) },
+      import: (id, body, opts) => request<Record<string, unknown>>('POST', `/v1/datasets/${encodeURIComponent(id)}/import`, body, opts),
+    },
+
+    tilesets: {
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/tilesets', body, opts),
+      get: (id, opts) => request<Record<string, unknown>>('GET', `/v1/tilesets/${encodeURIComponent(id)}`, undefined, opts),
+      tileJson: (id, opts) => request<Record<string, unknown>>('GET', `/v1/tilesets/${encodeURIComponent(id)}/tiles.json`, undefined, opts),
+      async delete(id, opts) { await rawRequest('DELETE', `/v1/tilesets/${encodeURIComponent(id)}`, undefined, opts) },
+    },
+
+    geofences: {
+      list: opts => request<Record<string, unknown>>('GET', '/v1/geofences', undefined, opts),
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/geofences', body, opts),
+      get: (id, opts) => request<Record<string, unknown>>('GET', `/v1/geofences/${encodeURIComponent(id)}`, undefined, opts),
+      states: (id, opts) => request<Record<string, unknown>>('GET', `/v1/geofences/${encodeURIComponent(id)}/states`, undefined, opts),
+      update: (id, body, opts) => request<Record<string, unknown>>('PATCH', `/v1/geofences/${encodeURIComponent(id)}`, body, opts),
+      async delete(id, opts) { await rawRequest('DELETE', `/v1/geofences/${encodeURIComponent(id)}`, undefined, opts) },
+      evaluate: (body, opts) => request<Record<string, unknown>>('POST', '/v1/geofences/evaluate', body, opts),
+    },
+
+    extracts: {
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/extracts', body, opts),
+      get: (id, opts) => request<Record<string, unknown>>('GET', `/v1/extracts/${encodeURIComponent(id)}`, undefined, opts),
+    },
+
+    exports: {
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/exports', body, opts),
+      get: (id, opts) => request<Record<string, unknown>>('GET', `/v1/exports/${encodeURIComponent(id)}`, undefined, opts),
+    },
+
+    accounts: {
+      list: opts => request<Record<string, unknown>>('GET', '/v1/accounts', undefined, opts),
+      create: (body, opts) => request<Record<string, unknown>>('POST', '/v1/accounts', body, opts),
+      update: (id, body, opts) => request<Record<string, unknown>>('PATCH', `/v1/accounts/${encodeURIComponent(String(id))}`, body, opts),
+      usage: opts => request<Record<string, unknown>>('GET', '/v1/accounts/usage', undefined, opts),
+      listKeys: (id, opts) => request<Record<string, unknown>>('GET', `/v1/accounts/${encodeURIComponent(String(id))}/keys`, undefined, opts),
+      createKey: (id, body, opts) => request<Record<string, unknown>>('POST', `/v1/accounts/${encodeURIComponent(String(id))}/keys`, body, opts),
+      async revokeKey(id, keyId, opts) { await rawRequest('DELETE', `/v1/accounts/${encodeURIComponent(String(id))}/keys/${encodeURIComponent(String(keyId))}`, undefined, opts) },
+      suspend: (id, reason, opts) => request<Record<string, unknown>>('POST', `/v1/accounts/${encodeURIComponent(String(id))}/suspend`, reason ? { reason } : {}, opts),
+      unsuspend: (id, opts) => request<Record<string, unknown>>('POST', `/v1/accounts/${encodeURIComponent(String(id))}/unsuspend`, {}, opts),
+      async delete(id, opts) { await rawRequest('DELETE', `/v1/accounts/${encodeURIComponent(String(id))}`, undefined, opts) },
     },
 
     session(initialToken) {

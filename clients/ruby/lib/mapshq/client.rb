@@ -1,4 +1,4 @@
-# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:9c58364f64ce)
+# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:1941bdb7d41f)
 require "json"
 require "net/http"
 require "securerandom"
@@ -49,6 +49,22 @@ module MapsHQ
 
     def reverse(lat:, lng:)
       request("GET", "/v1/reverse", params: { lat: lat, lng: lng })
+    end
+
+    def directions(payload)
+      request("POST", "/v1/directions", body: payload)
+    end
+
+    def elevation(payload)
+      request("POST", "/v1/elevation", body: payload)
+    end
+
+    def list_datasets
+      request("GET", "/v1/datasets")
+    end
+
+    def evaluate_geofences(subject:, lat:, lng:)
+      request("POST", "/v1/geofences/evaluate", body: { subject: subject, lat: lat, lng: lng })
     end
   end
 end

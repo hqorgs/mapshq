@@ -1,4 +1,4 @@
-# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:9c58364f64ce)
+# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:1941bdb7d41f)
 from __future__ import annotations
 import json, urllib.parse, urllib.request, uuid
 from dataclasses import dataclass
@@ -73,6 +73,24 @@ class MapsHQClient:
 
     def verify(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return self._request("POST", "/v1/verify", body=payload)
+
+    def directions(self, waypoints: List[Dict[str, float]], profile: str = "driving", alternatives: bool = False) -> Dict[str, Any]:
+        return self._request("POST", "/v1/directions", body={"waypoints": waypoints, "profile": profile, "alternatives": alternatives})
+
+    def matrix(self, origins: List[Dict[str, float]], destinations: List[Dict[str, float]], profile: str = "driving", metric: str = "both") -> Dict[str, Any]:
+        return self._request("POST", "/v1/matrix", body={"origins": origins, "destinations": destinations, "profile": profile, "metric": metric})
+
+    def isochrone(self, lat: float, lng: float, contours: List[int], profile: str = "driving", contour_metric: str = "time") -> Dict[str, Any]:
+        return self._request("GET", "/v1/isochrone", {"center": f"{lat},{lng}", "contours": ",".join(str(c) for c in contours), "profile": profile, "contourMetric": contour_metric})
+
+    def elevation(self, points: List[Dict[str, float]]) -> Dict[str, Any]:
+        return self._request("POST", "/v1/elevation", body={"points": points})
+
+    def list_datasets(self) -> Dict[str, Any]:
+        return self._request("GET", "/v1/datasets")
+
+    def evaluate_geofences(self, subject: str, lat: float, lng: float) -> Dict[str, Any]:
+        return self._request("POST", "/v1/geofences/evaluate", body={"subject": subject, "lat": lat, "lng": lng})
 
     def usage(self) -> Dict[str, Any]:
         return self._request("GET", "/v1/usage")

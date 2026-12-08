@@ -100,6 +100,24 @@ class MapsHQClient:
     def verify(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return self._request("POST", "/v1/verify", body=payload)
 
+    def directions(self, waypoints: List[Dict[str, float]], profile: str = "driving", alternatives: bool = False) -> Dict[str, Any]:
+        return self._request("POST", "/v1/directions", body={"waypoints": waypoints, "profile": profile, "alternatives": alternatives})
+
+    def matrix(self, origins: List[Dict[str, float]], destinations: List[Dict[str, float]], profile: str = "driving", metric: str = "both") -> Dict[str, Any]:
+        return self._request("POST", "/v1/matrix", body={"origins": origins, "destinations": destinations, "profile": profile, "metric": metric})
+
+    def isochrone(self, lat: float, lng: float, contours: List[int], profile: str = "driving", contour_metric: str = "time") -> Dict[str, Any]:
+        return self._request("GET", "/v1/isochrone", {"center": f"{lat},{lng}", "contours": ",".join(str(c) for c in contours), "profile": profile, "contourMetric": contour_metric})
+
+    def elevation(self, points: List[Dict[str, float]]) -> Dict[str, Any]:
+        return self._request("POST", "/v1/elevation", body={"points": points})
+
+    def list_datasets(self) -> Dict[str, Any]:
+        return self._request("GET", "/v1/datasets")
+
+    def evaluate_geofences(self, subject: str, lat: float, lng: float) -> Dict[str, Any]:
+        return self._request("POST", "/v1/geofences/evaluate", body={"subject": subject, "lat": lat, "lng": lng})
+
     def usage(self) -> Dict[str, Any]:
         return self._request("GET", "/v1/usage")
 `,
@@ -199,6 +217,30 @@ func (c *Client) Reverse(ctx context.Context, lat, lng float64) (map[string]any,
 \terr := c.do(ctx, http.MethodGet, "/v1/reverse", q, nil, &out)
 \treturn out, err
 }
+
+func (c *Client) Directions(ctx context.Context, payload map[string]any) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/directions", nil, payload, &out)
+\treturn out, err
+}
+
+func (c *Client) Elevation(ctx context.Context, payload map[string]any) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/elevation", nil, payload, &out)
+\treturn out, err
+}
+
+func (c *Client) ListDatasets(ctx context.Context) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodGet, "/v1/datasets", nil, nil, &out)
+\treturn out, err
+}
+
+func (c *Client) EvaluateGeofences(ctx context.Context, subject string, lat, lng float64) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/geofences/evaluate", nil, map[string]any{"subject": subject, "lat": lat, "lng": lng}, &out)
+\treturn out, err
+}
 `,
   },
   {
@@ -254,6 +296,22 @@ class Client {
 
     public function reverse(float $lat, float $lng): array {
         return $this->request('GET', '/v1/reverse', ['lat' => $lat, 'lng' => $lng]);
+    }
+
+    public function directions(array $payload): array {
+        return $this->request('POST', '/v1/directions', [], $payload);
+    }
+
+    public function elevation(array $payload): array {
+        return $this->request('POST', '/v1/elevation', [], $payload);
+    }
+
+    public function listDatasets(): array {
+        return $this->request('GET', '/v1/datasets');
+    }
+
+    public function evaluateGeofences(string $subject, float $lat, float $lng): array {
+        return $this->request('POST', '/v1/geofences/evaluate', [], ['subject' => $subject, 'lat' => $lat, 'lng' => $lng]);
     }
 }
 `,
@@ -311,6 +369,22 @@ module MapsHQ
 
     def reverse(lat:, lng:)
       request("GET", "/v1/reverse", params: { lat: lat, lng: lng })
+    end
+
+    def directions(payload)
+      request("POST", "/v1/directions", body: payload)
+    end
+
+    def elevation(payload)
+      request("POST", "/v1/elevation", body: payload)
+    end
+
+    def list_datasets
+      request("GET", "/v1/datasets")
+    end
+
+    def evaluate_geofences(subject:, lat:, lng:)
+      request("POST", "/v1/geofences/evaluate", body: { subject: subject, lat: lat, lng: lng })
     end
   end
 end

@@ -9,6 +9,12 @@ import ReverseAction from '../Geocode/ReverseAction'
 import SearchAction from '../Geocode/SearchAction'
 import SuggestAction from '../Geocode/SuggestAction'
 import VerifyAction from '../Geocode/VerifyAction'
+import BoundariesAction from '../Lookup/BoundariesAction'
+import IpAction from '../Lookup/IpAction'
+import TimezoneAction from '../Lookup/TimezoneAction'
+import DirectionsAction from '../Routing/DirectionsAction'
+import ElevationAction from '../Routing/ElevationAction'
+import IsochroneAction from '../Routing/IsochroneAction'
 
 /**
  * `POST /v1/mcp` (#189): hosted Streamable HTTP Model Context Protocol endpoint.
@@ -64,6 +70,21 @@ export default new Action({
           return await SuggestAction.handle(syntheticReq as never) as Response
         if (url.pathname === '/v1/verify')
           return await VerifyAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/directions')
+          return await DirectionsAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/isochrone')
+          return await IsochroneAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/elevation')
+          return await ElevationAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/timezone')
+          return await TimezoneAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/boundaries')
+          return await BoundariesAction.handle(syntheticReq as never) as Response
+        if (url.pathname === '/v1/ip' || url.pathname.startsWith('/v1/ip/')) {
+          const ipAddr = url.pathname.startsWith('/v1/ip/') ? decodeURIComponent(url.pathname.slice('/v1/ip/'.length)) : undefined
+          syntheticReq.getParam = (k: string) => (k === 'address' ? ipAddr : undefined)
+          return await IpAction.handle(syntheticReq as never) as Response
+        }
         return new Response(JSON.stringify({ code: 'not_found', detail: `Unsupported MCP subroute ${url.pathname}` }), {
           status: 404,
           headers: { 'Content-Type': 'application/json' },

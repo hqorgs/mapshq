@@ -1,4 +1,4 @@
-// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:9c58364f64ce)
+// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:1941bdb7d41f)
 package mapshq
 
 import (
@@ -89,5 +89,29 @@ func (c *Client) Reverse(ctx context.Context, lat, lng float64) (map[string]any,
 	q := url.Values{"lat": {fmt.Sprintf("%f", lat)}, "lng": {fmt.Sprintf("%f", lng)}}
 	var out map[string]any
 	err := c.do(ctx, http.MethodGet, "/v1/reverse", q, nil, &out)
+	return out, err
+}
+
+func (c *Client) Directions(ctx context.Context, payload map[string]any) (map[string]any, error) {
+	var out map[string]any
+	err := c.do(ctx, http.MethodPost, "/v1/directions", nil, payload, &out)
+	return out, err
+}
+
+func (c *Client) Elevation(ctx context.Context, payload map[string]any) (map[string]any, error) {
+	var out map[string]any
+	err := c.do(ctx, http.MethodPost, "/v1/elevation", nil, payload, &out)
+	return out, err
+}
+
+func (c *Client) ListDatasets(ctx context.Context) (map[string]any, error) {
+	var out map[string]any
+	err := c.do(ctx, http.MethodGet, "/v1/datasets", nil, nil, &out)
+	return out, err
+}
+
+func (c *Client) EvaluateGeofences(ctx context.Context, subject string, lat, lng float64) (map[string]any, error) {
+	var out map[string]any
+	err := c.do(ctx, http.MethodPost, "/v1/geofences/evaluate", nil, map[string]any{"subject": subject, "lat": lat, "lng": lng}, &out)
 	return out, err
 }

@@ -1,5 +1,5 @@
 <?php
-// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:9c58364f64ce)
+// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:1941bdb7d41f)
 declare(strict_types=1);
 
 namespace MapsHQ;
@@ -49,5 +49,21 @@ class Client {
 
     public function reverse(float $lat, float $lng): array {
         return $this->request('GET', '/v1/reverse', ['lat' => $lat, 'lng' => $lng]);
+    }
+
+    public function directions(array $payload): array {
+        return $this->request('POST', '/v1/directions', [], $payload);
+    }
+
+    public function elevation(array $payload): array {
+        return $this->request('POST', '/v1/elevation', [], $payload);
+    }
+
+    public function listDatasets(): array {
+        return $this->request('GET', '/v1/datasets');
+    }
+
+    public function evaluateGeofences(string $subject, float $lat, float $lng): array {
+        return $this->request('POST', '/v1/geofences/evaluate', [], ['subject' => $subject, 'lat' => $lat, 'lng' => $lng]);
     }
 }

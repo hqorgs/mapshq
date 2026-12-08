@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:9c58364f64ce)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:1941bdb7d41f)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -438,6 +438,1530 @@
             "v1",
             "tilequery",
             "{coordinates}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/boundaries/{id} — Boundary metadata by stable MapsHQ boundary ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/boundaries/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "boundaries",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/boundaries/{id}/geojson — Boundary GeoJSON Feature polygon by ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/boundaries/{id}/geojson",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "boundaries",
+            "{id}",
+            "geojson"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/mcp — Hosted Model Context Protocol (MCP) JSON-RPC 2.0 endpoint",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/mcp",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "mcp"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/terrain.json — Terrain-RGB / Terrarium DEM TileJSON descriptor",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/terrain.json",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "terrain.json"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/styles — List built-in and team custom map styles",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/styles",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "styles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/styles/{spec} — Get a built-in MapLibre style JSON document",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/styles/{spec}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "styles",
+            "{spec}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/styles/{owner}/{spec} — Get a team custom MapLibre style JSON document",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/styles/{owner}/{spec}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "styles",
+            "{owner}",
+            "{spec}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/static/{style}/{position}/{size} — Render a static map image (PNG/SVG)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/static/{style}/{position}/{size}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "static",
+            "{style}",
+            "{position}",
+            "{size}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/fonts/{fontstack}/{range} — Serve SDF font glyph PBF range",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/fonts/{fontstack}/{range}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "fonts",
+            "{fontstack}",
+            "{range}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/sprites/{version}/{file} — Serve map sprite JSON or PNG sheet",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/sprites/{version}/{file}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "sprites",
+            "{version}",
+            "{file}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/autocomplete.js — Hosted drop-in address autocomplete script",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/autocomplete.js",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "autocomplete.js"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/autocomplete/{version} — Version-pinned hosted drop-in autocomplete script",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/autocomplete/{version}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "autocomplete",
+            "{version}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/extracts — Request a custom regional PMTiles extract",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/extracts",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "extracts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/extracts/{id} — Check PMTiles extract build status and signed download URL",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/extracts/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "extracts",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/extracts/{id}/download — Download a signed PMTiles extract archive",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/extracts/{id}/download",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "extracts",
+            "{id}",
+            "download"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/exports — Create an asynchronous usage, invoice, or batch data export",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/exports",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "exports"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/exports/{id} — Check data export status and signed download URL",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/exports/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "exports",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/exports/{id}/download — Download a signed CSV/JSON data export",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/exports/{id}/download",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "exports",
+            "{id}",
+            "download"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/overlays — List private per-project address overlays",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/overlays",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "overlays"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/overlays — Create a private per-project address overlay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/overlays",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "overlays"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/overlays/import — Bulk import private per-project overlays",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/overlays/import",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "overlays",
+            "import"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /v1/overlays/{id} — Update a private overlay place",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/overlays/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "overlays",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/overlays/{id} — Delete a private overlay place",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/overlays/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "overlays",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/feedback — Submit an address correction or missing place report",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/feedback",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "feedback"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/directions — Compute driving, walking, or cycling directions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/directions",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "directions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/directions — Compute directions with structured waypoints body",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/directions",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "directions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/matrix — Compute origin-to-destination travel time and distance matrix",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/matrix",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "matrix"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/isochrone — Compute reachable time or distance isochrone polygons",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/isochrone",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "isochrone"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/match — Snap GPS trace coordinates onto the road network",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/match",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "match"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/optimize — Solve optimal stop visitation order (TSP)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/optimize",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "optimize"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/elevation — Query surface elevation at points or along a line",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/elevation",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "elevation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/elevation — Query batch point elevations or resampled elevation profile",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/elevation",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "elevation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/datasets — List project-scoped GeoJSON datasets",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/datasets — Create a project-scoped GeoJSON dataset",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/datasets/{id} — Get dataset metadata",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /v1/datasets/{id} — Update dataset name or description",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/datasets/{id} — Delete a dataset and all its features",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/datasets/{id}/export — Download full dataset as a GeoJSON FeatureCollection",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/export",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "export"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/datasets/{id}/features — List, bbox-query, or proximity-query features in a dataset",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/features",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "features"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/datasets/{id}/features — Create or upsert a GeoJSON Feature",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/features",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "features"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/datasets/{id}/features/{featureId} — Get a single feature by ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/features/{featureId}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "features",
+            "{featureId}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /v1/datasets/{id}/features/{featureId} — Create or replace a feature by ID",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/features/{featureId}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "features",
+            "{featureId}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/datasets/{id}/features/{featureId} — Delete a feature by ID",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/features/{featureId}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "features",
+            "{featureId}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/datasets/{id}/import — Bulk import GeoJSON FeatureCollection or CSV rows",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/datasets/{id}/import",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "datasets",
+            "{id}",
+            "import"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/geofences — List project-scoped geofences",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/geofences — Create a polygon, circle, or dataset-imported geofence",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/geofences/{id} — Get a single geofence",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /v1/geofences/{id} — Update a geofence",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/geofences/{id} — Delete a geofence and its subject state",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/geofences/{id}/states — List tracked subject inside/pending states for a geofence",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences/{id}/states",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences",
+            "{id}",
+            "states"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/geofences/evaluate — Evaluate a subject position against active geofences",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geofences/evaluate",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geofences",
+            "evaluate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/tilesets — Build or rebuild a customer PMTiles vector tileset from a dataset",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilesets",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilesets"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/tilesets/{id} — Get customer tileset status and metadata",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilesets/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilesets",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/tilesets/{id} — Delete a customer tileset and its PMTiles archive",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilesets/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilesets",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/tilesets/{id}/tiles.json — Get TileJSON 3.0.0 descriptor for a customer tileset",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilesets/{id}/tiles.json",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilesets",
+            "{id}",
+            "tiles.json"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/tilesets/{id}/v{version}/{z}/{x}/{y} — Fetch an immutable MVT v2 vector tile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilesets/{id}/v{version}/{z}/{x}/{y}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilesets",
+            "{id}",
+            "v{version}",
+            "{z}",
+            "{x}",
+            "{y}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/accounts — List reseller sub-accounts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/accounts — Create a reseller sub-account with quota & rate caps",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/accounts/usage — Roll up usage across all reseller sub-accounts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/usage",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "usage"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /v1/accounts/{id} — Update sub-account name, monthly quota, or RPS cap",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/accounts/{id} — Revoke keys and delete a reseller sub-account",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/accounts/{id}/keys — List API keys for a reseller sub-account",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}/keys",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}",
+            "keys"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/accounts/{id}/keys — Create an API key for a reseller sub-account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}/keys",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}",
+            "keys"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/accounts/{id}/keys/{keyId} — Revoke a single API key on a sub-account",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}/keys/{keyId}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}",
+            "keys",
+            "{keyId}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/accounts/{id}/suspend — Immediately suspend a sub-account and refuse all its keys",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}/suspend",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}",
+            "suspend"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/accounts/{id}/unsuspend — Reinstate a suspended sub-account immediately",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/accounts/{id}/unsuspend",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "accounts",
+            "{id}",
+            "unsuspend"
           ]
         }
       }

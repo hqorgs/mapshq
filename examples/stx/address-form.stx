@@ -1,0 +1,49 @@
+<script client>
+  import { createClient } from '@mapshq/sdk'
+
+  const apiKey = '{{ MAPSHQ_KEY }}'
+  const client = createClient({ key: apiKey })
+  const session = client.session()
+
+  const query = state('')
+  const suggestions = state([])
+  const selected = state(null)
+
+  async function onQueryInput(e) {
+    const next = String(e.target.value || '')
+    query.set(next)
+    if (next.trim().length < 2) {
+      suggestions.set([])
+      return
+    }
+    const res = await session.suggest({ q: next.trim(), limit: 5 })
+    suggestions.set(res.results || [])
+  }
+
+  async function pickSuggestion(item) {
+    query.set(item.label)
+    suggestions.set([])
+    const { result } = await session.retrieve(item.id)
+    selected.set(result)
+  }
+</script>
+
+<section class="max-w-md mx-auto p-6 space-y-3">
+  <label class="block font-medium text-sm" for="stx-address">Delivery address</label>
+  <input
+    id="stx-address"
+    type="search"
+    :value="query()"
+    @input="onQueryInput"
+    placeholder="Start typing an address..."
+    class="px-3 py-2 w-full border rounded"
+  />
+  <ul :if="suggestions().length > 0" role="listbox" class="border divide-y rounded">
+    <li :for="item in suggestions()">
+      <button type="button" @click="pickSuggestion(item)" class="px-3 py-2 w-full text-left text-sm">
+        {{ item.label }}
+      </button>
+    </li>
+  </ul>
+  <pre :if="selected()" class="p-3 text-xs rounded">{{ JSON.stringify(selected(), null, 2) }}</pre>
+</section>
