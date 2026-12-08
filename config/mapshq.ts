@@ -584,10 +584,26 @@ const mapshq = {
     maxTiles: 250_000,
   },
 
+  /** Address verification (`POST /v1/verify`, #141). */
+  verify: {
+    /**
+     * Largest request body (#66). Every field is capped at 200 characters or
+     * fewer, so a real request is under 2 KB; the router refuses more with 413.
+     */
+    maxBodyBytes: 16 * 1024,
+  },
+
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */
   batch: {
     /** Maximum rows accepted in one batch job. */
     maxRows: 100_000,
+    /**
+     * Largest `POST /v1/batch` body, JSON or CSV upload (#66): 100,000 rows of
+     * about 160 bytes each. The router refuses a larger one with 413 before the
+     * action reads it, and the WAF inspects bodies up to the same size
+     * (config/security.ts), so it never refuses a body the API would accept.
+     */
+    maxBodyBytes: 16 * 1024 * 1024,
     /** Jobs a team may have queued or running at once; one more is refused with 429. */
     maxActivePerTeam: 3,
     /** Result lines written, and progress recorded, at a time. A resumed job repeats at most this many rows. */

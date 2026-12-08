@@ -727,6 +727,17 @@ const envSchema = defineEnv({
     default: 0,
   },
 
+  // Where the WAF's audit log is shipped (#66, config/security.ts `waf.forward`): a Guardian ingest URL and its token.
+  MAPS_WAF_FORWARD_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  MAPS_WAF_FORWARD_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+
   MAPS_RELEASE_POINTER: {
     validation: schema.string(),
     default: 'storage/maps/current.json',

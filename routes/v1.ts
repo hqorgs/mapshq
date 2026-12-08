@@ -1,3 +1,4 @@
+import { config } from '@stacksjs/config'
 import { route } from '@stacksjs/router'
 
 /**
@@ -36,13 +37,14 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }
 })
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.
+// Bodies are capped per route (#66): larger ones are refused with 413 before the action runs.
 route.group({ middleware: ['cors', 'mapsKey:verify', 'throttle:v1'] }, () => {
-  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['permanent', 'meter:verify_requests']).skipCsrf()
+  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['permanent', 'meter:verify_requests']).maxBodySize(config.mapshq.verify.maxBodyBytes).skipCsrf()
 })
 
 // Asynchronous batch geocoding (ADR 0004): secret keys with `batch` scope; submit metered per row.
 route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
-  route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['permanent', 'meter:batch_rows']).skipCsrf()
+  route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['permanent', 'meter:batch_rows']).maxBodySize(config.mapshq.batch.maxBodyBytes).skipCsrf()
   route.get('/batch/{id}', 'Actions/Geocode/BatchStatusAction')
   route.get('/batch/{id}/results', 'Actions/Geocode/BatchResultsAction')
   route.delete('/batch/{id}', 'Actions/Geocode/BatchCancelAction').skipCsrf()

@@ -1,4 +1,5 @@
 import type { SecurityConfig } from '@stacksjs/types'
+import { env } from '@stacksjs/env'
 import { ApiError, problemResponse } from '../app/Support/ApiError'
 import mapshq from './mapshq'
 
@@ -81,6 +82,42 @@ export default {
   // and private networks; list your load balancer's ranges instead when other
   // hosts share that network, or [] when nothing sits in front of the app.
   // trustedProxies: ['10.0.0.0/8'],
+
+  // The web application firewall (#66): zig-waf with the OWASP Core Rule Set.
+  // On the box deploy it runs in rpx in front of every site (ts-cloud's
+  // `infrastructure.compute.waf`, built from this block); docs/operations/waf.md
+  // is the runbook.
+  //
+  // `detection` scores and logs every request and refuses none. Switching to
+  // `blocking` is a deliberate edit made after reading the detection log for
+  // false positives, never something a deploy does on its own.
+  waf: {
+    mode: 'detection',
+    // Level 1 lets every golden query through with no exclusions; level 2
+    // flagged 1,375 of 3,591 replayed requests (comma-separated coordinates,
+    // French arrondissements), so it would need a long exclusion list first.
+    // tests/feature/security/waf.test.ts replays the golden set at this level.
+    paranoiaLevel: 1,
+    inboundThreshold: 5,
+    // The largest body any route accepts (a batch upload), so the WAF inspects
+    // all of every body the API takes and never refuses one it would accept.
+    // Smaller per-route caps are the routes' own `.maxBodySize()`.
+    maxBodyBytes: mapshq.batch.maxBodyBytes,
+    // Every method a MapsHQ route answers. Which route takes which method is
+    // the router's job: a GET-only route such as /v1/suggest answers anything
+    // else with 405 and an `allowed` list.
+    allowedMethods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    // Reviewed exclusions only, each with its reason and the narrowest path.
+    // The golden replay needs none at level 1; add one only for a false
+    // positive seen in the detection log.
+    exclusions: [],
+    // The audit log (rule ids, scores, request ids) shipped to Guardian, where
+    // match counts are graphed and alerted on. Without a URL the log stays on
+    // the box only.
+    ...(env.MAPS_WAF_FORWARD_URL && env.MAPS_WAF_FORWARD_TOKEN
+      ? { forward: { url: env.MAPS_WAF_FORWARD_URL, token: env.MAPS_WAF_FORWARD_TOKEN } }
+      : {}),
+  },
 
   firewall: {
     enabled: true,

@@ -35,6 +35,7 @@ registerBillingWebhooks()
 // distinct cookie + state file) is the separate `./buddy down` /
 // `./buddy up` pair.
 
+import { config } from '@stacksjs/config'
 import { route } from '@stacksjs/router'
 import { teamCan } from '../app/Support/team-permissions'
 
@@ -184,7 +185,7 @@ route.group({ prefix: '/playground', middleware: ['auth', 'team', 'terms', 'twoF
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests'])
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['playgroundKey:geocode', 'meter:reverse_requests'])
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests,retrieve'])
-  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['playgroundKey:verify', 'meter:verify_requests'])
+  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['playgroundKey:verify', 'meter:verify_requests']).maxBodySize(config.mapshq.verify.maxBodyBytes)
 })
 
 // The public coverage report (#128): what the coverage pages show, for anyone
