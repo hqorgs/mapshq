@@ -2,10 +2,10 @@
 
   Only providers with their credentials in config/services.ts are offered
   (`configuredSocialProviders()`), so a visitor never meets a button that
-  fails at the redirect. Each button starts the framework's
-  /auth/{provider}/redirect flow, which signs in an account already linked to
-  that provider, links it to the account with the same verified email, or
-  creates one. --}}
+  fails at the redirect. Each button starts the framework's /auth/{provider}
+  flow, which signs in an account already linked to that provider, links it
+  to the account here whose address both sides have verified, or creates one,
+  and then lands on the dashboard. --}}
 <script server>
 import { configuredSocialProviders } from '@stacksjs/socials'
 
@@ -16,7 +16,7 @@ const ICONS: Record<string, string> = {
 
 export const providers = configuredSocialProviders().map(provider => ({
   label: provider.label,
-  href: `/auth/${provider.name}/redirect`,
+  href: `/auth/${provider.name}?redirect_to=/dashboard`,
   icon: ICONS[provider.name] ?? 'i-hugeicons-user-circle',
 }))
 </script>

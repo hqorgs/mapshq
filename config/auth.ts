@@ -206,6 +206,29 @@ export default {
   },
 
   /**
+   * Social sign-in (#73): GitHub and Google, offered on the sign-in and
+   * sign-up pages once their credentials are in config/services.ts.
+   *
+   * `link`: a provider account signs into the account here with the same
+   * address only when the provider has verified it AND this account has.
+   * That gives nobody more than a password reset to that mailbox already
+   * would, and a team that requires two-factor still asks for the code. An
+   * address either side has not verified is refused, with a pointer to
+   * connecting the provider from settings after signing in.
+   *
+   * A first sign-in creates the account with a personal team, the welcome
+   * mail and a default project, like a sign-up, and the team is asked to
+   * accept the terms on its first page (EnsureTermsAccepted), since no
+   * checkbox was ticked on this path. The team, the `user:registered`
+   * listeners and the login page redeeming the hand-off come with the Stacks
+   * release that carries stacksjs/stacks@1e74ea86ca; earlier releases create
+   * the user only.
+   */
+  socials: {
+    matching: 'link',
+  },
+
+  /**
    * Magic-link (passwordless) sign-in. Off by default; parent-portal style
    * apps flip it on so low-friction audiences never need a password.
    */
