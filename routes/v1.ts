@@ -48,6 +48,7 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/styles', 'Actions/Styles/ListStylesAction').monitor({ expect: [401] })
   route.get('/styles/{spec}', 'Actions/Styles/ShowStyleAction')
   route.get('/styles/{owner}/{spec}', 'Actions/Styles/ShowCustomStyleAction')
+  route.get('/static/{style}/{position}/{size}', 'Actions/Static/RenderStaticMapAction').middleware(['meter:tilequery_requests'])
 })
 
 // Static map assets (#163 glyphs, #164 sprites): immutable public CDN assets with CORS.

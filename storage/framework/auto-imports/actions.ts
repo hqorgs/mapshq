@@ -90,6 +90,7 @@ export const actions = {
   'Actions/Project/RestoreProjectAction': '../../../app/Actions/Project/RestoreProjectAction.ts',
   'Actions/Project/UpdateProjectAction': '../../../app/Actions/Project/UpdateProjectAction.ts',
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
+  'Actions/Static/RenderStaticMapAction': '../../../app/Actions/Static/RenderStaticMapAction.ts',
   'Actions/Status/GetStatusAction': '../../../app/Actions/Status/GetStatusAction.ts',
   'Actions/Styles/CreateCustomStyleAction': '../../../app/Actions/Styles/CreateCustomStyleAction.ts',
   'Actions/Styles/DeleteCustomStyleAction': '../../../app/Actions/Styles/DeleteCustomStyleAction.ts',

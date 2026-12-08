@@ -456,6 +456,15 @@ const mapshq = {
     spriteVersion: 'v1',
   },
 
+  /** Static Images API (`GET /v1/static/...`, #165, app/Static/Renderer.ts). */
+  static: {
+    maxWidth: 1280,
+    maxHeight: 1280,
+    maxOverlays: 50,
+    maxConcurrent: 4,
+    timeoutMs: 5000,
+  },
+
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */
   batch: {
     /** Maximum rows accepted in one batch job. */
