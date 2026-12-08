@@ -1,0 +1,8 @@
+{
+  "name": "@mapshq/dropin",
+  "version": "1.0.0",
+  "description": "Zero-build hosted drop-in address autocomplete widget powered by ts-maps/autocomplete and MapsHQ.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "license": "MIT"
+}

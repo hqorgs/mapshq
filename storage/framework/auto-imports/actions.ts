@@ -132,6 +132,7 @@ export const actions = {
   'Actions/Team/UpdateTeamSecurityAction': '../../../app/Actions/Team/UpdateTeamSecurityAction.ts',
   'Actions/Team/UpdateTeamSettingsAction': '../../../app/Actions/Team/UpdateTeamSettingsAction.ts',
   'Actions/Tiles/CheckTileFreshnessAction': '../../../app/Actions/Tiles/CheckTileFreshnessAction.ts',
+  'Actions/Tiles/ServeAutocompleteScriptAction': '../../../app/Actions/Tiles/ServeAutocompleteScriptAction.ts',
   'Actions/Tiles/ServeGlyphsAction': '../../../app/Actions/Tiles/ServeGlyphsAction.ts',
   'Actions/Tiles/ServeSpritesAction': '../../../app/Actions/Tiles/ServeSpritesAction.ts',
   'Actions/Tiles/TerrainJsonAction': '../../../app/Actions/Tiles/TerrainJsonAction.ts',

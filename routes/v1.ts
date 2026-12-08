@@ -57,10 +57,12 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/extracts/{id}', 'Actions/Extract/ShowExtractAction')
 })
 
-// Static map assets (#163 glyphs, #164 sprites), signed extract downloads (#171), and signed exports (#185).
+// Static map assets (#163 glyphs, #164 sprites), hosted drop-in script (#131), signed extracts (#171), and signed exports (#185).
 route.group({ middleware: ['cors'] }, () => {
   route.get('/fonts/{fontstack}/{range}', 'Actions/Tiles/ServeGlyphsAction')
   route.get('/sprites/{version}/{file}', 'Actions/Tiles/ServeSpritesAction')
+  route.get('/autocomplete.js', 'Actions/Tiles/ServeAutocompleteScriptAction')
+  route.get('/autocomplete/{version}', 'Actions/Tiles/ServeAutocompleteScriptAction')
   route.get('/extracts/{id}/download', 'Actions/Extract/DownloadExtractAction')
   route.get('/exports/{id}/download', 'Actions/Exports/DownloadExportAction')
 })
