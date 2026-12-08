@@ -37,6 +37,7 @@ registerBillingWebhooks()
 
 import { config } from '@stacksjs/config'
 import { route } from '@stacksjs/router'
+import { healthResponse, monitoringRegions, searchProbe } from '../app/Health/monitoring'
 import { teamCan } from '../app/Support/team-permissions'
 
 // Projects of the current team (#69). Each action scopes by the requester's
@@ -200,6 +201,16 @@ route.get('/coverage/{country}', 'Actions/Coverage/ShowCountryCoverageAction').m
 // The service status (#106): StatusHQ's monitors folded into one state, for
 // the dashboard's badge. Public, and read from StatusHQ once a minute at most.
 route.get('/status', 'Actions/Status/GetStatusAction').middleware('throttle:60,1')
+
+// Synthetic checks StatusHQ polls (#107, app/Health/monitoring.ts): each
+// answers 200 when what it checks is right and 503 when not, since a check
+// is judged by its status. One search route per region in
+// config/mapshq.ts `monitoring.queries`, so North American and European
+// probes report as separate series.
+route.get('/health/data', 'Actions/Health/DataHealthAction').middleware('throttle:60,1').monitor({ expect: [200] })
+route.get('/health/tiles', 'Actions/Health/TileHealthAction').middleware('throttle:60,1').monitor({ expect: [200] })
+for (const region of monitoringRegions())
+  route.get(`/health/search/${region}`, async () => healthResponse(await searchProbe(region))).middleware('throttle:60,1').monitor({ expect: [200] })
 
 // The public changelog's feed (#129), on the site's origin through the
 // `/changelog/feed.xml` rewrite in config/server.ts.

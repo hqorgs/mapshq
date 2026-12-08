@@ -749,6 +749,12 @@ const envSchema = defineEnv({
     default: 50,
   },
 
+  // Server-time budget of the search health checks StatusHQ polls (#107, config/mapshq.ts `monitoring`).
+  MAPS_MONITORING_BUDGET_MS: {
+    validation: schema.number(),
+    default: 120,
+  },
+
   // Entries in the suggest and search result cache (#60, config/mapshq.ts `suggest.resultCache`); 0 turns it off.
   MAPS_RESULT_CACHE_ENTRIES: {
     validation: schema.number(),

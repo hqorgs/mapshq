@@ -94,6 +94,8 @@ export const actions = {
   'Actions/Geocode/VerifyAction': '../../../app/Actions/Geocode/VerifyAction.ts',
   'Actions/Geofences/EvaluateAction': '../../../app/Actions/Geofences/EvaluateAction.ts',
   'Actions/Geofences/GeofencesAction': '../../../app/Actions/Geofences/GeofencesAction.ts',
+  'Actions/Health/DataHealthAction': '../../../app/Actions/Health/DataHealthAction.ts',
+  'Actions/Health/TileHealthAction': '../../../app/Actions/Health/TileHealthAction.ts',
   'Actions/Integrations/Shopify/ShopifyIntegrationAction': '../../../app/Actions/Integrations/Shopify/ShopifyIntegrationAction.ts',
   'Actions/Legal/AcceptTermsAction': '../../../app/Actions/Legal/AcceptTermsAction.ts',
   'Actions/Legal/TermsStatusAction': '../../../app/Actions/Legal/TermsStatusAction.ts',

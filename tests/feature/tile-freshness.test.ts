@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 import TileHealthCheck from '../../app/Models/TileHealthCheck'
-import { checkTileFreshness } from '../../app/Tiles/freshness'
+import { checkTileFreshness, responseProblems, tileAlertMail } from '../../app/Tiles/freshness'
 import { freshBillingState } from '../fixtures/billing'
 
 function makeFetch(opts: {
@@ -10,9 +10,16 @@ function makeFetch(opts: {
   highBytes?: number
   buildStatus?: { status: string, error?: string }
   tilejsonStatus?: number
+  /** `Access-Control-Allow-Origin` on TileJSON and tiles; the worker sends `*`. */
+  allowOrigin?: string | null
+  tileType?: string
+  seen?: Array<{ url: string, origin: string | null }>
 }) {
-  return async (input: string | URL): Promise<Response> => {
+  const cors: Record<string, string> = opts.allowOrigin === null ? {} : { 'Access-Control-Allow-Origin': opts.allowOrigin ?? '*' }
+  const tileHeaders = { ...cors, 'Content-Type': opts.tileType ?? 'application/vnd.mapbox-vector-tile' }
+  return async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input)
+    opts.seen?.push({ url, origin: new Headers(init?.headers).get('origin') })
     if (url.endsWith('/tiles.json') || url.includes('/tiles.json?')) {
       if (opts.tilejsonStatus && opts.tilejsonStatus !== 200)
         return new Response('err', { status: opts.tilejsonStatus })
@@ -22,15 +29,15 @@ function makeFetch(opts: {
         planet_date: opts.planetDate ?? '2026-12-05',
         tiles: ['https://tiles.mapshq.org/planet/{z}/{x}/{y}.mvt'],
         vector_layers: (opts.layers ?? ['water', 'landcover', 'transportation', 'place']).map(id => ({ id })),
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }), { status: 200, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } })
     }
     if (url.includes('build-status.json')) {
       return new Response(JSON.stringify(opts.buildStatus ?? { status: 'ok' }), { status: 200 })
     }
     if (url.includes('/planet/2/'))
-      return new Response(new Uint8Array(opts.lowBytes ?? 1200), { status: 200 })
+      return new Response(new Uint8Array(opts.lowBytes ?? 1200), { status: 200, headers: tileHeaders })
     if (url.includes('/planet/12/'))
-      return new Response(new Uint8Array(opts.highBytes ?? 4500), { status: 200 })
+      return new Response(new Uint8Array(opts.highBytes ?? 4500), { status: 200, headers: tileHeaders })
     return new Response('not found', { status: 404 })
   }
 }
@@ -113,5 +120,51 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
     // All checks persisted in TileHealthCheck history
     const history = await TileHealthCheck.all()
     expect(history.length).toBeGreaterThanOrEqual(6)
+  })
+
+  it('sends the site origin and fails when the answers would be refused by a browser (#107)', async () => {
+    const now = new Date('2026-12-07T12:00:00Z')
+    const base = { baseUrl: 'https://tiles.mapshq.org', origin: 'https://mapshq.org', now }
+
+    const seen: Array<{ url: string, origin: string | null }> = []
+    const ok = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ seen }) })
+    expect(ok.status).toBe('ok')
+    expect(seen.length).toBe(3)
+    expect(seen.every(r => r.origin === 'https://mapshq.org')).toBe(true)
+
+    const exact = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ allowOrigin: 'https://mapshq.org' }) })
+    expect(exact.status).toBe('ok')
+
+    const noCors = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ allowOrigin: null }) })
+    expect(noCors.status).toBe('failed')
+    expect(noCors.reason).toContain('TileJSON sends no Access-Control-Allow-Origin for https://mapshq.org')
+
+    const foreign = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ allowOrigin: 'https://wildloop.org' }) })
+    expect(foreign.status).toBe('failed')
+    expect(foreign.reason).toContain('allows origin https://wildloop.org, not https://mapshq.org')
+
+    const html = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ tileType: 'text/html' }) })
+    expect(html.status).toBe('failed')
+    expect(html.reason).toContain('Low-zoom sample tile has content type text/html')
+
+    const protobuf = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ tileType: 'application/x-protobuf' }) })
+    expect(protobuf.status).toBe('ok')
+  })
+
+  it('checks headers the way a browser would', () => {
+    const res = (headers: Record<string, string>) => new Response('', { headers })
+    expect(responseProblems(res({ 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }), 'https://mapshq.org', ['application/json'])).toEqual([])
+    expect(responseProblems(res({ 'Content-Type': 'APPLICATION/JSON; charset=utf-8' }), '', ['application/json'])).toEqual([])
+    expect(responseProblems(res({}), 'https://mapshq.org', ['application/json'])).toEqual([
+      'sends no Access-Control-Allow-Origin for https://mapshq.org',
+      'has content type (none), expected application/json',
+    ])
+  })
+
+  it('mails ops a distinct subject for failing, stale and recovered tiles', () => {
+    expect(tileAlertMail({ kind: 'raised', status: 'failed', reason: 'TileJSON HTTP 500' })).toMatchObject({ subject: 'MapsHQ tiles failing' })
+    expect(tileAlertMail({ kind: 'raised', status: 'failed', reason: 'TileJSON HTTP 500' }).body).toContain('TileJSON HTTP 500')
+    expect(tileAlertMail({ kind: 'raised', status: 'degraded', reason: 'Planet tiles are 12 days old' }).subject).toBe('MapsHQ tiles stale')
+    expect(tileAlertMail({ kind: 'cleared', status: 'ok', reason: 'All passed' }).subject).toBe('MapsHQ tiles recovered')
   })
 })

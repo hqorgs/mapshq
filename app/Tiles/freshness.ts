@@ -6,12 +6,18 @@
  * `config.mapshq.tileFreshness.maxAgeDays`, fetches low- and high-zoom sample
  * tiles, reads the planet build status JSON (W2), records a `TileHealthCheck`
  * row, and emits alert/recovery transitions to StatusHQ and on-call hooks.
+ *
+ * Every request carries the site's `Origin`, and each answer must allow it
+ * (`Access-Control-Allow-Origin` of `*` or that origin) and have the right
+ * content type: a 200 a browser refuses to use is a broken map (#107).
  */
 
+import type { NotificationPayload } from '@stacksjs/notifications'
 import type { TileHealthStatus } from '../Models/TileHealthCheck'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import TileHealthCheck from '../Models/TileHealthCheck'
+import { siteUrl } from '../Support/seo'
 
 export interface TileFreshnessOptions {
   baseUrl?: string
@@ -19,6 +25,8 @@ export interface TileFreshnessOptions {
   buildStatusUrl?: string
   maxAgeDays?: number
   expectedLayers?: readonly string[]
+  /** The browser origin the tiles must serve; defaults to the site URL. */
+  origin?: string
   now?: Date
   fetchImpl?: (input: string | URL, init?: RequestInit) => Promise<Response>
   onAlert?: (event: { kind: 'raised' | 'cleared', status: TileHealthStatus, reason: string }) => Promise<void> | void
@@ -36,6 +44,39 @@ export interface TileFreshnessReport {
   reason: string
   alertState: 'none' | 'raised' | 'cleared'
   checkId: number
+}
+
+export type TileAlert = Parameters<NonNullable<TileFreshnessOptions['onAlert']>>[0]
+
+/** The content types a TileJSON answer may have. */
+export const TILEJSON_TYPES = ['application/json'] as const
+/** The content types a vector tile may have. */
+export const VECTOR_TILE_TYPES = ['application/vnd.mapbox-vector-tile', 'application/x-protobuf'] as const
+
+/**
+ * What is wrong with an answer a browser at `origin` would get: a missing or
+ * foreign `Access-Control-Allow-Origin`, or a content type outside `types`.
+ */
+export function responseProblems(res: Response, origin: string, types: readonly string[]): string[] {
+  const problems: string[] = []
+  const allowed = res.headers.get('access-control-allow-origin')
+  if (origin && allowed !== '*' && allowed !== origin)
+    problems.push(allowed ? `allows origin ${allowed}, not ${origin}` : `sends no Access-Control-Allow-Origin for ${origin}`)
+  const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+  if (!types.includes(type))
+    problems.push(`has content type ${type || '(none)'}, expected ${types.join(' or ')}`)
+  return problems
+}
+
+/** The mail the hourly job sends ops when the tiles go bad or recover. */
+export function tileAlertMail(event: TileAlert): NotificationPayload {
+  const subject = event.kind === 'cleared'
+    ? 'MapsHQ tiles recovered'
+    : event.status === 'failed' ? 'MapsHQ tiles failing' : 'MapsHQ tiles stale'
+  const body = event.kind === 'cleared'
+    ? 'The hourly tile check passed again: TileJSON, layers, sample tiles and the planet build are healthy.'
+    : [`The hourly tile check found the tiles ${event.status}:`, event.reason, `The latest check: ${siteUrl()}/api/health/tiles`].join('\n\n')
+  return { subject, body, data: { ...event } }
 }
 
 /** Extract an ISO `YYYY-MM-DD` build date from TileJSON metadata, archive URL, or `planet_date` field. */
@@ -68,6 +109,8 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
   const expectedLayers = options.expectedLayers ?? cfg.expectedLayers
   const now = options.now ?? new Date()
   const buildStatusUrl = options.buildStatusUrl ?? cfg.buildStatusUrl
+  const origin = options.origin ?? siteUrl()
+  const init: RequestInit = origin ? { headers: { Origin: origin } } : {}
 
   const reasons: string[] = []
   let tilejsonOk = false
@@ -88,12 +131,16 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
   // 1. Fetch and validate TileJSON
   let tileTemplate: string | null = null
   try {
-    const res = await fetchFn(withKey(`${baseUrl}/tiles.json`))
+    const res = await fetchFn(withKey(`${baseUrl}/tiles.json`), init)
     if (!res.ok) {
       reasons.push(`TileJSON HTTP ${res.status}`)
       status = 'failed'
     }
     else {
+      for (const problem of responseProblems(res, origin, TILEJSON_TYPES)) {
+        reasons.push(`TileJSON ${problem}`)
+        status = 'failed'
+      }
       const tj = await res.json() as Record<string, unknown>
       const hasTiles = Array.isArray(tj.tiles) && tj.tiles.length > 0 && typeof tj.tiles[0] === 'string'
       const hasLayers = Array.isArray(tj.vector_layers)
@@ -144,11 +191,15 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
           .replace('{y}', String(sample.y)),
       )
       try {
-        const res = await fetchFn(u)
+        const res = await fetchFn(u, init)
         if (!res.ok) {
           reasons.push(`${label} sample tile HTTP ${res.status}`)
           status = 'failed'
           return 0
+        }
+        for (const problem of responseProblems(res, origin, VECTOR_TILE_TYPES)) {
+          reasons.push(`${label} sample tile ${problem}`)
+          status = 'failed'
         }
         const buf = new Uint8Array(await res.arrayBuffer())
         if (buf.byteLength === 0) {

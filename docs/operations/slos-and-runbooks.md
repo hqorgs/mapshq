@@ -26,6 +26,18 @@ Readiness checks the database and cache, plus the search probes in `config/healt
 
 The report names the failing probe and says `failed` or `timeout`. The probe's own reason (`engine-unavailable`, `no-active-release`, `store-missing`, `store-unavailable`, `no-release-pointer`, `release-mismatch`) is in `SearchNotReady.reason`. It is not in the response yet. Stacks 9ecd6838a0 lets a probe publish a reason such as `warming` (Typesense still loading, as against down); readiness will show it once MapsHQ runs a published Stacks release with that change.
 
+## Synthetic checks for StatusHQ (#107)
+
+StatusHQ judges a route check by its status code only. A search that answers 200 with the wrong address, or a release that stopped refreshing, would look healthy to it. So each check is an endpoint that does the checking in the app and answers 503 when what it checks is wrong (`app/Health/monitoring.ts`). They are declared with `.monitor({ expect: [200] })` in `routes/api.ts`, so `buddy hq:sync` registers them with the other routes. They run in-process: no key, no metering, nothing in usage, billing or scraping detection.
+
+| Endpoint | 503 when | What to do |
+|---|---|---|
+| `GET /api/health/data` | No release is live, or its build finished more than `MAPS_REFRESH_STALE_DAYS` (45) days ago. The body has the release, build, age and counts per country. | Check the monthly refresh (`/admin/builds`, the build report mail). See #42. |
+| `GET /api/health/search/na`, `/eu` | The region's known query (one a minute, in turn, from `config/mapshq.ts` → `monitoring.queries`) does not have its expected result in the top three, or took longer than `MAPS_MONITORING_BUDGET_MS` (120 ms). The body names the query, the rank and the time. | Run the query through `/v1/suggest`; compare with the golden suite (`buddy maps:golden`). A rank problem after a release is a data regression: roll back (#41). A time problem is runbook 1 or 2. |
+| `GET /api/health/tiles` | The hourly tile check found the tiles failed or stale, or did not run in 150 minutes. | Follow `docs/runbooks/tiles.md`. |
+
+Point one StatusHQ monitor at each from a North American and a European location. Each route is rate limited to 60 a minute.
+
 ## On-Call Runbooks
 1. **Typesense OOM or Unreachable**: `GET /api/health/ready` shows `search-engine` failing, and `/v1` answers 503 `unavailable` without taking Bun down. Check Typesense's memory (`systemctl status typesense-server`, `./buddy search:status`), restart the service, then watch readiness until `search-engine` is healthy again.
 2. **Tier 2 SQLite Latency Spike**: Check EBS IOPS and the page cache (`free -m`) and the `MAPS_STORE_WORKERS` setting, and look for slow lookups in LogHQ.

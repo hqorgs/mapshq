@@ -13,6 +13,7 @@ export const listeners = {
   'Keys/MailKeyRotated': '../../../app/Listeners/Keys/MailKeyRotated.ts',
   'Keys/MailKeyUpdated': '../../../app/Listeners/Keys/MailKeyUpdated.ts',
   'Legal/RecordSignupTerms': '../../../app/Listeners/Legal/RecordSignupTerms.ts',
+  'Projects/CreateDefaultProject': '../../../app/Listeners/Projects/CreateDefaultProject.ts',
   'Security/PasskeyAdded': '../../../app/Listeners/Security/PasskeyAdded.ts',
   'Security/PasskeyRemoved': '../../../app/Listeners/Security/PasskeyRemoved.ts',
   'Security/RecoveryCodesRegenerated': '../../../app/Listeners/Security/RecoveryCodesRegenerated.ts',

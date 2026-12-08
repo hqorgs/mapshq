@@ -59,6 +59,43 @@ const mapshq = {
   },
 
   /**
+   * Synthetic checks for StatusHQ (#107, app/Health/monitoring.ts). StatusHQ
+   * judges a check by its status code, so each answers 200 when what it checks
+   * is right and 503 when it is not:
+   *
+   * - `GET /api/health/data`: the live release, its build date and counts per
+   *   country; 503 with no release, or one older than `refresh.staleDays`.
+   * - `GET /api/health/search/<region>`: one of `queries[region]` in turn
+   *   through the search pipeline; 503 unless its expected result is in the
+   *   top `maxRank` (default 3) within `budgetMs`. One route per region, so
+   *   probes from North America and Europe report separately.
+   * - `GET /api/health/tiles`: the latest tile check (#170); 503 when it found
+   *   the tiles failed or stale, or when no check ran in
+   *   `tileCheckMaxAgeMinutes`.
+   *
+   * These run in this process and bill nobody, so probe traffic never appears
+   * in usage, billing or scraping detection. Expectations are text the
+   * result must contain (compared folded) or a feature id, as in the
+   * golden-query files. The Europe queries are rows of `tests/golden/fr.jsonl`;
+   * the North America ones are landmarks whose addresses every US build has,
+   * so that probe stays at 503 until a release with US data is live.
+   */
+  monitoring: {
+    budgetMs: env.MAPS_MONITORING_BUDGET_MS ?? 120,
+    tileCheckMaxAgeMinutes: 150,
+    queries: {
+      na: [
+        { q: '1600 pennsylvania avenue nw washington', countries: ['US'], expectText: '1600 Pennsylvania Avenue' },
+        { q: '350 5th ave new york', countries: ['US'], expectText: '350 5th Avenue' },
+      ],
+      eu: [
+        { q: '12 rue jadin paris', countries: ['FR'], expectText: '12 Rue Jadin' },
+        { q: '9 rue de prony paris', countries: ['FR'], expectText: '9 Rue de Prony' },
+      ],
+    } as Record<string, Array<{ q: string, countries?: string[], proximity?: { lat: number, lng: number }, expectText?: string, expectId?: string, maxRank?: number }>>,
+  },
+
+  /**
    * Enumeration and scraping detection (#67, `app/Security/enumeration.ts`).
    * Each key's queries are reduced to counters per window (hashed prefixes,
    * lengths, number and proximity cells, never the text), and a scheduled
