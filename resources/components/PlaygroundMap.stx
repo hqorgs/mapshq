@@ -103,4 +103,4 @@ effect(() => {
 })
 </script>
 
-<div ref="mapEl" data-tiles="{{ tiles }}" class="w-full h-[26rem] bg-surface border border-line rounded-panel overflow-hidden" data-playground="map"></div>
+<div ref="mapEl" data-tiles="{{ tiles }}" class="overflow-hidden h-[26rem] w-full bg-surface border border-line rounded-panel" data-playground="map"></div>

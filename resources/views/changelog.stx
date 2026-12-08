@@ -21,7 +21,7 @@ const delta = changeText
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
   <PageHeader eyebrow="Changelog" title="What changed in MapsHQ" description="API, data, dashboard and SDK changes, and every data refresh.">
-    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm border border-line rounded-control hover:bg-surface-hover" data-changelog="feed">RSS feed</a>
+    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-changelog="feed">RSS feed</a>
   </PageHeader>
 
   @if(items.length === 0)
@@ -39,14 +39,14 @@ const delta = changeText
                 <span class="px-2 py-0.5 font-medium text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>
               @endforeach
             </p>
-            <h2 class="mt-2 font-semibold text-xl text-fg"><a href="#{{ item.id }}" class="hover:underline underline-offset-4">{{ item.title }}</a></h2>
+            <h2 class="mt-2 font-semibold text-fg text-xl"><a href="#{{ item.id }}" class="underline-offset-4 hover:underline">{{ item.title }}</a></h2>
           </header>
           @if(item.kind === 'note')
             <div class="mt-4"><Prose>{!! item.html !!}</Prose></div>
           @else
             <p class="mt-3 text-fg-muted">{{ item.summary }}</p>
             @if(item.refresh && item.refresh.changed.length)
-              <div class="mt-4 overflow-x-auto">
+              <div class="overflow-x-auto mt-4">
                 <table class="w-full text-left text-sm" data-changelog="countries">
                   <thead class="text-fg-muted border-b border-line">
                     <tr>
@@ -59,7 +59,7 @@ const delta = changeText
                   <tbody>
                     @foreach(item.refresh.changed as c)
                       <tr class="border-b border-line" data-country="{{ c.country }}">
-                        <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="hover:underline underline-offset-4">{{ c.name }}</a></th>
+                        <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="underline-offset-4 hover:underline">{{ c.name }}</a></th>
                         <td class="pr-4 py-2">{{ c.level ?? 'not covered' }}@if(c.previousLevel && c.previousLevel !== c.level) <span class="text-fg-muted">(was {{ c.previousLevel }})</span>@endif</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ count(c.change === 'removed' ? null : c.addressPoints) }}</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ delta(c) }}</td>

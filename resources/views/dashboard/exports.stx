@@ -1,0 +1,62 @@
+<script server>
+/**
+ * Scheduled & On-Demand Data Exports (#185): CSV/JSON exports of daily usage,
+ * per-key usage, invoice line items, and completed batch jobs.
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Data exports'
+const navActive = '/dashboard/exports'
+</script>
+
+<script client>
+const exportType = state('usage_by_day')
+const exportFormat = state('csv')
+const exportMonth = state(new Date().toISOString().slice(0, 7))
+
+const curlCmd = derived(() => `curl -X POST https://api.mapshq.org/v1/exports \\
+  -H "X-MapsHQ-Key: $MAPSHQ_USAGE_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"type":"${exportType()}","format":"${exportFormat()}","month":"${exportMonth()}"}'`)
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-5xl" data-exports="page">
+  <PageHeader
+    eyebrow="Reporting & compliance"
+    title="Data exports"
+    description="Generate signed, time-limited CSV or JSON exports of usage totals, key breakdowns, invoice lines, and batch geocoding results."
+  />
+
+  <section class="p-6 bg-surface border border-line rounded-panel">
+    <h2 class="font-semibold text-base text-fg">Configure an export request</h2>
+    <p class="mt-1 text-fg-muted text-sm">Signed download links expire automatically after 7 days and are purged by <code>PruneExportsJob</code>.</p>
+
+    <div class="grid gap-4 grid-cols-1 md:grid-cols-3 mt-4">
+      <div>
+        <label class="block text-fg-muted text-xs" for="exp-type">Export type</label>
+        <select id="exp-type" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="exportType()" @change="exportType.set($event.target.value)">
+          <option value="usage_by_day">Usage by day</option>
+          <option value="usage_by_key">Usage by API key</option>
+          <option value="invoice_lines">Invoice line items</option>
+          <option value="batch_results">Batch job results</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="exp-fmt">Format</label>
+        <select id="exp-fmt" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="exportFormat()" @change="exportFormat.set($event.target.value)">
+          <option value="csv">CSV</option>
+          <option value="json">JSON</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="exp-month">Month (YYYY-MM)</label>
+        <input id="exp-month" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="exportMonth()" @input="exportMonth.set($event.target.value)" />
+      </div>
+    </div>
+
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ curlCmd() }}</pre>
+  </section>
+</div>
+@endsection

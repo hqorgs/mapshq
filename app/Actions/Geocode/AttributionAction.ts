@@ -35,9 +35,11 @@ function cachedAttributionBody(
   }
   // The planet build changes apart from the release, so it is part of the key.
   const tiles = config.mapshq.tiles.query.key ? `tiles=${keptTileset() ?? ''}` : ''
-  // So is the IP database (#157), refreshed on its own schedule.
+  // So do the IP (#157), timezone (#154) and boundary (#155) indexes when loaded or swapped.
   const ip = `ip=${ipLookup()?.info.release ?? ''}`
-  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}:${tiles}:${ip}`
+  const tz = `tz=${timezoneLookup()?.version ?? ''}`
+  const bnd = `bnd=${boundaryLookup()?.version ?? ''}`
+  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}:${tiles}:${ip}:${tz}:${bnd}`
   const hit = responseCache.get(key)
   if (hit)
     return hit

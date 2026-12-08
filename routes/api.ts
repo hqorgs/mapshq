@@ -253,7 +253,8 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.get('/abuse', 'Actions/Admin/Abuse/AbuseQueueAction')
   route.post('/abuse/keys/{key}/reinstate', 'Actions/Admin/Abuse/ReinstateKeyAction')
   route.post('/abuse/keys/{key}/unthrottle', 'Actions/Admin/Abuse/LiftThrottleAction')
-  // Dedicated customer instances (#198).
+  // Dedicated customer instances (#198) and tile freshness checks (#170).
+  route.get('/tile-health', 'Actions/Admin/TileHealthAction')
   route.get('/instances', 'Actions/Admin/DedicatedInstancesAction')
   route.post('/instances', 'Actions/Admin/DedicatedInstancesAction')
   route.delete('/instances/{id}', 'Actions/Admin/DedicatedInstancesAction')

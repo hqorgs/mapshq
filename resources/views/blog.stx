@@ -26,7 +26,7 @@ const signup = await signupForm()
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
   <PageHeader eyebrow="Blog" title="The MapsHQ blog" description="How we build an address API on open data.">
-    <a href="/blog/feed.xml" class="px-3 py-1.5 text-sm border border-line rounded-control hover:bg-surface-hover" data-blog="feed">RSS feed</a>
+    <a href="/blog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-blog="feed">RSS feed</a>
   </PageHeader>
 
   @if(posts.length === 0)
@@ -38,7 +38,7 @@ const signup = await signupForm()
       <li class="py-6" data-post="{{ post.slug }}">
         <article>
           <p class="text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ post.day }}</time> · {{ post.minutes }} min read</p>
-          <h2 class="mt-1 font-semibold text-xl text-fg"><a href="/blog/{{ post.slug }}" class="hover:underline underline-offset-4">{{ post.title }}</a></h2>
+          <h2 class="mt-1 font-semibold text-fg text-xl"><a href="/blog/{{ post.slug }}" class="underline-offset-4 hover:underline">{{ post.title }}</a></h2>
           @if(post.description)<p class="mt-2 text-fg-muted">{{ post.description }}</p>@endif
           <p class="flex flex-wrap gap-2 items-center mt-2 text-fg-soft text-sm">
             @if(post.byline)<span>By {{ post.byline }}</span>@endif

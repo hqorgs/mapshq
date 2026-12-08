@@ -1,0 +1,159 @@
+<script server>
+/**
+ * Admin Tile Freshness (#170) & Dedicated Instances (#198) operations page.
+ */
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Tiles & dedicated instances'
+const navActive = '/admin/tiles'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface TileCheckRow {
+  id: number
+  status: string
+  planet_date: string | null
+  age_days: number | null
+  tilejson_ok: boolean
+  layers_ok: boolean
+  low_zoom_bytes: number
+  high_zoom_bytes: number
+  checked_at: string | null
+  reason: string | null
+}
+
+interface DedicatedInstanceRow {
+  id: string
+  team_id: number
+  hostname: string
+  region: string
+  instance_type: string
+  status: string
+}
+
+const loading = state(true)
+const error = state('')
+const notice = state('')
+const checks = state<TileCheckRow[]>([])
+const summaryStatus = state('unknown')
+const latestRelease = state<string | null>(null)
+const instances = state<DedicatedInstanceRow[]>([])
+
+async function load(): Promise<void> {
+  loading.set(true)
+  error.set('')
+  try {
+    const [tileRes, instRes] = await Promise.all([
+      fetch('/api/admin/tile-health', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+      fetch('/api/admin/instances', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+    ])
+    if (tileRes.status === 200) {
+      const td = await tileRes.json()
+      summaryStatus.set(String(td.summary?.status ?? 'unknown'))
+      latestRelease.set(td.summary?.latest_release ?? null)
+      checks.set(Array.isArray(td.checks) ? td.checks : [])
+    }
+    if (instRes.status === 200) {
+      const idata = await instRes.json()
+      instances.set(Array.isArray(idata.data) ? idata.data : [])
+    }
+  }
+  catch {
+    error.set('Could not load tile health or dedicated instances.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function retireInstance(id: string): Promise<void> {
+  notice.set('')
+  const res = await fetch(`/api/admin/instances/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ Accept: 'application/json' }),
+  })
+  if (res.status === 200) {
+    notice.set(`Retired dedicated instance ${id}.`)
+    await load()
+  }
+}
+
+onMount(() => {
+  void load()
+})
+</script>
+
+@extends('admin')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-6xl" data-admin-tiles="page">
+  <PageHeader
+    eyebrow="Infrastructure"
+    title="Tiles & dedicated instances"
+    description="Monitor shared R2 planet tile freshness probes and manage isolated single-customer MapsHQ deployments."
+  />
+
+  <p :if="error()" class="px-4 py-3 text-danger text-sm bg-danger-soft border border-danger rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</p>
+
+  <section class="p-6 bg-surface border border-line rounded-panel" data-admin-tiles="health">
+    <div class="flex flex-wrap gap-3 items-baseline justify-between">
+      <h2 class="font-semibold text-base text-fg">Planet tile freshness checks</h2>
+      <p class="font-mono text-fg-muted text-xs">Status: <span class="text-fg uppercase">{{ summaryStatus() }}</span> · Release: {{ latestRelease() ?? 'n/a' }}</p>
+    </div>
+    <p :if="loading()" class="mt-3 text-fg-muted text-sm">Loading probes…</p>
+    <p :if="!loading() && !checks().length" class="mt-3 text-fg-muted text-sm">No tile health checks recorded yet.</p>
+    <table :if="!loading() && checks().length" class="mt-4 w-full text-left text-sm">
+      <thead class="text-fg-muted text-xs uppercase border-b border-line">
+        <tr>
+          <th class="py-2">Checked at</th>
+          <th class="py-2">Status</th>
+          <th class="py-2">Planet date</th>
+          <th class="py-2">Age (days)</th>
+          <th class="py-2">Sample bytes</th>
+        </tr>
+      </thead>
+      <tbody class="divide-line divide-y">
+        <tr :for="row in checks()">
+          <td class="py-2 font-mono text-fg-muted text-xs">{{ row.checked_at ?? '—' }}</td>
+          <td class="py-2 font-mono text-fg text-xs uppercase">{{ row.status }}</td>
+          <td class="py-2 font-mono text-fg text-xs">{{ row.planet_date ?? '—' }}</td>
+          <td class="py-2 font-mono text-fg-muted text-xs">{{ row.age_days ?? '—' }}</td>
+          <td class="py-2 font-mono text-fg-muted text-xs">{{ row.low_zoom_bytes }} / {{ row.high_zoom_bytes }} B</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="p-6 bg-surface border border-line rounded-panel" data-admin-tiles="instances">
+    <h2 class="font-semibold text-base text-fg">Dedicated customer instances</h2>
+    <p :if="!loading() && !instances().length" class="mt-3 text-fg-muted text-sm">No dedicated instances provisioned.</p>
+    <table :if="!loading() && instances().length" class="mt-4 w-full text-left text-sm">
+      <thead class="text-fg-muted text-xs uppercase border-b border-line">
+        <tr>
+          <th class="py-2">Instance</th>
+          <th class="py-2">Hostname</th>
+          <th class="py-2">Region</th>
+          <th class="py-2">Type</th>
+          <th class="py-2">Status</th>
+          <th class="py-2">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-line divide-y">
+        <tr :for="inst in instances()">
+          <td class="py-2 font-mono text-fg text-xs">{{ inst.id }}</td>
+          <td class="py-2 font-mono text-fg text-xs">{{ inst.hostname }}</td>
+          <td class="py-2 text-fg-muted text-xs">{{ inst.region }}</td>
+          <td class="py-2 font-mono text-fg-muted text-xs">{{ inst.instance_type }}</td>
+          <td class="py-2 font-mono text-fg text-xs uppercase">{{ inst.status }}</td>
+          <td class="py-2">
+            <button type="button" class="px-2.5 py-1 text-danger text-xs bg-canvas border border-line rounded-control" @click="retireInstance(inst.id)">Retire</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+@endsection

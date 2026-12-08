@@ -1,0 +1,269 @@
+<script server>
+/**
+ * Enterprise Controls (#196 SSO, #197 SLA history, #202 Spend caps, #203 Sub-accounts).
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Enterprise controls'
+const navActive = '/dashboard/enterprise'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface SsoConn {
+  id: string
+  protocol: string
+  issuer: string
+  enabled: boolean
+  enforced: boolean
+  metadata_url: string
+  domains: Array<{ domain: string, verified: boolean, token: string }>
+}
+
+interface SlaRow {
+  month: string
+  tier: string
+  target_availability: number
+  measured_availability: number
+  p95_latency_ms: number
+  credit_percent: number
+  credit_cents: number
+}
+
+const loading = state(true)
+const error = state('')
+const notice = state('')
+const saving = state(false)
+
+// Spend cap (#202)
+const spendCapDollars = state('')
+const capBehavior = state<'stop' | 'notify'>('stop')
+const overageCents = state(0)
+const capReached = state(false)
+
+// SLA history (#197)
+const slaTier = state('standard')
+const slaTarget = state(99.5)
+const slaPeriods = state<SlaRow[]>([])
+
+// Enterprise SSO (#196)
+const ssoConnections = state<SsoConn[]>([])
+const ssoEntitled = state(true)
+const ssoProtocol = state<'saml' | 'oidc'>('saml')
+const ssoIssuer = state('')
+const ssoUrl = state('')
+const ssoDomain = state('')
+
+async function loadAll(): Promise<void> {
+  loading.set(true)
+  error.set('')
+  try {
+    const [capRes, slaRes, ssoRes] = await Promise.all([
+      fetch('/api/billing/spend-cap', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+      fetch('/api/billing/sla', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+      fetch('/api/sso/connections', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+    ])
+
+    if (capRes.status === 200) {
+      const cap = await capRes.json()
+      spendCapDollars.set(cap.spendCapCents !== null && cap.spendCapCents !== undefined ? (cap.spendCapCents / 100).toFixed(2) : '')
+      capBehavior.set(cap.capBehavior === 'notify' ? 'notify' : 'stop')
+      overageCents.set(Number(cap.overageCents ?? 0))
+      capReached.set(Boolean(cap.capReached))
+    }
+
+    if (slaRes.status === 200) {
+      const sla = await slaRes.json()
+      slaTier.set(String(sla.tier ?? 'standard'))
+      slaTarget.set(Number(sla.target_availability ?? 99.5))
+      slaPeriods.set(Array.isArray(sla.periods) ? sla.periods : [])
+    }
+
+    if (ssoRes.status === 200) {
+      const sso = await ssoRes.json()
+      ssoEntitled.set(true)
+      ssoConnections.set(Array.isArray(sso.data) ? sso.data : [])
+    }
+    else if (ssoRes.status === 403) {
+      ssoEntitled.set(false)
+    }
+  }
+  catch {
+    error.set('Could not load enterprise settings.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function saveSpendCap(): Promise<void> {
+  saving.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    const raw = spendCapDollars().trim()
+    const cents = raw === '' ? null : Math.round(Number(raw) * 100)
+    const res = await fetch('/api/billing/spend-cap', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify({ spend_cap_cents: cents, cap_behavior: capBehavior() }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status !== 200) {
+      error.set(String(data?.detail || 'Could not update spend cap.'))
+      return
+    }
+    overageCents.set(Number(data.overageCents ?? 0))
+    capReached.set(Boolean(data.capReached))
+    notice.set('Monthly spend cap updated.')
+  }
+  finally {
+    saving.set(false)
+  }
+}
+
+async function createSso(): Promise<void> {
+  saving.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    const domains = ssoDomain().trim() ? [ssoDomain().trim()] : []
+    const res = await fetch('/api/sso/connections', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify({
+        protocol: ssoProtocol(),
+        issuer: ssoIssuer().trim(),
+        sso_url: ssoUrl().trim() || undefined,
+        domains,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status !== 201) {
+      error.set(String(data?.detail || 'Could not create SSO connection.'))
+      return
+    }
+    ssoIssuer.set('')
+    ssoUrl.set('')
+    ssoDomain.set('')
+    notice.set(`SSO connection ${data.id} created. Add the DNS TXT record to verify your domain.`)
+    await loadAll()
+  }
+  finally {
+    saving.set(false)
+  }
+}
+
+async function deleteSso(id: string): Promise<void> {
+  saving.set(true)
+  error.set('')
+  try {
+    const res = await fetch(`/api/sso/connections/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ Accept: 'application/json' }),
+    })
+    if (res.status === 204) {
+      notice.set(`Deleted SSO connection ${id}.`)
+      await loadAll()
+    }
+  }
+  finally {
+    saving.set(false)
+  }
+}
+
+onMount(() => {
+  void loadAll()
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-5xl" data-enterprise="page">
+  <PageHeader
+    eyebrow="Enterprise & governance"
+    title="Enterprise controls"
+    description="Configure monthly spend caps, SAML 2.0 / OIDC single sign-on, and review published SLA attainment and credits."
+  />
+
+  <p :if="error()" class="px-4 py-3 text-danger text-sm bg-danger-soft border border-danger rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</p>
+  <p :if="loading()" class="text-fg-muted text-sm">Loading enterprise configuration…</p>
+
+  <section class="p-6 bg-surface border border-line rounded-panel" data-enterprise="spend-cap">
+    <h2 class="font-semibold text-base text-fg">Monthly overage spend cap</h2>
+    <p class="mt-1 text-fg-muted text-sm">Accrued overage this billing period: <span class="font-mono text-fg">${{ (overageCents() / 100).toFixed(2) }}</span>. <span :if="capReached()" class="font-medium text-danger">Cap reached.</span></p>
+    <div class="grid gap-4 grid-cols-1 sm:grid-cols-3 mt-4">
+      <div>
+        <label class="block text-fg-muted text-xs" for="cap-usd">Cap (USD, blank = uncapped)</label>
+        <input id="cap-usd" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" placeholder="250.00" :value="spendCapDollars()" @input="spendCapDollars.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="cap-behavior">When reached</label>
+        <select id="cap-behavior" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="capBehavior()" @change="capBehavior.set($event.target.value)">
+          <option value="stop">Stop overage requests (429)</option>
+          <option value="notify">Notify only (keep serving)</option>
+        </select>
+      </div>
+      <div class="flex items-end">
+        <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="saveSpendCap()">Save spend cap</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="p-6 bg-surface border border-line rounded-panel" data-enterprise="sso">
+    <h2 class="font-semibold text-base text-fg">Single Sign-On (SAML 2.0 &amp; OIDC)</h2>
+    <p :if="!ssoEntitled()" class="mt-2 text-fg-muted text-sm">Enterprise SSO is available on the Business plan. <a href="/dashboard/billing" class="underline">Upgrade plan</a>.</p>
+    <div :if="ssoEntitled()" class="mt-4 space-y-4">
+      <div class="grid gap-3 grid-cols-1 sm:grid-cols-4">
+        <select class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" :value="ssoProtocol()" @change="ssoProtocol.set($event.target.value)">
+          <option value="saml">SAML 2.0</option>
+          <option value="oidc">OIDC</option>
+        </select>
+        <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Issuer URL" :value="ssoIssuer()" @input="ssoIssuer.set($event.target.value)" />
+        <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Verified domain (acme.com)" :value="ssoDomain()" @input="ssoDomain.set($event.target.value)" />
+        <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="createSso()">Add SSO provider</button>
+      </div>
+      <div :if="ssoConnections().length" class="space-y-2">
+        <div :for="conn in ssoConnections()" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-canvas border border-line rounded-control">
+          <div>
+            <p class="font-mono text-fg text-xs">{{ conn.id }} · {{ conn.protocol.toUpperCase() }} · {{ conn.issuer }}</p>
+            <p class="mt-0.5 text-fg-muted text-xs">SP metadata: <a :href="conn.metadata_url" class="underline">{{ conn.metadata_url }}</a></p>
+          </div>
+          <button type="button" class="px-3 py-1 text-danger text-xs bg-surface border border-line rounded-control" :disabled="saving()" @click="deleteSso(conn.id)">Delete</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="p-6 bg-surface border border-line rounded-panel" data-enterprise="sla">
+    <h2 class="font-semibold text-base text-fg">SLA attainment &amp; credits</h2>
+    <p class="mt-1 text-fg-muted text-sm">Current tier: <span class="font-mono text-fg uppercase">{{ slaTier() }}</span> · Target availability: <span class="font-mono text-fg">{{ slaTarget() }}%</span>. <a href="/legal/sla" class="underline">Read published SLA</a>.</p>
+    <p :if="!slaPeriods().length" class="mt-3 text-fg-muted text-sm">No monthly SLA periods recorded yet.</p>
+    <table :if="slaPeriods().length" class="mt-4 w-full text-left text-sm">
+      <thead class="text-fg-muted text-xs uppercase border-b border-line">
+        <tr>
+          <th class="py-2">Month</th>
+          <th class="py-2">Target</th>
+          <th class="py-2">Measured</th>
+          <th class="py-2">p95 Latency</th>
+          <th class="py-2">Credit</th>
+        </tr>
+      </thead>
+      <tbody class="divide-line divide-y">
+        <tr :for="p in slaPeriods()">
+          <td class="py-2 font-mono text-fg">{{ p.month }}</td>
+          <td class="py-2 font-mono text-fg-muted">{{ p.target_availability }}%</td>
+          <td class="py-2 font-mono text-fg">{{ p.measured_availability }}%</td>
+          <td class="py-2 font-mono text-fg-muted">{{ p.p95_latency_ms }} ms</td>
+          <td class="py-2 font-mono text-fg">{{ p.credit_percent > 0 ? `${p.credit_percent}% ($${(p.credit_cents / 100).toFixed(2)})` : 'Met' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+@endsection

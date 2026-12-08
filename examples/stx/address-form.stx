@@ -28,7 +28,7 @@
   }
 </script>
 
-<section class="max-w-md mx-auto p-6 space-y-3">
+<section class="mx-auto p-6 space-y-3 max-w-md">
   <label class="block font-medium text-sm" for="stx-address">Delivery address</label>
   <input
     id="stx-address"

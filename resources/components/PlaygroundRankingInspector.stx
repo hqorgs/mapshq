@@ -171,14 +171,14 @@ function weightLine(share: { value: number, weight: string }): string {
     </dl>
 
     <div>
-      <p class="mb-2 font-medium text-fg-muted text-xs uppercase tracking-wide">Inside the tier</p>
+      <p class="mb-2 font-medium text-fg-muted text-xs tracking-wide uppercase">Inside the tier</p>
       <ul class="flex flex-col gap-2">
         <li :for="share in shares()" class="text-sm" :data-playground-share="share.part">
-          <div class="flex justify-between gap-3">
+          <div class="flex gap-3 justify-between">
             <span class="text-fg">{{ share.label }}</span>
             <span class="font-mono text-fg-muted text-xs">{{ weightLine(share) }}</span>
           </div>
-          <div class="mt-1 h-1.5 bg-surface rounded-full overflow-hidden" role="presentation">
+          <div class="overflow-hidden mt-1 h-1.5 bg-surface rounded-full" role="presentation">
             <div class="h-full bg-accent-solid" :style="barStyle(share)"></div>
           </div>
           <p :if="share.detail" class="mt-0.5 text-fg-muted text-xs">{{ share.detail }}</p>

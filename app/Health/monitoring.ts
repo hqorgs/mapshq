@@ -12,7 +12,6 @@ import type { GoldenRow, GoldenSearch } from '../Search/golden'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { isoTime, liveRelease } from '../Admin/pipeline'
-import { SUCCEEDED } from '../Data/BuildReport'
 import { rankOf } from '../Search/golden'
 import { localSearch } from '../Search/goldenSearch'
 

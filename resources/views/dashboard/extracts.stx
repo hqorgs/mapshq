@@ -1,0 +1,114 @@
+<script server>
+/**
+ * Custom Regional PMTiles Extracts estimator & workflow (#171).
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Regional extracts'
+const navActive = '/dashboard/extracts'
+</script>
+
+<script client>
+const west = state('13.09')
+const south = state('52.34')
+const east = state('13.76')
+const north = state('52.67')
+const minZoom = state('0')
+const maxZoom = state('12')
+
+function lonToTileX(lon: number, z: number): number {
+  return Math.floor(((lon + 180) / 360) * 2 ** z)
+}
+
+function latToTileY(lat: number, z: number): number {
+  const clamped = Math.max(-85.0511, Math.min(85.0511, lat))
+  const rad = (clamped * Math.PI) / 180
+  return Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * 2 ** z)
+}
+
+const estimate = derived(() => {
+  const w = Number(west())
+  const s = Number(south())
+  const e = Number(east())
+  const n = Number(north())
+  const zMin = Math.max(0, Math.min(14, Number(minZoom()) || 0))
+  const zMax = Math.max(zMin, Math.min(14, Number(maxZoom()) || 12))
+  if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) {
+    return { valid: false, tiles: 0, mb: '0.0' }
+  }
+  let tiles = 0
+  for (let z = zMin; z <= zMax; z++) {
+    const x1 = lonToTileX(w, z)
+    const x2 = lonToTileX(e, z)
+    const y1 = latToTileY(n, z)
+    const y2 = latToTileY(s, z)
+    tiles += (Math.abs(x2 - x1) + 1) * (Math.abs(y2 - y1) + 1)
+  }
+  const mb = ((tiles * 18) / 1024).toFixed(1)
+  return { valid: true, tiles, mb }
+})
+
+const snippet = derived(() => {
+  const bbox = `[${west()}, ${south()}, ${east()}, ${north()}]`
+  return `curl -X POST https://api.mapshq.org/v1/extracts \\
+  -H "X-MapsHQ-Key: $MAPSHQ_TILES_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"bbox":${bbox},"minzoom":${minZoom()},"maxzoom":${maxZoom()}}'`
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-5xl" data-extracts="page">
+  <PageHeader
+    eyebrow="Offline & mobile maps"
+    title="Regional PMTiles extracts"
+    description="Cut a self-contained PMTiles vector archive from the shared planet bucket for offline mobile apps, air-gapped fleets, or regional edge caches."
+  />
+
+  <section class="p-6 bg-surface border border-line rounded-panel">
+    <h2 class="font-semibold text-base text-fg">Live extract size estimator</h2>
+    <p class="mt-1 text-fg-muted text-sm">Enter a WGS84 bounding box (west, south, east, north) and zoom range to estimate tile count before calling <code>POST /v1/extracts</code>.</p>
+
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-6 mt-4">
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-w">West lng</label>
+        <input id="ext-w" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="west()" @input="west.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-s">South lat</label>
+        <input id="ext-s" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="south()" @input="south.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-e">East lng</label>
+        <input id="ext-e" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="east()" @input="east.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-n">North lat</label>
+        <input id="ext-n" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="north()" @input="north.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-zmin">Min zoom</label>
+        <input id="ext-zmin" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="minZoom()" @input="minZoom.set($event.target.value)" />
+      </div>
+      <div>
+        <label class="block text-fg-muted text-xs" for="ext-zmax">Max zoom</label>
+        <input id="ext-zmax" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="maxZoom()" @input="maxZoom.set($event.target.value)" />
+      </div>
+    </div>
+
+    <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-5 p-4 bg-canvas border border-line rounded-control" data-extracts="estimate">
+      <div>
+        <p class="text-fg-muted text-xs uppercase">Estimated tiles</p>
+        <p class="mt-1 font-mono font-semibold text-fg text-xl">{{ estimate().valid ? estimate().tiles.toLocaleString() : 'Invalid bbox' }}</p>
+      </div>
+      <div>
+        <p class="text-fg-muted text-xs uppercase">Estimated archive size</p>
+        <p class="mt-1 font-mono font-semibold text-fg text-xl">{{ estimate().valid ? `~${estimate().mb} MB` : '—' }}</p>
+      </div>
+    </div>
+
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ snippet() }}</pre>
+  </section>
+</div>
+@endsection

@@ -44,6 +44,8 @@ export const footerGroups: NavGroup[] = [
   {
     label: 'Legal',
     links: [
+      { label: 'Security', href: '/security' },
+      { label: 'Service level agreement', href: '/legal/sla' },
       { label: 'Terms of service', href: '/legal/terms' },
       { label: 'Privacy policy', href: '/legal/privacy' },
       { label: 'Data processing addendum', href: '/legal/dpa' },
@@ -66,10 +68,21 @@ export const dashboardGroups: NavGroup[] = [
     ],
   },
   {
+    label: 'Platform',
+    links: [
+      { label: 'Map styles', href: '/dashboard/styles', icon: 'i-hugeicons-maps' },
+      { label: 'Overlays', href: '/dashboard/overlays', icon: 'i-hugeicons-location-01' },
+      { label: 'Datasets & geofences', href: '/dashboard/datasets', icon: 'i-hugeicons-database-01' },
+      { label: 'Extracts', href: '/dashboard/extracts', icon: 'i-hugeicons-download-01' },
+      { label: 'Exports', href: '/dashboard/exports', icon: 'i-hugeicons-file-export' },
+    ],
+  },
+  {
     label: 'Team',
     links: [
       { label: 'Members', href: '/dashboard/members', icon: 'i-hugeicons-user-group' },
       { label: 'Billing', href: '/dashboard/billing', icon: 'i-hugeicons-credit-card' },
+      { label: 'Enterprise', href: '/dashboard/enterprise', icon: 'i-hugeicons-shield-01' },
       { label: 'Webhooks', href: '/dashboard/webhooks', icon: 'i-hugeicons-webhook' },
       { label: 'Audit log', href: '/dashboard/audit', icon: 'i-hugeicons-file-validation' },
       { label: 'Settings', href: '/dashboard/settings', icon: 'i-hugeicons-settings-02' },
@@ -85,6 +98,8 @@ export const adminGroups: NavGroup[] = [
       { label: 'Builds', href: '/admin/builds', icon: 'i-hugeicons-package' },
       { label: 'Data sources', href: '/admin/sources', icon: 'i-hugeicons-database-01' },
       { label: 'Coverage', href: '/admin/coverage', icon: 'i-hugeicons-maps' },
+      { label: 'Tiles & instances', href: '/admin/tiles', icon: 'i-hugeicons-server-stack-01' },
+      { label: 'Corrections', href: '/admin/corrections', icon: 'i-hugeicons-edit-02' },
     ],
   },
   {

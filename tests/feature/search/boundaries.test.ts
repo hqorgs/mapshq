@@ -1,9 +1,10 @@
 import type { BoundaryArea } from '../../../app/Data/Boundaries'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database'
+import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { flushUsage } from '../../../app/Billing/meter'
@@ -57,7 +58,12 @@ describe('GET /v1/boundaries', () => {
     keyId = Number((await db.selectFrom('api_keys').select('id').orderBy('id', 'desc').limit(1).executeTakeFirst() as { id: number }).id)
   }, 60_000)
 
+  beforeEach(() => {
+    resetThrottle()
+  })
+
   afterAll(async () => {
+    resetThrottle()
     await restoreRelease()
     setBoundaryLookup(undefined)
     clearCoverageReport()

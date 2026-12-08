@@ -1,0 +1,115 @@
+<script server>
+/**
+ * Customer GeoJSON Datasets, Vector Tilesets & Geofences workspace (#181–#183).
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Datasets & geofences'
+const navActive = '/dashboard/datasets'
+</script>
+
+<script client>
+const loading = state(true)
+const error = state('')
+const plan = state('free')
+const datasetName = state('delivery-zones')
+const activeTab = state<'datasets' | 'tilesets' | 'geofences'>('datasets')
+
+const curlSnippet = derived(() => {
+  const name = datasetName().trim() || 'delivery-zones'
+  if (activeTab() === 'tilesets') {
+    return `curl -X POST https://api.mapshq.org/v1/tilesets \\
+  -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"dataset_id":"ds_your_id","name":"${name} tiles","minzoom":0,"maxzoom":12}'`
+  }
+  if (activeTab() === 'geofences') {
+    return `curl -X POST https://api.mapshq.org/v1/geofences/evaluate \\
+  -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"subject":"truck-42","lat":52.52,"lng":13.405}'`
+  }
+  return `curl -X POST https://api.mapshq.org/v1/datasets \\
+  -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"${name}","description":"Project-scoped GeoJSON store"}'`
+})
+
+async function loadUsage(): Promise<void> {
+  loading.set(true)
+  error.set('')
+  try {
+    const res = await fetch('/api/usage', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    const data = await res.json().catch(() => ({}))
+    loading.set(false)
+    if (res.status === 200 && data?.plan) {
+      plan.set(String(data.plan))
+    }
+  }
+  catch {
+    loading.set(false)
+    error.set('Could not load plan limits.')
+  }
+}
+
+onMount(() => {
+  void loadUsage()
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-5xl" data-datasets="page">
+  <PageHeader
+    eyebrow="Data platform"
+    title="Datasets, tilesets & geofences"
+    description="Store project-scoped GeoJSON features, build versioned MVT PMTiles vector archives, and evaluate dwell-debounced geofence crossings."
+  />
+
+  <p :if="error()" class="px-4 py-3 text-danger text-sm bg-danger-soft border border-danger rounded-panel">{{ error() }}</p>
+
+  <section class="grid gap-4 grid-cols-1 md:grid-cols-3">
+    <div class="p-5 bg-surface border border-line rounded-panel">
+      <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">GeoJSON Datasets</p>
+      <p class="mt-2 font-semibold text-fg text-lg">/v1/datasets</p>
+      <p class="mt-1 text-fg-muted text-sm">CRUD, bulk GeoJSON/CSV import, <code>?bbox=</code>, <code>?near=lat,lng&amp;radius=</code>, and full GeoJSON export.</p>
+    </div>
+    <div class="p-5 bg-surface border border-line rounded-panel">
+      <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">Vector Tilesets</p>
+      <p class="mt-2 font-semibold text-fg text-lg">/v1/tilesets</p>
+      <p class="mt-1 text-fg-muted text-sm">Spatial-culled, zoom-simplified MVT v2 PMTiles served with immutable cache headers and TileJSON 3.0.0.</p>
+    </div>
+    <div class="p-5 bg-surface border border-line rounded-panel">
+      <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">Geofencing</p>
+      <p class="mt-2 font-semibold text-fg text-lg">/v1/geofences</p>
+      <p class="mt-1 text-fg-muted text-sm">Polygon, circle, and dataset-imported fences with dwell debouncing and <code>geofence.entered</code> / <code>exited</code> webhooks.</p>
+    </div>
+  </section>
+
+  <section class="p-6 bg-surface border border-line rounded-panel">
+    <div class="flex flex-wrap gap-3 items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-base text-fg">Quickstart API snippet</h2>
+        <p class="mt-0.5 text-fg-muted text-sm">Active plan: <span class="font-mono text-fg uppercase">{{ plan() }}</span>. Use a secret key with <code>datasets</code> / <code>datasets:write</code> or <code>tiles</code> scope.</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('datasets')">Datasets</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('tilesets')">Tilesets</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('geofences')">Geofences</button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-3 items-center mt-4">
+      <label class="text-fg-muted text-xs" for="ds-name-input">Dataset name</label>
+      <input
+        id="ds-name-input"
+        class="px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control"
+        :value="datasetName()"
+        @input="datasetName.set($event.target.value)"
+      />
+    </div>
+
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ curlSnippet() }}</pre>
+  </section>
+</div>
+@endsection
