@@ -1195,7 +1195,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "TileJSON 3.0"
+                  "description": "TileJSON 3.0 for tiles.mapshq.org, as the tile service presents it (name, attribution, layers, current archive), with the caller's publishable key on its tile URLs. Secret keys are refused with scope_not_allowed."
                 }
               }
             }

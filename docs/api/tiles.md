@@ -5,6 +5,34 @@ archive (ADR 0005). `GET /v1/tiles.json` on the API returns the TileJSON that po
 Worker cannot ask this app whether a key is good on every tile request, so the app publishes the
 answer to the Worker ahead of time (#159).
 
+## TileJSON and attribution
+
+`GET /v1/tiles.json` returns the Worker's own TileJSON for `tiles.mapshq.org` (app/Tiles/tilejson.ts,
+#161). The current archive in the tile URLs (`/planet/<build>/{z}/{x}/{y}.pbf`), the vector layers
+and the name and attribution the Worker presents on that host pass through unchanged. The API adds
+only the caller's key: every tile URL gets `?key=<publishable key>`, as the Worker writes them for a
+TileJSON requested with `?key=`, so a map library loads each tile with the key.
+
+- It takes a **publishable key** with the `tiles` scope. A secret key is refused with
+  `scope_not_allowed`, as at the edge, since the tile URLs carry the key.
+- The API fetches the document with the key in the `X-MapsHQ-Key` header, which the Worker answers
+  with its keyless, cacheable document, and keeps it for the Worker's `max-age` (a minute), shared by
+  every caller. The response is `Cache-Control: private` because it holds the caller's key.
+- A key the Worker has not heard of yet (it reaches the edge within about two minutes of being
+  created or changed) gets `503 unavailable` with `Retry-After: 60`; an edge that cannot be reached
+  or answers without a TileJSON gets `503` with `Retry-After: 30`. Nothing is kept from a failure.
+
+The attribution on `tiles.mapshq.org` is set in the Worker (wildloop `cloud/workers/mapshq-tiles.ts`,
+`MAPSHQ_TILEJSON`), the single place it is written:
+
+> © MapsHQ © OpenMapTiles © OpenStreetMap contributors
+
+OpenStreetMap's licence (ODbL) requires the "© OpenStreetMap contributors" credit wherever the map
+is shown, and the OpenMapTiles schema asks for its own. ts-maps shows a source's TileJSON
+`attribution` in the map's attribution control, so a map built from `/v1/tiles.json` displays the
+credits without further setup; keep that control visible. `tiles.wildloop.org` keeps its own
+TileJSON, untouched.
+
 ## Which keys load tiles
 
 A key loads tiles on `tiles.mapshq.org` when all of these hold:

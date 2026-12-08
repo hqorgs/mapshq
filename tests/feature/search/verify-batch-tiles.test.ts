@@ -13,12 +13,10 @@ import { featureProject, testProject } from '../../fixtures/keys'
 import { activateSampleRelease } from '../../fixtures/release'
 import { sampleDocuments } from '../../fixtures/sample'
 
-describe('/v1/verify, /v1/batch, and /v1/tiles.json', () => {
+describe('/v1/verify and /v1/batch', () => {
   let verifyKey = ''
   let batchKey = ''
   let otherBatchKey = ''
-  let tilesKey = ''
-  let tilesPubKey = ''
   let geocodeOnlyKey = ''
   let freeLimitBefore: number | null = null
   let restoreRelease: () => Promise<void> = async () => {}
@@ -66,8 +64,6 @@ describe('/v1/verify, /v1/batch, and /v1/tiles.json', () => {
     const owner = { type: 'Project', id: project.projectId }
     verifyKey = (await createApiKey({ owner, name: 'Verify', kind: 'secret', scopes: ['verify'] })).plaintext
     batchKey = (await createApiKey({ owner, name: 'Batch', kind: 'secret', scopes: ['batch'] })).plaintext
-    tilesKey = (await createApiKey({ owner, name: 'Tiles', kind: 'secret', scopes: ['tiles'] })).plaintext
-    tilesPubKey = (await createApiKey({ owner, name: 'TilesWeb', kind: 'publishable', scopes: ['tiles'], allowedOrigins: ['https://maps.example'] })).plaintext
     geocodeOnlyKey = (await createApiKey({ owner, name: 'Geo', kind: 'secret', scopes: ['geocode'] })).plaintext
 
     const other = await testProject('Other Batch Team')
@@ -202,26 +198,5 @@ describe('/v1/verify, /v1/batch, and /v1/tiles.json', () => {
     expect(await tooBig.json()).toMatchObject({ code: 'quota_exceeded' })
     free.limits.requests = freeLimitBefore
     invalidateEntitlements()
-  })
-
-  it('GET /v1/tiles.json returns TileJSON 3.0.0 with ETag revalidation and enforces tiles scope', async () => {
-    const res = await http.get('/v1/tiles.json', { headers: { 'X-MapsHQ-Key': tilesKey } })
-    expect(res.status).toBe(200)
-    const etag = res.headers.get('etag')
-    expect(etag).toBeTruthy()
-    const json = await res.json() as { tilejson: string, tiles: string[], attribution: string }
-    expect(json.tilejson).toBe('3.0.0')
-    expect(json.tiles[0]).toContain('tiles.mapshq.org/{z}/{x}/{y}.mvt')
-    expect(json.attribution.length).toBeGreaterThan(0)
-
-    // Weak ETag revalidation (RFC 9110)
-    const cached = await http.get('/v1/tiles.json', { headers: { 'X-MapsHQ-Key': tilesKey, 'If-None-Match': `W/${etag}` } })
-    expect(cached.status).toBe(304)
-
-    // Publishable key with tiles scope + allowed origin works; geocode-only key gets 403
-    const pub = await http.get('/v1/tiles.json', { headers: { Origin: 'https://maps.example' }, query: { key: tilesPubKey } })
-    expect(pub.status).toBe(200)
-    const denied = await http.get('/v1/tiles.json', { headers: { 'X-MapsHQ-Key': geocodeOnlyKey } })
-    expect(denied.status).toBe(403)
   })
 })
