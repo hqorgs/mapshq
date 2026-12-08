@@ -118,8 +118,8 @@ onMount(() => {
   <p :if="notice()" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</p>
 
   <div class="flex gap-3 items-center p-4 bg-surface border border-line rounded-panel">
-    <label class="text-fg-muted text-xs">Decision note</label>
-    <input class="flex-1 px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Reason recorded in the audit log and sent to the reporter" :value="decisionNote()" @input="decisionNote.set($event.target.value)" />
+    <label class="text-fg-muted text-xs" for="decision-note">Decision note</label>
+    <input id="decision-note" class="flex-1 px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Reason recorded in the audit log and sent to the reporter" :value="decisionNote()" @input="decisionNote.set($event.target.value)" />
   </div>
 
   <p :if="loading()" class="text-fg-muted text-sm">Loading corrections…</p>

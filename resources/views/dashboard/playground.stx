@@ -531,9 +531,9 @@ load().then(() => {
   <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
     <form @submit="sendCurrent($event)" class="flex flex-col gap-4 p-4 bg-panel border border-line rounded-panel" data-playground="params">
       <div :show="mode() === 'suggest'">
-        <p class="mb-1.5 font-medium text-fg-muted text-xs">Query</p>
+        <p id="playground-query-label" class="mb-1.5 font-medium text-fg-muted text-xs">Query</p>
         <Combobox :source="suggestSource" :debounce="150" :minLength="2" @change="pickSuggestion($event)" className="border border-border rounded-control">
-          <ComboboxInput placeholder="Start typing an address" displayValue="{{ initialQuery }}" />
+          <ComboboxInput aria-labelledby="playground-query-label" placeholder="Start typing an address" displayValue="{{ initialQuery }}" />
           <ComboboxOptions>
             <p slot="loading" class="px-3 py-2 text-fg-muted text-sm">Searching...</p>
             <p slot="empty" class="px-3 py-2 text-fg-muted text-sm">No suggestions</p>

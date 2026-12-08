@@ -136,14 +136,15 @@ onMount(() => {
       <input
         type="text"
         :model="newName"
+        aria-label="Style name"
         placeholder="Style name (e.g. Brand Light)"
         class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control"
       />
-      <select :model="newBase" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+      <select :model="newBase" aria-label="Base style" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
         <option value="light">Base: MapsHQ Light</option>
         <option value="dark">Base: MapsHQ Dark</option>
       </select>
-      <select :model="newVisibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+      <select :model="newVisibility" aria-label="Visibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
         <option value="private">Private (team keys only)</option>
         <option value="public">Public (any valid tiles key)</option>
       </select>

@@ -230,8 +230,9 @@ onMount(() => {
     </section>
 
     <section class="flex flex-col gap-3 lg:col-span-2 p-5 bg-surface border border-line rounded-panel">
-      <h2 class="font-medium text-base text-fg">Style JSON (Mapbox GL v8)</h2>
+      <h2 id="style-json-heading" class="font-medium text-base text-fg">Style JSON (Mapbox GL v8)</h2>
       <textarea
+        aria-labelledby="style-json-heading"
         :model="rawJson"
         rows="22"
         class="p-3 w-full font-mono text-fg text-xs bg-canvas border border-line rounded-control"
