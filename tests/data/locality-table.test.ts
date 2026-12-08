@@ -110,7 +110,7 @@ async function prepare(dir: string): Promise<void> {
   const stage = join(dir, 'stage', 'country=US')
   mkdirSync(stage, { recursive: true })
   const values = ROWS.map(([id, region, loc, pc, street, num, lat, lon]) =>
-    `('overture-us-public-domain', ${lit(id)}, 'US', ${lit(region)}, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false)`).join(', ')
+    `('overture-us-public-domain', ${lit(id)}, 'US', ${lit(region)}, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
   await conflateCountry({ buildDir: dir, country: 'US', sources: sourceTable([{ slug: 'overture-us-public-domain', provider: 'overture' }]) })
 }

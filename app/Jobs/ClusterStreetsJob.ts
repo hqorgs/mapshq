@@ -5,7 +5,7 @@ import { coverageLevel } from '../Coverage/level'
 import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, emitShards } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
-import { readStageReport } from '../Data/Staging'
+import { stagedSources } from '../Data/Staging'
 import BuildArtifact from '../Models/BuildArtifact'
 import CountryCoverage from '../Models/CountryCoverage'
 import matrix from '../../database/data/coverage-matrix.json'
@@ -60,7 +60,7 @@ export default new Job({
       log.info(`[job] ClusterStreetsJob ${country}${skipped ? ' (already clustered, skipped)' : ''}: ${report.documents.toLocaleString()} documents from ${report.streetKeys.toLocaleString()} street keys (${report.splitStreets.toLocaleString()} split, ${report.villageDocuments.toLocaleString()} villages)${vsB0}; ${report.addresses.toLocaleString()} addresses; ${ids.toLocaleString()} ids in the build, no collision`)
 
       const conflated = await readConflateReport(dir, country)
-      const staged = await readStageReport(dir, country, 'overture-addresses')
+      const staged = await stagedSources(dir, country)
       const existing = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
       const counts = {
         addressPoints: conflated?.addresses ?? report.addresses,
@@ -71,7 +71,7 @@ export default new Job({
         postcodes: Number(existing?.postcodes ?? 0),
         places: Number(existing?.places ?? 0),
       }
-      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(Object.keys(staged?.sources ?? {}), existing?.sources)) }
+      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(staged, existing?.sources)) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 

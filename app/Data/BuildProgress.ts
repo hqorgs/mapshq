@@ -26,9 +26,21 @@ export function buildProgressId(buildId: number): string {
   return `index-build:${buildId}`
 }
 
-/** `config.mapshq.build`: the builds directory and the pinned Overture release. */
-export function buildConfig(): { dir: string, overtureRelease: string, tigerVintage: string } {
+/** `config.mapshq.build`: the builds directory and the pinned source releases. */
+export function buildConfig(): { dir: string, overtureRelease: string, tigerVintage: string, osOpenNamesVersion: string } {
   return config.mapshq.build
+}
+
+/**
+ * Where a staging mapping keeps the files it fetched for one source release
+ * (`prepare`, #26): `<config.mapshq.build.dir>/sources/<mapping>/<version>`,
+ * shared by every build that pins that release.
+ */
+export function sourceCacheDir(mapping: string, version: string): string {
+  if (!/^[\w.-]+$/.test(mapping) || !/^[\w.-]+$/.test(version))
+    throw new Error(`Bad source cache name: ${mapping}/${version}`)
+  const root = buildConfig().dir
+  return join(root.startsWith('/') ? root : path.projectPath(root), 'sources', mapping, version)
 }
 
 /** The working directory of a build: `<config.mapshq.build.dir>/<release>`. */

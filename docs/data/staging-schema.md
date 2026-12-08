@@ -1,13 +1,13 @@
-# Staging schema, version 1
+# Staging schema, version 2
 
-Every address source is converted into one Parquet schema before anything else reads it (#21).
+Every address and street source is converted into one Parquet schema before anything else reads it (#21).
 Conflation (#33) and street clustering (#34) read only these columns, never a source's own.
 
 - Column list and validator: `app/Data/StagingSchema.ts`
 - Staging run: `app/Data/Staging.ts`, driven by `app/Jobs/StageSourceJob.ts`
 - Source mappings: `app/Data/sources/` (one SQL file per kind of source, plus `index.ts`)
 - Country bounding boxes: `app/Data/CountryBounds.ts`
-- Tests: `tests/data/staging-schema.test.ts`, `tests/data/stage-source-job.test.ts`
+- Tests: `tests/data/staging-schema.test.ts`, `tests/data/stage-source-job.test.ts`, `tests/data/os-open-names.test.ts`
 
 ## Columns
 
@@ -22,15 +22,20 @@ Conflation (#33) and street clustering (#34) read only these columns, never a so
 | `postal_city` | VARCHAR | The postal town where it differs from the locality |
 | `postcode` | VARCHAR | As written |
 | `street` | VARCHAR | Street name as written; NULL for addresses in villages without street names |
-| `number` | VARCHAR | House number with any suffix, as written |
+| `number` | VARCHAR | House number with any suffix, as written; NULL for a street source's rows, which place a street, not an address |
 | `unit` | VARCHAR | Flat, suite or unit designator, as written |
 | `lat`, `lon` | DOUBLE | WGS 84 |
 | `placement` | VARCHAR | `rooftop`, `entrance`, `parcel`, `range` or `unknown` |
 | `retired` | BOOLEAN | The source marks the record retired or its lifecycle ended |
+| `street_alt` | VARCHAR | The same street's name in the area's other language (Welsh, Scottish Gaelic), searchable but never displayed; NULL where the source gives none |
 
 Text columns are trimmed and empty strings become NULL; nothing is folded here. Folding (#31)
 happens where keys are built, with `foldText`, so the staged files keep the source's spelling for
 display. `unknown` placement means the source does not say: Overture carries no placement.
+
+Version 2 added `street_alt` (#26). A row without a number is a street, not an address: conflation
+counts such rows apart (`streetOnly` in its report) and never flags them ambiguous, clustering gives
+a street with nothing else `n_addr: 0`, and neither the postcode step nor Tier 2 reads them.
 
 ## Layout
 
@@ -69,7 +74,10 @@ A mapping is `app/Data/sources/<name>.sql`, a `SELECT` producing every column ab
 `{{country}}` are substituted as quoted literals. Its entry in `app/Data/sources/index.ts` declares
 the providers it stages, where a release's files are (`input(version)`, so a release change is one
 config value), the input columns it reads, the schema-version check, and ordered rules from
-`source_key` to `DataSource` slug.
+`source_key` to `DataSource` slug. A mapping that names `slugs` stages only those sources; one
+without stages every source of its providers (`mappingForSource`). A mapping with `prepare` fetches
+and converts its release first, into `<build dir>/sources/<mapping>/<version>/` (kept across builds,
+so a second build of the same release does not download it again), and stages the file it returns.
 
 Before writing anything a run checks, in order, and fails with a message naming the problem:
 
@@ -85,6 +93,28 @@ After writing, the file's own schema is checked again before it is moved into pl
 | Mapping | Providers | Input |
 |---|---|---|
 | `overture-addresses` | `overture` | `s3://overturemaps-us-west-2/release/<release>/theme=addresses/type=address/*`, release from `MAPS_OVERTURE_RELEASE` |
+| `os-open-names` | `national`, slug `os-open-names-gb` only | OS Open Names named roads, release from `MAPS_OS_OPEN_NAMES_VERSION` (`YYYY-MM`); see below |
+
+### OS Open Names (#26)
+
+Great Britain has no open address register, so its streets come from OS Open Names (Open Government
+Licence v3.0, licence review S36): about 884,000 named roads, each a row with no number. `prepare`
+(`app/Data/sources/os-open-names.ts`):
+
+1. reads the release and its GB CSV archive's size and MD5 from the OS downloads API
+   (`https://api.os.uk/downloads/v1/products/OpenNames`). OS serves only its latest release, so a
+   pinned version that is no longer current fails, naming the version to pin;
+2. downloads the archive (about 100 MB) and checks both;
+3. checks the header file against the columns the mapping reads, then streams the `Named Road` rows
+   of the 820 data files out of the archive (each entry's CRC-32 checked) into a gzipped CSV;
+4. converts that to `named-roads.parquet` with DuckDB, moving each point from British National Grid
+   (EPSG:27700) to WGS 84 with the `spatial` extension and recording the release in the file's
+   metadata, then removes the archive and the CSV.
+
+The populated place is the locality (the district, then the county where there is none), the region
+the region, the postcode district (`SW1A`) the postcode, NAME1 the street and NAME2 `street_alt`.
+Welsh places come as both names in one value (`Barri / Barry`); clustering indexes each half as a
+locality as well. Northern Ireland is not in OS Open Names. Postcodes come from Code-Point Open (#30).
 
 ## Running it
 
@@ -96,7 +126,7 @@ and `schemaVersion` on every `SourceRelease` of that version whose slug received
 country file feeds several sources in Germany, Belgium and the United States).
 
 DuckDB is a build-time tool: the builder needs `duckdb` (here `pantry/.bin/duckdb`), with the
-`httpfs` extension for S3 sources. Its spill directory is `storage/framework/cache/duckdb`.
+`httpfs` extension for S3 sources and `spatial` for OS Open Names. Its spill directory is `storage/framework/cache/duckdb`.
 
 Inspect a staged file with:
 

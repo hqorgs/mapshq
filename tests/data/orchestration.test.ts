@@ -13,13 +13,14 @@ import { alreadyPassed } from '../../app/Data/BuildState'
 import { markStep, parseSteps } from '../../app/Data/BuildProgress'
 import { duckdbExec } from '../../app/Data/duckdb'
 import { readManifest } from '../../app/Data/Manifest'
-import { BuildRefused, buildableCountries, countryDone, parseCountries, pendingCountries, unfinishedSummary } from '../../app/Data/Orchestration'
+import { BuildRefused, buildableCountries, countryDone, parseCountries, pendingCountries, pinSources, stagingVersions, unfinishedSummary } from '../../app/Data/Orchestration'
 import { gateAndPublish } from '../../app/Data/Publish'
 import { checkRefreshFreshness, decideRefresh, startRefresh } from '../../app/Data/Refresh'
 import { stagedFile } from '../../app/Data/Staging'
 import { OVERTURE_DATASETS } from '../../app/Data/sources/overture'
 import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
+import SourceRelease from '../../app/Models/SourceRelease'
 import { releaseDir } from '../../app/Search/release'
 
 // Two countries through every step, twice, with DuckDB processes for each.
@@ -93,6 +94,28 @@ describe('orchestration helpers (#37)', () => {
     expect(buildableCountries(['FR', 'LU', 'PT', 'DE'])).toEqual(['FR', 'LU'])
   })
 
+  it('builds a country from a street source alone, pinned to its own release (#26)', async () => {
+    const os = await DataSource.create({ slug: 'os-open-names-gb', name: 'OS Open Names', country: 'GB', provider: 'national', tier: 'street', status: 'conditional' })
+    // Another national source in the same country is no street source of the OS mapping.
+    const other = await DataSource.create({ slug: 'gb-other-register', name: 'Another register', country: 'GB', provider: 'national', tier: 'address', status: 'approved' })
+    try {
+      expect(buildableCountries(['GB', 'PT'])).toEqual(['GB'])
+      const versions = stagingVersions('2026-11-18.0')
+      expect(versions).toEqual({ 'overture-addresses': '2026-11-18.0', 'os-open-names': config.mapshq.build.osOpenNamesVersion })
+      const { stages, releaseIds } = await pinSources(['GB'], versions)
+      expect(stages.map(s => [s.country, s.mapping])).toEqual([['GB', 'os-open-names']])
+      const release = SourceRelease.find(releaseIds[0]!)!
+      expect(Number(release.dataSourceId)).toBe(os.id as number)
+      expect(release.version).toBe(config.mapshq.build.osOpenNamesVersion)
+      expect(release.url).toBe('https://api.os.uk/downloads/v1/products/OpenNames')
+    }
+    finally {
+      await db.deleteFrom('source_releases').where('data_source_id', 'in', [os.id as number, other.id as number]).execute()
+      await os.delete()
+      await other.delete()
+    }
+  })
+
   it('keeps every step when countries record them at the same time', async () => {
     const build = await IndexBuild.create({ release: 'test-steps-race' })
     const countries = ['AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'ES', 'FI']
@@ -106,7 +129,7 @@ describe('maps:build (#37)', () => {
   it('refuses a build with a blocked source before any work', async () => {
     const error = await startBuild({ release: 'test-blocked', countries: ['FR', 'PT'] }).catch(e => e)
     expect(error).toBeInstanceOf(BuildRefused)
-    expect(error.message).toContain('PT: no approved or conditional address source (overture-pt is blocked)')
+    expect(error.message).toContain('PT: no approved or conditional address or street source (overture-pt is blocked)')
     expect(IndexBuild.where('release', 'test-blocked').first()).toBeUndefined()
     expect(existsSync(join(root, 'builds', 'test-blocked'))).toBe(false)
   })

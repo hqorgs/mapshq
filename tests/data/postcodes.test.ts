@@ -18,7 +18,7 @@ import { buildAddressStore } from '../../app/Search/tier2/build'
 setDefaultTimeout(60_000)
 
 /** (id, locality, region, postcode, street, number, lat, lon) */
-type Row = [string, string, string, string, string, string, number, number]
+type Row = [string, string, string, string, string, string | null, number, number]
 
 const GB: Row[] = [
   // SW1A 2AA, written three ways, all one unit postcode.
@@ -31,6 +31,8 @@ const GB: Row[] = [
   ['g5', 'London', 'England', 'EC1A 1BB', 'King Edward Street', '1', 51.51710, -0.09800],
   // Not a UK postcode: counted, never indexed.
   ['g6', 'London', 'England', '75008', 'Nowhere Lane', '1', 51.50000, -0.10000],
+  // A street-only row (OS Open Names, #26): its postcode district is no address, so neither an area nor an invalid code.
+  ['g7', 'London', 'England', 'SW1A', 'Whitehall', null, 51.50450, -0.12650],
 ]
 
 const FR: Row[] = [
@@ -46,7 +48,7 @@ async function prepare(dir: string, country: string, rows: Row[]): Promise<void>
   const stage = join(dir, 'stage', `country=${country}`)
   mkdirSync(stage, { recursive: true })
   const values = rows.map(([id, loc, region, pc, street, num, lat, lon]) =>
-    `('reg-${country.toLowerCase()}', ${lit(id)}, '${country}', ${lit(region)}, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false)`).join(', ')
+    `('reg-${country.toLowerCase()}', ${lit(id)}, '${country}', ${lit(region)}, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
   await conflateCountry({ buildDir: dir, country, sources: sourceTable([{ slug: `reg-${country.toLowerCase()}`, provider: 'national' }]) })
 }

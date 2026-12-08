@@ -42,7 +42,7 @@ export default new Job({
       const streets = await assertNoBuildCollisions(dir)
       await markStep(build, country, 'conflating', 'done')
       const pairs = report.pairs.slice(0, 10).map(p => `${p.kept} kept over ${p.removed}: ${p.rows.toLocaleString()}`).join('; ')
-      log.info(`[job] ConflateCountryJob ${country}${skipped ? ' (already conflated, skipped)' : ''}: ${report.rowsIn.toLocaleString()} rows, ${report.duplicatesRemoved.toLocaleString()} duplicates removed (${(report.duplicateRate * 100).toFixed(2)}%), ${report.ambiguous.toLocaleString()} ambiguous kept, ${report.addresses.toLocaleString()} addresses on ${report.streets.toLocaleString()} streets; ${streets.toLocaleString()} street ids in the build, no collision${pairs ? `; ${pairs}` : ''}`)
+      log.info(`[job] ConflateCountryJob ${country}${skipped ? ' (already conflated, skipped)' : ''}: ${report.rowsIn.toLocaleString()} rows, ${report.duplicatesRemoved.toLocaleString()} duplicates removed (${(report.duplicateRate * 100).toFixed(2)}%), ${report.ambiguous.toLocaleString()} ambiguous kept, ${report.addresses.toLocaleString()} addresses${report.streetOnly ? ` and ${report.streetOnly.toLocaleString()} street-only rows` : ''} on ${report.streets.toLocaleString()} streets; ${streets.toLocaleString()} street ids in the build, no collision${pairs ? `; ${pairs}` : ''}`)
     }
     catch (error) {
       await markStep(build, country, 'conflating', 'failed')

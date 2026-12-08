@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import { clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, emitShards, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
-import { conflateCountry } from '../../app/Data/Conflation'
+import { clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
+import { conflatedFile, conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
@@ -42,7 +42,7 @@ async function prepare(dir: string): Promise<void> {
   const stage = join(dir, 'stage', 'country=FR')
   mkdirSync(stage, { recursive: true })
   const values = ROWS.map(([id, loc, pc, street, num, lat, lon]) =>
-    `('reg-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false)`).join(', ')
+    `('reg-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
   await conflateCountry({ buildDir: dir, country: 'FR', sources: sourceTable([{ slug: 'reg-fr', provider: 'national' }]) })
 }
@@ -101,6 +101,52 @@ describe('street clustering (#34)', () => {
     expect(village.n_addr).toBe(2)
     expect(report).toMatchObject({ documents: 4, splitStreets: 1, villageDocuments: 1, addresses: 9 })
     for (const d of docs) expect(Number.isInteger(d.importance)).toBe(true)
+  })
+
+  it('makes street-only documents from a street source: no addresses, the other-language name searchable (#26)', async () => {
+    const dir = join(root, 'gb')
+    const stage = join(dir, 'stage', 'country=GB')
+    mkdirSync(stage, { recursive: true })
+    // OS Open Names rows: two stretches of one Cardiff road with its Welsh name, and a Westminster road.
+    const values = [
+      `('os-gb', 's1', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'QUEEN STREET', NULL::VARCHAR, NULL::VARCHAR, 51.4816::DOUBLE, -3.1760::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
+      `('os-gb', 's2', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'Queen Street', NULL::VARCHAR, NULL::VARCHAR, 51.4820::DOUBLE, -3.1720::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
+      `('os-gb', 's3', 'GB', 'London', 'City of Westminster', 'City of Westminster', NULL::VARCHAR, 'SW1A', 'Whitehall', NULL::VARCHAR, NULL::VARCHAR, 51.5045::DOUBLE, -0.1265::DOUBLE, 'unknown', false, NULL::VARCHAR)`,
+    ].join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+    await conflateCountry({ buildDir: dir, country: 'GB', sources: sourceTable([{ slug: 'os-gb', provider: 'national' }]) })
+
+    const { report } = await clusterCountry({ buildDir: dir, country: 'GB' })
+    const docs = readDocs(report.docsFile)
+    for (const d of docs) expect(streetDocumentProblems(d)).toEqual([])
+    expect(report).toMatchObject({ documents: 2, addresses: 0 })
+    const queen = docs.find(d => d.d_street === 'Queen Street')!
+    expect(queen).toMatchObject({ d_locality: 'Caerdydd / Cardiff', n_addr: 0, postcodes: ['cf10'], d_postcode: 'CF10', source: 'os-gb' })
+    expect(queen.name_alt.some(a => a.includes('frenhines'))).toBe(true)
+    // A bilingual locality is each of its names too.
+    expect(queen.locality).toEqual(expect.arrayContaining(['caerdydd cardiff', 'caerdydd', 'cardiff']))
+    expect(docs.find(d => d.d_street === 'Whitehall')!.postcodes).toEqual(['sw1a'])
+    const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM '${tier2InputFile(dir, 'GB')}'`))
+    expect(Number(t2!.n)).toBe(0) // nothing for Tier 2
+  })
+
+  it('aggregates documents in ascending id ranges that cover every id, with the same rows as one pass', async () => {
+    expect(documentPasses(10, 10)).toEqual([{ from: 0n, to: null }])
+    const passes = documentPasses(DOCUMENTS_PER_PASS * 3, 0)
+    expect(passes.length).toBe(3)
+    expect(passes[0]!.from).toBe(0n)
+    expect(passes[2]!.to).toBeNull()
+    for (let i = 1; i < passes.length; i++) expect(passes[i]!.from).toBe(passes[i - 1]!.to!)
+    expect(documentPasses(1, ROWS_PER_PASS * 2 + 1).length).toBe(3) // rows count too
+
+    const dir = join(root, 'a')
+    const cellmap = join(root, 'passes-cellmap.ndjson')
+    await Bun.write(cellmap, `${JSON.stringify({ id: '0', cx: 0, cy: 0, doc: '0' })}\n`)
+    const conflated = conflatedFile(dir, 'FR')
+    const one = await Array.fromAsync(documentRows(conflated, cellmap, undefined, 1, 1))
+    const many = await Array.fromAsync(documentRows(conflated, cellmap, undefined, DOCUMENTS_PER_PASS * 16, 0))
+    expect(one.length).toBeGreaterThan(1)
+    expect(many).toEqual(one)
   })
 
   it('keys the Tier 2 input by the document ids', async () => {

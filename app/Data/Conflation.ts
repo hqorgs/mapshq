@@ -19,7 +19,9 @@
  * and lie within `DUPLICATE_RADIUS_M` of the group's best row (the anchor,
  * chosen by app/Data/SourcePriority.ts); they collapse into the anchor.
  * Rows of the same key farther away are kept and flagged `ambiguous`, as is
- * their anchor. `cut` is `merged` for ordinary sources and the slug itself
+ * their anchor. A street-only row (no number: OS Open Names, #26) is never
+ * ambiguous: one named road in a postcode district far apart from itself is
+ * two stretches of road, not a doubtful address. `cut` is `merged` for ordinary sources and the slug itself
  * for a separate layer (the OSM gap layer), so such a layer never
  * contributes to a merged record.
  */
@@ -34,8 +36,8 @@ import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetI
 import { foldText } from '../Search/normalize'
 import { freshWriter } from './sink'
 
-/** Bump when conflated output changes for the same staged input. */
-export const CONFLATION_VERSION = 1
+/** Bump when conflated output changes for the same staged input (2: carries `street_alt`, counts street-only rows apart, #26). */
+export const CONFLATION_VERSION = 2
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -107,14 +109,14 @@ measured AS (
 flagged AS (
   SELECT *,
     pos > 1 AND d <= ${DUPLICATE_RADIUS_M} AS duplicate,
-    max(CASE WHEN d > ${DUPLICATE_RADIUS_M} THEN 1 ELSE 0 END) OVER (PARTITION BY cut, country, CASE WHEN pc <> '' THEN pc ELSE locality_fold END, street_fold, num, un) = 1 AS ambiguous
+    number IS NOT NULL AND max(CASE WHEN d > ${DUPLICATE_RADIUS_M} THEN 1 ELSE 0 END) OVER (PARTITION BY cut, country, CASE WHEN pc <> '' THEN pc ELSE locality_fold END, street_fold, num, un) = 1 AS ambiguous
   FROM measured
 )
 SELECT
   street_id, source_slug, source_id, a_slug AS anchor_slug, duplicate,
   ambiguous AND NOT duplicate AS ambiguous,
   cut, country, region, district, locality, postal_city, postcode, street, number, unit, lat, lon, placement,
-  street_fold, locality_fold
+  street_alt, street_fold, locality_fold
 FROM flagged
 ORDER BY locality_fold, street_fold, street_id, number, unit, source_slug, source_id, lat, lon
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
@@ -130,7 +132,10 @@ export interface ConflateReport {
   duplicatesRemoved: number
   duplicateRate: number
   ambiguous: number
+  /** Conflated rows with a house number: address points. */
   addresses: number
+  /** Conflated rows without one: a street's place from a street source (OS Open Names, #26), never an address. Absent in reports before conflation version 2. */
+  streetOnly?: number
   /** Conflated addresses placed along an address range or on a parcel (`range`, `parcel`): the coverage level's `interpolated` share (#128). */
   interpolated: number
   streets: number
@@ -239,8 +244,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   }
 
   await progress(85, `${country}: counting`)
-  const [totals] = await Array.fromAsync(duckdbRows<{ rows: number, dup: number, amb: number, interp: number, streets: number }>(
-    `SELECT count(*) AS rows, count(*) FILTER (WHERE duplicate) AS dup, count(*) FILTER (WHERE ambiguous) AS amb, count(*) FILTER (WHERE NOT duplicate AND placement IN ('range', 'parcel')) AS interp, count(DISTINCT street_id) FILTER (WHERE NOT duplicate) AS streets FROM read_parquet(${quoteSql(out)})`,
+  const [totals] = await Array.fromAsync(duckdbRows<{ rows: number, dup: number, amb: number, addr: number, street_only: number, interp: number, streets: number }>(
+    `SELECT count(*) AS rows, count(*) FILTER (WHERE duplicate) AS dup, count(*) FILTER (WHERE ambiguous) AS amb, count(*) FILTER (WHERE NOT duplicate AND number IS NOT NULL) AS addr, count(*) FILTER (WHERE NOT duplicate AND number IS NULL) AS street_only, count(*) FILTER (WHERE NOT duplicate AND number IS NOT NULL AND placement IN ('range', 'parcel')) AS interp, count(DISTINCT street_id) FILTER (WHERE NOT duplicate) AS streets FROM read_parquet(${quoteSql(out)})`,
   ))
   const pairs = (await Array.fromAsync(duckdbRows<PairCount>(
     `SELECT anchor_slug AS kept, source_slug AS removed, count(*) AS rows FROM read_parquet(${quoteSql(out)}) WHERE duplicate GROUP BY ALL ORDER BY rows DESC, kept, removed`,
@@ -255,7 +260,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     duplicatesRemoved,
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
     ambiguous: Number(totals!.amb),
-    addresses: rowsIn - duplicatesRemoved,
+    addresses: Number(totals!.addr),
+    streetOnly: Number(totals!.street_only),
     interpolated: Number(totals!.interp),
     streets: Number(totals!.streets),
     pairs,

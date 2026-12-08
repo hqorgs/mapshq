@@ -18,10 +18,11 @@ approved or conditional address source in `DataSource`. Before any work starts t
 
 - refuses a release id that already has a build, unless `--resume` is passed, and a build that has
   been uploaded (a release is never rebuilt);
-- refuses the whole build when a country it names has no approved or conditional address source,
-  listing every such country and its blocked sources (a blocked source is never staged);
-- pins the source releases it will stage (`SourceRelease` at the pinned Overture version) and
-  records them on the build (`index_build_source_releases`).
+- refuses the whole build when a country it names has no approved or conditional address or street
+  source, listing every such country and its blocked sources (a blocked source is never staged);
+- pins the source releases it will stage (`SourceRelease` at the pinned version of each mapping:
+  Overture's, and OS Open Names' for Great Britain's streets, #26) and records them on the build
+  (`index_build_source_releases`).
 
 The work is a Stacks queue batch on the `builds` queue (`app/Commands/MapsBuild.ts`):
 
@@ -157,13 +158,15 @@ The release's manifest, the release gate and publication to the artifacts bucket
   and within 75 m of the group's best row: one address. The best row is chosen by placement class
   (rooftop or entrance, unknown, parcel, range), then provider rank (national register and
   Overture, NAD, OpenAddresses, TIGER, GeoNames, OSM), then slug and record id.
-- **Ambiguous.** Same key, farther than 75 m: both kept, both flagged.
+- **Ambiguous.** Same key, farther than 75 m: both kept, both flagged. Never a street-only row
+  (no number, OS Open Names): one road name twice in a postcode district is two stretches of road.
 - **Separate layers.** A provider in `SEPARATE_PROVIDERS` (the OSM gap layer, licence row S31)
   is its own cut: deduplicated only against itself, never merged with anything else.
 - **Collisions.** Every conflated and clustered country's ids are checked together; two keys on
   one id fail the build.
 - **Report.** `conflate/country=CC/report.json`: rows in, duplicates removed, duplicate rate,
-  ambiguous rows, duplicates per (kept source, removed source).
+  ambiguous rows, addresses (rows with a number), street-only rows, duplicates per (kept source,
+  removed source).
 
 ## Localities (#29)
 
@@ -204,7 +207,14 @@ is written).
   The largest cluster keeps the street id, every other one takes the id of `key#cx:cy` (its
   lowest cell), and the Tier 2 input uses the same ids.
 - Villages addressed by number only (empty street) become one document named after the village.
-- `n_addr` counts points with a house number, the ones Tier 2 stores.
+- `n_addr` counts points with a house number, the ones Tier 2 stores. A street from a street source
+  alone (Great Britain) has `n_addr: 0` and is answered at street level; the source's other-language
+  name (`street_alt`) joins `name_alt`, and a bilingual locality (`Barri / Barry`) is each of its
+  halves as well.
+- Documents are aggregated in passes over ranges of document id (`documentPasses`), at most about
+  150,000 documents or 2 million rows a pass: the per-document lists and modes are held in memory by
+  DuckDB, which cannot spill them, and Great Britain's 880,000 street documents in one pass need more
+  than the 2 GB a DuckDB process is allowed. The ranges are read in order, so the output is the same.
 - Shards: `na-us`, `na-other`, `eu-west`, `eu-central`, `eu-north`, `eu-south`
   (`SHARDS` in `app/Data/Clustering.ts`). A shard is its countries' zstd files concatenated in
   country order; its content hash is the SHA-256 over the countries' uncompressed content hashes,

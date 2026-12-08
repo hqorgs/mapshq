@@ -566,6 +566,12 @@ const mapshq = {
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
     /** The Census TIGER/Line vintage whose US address ranges `maps:tiger` stages (#28). */
     tigerVintage: env.MAPS_TIGER_VINTAGE ?? '2026',
+    /**
+     * The OS Open Names release (`YYYY-MM`) Great Britain's streets are staged
+     * from (#26). OS serves only its latest release, so a build fails, naming
+     * the newer one, once this is no longer it.
+     */
+    osOpenNamesVersion: env.MAPS_OS_OPEN_NAMES_VERSION ?? '2026-10',
     /** The commit the builder machine (#38) runs, recorded in each release's manifest; empty reads it from git. */
     commit: env.MAPS_BUILDER_COMMIT ?? '',
   },

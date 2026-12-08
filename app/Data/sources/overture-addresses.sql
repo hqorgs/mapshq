@@ -30,6 +30,8 @@ SELECT
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
   'unknown' AS placement,
-  false AS retired
+  false AS retired,
+  -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
+  CAST(NULL AS VARCHAR) AS street_alt
 FROM read_parquet({{input}})
 WHERE country = {{country}}

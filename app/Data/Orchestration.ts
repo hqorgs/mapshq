@@ -16,7 +16,8 @@ import { db } from '@stacksjs/database'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
-import { SOURCE_MAPPINGS } from './sources'
+import { buildConfig } from './BuildProgress'
+import { mappingForSource, SOURCE_MAPPINGS } from './sources'
 
 /** A country's steps in `IndexBuild.steps`, in the order `BuildCountryJob` runs them. */
 export const COUNTRY_STEPS = ['staging', 'conflating', 'localities', 'clustering', 'postcodes', 'addresses'] as const
@@ -34,17 +35,28 @@ type Source = ReturnType<typeof DataSource.all>[number]
 
 const ingested = (status: unknown): boolean => (INGESTED_STATUSES as readonly string[]).includes(String(status))
 
-/** The staging mapping of a provider, or undefined when no mapping reads it yet. */
-function mappingOf(provider: string): string | undefined {
-  return Object.values(SOURCE_MAPPINGS).find(m => m.providers.includes(provider))?.name
+/** The staging mapping of a source, or undefined when no mapping reads it yet. */
+function mappingOf(source: Source): string | undefined {
+  return mappingForSource({ slug: String(source.slug), provider: String(source.provider) })?.name
 }
 
-/** The address sources of `country` some staging mapping reads, approved or not. */
+/**
+ * Source tiers a build stages: address points, and street sources for streets
+ * without them (OS Open Names in Great Britain, #26).
+ */
+export const STAGED_TIERS: readonly string[] = ['address', 'street']
+
+/** The address and street sources of `country` some staging mapping reads, approved or not. */
 function addressSources(sources: readonly Source[], country: string): Source[] {
-  return sources.filter(s => s.country === country && (s.tier ?? 'address') === 'address' && mappingOf(String(s.provider)) !== undefined)
+  return sources.filter(s => s.country === country && STAGED_TIERS.includes(String(s.tier ?? 'address')) && mappingOf(s) !== undefined)
 }
 
-/** Countries of `candidates` that have at least one approved or conditional address source, in order. */
+/** The release each staging mapping is pinned to: Overture's, and OS Open Names' (#26). */
+export function stagingVersions(overture: string = buildConfig().overtureRelease): Record<string, string> {
+  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion }
+}
+
+/** Countries of `candidates` that have at least one approved or conditional address or street source, in order. */
 export function buildableCountries(candidates: readonly string[], sources: readonly Source[] = DataSource.all()): string[] {
   return candidates.filter(c => addressSources(sources, c).some(s => ingested(s.status)))
 }
@@ -75,13 +87,13 @@ export async function pinSources(countries: readonly string[], versions: Readonl
     if (!usable.length) {
       const blocked = candidates.map(s => `${s.slug} is ${s.status}`)
       problems.push(blocked.length
-        ? `${country}: no approved or conditional address source (${blocked.join(', ')})`
-        : `${country}: no address source in DataSource (run the DataSource seeder, or add the country's source)`)
+        ? `${country}: no approved or conditional address or street source (${blocked.join(', ')})`
+        : `${country}: no address or street source in DataSource (run the DataSource seeder, or add the country's source)`)
       continue
     }
     const byMapping = new Map<string, Source[]>()
     for (const s of usable) {
-      const mapping = mappingOf(String(s.provider))!
+      const mapping = mappingOf(s)!
       byMapping.set(mapping, [...byMapping.get(mapping) ?? [], s])
     }
     for (const [mapping, list] of byMapping) {

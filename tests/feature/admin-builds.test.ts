@@ -282,7 +282,7 @@ describe('admin: builds, sources and coverage (#126)', () => {
     const orphan = await IndexBuild.create({ release: '2026-09-16.0', status: 'failed', steps: JSON.stringify({ PT: { staging: 'failed' } }) })
     const refused = await actingAs(staff).post(`/api/admin/builds/${orphan.id}/resume`, { reason: 'try PT again' })
     expect(refused.status).toBe(422)
-    expect(JSON.stringify(await refused.json())).toContain('PT: no address source in DataSource')
+    expect(JSON.stringify(await refused.json())).toContain('PT: no address or street source in DataSource')
     const { build } = await (await actingAs(staff).get(`/api/admin/builds/${orphan.id}`)).json() as { build: { actions: unknown[] } }
     expect(build.actions).toEqual([])
   })

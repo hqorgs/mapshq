@@ -20,9 +20,17 @@
  * only) have an empty street part; their document is named after the
  * locality, so the village is findable by its name.
  *
- * Streets without address points come from street sources (TIGER ranges,
- * #28; OS Open Names, #26). None is staged yet; when one is, its rows carry
- * no number and the document gets `n_addr: 0`.
+ * Streets without address points come from street sources (OS Open Names,
+ * #26): their rows carry no number, so a street with nothing else gets
+ * `n_addr: 0` and no Tier 2 rows, and a street that also has addresses
+ * gains the source's other-language names (`street_alt`) for search.
+ *
+ * Memory. The per-document lists and modes are aggregates whose state
+ * DuckDB keeps in memory and cannot spill, a few kilobytes a document; a
+ * country's documents are therefore aggregated in passes over ranges of
+ * document id (`documentPasses`), each small enough for the process's
+ * memory limit. Ids are hashes spread evenly over 0..2^63, and the ranges
+ * are read in order, so the documents still come out sorted by id.
  */
 
 import type { CountryProfile } from '../Search/CountryProfile'
@@ -43,8 +51,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (6: display names in capitals only are display-cased, #52). */
-export const CLUSTERING_VERSION = 6
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26). */
+export const CLUSTERING_VERSION = 7
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -72,6 +80,26 @@ export const splitKeysFile = (buildDir: string, country: string): string => join
 export const clusterReportFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'report.json')
 export const tier2InputFile = (buildDir: string, country: string): string => join(buildDir, 'addresses', `country=${assertCountry(country)}.parquet`)
 export const shardFile = (buildDir: string, shard: string): string => join(buildDir, 'streets', `streets-${shard}.jsonl.zst`)
+
+/**
+ * Most documents, and most address rows, one documents pass aggregates.
+ * Great Britain's 864k street-only documents in one pass need over 2 GB.
+ */
+export const DOCUMENTS_PER_PASS = 150_000
+export const ROWS_PER_PASS = 2_000_000
+
+/** A half-open range of document ids; `to: null` runs to the largest id. */
+export interface DocumentRange { from: bigint, to: bigint | null }
+
+const ID_SPACE = 2n ** 63n
+
+/** The ascending id ranges that cover every document id in passes of at most about `DOCUMENTS_PER_PASS` documents and `ROWS_PER_PASS` rows. */
+export function documentPasses(documents: number, rows: number): DocumentRange[] {
+  const passes = Math.max(1, Math.ceil(documents / DOCUMENTS_PER_PASS), Math.ceil(rows / ROWS_PER_PASS))
+  if (passes === 1) return [{ from: 0n, to: null }]
+  const step = ID_SPACE / BigInt(passes)
+  return Array.from({ length: passes }, (_, i) => ({ from: step * BigInt(i), to: i === passes - 1 ? null : step * BigInt(i + 1) }))
+}
 
 /** Grid cell of a point, as DuckDB expressions (constant cosine factor per latitude row band). */
 const CELL_DEG = SPLIT_KM / 111.32
@@ -128,7 +156,9 @@ export function splitKey(streetKey: string, cluster: readonly Cell[]): string {
  * document ids, `municipalities` (the locality table, #29) each street's
  * municipalities when the country has one.
  */
-export function documentsSql(conflated: string, cellmap: string, municipalities?: string): string {
+export function documentsSql(conflated: string, cellmap: string, municipalities?: string, range: DocumentRange = { from: 0n, to: null }): string {
+  const docId = 'coalesce(m.doc_id, c.street_id)'
+  const inRange = `${range.from > 0n ? ` AND ${docId} >= ${range.from}` : ''}${range.to !== null ? ` AND ${docId} < ${range.to}` : ''}`
   const mu = municipalities
     ? `,
 mu AS (SELECT CAST(street_id AS BIGINT) AS street_id, municipalities FROM read_parquet(${quoteSql(municipalities)}))`
@@ -138,12 +168,13 @@ mu AS (SELECT CAST(street_id AS BIGINT) AS street_id, municipalities FROM read_p
   FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
 ),
 a AS (
-  SELECT c.*, coalesce(m.doc_id, c.street_id) AS doc_id
+  SELECT c.*, ${docId} AS doc_id
   FROM read_parquet(${quoteSql(conflated)}) c
   LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
-  WHERE NOT c.duplicate
+  WHERE NOT c.duplicate${inRange}
 ),
-loc AS (SELECT country, locality_fold, count(*) AS n FROM a GROUP BY ALL)${mu}
+-- Over the whole country, whichever range of documents this pass reads.
+loc AS (SELECT country, locality_fold, count(*) AS n FROM read_parquet(${quoteSql(conflated)}) WHERE NOT duplicate GROUP BY ALL)${mu}
 SELECT
   CAST(a.doc_id AS VARCHAR) AS id,
   any_value(a.country) AS country,
@@ -157,6 +188,7 @@ SELECT
   ${municipalities ? 'any_value(mu.municipalities)' : 'CAST(NULL AS VARCHAR[])'} AS municipalities,
   list(DISTINCT a.region) FILTER (WHERE a.region IS NOT NULL) AS regions,
   list(DISTINCT a.postcode) FILTER (WHERE a.postcode IS NOT NULL) AS postcodes,
+  list(DISTINCT a.street_alt) FILTER (WHERE a.street_alt IS NOT NULL) AS street_alts,
   count(a.number) AS n_addr,
   avg(a.lat) AS lat, avg(a.lon) AS lon,
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
@@ -167,6 +199,12 @@ FROM a
 JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}
 GROUP BY a.doc_id
 ORDER BY a.doc_id`
+}
+
+/** Every document row of a country, sorted by id, aggregated in `documentPasses(documents, rows)`. */
+export async function* documentRows(conflated: string, cellmap: string, municipalities: string | undefined, documents: number, rows: number): AsyncGenerator<DocumentRow> {
+  for (const range of documentPasses(documents, rows))
+    yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, range))
 }
 
 /** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
@@ -227,6 +265,8 @@ export interface DocumentRow {
   municipalities?: string[] | null
   regions: string[] | null
   postcodes: string[] | null
+  /** Other-language names a street source gives (OS Open Names' Welsh and Gaelic, #26). */
+  street_alts?: string[] | null
   n_addr: number
   lat: number
   lon: number
@@ -259,7 +299,12 @@ export function foldedList(values: Iterable<string | null | undefined>, first?: 
  */
 export function localityList(values: Iterable<string | null | undefined>, profile: CountryProfile | undefined, first?: string): string[] {
   const out = new Set<string>()
-  for (const v of values) for (const f of v ? nameForms(v, profile) : []) out.add(f)
+  for (const v of values) {
+    if (!v) continue
+    for (const f of nameForms(v, profile)) out.add(f)
+    // A bilingual place (`Barri / Barry`, `Bro Morgannwg - the Vale of Glamorgan`) is also each of its names.
+    for (const half of bilingualHalves(v)) for (const f of nameForms(half, profile)) out.add(f)
+  }
   const head = first ? nameForms(first, profile).filter(f => out.has(f)) : []
   return [...head, ...[...out].filter(v => !head.includes(v)).sort()]
 }
@@ -294,6 +339,10 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     alt = []
   }
   const altSet = new Set(alt)
+  for (const other of row.street_alts ?? []) {
+    const c = profile ? canonicalStreet(other, profile) : { name: foldText(other), alt: [] }
+    for (const f of [c.name, ...c.alt]) if (f) altSet.add(f)
+  }
   for (const half of bilingualHalves(display)) {
     const f = profile ? canonicalStreet(half, profile).name : foldText(half)
     if (f) altSet.add(f)
@@ -436,6 +485,8 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
 
   let streetKeys = 0
   let splitStreets = 0
+  let splitDocuments = 0
+  let rowsIn = 0
   let bilingualMerged = 0
   let documents = 0
   let villages = 0
@@ -458,6 +509,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
         splitStreets++
         const parentId = BigInt(currentId)
         for (const cluster of clusters.slice(1)) {
+          splitDocuments++
           const key = splitKey(currentKey, cluster)
           const docId = splitRegistry.addKey(key)
           if (docId === parentId)
@@ -476,6 +528,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
         cells = []
       }
       cells.push({ cx: row.cx, cy: row.cy, n: Number(row.n) })
+      rowsIn += Number(row.n)
     }
     flush()
     // An empty map still has to be readable as NDJSON with the declared columns.
@@ -491,7 +544,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     let written: { sha256: string, lines: number, bytes: number }
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
-      for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities))) {
+      for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
         const doc = toDocument(row)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
@@ -516,7 +569,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     }
     else {
       async function* lines(): AsyncGenerator<string> {
-        for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities))) {
+        for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
           const doc = toDocument(row)
           documents++
           addresses += doc.n_addr

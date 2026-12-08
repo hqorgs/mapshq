@@ -42,7 +42,7 @@ async function writeStaged(dir: string): Promise<void> {
   const stage = join(dir, 'stage', 'country=FR')
   mkdirSync(stage, { recursive: true })
   const values = ROWS.map(([slug, id, loc, pc, street, num, lat, lon, placement]) =>
-    `(${lit(slug)}, ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false)`).join(', ')
+    `(${lit(slug)}, ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
 }
 
@@ -100,6 +100,37 @@ describe('conflation (#33)', () => {
     const id = streetId({ country: 'FR', locality: 'Paris', street: 'Rue de la Paix' })
     await duckdbExec(`COPY (SELECT ${id}::BIGINT AS street_id, 'XX|other|key|' AS street_key) TO '${fake}' (FORMAT parquet)`)
     expect(assertNoBuildCollisions(dir, [fake])).rejects.toBeInstanceOf(BuildIdCollisionError)
+  })
+
+  it('keeps street-only rows apart from addresses: never ambiguous, counted on their own, with street_alt carried (#26)', async () => {
+    const dir = join(root, 'gb')
+    const stage = join(dir, 'stage', 'country=GB')
+    mkdirSync(stage, { recursive: true })
+    // (slug, id, locality, postcode, street, number, lat, lon, street_alt)
+    const gb: Array<[string, string, string, string, string, string | null, number, number, string | null]> = [
+      ['os-gb', 's1', 'City of Westminster', 'SW1A', 'Downing Street', null, 51.50340, -0.12760, null],
+      // The same road 20 m on: one street.
+      ['os-gb', 's2', 'City of Westminster', 'SW1A', 'Downing Street', null, 51.50358, -0.12760, null],
+      // The same name in the same district 2 km away: another stretch of road, not a doubtful address.
+      ['os-gb', 's3', 'City of Westminster', 'SW1A', 'Downing Street', null, 51.52140, -0.12760, null],
+      ['os-gb', 's4', 'Cardiff', 'CF10', 'Queen Street', null, 51.48160, -3.17600, 'Heol y Frenhines'],
+      // An address point on the same street, from an address source.
+      ['oa-gb', 'a1', 'City of Westminster', 'SW1A', 'Downing Street', '10', 51.50340, -0.12760, null],
+    ]
+    const values = gb.map(([slug, id, loc, pc, street, num, lat, lon, alt]) =>
+      `(${lit(slug)}, ${lit(id)}, 'GB', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, ${lit(alt)})`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+
+    const { report } = await conflateCountry({ buildDir: dir, country: 'GB', sources: sourceTable([{ slug: 'os-gb', provider: 'national' }, { slug: 'oa-gb', provider: 'openaddresses' }]) })
+    expect(report).toMatchObject({ rowsIn: 5, duplicatesRemoved: 1, ambiguous: 0, addresses: 1, streetOnly: 3, streets: 2 })
+    const rows = await Array.fromAsync(duckdbRows<{ source_id: string, duplicate: boolean, ambiguous: boolean, street_alt: string | null }>(`SELECT source_id, duplicate, ambiguous, street_alt FROM '${conflatedFile(dir, 'GB')}' ORDER BY source_id`))
+    expect(rows).toEqual([
+      { source_id: 'a1', duplicate: false, ambiguous: false, street_alt: null },
+      { source_id: 's1', duplicate: false, ambiguous: false, street_alt: null },
+      { source_id: 's2', duplicate: true, ambiguous: false, street_alt: null },
+      { source_id: 's3', duplicate: false, ambiguous: false, street_alt: null },
+      { source_id: 's4', duplicate: false, ambiguous: false, street_alt: 'Heol y Frenhines' },
+    ])
   })
 
   it('refuses a source without a priority', () => {

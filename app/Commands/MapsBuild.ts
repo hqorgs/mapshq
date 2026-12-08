@@ -18,7 +18,7 @@ import { Batch } from '@stacksjs/queue'
 import { ExitCode } from '@stacksjs/types'
 import { OPTIONAL_PARTS } from '../Data/Assemble'
 import { buildConfig, buildDir, parseSteps } from '../Data/BuildProgress'
-import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries, pendingCountries, pinSources } from '../Data/Orchestration'
+import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries, pendingCountries, pinSources, stagingVersions } from '../Data/Orchestration'
 import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
 import BuildCountryJob, { type BuildCountryPayload } from '../Jobs/BuildCountryJob'
@@ -92,7 +92,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
   if (existing && HANDED_ON.includes(String(existing.status)))
     throw new BuildRefused([`build ${options.release} is ${existing.status}; a release is never rebuilt once it has been uploaded`])
 
-  const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
+  const { stages, releaseIds } = await pinSources(countries, stagingVersions(overture))
   const build = existing ?? await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
   const buildId = build.id as number
   // Resuming a cancelled build (#126) takes the cancel back.
@@ -142,7 +142,7 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
   const build = IndexBuild.where('release', release).first() ?? await IndexBuild.create({ release })
   const id = build.id as number
   if (step === 'stage') {
-    const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
+    const { stages, releaseIds } = await pinSources(countries, stagingVersions(overture))
     await attachSourceReleases(id, releaseIds)
     for (const s of stages) await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: s.sourceReleaseId, countries: [s.country] })
   }

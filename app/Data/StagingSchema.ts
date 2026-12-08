@@ -26,6 +26,7 @@ export const STAGING_COLUMNS = {
   lon: 'DOUBLE',
   placement: 'VARCHAR',
   retired: 'BOOLEAN',
+  street_alt: 'VARCHAR',
 } as const
 
 export type StagingColumn = keyof typeof STAGING_COLUMNS
@@ -48,6 +49,7 @@ export interface StagedRow {
   lon: number
   placement: StagingPlacement
   retired: boolean
+  street_alt: string | null
 }
 
 export class StagingSchemaError extends Error {

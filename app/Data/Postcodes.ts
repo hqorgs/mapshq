@@ -34,8 +34,12 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when the documents or units change for the same conflated input. */
-export const POSTCODES_VERSION = 1
+/**
+ * Bump when the documents or units change for the same conflated input
+ * (2: street-only rows, which carry a postcode district and no address, are
+ * left out, #26).
+ */
+export const POSTCODES_VERSION = 2
 
 /** Localities kept on a postcode document, most addresses first. */
 export const MAX_POSTCODE_LOCALITIES = 8
@@ -96,7 +100,7 @@ export function postcodeGroupsSql(conflated: string): string {
   return `WITH a AS (
   SELECT upper(regexp_replace(postcode, '[^0-9A-Za-z]', '', 'g')) AS code, lat, lon, locality, region, source_slug
   FROM read_parquet(${quoteSql(conflated)})
-  WHERE NOT duplicate AND postcode IS NOT NULL
+  WHERE NOT duplicate AND postcode IS NOT NULL AND number IS NOT NULL
 ),
 loc AS (SELECT code, locality, count(*) AS n FROM a WHERE locality IS NOT NULL GROUP BY ALL),
 top AS (SELECT code, list_slice(list({'name': locality, 'n': n} ORDER BY n DESC, locality), 1, ${MAX_POSTCODE_LOCALITIES}) AS localities FROM loc GROUP BY code)

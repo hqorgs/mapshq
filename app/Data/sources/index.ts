@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { OS_DOWNLOADS_API, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
 
 export interface SourceMapping {
@@ -22,8 +23,18 @@ export interface SourceMapping {
   name: string
   /** `DataSource.provider` values this mapping stages. */
   providers: readonly string[]
-  /** The files of one release version. */
+  /**
+   * When set, the only `DataSource` slugs this mapping stages: for a provider
+   * that names a kind of publisher (`national`) rather than one source.
+   */
+  slugs?: readonly string[]
+  /** Where one release version is published (its files, or its download listing). */
   input: (version: string) => string
+  /**
+   * For a source published in a form staging cannot read directly: fetches
+   * one release into `dir` and returns the local Parquet to stage from.
+   */
+  prepare?: (version: string, dir: string, onProgress?: (message: string) => void | Promise<void>) => Promise<string>
   /** Read the input through httpfs. */
   s3: boolean
   /** Input columns the SQL reads, name to DuckDB type prefix. */
@@ -109,13 +120,47 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     sourceSlugs: country => OVERTURE_DATASETS[country.toUpperCase()] ?? [],
     checkSchemaVersion: checkOvertureSchemaVersion,
   },
+  'os-open-names': {
+    name: 'os-open-names',
+    providers: ['national'],
+    slugs: ['os-open-names-gb'],
+    input: () => `${OS_DOWNLOADS_API}/${OS_OPEN_NAMES_PRODUCT}`,
+    prepare: (version, dir, onProgress) => prepareOsOpenNames({ version, dir, onProgress }),
+    s3: false,
+    inputColumns: {
+      id: 'VARCHAR',
+      name1: 'VARCHAR',
+      name2: 'VARCHAR',
+      postcode_district: 'VARCHAR',
+      populated_place: 'VARCHAR',
+      district_borough: 'VARCHAR',
+      county_unitary: 'VARCHAR',
+      region: 'VARCHAR',
+      lat: 'DOUBLE',
+      lon: 'DOUBLE',
+    },
+    sourceSlugs: country => country.toUpperCase() === 'GB' ? [{ pattern: 'os-open-names', slug: 'os-open-names-gb' }] : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[OS_OPEN_NAMES_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('OS Open Names input has no release in its metadata; stage the file prepareOsOpenNames writes')
+      return version
+    },
+  },
 }
 
-/** The mapping that stages a provider's sources. */
-export function mappingForProvider(provider: string): SourceMapping {
-  const mapping = Object.values(SOURCE_MAPPINGS).find(m => m.providers.includes(provider))
+/** The mapping that stages a source: one naming its slug, else one reading its provider for any slug. */
+export function mappingForSource(source: { slug: string, provider: string }): SourceMapping | undefined {
+  const mappings = Object.values(SOURCE_MAPPINGS)
+  return mappings.find(m => m.slugs?.includes(source.slug))
+    ?? mappings.find(m => !m.slugs && m.providers.includes(source.provider))
+}
+
+/** `mappingForSource`, or an error naming the source. */
+export function requireMappingForSource(source: { slug: string, provider: string }): SourceMapping {
+  const mapping = mappingForSource(source)
   if (!mapping)
-    throw new SourceMappingError(`No staging mapping for provider ${provider}; add one in app/Data/sources/`)
+    throw new SourceMappingError(`No staging mapping for ${source.slug} (provider ${source.provider}); add one in app/Data/sources/`)
   return mapping
 }
 

@@ -630,6 +630,12 @@ const envSchema = defineEnv({
     default: '2026',
   },
 
+  // The OS Open Names release (YYYY-MM) for Great Britain's streets (#26).
+  MAPS_OS_OPEN_NAMES_VERSION: {
+    validation: schema.string(),
+    default: '2026-10',
+  },
+
   // The cache store, which rate limits count in (#74, config/cache.ts):
   // Redis in production unless set: memory, redis, singlestore or sqlite.
   CACHE_DRIVER: {

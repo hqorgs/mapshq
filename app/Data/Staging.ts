@@ -22,8 +22,8 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
 import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
 
-/** Bump when the staged output changes for the same input. */
-export const STAGING_VERSION = 1
+/** Bump when the staged output changes for the same input (2: the optional `street_alt` column, #26). */
+export const STAGING_VERSION = 2
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -146,6 +146,8 @@ export interface StageOptions {
   version: string
   /** Override the mapping's input (tests and local files). */
   input?: string
+  /** Where a mapping with `prepare` fetches the release to; required for one, unless `input` is given. */
+  sourceDir?: string
   /** Slugs whose rows are dropped (status not `approved` or `conditional`). */
   blockedSlugs: readonly string[]
   /** Slugs that exist in `DataSource`; a mapped slug outside it fails the run. Omit to skip the check. */
@@ -167,6 +169,18 @@ export async function sha256File(file: string): Promise<string> {
 export async function readStageReport(buildDir: string, country: string, mapping: string): Promise<StageReport | undefined> {
   const file = stageReportFile(buildDir, country, mapping)
   return existsSync(file) ? await Bun.file(file).json() as StageReport : undefined
+}
+
+/** The source slugs staged for `country` by every mapping (Overture's, OS Open Names', …), sorted. */
+export async function stagedSources(buildDir: string, country: string): Promise<string[]> {
+  const dir = stageDir(buildDir, country)
+  if (!existsSync(dir)) return []
+  const slugs = new Set<string>()
+  for await (const file of new Bun.Glob('*.json').scan({ cwd: dir })) {
+    const report = await Bun.file(join(dir, file)).json() as StageReport
+    for (const slug of Object.keys(report.sources ?? {})) slugs.add(slug)
+  }
+  return [...slugs].sort()
 }
 
 /** The version every staged report of `mapping` in the build was made from. */
@@ -207,7 +221,14 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
     return { report: existing, skipped: true }
 
   const started = performance.now()
-  const input = options.input ?? mapping.input(version)
+  let input = options.input
+  if (!input && mapping.prepare) {
+    if (!options.sourceDir)
+      throw new SourceMappingError(`${mapping.name} fetches its release before staging; pass sourceDir`)
+    await progress(2, `${country}: fetching ${mapping.name} ${version}`)
+    input = await mapping.prepare(version, options.sourceDir, m => progress(3, `${country}: ${m}`))
+  }
+  input ??= mapping.input(version)
   const s3 = input.startsWith('s3://')
 
   await progress(5, `${country}: checking input columns`)

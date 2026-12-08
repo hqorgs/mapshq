@@ -1,8 +1,8 @@
 import type { StageReport } from '../Data/Staging'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
-import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
-import { mappingForProvider } from '../Data/sources'
+import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress, sourceCacheDir } from '../Data/BuildProgress'
+import { requireMappingForSource } from '../Data/sources'
 import { stageCountry } from '../Data/Staging'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
@@ -46,7 +46,7 @@ export default new Job({
     if (!(INGESTED_STATUSES as readonly string[]).includes(source.status as string))
       throw new Error(`DataSource ${source.slug} is ${source.status}; only ${INGESTED_STATUSES.join(' and ')} sources are staged`)
 
-    const mapping = mappingForProvider(source.provider as string)
+    const mapping = requireMappingForSource({ slug: source.slug as string, provider: source.provider as string })
     const sources = DataSource.all()
     const knownSlugs = new Set(sources.map(s => s.slug as string))
     const blockedSlugs = sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string)
@@ -66,6 +66,7 @@ export default new Job({
           country,
           version: release.version as string,
           input: payload.input,
+          sourceDir: sourceCacheDir(mapping.name, release.version as string),
           blockedSlugs,
           knownSlugs,
           onProgress: (percent, message) => reportProgress(build.id as number, (100 * i + percent) / countries.length, `staging ${message}`),
