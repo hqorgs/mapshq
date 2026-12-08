@@ -113,6 +113,7 @@ async function recentlyEndedBillable(teamId: number, oldestDay: string): Promise
     allowance: {
       sessions: typeof limits?.sessions === 'number' ? limits.sessions : null,
       requests: typeof limits?.requests === 'number' ? limits.requests : null,
+      geocode_permanent: typeof limits?.geocode_permanent === 'number' ? limits.geocode_permanent : 0,
     },
     endedDay,
   }

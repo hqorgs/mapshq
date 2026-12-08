@@ -11,13 +11,13 @@ declare module '@stacksjs/events' {
     /** A project's API key was revoked (#70); it stops working within the key cache's TTL. */
     'key:revoked': { teamId: number, projectId: number | undefined, project: string, key: string | null, name: string, kind: string, hint?: string }
     /** A team's billing meter crossed a notice threshold this period (#81); emailed once. */
-    'usage:threshold_reached': { teamId: number, meter: 'sessions' | 'requests', period: string, threshold: number, used: number, limit: number }
+    'usage:threshold_reached': { teamId: number, meter: 'sessions' | 'requests' | 'geocode_permanent', period: string, threshold: number, used: number, limit: number }
     /**
      * A team on a plan without overage used its whole monthly allowance of a
      * meter (#80, #81): further requests are refused until `resetAt`. Sent
      * once per meter per period, with the 100% usage notice.
      */
-    'quota:exceeded': { teamId: number, meter: 'sessions' | 'requests', period: string, used: number, limit: number, resetAt: string }
+    'quota:exceeded': { teamId: number, meter: 'sessions' | 'requests' | 'geocode_permanent', period: string, used: number, limit: number, resetAt: string }
     /** A team's subscription was created or changed at Stripe (#78): plan, status or end. */
     'subscription:updated': { teamId: number, subscription: string, status: string, plan: 'free' | 'pro' | 'business' | null, previousStatus: string | null, previousPlan: 'free' | 'pro' | 'business' | null, endsAt: string | null }
     /** A team's renewal payment failed (#78); Stripe retries until `nextAttempt` is null. */

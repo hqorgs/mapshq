@@ -45,6 +45,7 @@ export type EndpointMeter = typeof ENDPOINT_METERS[number]
 export const BILLING_METER_OF: Readonly<Record<EndpointMeter, BillingMeter>> = Object.freeze({
   suggest_sessions: 'sessions',
   geocode_requests: 'requests',
+  geocode_permanent: 'geocode_permanent',
   reverse_requests: 'requests',
   verify_requests: 'requests',
   batch_rows: 'requests',
@@ -247,7 +248,11 @@ export function primeTeam(teamId: number): Promise<void> {
   const key = `${periodFor('month', new Date())}:${teamId}`
   let running = primed.get(key)
   if (!running) {
-    running = Promise.all([usageCounter.prime(teamId, 'sessions'), usageCounter.prime(teamId, 'requests')]).then(() => {})
+    running = Promise.all([
+      usageCounter.prime(teamId, 'sessions'),
+      usageCounter.prime(teamId, 'requests'),
+      usageCounter.prime(teamId, 'geocode_permanent'),
+    ]).then(() => {})
     if (primed.size >= MAX_PRIMED_ENTRIES)
       primed.delete(primed.keys().next().value!)
     primed.set(key, running)

@@ -7,6 +7,7 @@ import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { debugAllowed } from '../../Search/debug'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
+import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
 /**
@@ -30,13 +31,14 @@ export default new Action({
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
-    200: { description: 'Results: `{ results, attribution }` with ts-maps `GeocodingResult` items' },
-    ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
+    200: { description: 'Results: `{ results, attribution, storage }` with ts-maps `GeocodingResult` items' },
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'Server-Timing': { description: 'Duration of each pipeline stage: parse, tier1, tier2, rank, format' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
+    'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
   },
 
   async handle(request) {
@@ -54,19 +56,30 @@ export default new Action({
         ipCountry: request.headers.get('cf-ipcountry'),
       })
       const includes = parseInclude(request.get('include'))
+      const permanent = Boolean((request as { _permanent?: boolean })._permanent)
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
-      const outcome = await suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig())
+      const deps = await suggestDeps()
+      const outcome = await suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, deps, suggestConfig())
+      let body = outcome.body
+      if (permanent) {
+        const filtered = filterPermanentResults(body.results, await storableSources(), deps.attribution)
+        body = { results: filtered.results, attribution: filtered.attribution, storage: 'permanent' }
+      }
+      else {
+        body = { ...body, storage: 'temporary' }
+      }
       const headers = new Headers({
         'Content-Type': 'application/json',
         'Server-Timing': serverTiming(outcome.timings),
-        'Cache-Control': outcome.degraded || debug ? 'no-store' : 'private, max-age=60',
+        'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
+        'Cache-Control': outcome.degraded || debug || permanent ? 'no-store' : 'private, max-age=60',
       })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       // For the request log (#102, app/Support/requestLog.ts).
-      Object.assign(request, { _resultCount: outcome.body.results.length })
-      return new Response(JSON.stringify(includes.size ? { ...outcome.body, results: withIncludes(outcome.body.results, includes) } : outcome.body), { status: 200, headers })
+      Object.assign(request, { _resultCount: body.results.length })
+      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

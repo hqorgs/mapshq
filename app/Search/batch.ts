@@ -52,6 +52,7 @@ import { path } from '@stacksjs/path'
 import { refundDaily, releaseUnit } from '../Billing/meter'
 import { ApiError } from '../Support/ApiError'
 import { suggestConfig, suggestDeps } from './runtime'
+import { filterPermanentResults, filterPermanentVerification, storableSources } from './permanent'
 import { suggest } from './suggest'
 import { verifyAddress } from './verify'
 
@@ -107,6 +108,8 @@ export interface BatchJobRecord {
   status: BatchJobState
   /** Null on a job stored before modes existed: it searched. */
   mode: BatchMode | null
+  /** SQLite answers 0 or 1, Postgres a boolean (#144). */
+  permanent?: boolean | number | null
   rows: number
   processed: number
   matched: number
@@ -411,6 +414,8 @@ export async function createBatchJob(input: {
   rows: BatchInputRow[]
   /** `search` when absent. */
   mode?: BatchMode
+  /** Whether results are storable under the permanent geocoding tier (#144). */
+  permanent?: boolean
   countries?: string[]
   language?: string
   billing: BatchBilling
@@ -441,6 +446,7 @@ export async function createBatchJob(input: {
       api_key_id: input.billing.apiKeyId,
       status: 'queued',
       mode,
+      permanent: Boolean(input.permanent),
       rows: input.rows.length,
       processed: 0,
       matched: 0,
@@ -512,8 +518,9 @@ async function refundUnprocessed(job: BatchJobRecord, processed: number): Promis
   try {
     const stored = JSON.parse(job.admission) as { meter: string, counted: NonNullable<Admission['counted']> }
     releaseUnit({ meter: stored.meter, accept: true, counted: stored.counted }, owed)
+    const dailyMeter = job.permanent === true || Number(job.permanent) === 1 ? 'geocode_permanent' : 'batch_rows'
     if (job.billed_day)
-      await refundDaily({ teamId: Number(job.team_id), projectId: Number(job.project_id), keyId: Number(job.api_key_id) }, 'batch_rows', job.billed_day, owed)
+      await refundDaily({ teamId: Number(job.team_id), projectId: Number(job.project_id), keyId: Number(job.api_key_id) }, dailyMeter, job.billed_day, owed)
   }
   catch (error) {
     log.error(`[batch] refund of ${owed} row(s) for ${job.public_id} failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -644,14 +651,22 @@ export async function runBatchJob(publicId: string): Promise<void> {
   }
 
   const mode = batchModeOf(job)
+  const permanent = job.permanent === true || Number(job.permanent) === 1
+  const storable = permanent ? await storableSources() : null
   for await (const input of inputRows(job.input_path, processed)) {
     try {
-      const best = mode === 'verify'
+      let best = mode === 'verify'
         ? await verifyRow(input, countries, job.language, deps, cfg)
         : await searchRow(input, countries, job.language, deps, cfg)
+      if (permanent && storable && best) {
+        if (mode === 'verify')
+          best = filterPermanentVerification(best as Parameters<typeof filterPermanentVerification>[0], storable, deps.attribution).result
+        else
+          best = filterPermanentResults([best as MapsHqResult], storable, deps.attribution).results[0] ?? null
+      }
       if (best)
         matched++
-      chunk.push(JSON.stringify({ row: processed, status: best ? 'matched' : 'unmatched', result: best, input }))
+      chunk.push(JSON.stringify({ row: processed, status: best ? 'matched' : 'unmatched', ...(permanent ? { storage: 'permanent' } : {}), result: best, input }))
     }
     catch (error) {
       chunk.push(JSON.stringify({ row: processed, status: 'failed', result: null, reason: error instanceof Error ? error.message : 'row failed', input }))

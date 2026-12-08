@@ -629,6 +629,7 @@ declare module '@stacksjs/database' {
       license_url: string
       attribution_text: string
       share_alike: number
+      allows_permanent_storage: number
       status: "approved" | "conditional" | "blocked" | "pending"
       notes: string
     }
@@ -917,6 +918,7 @@ declare module '@stacksjs/database' {
       api_key_id: number
       status: "queued" | "running" | "completed" | "failed" | "cancelled"
       mode: "search" | "verify"
+      permanent: number
       rows: number
       processed: number
       matched: number
@@ -1756,7 +1758,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      endpoint: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
+      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
       day: string
       status: number
       country: string
@@ -2165,7 +2167,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
+      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests"
       day: string
       source: "api" | "playground"
       count: number
@@ -2176,7 +2178,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "ratePerSecond" | "seats" | "postcodeAddresses"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses"
       quantity: number
       idempotency_key: string
       metadata: unknown

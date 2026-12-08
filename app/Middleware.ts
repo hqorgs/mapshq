@@ -55,6 +55,7 @@ export default defineMiddleware({
   'mapsKey': 'RequireMapsKey',
   'playgroundKey': 'PlaygroundKey',
   'meter': 'MeterUsage',
+  'permanent': 'EnsurePermanentEntitlement',
   'enumeration': 'WatchEnumeration',
   // Add more middleware aliases here
 })

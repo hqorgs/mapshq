@@ -25,4 +25,6 @@ export interface ResultEnvelope {
   results: MapsHqResult[]
   /** Credit lines for the data behind the results (#44). */
   attribution: string
+  /** Whether results may be stored indefinitely (`permanent`) or only temporarily (`temporary`, #144). */
+  storage?: 'temporary' | 'permanent'
 }

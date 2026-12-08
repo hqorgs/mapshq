@@ -22,7 +22,7 @@ import { BILLING_METER_OF, dailyCounter, ENDPOINT_METERS, parseDailyOwner, usage
 import { tileUsageByDay, tileUsageCollectedUntil } from '../Tiles/usage'
 import { allowanceOf, quotaPolicy, upgradeUrl } from './policy'
 
-export const BILLING_METERS: readonly BillingMeter[] = ['sessions', 'requests']
+export const BILLING_METERS: readonly BillingMeter[] = ['sessions', 'requests', 'geocode_permanent']
 
 /** One billing meter: the HQ usage shape, plus what overage billing will charge. */
 export interface MeterUsageReport extends UsageReport {
@@ -288,7 +288,7 @@ export async function keyUsageTotals(
   const add = (keyId: number, meter: string, count: number): void => {
     if (!(ENDPOINT_METERS as readonly string[]).includes(meter) || (range.endpoint && meter !== range.endpoint))
       return
-    const row = totals.get(keyId) ?? { sessions: 0, requests: 0 }
+    const row = totals.get(keyId) ?? { sessions: 0, requests: 0, geocode_permanent: 0 }
     row[BILLING_METER_OF[meter as EndpointMeter]] += count
     totals.set(keyId, row)
   }
@@ -313,7 +313,7 @@ export async function keyUsageTotals(
     add(owner.keyId, delta.meter, delta.delta)
   }
   for (const [keyId, row] of totals) {
-    if (row.sessions + row.requests === 0)
+    if (row.sessions + row.requests + row.geocode_permanent === 0)
       totals.delete(keyId)
   }
   return totals

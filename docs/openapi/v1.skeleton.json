@@ -2625,6 +2625,7 @@
               "ip_not_allowed",
               "key_suspended",
               "team_suspended",
+              "plan_not_entitled",
               "not_found",
               "conflict",
               "gone",

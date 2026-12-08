@@ -17,8 +17,8 @@ import { isInternalAccount } from '../Support/features'
 /** The plan keys customers see in `GET /v1/usage`. Part of the API: never renamed. */
 export type PlanKey = 'free' | 'pro' | 'business'
 
-/** The billing units: typeahead sessions and every other request. */
-export type BillingMeter = 'sessions' | 'requests'
+/** The billing units: typeahead sessions, standard requests, and permanent-storage geocoding requests (#144). */
+export type BillingMeter = 'sessions' | 'requests' | 'geocode_permanent'
 
 export interface MapsEntitlements {
   plan: PlanKey
@@ -47,6 +47,8 @@ export interface MapsEntitlements {
   internal: boolean
   /** Paid plans may hide the "Powered by MapsHQ" badge; Free must show it. */
   unbranded: boolean
+  /** Plans with `permanentGeocoding` may request storable results (`permanent=true`, #144). */
+  permanentGeocoding: boolean
   periodStart: Date | null
   periodEnd: Date | null
   /** The entitling subscription's row id; `null` on Free. Overage is billed to its customer (#79). */
@@ -77,9 +79,9 @@ export async function activeGrants(teamId: number, at: Date = new Date()): Promi
     .where('team_id', '=', teamId)
     .whereNull('revoked_at')
     .execute() as Array<{ meter: string, amount: number | string, expires_at: string }>
-  const out: Record<BillingMeter, number> = { sessions: 0, requests: 0 }
+  const out: Record<BillingMeter, number> = { sessions: 0, requests: 0, geocode_permanent: 0 }
   for (const row of rows) {
-    if ((row.meter === 'sessions' || row.meter === 'requests') && grantTime(row.expires_at) > at.getTime())
+    if ((row.meter === 'sessions' || row.meter === 'requests' || row.meter === 'geocode_permanent') && grantTime(row.expires_at) > at.getTime())
       out[row.meter] += Number(row.amount)
   }
   return out
@@ -119,6 +121,7 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     allowance: {
       sessions: withGrant('sessions'),
       requests: withGrant('requests'),
+      geocode_permanent: internal || limits.geocode_permanent === null ? null : (typeof limits.geocode_permanent === 'number' ? limits.geocode_permanent : 0) + extra.geocode_permanent,
     },
     granted: extra,
     ratePerSecond: required(limits, plan, 'ratePerSecond'),
@@ -127,6 +130,7 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),
+    permanentGeocoding: internal || granted.features.includes('permanentGeocoding'),
     periodStart: granted.periodStart,
     periodEnd: granted.periodEnd,
     subscriptionId: granted.subscriptionId,

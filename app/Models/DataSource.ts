@@ -33,6 +33,7 @@ export default defineModel({
     licenseUrl: { required: false, fillable: true, validation: { rule: schema.string().max(500) }, factory: () => 'https://creativecommons.org/licenses/by/4.0/' },
     attributionText: { required: false, fillable: true, validation: { rule: schema.string().max(1000) }, factory: faker => faker.company.name() },
     shareAlike: { required: true, fillable: true, default: false, validation: { rule: schema.boolean() }, factory: () => false },
+    allowsPermanentStorage: { required: true, fillable: true, default: false, validation: { rule: schema.boolean() }, factory: () => false },
     status: { required: true, fillable: true, default: 'pending', validation: { rule: schema.enum([...SOURCE_STATUSES]) }, factory: () => 'approved' },
     notes: { required: false, fillable: true, validation: { rule: schema.string().max(5000) }, factory: () => null },
   },

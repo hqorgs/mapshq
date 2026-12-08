@@ -9,10 +9,12 @@ import { upgradeUrl } from '../../Billing/policy'
 import type { BatchMode, BatchNotify } from '../../Search/batch'
 import { activeBatchCount, assertVerifiableRows, batchMaxRows, createBatchJob, normalizeBatchRow, parseBatchCsv, parseBatchMode, parseBatchNotify, projectBatchNotify } from '../../Search/batch'
 import { parseCountries } from '../../Search/params'
+import { parsePermanentFlag } from '../../Search/permanent'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
 interface BatchRequest {
   _maps?: MapsKeyContext
+  _permanent?: boolean
   _billableQuantity?: number
   /** Set by app/Middleware/MeterUsage.ts for a billed key. */
   _admitQuantity?: (quantity: number) => Promise<Admission>
@@ -38,8 +40,8 @@ export default new Action({
   method: 'POST',
 
   responses: {
-    202: { description: 'Batch job accepted: `{ id, mode, status, rows, processed, result_url }`' },
-    ...problemResponses('invalid_parameter', 'unprocessable', 'scope_not_allowed', 'rate_limited', 'quota_exceeded', 'unavailable', 'internal_error'),
+    202: { description: 'Batch job accepted: `{ id, mode, status, rows, processed, result_url, storage }`' },
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unprocessable', 'scope_not_allowed', 'rate_limited', 'quota_exceeded', 'unavailable', 'internal_error'),
   },
 
   async handle(request) {
@@ -55,6 +57,7 @@ export default new Action({
       let language: string | undefined
       let notify: BatchNotify
       let mode: BatchMode
+      let permanent = Boolean(req._permanent)
       const defaults = await projectBatchNotify(maps.projectId)
 
       if (contentType.includes('text/csv')) {
@@ -137,6 +140,16 @@ export default new Action({
           language = body.language.trim().slice(0, 35)
         notify = parseBatchNotify(body.notify, defaults)
         mode = parseBatchMode(body.mode)
+        if (body.permanent !== undefined)
+          permanent = parsePermanentFlag(body.permanent)
+      }
+
+      if (permanent && !maps.entitlements.permanentGeocoding) {
+        throw new ApiError(
+          'plan_not_entitled',
+          `The ${maps.entitlements.plan} plan does not include permanent geocoding; upgrade to store results indefinitely`,
+          { upgradeUrl: upgradeUrl() },
+        )
       }
 
       // Verifying in bulk is still verifying: a key that may not call POST /v1/verify may not do it by the thousand.
@@ -168,6 +181,7 @@ export default new Action({
         projectId: maps.projectId,
         rows,
         mode,
+        permanent,
         ...(countries ? { countries } : {}),
         ...(language ? { language } : {}),
         billing: { apiKeyId: maps.key.id, admission, billedDay: dayPeriod() },
@@ -175,9 +189,13 @@ export default new Action({
       })
 
       req._billableQuantity = rows.length
-      return new Response(JSON.stringify(job), {
+      return new Response(JSON.stringify({ ...job, storage: permanent ? 'permanent' : 'temporary' }), {
         status: 202,
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
+          'Cache-Control': 'no-store',
+        },
       })
     }
     catch (error) {

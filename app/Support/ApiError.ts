@@ -26,6 +26,7 @@ export const API_ERRORS = {
   ip_not_allowed: { status: 403, title: 'Address not allowed for this key' },
   key_suspended: { status: 403, title: 'API key suspended' },
   team_suspended: { status: 403, title: 'Account suspended' },
+  plan_not_entitled: { status: 403, title: 'Plan does not include this feature' },
   not_found: { status: 404, title: 'Not found' },
   conflict: { status: 409, title: 'Conflict' },
   gone: { status: 410, title: 'Gone' },

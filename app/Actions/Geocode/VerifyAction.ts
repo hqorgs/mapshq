@@ -2,6 +2,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { parseCountries } from '../../Search/params'
+import { filterPermanentVerification, parsePermanentFlag, storableSources } from '../../Search/permanent'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { serverTiming } from '../../Search/suggest'
 import { verifyAddress } from '../../Search/verify'
@@ -54,13 +55,14 @@ export default new Action({
   method: 'POST',
 
   responses: {
-    200: { description: 'Verified address: `{ result: VerifiedAddress | null, attribution }`' },
-    ...problemResponses('invalid_parameter', 'unprocessable', 'unavailable', 'internal_error'),
+    200: { description: 'Verified address: `{ result: VerifiedAddress | null, attribution, storage }`' },
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unprocessable', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'Server-Timing': { description: 'Duration of each pipeline stage' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
+    'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
   },
 
   async handle(request) {
@@ -101,6 +103,8 @@ export default new Action({
         })
       }
 
+      const permanent = Boolean((request as { _permanent?: boolean })._permanent) || parsePermanentFlag(body.permanent)
+      const deps = await suggestDeps()
       const outcome = await verifyAddress(
         {
           line,
@@ -112,13 +116,18 @@ export default new Action({
           ...(countries ? { countries } : {}),
           ...(language ? { language } : {}),
         },
-        await suggestDeps(),
+        deps,
         suggestConfig(),
       )
+
+      const payload = permanent
+        ? { ...filterPermanentVerification(outcome.result, await storableSources(), deps.attribution), storage: 'permanent' as const }
+        : { result: outcome.result, attribution: outcome.attribution, storage: 'temporary' as const }
 
       const headers = new Headers({
         'Content-Type': 'application/json',
         'Server-Timing': serverTiming(outcome.timings),
+        'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
         'Cache-Control': 'no-store',
       })
       if (outcome.release)
@@ -126,7 +135,7 @@ export default new Action({
       if (outcome.degraded)
         headers.set('X-MapsHQ-Degraded', '1')
 
-      return new Response(JSON.stringify({ result: outcome.result, attribution: outcome.attribution }), { status: 200, headers })
+      return new Response(JSON.stringify(payload), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

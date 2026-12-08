@@ -14,6 +14,8 @@ import { ApiError, problemResponse } from '../Support/ApiError'
 interface MeteredRequest {
   url: string
   _maps?: MapsKeyContext
+  /** Set by EnsurePermanentEntitlement when `permanent=true` (#144). */
+  _permanent?: boolean
   /** `session` (starts a billable session), `none` (inside one already counted) or `request`. */
   _billable?: BillableUnit
   /** Units in one request: a batch's rows. Default 1. */
@@ -102,7 +104,10 @@ export default new Middleware({
 
   async handle(request) {
     const req = request as unknown as MeteredRequest
-    const { meter, session } = parseParams(req._middlewareParams?.meter)
+    const parsed = parseParams(req._middlewareParams?.meter)
+    // Permanent geocoding (#144) counts solely against the `geocode_permanent` meter, never standard requests or sessions.
+    const meter: EndpointMeter = req._permanent ? 'geocode_permanent' : parsed.meter
+    const session = req._permanent ? null : parsed.session
     const context = req._maps
     if (!context || !isBillableKey(context.key))
       return
@@ -151,9 +156,9 @@ export default new Middleware({
     ;(req._afterResponse ??= []).push(({ status }) => {
       // Only a served answer is billed: not a refusal, an error, or a redirect
       // from a middleware that ran after this one (the dashboard's `terms`).
-      const unit = status < 200 || status >= 300 ? 'none' : (req._billable ?? 'request')
+      const unit = status < 200 || status >= 300 ? 'none' : (req._permanent ? 'request' : (req._billable ?? 'request'))
       const quantity = Number.isFinite(req._billableQuantity) ? Math.max(0, Math.floor(req._billableQuantity!)) : 1
-      const spent: EndpointMeter = unit === 'session' ? 'suggest_sessions' : meter
+      const spent: EndpointMeter = req._permanent ? 'geocode_permanent' : (unit === 'session' ? 'suggest_sessions' : meter)
       if (unit === 'none' || quantity === 0) {
         if (admission)
           releaseUnit(admission)

@@ -42,6 +42,8 @@ export default defineModel({
     status: { required: true, fillable: false, default: 'queued', validation: { rule: schema.enum(['queued', 'running', 'completed', 'failed', 'cancelled']) }, factory: () => 'queued' },
     /** `search` geocodes each row like `/v1/search`; `verify` checks a structured address like `POST /v1/verify` (#142). */
     mode: { required: true, fillable: false, default: 'search', validation: { rule: schema.enum(['search', 'verify']) }, factory: () => 'search' },
+    /** Whether the batch was submitted under the permanent geocoding tier (#144). */
+    permanent: { required: false, fillable: false, default: false, validation: { rule: schema.boolean() }, factory: () => false },
     rows: { required: true, fillable: false, validation: { rule: schema.number().min(1) }, factory: () => 1 },
     processed: { required: true, fillable: false, default: 0, validation: { rule: schema.number().min(0) }, factory: () => 0 },
     matched: { required: true, fillable: false, default: 0, validation: { rule: schema.number().min(0) }, factory: () => 0 },

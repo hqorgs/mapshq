@@ -15,10 +15,10 @@ import { route } from '@stacksjs/router'
 
 route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
-  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
+  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
   route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })
-  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
+  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['permanent', 'meter:geocode_requests,retrieve', 'enumeration:retrieve'])
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
   route.get('/timezone', 'Actions/Lookup/TimezoneAction').middleware(['meter:timezone_requests']).monitor({ expect: [401] })
   route.get('/boundaries', 'Actions/Lookup/BoundariesAction').middleware(['meter:boundary_requests']).monitor({ expect: [401] })
@@ -26,12 +26,12 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.
 route.group({ middleware: ['cors', 'mapsKey:verify', 'throttle:v1'] }, () => {
-  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['meter:verify_requests']).skipCsrf()
+  route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['permanent', 'meter:verify_requests']).skipCsrf()
 })
 
 // Asynchronous batch geocoding (ADR 0004): secret keys with `batch` scope; submit metered per row.
 route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
-  route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['meter:batch_rows']).skipCsrf()
+  route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['permanent', 'meter:batch_rows']).skipCsrf()
   route.get('/batch/{id}', 'Actions/Geocode/BatchStatusAction')
   route.get('/batch/{id}/results', 'Actions/Geocode/BatchResultsAction')
   route.delete('/batch/{id}', 'Actions/Geocode/BatchCancelAction').skipCsrf()

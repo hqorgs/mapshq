@@ -6,6 +6,7 @@ import { retrieve } from '../../Search/retrieve'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, retrieveCall } from '../../Search/Session'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
+import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { problemResponse, problemResponses } from '../../Support/ApiError'
 
 /**
@@ -41,12 +42,13 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: 'The feature: `{ results: [GeocodingResult], attribution }`' },
-    ...problemResponses('invalid_parameter', 'not_found', 'gone', 'unavailable', 'internal_error'),
+    200: { description: 'The feature: `{ results: [GeocodingResult], attribution, storage }`' },
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'not_found', 'gone', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'X-MapsHQ-Billable': { description: '`session`, `none` (part of a session already counted) or `request`' },
     'X-MapsHQ-Current-Id': { description: 'The id the feature has now, when the requested id is from an older release and the feature merged into another (#58)' },
+    'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
   },
 
   async handle(request) {
@@ -60,24 +62,35 @@ export default new Action({
         defaultLimit: limits.defaultLimit,
       })
       const includes = parseInclude(request.get('include'))
-      const outcome = await retrieve(rawFeatureId(request), await suggestDeps(), {
+      const permanent = Boolean((request as { _permanent?: boolean })._permanent)
+      const deps = await suggestDeps()
+      const outcome = await retrieve(rawFeatureId(request), deps, {
         maxInterpolationGapMeters: suggestConfig().maxInterpolationGapMeters,
         ...(geo.language ? { language: geo.language } : {}),
       })
       const teamId = (request as { _maps?: { teamId?: number } })._maps?.teamId
-      const billing = await retrieveCall(token, teamId)
+      const billing = permanent ? { unit: 'request' as const } : await retrieveCall(token, teamId)
       Object.assign(request, { _billable: billing.unit })
+      let body = outcome.body
+      if (permanent) {
+        const filtered = filterPermanentResults(body.results, await storableSources(), deps.attribution)
+        body = { results: filtered.results, attribution: filtered.attribution, storage: 'permanent' }
+      }
+      else {
+        body = { ...body, storage: 'temporary' }
+      }
       const headers = new Headers({
         'Content-Type': 'application/json',
         'X-MapsHQ-Billable': billing.unit,
-        'Cache-Control': outcome.degraded ? 'no-store' : 'private, max-age=300',
+        'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
+        'Cache-Control': outcome.degraded || permanent ? 'no-store' : 'private, max-age=300',
       })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       if (outcome.currentId) headers.set('X-MapsHQ-Current-Id', outcome.currentId)
       // For the request log (#102, app/Support/requestLog.ts).
-      Object.assign(request, { _resultCount: outcome.body.results.length })
-      return new Response(JSON.stringify(includes.size ? { ...outcome.body, results: withIncludes(outcome.body.results, includes) } : outcome.body), { status: 200, headers })
+      Object.assign(request, { _resultCount: body.results.length })
+      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

@@ -44,7 +44,7 @@ export default {
       description: 'Address autocomplete and geocoding for side projects, with MapsHQ attribution.',
       pricing: [],
       // A hard cap: past these the API answers 429 with an upgrade link (#80).
-      limits: { sessions: 10_000, requests: 10_000, ratePerSecond: 10, seats: 1, postcodeAddresses: 25 },
+      limits: { sessions: 10_000, requests: 10_000, geocode_permanent: 0, ratePerSecond: 10, seats: 1, postcodeAddresses: 25 },
       features: [],
     },
     {
@@ -55,16 +55,18 @@ export default {
       pricing: [
         { key: 'mapshq_pro_monthly', price: 2900, interval: 'month', currency: 'usd' },
         { key: 'mapshq_pro_yearly', price: 29000, interval: 'year', currency: 'usd' },
-        // $1.50 per 1,000 sessions and $0.75 per 1,000 requests past the allowance.
+        // $1.50 per 1,000 sessions, $0.75 per 1,000 requests and $3.00 per 1,000 permanent requests past the allowance.
         { key: 'mapshq_pro_sessions_overage', price: 0.15, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
         { key: 'mapshq_pro_requests_overage', price: 0.075, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
+        { key: 'mapshq_pro_permanent_overage', price: 0.3, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 100_000, requests: 100_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100 },
+      limits: { sessions: 100_000, requests: 100_000, geocode_permanent: 10_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_pro_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
+        geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_pro_permanent_overage' },
       },
-      features: ['unbranded'],
+      features: ['unbranded', 'permanentGeocoding'],
     },
     {
       key: 'business',
@@ -74,16 +76,18 @@ export default {
       pricing: [
         { key: 'mapshq_business_monthly', price: 19900, interval: 'month', currency: 'usd' },
         { key: 'mapshq_business_yearly', price: 199000, interval: 'year', currency: 'usd' },
-        // $1.00 per 1,000 sessions and $0.50 per 1,000 requests past the allowance.
+        // $1.00 per 1,000 sessions, $0.50 per 1,000 requests and $2.00 per 1,000 permanent requests past the allowance.
         { key: 'mapshq_business_sessions_overage', price: 0.1, interval: 'month', currency: 'usd', meter: 'mapshq_sessions' },
         { key: 'mapshq_business_requests_overage', price: 0.05, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
+        { key: 'mapshq_business_permanent_overage', price: 0.2, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 1_000_000, requests: 1_000_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500 },
+      limits: { sessions: 1_000_000, requests: 1_000_000, geocode_permanent: 100_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_business_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
+        geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_business_permanent_overage' },
       },
-      features: ['unbranded'],
+      features: ['unbranded', 'permanentGeocoding'],
     },
   ],
 

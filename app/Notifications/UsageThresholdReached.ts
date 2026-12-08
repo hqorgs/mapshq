@@ -19,7 +19,11 @@ export interface UsageThresholdFacts {
   projectedOverage: number | null
 }
 
-const METER_WORDS: Record<BillingMeter, string> = { sessions: 'typeahead sessions', requests: 'API requests' }
+const METER_WORDS: Record<BillingMeter, string> = {
+  sessions: 'typeahead sessions',
+  requests: 'API requests',
+  geocode_permanent: 'permanent geocoding requests',
+}
 
 const count = (n: number): string => n.toLocaleString('en-US')
 const day = (date: Date): string => date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
