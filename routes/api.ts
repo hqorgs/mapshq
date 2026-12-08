@@ -113,6 +113,16 @@ route.get('/audit-log/actors', 'Actions/Audit/AuditActorsAction').middleware(['a
 route.get('/batches', 'Actions/Batch/ListBatchesAction').middleware(['auth', 'team', 'terms', 'twoFactor', teamCan('keys.view')])
 route.get('/batches/{id}/results', 'Actions/Batch/DownloadBatchResultsAction').middleware(['auth', 'team', 'terms', 'twoFactor', teamCan('batches.download')])
 
+// Custom map styles & style editor (#169).
+route.group({ prefix: '/styles', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('keys.manage')] }, () => {
+  route.get('/', 'Actions/Styles/ListCustomStylesAction')
+  route.post('/', 'Actions/Styles/CreateCustomStyleAction')
+  route.patch('/{id}', 'Actions/Styles/UpdateCustomStyleAction')
+  route.post('/{id}/publish', 'Actions/Styles/PublishCustomStyleAction')
+  route.post('/{id}/restore', 'Actions/Styles/RestoreStyleVersionAction')
+  route.delete('/{id}', 'Actions/Styles/DeleteCustomStyleAction')
+})
+
 // Customer webhooks (#86): the team's endpoints, their signing secrets, test
 // events and delivery logs. Another team's endpoint is a 404.
 route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('webhooks.manage')] }, () => {

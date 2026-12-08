@@ -1,0 +1,242 @@
+<script server>
+/**
+ * Custom map style editor (#169): palette theming, raw Mapbox Style Spec JSON
+ * editing with path-level validation, version history restore and publish.
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Style editor'
+const navActive = '/dashboard/styles'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface StyleVersionSummary {
+  version: number
+  contentHash: string
+  note: string | null
+  createdAt: string
+}
+
+interface StyleDetail {
+  id: number
+  owner: string
+  slug: string
+  name: string
+  version: number
+  visibility: 'public' | 'private'
+  status: 'draft' | 'published'
+  url: string
+  document: Record<string, unknown>
+  versions: StyleVersionSummary[]
+}
+
+const route = useRoute()
+const loading = state(true)
+const busy = state(false)
+const error = state('')
+const notice = state('')
+const style = state<StyleDetail | null>(null)
+
+const name = state('')
+const visibility = state<'private' | 'public'>('private')
+const bgColor = state('#f5f3ee')
+const waterColor = state('#a9d3f5')
+const landColor = state('#d4ebc4')
+const roadColor = state('#ffffff')
+const rawJson = state('{}')
+
+async function load() {
+  loading.set(true)
+  error.set('')
+  try {
+    const res = await fetch('/api/styles', { credentials: 'same-origin' })
+    const body = await res.json()
+    const idParam = Number(route.params?.id ?? 0)
+    const found = (body.data || []).find((s: StyleDetail) => s.id === idParam) ?? null
+    if (!found) {
+      error.set('Style not found')
+      return
+    }
+    style.set(found)
+    name.set(found.name)
+    visibility.set(found.visibility)
+    rawJson.set(JSON.stringify(found.document, null, 2))
+  }
+  catch {
+    error.set('Could not load style')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function saveDraft(applyPalette: boolean) {
+  const current = style()
+  if (!current || busy()) return
+  busy.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    let parsedDoc: Record<string, unknown>
+    try {
+      parsedDoc = JSON.parse(rawJson())
+    }
+    catch {
+      error.set('Raw JSON is not valid JSON')
+      return
+    }
+    const payload: Record<string, unknown> = {
+      name: name().trim(),
+      visibility: visibility(),
+      document: parsedDoc,
+    }
+    if (applyPalette) {
+      payload.palette = {
+        background: bgColor(),
+        water: waterColor(),
+        landcover: landColor(),
+        road: roadColor(),
+      }
+    }
+    const res = await fetch(`/api/styles/${current.id}`, {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      error.set(body.detail || 'Style validation failed')
+      return
+    }
+    notice.set('Draft saved')
+    await load()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function publishStyle() {
+  const current = style()
+  if (!current || busy()) return
+  busy.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    const res = await fetch(`/api/styles/${current.id}/publish`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      error.set(body.detail || 'Could not publish style')
+      return
+    }
+    notice.set(`Published v${body.data.version}`)
+    await load()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function restoreVersion(ver: number) {
+  const current = style()
+  if (!current || busy()) return
+  busy.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    const res = await fetch(`/api/styles/${current.id}/restore`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ version: ver }),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      error.set(body.detail || 'Could not restore version')
+      return
+    }
+    notice.set(`Restored v${ver} as v${body.data.version}`)
+    await load()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+onMount(() => {
+  void load()
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap gap-4 items-center justify-between">
+    <div>
+      <a href="/dashboard/styles" class="text-fg-muted text-xs hover:underline">← All styles</a>
+      <h1 class="mt-1 font-semibold text-2xl text-fg">{{ style()?.name || 'Style editor' }}</h1>
+      <code :if="style()" class="font-mono text-fg-muted text-xs">{{ style()?.url }}</code>
+    </div>
+    <div class="flex gap-2 items-center">
+      <button type="button" @click="saveDraft(false)" :disabled="busy()" class="px-4 py-2 text-fg text-sm bg-canvas border border-line rounded-control">Save draft</button>
+      <button type="button" @click="publishStyle" :disabled="busy()" class="px-4 py-2 font-medium text-sm text-white bg-accent-solid rounded-control">Publish</button>
+    </div>
+  </header>
+
+  <p :if="error()" class="px-4 py-3 text-red-700 text-sm bg-red-50 border border-red-200 rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-emerald-700 text-sm bg-emerald-50 border border-emerald-200 rounded-panel">{{ notice() }}</p>
+  <p :if="loading()" class="text-fg-muted text-sm">Loading editor…</p>
+
+  <div :if="!loading() && style()" class="grid gap-6 lg:grid-cols-3">
+    <section class="flex flex-col gap-4 p-5 bg-surface border border-line rounded-panel">
+      <h2 class="font-medium text-base text-fg">Palette &amp; settings</h2>
+      <label class="flex flex-col gap-1 text-fg-muted text-xs">
+        Name
+        <input type="text" :model="name" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" />
+      </label>
+      <label class="flex flex-col gap-1 text-fg-muted text-xs">
+        Visibility
+        <select :model="visibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+          <option value="private">Private (team keys only)</option>
+          <option value="public">Public</option>
+        </select>
+      </label>
+      <div class="grid gap-3 grid-cols-2">
+        <label class="flex flex-col gap-1 text-fg-muted text-xs">Background <input type="color" :model="bgColor" /></label>
+        <label class="flex flex-col gap-1 text-fg-muted text-xs">Water <input type="color" :model="waterColor" /></label>
+        <label class="flex flex-col gap-1 text-fg-muted text-xs">Landcover <input type="color" :model="landColor" /></label>
+        <label class="flex flex-col gap-1 text-fg-muted text-xs">Roads <input type="color" :model="roadColor" /></label>
+      </div>
+      <button type="button" @click="saveDraft(true)" :disabled="busy()" class="px-3 py-2 text-fg text-xs bg-canvas border border-line rounded-control">Apply palette &amp; save</button>
+
+      <div class="pt-4 border-line border-t">
+        <h3 class="font-medium text-fg text-sm">Version history</h3>
+        <ul class="flex flex-col gap-2 mt-2">
+          <li :for="ver in (style()?.versions || [])" class="flex gap-2 items-center justify-between text-xs">
+            <span class="font-mono text-fg">v{{ ver.version }}</span>
+            <span class="text-fg-muted truncate">{{ ver.note || ver.contentHash.slice(0, 8) }}</span>
+            <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-canvas border border-line rounded-control">Restore</button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3 lg:col-span-2 p-5 bg-surface border border-line rounded-panel">
+      <h2 class="font-medium text-base text-fg">Style JSON (Mapbox GL v8)</h2>
+      <textarea
+        :model="rawJson"
+        rows="22"
+        class="p-3 w-full font-mono text-fg text-xs bg-canvas border border-line rounded-control"
+      ></textarea>
+    </section>
+  </div>
+</div>
+@endsection

@@ -40,6 +40,12 @@ export interface MapsEntitlements {
   postcodeAddresses: number
   /** Maximum private overlay places per team/project (`null` is unlimited, #153). */
   overlayPlaces: number | null
+  /** Maximum team-owned custom map styles (`null` is unlimited, #169). */
+  customStyles: number | null
+  /** Maximum active custom PMTiles extracts per team (`null` is unlimited, #171). */
+  extracts: number | null
+  /** Maximum zoom allowed for custom PMTiles extracts (#171). */
+  extractMaxZoom: number
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -130,6 +136,9 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     seats: limits.seats === null ? null : required(limits, plan, 'seats'),
     postcodeAddresses: required(limits, plan, 'postcodeAddresses'),
     overlayPlaces: internal || limits.overlayPlaces === null ? null : (typeof limits.overlayPlaces === 'number' ? limits.overlayPlaces : 0),
+    customStyles: internal || limits.customStyles === null ? null : (typeof limits.customStyles === 'number' ? limits.customStyles : 0),
+    extracts: internal || limits.extracts === null ? null : (typeof limits.extracts === 'number' ? limits.extracts : 0),
+    extractMaxZoom: internal ? 14 : (typeof limits.extractMaxZoom === 'number' ? limits.extractMaxZoom : 10),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

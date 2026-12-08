@@ -1,0 +1,183 @@
+<script server>
+/**
+ * Custom map styles list (#169): create, inspect, copy URLs and delete
+ * team-owned Mapbox GL styles.
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Map styles'
+const navActive = '/dashboard/styles'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface CustomStyleItem {
+  id: number
+  owner: string
+  slug: string
+  name: string
+  baseStyle: string
+  version: number
+  visibility: 'public' | 'private'
+  status: 'draft' | 'published'
+  url: string
+}
+
+const loading = state(true)
+const busy = state(false)
+const error = state('')
+const notice = state('')
+const stylesList = state<CustomStyleItem[]>([])
+const used = state(0)
+const limit = state<number | null>(null)
+
+const newName = state('')
+const newBase = state<'light' | 'dark'>('light')
+const newVisibility = state<'private' | 'public'>('private')
+
+async function loadStyles() {
+  loading.set(true)
+  error.set('')
+  try {
+    const res = await fetch('/api/styles', { credentials: 'same-origin' })
+    const body = await res.json()
+    if (!res.ok) {
+      error.set(body.detail || 'Could not load custom styles')
+      return
+    }
+    stylesList.set(body.data || [])
+    used.set(body.quota?.used ?? 0)
+    limit.set(body.quota?.limit ?? null)
+  }
+  catch {
+    error.set('Could not load custom styles')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function createStyle() {
+  if (!newName().trim() || busy()) return
+  busy.set(true)
+  error.set('')
+  notice.set('')
+  try {
+    const res = await fetch('/api/styles', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        name: newName().trim(),
+        baseStyle: newBase(),
+        visibility: newVisibility(),
+        publish: true,
+      }),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      error.set(body.detail || 'Could not create style')
+      return
+    }
+    newName.set('')
+    notice.set(`Created "${body.data.name}"`)
+    await loadStyles()
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function removeStyle(id: number) {
+  if (busy()) return
+  busy.set(true)
+  error.set('')
+  try {
+    const res = await fetch(`/api/styles/${id}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: withCsrfHeader(),
+    })
+    if (res.ok) {
+      notice.set('Style deleted')
+      await loadStyles()
+    }
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+onMount(() => {
+  void loadStyles()
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap gap-4 items-center justify-between">
+    <div>
+      <h1 class="font-semibold text-2xl text-fg">Map styles</h1>
+      <p class="mt-1 text-fg-muted text-sm">Customize colours, layers and visibility, then load your style in ts-maps by URL.</p>
+    </div>
+    <p class="font-mono text-fg-muted text-xs">
+      {{ used() }} / {{ limit() === null ? 'Unlimited' : limit() }} styles
+    </p>
+  </header>
+
+  <p :if="error()" class="px-4 py-3 text-red-700 text-sm bg-red-50 border border-red-200 rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-emerald-700 text-sm bg-emerald-50 border border-emerald-200 rounded-panel">{{ notice() }}</p>
+
+  <section class="p-5 bg-surface border border-line rounded-panel">
+    <h2 class="font-medium text-base text-fg">Create custom style</h2>
+    <div class="grid gap-3 md:grid-cols-4 mt-4">
+      <input
+        type="text"
+        :model="newName"
+        placeholder="Style name (e.g. Brand Light)"
+        class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control"
+      />
+      <select :model="newBase" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+        <option value="light">Base: MapsHQ Light</option>
+        <option value="dark">Base: MapsHQ Dark</option>
+      </select>
+      <select :model="newVisibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+        <option value="private">Private (team keys only)</option>
+        <option value="public">Public (any valid tiles key)</option>
+      </select>
+      <button
+        type="button"
+        @click="createStyle"
+        :disabled="busy()"
+        class="px-4 py-2 font-medium text-sm text-white bg-accent-solid rounded-control"
+      >
+        Create style
+      </button>
+    </div>
+  </section>
+
+  <section class="bg-surface border border-line rounded-panel">
+    <p :if="loading()" class="p-6 text-fg-muted text-sm">Loading styles…</p>
+    <p :if="!loading() && stylesList().length === 0" class="p-6 text-fg-muted text-sm">No custom styles yet. Create one above to open the editor.</p>
+    <ul :if="!loading() && stylesList().length > 0" class="divide-line divide-y">
+      <li :for="item in stylesList()" class="flex flex-wrap gap-4 items-center justify-between p-4">
+        <div class="flex flex-col gap-1">
+          <div class="flex gap-2 items-center">
+            <a :href="`/dashboard/styles/${item.id}`" class="font-medium text-fg hover:underline">{{ item.name }}</a>
+            <span class="px-2 py-0.5 font-mono text-fg-muted text-xs bg-canvas border border-line rounded-pill">v{{ item.version }}</span>
+            <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-pill">{{ item.visibility }}</span>
+            <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-pill">{{ item.status }}</span>
+          </div>
+          <code class="font-mono text-fg-muted text-xs">{{ item.url }}</code>
+        </div>
+        <div class="flex gap-2 items-center">
+          <a :href="`/dashboard/styles/${item.id}`" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control">Edit</a>
+          <button type="button" @click="removeStyle(item.id)" class="px-3 py-1.5 text-red-700 text-xs bg-canvas border border-line rounded-control">Delete</button>
+        </div>
+      </li>
+    </ul>
+  </section>
+</div>
+@endsection

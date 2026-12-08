@@ -224,6 +224,50 @@ export function validateStyleDocument(
   return { valid: errors.length === 0, errors }
 }
 
+export interface StylePalette {
+  background?: string
+  water?: string
+  landcover?: string
+  road?: string
+  label?: string
+}
+
+/** Apply quick palette overrides to a Mapbox GL style document (#169). */
+export function applyPaletteToStyle(rawDoc: Record<string, unknown>, palette: StylePalette): Record<string, unknown> {
+  const doc = structuredClone(rawDoc)
+  const layers = doc.layers
+  if (!Array.isArray(layers)) return doc
+  for (const rawLayer of layers) {
+    if (!rawLayer || typeof rawLayer !== 'object') continue
+    const layer = rawLayer as Record<string, unknown>
+    const id = String(layer.id ?? '').toLowerCase()
+    const paint = typeof layer.paint === 'object' && layer.paint !== null
+      ? { ...(layer.paint as Record<string, unknown>) }
+      : {}
+    if (palette.background && layer.type === 'background') {
+      paint['background-color'] = palette.background
+      layer.paint = paint
+    }
+    else if (palette.water && id.includes('water') && layer.type === 'fill') {
+      paint['fill-color'] = palette.water
+      layer.paint = paint
+    }
+    else if (palette.landcover && (id.includes('landcover') || id.includes('park')) && layer.type === 'fill') {
+      paint['fill-color'] = palette.landcover
+      layer.paint = paint
+    }
+    else if (palette.road && id.includes('road') && layer.type === 'line') {
+      paint['line-color'] = palette.road
+      layer.paint = paint
+    }
+    else if (palette.label && layer.type === 'symbol') {
+      paint['text-color'] = palette.label
+      layer.paint = paint
+    }
+  }
+  return doc
+}
+
 /** Build all built-in styles, write JSON artifacts, and persist/version them in `Style` + `StyleVersion`. */
 export async function buildAndPersistBuiltinStyles(): Promise<Array<{ id: BuiltinStyleId, version: number, contentHash: string, storagePath: string, changed: boolean }>> {
   const dir = config.mapshq.styles.storageDir
