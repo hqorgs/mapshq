@@ -32,6 +32,16 @@ const structuredData = [organizationData(), softwareApplicationData()]
 const freePlan = homePlans[0]
 const ctaBody = tr.t('home.cta.body', { sessions: freePlan.sessions, requests: freePlan.requests, price: freePlan.price })
 const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 1 }))
+// The live demo (#115) once a demo key is configured; until then, the illustration.
+const demoKey = String(mapshq.demo.key ?? '')
+const demoCountries = JSON.stringify(mapshq.countries
+  .map(code => ({ code, name: tr.country(code) }))
+  .sort((a, b) => tr.compare(a.name, b.name)))
+const demoMessages = JSON.stringify(Object.fromEntries([
+  'label', 'placeholder', 'country_label', 'all_countries', 'locate', 'locating', 'located', 'locate_failed',
+  'hint', 'round_trip', 'no_results', 'error', 'rate_limited', 'map_label', 'result_label', 'confidence',
+  'confidence_rooftop', 'confidence_interpolated', 'confidence_street', 'caption',
+].map(name => [name, tr.t(`home.demo.${name}`)])))
 </script>
 
 {{-- Hero --}}
@@ -50,8 +60,13 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
       </div>
     </div>
 
-    {{-- An illustration of the widget a customer builds, not a live search:
-      there is no public index to query yet. --}}
+    @if(demoKey)
+    <div class="lg:col-span-7 min-w-0 home-rise home-rise-3">
+      <LiveDemo api-key="{{ demoKey }}" api-url="{{ mapshq.demo.apiUrl }}" tiles="{{ mapshq.tiles.baseUrl }}" countries="{{ demoCountries }}" messages="{{ demoMessages }}" />
+    </div>
+    @else
+    {{-- Until a demo key is configured (config/mapshq.ts `demo`): an
+      illustration of the widget a customer builds, not a live search. --}}
     <figure class="lg:col-span-7 min-w-0 home-rise home-rise-3">
       <div class="overflow-hidden bg-panel border border-line rounded-panel shadow-lg">
         <div class="flex gap-3 items-center px-4 py-4 border-b border-line">
@@ -84,6 +99,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
       </div>
       <figcaption class="mt-3 text-fg-soft text-sm">{{ tr.t('home.hero.caption') }}</figcaption>
     </figure>
+    @endif
   </div>
 </section>
 

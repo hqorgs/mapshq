@@ -803,6 +803,17 @@ const envSchema = defineEnv({
     default: 'https://tiles.mapshq.org',
   },
 
+  // The home page's live demo (#115, config/mapshq.ts `demo`): the publishable key
+  // `buddy maps:demo-key` prints, and the API it calls when not production's.
+  MAPS_DEMO_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_DEMO_API_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // The public status page (#106, config/mapshq.ts `statusUrl`), linked from 5xx errors.
   MAPS_STATUS_URL: {
     validation: schema.string(),

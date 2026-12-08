@@ -11,7 +11,9 @@
  * the process, so a caller cannot widen what is sent by passing more.
  *
  * The funnel's first step, reaching the sign-up form, is the `/register`
- * pageview the page tag records; it needs no event of its own.
+ * pageview the page tag records; it needs no event of its own. Before it, a
+ * visitor may try the home page's demo: `demo_query` counts the sessions that
+ * start on its key (app/Analytics/demo-query.ts).
  */
 
 import { config } from '@stacksjs/config'
@@ -29,6 +31,8 @@ export const PRODUCT_EVENTS = {
   first_request: { endpoint: ENDPOINT_METERS },
   upgrade_started: { plan: PLANS },
   upgrade_completed: { plan: PLANS, from: PLANS },
+  // A session of the home page's live demo (#115), never its text.
+  demo_query: {},
 } as const satisfies Record<string, Record<string, readonly string[]>>
 
 export type ProductEvent = keyof typeof PRODUCT_EVENTS

@@ -300,6 +300,23 @@ const mapshq = {
     perSecond: 10,
   },
 
+  /**
+   * The home page's live demo (#115). `key` is a publishable key that
+   * `buddy maps:demo-key` makes, restricted to `origins`; until it is set the
+   * page shows an illustration instead. Every visitor shares the key, so its
+   * budget is per visitor (by address) rather than per key, at `perSecond`.
+   * A demo session that starts is counted as the `demo_query` product event
+   * (#103), without its text.
+   */
+  demo: {
+    key: env.MAPS_DEMO_KEY ?? '',
+    /** The API the demo calls; the ts-maps client's own default (production) when empty. */
+    apiUrl: env.MAPS_DEMO_API_URL ?? '',
+    origins: ['https://mapshq.org', 'https://www.mapshq.org'] as string[],
+    /** The demo waits 250 ms after a keystroke, so typing sends at most four a second; one spare. */
+    perSecond: 5,
+  },
+
   /** API keys (#70): how long a rotated key keeps working, so clients move without an outage. */
   keys: {
     /** The overlap a rotation gets when it names none. */

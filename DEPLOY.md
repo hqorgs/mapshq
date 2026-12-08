@@ -100,6 +100,27 @@ login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (t
 
 Rotation is still to be written by #94.
 
+## The home page demo
+
+The home page shows an illustration until a demo key is configured, then a live search on the
+production API (#115). Make the key once, on MapsHQ's own project, on the box:
+
+```bash
+./buddy maps:demo-key --project <uuid>
+```
+
+It is a publishable key with only the `geocode` scope, and it works only from the origins in
+`config/mapshq.ts` `demo.origins` (mapshq.org and www). Store what it prints as `MAPS_DEMO_KEY`:
+
+```bash
+./buddy env:set MAPS_DEMO_KEY --stdin --file .env.production
+```
+
+Every visitor shares the key, so the `v1` limiter gives each visitor (by address) `demo.perSecond`
+requests a second of it rather than one budget for all (config/security.ts). Each demo session
+that starts is counted as the `demo_query` product event, without its text. To retire the key,
+revoke it on the project's API keys page and clear `MAPS_DEMO_KEY`; the page goes back to the illustration.
+
 ## Stripe
 
 Keys, `buddy stripe:setup`, the webhook endpoint and its events, the failed-payment settings,

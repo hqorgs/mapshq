@@ -99,17 +99,22 @@ export default {
       // A throttled key gets a budget of its own: the limit is cached per
       // limiter key, so the same key would keep its plan's limit until then.
       // Keyless requests (e.g. bare OPTIONS) bucket per client IP rather than one shared global key.
-      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean }, headers?: Headers }) => {
+      // The home page's demo key (#115) is every visitor's, so each visitor
+      // (by address) gets `mapshq.demo.perSecond` of it.
+      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, headers?: Headers }) => {
+        const ip = request.headers?.get?.('cf-connecting-ip') ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+        if (request._apiKey?.id && request._maps?.demo)
+          return `demo:${request._apiKey.id}:${ip}`
         if (request._apiKey?.id)
           return `key:${request._apiKey.id}${request._maps?.throttled ? ':throttled' : ''}`
-        const ip = request.headers?.get?.('cf-connecting-ip') ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
         return `ip:${ip}`
       },
       // Without a verified key the key middleware has already refused the request.
-      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean } }) => ({
-        max: request._maps?.throttled ? Math.min(mapshq.abuse.throttle.perSecond, request._maps.entitlements.ratePerSecond) : request._maps?.entitlements.ratePerSecond ?? 30,
-        per: 'second' as const,
-      }),
+      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean } }) => {
+        const plan = request._maps?.entitlements.ratePerSecond ?? 30
+        const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : plan
+        return { max: Math.min(tighter, plan), per: 'second' as const }
+      },
       refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }) =>
         problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
           retryAfter,

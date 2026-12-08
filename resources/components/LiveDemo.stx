@@ -1,0 +1,144 @@
+{{-- The home page's live demo (#115): an address field on the production
+  API, the chosen address's details and the measured round trip, and a map
+  that flies to it.
+
+  Props: `apiKey`, the publishable demo key (config/mapshq.ts `demo`);
+  `apiUrl`, the API when not production's; `tiles`, the tile host;
+  `countries`, `[{ code, name }]` for the country filter, and `messages`, the
+  page's words for the demo (`home.demo.*`), both as JSON.
+
+  What it does in the browser is resources/components/LiveDemoController.ts:
+  the field's code loads on first touch and the map's on the first choice,
+  each with an `import()` written here (one inside the controller would be
+  bundled with the page). The map's space is kept from the start, so nothing
+  moves when it arrives, and the suggestion list opens over the page. --}}
+<script server>
+export const apiKey = $props.apiKey || ''
+export const apiUrl = $props.apiUrl || ''
+export const tiles = $props.tiles || ''
+export const countries = JSON.parse($props.countries || '[]')
+export const messagesJson = $props.messages || '{}'
+const words = JSON.parse(messagesJson)
+export const label = words.label || 'Search for an address'
+export const placeholder = words.placeholder || ''
+export const countryLabel = words.country_label || 'Country'
+export const allCountries = words.all_countries || 'All countries'
+export const locate = words.locate || 'Use my location'
+export const hint = words.hint || ''
+export const mapLabel = words.map_label || 'Map of the chosen address'
+export const resultLabel = words.result_label || 'Chosen address'
+export const confidenceLabel = words.confidence || 'Confidence'
+export const caption = words.caption || ''
+</script>
+
+<script client>
+import 'ts-maps/autocomplete.css'
+import type { LiveDemo } from './LiveDemoController'
+import { mountLiveDemo } from './LiveDemoController'
+
+const root = useRef<HTMLElement>('root')
+const field = useRef<HTMLInputElement>('field')
+const country = useRef<HTMLSelectElement>('country')
+const locateButton = useRef<HTMLButtonElement>('locateButton')
+const status = useRef<HTMLElement>('status')
+const mapEl = useRef<HTMLDivElement>('mapEl')
+const resultText = useRef<HTMLElement>('resultText')
+const resultConfidence = useRef<HTMLElement>('resultConfidence')
+const resultLat = useRef<HTMLElement>('resultLat')
+const resultLng = useRef<HTMLElement>('resultLng')
+// The basemap follows the page's colour mode (#130).
+const colorMode = useDark()
+let demo: LiveDemo | null = null
+
+onMount(() => {
+  const host = root.value
+  if (!host || !field.value || !status.value)
+    return
+  demo = mountLiveDemo({
+    field: field.value,
+    country: country.value,
+    locate: locateButton.value,
+    status: status.value,
+    map: mapEl.value,
+    resultText: resultText.value,
+    resultConfidence: resultConfidence.value,
+    resultLat: resultLat.value,
+    resultLng: resultLng.value,
+  }, {
+    apiKey: host.dataset.key || '',
+    apiUrl: host.dataset.api || undefined,
+    tiles: mapEl.value?.dataset.tiles || undefined,
+    words: JSON.parse(host.dataset.messages || '{}'),
+    language: document.documentElement.lang || undefined,
+    isDark: () => colorMode.isDark,
+    onThemeChange: listener => colorMode.subscribe(listener),
+    // Written here so stx serves each as a file of its own, fetched on first use.
+    load: {
+      autocomplete: () => import('ts-maps/autocomplete'),
+      services: () => import('ts-maps/services'),
+      map: () => import('ts-maps'),
+    },
+  })
+})
+
+onDestroy(() => {
+  demo?.destroy()
+  demo = null
+})
+</script>
+
+<figure class="min-w-0" data-home-demo>
+  <div ref="root" data-key="{{ apiKey }}" data-api="{{ apiUrl }}" data-messages="{{ messagesJson }}" class="bg-panel border border-line rounded-panel shadow-lg home-demo">
+    <div class="flex flex-wrap gap-2 items-center px-4 py-3 border-b border-line">
+      <span class="shrink-0 size-5 text-fg-soft i-hugeicons-search-01" aria-hidden="true"></span>
+      <div class="relative flex-1 min-w-48">
+        <label for="home-demo-address" class="sr-only">{{ label }}</label>
+        <input ref="field" id="home-demo-address" type="text" autocomplete="off" spellcheck="false" placeholder="{{ placeholder }}" class="py-2 w-full font-mono text-base text-fg placeholder:text-fg-soft bg-transparent focus:outline-none">
+      </div>
+      <label for="home-demo-country" class="sr-only">{{ countryLabel }}</label>
+      <select ref="country" id="home-demo-country" class="px-2 py-1 text-fg text-sm bg-field border border-line rounded-control">
+        <option value="">{{ allCountries }}</option>
+        @foreach(place in countries)
+          <option value="{{ place.code }}">{{ place.name }}</option>
+        @endforeach
+      </select>
+      <button ref="locateButton" type="button" aria-pressed="false" class="inline-flex gap-1 items-center px-2 py-1 text-fg text-sm hover:bg-surface-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span class="size-4 i-hugeicons-location-01" aria-hidden="true"></span>{{ locate }}
+      </button>
+    </div>
+    <div class="grid sm:grid-cols-2">
+      <section class="px-4 py-4 min-w-0" aria-label="{{ resultLabel }}">
+        <p ref="resultText" class="break-words font-medium text-base text-fg">—</p>
+        <dl class="grid gap-2 grid-cols-3 mt-4 text-sm">
+          <div>
+            <dt class="text-fg-soft text-xs">{{ confidenceLabel }}</dt>
+            <dd ref="resultConfidence" class="mt-1 font-mono text-fg">—</dd>
+          </div>
+          <div>
+            <dt class="text-fg-soft text-xs">lat</dt>
+            <dd ref="resultLat" class="mt-1 font-mono text-fg">—</dd>
+          </div>
+          <div>
+            <dt class="text-fg-soft text-xs">lng</dt>
+            <dd ref="resultLng" class="mt-1 font-mono text-fg">—</dd>
+          </div>
+        </dl>
+      </section>
+      <div ref="mapEl" data-tiles="{{ tiles }}" class="h-56 bg-surface border-line border-t sm:border-l sm:border-t-0" role="img" aria-label="{{ mapLabel }}"></div>
+    </div>
+    <p ref="status" role="status" aria-live="polite" class="px-4 py-2 min-h-9 text-fg-soft text-sm border-line border-t">{{ hint }}</p>
+  </div>
+  <figcaption class="mt-3 text-fg-soft text-sm">{{ caption }}</figcaption>
+</figure>
+
+<style>
+/* The suggestion list in the site's colours (ts-maps/autocomplete.css reads these). */
+.home-demo {
+  --tsmap-ac-bg: var(--mhq-color-panel);
+  --tsmap-ac-fg: var(--mhq-color-fg);
+  --tsmap-ac-muted: var(--mhq-color-fg-muted);
+  --tsmap-ac-border: var(--mhq-color-line);
+  --tsmap-ac-active: var(--mhq-color-accent-soft);
+  --tsmap-ac-radius: var(--mhq-radius-control);
+}
+</style>

@@ -16,6 +16,7 @@ import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 import { cityPointOf, countryOf } from '../../Search/Lookup/IpLookup'
 import { isEdgeReplay, markEdgeCacheable, replayResponse, replayResultCount } from '../../Edge/origin'
+import { noteDemoQuery } from '../../Analytics/demo-query'
 
 /**
  * `GET /v1/suggest` (#53): typeahead over the active release.
@@ -69,8 +70,9 @@ export default new Action({
 
       // The edge already answered this request: bill it, as the middleware is doing, and search nothing (#62).
       if (isEdgeReplay(request)) {
-        const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId'> })._maps
+        const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'demo'> })._maps
         const billing = await suggestCall(parseSessionToken(request.get('session_token')), maps?.teamId)
+        noteDemoQuery(maps, billing.unit)
         Object.assign(request, { _billable: billing.unit, _resultCount: replayResultCount(request) })
         return replayResponse()
       }
@@ -100,7 +102,7 @@ export default new Action({
         params.types = types
 
       const token = parseSessionToken(request.get('session_token'))
-      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key'> })._maps
+      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key' | 'demo'> })._maps
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
       // Repeats are answered from the in-process cache (#60); debug answers never are.
@@ -122,6 +124,7 @@ export default new Action({
       // Counted once the answer is known: a failed request is never billed (#75).
       const teamId = maps?.teamId
       const billing = await suggestCall(token, teamId)
+      noteDemoQuery(maps, billing.unit)
       Object.assign(request, { _billable: billing.unit })
       const headers = new Headers({
         'Content-Type': 'application/json',

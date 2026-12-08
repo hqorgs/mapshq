@@ -18,6 +18,7 @@ import { getTraceId } from '@stacksjs/router'
 import { Context } from '@stacksjs/utils'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
 import { isKeyThrottled } from '../Security/abuse'
+import { isDemoKey } from './demoKey'
 import { projectTeamId } from './projects'
 import { logRequest, routePath } from './requestLog'
 import { teamSuspension } from './suspension'
@@ -32,6 +33,8 @@ export interface MapsKeyContext {
   throttled: boolean
   /** Where the request came from: a client of `/v1`, or the dashboard playground (#124). */
   source: UsageSource
+  /** The home page's shared demo key (#115, app/Support/demoKey.ts): budgeted per visitor, and its sessions counted. */
+  demo?: boolean
 }
 
 /** Why a key that verified still cannot be used. */
@@ -51,8 +54,8 @@ export async function buildMapsKeyContext(key: ApiKeyRecord, source: UsageSource
   const suspension = await teamSuspension(teamId)
   if (suspension)
     return { ok: false, refusal: { reason: 'team_suspended', detail: suspension.reason } }
-  const [entitlements, throttled] = await Promise.all([entitlementsFor(teamId), isKeyThrottled(key.id)])
-  return { ok: true, context: { key, projectId, teamId, entitlements, throttled, source } }
+  const [entitlements, throttled, demo] = await Promise.all([entitlementsFor(teamId), isKeyThrottled(key.id), isDemoKey(key.id)])
+  return { ok: true, context: { key, projectId, teamId, entitlements, throttled, source, ...(demo ? { demo } : {}) } }
 }
 
 /** Put an accepted key on the request, where the router's limiter, the meter and the actions read it. */
