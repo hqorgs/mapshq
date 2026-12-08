@@ -10,6 +10,7 @@ How MapsHQ counts what it bills (#75). Plans and prices are ADR 0005.
 | `GET /v1/suggest` without a token | one `geocode_requests` | `requests` |
 | `GET /v1/retrieve/{id}` | nothing inside a session; one `geocode_requests` without a token | `requests` |
 | `GET /v1/search` | one `geocode_requests` | `requests` |
+| `GET /v1/search`, `GET /v1/retrieve/{id}`, `POST /v1/verify`, `POST /v1/batch` with `permanent=true` (#144; Pro and Business) | one `geocode_permanent` per request (per row for a batch), instead of the endpoint's usual meter | `geocode_permanent` |
 | `GET /v1/reverse` | one `reverse_requests` | `requests` |
 | `GET /v1/attribution` | nothing | |
 | `POST /v1/verify` (#141) | one `verify_requests` | `requests` |

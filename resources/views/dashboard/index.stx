@@ -58,6 +58,7 @@ interface KeySummary {
 const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
   { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
   { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
+  { value: 'geocode_permanent', label: 'Permanent geocoding', billedAs: 'Permanent requests' },
   { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
   { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
   { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
@@ -112,7 +113,7 @@ function count(value: number | null | undefined): string {
 }
 
 function meterLabel(meter: string): string {
-  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter
+  return meter === 'sessions' ? 'Typeahead sessions' : meter === 'requests' ? 'Requests' : meter === 'geocode_permanent' ? 'Permanent geocoding requests' : meter
 }
 
 function planName(key: string | undefined): string {

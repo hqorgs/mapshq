@@ -52,6 +52,7 @@ interface KeyUsage {
 const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
   { value: 'suggest_sessions', label: 'Typeahead sessions', billedAs: 'Sessions' },
   { value: 'geocode_requests', label: 'Geocoding', billedAs: 'Requests' },
+  { value: 'geocode_permanent', label: 'Permanent geocoding', billedAs: 'Permanent requests' },
   { value: 'reverse_requests', label: 'Reverse geocoding', billedAs: 'Requests' },
   { value: 'verify_requests', label: 'Address verification', billedAs: 'Requests' },
   { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
@@ -468,7 +469,7 @@ load()
     </dl>
     <p class="mt-3 text-fg-muted text-xs">
       {{ periodChoice() === 'previous' ? 'That period, for the whole team:' : 'This period so far, for the whole team:' }}
-      <span :for="meter in report()?.meters ?? []" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
+      <span :for="meter in report()?.meters ?? []" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : meter.meter === 'geocode_permanent' ? 'Permanent requests' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
       <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Plan and billing</a>
     </p>
   </Section>
@@ -558,10 +559,10 @@ load()
   </Section>
 
   <Section title="By day" description="One row per UTC day. Sort by any column, filter the rows, and export what is shown as CSV.">
-    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') === 0" data-usage="empty-range">
+    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') + rangeTotal('Permanent requests') === 0" data-usage="empty-range">
       <EmptyState title="No billable use in this range" description="Requests appear here once they are counted. Pick a longer range, or send a request with one of your keys." />
     </div>
-    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') > 0" data-usage="by-day">
+    <div :if="rangeTotal('Sessions') + rangeTotal('Requests') + rangeTotal('Permanent requests') > 0" data-usage="by-day">
       <DataGrid :rows="rows()" :columns="columns()" :fileName="fileName()" label="Usage by day" height="24rem" :selectable="false" />
     </div>
   </Section>

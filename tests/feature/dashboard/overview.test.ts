@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
@@ -8,6 +9,7 @@ import { flushUsage, recordUsage } from '../../../app/Billing/meter'
 import { clearUsageCache } from '../../../app/Billing/usage'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
+import { ENDPOINT_METERS } from '../../../app/Models/UsageDaily'
 import { freshBillingState } from '../../fixtures/billing'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
@@ -165,6 +167,17 @@ describe('dashboard overview and usage pages (#121)', () => {
     })
   })
 
+  describe('both pages', () => {
+    it('offer every endpoint meter in their filters, and label the permanent geocoding meter as its own', () => {
+      for (const file of ['resources/views/dashboard/index.stx', 'resources/views/dashboard/usage.stx']) {
+        const page = readFileSync(file, 'utf8')
+        for (const meter of ENDPOINT_METERS)
+          expect(page).toContain(`value: '${meter}'`)
+        expect(page).toContain("billedAs: 'Permanent requests'")
+      }
+    })
+  })
+
   describe('the data the pages read', () => {
     it('is the same report as GET /v1/usage, and its daily rows add up to the period totals', async () => {
       const key = { teamId: acme.teamId, projectId: acme.projectId, keyId }
@@ -182,11 +195,12 @@ describe('dashboard overview and usage pages (#121)', () => {
       expect(page.period).toEqual(v1.period)
 
       const used = Object.fromEntries(page.meters.map(m => [m.meter, m.used]))
-      expect(used).toEqual({ sessions: 9, requests: 36 })
+      expect(used).toEqual({ sessions: 9, requests: 36, geocode_permanent: 0 })
       // What the usage page shows for "This period": the daily rows, summed per billing meter.
       const sum = (pick: (meter: string) => boolean) => page.daily.filter(r => pick(r.meter)).reduce((n, r) => n + r.count, 0)
       expect(sum(m => m === 'suggest_sessions')).toBe(used.sessions)
-      expect(sum(m => m !== 'suggest_sessions')).toBe(used.requests)
+      expect(sum(m => m !== 'suggest_sessions' && m !== 'geocode_permanent')).toBe(used.requests)
+      expect(sum(m => m === 'geocode_permanent')).toBe(used.geocode_permanent)
       for (const row of page.daily)
         expect(row.day.startsWith(page.period.key)).toBe(true)
     })
