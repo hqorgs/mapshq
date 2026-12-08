@@ -15,28 +15,38 @@ export const DEFAULT_PROJECT_NAME = 'Default project'
  * team when this runs is not a sign-up, and a team that already has a project
  * keeps what it has.
  */
+/**
+ * Give the one team `userId` owns its first project, made the team's default,
+ * and return that team's id; a team that already has a project keeps it. Null
+ * when the user owns no team or several (not a sign-up).
+ */
+export async function ensureDefaultProject(userId: number): Promise<number | null> {
+  const owned = await db.selectFrom('team_members')
+    .select(['team_id'])
+    .where('user_id', '=', userId)
+    .where('role', '=', 'owner')
+    .execute() as Array<{ team_id: number }>
+  if (owned.length !== 1) {
+    log.warn(`[projects] user ${userId} signed up owning ${owned.length} teams; no default project was created`)
+    return null
+  }
+  const teamId = Number(owned[0]!.team_id)
+  if (await Project.where('team_id', teamId).first())
+    return teamId
+  const project = await Project.create({ name: DEFAULT_PROJECT_NAME, slug: await uniqueSlug(teamId, DEFAULT_PROJECT_NAME), team_id: teamId })
+  await db.updateTable('teams')
+    .set({ default_project_id: Number(project.id) } as never)
+    .where('id', '=', teamId)
+    .where('default_project_id', 'is', null)
+    .execute()
+  return teamId
+}
+
 export default defineListener({
   listensTo: 'user:registered',
   async handle(event) {
     if (!event.id)
       return
-    const owned = await db.selectFrom('team_members')
-      .select(['team_id'])
-      .where('user_id', '=', Number(event.id))
-      .where('role', '=', 'owner')
-      .execute() as Array<{ team_id: number }>
-    if (owned.length !== 1) {
-      log.warn(`[projects] user ${event.id} signed up owning ${owned.length} teams; no default project was created`)
-      return
-    }
-    const teamId = Number(owned[0]!.team_id)
-    if (await Project.where('team_id', teamId).first())
-      return
-    const project = await Project.create({ name: DEFAULT_PROJECT_NAME, slug: await uniqueSlug(teamId, DEFAULT_PROJECT_NAME), team_id: teamId })
-    await db.updateTable('teams')
-      .set({ default_project_id: Number(project.id) } as never)
-      .where('id', '=', teamId)
-      .where('default_project_id', 'is', null)
-      .execute()
+    await ensureDefaultProject(Number(event.id))
   },
 })

@@ -11,8 +11,8 @@ import { env } from '@stacksjs/env'
 
 /**
  * The Tier 1 street index runs on Typesense (ADR 0001, app/Search/TypesenseStreetIndex.ts),
- * selected for MapsHQ with `MAPS_ENGINE=typesense` (config/mapshq.ts). Locally the key
- * defaults to `xyz`, the framework's development key.
+ * selected for MapsHQ with `MAPS_ENGINE=typesense` (config/mapshq.ts). There is no default
+ * key: locally, TYPESENSE_API_KEY is the one the server was started with (docs/development.md).
  */
 export default {
   driver: 'typesense',

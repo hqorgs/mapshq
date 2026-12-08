@@ -10,14 +10,16 @@ bun install
 ./buddy migrate
 ./buddy seed --only-seeders DataSourceSeeder --skip-models
 ./buddy maps:sample --load
+./buddy maps:dev-account
 ./buddy dev
 ```
 
-Then:
+`maps:dev-account` prints two keys. Put the secret one in your shell, then:
 
 ```bash
-curl -i 'http://localhost:3008/v1/suggest?q=8%20rue%20de%20miromesnil'
-curl 'http://localhost:3008/v1/attribution?format=text'
+export MAPSHQ_SECRET_KEY=mapshq_sk_...
+curl -i -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" 'http://localhost:3008/v1/suggest?q=8%20rue%20de%20miromesnil'
+curl -H "X-MapsHQ-Key: $MAPSHQ_SECRET_KEY" 'http://localhost:3008/v1/attribution?format=text'
 ```
 
 The first answer is `8 Rue de Miromesnil, 75008 Paris 8e Arrondissement` at rooftop confidence, with
@@ -30,6 +32,7 @@ a `Server-Timing` header for each pipeline stage.
 | `./buddy seed --only-seeders DataSourceSeeder --skip-models` | Loads the source registry (`database/data/coverage-matrix.json`): licences, credit lines, which sources may be ingested |
 | `./buddy maps:sample --load` | Cuts Paris 8e out of the pinned Overture release (about 8,000 addresses, a few MB), runs the same stage, conflate, localities and cluster steps as `maps:build`, writes both tiers to `storage/maps/releases/sample/`, and makes it the active release |
 | `./buddy maps:load --release <id>` | Checks a release in `storage/maps/releases/<id>/` and points the API at it |
+| `./buddy maps:dev-account` | Signs up `dev@mapshq.test` the way the form does (personal team, default project, terms accepted, address marked verified) and prints its password once, plus a secret key and a publishable key limited to the local origins. Rerunning keeps the account and replaces both keys. Refused unless `APP_ENV` is `local`, `development` or `dev` |
 | `./buddy dev` | Starts the servers; the API is on port 3008 |
 
 Rebuilding an area as a new release writes id redirects against the active one (or `--previous <id>`),
@@ -52,8 +55,20 @@ a dataset no rule names stops staging until it has been reviewed.
 - That directory holds `streets-<shard>.jsonl.zst` (Tier 1), `addr-<country>.sqlite` with its
   manifest (Tier 2) and `release.json` (sources and their dates, for credit lines).
 - With `MAPS_ENGINE=memory`, the default, the API imports the Tier 1 documents into memory on the
-  first request; restart `./buddy dev` after `maps:load` to serve a different release. Typesense
-  (`MAPS_ENGINE=typesense`) arrives with #46.
+  first request; restart `./buddy dev` after `maps:load` to serve a different release.
+- To run on Typesense as production does, start the server pantry installs from `config/deps.ts`
+  (`pantry/.bin/typesense-server`) with a key of your choosing, set `MAPS_ENGINE=typesense` and
+  `TYPESENSE_API_KEY` to that key in `.env`, and load the release again. `maps:load` imports it into
+  a collection of its own and makes it the active one:
+
+  ```bash
+  mkdir -p storage/maps/typesense
+  ./pantry/.bin/typesense-server --data-dir storage/maps/typesense --api-key <local key> --listen-address 127.0.0.1 --api-port 8108
+  ./buddy maps:load --release sample
+  ```
+
+  `tests/search/typesense-street-index.test.ts` runs the street index contract against it when it
+  answers, and skips when it does not.
 - With no release loaded, `/v1/suggest` answers 503.
 
 Everything under `storage/maps/` is git-ignored.
@@ -65,7 +80,5 @@ Everything under `storage/maps/` is git-ignored.
 
 ## Not yet covered
 
-- Typesense locally (#46): `typesense.org` is declared in `config/deps.ts`; its adapter is not built.
-- A seeded development team, project and API key: API keys wait for #70.
 - Unit-level addresses: the French data has none. A sample with units needs a source that has them
   (US registers via #23).
