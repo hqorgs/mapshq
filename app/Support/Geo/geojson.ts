@@ -151,6 +151,115 @@ export function circleBbox(centerLng: number, centerLat: number, radiusMeters: n
   ]
 }
 
+/** WGS84 bounding box [minLng, minLat, maxLng, maxLat] for XYZ tile (z, x, y) with optional buffer fraction (#182). */
+export function tileBounds(z: number, x: number, y: number, bufferFraction = 0): GeoBbox {
+  const n = 2 ** z
+  const toLng = (tx: number) => (tx / n) * 360 - 180
+  const toLat = (ty: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI
+  const rawWest = toLng(x)
+  const rawEast = toLng(x + 1)
+  const rawNorth = toLat(y)
+  const rawSouth = toLat(y + 1)
+  const dLng = (rawEast - rawWest) * bufferFraction
+  const dLat = (rawNorth - rawSouth) * bufferFraction
+  return [
+    Math.max(-180, rawWest - dLng),
+    Math.max(-85.0511, rawSouth - dLat),
+    Math.min(180, rawEast + dLng),
+    Math.min(85.0511, rawNorth + dLat),
+  ]
+}
+
+/** Fast axis-aligned bounding box intersection test (#182). */
+export function bboxesIntersect(a: GeoBbox, b: GeoBbox): boolean {
+  return a[2] >= b[0] && a[0] <= b[2] && a[3] >= b[1] && a[1] <= b[3]
+}
+
+function sqSegDist(p: [number, number], a: [number, number], b: [number, number]): number {
+  let x = a[0]
+  let y = a[1]
+  let dx = b[0] - x
+  let dy = b[1] - y
+  if (dx !== 0 || dy !== 0) {
+    const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy)
+    if (t > 1) {
+      x = b[0]
+      y = b[1]
+    }
+    else if (t > 0) {
+      x += dx * t
+      y += dy * t
+    }
+  }
+  dx = p[0] - x
+  dy = p[1] - y
+  return dx * dx + dy * dy
+}
+
+/** Ramer-Douglas-Peucker polyline simplification in coordinate units (#182). */
+export function simplifyLine(points: ReadonlyArray<[number, number]>, tolerance: number): Array<[number, number]> {
+  if (points.length <= 2 || tolerance <= 0) return points.map(p => [p[0], p[1]])
+  const sqTol = tolerance * tolerance
+  const keep = new Uint8Array(points.length)
+  keep[0] = 1
+  keep[points.length - 1] = 1
+  const stack: Array<[number, number]> = [[0, points.length - 1]]
+
+  while (stack.length > 0) {
+    const [first, last] = stack.pop()!
+    let maxDist = 0
+    let index = -1
+    for (let i = first + 1; i < last; i++) {
+      const dist = sqSegDist(points[i]!, points[first]!, points[last]!)
+      if (dist > maxDist) {
+        maxDist = dist
+        index = i
+      }
+    }
+    if (maxDist > sqTol && index !== -1) {
+      keep[index] = 1
+      stack.push([first, index], [index, last])
+    }
+  }
+
+  const out: Array<[number, number]> = []
+  for (let i = 0; i < points.length; i++) {
+    if (keep[i]) out.push([points[i]![0], points[i]![1]])
+  }
+  return out
+}
+
+function simplifyRing(ring: ReadonlyArray<[number, number]>, tolerance: number): Array<[number, number]> {
+  if (ring.length <= 4) return ring.map(p => [p[0], p[1]])
+  const simplified = simplifyLine(ring, tolerance)
+  if (simplified.length < 4) return ring.slice(0, 4).map(p => [p[0], p[1]])
+  const first = simplified[0]!
+  const last = simplified[simplified.length - 1]!
+  if (first[0] !== last[0] || first[1] !== last[1])
+    simplified.push([first[0], first[1]])
+  return simplified
+}
+
+/** Simplify a GeoJSON geometry using zoom-appropriate tolerance (~1.5 tile pixels at extent 4096, #182). */
+export function simplifyGeometryForZoom(geometry: GeoJsonGeometry, z: number): GeoJsonGeometry {
+  if (z >= 14 || geometry.type === 'Point' || geometry.type === 'MultiPoint')
+    return geometry
+  const tol = (360 / (2 ** z * 4096)) * 1.5
+  switch (geometry.type) {
+    case 'LineString':
+      return { type: 'LineString', coordinates: simplifyLine(geometry.coordinates, tol) }
+    case 'MultiLineString':
+      return { type: 'MultiLineString', coordinates: geometry.coordinates.map(line => simplifyLine(line, tol)) }
+    case 'Polygon':
+      return { type: 'Polygon', coordinates: geometry.coordinates.map(ring => simplifyRing(ring, tol)) }
+    case 'MultiPolygon':
+      return {
+        type: 'MultiPolygon',
+        coordinates: geometry.coordinates.map(poly => poly.map(ring => simplifyRing(ring, tol))),
+      }
+  }
+}
+
 /** Ray-casting point-in-ring test. */
 export function pointInRing(lng: number, lat: number, ring: ReadonlyArray<[number, number]>): boolean {
   let inside = false

@@ -30,15 +30,31 @@ export default new Action({
         throw new ApiError('missing_key', 'API key required')
 
       let body: Record<string, unknown>
-      try {
-        const parsed = await request.json()
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-          throw new ApiError('unprocessable', 'Request body must be a JSON object')
-        body = parsed as Record<string, unknown>
+      if (request.method === 'GET') {
+        body = {}
+        const rawPoints = request.get('points')
+        if (typeof rawPoints === 'string' && rawPoints.trim())
+          body.points = rawPoints.trim()
+        const rawLine = request.get('line') ?? request.get('polyline')
+        if (typeof rawLine === 'string' && rawLine.trim())
+          body.line = rawLine.trim()
+        const rawSamples = request.get('samples')
+        if (rawSamples !== undefined && rawSamples !== null && String(rawSamples).trim() !== '')
+          body.samples = Number(rawSamples)
+        const rawPrecision = request.get('precision')
+        if (rawPrecision === '5') body.precision = 5
       }
-      catch (err) {
-        if (err instanceof ApiError) throw err
-        throw new ApiError('invalid_parameter', 'Request body must be valid JSON')
+      else {
+        try {
+          const parsed = await request.json()
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+            throw new ApiError('unprocessable', 'Request body must be a JSON object')
+          body = parsed as Record<string, unknown>
+        }
+        catch (err) {
+          if (err instanceof ApiError) throw err
+          throw new ApiError('invalid_parameter', 'Request body must be valid JSON')
+        }
       }
 
       const maxPoints = maps.entitlements.elevationPointsPerRequest
@@ -80,13 +96,17 @@ export default new Action({
         })
       }
 
-      // Point list mode: `points`
-      if (!Array.isArray(body.points) || body.points.length === 0)
+      // Point list mode: `points` (array in POST, or semicolon-separated `lat,lng;lat,lng` in GET)
+      const isStringPoints = typeof body.points === 'string' && body.points.trim().length > 0
+      if (!isStringPoints && (!Array.isArray(body.points) || body.points.length === 0))
         throw invalidParameter('points', 'Provide points[] or line + samples')
-      if (body.points.length > maxPoints) {
+      const pointCount = isStringPoints
+        ? (body.points as string).split(';').filter(s => s.trim().length > 0).length
+        : (body.points as unknown[]).length
+      if (pointCount > maxPoints) {
         throw new ApiError(
           'plan_not_entitled',
-          `Requested ${body.points.length} elevation points exceeds the ${maps.entitlements.plan} plan limit of ${maxPoints}`,
+          `Requested ${pointCount} elevation points exceeds the ${maps.entitlements.plan} plan limit of ${maxPoints}`,
           { param: 'points', upgradeUrl: upgradeUrl() },
         )
       }

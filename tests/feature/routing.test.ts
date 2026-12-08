@@ -184,6 +184,23 @@ describe('M10 Routing, Matrix, Isochrone, Map Matching, Optimize and Elevation A
     expect(body.routes[0]!.steps[0]!.lanes?.[0]?.valid).toBe(true)
     expect(body.attribution).toContain('OpenStreetMap')
 
+    // geometries=polyline6 & geometries=geojson + origin/destination shorthand
+    const polyRes = await http.get('/v1/directions?origin=52.52,13.405&destination=52.5163,13.3777&geometries=polyline6', {
+      headers: { 'X-MapsHQ-Key': routingKey },
+    })
+    expect(polyRes.status).toBe(200)
+    const polyBody = await polyRes.json() as { geometries: string, routes: Array<{ geometry: string }> }
+    expect(polyBody.geometries).toBe('polyline6')
+    expect(typeof polyBody.routes[0]!.geometry).toBe('string')
+
+    const gjRes = await http.get('/v1/directions?origin=52.52,13.405&destination=52.5163,13.3777&geometries=geojson', {
+      headers: { 'X-MapsHQ-Key': routingKey },
+    })
+    expect(gjRes.status).toBe(200)
+    const gjBody = await gjRes.json() as { routes: Array<{ geometry: { type: string, coordinates: number[][] } }> }
+    expect(gjBody.routes[0]!.geometry.type).toBe('LineString')
+    expect(gjBody.routes[0]!.geometry.coordinates[0]![0]).toBeCloseTo(13.405, 3)
+
     // Invalid profile rejected with 400
     const bad = await http.get('/v1/directions?waypoints=52.52,13.405;52.5163,13.3777&profile=rocket', {
       headers: { 'X-MapsHQ-Key': routingKey },
@@ -349,5 +366,14 @@ describe('M10 Routing, Matrix, Isochrone, Map Matching, Optimize and Elevation A
     const prof = await profRes.json() as { mode: string, points: Array<{ distance: number, elevation: number | null }> }
     expect(prof.mode).toBe('profile')
     expect(prof.points.length).toBe(5)
+
+    // GET /v1/elevation?points=lat,lng;lat,lng shorthand
+    const getRes = await http.get('/v1/elevation?points=52.52,13.405;-40.0,-120.0', {
+      headers: { 'X-MapsHQ-Key': routingKey },
+    })
+    expect(getRes.status).toBe(200)
+    const getBody = await getRes.json() as { elevations: Array<number | null> }
+    expect(getBody.elevations[0]).toBeCloseTo(420, 0)
+    expect(getBody.elevations[1]).toBeNull()
   })
 })

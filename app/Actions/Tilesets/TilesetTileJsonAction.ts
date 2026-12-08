@@ -49,8 +49,16 @@ export default new Action({
         const z = Number(rawZ)
         const x = Number(rawX)
         const y = Number(String(rawY).replace(/\.mvt$|\.pbf$/i, ''))
-        const reader = new PMTiles(new FileSource(row.storagePath))
-        const tile = await reader.getTile(z, x, y)
+        const source = new FileSource(row.storagePath)
+        const tile = await (async () => {
+          try {
+            const reader = new PMTiles(source)
+            return await reader.getTile(z, x, y)
+          }
+          finally {
+            await source.close()
+          }
+        })()
         if (!tile || tile.data.byteLength === 0)
           return new Response(null, { status: 204 })
         return new Response(new Uint8Array(tile.data), {

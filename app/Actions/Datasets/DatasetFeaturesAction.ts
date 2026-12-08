@@ -8,7 +8,8 @@ import { upgradeUrl } from '../../Billing/policy'
 import Dataset from '../../Models/Dataset'
 import DatasetFeature from '../../Models/DatasetFeature'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
-import { GeoValidationError, validateGeoJsonGeometry } from '../../Support/Geo/geojson'
+import { circleBbox, GeoValidationError, validateGeoJsonGeometry } from '../../Support/Geo/geojson'
+import { haversineMeters } from '../../Support/Routing/engine'
 
 function presentFeature(row: Record<string, unknown>) {
   return {
@@ -68,6 +69,26 @@ export default new Action({
           bboxFilter = parts as [number, number, number, number]
         }
 
+        let nearFilter: { lat: number, lng: number, radius: number, bbox: [number, number, number, number] } | null = null
+        const rawNear = request.get('near')
+        if (typeof rawNear === 'string' && rawNear.trim()) {
+          const parts = rawNear.split(',').map(s => Number(s.trim()))
+          if (parts.length !== 2 || parts.some(n => !Number.isFinite(n)) || parts[0]! < -90 || parts[0]! > 90 || parts[1]! < -180 || parts[1]! > 180)
+            throw invalidParameter('near', 'near must be lat,lng in WGS84 degrees')
+          const rawRadius = request.get('radius')
+          const radius = rawRadius !== undefined && rawRadius !== null && String(rawRadius).trim() !== ''
+            ? Number(rawRadius)
+            : 1000
+          if (!Number.isFinite(radius) || radius <= 0 || radius > 500_000)
+            throw invalidParameter('radius', 'radius must be between 1 and 500000 meters')
+          nearFilter = {
+            lat: parts[0]!,
+            lng: parts[1]!,
+            radius,
+            bbox: circleBbox(parts[1]!, parts[0]!, radius),
+          }
+        }
+
         let rows = await DatasetFeature.where('dataset_id', dataset.id).get()
         if (bboxFilter) {
           const [w, s, e, n] = bboxFilter
@@ -75,11 +96,38 @@ export default new Action({
             Number(r.maxLng) >= w && Number(r.minLng) <= e
             && Number(r.maxLat) >= s && Number(r.minLat) <= n)
         }
+
+        let distanceById: Map<string, number> | null = null
+        if (nearFilter) {
+          const [w, s, e, n] = nearFilter.bbox
+          const origin = { lat: nearFilter.lat, lng: nearFilter.lng }
+          distanceById = new Map()
+          const nearby: Array<{ row: typeof rows[number], dist: number }> = []
+          for (const r of rows) {
+            if (Number(r.maxLng) < w || Number(r.minLng) > e || Number(r.maxLat) < s || Number(r.minLat) > n)
+              continue
+            const cLat = (Number(r.minLat) + Number(r.maxLat)) / 2
+            const cLng = (Number(r.minLng) + Number(r.maxLng)) / 2
+            const dist = haversineMeters(origin, { lat: cLat, lng: cLng })
+            if (dist <= nearFilter.radius) {
+              const rounded = Math.round(dist * 10) / 10
+              distanceById.set(String(r.featureId), rounded)
+              nearby.push({ row: r, dist })
+            }
+          }
+          nearby.sort((a, b) => a.dist - b.dist)
+          rows = nearby.map(entry => entry.row)
+        }
+
         const total = rows.length
         const page = rows.slice(offset, offset + limit)
         return new Response(JSON.stringify({
           type: 'FeatureCollection',
-          features: page.map(r => presentFeature(r as unknown as Record<string, unknown>)),
+          features: page.map((r) => {
+            const presented = presentFeature(r as unknown as Record<string, unknown>)
+            const dist = distanceById?.get(String(r.featureId))
+            return dist !== undefined ? { ...presented, distance_meters: dist } : presented
+          }),
           pagination: { total, limit, offset, has_more: offset + page.length < total },
         }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
       }

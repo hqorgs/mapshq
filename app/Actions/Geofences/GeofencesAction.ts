@@ -4,6 +4,8 @@ import { Action } from '@stacksjs/actions/runtime'
 import { apiKeyHasScopes } from '@stacksjs/auth'
 import { getTraceId } from '@stacksjs/router'
 import { upgradeUrl } from '../../Billing/policy'
+import Dataset from '../../Models/Dataset'
+import DatasetFeature from '../../Models/DatasetFeature'
 import Geofence from '../../Models/Geofence'
 import GeofenceState from '../../Models/GeofenceState'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
@@ -105,6 +107,21 @@ export default new Action({
         if (!name || name.length > 120)
           throw invalidParameter('name', 'name must be between 1 and 120 characters')
 
+        // Optional dataset_id import: pull a Polygon/MultiPolygon directly from a project dataset (#183)
+        if (typeof body.dataset_id === 'string' && body.dataset_id.trim() && body.geometry === undefined) {
+          const ds = await Dataset.where('public_id', body.dataset_id.trim()).first()
+          if (!ds || Number((ds as { project_id?: number }).project_id) !== maps.projectId)
+            throw new ApiError('not_found', `Dataset ${body.dataset_id} not found`)
+          const featId = typeof body.feature_id === 'string' && body.feature_id.trim() ? body.feature_id.trim() : null
+          const feat = featId
+            ? await DatasetFeature.where('dataset_id', ds.id).where('feature_id', featId).first()
+            : (await DatasetFeature.where('dataset_id', ds.id).get()).find(f => f.geometryType === 'Polygon' || f.geometryType === 'MultiPolygon')
+          if (!feat)
+            throw invalidParameter('dataset_id', 'Dataset does not contain a Polygon or MultiPolygon feature to import')
+          body.geometry = JSON.parse(String(feat.geometry))
+          if (!body.kind) body.kind = 'polygon'
+        }
+
         const kind = String(body.kind ?? (body.center ? 'circle' : 'polygon')).trim().toLowerCase()
         const { geometryJson, bbox } = parseFenceGeometry(kind, body)
         const dwellSeconds = body.dwell_seconds !== undefined ? Math.max(0, Math.min(3600, Number(body.dwell_seconds) || 0)) : 0
@@ -145,6 +162,28 @@ export default new Action({
       const row = await Geofence.where('public_id', id).first()
       if (!row || Number((row as { project_id?: number }).project_id) !== maps.projectId)
         throw new ApiError('not_found', `Geofence ${id} not found`)
+
+      const urlPath = new URL(request.url).pathname
+      if (method === 'GET' && urlPath.endsWith('/states')) {
+        const states = await GeofenceState.where('geofence_id', row.id).get()
+        return new Response(JSON.stringify({
+          geofence_id: row.publicId,
+          data: states.map(s => ({
+            subject_id: s.subjectId,
+            inside: Boolean(s.inside),
+            pending_inside: s.pendingInside === null || s.pendingInside === undefined ? null : Boolean(s.pendingInside),
+            pending_since: s.pendingSince ?? null,
+            last_seen_at: s.lastSeenAt ?? null,
+          })),
+        }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+      }
+
+      if (method === 'GET') {
+        return new Response(JSON.stringify(presentFence(row as unknown as Record<string, unknown>)), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        })
+      }
 
       if (method === 'PATCH') {
         let body: Record<string, unknown>

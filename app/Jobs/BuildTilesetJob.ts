@@ -8,7 +8,7 @@ import { Job } from '@stacksjs/queue'
 import { Compression, TileType, writePMTiles } from 'ts-maps/server'
 import DatasetFeature from '../Models/DatasetFeature'
 import Tileset from '../Models/Tileset'
-import { encodeMvtTile } from '../Support/Geo/geojson'
+import { bboxesIntersect, encodeMvtTile, simplifyGeometryForZoom, tileBounds } from '../Support/Geo/geojson'
 import { tilesInBbox } from '../Tiles/extracts'
 
 export interface BuildTilesetPayload {
@@ -58,7 +58,16 @@ export async function buildTilesetById(payload: BuildTilesetPayload): Promise<{ 
 
     const tiles: Array<{ z: number, x: number, y: number, data: Uint8Array }> = []
     for (const c of coords) {
-      const mvt = encodeMvtTile(layerName, parsedFeatures, c.z, c.x, c.y)
+      const tBbox = tileBounds(c.z, c.x, c.y, 0.05)
+      const tileFeatures = parsedFeatures
+        .filter(f => bboxesIntersect(f.bbox, tBbox))
+        .map(f => ({
+          id: f.id,
+          geometry: simplifyGeometryForZoom(f.geometry, c.z),
+          properties: f.properties,
+        }))
+      if (tileFeatures.length === 0) continue
+      const mvt = encodeMvtTile(layerName, tileFeatures, c.z, c.x, c.y)
       if (mvt.byteLength > 0)
         tiles.push({ z: c.z, x: c.x, y: c.y, data: mvt })
     }

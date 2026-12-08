@@ -167,7 +167,26 @@ describe('Milestone 11 Data Platform (#181–#185)', () => {
     expect(imp.imported).toBe(2)
     expect(imp.skipped).toBe(0)
 
-    // 4. Tilesets (#182): build PMTiles archive from Dataset, fetch TileJSON & MVT tile, rebuild to v2, delete archive
+    // 4. Dataset export + ?near= proximity search (#181)
+    const nearRes = await http.get(`/v1/datasets/${ds.id}/features?near=52.52,13.405&radius=5000`, {
+      headers: { 'X-MapsHQ-Key': project1Key },
+    })
+    expect(nearRes.status).toBe(200)
+    const nearBody = await nearRes.json() as { features: Array<{ id: string, distance_meters?: number }> }
+    expect(nearBody.features.length).toBeGreaterThanOrEqual(1)
+    expect(typeof nearBody.features[0]!.distance_meters).toBe('number')
+
+    const exportRes = await http.get(`/v1/datasets/${ds.id}/export`, {
+      headers: { 'X-MapsHQ-Key': project1Key },
+    })
+    expect(exportRes.status).toBe(200)
+    expect(exportRes.headers.get('content-type')).toContain('application/geo+json')
+    expect(exportRes.headers.get('content-disposition')).toContain('.geojson')
+    const exported = await exportRes.json() as { type: string, features: unknown[] }
+    expect(exported.type).toBe('FeatureCollection')
+    expect(exported.features.length).toBeGreaterThanOrEqual(2)
+
+    // 5. Tilesets (#182): build PMTiles archive from Dataset, fetch TileJSON & MVT tile, rebuild to v2, delete archive
     resetThrottle()
     const tsRes = await http.post('/v1/tilesets', {
       body: { dataset_id: ds.id, name: 'Stores Vector Tiles', minzoom: 0, maxzoom: 2 },
@@ -299,6 +318,17 @@ describe('Milestone 11 Data Platform (#181–#185)', () => {
     expect(jcBody.events).toHaveLength(1)
     expect(jcBody.events[0]!.type).toBe('geofence.entered')
     expect(jcBody.events[0]!.geofence_id).toBe(circ.id)
+
+    // Inspect single geofence and subject states (#183)
+    resetThrottle()
+    const showGf = await http.get(`/v1/geofences/${circ.id}`, { headers: { 'X-MapsHQ-Key': project1Key } })
+    expect(showGf.status).toBe(200)
+    expect(((await showGf.json()) as { id: string }).id).toBe(circ.id)
+
+    const statesRes = await http.get(`/v1/geofences/${circ.id}/states`, { headers: { 'X-MapsHQ-Key': project1Key } })
+    expect(statesRes.status).toBe(200)
+    const statesBody = await statesRes.json() as { data: Array<{ subject_id: string, inside: boolean }> }
+    expect(statesBody.data.some(s => s.subject_id === 'truck-42' && s.inside === true)).toBe(true)
 
     // Retention pruning deletes states older than 30 days
     const oldIso = new Date(Date.now() - 45 * 86_400_000).toISOString()

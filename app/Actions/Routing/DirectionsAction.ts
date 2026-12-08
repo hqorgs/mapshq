@@ -5,7 +5,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
-import { routingEngine } from '../../Support/Routing/engine'
+import { encodePolyline, routingEngine, type LatLngPoint } from '../../Support/Routing/engine'
 import { parsePointList, parseProfile } from '../../Support/Routing/params'
 import { touchNavigationSession } from '../../Support/Routing/session'
 
@@ -46,6 +46,7 @@ export default new Action({
       let language = 'en-US'
       let departAt: string | undefined
       let sessionToken: string | undefined
+      let geometries: 'points' | 'polyline6' | 'geojson' = 'points'
 
       if (request.method === 'POST') {
         let body: Record<string, unknown>
@@ -59,7 +60,7 @@ export default new Action({
           if (err instanceof ApiError) throw err
           throw new ApiError('invalid_parameter', 'Request body must be valid JSON')
         }
-        rawWaypoints = body.waypoints
+        rawWaypoints = body.waypoints ?? (body.origin && body.destination ? [body.origin, body.destination] : undefined)
         rawProfile = body.profile
         alternatives = body.alternatives === true || body.alternatives === 'true'
         if (typeof body.language === 'string' && body.language.trim())
@@ -68,9 +69,17 @@ export default new Action({
           departAt = body.departAt.trim()
         if (typeof body.session_token === 'string' && body.session_token.trim())
           sessionToken = body.session_token.trim()
+        if (typeof body.geometries === 'string' && body.geometries.trim()) {
+          const g = body.geometries.trim().toLowerCase()
+          if (g !== 'points' && g !== 'polyline6' && g !== 'geojson')
+            throw invalidParameter('geometries', 'geometries must be "points", "polyline6", or "geojson"')
+          geometries = g
+        }
       }
       else {
-        rawWaypoints = request.get('waypoints')
+        const origin = request.get('origin')
+        const destination = request.get('destination')
+        rawWaypoints = request.get('waypoints') ?? (origin && destination ? `${origin};${destination}` : undefined)
         rawProfile = request.get('profile')
         const rawAlt = request.get('alternatives')
         alternatives = rawAlt === 'true' || rawAlt === '1'
@@ -83,6 +92,13 @@ export default new Action({
         const rawToken = request.get('session_token')
         if (typeof rawToken === 'string' && rawToken.trim())
           sessionToken = rawToken.trim()
+        const rawGeom = request.get('geometries')
+        if (typeof rawGeom === 'string' && rawGeom.trim()) {
+          const g = rawGeom.trim().toLowerCase()
+          if (g !== 'points' && g !== 'polyline6' && g !== 'geojson')
+            throw invalidParameter('geometries', 'geometries must be "points", "polyline6", or "geojson"')
+          geometries = g
+        }
       }
 
       const maxWaypoints = Number(config.mapshq.routing.maxWaypoints || 25)
@@ -114,10 +130,21 @@ export default new Action({
         }
       }
 
+      const formattedRoutes = geometries === 'points'
+        ? routes
+        : routes.map((r) => {
+            const pts = r.geometry as LatLngPoint[]
+            const geometry = geometries === 'polyline6'
+              ? encodePolyline(pts, 6)
+              : { type: 'LineString' as const, coordinates: pts.map(p => [p.lng, p.lat] as [number, number]) }
+            return { ...r, geometry }
+          })
+
       return new Response(JSON.stringify({
-        routes,
+        routes: formattedRoutes,
         profile,
         language,
+        ...(geometries !== 'points' ? { geometries } : {}),
         ...(navSession ? { navigation_session: navSession } : {}),
         attribution: config.mapshq.routing.attribution,
       }), {

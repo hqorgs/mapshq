@@ -100,10 +100,35 @@ export default new Action({
         })
       }
 
-      // Project-isolated lookup for GET/PATCH/DELETE
+      // Project-isolated lookup for GET/PATCH/DELETE/EXPORT
       const row = await Dataset.where('public_id', id).first()
       if (!row || Number((row as { project_id?: number }).project_id) !== maps.projectId)
         throw new ApiError('not_found', `Dataset ${id} not found`)
+
+      const urlPath = new URL(request.url).pathname
+      if (method === 'GET' && urlPath.endsWith('/export')) {
+        const feats = await DatasetFeature.where('dataset_id', row.id).get()
+        const safeName = String(row.name || row.publicId).replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || row.publicId
+        const collection = {
+          type: 'FeatureCollection',
+          name: row.name,
+          features: feats.map(f => ({
+            type: 'Feature',
+            id: f.featureId,
+            geometry: JSON.parse(String(f.geometry)),
+            properties: JSON.parse(String(f.properties || '{}')),
+            bbox: [Number(f.minLng), Number(f.minLat), Number(f.maxLng), Number(f.maxLat)],
+          })),
+        }
+        return new Response(JSON.stringify(collection), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/geo+json; charset=utf-8',
+            'Content-Disposition': `attachment; filename="${safeName}.geojson"`,
+            'Cache-Control': 'no-store',
+          },
+        })
+      }
 
       if (method === 'GET') {
         return new Response(JSON.stringify(presentDataset(row as unknown as Record<string, unknown>)), {
