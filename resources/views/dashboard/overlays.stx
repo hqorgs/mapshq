@@ -1,0 +1,228 @@
+<script server>
+/**
+ * Private address overlays (#153): add, import and delete project-scoped
+ * warehouses, new developments and internal sites that merge into `/v1/suggest`
+ * and `/v1/search` exclusively for the project's keys.
+ */
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Private overlays'
+const navActive = '/dashboard/overlays'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface OverlayPlaceItem {
+  id: string
+  label: string
+  aliases: string[]
+  place_type: 'address' | 'place'
+  house_number: string | null
+  street: string | null
+  city: string | null
+  region: string | null
+  postcode: string | null
+  country: string
+  lat: number
+  lng: number
+}
+
+const loading = state(true)
+const error = state('')
+const notice = state('')
+const busy = state(false)
+const places = state<OverlayPlaceItem[]>([])
+const total = state(0)
+const planLimit = state<number | null>(null)
+const query = state('')
+
+const label = state('')
+const street = state('')
+const city = state('')
+const country = state('US')
+const lat = state('')
+const lng = state('')
+const aliases = state('')
+const csvText = state('')
+
+const routeInfo = useRoute()
+
+async function apiCall(path: string, method = 'GET', body?: unknown): Promise<{ status: number, data: any }> {
+  try {
+    const res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET'
+        ? { Accept: 'application/json' }
+        : withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (res.status === 401)
+      navigate(`/login?next=${encodeURIComponent(routeInfo.path)}`)
+    const data = await res.json().catch(() => ({}))
+    return { status: res.status, data }
+  }
+  catch {
+    return { status: 0, data: { detail: 'Network error. Please try again.' } }
+  }
+}
+
+async function load(): Promise<void> {
+  loading.set(true)
+  error.set('')
+  const q = query().trim()
+  const qs = q ? `?q=${encodeURIComponent(q)}` : ''
+  const res = await apiCall(`/api/overlays${qs}`)
+  loading.set(false)
+  if (res.status !== 200) {
+    error.set(String(res.data?.detail || res.data?.error || 'Could not load overlays.'))
+    return
+  }
+  places.set(Array.isArray(res.data.places) ? res.data.places : [])
+  total.set(Number(res.data.total ?? 0))
+  planLimit.set(res.data.limit === null || res.data.limit === undefined ? null : Number(res.data.limit))
+}
+
+async function addPlace(): Promise<void> {
+  error.set('')
+  notice.set('')
+  busy.set(true)
+  const res = await apiCall('/api/overlays', 'POST', {
+    label: label(),
+    street: street() || undefined,
+    city: city() || undefined,
+    country: country() || 'US',
+    lat: Number(lat()),
+    lng: Number(lng()),
+    aliases: aliases() ? aliases().split(',').map(s => s.trim()).filter(Boolean) : [],
+  })
+  busy.set(false)
+  if (res.status !== 201) {
+    error.set(String(res.data?.detail || res.data?.error || 'Could not create overlay place.'))
+    return
+  }
+  label.set('')
+  street.set('')
+  city.set('')
+  lat.set('')
+  lng.set('')
+  aliases.set('')
+  notice.set('Overlay place added.')
+  await load()
+}
+
+async function importCsv(): Promise<void> {
+  if (!csvText().trim())
+    return
+  error.set('')
+  notice.set('')
+  busy.set(true)
+  const res = await apiCall('/api/overlays/import', 'POST', { csv: csvText() })
+  busy.set(false)
+  if (res.status !== 200) {
+    error.set(String(res.data?.detail || res.data?.error || 'Import failed.'))
+    return
+  }
+  csvText.set('')
+  notice.set(`Imported ${res.data.imported ?? 0}, updated ${res.data.updated ?? 0} overlay place(s).`)
+  await load()
+}
+
+async function removePlace(id: string): Promise<void> {
+  error.set('')
+  notice.set('')
+  busy.set(true)
+  const res = await apiCall(`/api/overlays/${encodeURIComponent(id)}`, 'DELETE')
+  busy.set(false)
+  if (res.status !== 204 && res.status !== 200) {
+    error.set(String(res.data?.detail || res.data?.error || 'Could not delete overlay place.'))
+    return
+  }
+  notice.set('Overlay place removed.')
+  await load()
+}
+
+onMount(() => {
+  void load()
+})
+</script>
+
+@extends('dashboard')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-5xl">
+  <header class="flex flex-wrap gap-4 items-baseline justify-between">
+    <div>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">Private overlays</h1>
+      <p class="mt-1 text-fg-muted text-sm">Addresses and places that appear in suggest and search for this project's keys only.</p>
+    </div>
+    <div class="font-mono text-fg-muted text-sm" data-overlays="usage">
+      {{ total() }} / {{ planLimit() === null ? 'unlimited' : planLimit() }} places
+    </div>
+  </header>
+
+  <p :if="error()" class="px-4 py-3 text-danger text-sm bg-danger-soft border border-danger rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</p>
+
+  <section class="p-5 bg-surface border border-line rounded-panel">
+    <h2 class="font-medium text-base text-fg">Add a place</h2>
+    <div class="grid gap-3 grid-cols-1 md:grid-cols-3 mt-4">
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Label (e.g. Acme Warehouse North)" :value="label()" @input="label.set($event.target.value)" />
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Street (optional)" :value="street()" @input="street.set($event.target.value)" />
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="City (optional)" :value="city()" @input="city.set($event.target.value)" />
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Latitude" :value="lat()" @input="lat.set($event.target.value)" />
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Longitude" :value="lng()" @input="lng.set($event.target.value)" />
+      <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Country (US)" :value="country()" @input="country.set($event.target.value)" />
+    </div>
+    <div class="flex flex-wrap gap-3 items-center mt-3">
+      <input class="flex-1 px-3 py-2 min-w-48 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Aliases, comma-separated (optional)" :value="aliases()" @input="aliases.set($event.target.value)" />
+      <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="busy()" @click="addPlace()">Add overlay</button>
+    </div>
+  </section>
+
+  <section class="p-5 bg-surface border border-line rounded-panel">
+    <h2 class="font-medium text-base text-fg">Bulk CSV import</h2>
+    <p class="mt-1 text-fg-muted text-xs">Columns: <code>label,lat,lng,country,street,city,region,postcode,aliases</code></p>
+    <textarea rows="3" class="mt-3 p-3 w-full font-mono text-fg text-xs bg-canvas border border-line rounded-control" placeholder="label,lat,lng,country&#10;Warehouse North,40.7128,-74.006,US" :value="csvText()" @input="csvText.set($event.target.value)"></textarea>
+    <div class="mt-3">
+      <button type="button" class="px-4 py-2 font-medium text-fg text-sm bg-canvas border border-line rounded-control" :disabled="busy()" @click="importCsv()">Import CSV</button>
+    </div>
+  </section>
+
+  <section class="p-5 bg-surface border border-line rounded-panel">
+    <div class="flex flex-wrap gap-3 items-center justify-between mb-4">
+      <h2 class="font-medium text-base text-fg">Stored overlays</h2>
+      <div class="flex gap-2">
+        <input class="px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Filter by prefix…" :value="query()" @input="query.set($event.target.value)" />
+        <button type="button" class="px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" @click="load()">Search</button>
+      </div>
+    </div>
+
+    <p :if="loading()" class="text-fg-muted text-sm">Loading overlays…</p>
+    <p :if="!loading() && !places().length" class="text-fg-muted text-sm">No private overlays yet.</p>
+
+    <div :if="!loading() && places().length" class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-fg-muted border-b border-line">
+          <tr>
+            <th class="pr-4 py-2">Label</th>
+            <th class="pr-4 py-2">Location</th>
+            <th class="pr-4 py-2">Country</th>
+            <th class="py-2 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for="item in places()" class="border-b border-line">
+            <td class="pr-4 py-2 font-medium text-fg">{{ item.label }}</td>
+            <td class="pr-4 py-2 font-mono text-fg-muted text-xs">{{ item.lat.toFixed(5) }}, {{ item.lng.toFixed(5) }}</td>
+            <td class="pr-4 py-2 text-fg-muted">{{ item.country }}</td>
+            <td class="py-2 text-right">
+              <button type="button" class="text-danger text-xs hover:underline" :disabled="busy()" @click="removePlace(item.id)">Delete</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+@endsection

@@ -44,7 +44,7 @@ export default {
       description: 'Address autocomplete and geocoding for side projects, with MapsHQ attribution.',
       pricing: [],
       // A hard cap: past these the API answers 429 with an upgrade link (#80).
-      limits: { sessions: 10_000, requests: 10_000, geocode_permanent: 0, ratePerSecond: 10, seats: 1, postcodeAddresses: 25 },
+      limits: { sessions: 10_000, requests: 10_000, geocode_permanent: 0, ratePerSecond: 10, seats: 1, postcodeAddresses: 25, overlayPlaces: 100 },
       features: [],
     },
     {
@@ -60,7 +60,7 @@ export default {
         { key: 'mapshq_pro_requests_overage', price: 0.075, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
         { key: 'mapshq_pro_permanent_overage', price: 0.3, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 100_000, requests: 100_000, geocode_permanent: 10_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100 },
+      limits: { sessions: 100_000, requests: 100_000, geocode_permanent: 10_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100, overlayPlaces: 5_000 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_pro_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
@@ -81,7 +81,7 @@ export default {
         { key: 'mapshq_business_requests_overage', price: 0.05, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
         { key: 'mapshq_business_permanent_overage', price: 0.2, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 1_000_000, requests: 1_000_000, geocode_permanent: 100_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500 },
+      limits: { sessions: 1_000_000, requests: 1_000_000, geocode_permanent: 100_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500, overlayPlaces: 50_000 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_business_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },

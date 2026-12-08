@@ -115,6 +115,7 @@
     "OrderItem": true,
     "OutboundWebhookDelivery": true,
     "OutboundWebhookEndpoint": true,
+    "OverlayPlace": true,
     "Page": true,
     "PageRevision": true,
     "Password": true,

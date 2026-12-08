@@ -262,6 +262,14 @@ const mapshq = {
     timeoutMs: env.MAPS_STORE_TIMEOUT_MS ?? 50,
   },
 
+  /** Private per-project address overlays (#153, `app/Search/Overlay/OverlayLookup.ts`). */
+  overlays: {
+    /** Relevance score assigned to exact/prefix overlay matches so they rank above shared hits. */
+    boost: 0.98,
+    /** Maximum rows accepted in one bulk CSV/JSON import call. */
+    maxImportRows: 5_000,
+  },
+
   /** Shared `/v1` request parameters (#57, `app/Search/params.ts`). */
   params: {
     maxCountries: 10,

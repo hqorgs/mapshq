@@ -1340,6 +1340,29 @@ declare module '@stacksjs/database' {
       disabled_reason: string
       created_at: number | bigint
     }
+    overlay_places: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      project_id: number
+      label: string
+      normalized_name: string
+      aliases: string
+      normalized_aliases: string
+      place_type: "address" | "place"
+      house_number: string
+      street: string
+      unit: string
+      city: string
+      region: string
+      postcode: string
+      country: string
+      lat: number
+      lng: number
+    }
     page_revisions: {
       // columns
       id: number
@@ -2178,7 +2201,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces"
       quantity: number
       idempotency_key: string
       metadata: unknown

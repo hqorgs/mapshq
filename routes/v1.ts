@@ -48,3 +48,12 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
 route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
   route.get('/usage', 'Actions/Usage/UsageAction').monitor({ expect: [401] })
 })
+
+// Private per-project address overlays (#153): secret keys only; never metered.
+route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
+  route.get('/', 'Actions/Overlay/ListOverlaysAction')
+  route.post('/', 'Actions/Overlay/CreateOverlayAction').skipCsrf()
+  route.post('/import', 'Actions/Overlay/ImportOverlaysAction').skipCsrf()
+  route.patch('/{id}', 'Actions/Overlay/UpdateOverlayAction').skipCsrf()
+  route.delete('/{id}', 'Actions/Overlay/DeleteOverlayAction').skipCsrf()
+})

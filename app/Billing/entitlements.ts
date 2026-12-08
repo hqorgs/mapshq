@@ -38,6 +38,8 @@ export interface MapsEntitlements {
   seats: number | null
   /** The largest page of a postcode's addresses (`include=addresses`, #156). */
   postcodeAddresses: number
+  /** Maximum private overlay places per team/project (`null` is unlimited, #153). */
+  overlayPlaces: number | null
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -127,6 +129,7 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     ratePerSecond: required(limits, plan, 'ratePerSecond'),
     seats: limits.seats === null ? null : required(limits, plan, 'seats'),
     postcodeAddresses: required(limits, plan, 'postcodeAddresses'),
+    overlayPlaces: internal || limits.overlayPlaces === null ? null : (typeof limits.overlayPlaces === 'number' ? limits.overlayPlaces : 0),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

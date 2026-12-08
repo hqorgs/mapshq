@@ -127,6 +127,15 @@ route.group({ prefix: '/webhooks', middleware: ['auth', 'team', 'terms', 'twoFac
   route.post('/{endpoint}/deliveries/{delivery}/redeliver', 'Actions/Webhook/RedeliverWebhookAction').middleware('throttle:30,1')
 })
 
+// Private per-project address overlays (#153): dashboard management routes.
+route.group({ prefix: '/overlays', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('keys.manage')] }, () => {
+  route.get('/', 'Actions/Overlay/ListOverlaysAction')
+  route.post('/', 'Actions/Overlay/CreateOverlayAction')
+  route.post('/import', 'Actions/Overlay/ImportOverlaysAction')
+  route.patch('/{id}', 'Actions/Overlay/UpdateOverlayAction')
+  route.delete('/{id}', 'Actions/Overlay/DeleteOverlayAction')
+})
+
 // The current team's plan (#77): owners and billing members only. Checkout
 // and plan changes accept an Idempotency-Key header. Stripe's webhook, which
 // writes what these start, is the framework's POST /webhooks/payments (#78).

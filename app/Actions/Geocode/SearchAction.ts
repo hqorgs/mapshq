@@ -7,6 +7,7 @@ import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { debugAllowed } from '../../Search/debug'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
+import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -57,23 +58,41 @@ export default new Action({
       })
       const includes = parseInclude(request.get('include'))
       const permanent = Boolean((request as { _permanent?: boolean })._permanent)
+      const projectId = (request as { _maps?: { projectId?: number } })._maps?.projectId
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
       const deps = await suggestDeps()
-      const outcome = await suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, deps, suggestConfig())
+      const [outcome, overlayHits] = await Promise.all([
+        suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, deps, suggestConfig()),
+        searchOverlays(projectId, q, {
+          limit: params.limit,
+          ...(params.countries ? { countries: params.countries } : {}),
+          ...(params.bbox ? { bbox: params.bbox } : {}),
+          ...(params.proximity ? { proximity: params.proximity } : {}),
+        }),
+      ])
       let body = outcome.body
       if (permanent) {
         const filtered = filterPermanentResults(body.results, await storableSources(), deps.attribution)
-        body = { results: filtered.results, attribution: filtered.attribution, storage: 'permanent' }
+        const permanentOverlays = overlayHits.map(r => ({ ...r, properties: { ...(r.properties ?? {}), permanent: true } }))
+        body = {
+          results: mergeOverlayResults(filtered.results, permanentOverlays, params.limit),
+          attribution: filtered.attribution,
+          storage: 'permanent',
+        }
       }
       else {
-        body = { ...body, storage: 'temporary' }
+        body = {
+          ...body,
+          results: mergeOverlayResults(body.results, overlayHits, params.limit),
+          storage: 'temporary',
+        }
       }
       const headers = new Headers({
         'Content-Type': 'application/json',
         'Server-Timing': serverTiming(outcome.timings),
         'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
-        'Cache-Control': outcome.degraded || debug || permanent ? 'no-store' : 'private, max-age=60',
+        'Cache-Control': outcome.degraded || debug || permanent || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')

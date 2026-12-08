@@ -99,6 +99,7 @@ declare global {
   const DataSource: typeof import('../../../app/Models/DataSource')['default']
   const GeocodeBatch: typeof import('../../../app/Models/GeocodeBatch')['default']
   const IndexBuild: typeof import('../../../app/Models/IndexBuild')['default']
+  const OverlayPlace: typeof import('../../../app/Models/OverlayPlace')['default']
   const Project: typeof import('../../../app/Models/Project')['default']
   const QuotaGrant: typeof import('../../../app/Models/QuotaGrant')['default']
   const RequestStat: typeof import('../../../app/Models/RequestStat')['default']

@@ -7,6 +7,7 @@ import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
 import { debugAllowed } from '../../Search/debug'
+import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -65,10 +66,21 @@ export default new Action({
       })
 
       const token = parseSessionToken(request.get('session_token'))
-      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'key'> })._maps
+      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key'> })._maps
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
-      const outcome = await suggest({ q, params, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig())
+      const [outcome, overlayHits] = await Promise.all([
+        suggest({ q, params, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig()),
+        searchOverlays(maps?.projectId, q, {
+          limit: params.limit,
+          ...(params.countries ? { countries: params.countries } : {}),
+          ...(params.bbox ? { bbox: params.bbox } : {}),
+          ...(params.proximity ? { proximity: params.proximity } : {}),
+        }),
+      ])
+      const body = overlayHits.length
+        ? { ...outcome.body, results: mergeOverlayResults(outcome.body.results, overlayHits, params.limit) }
+        : outcome.body
       // Counted once the answer is known: a failed request is never billed (#75).
       const teamId = maps?.teamId
       const billing = await suggestCall(token, teamId)
@@ -76,7 +88,7 @@ export default new Action({
       const headers = new Headers({
         'Content-Type': 'application/json',
         'Server-Timing': serverTiming(outcome.timings),
-        'Cache-Control': outcome.degraded || debug ? 'no-store' : 'private, max-age=60',
+        'Cache-Control': outcome.degraded || debug || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
@@ -86,8 +98,8 @@ export default new Action({
       if (billing.restarted)
         headers.set('X-MapsHQ-Session', 'new') // the token's limit was reached, it was closed by a retrieve, or it went idle
       // For the request log (#102, app/Support/requestLog.ts).
-      Object.assign(request, { _resultCount: outcome.body.results.length })
-      return new Response(JSON.stringify(outcome.body), { status: 200, headers })
+      Object.assign(request, { _resultCount: body.results.length })
+      return new Response(JSON.stringify(body), { status: 200, headers })
     }
     catch (error) {
       // The router's id: the client's `X-Request-Id` when well-formed, else its own (#63).
