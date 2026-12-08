@@ -283,7 +283,7 @@ const mapshq = {
     roundTrip: {
       sample: Number(env.MAPS_COVERAGE_SAMPLE ?? 2000),
       seed: 1,
-      failGate: String(env.MAPS_COVERAGE_FAIL_GATE) === 'true',
+      failGate: env.MAPS_COVERAGE_FAIL_GATE ?? false,
       thresholds: {
         rooftop: { top1: 0.9, top5: 0.97 },
         interpolated: { top1: 0.85, top5: 0.95 },
@@ -561,8 +561,8 @@ const mapshq = {
    * successful build in `staleDays` raises an alert there.
    */
   refresh: {
-    enabled: String(env.MAPS_REFRESH_ENABLED) === 'true',
-    publish: (env.MAPS_REFRESH_PUBLISH === 'auto' ? 'auto' : 'approval') as 'auto' | 'approval',
+    enabled: env.MAPS_REFRESH_ENABLED ?? false,
+    publish: env.MAPS_REFRESH_PUBLISH ?? 'approval',
     staleDays: Number(env.MAPS_REFRESH_STALE_DAYS ?? 45),
     reportEmail: env.MAPS_REFRESH_REPORT_EMAIL || '',
     /** What an hour of the builder machine (#38) costs, in US dollars, for the report's cost line; 0 leaves cost out. */
