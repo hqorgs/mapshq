@@ -255,7 +255,14 @@ interface RouteWeight {
 /** The scripts a cold load of `route` downloads before and after the first paint. */
 async function weigh(route: string, headers: Record<string, string> = {}): Promise<RouteWeight> {
   const res = await fetch(new URL(route, base), { redirect: 'manual', headers: { Accept: 'text/html', ...headers } })
-  expect(res.status).toBe(200)
+  // What the server set and where it sent the request, by cookie name only:
+  // a signed-in page that answers anything but 200 is a session that stopped
+  // working, and these say why (#130).
+  const cookies = res.headers.getSetCookie().map(line => line.split('=')[0]).join(', ')
+  if (res.status !== 200)
+    throw new Error(`${route} answered ${res.status}${res.headers.get('location') ? ` to ${res.headers.get('location')}` : ''}${cookies ? `, setting ${cookies}` : ''}`)
+  if (cookies && headers.Cookie)
+    console.info(`${route} set ${cookies} on a signed-in load`)
   const html = await res.text()
   const headEnd = html.search(/<\/head>/i)
   const weight: RouteWeight = { blocking: 0, total: 0, blockers: [] }
