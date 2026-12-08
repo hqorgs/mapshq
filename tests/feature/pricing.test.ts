@@ -6,7 +6,7 @@ import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { planOverage } from '../../app/Billing/policy'
 import mapshq from '../../config/mapshq'
 import saas from '../../config/saas'
-import { cheapest, estimateAll, estimatePlan, units } from '../../resources/data/estimate'
+import { cheapest, dollars, estimateAll, estimatePlan, units } from '../../resources/data/estimate'
 import type { Translator } from '../../app/Support/i18n'
 import type { PricingPagePlan } from '../../resources/data/pricing'
 import { translator } from '../../app/Support/i18n'
@@ -84,6 +84,26 @@ describe('the calculator (#116)', () => {
     expect(units('1500.9')).toBe(1500)
     expect(units('-3')).toBe(0)
     expect(units('')).toBe(0)
+  })
+
+  it('formats amounts with one formatter per locale (#130)', () => {
+    // Built for each amount, the formatters were half the page's hydration on a phone.
+    const NumberFormat = Intl.NumberFormat
+    let made = 0
+    Intl.NumberFormat = function (...args: ConstructorParameters<typeof NumberFormat>) {
+      made++
+      return new NumberFormat(...args)
+    } as unknown as typeof Intl.NumberFormat
+    try {
+      const amounts = Array.from({ length: 50 }, (_, i) => dollars(i * 12_345, 'en-GB'))
+      expect(amounts[1]).toBe('US$123.45')
+      expect(dollars(152_900, 'de-DE').replace(/\s/g, ' ')).toBe('1.529,00 $')
+      expect(dollars(152_900, 'de-DE')).toBe(dollars(152_900, 'de-DE'))
+      expect(made).toBeLessThanOrEqual(2)
+    }
+    finally {
+      Intl.NumberFormat = NumberFormat
+    }
   })
 })
 

@@ -103,7 +103,19 @@ export function cheapest(plans: readonly EstimatePlan[], usage: EstimateMeters):
   return best
 }
 
+/*
+ * One formatter per locale. Making an Intl.NumberFormat is far dearer than
+ * using one: built for each amount, the pricing calculator's first render
+ * spent 150 ms of a 294 ms hydration on a phone-speed CPU doing it (#130).
+ */
+const formatters = new Map<string, Intl.NumberFormat>()
+
 /** Cents as dollars, in the locale `tag` writes: `$1,529.00`, `1.529,00 $`. */
 export function dollars(cents: number, tag = 'en-US'): string {
-  return new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)
+  let format = formatters.get(tag)
+  if (!format) {
+    format = new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    formatters.set(tag, format)
+  }
+  return format.format(cents / 100)
 }
