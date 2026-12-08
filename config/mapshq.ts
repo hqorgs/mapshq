@@ -442,15 +442,18 @@ const mapshq = {
     },
   },
 
-  /** Hosted and custom map styles (#162, #169, app/Tiles/styles.ts). */
+  /** Hosted and custom map styles, glyphs and sprites (#162, #163, #164, #169). */
   styles: {
     builtin: ['light', 'dark'] as const,
     hybridAvailable: false,
-    /** Filled in when glyph hosting (#163) is enabled, e.g. `https://api.mapshq.org/v1/fonts/{fontstack}/{range}.pbf`. */
-    glyphsUrl: '',
-    /** Filled in when sprite hosting (#164) is enabled, e.g. `https://api.mapshq.org/v1/sprites/v1/sprite`. */
-    spriteUrl: '',
+    /** Glyph PBF template URL served by `ServeGlyphsAction` (#163). */
+    glyphsUrl: 'https://api.mapshq.org/v1/fonts/{fontstack}/{range}.pbf',
+    /** Sprite base URL served by `ServeSpritesAction` (#164). */
+    spriteUrl: 'https://api.mapshq.org/v1/sprites/v1/sprite',
     storageDir: 'storage/maps/styles',
+    glyphsDir: 'storage/maps/assets/fonts',
+    spritesDir: 'storage/maps/assets/sprites',
+    spriteVersion: 'v1',
   },
 
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */

@@ -49,6 +49,12 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/styles/{spec}', 'Actions/Styles/ShowStyleAction')
 })
 
+// Static map assets (#163 glyphs, #164 sprites): immutable public CDN assets with CORS.
+route.group({ middleware: ['cors'] }, () => {
+  route.get('/fonts/{fontstack}/{range}', 'Actions/Tiles/ServeGlyphsAction')
+  route.get('/sprites/{version}/{file}', 'Actions/Tiles/ServeSpritesAction')
+})
+
 // Usage (#83): secret keys with `usage:read`; never metered.
 route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
   route.get('/usage', 'Actions/Usage/UsageAction').monitor({ expect: [401] })
