@@ -62,7 +62,7 @@ const menuOpen = state(false)
           >{{ language.code }}</button>
         @endforeach
       </div>
-      <ThemeToggle variant="button" />
+      <ThemeToggle variant="button" :label="tr.t('theme.label')" :themeLabel="tr.t('theme.current')" :lightLabel="tr.t('theme.light')" :darkLabel="tr.t('theme.dark')" :systemLabel="tr.t('theme.system')" />
       <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
       <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{{ tr.t('common.get_key') }}</a>
       <button
@@ -78,7 +78,7 @@ const menuOpen = state(false)
     </div>
   </div>
 
-  <Drawer id="site-menu" :open="menuOpen()" @close="menuOpen.set(false)" position="left" size="sm" title="{{ tr.t('header.menu') }}">
+  <Drawer id="site-menu" :open="menuOpen()" @close="menuOpen.set(false)" position="left" size="sm" title="{{ tr.t('header.menu') }}" :closeLabel="tr.t('header.close_menu')">
     <nav aria-label="{{ tr.t('header.main_nav') }}" class="flex flex-col gap-1 p-4">
       @foreach(links as link)
         <a href="{{ link.href }}" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(link.current)aria-current="page"@endif>{{ link.text }}</a>

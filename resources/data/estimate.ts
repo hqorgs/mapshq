@@ -103,7 +103,7 @@ export function cheapest(plans: readonly EstimatePlan[], usage: EstimateMeters):
   return best
 }
 
-/** Cents as dollars: `$1,529.00`. */
-export function dollars(cents: number): string {
-  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+/** Cents as dollars, in the locale `tag` writes: `$1,529.00`, `1.529,00 $`. */
+export function dollars(cents: number, tag = 'en-US'): string {
+  return new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)
 }

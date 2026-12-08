@@ -9,10 +9,14 @@
   purpose: stx reads directives inside comments too, and a layout whose
   comment names its own extends line extends itself forever. --}}
 <script server>
+import { translator } from '~/app/Support/i18n'
+
 /** What the pages this layout wraps may declare in their own server script. */
 interface InheritedContext {
   navActive?: string
 }
+
+const tr = await translator()
 </script>
 <!DOCTYPE html>
 <html lang="en">
@@ -22,7 +26,7 @@ interface InheritedContext {
     @include('head')
   </head>
   <body class="flex flex-col min-h-screen antialiased text-fg bg-page">
-    <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">Skip to content</a>
+    <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">{{ tr.t('common.skip_to_content') }}</a>
     <SiteHeader :active="typeof navActive !== 'undefined' ? navActive : ''" />
     <main id="main" tabindex="-1" class="flex-1 w-full">
       @yield('content')

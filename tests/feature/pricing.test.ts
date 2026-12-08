@@ -5,7 +5,10 @@ import { planOverage } from '../../app/Billing/policy'
 import mapshq from '../../config/mapshq'
 import saas from '../../config/saas'
 import { cheapest, estimateAll, estimatePlan, units } from '../../resources/data/estimate'
-import { estimatePlans, FEATURE_LABELS, perThousand, pricingPlans, pricingStructuredData } from '../../resources/data/pricing'
+import type { Translator } from '../../app/Support/i18n'
+import type { PricingPagePlan } from '../../resources/data/pricing'
+import { translator } from '../../app/Support/i18n'
+import { estimatePlans, FEATURES, perThousand, pricingPlans as plansFor, pricingStructuredData } from '../../resources/data/pricing'
 
 /**
  * The pricing page (#116): everything on it comes from config/saas.ts, every
@@ -25,8 +28,12 @@ const PLANS = saas.plans as unknown as ConfigPlan[]
 const plan = (key: string) => estimatePlans.find(p => p.key === key)!
 
 let html = ''
+let tr: Translator
+let pricingPlans: PricingPagePlan[]
 
 beforeAll(async () => {
+  tr = await translator('en')
+  pricingPlans = plansFor(tr)
   html = await renderTemplate('resources/views/pricing.stx', { options: await loadStxConfig(process.cwd()) })
 }, 60_000)
 
@@ -82,7 +89,7 @@ describe('plan data from config/saas.ts (#116)', () => {
   it('labels every feature a plan grants, so none is left off the page', () => {
     const granted = new Set(PLANS.flatMap(p => p.features))
     for (const feature of granted)
-      expect(FEATURE_LABELS[feature], `config/saas.ts grants "${feature}" but the pricing page has no label for it`).toBeTruthy()
+      expect(FEATURES as readonly string[], `config/saas.ts grants "${feature}" but the pricing page does not list it`).toContain(feature)
   })
 
   it('takes every price, allowance and overage rate from the plan definitions', () => {
@@ -96,7 +103,7 @@ describe('plan data from config/saas.ts (#116)', () => {
       expect(shown.features!.ratePerSecond).toBe(config.limits.ratePerSecond)
       expect(shown.features!.seats).toBe(config.limits.seats)
     }
-    expect(perThousand(0.15)).toBe('$1.50 per 1,000')
+    expect(perThousand(tr, 0.15)).toBe('$1.50 per 1,000')
     expect(pricingPlans.find(p => p.id === 'pro')!.features!.overage_sessions).toBe('$1.50 per 1,000')
     expect(pricingPlans.find(p => p.id === 'free')!.features!.overage_sessions).toBe('Hard cap')
   })
@@ -117,7 +124,7 @@ describe('plan data from config/saas.ts (#116)', () => {
   })
 
   it('describes every offer for search results', () => {
-    const data = pricingStructuredData() as { offers: Array<{ name: string, price: string }> }
+    const data = pricingStructuredData(tr) as { offers: Array<{ name: string, price: string }> }
     expect(data.offers.map(o => [o.name, o.price])).toEqual([
       ['Free', '0'],
       ['Pro, monthly', '29.00'],

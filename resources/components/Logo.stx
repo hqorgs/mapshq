@@ -5,11 +5,14 @@
   "Docs". The colours are the accent roles, so the admin area's violet accent
   reaches the mark too. --}}
 <script server>
+import { translator } from '~/app/Support/i18n'
+
+const tr = await translator()
 export const href = $props.href || '/'
 export const size = $props.size === 'sm' ? 'sm' : 'md'
 export const wordmark = $bool($props.wordmark, true)
 export const label = $props.label || ''
-export const ariaLabel = label ? `MapsHQ ${label}` : 'MapsHQ home'
+export const ariaLabel = label ? `MapsHQ ${label}` : tr.t('common.home_link')
 export const markClasses = size === 'sm' ? 'size-6' : 'size-8'
 export const textClasses = size === 'sm' ? 'text-base' : 'text-lg'
 </script>

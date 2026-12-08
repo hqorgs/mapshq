@@ -46,14 +46,26 @@ the site header moves between the two. The test checks:
 - both files have the same keys;
 - every `{placeholder}` survives translation;
 - every key the code uses exists;
-- the German home page has no English left.
+- the German home and pricing pages have no English left, in their text or in the names a screen
+  reader reads (`aria-label`, `title`, `alt`, `placeholder`).
+
+Sentences with inline markup (a `<code>`, a link) use `tr.rich(key, html)`: the translation is
+escaped, and each `{name}` is replaced by markup the view builds, so a translator moves the link
+without touching HTML. The pricing calculator writes a few words in the browser; the view passes
+those and the locale's `Intl` tag through the client payload.
+
+stx components that write words of their own take them as props. The page passes them all, but a
+prop newer than the installed stx release is ignored and its English default shows. The check
+reads the installed components and skips those strings until the release that takes them is
+installed: the pricing table's `labels` (stx 34957ec4808) and the theme toggle's `label` and
+`themeLabel` (stx 478c9e4, b0c1f05e372).
 
 ```bash
 env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/i18n/locales.test.ts
 ```
 
-The home page and the site header and footer are translated. Further pages are being moved over one
-at a time.
+The home page, the pricing page, and the layout, header and footer every marketing page shares are
+translated. Further pages are being moved over one at a time.
 
 ## Dark mode
 
