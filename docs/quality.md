@@ -125,7 +125,7 @@ weight, so any growth is a deliberate choice.
 | Dashboard overview | 86 KB | 140 KB |
 | API keys | 85 KB | 143 KB |
 | Usage | 92 KB | 150 KB |
-| Playground | 395 KB | 460 KB |
+| Playground | 80 KB | 145 KB |
 
 For the dashboard, the test registers a member through the real sign-up form and weighs each page
 with that session.
@@ -134,9 +134,11 @@ Import stx composables from their own module (`@stacksjs/stx/composables/use-key
 the barrel. A page's module registry serves an imported module whole, and the barrel added 38 KB of
 blocking script to every dashboard page (stacksjs/stx#2333).
 
-The playground's map imports ts-maps and follows the page's state, so it can't be a deferred
-island. Until stx can load a module lazily (stacksjs/stx#2332), the playground is held to its
-current weight.
+The playground's map follows the page's state, so it can't be a deferred island. It is meant to
+load ts-maps with `await import('ts-maps')` once the page is up, which stx c1962bc39af serves as a
+separate file (stacksjs/stx#2332). stx 0.2.1020 and earlier leave that call unbundled, so until a
+later release is installed the map imports ts-maps statically. While it does, the playground is held
+to 395 KB blocking and 460 KB in total.
 
 The coverage map is a `client="visible"` island, so ts-maps (288 KB) loads when the map scrolls
 into view. stx 38194788653 makes that work. Until a release with that change is installed, the
@@ -154,6 +156,17 @@ with the member's session cookie and points Lighthouse at it. Each route must st
 | Largest contentful paint | 2.5 s |
 | Total blocking time (the lab measure of interaction latency) | 200 ms |
 | Cumulative layout shift | 0.1 |
+
+Five pages are over a bar for a reason fixed upstream. Until the release with the fix is installed,
+each is held to its CI measurement plus about 10 per cent, so it can't get worse. Each hold lifts
+on its own once the upgrade is installed (`HELD_VITALS` in the test):
+
+| Page | Held to | Fixed by |
+|---|---|---|
+| `/` | TBT 1.7 s | stx c95d1a5b72a: color mode no longer forces a layout on load |
+| `/coverage` | LCP 3.5 s | stx 38194788653: the map's modules load with the island |
+| `/login`, `/register` | CLS 1 and 0.16 | stacks e9a232713e: the forms render complete from the server, reaching the app with `buddy upgrade` |
+| `/dashboard/playground` | LCP 4 s | stx c1962bc39af, then the map's switch to `import()` |
 
 ```bash
 bun test ./tests/perf/budgets.test.ts
