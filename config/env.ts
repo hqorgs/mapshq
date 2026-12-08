@@ -624,6 +624,12 @@ const envSchema = defineEnv({
     default: '2026-11-18.0',
   },
 
+  // The TIGER/Line vintage (a year) for US address ranges (#28, `buddy maps:tiger`).
+  MAPS_TIGER_VINTAGE: {
+    validation: schema.string(),
+    default: '2026',
+  },
+
   // The cache store, which rate limits count in (#74, config/cache.ts):
   // Redis in production unless set: memory, redis, singlestore or sqlite.
   CACHE_DRIVER: {

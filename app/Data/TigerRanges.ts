@@ -1,0 +1,389 @@
+/**
+ * US Census TIGER/Line address ranges (#28), staged for interpolation.
+ *
+ *   <build>/tiger/country=US/ranges-staged.parquet  every usable range side, with its match key
+ *   <build>/tiger/country=US/ranges.parquet         one row per edge side, joined to a street id
+ *   <build>/tiger/country=US/report.json            counts, the join rate and conflicts
+ *
+ * **Staging.** DuckDB's spatial extension reads each county's ADDRFEAT
+ * shapefile straight from its zip and emits one row per side that has house
+ * numbers. Bun then turns each row into a range:
+ * - the lower number first, with the end of the line it belongs to;
+ * - the side's parity (`odd`, `even` or `all`);
+ * - its five-digit ZIP code;
+ * - the street's match key, `canonicalText` under the US profile (the
+ *   shared fold, with street types and directionals in one form, so
+ *   `N Main St` meets `North Main Street`).
+ *
+ * A side whose numbers are not whole numbers (Queens' `12-34`), or that has
+ * no street name or no line, is counted and dropped.
+ *
+ * **Join.** A range belongs to the street whose conflated address points
+ * (#33) share its match key and ZIP code. Where several streets do (one
+ * name in two localities of a ZIP), the one whose points are nearest the
+ * range's midpoint wins. An edge listed under several names keeps the name
+ * that joins, so each edge side appears once.
+ *
+ * **Conflicts.** A range conflicts with the address points it covers (same
+ * street, a number inside the span, the side's parity) when a point lies
+ * more than `CONFLICT_RADIUS_M` from where the range puts that number.
+ * Conflicting ranges are kept, flagged and counted: whether such a range is
+ * used is the interpolation's decision (#146), not this stage's.
+ *
+ * Writing ranges into Tier 2 is #35; this stage only prepares them.
+ */
+
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { canonicalText } from '../Search/CountryProfile'
+import { profileFor } from '../Search/profiles/index'
+import { conflatedFile } from './Conflation'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { freshWriter } from './sink'
+import { STATE_BY_FIPS } from './sources/tiger'
+import { quoteSql, sha256File } from './Staging'
+
+/** Bump when the staged or joined output changes for the same input. */
+export const TIGER_RANGES_VERSION = 1
+
+/** A covered address point farther than this from where the range puts its number is a conflict. */
+export const CONFLICT_RADIUS_M = 150
+
+export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'no_geometry'] as const
+export type TigerDropReason = typeof TIGER_DROP_REASONS[number]
+
+export type RangeParity = 'odd' | 'even' | 'all'
+
+export const tigerDir = (buildDir: string): string => join(buildDir, 'tiger', 'country=US')
+export const stagedRangesFile = (buildDir: string): string => join(tigerDir(buildDir), 'ranges-staged.parquet')
+export const rangesFile = (buildDir: string): string => join(tigerDir(buildDir), 'ranges.parquet')
+export const tigerReportFile = (buildDir: string): string => join(tigerDir(buildDir), 'report.json')
+
+/** One county's ADDRFEAT file on disk. */
+export interface TigerCountyFile {
+  /** Five-digit county FIPS code. */
+  county: string
+  /** The zip as downloaded. */
+  path: string
+}
+
+/** A side of an ADDRFEAT record as DuckDB reads it. */
+export interface RawRangeSide {
+  tlid: string
+  side: 'L' | 'R'
+  street: string | null
+  from_hn: string | null
+  to_hn: string | null
+  parity: string | null
+  zip: string | null
+  offset_flag: string | null
+  start_lat: number | null
+  start_lng: number | null
+  end_lat: number | null
+  end_lng: number | null
+}
+
+/** A staged range side. */
+export interface StagedRange {
+  tlid: string
+  side: 'L' | 'R'
+  state: string
+  county: string
+  street: string
+  street_match: string
+  zip: string | null
+  from_hn: number
+  to_hn: number
+  parity: RangeParity
+  /** The point of `from_hn`, and of `to_hn`, in microdegrees. */
+  start_lat_e6: number
+  start_lng_e6: number
+  end_lat_e6: number
+  end_lng_e6: number
+  /** TIGER's `OFFSET` flag: the range is set off the edge it is drawn on. */
+  offset: boolean
+}
+
+const STAGED_COLUMNS = {
+  tlid: 'VARCHAR',
+  side: 'VARCHAR',
+  state: 'VARCHAR',
+  county: 'VARCHAR',
+  street: 'VARCHAR',
+  street_match: 'VARCHAR',
+  zip: 'VARCHAR',
+  from_hn: 'BIGINT',
+  to_hn: 'BIGINT',
+  parity: 'VARCHAR',
+  start_lat_e6: 'INTEGER',
+  start_lng_e6: 'INTEGER',
+  end_lat_e6: 'INTEGER',
+  end_lng_e6: 'INTEGER',
+  offset: 'BOOLEAN',
+} as const
+
+const columnsSpec = (columns: Readonly<Record<string, string>>): string =>
+  `{${Object.entries(columns).map(([name, type]) => `${quoteSql(name)}: ${quoteSql(type)}`).join(', ')}}`
+
+/** The DuckDB query that lists the numbered sides of one county's ADDRFEAT file. */
+export function rangeSidesSql(file: TigerCountyFile): string {
+  const shp = `${file.path.replace(/^.*\//, '').replace(/\.zip$/, '')}.shp`
+  const source = `ST_Read(${quoteSql(`/vsizip/${file.path}/${shp}`)})`
+  return `INSTALL spatial; LOAD spatial;
+SELECT
+  CAST(TLID AS VARCHAR) AS tlid, side, FULLNAME AS street, from_hn, to_hn, parity, zip, offset_flag,
+  ST_Y(ST_StartPoint(geom)) AS start_lat, ST_X(ST_StartPoint(geom)) AS start_lng,
+  ST_Y(ST_EndPoint(geom)) AS end_lat, ST_X(ST_EndPoint(geom)) AS end_lng
+FROM (
+  SELECT TLID, 'L' AS side, FULLNAME, LFROMHN AS from_hn, LTOHN AS to_hn, PARITYL AS parity, ZIPL AS zip, OFFSETL AS offset_flag, geom FROM ${source}
+  UNION ALL
+  SELECT TLID, 'R' AS side, FULLNAME, RFROMHN, RTOHN, PARITYR, ZIPR, OFFSETR, geom FROM ${source}
+)
+WHERE nullif(trim(from_hn), '') IS NOT NULL OR nullif(trim(to_hn), '') IS NOT NULL;`
+}
+
+const WHOLE = /^\d+$/
+
+/** The parity of a side: TIGER's code when it has one, else what the two numbers share. */
+export function rangeParity(code: string | null, low: number, high: number): RangeParity {
+  const c = (code ?? '').trim().toUpperCase()
+  if (c === 'O')
+    return 'odd'
+  if (c === 'E')
+    return 'even'
+  if (c === 'B')
+    return 'all'
+  if (low % 2 === high % 2)
+    return low % 2 === 1 ? 'odd' : 'even'
+  return 'all'
+}
+
+/**
+ * One raw side as a staged range, or why it is dropped. `matchKey` turns a
+ * street name into its match key (cached by the caller).
+ */
+export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (street: string) => string): StagedRange | TigerDropReason {
+  const street = raw.street?.trim() ?? ''
+  if (!street)
+    return 'no_street'
+  const fromText = raw.from_hn?.trim() || raw.to_hn?.trim() || ''
+  const toText = raw.to_hn?.trim() || fromText
+  if (!WHOLE.test(fromText) || !WHOLE.test(toText))
+    return 'non_numeric'
+  if ([raw.start_lat, raw.start_lng, raw.end_lat, raw.end_lng].some(v => typeof v !== 'number' || !Number.isFinite(v)))
+    return 'no_geometry'
+  const from = Number(fromText)
+  const to = Number(toText)
+  const e6 = (v: number | null): number => Math.round(v! * 1e6)
+  // The lower number first, with the end of the line it belongs to.
+  const reversed = from > to
+  const zip = raw.zip?.trim() ?? ''
+  return {
+    tlid: raw.tlid,
+    side: raw.side,
+    state: STATE_BY_FIPS[county.slice(0, 2)] ?? '',
+    county,
+    street,
+    street_match: matchKey(street),
+    zip: /^\d{5}$/.test(zip) ? zip : null,
+    from_hn: reversed ? to : from,
+    to_hn: reversed ? from : to,
+    parity: rangeParity(raw.parity, Math.min(from, to), Math.max(from, to)),
+    start_lat_e6: e6(reversed ? raw.end_lat : raw.start_lat),
+    start_lng_e6: e6(reversed ? raw.end_lng : raw.start_lng),
+    end_lat_e6: e6(reversed ? raw.start_lat : raw.end_lat),
+    end_lng_e6: e6(reversed ? raw.start_lng : raw.end_lng),
+    offset: (raw.offset_flag ?? '').trim().toUpperCase() === 'Y',
+  }
+}
+
+/** The US match key of a street name: folded, street types and directionals in one form. */
+export function usStreetMatcher(): (street: string) => string {
+  const profile = profileFor('US')
+  if (!profile)
+    throw new Error('No US country profile')
+  const cache = new Map<string, string>()
+  return (street) => {
+    let key = cache.get(street)
+    if (key === undefined) {
+      key = canonicalText(street, profile)
+      cache.set(street, key)
+    }
+    return key
+  }
+}
+
+export interface TigerReport {
+  tigerRangesVersion: number
+  vintage: string
+  counties: number
+  /** Numbered sides read, one per name of an edge. */
+  sides: number
+  staged: number
+  dropped: Record<TigerDropReason, number>
+  /** Set by the join; absent until it runs. */
+  join?: TigerJoinReport
+}
+
+export interface TigerJoinReport {
+  conflatedSha256: string
+  /** Edge sides, each once whatever its names. */
+  ranges: number
+  /** Ranges with a five-digit ZIP code, the ones a street can be found for. */
+  joinable: number
+  joined: number
+  /** joined / joinable. */
+  joinRate: number
+  /** Joined ranges covering at least one address point. */
+  withPoints: number
+  conflicted: number
+  /** conflicted / withPoints. */
+  conflictRate: number
+}
+
+export interface StageTigerOptions {
+  buildDir: string
+  vintage: string
+  files: readonly TigerCountyFile[]
+  onProgress?: (fraction: number, message: string) => void | Promise<void>
+}
+
+/** Stages the ranges of every county file. Replaces an earlier staging and drops its join. */
+export async function stageTigerRanges(options: StageTigerOptions): Promise<TigerReport> {
+  const dir = tigerDir(options.buildDir)
+  mkdirSync(dir, { recursive: true })
+  const ndjson = join(dir, 'ranges-staged.ndjson')
+  const out = stagedRangesFile(options.buildDir)
+  const tmp = `${out}.tmp`
+  const writer = freshWriter(ndjson)
+  const matchKey = usStreetMatcher()
+  const dropped = Object.fromEntries(TIGER_DROP_REASONS.map(reason => [reason, 0])) as Record<TigerDropReason, number>
+  let sides = 0
+  let staged = 0
+  try {
+    for (const [index, file] of options.files.entries()) {
+      for await (const raw of duckdbRows<RawRangeSide>(rangeSidesSql(file))) {
+        sides++
+        const range = stageRangeSide(raw, file.county, matchKey)
+        if (typeof range === 'string') {
+          dropped[range]++
+          continue
+        }
+        staged++
+        writer.write(`${JSON.stringify(range)}\n`)
+      }
+      await options.onProgress?.((index + 1) / options.files.length, `staged county ${file.county}`)
+    }
+  }
+  finally {
+    await writer.end()
+  }
+  rmSync(tmp, { force: true })
+  await duckdbExec(`COPY (SELECT * FROM read_json(${quoteSql(ndjson)}, format = 'newline_delimited', columns = ${columnsSpec(STAGED_COLUMNS)}) ORDER BY zip, street_match, tlid, side) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd);`)
+  renameSync(tmp, out)
+  rmSync(ndjson, { force: true })
+  rmSync(rangesFile(options.buildDir), { force: true })
+  const report: TigerReport = { tigerRangesVersion: TIGER_RANGES_VERSION, vintage: options.vintage, counties: options.files.length, sides, staged, dropped }
+  await Bun.write(tigerReportFile(options.buildDir), `${JSON.stringify(report, null, 2)}\n`)
+  return report
+}
+
+/** Metres between two points given in degrees (equirectangular; exact enough at street scale). */
+const metresSql = (lat1: string, lng1: string, lat2: string, lng2: string): string =>
+  `111320.0 * sqrt(pow(${lat1} - ${lat2}, 2) + pow((${lng1} - ${lng2}) * cos(radians((${lat1} + ${lat2}) / 2)), 2))`
+
+/** The statements that join staged ranges to conflated streets and write `out`. */
+export function joinRangesSql(input: { staged: string, conflated: string, matches: string, out: string }): string {
+  const deg = (column: string): string => `(${column} / 1e6)`
+  const midLat = `((${deg('r.start_lat_e6')} + ${deg('r.end_lat_e6')}) / 2)`
+  const midLng = `((${deg('r.start_lng_e6')} + ${deg('r.end_lng_e6')}) / 2)`
+  const n = 'CAST(a.number AS BIGINT)'
+  const t = `CASE WHEN b.to_hn > b.from_hn THEN (${n} - b.from_hn)::DOUBLE / (b.to_hn - b.from_hn) ELSE 0.5 END`
+  const expectedLat = `(${deg('b.start_lat_e6')} + ${t} * (${deg('b.end_lat_e6')} - ${deg('b.start_lat_e6')}))`
+  const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
+  return `
+CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street_fold: 'VARCHAR', street_match: 'VARCHAR'});
+CREATE TEMP TABLE a AS
+  SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.number, c.lat, c.lon
+  FROM read_parquet(${quoteSql(input.conflated)}) c JOIN m ON m.street_fold = c.street_fold
+  WHERE c.country = 'US' AND NOT c.duplicate AND c.street_id IS NOT NULL;
+CREATE TEMP TABLE s AS
+  SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon FROM a WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
+CREATE TEMP TABLE best AS
+  SELECT * EXCLUDE (d, rn) FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY street_id IS NULL, d, street) AS rn
+    FROM (
+      SELECT r.*, s.street_id,
+        CASE WHEN s.street_id IS NULL THEN NULL ELSE ${metresSql(midLat, midLng, 's.lat', 's.lon')} END AS d
+      FROM read_parquet(${quoteSql(input.staged)}) r
+      LEFT JOIN s ON r.zip IS NOT NULL AND s.street_match = r.street_match AND s.zip = r.zip
+    )
+  ) WHERE rn = 1;
+CREATE TEMP TABLE conf AS
+  SELECT b.tlid, b.side, count(*) AS points,
+    count(*) FILTER (WHERE ${metresSql(expectedLat, expectedLng, 'a.lat', 'a.lon')} > ${CONFLICT_RADIUS_M}) AS conflicts
+  FROM best b JOIN a ON a.street_id = b.street_id
+  WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]+')
+    AND ${n} BETWEEN b.from_hn AND b.to_hn
+    AND (b.parity = 'all' OR (b.parity = 'odd') = (${n} % 2 = 1))
+  GROUP BY b.tlid, b.side;
+COPY (
+  SELECT b.* EXCLUDE (street_match), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict
+  FROM best b LEFT JOIN conf c USING (tlid, side)
+  ORDER BY b.street_id NULLS LAST, b.from_hn, b.tlid, b.side
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
+}
+
+/**
+ * Joins the staged ranges to the conflated US streets of the same build and
+ * writes `ranges.parquet`, adding the join's counts to the report.
+ */
+export async function joinTigerRanges(buildDir: string): Promise<TigerReport> {
+  const reportPath = tigerReportFile(buildDir)
+  const staged = stagedRangesFile(buildDir)
+  if (!existsSync(staged) || !existsSync(reportPath))
+    throw new Error(`No staged TIGER ranges in ${tigerDir(buildDir)}: stage them first`)
+  const conflated = conflatedFile(buildDir, 'US')
+  if (!existsSync(conflated))
+    throw new Error(`No conflated US addresses at ${conflated}: conflate the US first (#33)`)
+  const report = await Bun.file(reportPath).json() as TigerReport
+  const dir = tigerDir(buildDir)
+
+  // The fold is Bun's, never a SQL imitation: DuckDB lists the distinct
+  // folded streets, Bun gives each its match key, DuckDB joins them back.
+  const matches = join(dir, 'street-matches.ndjson')
+  const matchKey = usStreetMatcher()
+  const writer = freshWriter(matches)
+  try {
+    for await (const row of duckdbRows<{ street_fold: string }>(`SELECT DISTINCT street_fold FROM read_parquet(${quoteSql(conflated)}) WHERE country = 'US' AND street_fold IS NOT NULL AND street_fold <> ''`))
+      writer.write(`${JSON.stringify({ street_fold: row.street_fold, street_match: matchKey(row.street_fold) })}\n`)
+  }
+  finally {
+    await writer.end()
+  }
+
+  const out = rangesFile(buildDir)
+  const tmp = `${out}.tmp`
+  rmSync(tmp, { force: true })
+  await duckdbExec(joinRangesSql({ staged, conflated, matches, out: tmp }))
+  renameSync(tmp, out)
+  rmSync(matches, { force: true })
+
+  let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number } | undefined
+  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted FROM read_parquet(${quoteSql(out)})`))
+    counts = row
+  const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0 }
+  const ratio = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 10_000) / 10_000 : 0)
+  report.join = {
+    conflatedSha256: await sha256File(conflated),
+    ranges: Number(c.ranges),
+    joinable: Number(c.joinable),
+    joined: Number(c.joined),
+    joinRate: ratio(Number(c.joined), Number(c.joinable)),
+    withPoints: Number(c.with_points),
+    conflicted: Number(c.conflicted),
+    conflictRate: ratio(Number(c.conflicted), Number(c.with_points)),
+  }
+  await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`)
+  return report
+}

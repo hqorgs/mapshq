@@ -27,7 +27,7 @@ export function buildProgressId(buildId: number): string {
 }
 
 /** `config.mapshq.build`: the builds directory and the pinned Overture release. */
-export function buildConfig(): { dir: string, overtureRelease: string } {
+export function buildConfig(): { dir: string, overtureRelease: string, tigerVintage: string } {
   return config.mapshq.build
 }
 

@@ -12,7 +12,8 @@ import { parseIp } from '../../app/Support/ipAddress'
  * either dataset.
  */
 
-export interface ZipFile { name: string, text: string, method?: 0 | 8, date?: string }
+/** A file for `zipBytes`: its text, or its bytes for a binary file (a shapefile). */
+export interface ZipFile { name: string, text?: string, bytes?: Uint8Array, method?: 0 | 8, date?: string }
 
 /** A zip archive of `files` (stored or deflated), with DOS dates from `date` (`YYYY-MM-DD`). */
 export function zipBytes(files: ZipFile[]): Uint8Array {
@@ -20,7 +21,7 @@ export function zipBytes(files: ZipFile[]): Uint8Array {
   const centrals: Uint8Array[] = []
   let offset = 0
   for (const file of files) {
-    const data = new TextEncoder().encode(file.text)
+    const data = file.bytes ?? new TextEncoder().encode(file.text ?? '')
     const method = file.method ?? 8
     const body = method === 8 ? new Uint8Array(deflateRawSync(data)) : data
     const crc = Bun.hash.crc32(data) >>> 0

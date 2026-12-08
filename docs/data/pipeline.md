@@ -178,6 +178,45 @@ The release's manifest, the release gate and publication to the artifacts bucket
   so an unchanged shard keeps its hash, and fixed-size zstd frames keep its bytes identical too.
 - Counts per country go to `CountryCoverage`, shards to `BuildArtifact` with their content hash.
 
+## US address ranges (#28)
+
+The Census Bureau's TIGER/Line ADDRFEAT files give every US street edge a from and to house
+number, a parity and a ZIP code for each side. They are what interpolation (#146) works from where
+no address point exists. Licence row S34: a US federal work. Credit "U.S. Census Bureau,
+TIGER/Line"; interpolated results must say so; "TIGER" never names a MapsHQ product or plan.
+
+```bash
+buddy maps:tiger --release 2026-11-18.0 --states DC,MD   # one or more states
+buddy maps:tiger --release 2026-11-18.0                  # every state and territory, 3,227 counties
+buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the US is reconflated
+```
+
+- **Vintage.** `config.mapshq.build.tigerVintage` (`MAPS_TIGER_VINTAGE`, default `2026`) or
+  `--vintage`. It is recorded as a `SourceRelease` of the `tiger-us` source, whose URL is the
+  vintage's ADDRFEAT directory. The command refuses while that source is blocked.
+- **Downloads.** One zip per county, listed from the vintage's directory and kept under
+  `<build dir>/sources/tiger/<vintage>/` between builds. A file already there is not fetched again,
+  and a new one is renamed into place only once complete.
+- **Staging** (`app/Data/TigerRanges.ts`, `tiger/country=US/ranges-staged.parquet`). Each numbered
+  side of each record becomes one row, with its state, county, ZIP code, parity (`odd`, `even` or
+  `all`, from the parity code or from the two numbers) and the line's end points. A range written
+  high to low is turned round, together with its end points, so `from_hn` always belongs to the
+  `start` point. The match key is `canonicalText` under the US profile, so `N Main St` meets
+  `North Main Street`. Dropped and counted in the report: sides with no street name, sides whose
+  numbers are not plain integers (the hyphenated Queens style), and sides without a line.
+- **Join** (`tiger/country=US/ranges.parquet`). Needs the build's conflated US addresses. Each edge
+  side is kept once, whatever its names, and joined to the conflated street with the same match key
+  and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. The
+  folded street names are keyed in Bun and handed to DuckDB, never folded in SQL.
+- **Conflicts.** For each joined range, the address points it covers (in the range, same parity)
+  are compared with where interpolation along the edge would put them. A range with a point more
+  than 150 m off (`CONFLICT_RADIUS_M`) is flagged `conflict`, with its `points` and `conflicts`
+  counts, so interpolation (#146) can prefer the points to a range that disagrees with them.
+- **Report.** `tiger/country=US/report.json`: counties, sides read, staged and dropped by reason,
+  then for the join the share of ranges with a ZIP code that found a street (`joinRate`) and the
+  share of ranges with points that conflict (`conflictRate`), with the SHA-256 of the conflated
+  file it was joined against.
+
 ## Importance
 
 Formula version 1, documented at the top of `app/Data/Importance.ts`: capped-log address count,
