@@ -18,8 +18,8 @@ import type { GeoParams } from './params'
 import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
-import type { StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
-import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
+import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
 import type { ResultEnvelope } from './types'
@@ -70,6 +70,8 @@ export interface SuggestDeps {
     lookupPostcodeAddresses?: (code: string, country: string, page: { limit: number, offset: number }) => Promise<PostcodeAddressLookup>
     /** The streets a verification key names (#141, `POST /v1/verify`). */
     lookupStreetKey?: (country: string, postcode: string, name: string) => Promise<StreetKeyLookup>
+    /** Nearest address points from Tier 2 zoom-16 quadkey cells (#140, `GET /v1/reverse`). */
+    lookupReverseCells?: (point: LatLng, options: { radiusMeters: number, limit: number, country?: string }) => Promise<ReverseCellLookup>
   } | null
   /** Active release id, reported in `X-MapsHQ-Release` even when Tier 2 is not probed. */
   release?: string

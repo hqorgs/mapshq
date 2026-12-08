@@ -28,7 +28,22 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 - `source` is the store's global source table: blobs refer to sources by `source.id`, and the
   resolved address reports `source.slug`.
 - `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
-  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets` and `street_keys`.
+  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets`, `street_keys` and `cells`.
+
+Every shard also carries the reverse-geocoding spatial cell table (#140):
+
+```sql
+CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL);
+```
+
+- `cell.quadkey` is the zoom-16 Web Mercator tile encoded as an unsigned 32-bit Morton integer
+  (bit-interleaved `y` and `x`, identical to the 16-digit base-4 quadkey string).
+- `cell.entries` packs every non-range address point whose coordinate falls in that tile, sorted by
+  `(street_id, hn_index)`. `GET /v1/reverse` reads the containing cell and overlapping neighbours
+  through the Tier 2 worker pool, picks the nearest points within the search radius, and resolves
+  their `street.hn` rows in the same worker turn.
+- The table is read only when it exists: a file built before it answers `supported: false`, and
+  reverse geocoding falls back to street centroids and places.
 
 Every shard also has address verification's key index (#141):
 
@@ -132,6 +147,24 @@ unit     := string:varint dLat:zigzag dLng:zigzag
 
 The decoder checks every count against the bytes left and every index against its table, so a
 corrupt blob fails with `Tier2FormatError` instead of allocating or reading out of bounds.
+
+## Cell blob
+
+Each row of `cell` holds a packed version 1 blob (`app/Search/tier2/CellReader.ts`):
+
+```text
+cell_blob := version:u8 entryCount:varint cell_entry*
+cell_entry := streetIdDelta:varint hnIndex:varint dLat:zigzag dLng:zigzag
+```
+
+- `version` is 1. A decoder refuses any other value.
+- Entries are sorted by `(streetId, hnIndex)`, where `streetId` is the 63-bit `street.id` and
+  `hnIndex` is the 0-based index into `decodeStreet(street.hn).entries`.
+- `streetIdDelta` is an unsigned LEB128 64-bit delta from the previous entry's `streetId` (the
+  first is from 0), so addresses on the same street in one cell encode `streetIdDelta` in one byte.
+- `dLat` and `dLng` are zigzag-encoded deltas in millionths of a degree (`1e-6`) from the tile's
+  deterministic south-west corner (`tileOriginE6`).
+- Every count and coordinate is bounds-checked, failing with `Tier2FormatError` on corruption.
 
 ## Lookup
 

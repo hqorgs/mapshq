@@ -7,11 +7,13 @@
  * Files are opened by `openStoreFile` (`tier2/reader.ts`).
  */
 
-import type { PostcodeAddress, PostcodeAddressPage, PostcodeHit, StreetKeyHits, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
+import type { PostcodeAddress, PostcodeAddressPage, PostcodeHit, ReverseCellAddress, ReverseCellHits, StreetKeyHits, StreetResult, WorkerReply, WorkerRequest } from './AddressStore'
+import type { HouseNumberEntry } from './tier2/codec'
 import type { StoreFile } from './tier2/reader'
 import type { RedirectFile } from './redirects'
 import { openRedirects } from './redirects'
 import { unitPostcodeKey } from '../Data/PostcodePatterns'
+import { findNearestInCells } from './tier2/CellReader'
 import { decodeStreet, scanHouseNumberWithCount } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
@@ -122,6 +124,64 @@ function streetKey(release: number, country: string, postcode: string, name: str
   return { supported: true, ids: [...ids] }
 }
 
+/**
+ * Nearest address points within `radiusMeters` of `(lat, lng)` from the
+ * zoom-16 quadkey `cell` table (#140), resolved against `street.hn` in the
+ * same worker turn.
+ */
+function reverseCells(release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string): ReverseCellHits {
+  const { all, byName } = shardsFor(release)
+  const pool = (country ? byName.get(country.toLowerCase()) : undefined) ?? all
+  const candidates = pool.filter(s => s.cell)
+  if (!candidates.length) return { supported: false, hits: [] }
+
+  const raw: Array<{ shard: Shard, streetId: string, hnIndex: number, latE6: number, lngE6: number, distanceMeters: number }> = []
+  for (const shard of candidates) {
+    const found = findNearestInCells(
+      (qk) => {
+        const row = shard.cell!.get(qk) as { entries: Uint8Array } | null
+        return row?.entries ?? null
+      },
+      { lat, lng },
+      radiusMeters,
+      limit,
+    )
+    for (const hit of found) raw.push({ shard, ...hit })
+  }
+  raw.sort((a, b) =>
+    a.distanceMeters - b.distanceMeters
+    || a.streetId.localeCompare(b.streetId)
+    || a.hnIndex - b.hnIndex)
+
+  const streetCache = new Map<string, HouseNumberEntry[]>()
+  const hits: ReverseCellAddress[] = []
+  for (const item of raw.slice(0, limit)) {
+    const cacheKey = `${item.shard.name}:${item.streetId}`
+    let entries = streetCache.get(cacheKey)
+    if (!entries) {
+      const row = item.shard.street.get(BigInt(item.streetId)) as { hn: Uint8Array } | null
+      if (!row) continue
+      entries = decodeStreet(row.hn, item.shard.sources).entries
+      streetCache.set(cacheKey, entries)
+    }
+    const entry = entries[item.hnIndex]
+    if (!entry) continue
+    hits.push({
+      streetId: item.streetId,
+      houseNumber: entry.houseNumber,
+      unit: entry.isAddress ? null : (entry.units?.[0]?.unit ?? null),
+      latE6: entry.latE6,
+      lngE6: entry.lngE6,
+      postcode: entry.postcode ?? null,
+      placement: entry.placement,
+      source: entry.source ?? item.shard.sources[entry.sourceId] ?? 'mapshq',
+      distanceMeters: item.distanceMeters,
+      shard: item.shard.name,
+    })
+  }
+  return { supported: true, hits }
+}
+
 function reply(message: WorkerReply): void {
   self.postMessage(message)
 }
@@ -184,6 +244,13 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           break
         }
         reply({ type: 'streetKey', req: msg.req, ...streetKey(msg.release, msg.country, msg.postcode, msg.name) })
+        break
+      case 'reverseCells':
+        if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
+          reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
+          break
+        }
+        reply({ type: 'reverseCells', req: msg.req, ...reverseCells(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.country) })
         break
       case 'redirect': {
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {

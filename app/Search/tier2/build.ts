@@ -20,7 +20,9 @@ import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { unitPostcodeKey } from '../../Data/PostcodePatterns'
 import { NORMALIZATION_VERSION } from '../normalize'
-import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses } from './codec'
+import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses, toDegrees } from './codec'
+import { encodeCellBlob, latLngToQuadkey } from './CellReader'
+import type { CellEntry } from './CellReader'
 import { verifyKeyOf } from './verifyKey'
 
 /** `PRAGMA application_id` of every Tier 2 file: 'MHQ2'. */
@@ -69,6 +71,8 @@ export interface BuildAddressStoreOptions {
   verify?: boolean
   /** Record per-street blob byte lengths in `blobSizes` (default `true`; disable in production jobs to save ~56 MB/shard). */
   collectSizes?: boolean
+  /** Emit the zoom-16 quadkey `cell` table for address-level reverse geocoding (#140). Default true. */
+  buildCells?: boolean
   /**
    * Full unit postcodes of the shard's country (#30, app/Data/Postcodes.ts), for the
    * `postcode` table `GET /v1/postcodes` reads (#156). No table when absent. A code
@@ -103,6 +107,8 @@ export interface AddressStoreManifest {
   postcodeStreets: number
   /** Rows of the `street_key` table (postcode, canonical street name and street id) address verification reads (#141). */
   streetKeys: number
+  /** Rows of the zoom-16 quadkey `cell` table reverse geocoding reads (#140). */
+  cells: number
   sources: string[]
   quickCheck: string
   quickCheckMs: number
@@ -166,6 +172,7 @@ async function sha256(file: string): Promise<string> {
 export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> | Iterable<StreetAddresses>, options: BuildAddressStoreOptions): Promise<BuildAddressStoreResult> {
   const verify = options.verify ?? true
   const collectSizes = options.collectSizes ?? true
+  const buildCells = options.buildCells ?? true
   const file = storeFileName(options.shard)
   const path = join(options.outDir, file)
   const manifestPath = join(options.outDir, manifestFileName(options.shard))
@@ -192,6 +199,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let postcodeCount = 0
   let postcodeStreetCount = 0
   let streetKeyCount = 0
+  let cellCount = 0
   const country = (options.country ?? options.shard).toUpperCase()
   let verified = 0
   let blobBytes = 0
@@ -208,8 +216,13 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     // Address verification's key index (#141): a full postcode and a canonical
     // street name to the streets with an address written that way.
     db.run('CREATE TABLE street_key (postcode TEXT NOT NULL, name TEXT NOT NULL, street_id INTEGER NOT NULL, PRIMARY KEY (postcode, name, street_id)) WITHOUT ROWID')
+    if (buildCells) {
+      db.run('CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL)')
+      db.run('CREATE TEMP TABLE cell_stage (quadkey INTEGER NOT NULL, street_id INTEGER NOT NULL, hn_index INTEGER NOT NULL, lat_e6 INTEGER NOT NULL, lng_e6 INTEGER NOT NULL)')
+    }
     const insert = db.prepare('INSERT INTO street (id, hn) VALUES (?, ?)')
     const addStreetKey = db.prepare('INSERT OR IGNORE INTO street_key (postcode, name, street_id) VALUES (?, ?, ?)')
+    const addCellPoint = buildCells ? db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, ?, ?, ?)') : undefined
     // A street repeats its spelling and postcode on most addresses: key each pair once.
     const keyCache = new Map<string, string | null>()
     const keyOf = (postcode: string, street: string): string | null => {
@@ -252,11 +265,20 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         ...(a.range ? { range: a.range } : {}),
       }))
       const blob = encodeStreet(input)
+      const decoded = (verify || buildCells) ? decodeStreet(blob) : undefined
       if (verify) {
-        assertSameAddresses(street.id, input, toAddresses(decodeStreet(blob).entries))
+        assertSameAddresses(street.id, input, toAddresses(decoded!.entries))
         verified += input.length
       }
       insert.run(street.id, blob)
+      if (addCellPoint && decoded) {
+        for (let hnIndex = 0; hnIndex < decoded.entries.length; hnIndex++) {
+          const e = decoded.entries[hnIndex]!
+          if (e.placement === 'range') continue
+          const qk = latLngToQuadkey(toDegrees(e.latE6), toDegrees(e.lngE6))
+          addCellPoint.run(qk, street.id, hnIndex, e.latE6, e.lngE6)
+        }
+      }
       const keys = new Set<string>()
       for (const a of street.addresses) {
         if (!a.postcode || !a.street) continue
@@ -300,7 +322,46 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     }
     db.run('COMMIT')
     addStreetKey.finalize()
+    addCellPoint?.finalize()
     streetKeyCount = Number((db.query('SELECT count(*) AS n FROM street_key').get() as { n: number | bigint }).n)
+
+    if (buildCells) {
+      const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
+      const stageRows = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
+      let currentQk = -1
+      let bucket: CellEntry[] = []
+      let pendingCells = 0
+      db.run('BEGIN')
+      for (const row of stageRows.iterate() as Iterable<{ quadkey: number | bigint, street_id: number | bigint, hn_index: number | bigint, lat_e6: number | bigint, lng_e6: number | bigint }>) {
+        const qk = Number(row.quadkey)
+        if (qk !== currentQk) {
+          if (bucket.length) {
+            insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
+            cellCount++
+            if (++pendingCells === 20_000) {
+              db.run('COMMIT')
+              db.run('BEGIN')
+              pendingCells = 0
+            }
+          }
+          currentQk = qk
+          bucket = []
+        }
+        bucket.push({
+          streetId: BigInt(row.street_id),
+          hnIndex: Number(row.hn_index),
+          latE6: Number(row.lat_e6),
+          lngE6: Number(row.lng_e6),
+        })
+      }
+      if (bucket.length) {
+        insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
+        cellCount++
+      }
+      db.run('COMMIT')
+      insertCell.finalize()
+      db.run('DROP TABLE cell_stage')
+    }
 
     if (options.postcodes) {
       db.run(`CREATE TABLE postcode (
@@ -365,6 +426,7 @@ ON CONFLICT (code) DO UPDATE SET
         postcodes: String(postcodeCount),
         postcode_streets: String(postcodeStreetCount),
         street_keys: String(streetKeyCount),
+        cells: String(cellCount),
       }
       for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
     })()
@@ -406,6 +468,7 @@ ON CONFLICT (code) DO UPDATE SET
     postcodes: postcodeCount,
     postcodeStreets: postcodeStreetCount,
     streetKeys: streetKeyCount,
+    cells: cellCount,
     sources,
     quickCheck,
     quickCheckMs: Math.round(quickCheckMs),
@@ -413,6 +476,111 @@ ON CONFLICT (code) DO UPDATE SET
   }
   await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
   return { manifest, path, manifestPath, blobSizes: sizes ? sizes.subarray(0, streetCount) : new Uint32Array(0), blobBytes, verified }
+}
+
+/**
+ * Populate (or rebuild) the zoom-16 quadkey `cell` table on an existing Tier 2
+ * store file and refresh its manifest (#140). Used by `BuildCellsJob` when
+ * building cells as a separate pipeline stage.
+ */
+export async function populateCells(filePath: string): Promise<{ cells: number, points: number, bytes: number }> {
+  const db = new Database(filePath, { readwrite: true, strict: true })
+  let cellCount = 0
+  let pointCount = 0
+  try {
+    db.run('PRAGMA journal_mode = OFF')
+    db.run('PRAGMA synchronous = OFF')
+    db.run('PRAGMA locking_mode = EXCLUSIVE')
+    db.run('PRAGMA cache_size = -65536')
+    db.run('DROP TABLE IF EXISTS cell')
+    db.run('CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL)')
+    db.run('CREATE TEMP TABLE cell_stage (quadkey INTEGER NOT NULL, street_id INTEGER NOT NULL, hn_index INTEGER NOT NULL, lat_e6 INTEGER NOT NULL, lng_e6 INTEGER NOT NULL)')
+
+    const addCellPoint = db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, ?, ?, ?)')
+    const streetRows = db.query('SELECT id, hn FROM street ORDER BY id')
+    let pending = 0
+    db.run('BEGIN')
+    for (const row of streetRows.iterate() as Iterable<{ id: number | bigint, hn: Uint8Array }>) {
+      const sid = BigInt(row.id)
+      const decoded = decodeStreet(row.hn)
+      for (let hnIndex = 0; hnIndex < decoded.entries.length; hnIndex++) {
+        const e = decoded.entries[hnIndex]!
+        if (e.placement === 'range') continue
+        const qk = latLngToQuadkey(toDegrees(e.latE6), toDegrees(e.lngE6))
+        addCellPoint.run(qk, sid, hnIndex, e.latE6, e.lngE6)
+        pointCount++
+      }
+      if (++pending === 20_000) {
+        db.run('COMMIT')
+        db.run('BEGIN')
+        pending = 0
+      }
+    }
+    db.run('COMMIT')
+    addCellPoint.finalize()
+
+    const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
+    const stageRows = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
+    let currentQk = -1
+    let bucket: CellEntry[] = []
+    let pendingCells = 0
+    db.run('BEGIN')
+    for (const row of stageRows.iterate() as Iterable<{ quadkey: number | bigint, street_id: number | bigint, hn_index: number | bigint, lat_e6: number | bigint, lng_e6: number | bigint }>) {
+      const qk = Number(row.quadkey)
+      if (qk !== currentQk) {
+        if (bucket.length) {
+          insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
+          cellCount++
+          if (++pendingCells === 20_000) {
+            db.run('COMMIT')
+            db.run('BEGIN')
+            pendingCells = 0
+          }
+        }
+        currentQk = qk
+        bucket = []
+      }
+      bucket.push({
+        streetId: BigInt(row.street_id),
+        hnIndex: Number(row.hn_index),
+        latE6: Number(row.lat_e6),
+        lngE6: Number(row.lng_e6),
+      })
+    }
+    if (bucket.length) {
+      insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
+      cellCount++
+    }
+    db.run('COMMIT')
+    insertCell.finalize()
+    db.run('DROP TABLE cell_stage')
+    db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (\'cells\', ?)', [String(cellCount)])
+    db.run('PRAGMA journal_mode = DELETE')
+  }
+  finally {
+    db.close(true)
+  }
+
+  const bytes = statSync(filePath).size
+  const shard = filePath.replace(/^.*\/addr-/, '').replace(/\.sqlite$/, '')
+  const manifestPath = join(dirname(filePath), manifestFileName(shard))
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(await Bun.file(manifestPath).text()) as AddressStoreManifest
+    const check = new Database(filePath, { readonly: true })
+    const started = performance.now()
+    const quickCheck = (check.query('PRAGMA quick_check').all() as Array<{ quick_check: string }>).map(r => r.quick_check).join('; ')
+    const quickCheckMs = Math.round(performance.now() - started)
+    check.close()
+    if (quickCheck !== 'ok')
+      throw new AddressStoreBuildError(`PRAGMA quick_check failed after cell build on ${filePath}: ${quickCheck}`)
+    manifest.cells = cellCount
+    manifest.bytes = bytes
+    manifest.sha256 = await sha256(filePath)
+    manifest.quickCheck = quickCheck
+    manifest.quickCheckMs = quickCheckMs
+    await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
+  return { cells: cellCount, points: pointCount, bytes }
 }
 
 /** One row of the staging contract the job reads (one address, already keyed by street id). */

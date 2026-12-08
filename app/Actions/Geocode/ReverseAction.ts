@@ -2,21 +2,21 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
-import { parseGeoParams, parsePoint } from '../../Search/params'
-import { DEFAULT_REVERSE_CONFIG, REVERSE_PRECISION, reverse } from '../../Search/reverse'
-import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
+import { parseGeoParams, parsePoint } from '../../Search/params'
+import { DEFAULT_REVERSE_CONFIG, reverse } from '../../Search/reverse'
+import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
 /**
- * `GET /v1/reverse` (#56): the places nearest a point, on the Gazetteer
- * contract ts-maps' `GazetteerGeocoder.reverse` calls. Place-level until #140:
- * `X-MapsHQ-Precision: place` says so. A point far from any place answers
- * `{ results: [] }` with 200.
+ * `GET /v1/reverse` (#140, #56): address-level reverse geocoding from Tier 2
+ * zoom-16 quadkey cells, falling back to the nearest street centroid and then
+ * to the nearest populated place. `X-MapsHQ-Precision` reports the level
+ * returned (`address`, `street`, `postcode`, or `place`).
  */
 export default new Action({
   name: 'ReverseAction',
-  description: 'The places nearest a point (place-level reverse geocoding)',
+  description: 'Nearest address, street or place for a coordinate (reverse geocoding)',
   method: 'GET',
 
   validations: {
@@ -25,34 +25,50 @@ export default new Action({
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
-    200: { description: 'Nearest places: `{ results, attribution }` with ts-maps `GeocodingResult` items, closest first' },
+    200: { description: 'Nearest features: `{ results, attribution }` with ts-maps `GeocodingResult` items, closest first' },
     ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
-    'X-MapsHQ-Precision': { description: '`place` until address-level reverse geocoding (#140)' },
+    'X-MapsHQ-Precision': { description: 'Precision achieved for this response: `address`, `street`, `postcode`, or `place`' },
   },
 
   async handle(request) {
     try {
       const point = parsePoint(name => request.get(name) as string | null | undefined)
       const includes = parseInclude(request.get('include'))
-      const rawLimit = String(request.get('limit') ?? '').trim()
       const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
-      if (rawLimit && (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > maxLimit))
-        throw invalidParameter('limit', `limit must be an integer from 1 to ${maxLimit}`)
-      const geo = parseGeoParams(name => (name === 'language' ? request.get(name) as string | null | undefined : undefined), {
-        covered: config.mapshq.countries,
-        maxCountries,
-        maxLimit,
-        defaultLimit,
-      })
-      const body = await reverse(point, rawLimit ? Number(rawLimit) : defaultLimit, await reverseDeps(), {
+      const reverseCfg = config.mapshq.reverse
+      const geo = parseGeoParams(
+        name => (name === 'language' || name === 'types' || name === 'limit' ? request.get(name) as string | null | undefined : undefined),
+        {
+          covered: config.mapshq.countries,
+          maxCountries,
+          maxLimit,
+          defaultLimit,
+        },
+      )
+
+      const rawRadius = String(request.get('radius') ?? '').trim()
+      let radiusMeters = reverseCfg.defaultRadiusMeters
+      if (rawRadius) {
+        if (!/^\d+(?:\.\d{1,3})?$/.test(rawRadius))
+          throw invalidParameter('radius', `radius must be a number from 1 to ${reverseCfg.maxRadiusMeters}`)
+        radiusMeters = Number(rawRadius)
+        if (!Number.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > reverseCfg.maxRadiusMeters)
+          throw invalidParameter('radius', `radius must be a number from 1 to ${reverseCfg.maxRadiusMeters}`)
+      }
+
+      const { precision, ...body } = await reverse(point, geo.limit, await reverseDeps(), {
         ...DEFAULT_REVERSE_CONFIG,
+        radiusMeters,
+        streetFallbackMeters: reverseCfg.streetFallbackMeters,
+        maxMeters: reverseCfg.placeFallbackMeters,
+        ...(geo.types ? { types: geo.types } : {}),
         ...(geo.language ? { language: geo.language } : {}),
       })
       const headers = new Headers({
         'Content-Type': 'application/json',
-        'X-MapsHQ-Precision': REVERSE_PRECISION,
+        'X-MapsHQ-Precision': precision,
         'Cache-Control': 'private, max-age=300',
       })
       const release = activeRelease()

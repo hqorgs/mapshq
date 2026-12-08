@@ -1,13 +1,22 @@
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
+import type { StreetDocument } from '../../../app/Search/StreetIndex'
 import type { GeocodingResult } from '../../../app/Search/types'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { GazetteerGeocoder } from 'ts-maps/services'
 import { placeDocuments } from '../../../app/Data/Places'
 import { toSearchDocument } from '../../../app/Data/StreetDocument'
+import { AddressStore } from '../../../app/Search/AddressStore'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { setAddressStore } from '../../../app/Search/runtime'
+import { buildAddressStore } from '../../../app/Search/tier2/build'
+import { latLngToTile, tileOriginE6 } from '../../../app/Search/tier2/CellReader'
+import { fromDegrees } from '../../../app/Search/tier2/codec'
 import { testKey } from '../../fixtures/keys'
 
 interface Body { results: GeocodingResult[], attribution: string }
@@ -21,11 +30,61 @@ const PLACES = [
   place(2996944, 'Lyon', 45.74846, 4.84671, 522_969, 'PPLA'),
 ]
 
+// Pick a point straddling a zoom-16 tile edge near Paris for the cell-edge test.
+const edgeTile = latLngToTile(48.8705, 2.3168)
+const eastEdge = tileOriginE6(edgeTile.x + 1, edgeTile.y)
+const edgeLng = eastEdge.lngE6 / 1e6
+const edgeLat = eastEdge.latE6 / 1e6 + 0.001
+
+const STREET_RIVOLI: StreetDocument = {
+  id: '55000001',
+  kind: 'street',
+  name: 'rue de rivoli',
+  locality: ['paris'],
+  region: ['ile de france'],
+  postcodes: ['75001'],
+  country: 'FR',
+  location: { lat: 48.8606, lng: 2.3376 },
+  importance: 1000,
+  display: { street: 'Rue de Rivoli', locality: 'Paris', region: 'Île-de-France', postcode: '75001' },
+  source: 'ban',
+}
+
+const STREET_EDGE: StreetDocument = {
+  id: '55000002',
+  kind: 'street',
+  name: 'rue du faubourg saint honore',
+  locality: ['paris'],
+  region: ['ile de france'],
+  postcodes: ['75008'],
+  country: 'FR',
+  location: { lat: edgeLat, lng: edgeLng + 0.00006 },
+  importance: 900,
+  display: { street: 'Rue du Faubourg Saint-Honoré', locality: 'Paris', region: 'Île-de-France', postcode: '75008' },
+  source: 'ban',
+}
+
+const STREET_ONLY: StreetDocument = {
+  id: '55000003',
+  kind: 'street',
+  name: 'quai des tuileries',
+  locality: ['paris'],
+  region: ['ile de france'],
+  postcodes: ['75001'],
+  country: 'FR',
+  location: { lat: 48.8625, lng: 2.3260 },
+  importance: 500,
+  display: { street: 'Quai des Tuileries', locality: 'Paris', region: 'Île-de-France', postcode: '75001' },
+  source: 'ban',
+}
+
 let auth: Record<string, string> = {}
 const reverse = (query: Record<string, string>) => http.get('/v1/reverse', { query, headers: auth })
 let server: ReturnType<typeof Bun.serve>
+let store: AddressStore
+const tmp = mkdtempSync(join(tmpdir(), 'mapshq-reverse-feature-'))
 
-describe('GET /v1/reverse (#56)', () => {
+describe('GET /v1/reverse (#140, #56)', () => {
   beforeAll(async () => {
     await refreshDatabase()
     const index = streetIndex()
@@ -33,8 +92,34 @@ describe('GET /v1/reverse (#56)', () => {
       throw new Error('feature tests run on the memory engine')
     const { documents } = placeDocuments(PLACES, new Map([['FR.11', 'Île-de-France']]), ['FR'], () => 'geonames-fr')
     await index.createRelease('reverse-sample')
-    await index.import('reverse-sample', documents.map(toSearchDocument))
+    await index.import('reverse-sample', [
+      ...documents.map(toSearchDocument),
+      STREET_RIVOLI,
+      STREET_EDGE,
+      STREET_ONLY,
+    ])
     await index.activate('reverse-sample')
+
+    // Build a real Tier 2 store with zoom-16 quadkey cells and mount it on the worker pool.
+    await buildAddressStore([
+      {
+        id: BigInt(STREET_RIVOLI.id),
+        addresses: [
+          { houseNumber: '10', latE6: fromDegrees(48.86061), lngE6: fromDegrees(2.33761), postcode: '75001', source: 'ban', placement: 'rooftop', street: 'Rue de Rivoli' },
+          { houseNumber: '12', latE6: fromDegrees(48.86075), lngE6: fromDegrees(2.33795), postcode: '75001', source: 'ban', placement: 'parcel', street: 'Rue de Rivoli' },
+        ],
+      },
+      {
+        id: BigInt(STREET_EDGE.id),
+        addresses: [
+          { houseNumber: '55', latE6: fromDegrees(edgeLat), lngE6: fromDegrees(edgeLng + 0.00006), postcode: '75008', source: 'ban', placement: 'rooftop', street: 'Rue du Faubourg Saint-Honoré' },
+        ],
+      },
+    ], { outDir: tmp, shard: 'fr', release: 'reverse-sample' })
+
+    store = await AddressStore.open({ path: tmp, workers: 1 })
+    setAddressStore(store, { id: 'reverse-sample', sources: new Set(['ban', 'geonames-fr']) })
+
     auth = (await testKey()).headers
     // ts-maps' provider talks HTTP; forward its requests to the app's router.
     server = Bun.serve({
@@ -46,9 +131,58 @@ describe('GET /v1/reverse (#56)', () => {
       },
     })
   }, 60_000)
-  afterAll(() => server?.stop(true))
 
-  it('answers the city a point is in first, place-level, without confidence', async () => {
+  afterAll(async () => {
+    server?.stop(true)
+    setAddressStore(null, null)
+    await store?.close()
+    rmSync(tmp, { recursive: true, force: true })
+  })
+
+  it('returns the exact address with rooftop confidence from Tier 2 quadkey cells', async () => {
+    const res = await reverse({ lat: '48.86061', lng: '2.33761' })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-mapshq-precision')).toBe('address')
+    const body = await res.json<Body>()
+    expect(body.results.length).toBeGreaterThanOrEqual(1)
+    const first = body.results[0]!
+    expect(first.placeType).toBe('address')
+    expect(first.properties.house_number).toBe('10')
+    expect(first.properties.housenumber).toBe('10')
+    expect(first.properties.street).toBe('Rue de Rivoli')
+    expect(first.properties.postcode).toBe('75001')
+    expect(first.properties.city).toBe('Paris')
+    expect(first.properties.confidence).toBe('rooftop')
+    expect(first.properties.accuracy).toBe('rooftop')
+    expect(first.id).toBe('mhq:address:55000001:10')
+    // Second result is 12 Rue de Rivoli (~29 m away) with parcel -> interpolated confidence.
+    expect(body.results[1]!.properties.house_number).toBe('12')
+    expect(body.results[1]!.properties.confidence).toBe('interpolated')
+  })
+
+  it('resolves an address across a zoom-16 tile boundary', async () => {
+    // Point is ~5 m west of the tile edge; address 55 is ~4 m east of the tile edge.
+    const res = await reverse({ lat: edgeLat.toFixed(6), lng: (edgeLng - 0.00007).toFixed(6) })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-mapshq-precision')).toBe('address')
+    const body = await res.json<Body>()
+    expect(body.results[0]!.properties.house_number).toBe('55')
+    expect(body.results[0]!.properties.street).toBe('Rue du Faubourg Saint-Honoré')
+    expect(body.results[0]!.properties.confidence).toBe('rooftop')
+  })
+
+  it('falls back to nearest street centroid when no address is within radius', async () => {
+    const res = await reverse({ lat: '48.86255', lng: '2.32605' })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-mapshq-precision')).toBe('street')
+    const body = await res.json<Body>()
+    expect(body.results[0]!.placeType).toBe('address')
+    expect(body.results[0]!.properties.street).toBe('Quai des Tuileries')
+    expect(body.results[0]!.properties.house_number).toBeNull()
+    expect(body.results[0]!.properties.confidence).toBe('street')
+  })
+
+  it('falls back to nearest place when neither address nor street is near', async () => {
     const res = await reverse({ lat: '48.8566', lng: '2.3522' })
     expect(res.status).toBe(200)
     expect(res.headers.get('x-mapshq-precision')).toBe('place')
@@ -57,6 +191,31 @@ describe('GET /v1/reverse (#56)', () => {
     expect(body.results[0]!.placeType).toBe('place')
     expect(body.results[0]!.properties).not.toHaveProperty('confidence')
     expect(body.results.map(r => r.text)).toEqual(['Paris, Île-de-France', 'Boulogne-Billancourt, Île-de-France'])
+  })
+
+  it('honours types and radius parameters and refuses invalid radius', async () => {
+    // Explicit types=place skips the nearby address and street.
+    const placeOnly = await reverse({ lat: '48.86061', lng: '2.33761', types: 'place' })
+    expect(placeOnly.status).toBe(200)
+    expect(placeOnly.headers.get('x-mapshq-precision')).toBe('place')
+    expect((await placeOnly.json<Body>()).results[0]!.placeType).toBe('place')
+
+    // Point 120 m from 10 Rue de Rivoli: default 75 m misses the address, radius=200 finds it.
+    const farLat = '48.85955'
+    const farLng = '2.33761'
+    const defaultRes = await reverse({ lat: farLat, lng: farLng })
+    expect(defaultRes.headers.get('x-mapshq-precision')).not.toBe('address')
+    const wideRes = await reverse({ lat: farLat, lng: farLng, radius: '200' })
+    expect(wideRes.status).toBe(200)
+    expect(wideRes.headers.get('x-mapshq-precision')).toBe('address')
+    expect((await wideRes.json<Body>()).results[0]!.properties.house_number).toBe('10')
+
+    // Invalid radius refused as invalid_parameter.
+    for (const bad of ['0', '-10', '1001', 'abc']) {
+      const res = await reverse({ lat: '48.86061', lng: '2.33761', radius: bad })
+      expect(res.status).toBe(400)
+      expect(await res.json()).toMatchObject({ code: 'invalid_parameter', param: 'radius' })
+    }
   })
 
   it('answers no results with 200 far from any place', async () => {
@@ -78,9 +237,13 @@ describe('GET /v1/reverse (#56)', () => {
     }
   })
 
-  it('works through ts-maps\' GazetteerGeocoder.reverse', async () => {
+  it('works through ts-maps\' GazetteerGeocoder.reverse for both addresses and places', async () => {
     const geocoder = new GazetteerGeocoder({ baseUrl: `http://localhost:${server.port}/v1`, headers: auth })
-    const results = await geocoder.reverse({ lat: 45.76, lng: 4.84 }, { limit: 1 })
-    expect(results[0]!.text).toBe('Lyon, Île-de-France')
+    const addrResults = await geocoder.reverse({ lat: 48.86061, lng: 2.33761 }, { limit: 1 })
+    expect(addrResults[0]!.placeType).toBe('address')
+    expect(addrResults[0]!.properties?.housenumber).toBe('10')
+
+    const placeResults = await geocoder.reverse({ lat: 45.76, lng: 4.84 }, { limit: 1 })
+    expect(placeResults[0]!.text).toBe('Lyon, Île-de-France')
   })
 })

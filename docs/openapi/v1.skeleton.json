@@ -438,9 +438,30 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated result types",
+            "description": "Comma-separated result types (`address,street,place,postcode`)",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 language tag for alternate display names",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "radius",
+            "in": "query",
+            "required": false,
+            "description": "Address search radius in metres (default 75, maximum 1000)",
+            "schema": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 75
             }
           },
           {

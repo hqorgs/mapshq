@@ -21,6 +21,7 @@
 import type { HouseNumberEntry, HouseNumberMatch } from './tier2/codec'
 import type { AddressStoreManifest } from './tier2/build'
 import type { LagMonitor, LagSnapshot } from './EventLoopLag'
+import type { LatLng } from './StreetIndex'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { assertNormalizationVersion } from './normalize'
@@ -122,6 +123,28 @@ export interface StreetKeyHits {
 
 export type StreetKeyLookup = ({ status: 'ok', release: string } & StreetKeyHits) | Unavailable
 
+/** One address found near a coordinate from the Tier 2 quadkey `cell` table (#140). */
+export interface ReverseCellAddress {
+  streetId: string
+  houseNumber: string
+  unit: string | null
+  latE6: number
+  lngE6: number
+  postcode: string | null
+  placement: HouseNumberEntry['placement']
+  source: string
+  distanceMeters: number
+  shard: string
+}
+
+/** Nearest addresses returned by `AddressStore.lookupReverseCells` (#140). */
+export interface ReverseCellHits {
+  supported: boolean
+  hits: ReverseCellAddress[]
+}
+
+export type ReverseCellLookup = ({ status: 'ok', release: string } & ReverseCellHits) | Unavailable
+
 export interface AddressStoreStats {
   release: string | null
   draining: string[]
@@ -144,6 +167,7 @@ export type WorkerRequest =
   | { type: 'postcodeAddresses', req: number, release: number, code: string, country: string, limit: number, offset: number, deadlineEpochMs?: number }
   | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
   | { type: 'streetKey', req: number, release: number, country: string, postcode: string, name: string, deadlineEpochMs?: number }
+  | { type: 'reverseCells', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
@@ -153,6 +177,7 @@ export type WorkerReply =
   | ({ type: 'postcodeAddresses', req: number } & PostcodeAddressPage)
   | { type: 'redirect', req: number, found: boolean, successor: string | null }
   | ({ type: 'streetKey', req: number } & StreetKeyHits)
+  | ({ type: 'reverseCells', req: number } & ReverseCellHits)
   | { type: 'error', req: number, message: string }
 
 export class AddressStoreError extends Error {
@@ -393,7 +418,7 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string } | { type: 'reverseCells', lat: number, lng: number, radiusMeters: number, limit: number, country?: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
@@ -461,6 +486,24 @@ export class AddressStore {
     if ('status' in result) return result
     if (result.reply.type !== 'streetKey') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, supported: result.reply.supported, ids: result.reply.ids }
+  }
+
+  /**
+   * Nearest address points within `options.radiusMeters` of `point` from the
+   * Tier 2 zoom-16 quadkey `cell` table (#140). Runs in one worker turn.
+   */
+  async lookupReverseCells(point: LatLng, options: { radiusMeters: number, limit: number, country?: string }): Promise<ReverseCellLookup> {
+    const result = await this.request({
+      type: 'reverseCells',
+      lat: point.lat,
+      lng: point.lng,
+      radiusMeters: options.radiusMeters,
+      limit: options.limit,
+      ...(options.country ? { country: options.country } : {}),
+    })
+    if ('status' in result) return result
+    if (result.reply.type !== 'reverseCells') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
+    return { status: 'ok', release: result.release.label, supported: result.reply.supported, hits: result.reply.hits }
   }
 
   /** Diagnostics: keep every worker busy for `ms`, as a stalled disk would (tests, load harness). */

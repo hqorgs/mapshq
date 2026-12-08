@@ -269,6 +269,18 @@ const mapshq = {
     defaultLimit: 5,
   },
 
+  /** Address-level reverse geocoding (`GET /v1/reverse`, #140, `app/Search/reverse.ts`). */
+  reverse: {
+    /** Default search radius around the coordinate for Tier 2 address points, in metres. */
+    defaultRadiusMeters: 75,
+    /** Largest `radius` accepted on `GET /v1/reverse`, in metres. */
+    maxRadiusMeters: 1000,
+    /** Fallback search radius for nearest street centroid when no address is within `radius`. */
+    streetFallbackMeters: 250,
+    /** Fallback search radius for nearest place when neither address nor street is found. */
+    placeFallbackMeters: 25_000,
+  },
+
   /**
    * Final ranking weights (#51, `app/Search/rank.ts`). Inside one text-match
    * tier, the blend of house-number hit, closeness and importance orders

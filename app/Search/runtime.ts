@@ -196,10 +196,10 @@ export async function closeRuntime(): Promise<void> {
     await open.close()
 }
 
-/** What `reverse()` needs: the engine (loaded from the release) and credits. */
+/** What `reverse()` needs: the engine (loaded from the release), Tier 2 store and credits. */
 export async function reverseDeps(): Promise<import('./reverse').ReverseDeps> {
-  const [, credits] = await Promise.all([ensureTier1(), sourceCredits()])
-  return { index: streetIndex(), attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
+  const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
+  return { index: streetIndex(), store, attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
 }
 
 /** The credits of the live release: what `GET /v1/attribution`, the coverage page and the data sources page show. */
