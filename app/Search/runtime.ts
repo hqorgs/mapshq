@@ -19,6 +19,7 @@ import { AddressStore, readRelease } from './AddressStore'
 import { creditLine, groupByCountry, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
+import { forgetResults } from './ResultCache'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import { loadRelease, readPointer, readReleaseInfo } from './release'
 
@@ -79,6 +80,8 @@ export function addressStore(): Promise<Store | null> {
 
 /** Serve a different Tier 2 store, and the release it holds, from now on (the release swap, #41). */
 export function setAddressStore(next: Store | null, nextRelease?: ActiveRelease | null): void {
+  // Answers from the store being replaced must not be served from the result cache (#60).
+  forgetResults()
   store = Promise.resolve(next)
   storeFailedAt = 0
   release = nextRelease
@@ -188,6 +191,7 @@ export function suggestConfig(): SuggestConfig {
  */
 export async function closeRuntime(): Promise<void> {
   const open = await store
+  forgetResults()
   store = undefined
   storeFailedAt = 0
   release = undefined

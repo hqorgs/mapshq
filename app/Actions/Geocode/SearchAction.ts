@@ -5,6 +5,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { debugAllowed } from '../../Search/debug'
+import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultCache'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
@@ -36,7 +37,7 @@ export default new Action({
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
-    'Server-Timing': { description: 'Duration of each pipeline stage: parse, tier1, tier2, rank, format' },
+    'Server-Timing': { description: 'Duration of each pipeline stage (parse, tier1, tier2, rank, format), and `cache;desc=hit` or `cache;desc=miss` for the result cache (#60); a hit lists no stages' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
     'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
@@ -61,9 +62,11 @@ export default new Action({
       const projectId = (request as { _maps?: { projectId?: number } })._maps?.projectId
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
+      // Repeats are answered from the in-process cache (#60); debug answers never are.
+      // The cache holds only the shared answer: overlays (#153) and the permanent filter (#144) apply after it.
       const deps = await suggestDeps()
-      const [outcome, overlayHits] = await Promise.all([
-        suggest({ q, params, complete: true, ...(debug ? { debug: true } : {}) }, deps, suggestConfig()),
+      const [answer, overlayHits] = await Promise.all([
+        cachedResults('search', cacheableQuery(q, params), deps.release, query => suggest({ ...query, complete: true, ...(debug ? { debug: true } : {}) }, deps, suggestConfig()), { bypass: debug }),
         searchOverlays(projectId, q, {
           limit: params.limit,
           ...(params.countries ? { countries: params.countries } : {}),
@@ -71,6 +74,7 @@ export default new Action({
           ...(params.proximity ? { proximity: params.proximity } : {}),
         }),
       ])
+      const { outcome } = answer
       let body = outcome.body
       if (permanent) {
         const filtered = filterPermanentResults(body.results, await storableSources(), deps.attribution)
@@ -90,7 +94,7 @@ export default new Action({
       }
       const headers = new Headers({
         'Content-Type': 'application/json',
-        'Server-Timing': serverTiming(outcome.timings),
+        'Server-Timing': [serverTiming(outcome.timings), cacheTiming(answer)].filter(Boolean).join(', '),
         'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
         'Cache-Control': outcome.degraded || debug || permanent || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })

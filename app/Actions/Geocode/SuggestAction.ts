@@ -9,6 +9,7 @@ import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
 import { debugAllowed } from '../../Search/debug'
 import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
+import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultCache'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
@@ -19,10 +20,12 @@ import { invalidParameter, problemResponse, problemResponses, validationProblem 
  * a widget can call on every keystroke. When Tier 2 cannot answer in time the
  * results come back at street level with 200; when the engine cannot, the
  * request fails with 503 (`unavailable`). Every answer carries a
- * `Server-Timing` header with the duration of each pipeline stage.
+ * `Server-Timing` header with the duration of each pipeline stage it ran.
  *
- * Keys and limits (#74), sessions (#54) and caching (#60, #62) wrap this
- * action; it does not know about them.
+ * Keys and limits (#74) and the edge cache (#62) wrap this action. Repeats
+ * are answered from the in-process result cache (#60, app/Search/ResultCache.ts),
+ * which sits after the key check and before billing, so a cached answer is
+ * authenticated and billed like any other.
  */
 export default new Action({
   name: 'SuggestAction',
@@ -42,7 +45,7 @@ export default new Action({
     ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
-    'Server-Timing': { description: 'Duration of each pipeline stage: parse, tier1, tier2, rank, format' },
+    'Server-Timing': { description: 'Duration of each pipeline stage (parse, tier1, tier2, rank, format), and `cache;desc=hit` or `cache;desc=miss` for the result cache (#60); a hit lists no stages' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
     'X-MapsHQ-Billable': { description: '`session` (this call starts a billable session), `none` (part of one) or `request` (no session_token)' },
@@ -76,8 +79,11 @@ export default new Action({
       const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key'> })._maps
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
-      const [outcome, overlayHits] = await Promise.all([
-        suggest({ q, params, ...(debug ? { debug: true } : {}) }, await suggestDeps(), suggestConfig()),
+      // Repeats are answered from the in-process cache (#60); debug answers never are.
+      // The cache holds only the shared answer: a project's own overlays (#153) are merged after it.
+      const deps = await suggestDeps()
+      const [answer, overlayHits] = await Promise.all([
+        cachedResults('suggest', cacheableQuery(q, params), deps.release, query => suggest({ ...query, ...(debug ? { debug: true } : {}) }, deps, suggestConfig()), { bypass: debug }),
         searchOverlays(maps?.projectId, q, {
           limit: params.limit,
           ...(params.countries ? { countries: params.countries } : {}),
@@ -85,6 +91,7 @@ export default new Action({
           ...(params.proximity ? { proximity: params.proximity } : {}),
         }),
       ])
+      const { outcome } = answer
       const body = overlayHits.length
         ? { ...outcome.body, results: mergeOverlayResults(outcome.body.results, overlayHits, params.limit) }
         : outcome.body
@@ -94,7 +101,7 @@ export default new Action({
       Object.assign(request, { _billable: billing.unit })
       const headers = new Headers({
         'Content-Type': 'application/json',
-        'Server-Timing': serverTiming(outcome.timings),
+        'Server-Timing': [serverTiming(outcome.timings), cacheTiming(answer)].filter(Boolean).join(', '),
         'Cache-Control': outcome.degraded || debug || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
       if (outcome.release)

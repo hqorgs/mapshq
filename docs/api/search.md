@@ -15,6 +15,27 @@ administrative areas there (see `boundaries.md`). Both together: `include=timezo
 A coordinate pair or a plus code as `q` (`48.8584, 2.2945`, `8FW4V75V+8Q`) is answered from the point
 and never searched as text; `/v1/suggest` does the same. See `locations.md`.
 
+## Repeated queries
+
+`/v1/suggest` and `/v1/search` keep their answers in an in-process cache (#60,
+`app/Search/ResultCache.ts`), so a query many people type reaches the engine once. A cached answer
+is the answer the pipeline would give, and it is authenticated, rate limited and billed like any
+other.
+
+- **The key**: the endpoint, `q` trimmed, single-spaced and lower-cased, every other parameter as sent
+  (`countries` in the order given), and the release. `lat`/`lng` count to 0.01° (about 1.1 km), the
+  precision the engine sorts by, for cached and computed answers alike.
+- **Not cached**: `debug=1` answers, and degraded ones (`X-MapsHQ-Degraded: 1`).
+- **Lifetime**: `ttlSeconds` (default 5 minutes). A release swap empties the cache.
+- **`Server-Timing`** adds `cache;desc=hit` or `cache;desc=miss` with the lookup time. A hit lists no
+  pipeline stages.
+
+Settings live in `config/mapshq.ts` under `suggest.resultCache`: `maxEntries` (default 50,000;
+`MAPS_RESULT_CACHE_ENTRIES`, 0 turns it off), `maxBytes` (default 64 MB), `ttlSeconds` and
+`logIntervalSeconds`. Each API process has its own cache. The counters are in
+`GET /api/admin/release` under `resultCache`, and in a log line every `logIntervalSeconds` while there
+is traffic (`docs/operations/logging.md`).
+
 ## With ts-maps
 
 The endpoint speaks the Gazetteer contract, so ts-maps needs no MapsHQ-specific code:

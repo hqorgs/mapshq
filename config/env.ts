@@ -685,6 +685,12 @@ const envSchema = defineEnv({
     default: 50,
   },
 
+  // Entries in the suggest and search result cache (#60, config/mapshq.ts `suggest.resultCache`); 0 turns it off.
+  MAPS_RESULT_CACHE_ENTRIES: {
+    validation: schema.number(),
+    default: 50000,
+  },
+
   // Typesense request budget (#46, config/mapshq.ts `typesense`).
   MAPS_TYPESENSE_TIMEOUT_MS: {
     validation: schema.number(),

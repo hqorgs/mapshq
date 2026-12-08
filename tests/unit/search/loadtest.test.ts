@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { budgetFailures, parseServerTiming, prefixStreams, runLoad, summarize } from '../../../app/Search/loadtest'
+import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -16,6 +16,13 @@ describe('load test (#61)', () => {
   it('reads stage durations from Server-Timing', () => {
     expect(parseServerTiming('parse;dur=3.1, tier1;dur=7.1, total;desc="x";dur=12')).toEqual({ parse: 3.1, tier1: 7.1, total: 12 })
     expect(parseServerTiming(null)).toEqual({})
+  })
+
+  it('reads the result cache outcome from Server-Timing (#60)', () => {
+    expect(parseCacheOutcome('cache;desc=hit;dur=0.1')).toBe('hit')
+    expect(parseCacheOutcome('parse;dur=1.0, tier1;dur=4.0, cache;desc="miss";dur=0.0')).toBe('miss')
+    expect(parseCacheOutcome('parse;dur=1.0')).toBeUndefined()
+    expect(parseCacheOutcome(null)).toBeUndefined()
   })
 
   it('reports percentiles, the error rate and per-stage times, and judges the budget', () => {
@@ -37,11 +44,16 @@ describe('load test (#61)', () => {
       durationSec: 1,
       now: () => clock,
       sleep: async (ms) => { clock += ms },
-      send: async (query) => { sent.push({ q: query.q, at: clock }); return { status: 200, serverTiming: 'tier1;dur=1' } },
+      send: async (query) => {
+        sent.push({ q: query.q, at: clock })
+        // The first time each query is seen it is computed; after that the result cache answers.
+        return { status: 200, serverTiming: sent.filter(s => s.q === query.q).length === 1 ? 'tier1;dur=1, cache;desc=miss;dur=0.0' : 'cache;desc=hit;dur=0.1' }
+      },
     })
     expect(sent.map(s => s.at)).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900])
     expect(sent.slice(0, 3).map(s => s.q)).toEqual(['a', 'b', 'a'])
     expect(report.requests).toBe(10)
     expect(report.stages.tier1!.p50).toBe(1)
+    expect(report.cache).toEqual({ hits: 8, misses: 2, hitRate: 0.8 })
   })
 })

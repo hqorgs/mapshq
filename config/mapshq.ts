@@ -99,6 +99,21 @@ const mapshq = {
     candidatesPerHypothesis: 20,
     /** Streets probed in Tier 2 per reading that carries a house number (ADR 0001 / B5). */
     probeStreets: 5,
+    /**
+     * The in-process result cache for `/v1/suggest` and `/v1/search` (#60,
+     * `app/Search/ResultCache.ts`): answers keyed on the normalized query, its
+     * parameters and the release, so a prefix many people type reaches the
+     * engine once. `maxEntries: 0` turns it off. Each API process has its own.
+     */
+    resultCache: {
+      maxEntries: env.MAPS_RESULT_CACHE_ENTRIES ?? 50000,
+      /** Bytes of JSON kept, at most (estimated as two bytes per character). */
+      maxBytes: 64 * 1024 * 1024,
+      /** How long an answer is kept; also how long an edited credit line can take to show. */
+      ttlSeconds: 300,
+      /** How often hit, miss and eviction counts are logged while there is traffic. */
+      logIntervalSeconds: 300,
+    },
   },
 
   /**

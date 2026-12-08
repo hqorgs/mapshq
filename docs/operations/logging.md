@@ -73,3 +73,8 @@ answer; raise `MAPS_LOG_SAMPLE_RATE` only for an investigation.
 Index build jobs log each step's counts at `info` (`[job] StageSourceJob FR: ...`), as do the
 scheduled jobs. Personal data stays out of every line: the welcome email job logs that it sent, not to
 whom.
+
+The result cache for `/v1/suggest` and `/v1/search` (#60) writes one `info` line per process every
+`suggest.resultCache.logIntervalSeconds` (default 5 minutes), and only when it answered something in
+that time: `[search] result cache: 812 hits, 204 misses (79.9%) since last report; 9120 entries,
+14250 KiB, 0 evicted in total`. No query text is in it.

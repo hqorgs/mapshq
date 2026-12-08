@@ -20,6 +20,8 @@ export interface LoadSample {
   status: number
   /** Stage durations parsed from `Server-Timing`. */
   stages: Record<string, number>
+  /** Whether the result cache (#60) answered, from `Server-Timing: cache;desc=hit|miss`; absent when it was off. */
+  cache?: 'hit' | 'miss'
 }
 
 export interface Percentiles { p50: number, p95: number, p99: number }
@@ -30,6 +32,12 @@ export interface LoadReport {
   latency: Percentiles
   errorRate: number
   stages: Record<string, Percentiles>
+  /**
+   * Result cache answers (#60). A replay repeats prefixes, as real traffic does,
+   * so with the cache on most requests are hits; run the server with
+   * `MAPS_RESULT_CACHE_ENTRIES=0` to measure the pipeline alone.
+   */
+  cache: { hits: number, misses: number, hitRate: number }
 }
 
 /** Every prefix of each address from three characters; `typoRate` of them carry one typo. */
@@ -67,6 +75,19 @@ export function parseServerTiming(header: string | null): Record<string, number>
   return out
 }
 
+/** `hit` or `miss` from the `cache` entry of `Server-Timing`; undefined when there is none. */
+export function parseCacheOutcome(header: string | null): 'hit' | 'miss' | undefined {
+  for (const part of (header ?? '').split(',')) {
+    const [name, ...params] = part.trim().split(';')
+    if (name !== 'cache')
+      continue
+    const desc = params.map(p => p.trim()).find(p => p.startsWith('desc='))?.slice(5).replace(/^"|"$/g, '')
+    if (desc === 'hit' || desc === 'miss')
+      return desc
+  }
+  return undefined
+}
+
 function percentile(sorted: readonly number[], p: number): number {
   if (!sorted.length) return 0
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!
@@ -79,12 +100,15 @@ function percentiles(values: number[]): Percentiles {
 
 export function summarize(samples: readonly LoadSample[], targetRps: number, elapsedMs: number): LoadReport {
   const stageNames = [...new Set(samples.flatMap(s => Object.keys(s.stages)))]
+  const hits = samples.filter(s => s.cache === 'hit').length
+  const misses = samples.filter(s => s.cache === 'miss').length
   return {
     requests: samples.length,
     rps: { target: targetRps, achieved: elapsedMs > 0 ? samples.length / (elapsedMs / 1000) : 0 },
     latency: percentiles(samples.map(s => s.ms)),
     errorRate: samples.length ? samples.filter(s => s.status === 0 || s.status >= 500).length / samples.length : 0,
     stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
+    cache: { hits, misses, hitRate: hits + misses ? hits / (hits + misses) : 0 },
   }
 }
 
@@ -114,7 +138,10 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
     const query = options.queries[i % options.queries.length]!
     const sent = now()
     inFlight.push(options.send(query).then(
-      r => ({ ms: now() - sent, status: r.status, stages: parseServerTiming(r.serverTiming) }),
+      (r) => {
+        const cache = parseCacheOutcome(r.serverTiming)
+        return { ms: now() - sent, status: r.status, stages: parseServerTiming(r.serverTiming), ...(cache ? { cache } : {}) }
+      },
       () => ({ ms: now() - sent, status: 0, stages: {} }),
     ))
   }

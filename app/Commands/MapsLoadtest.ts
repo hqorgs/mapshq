@@ -70,6 +70,8 @@ export default defineCommand((cli) => {
           const ms = (v: number): string => `${v.toFixed(1)} ms`
           log.info(`${report.requests} requests at ${report.rps.achieved.toFixed(1)}/s (target ${rps}/s): p50 ${ms(report.latency.p50)}, p95 ${ms(report.latency.p95)}, p99 ${ms(report.latency.p99)}, errors ${(report.errorRate * 100).toFixed(2)}%`)
           for (const [stage, p] of Object.entries(report.stages)) log.info(`  ${stage}: p50 ${ms(p.p50)}, p95 ${ms(p.p95)}`)
+          if (report.cache.hits + report.cache.misses)
+            log.info(`  result cache: ${(report.cache.hitRate * 100).toFixed(1)}% hits (${report.cache.hits} of ${report.cache.hits + report.cache.misses}); MAPS_RESULT_CACHE_ENTRIES=0 on the server measures the pipeline alone`)
           for (const f of failures) log.error(f)
         }
         process.exitCode = failures.length ? ExitCode.FatalError : ExitCode.Success

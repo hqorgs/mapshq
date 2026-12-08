@@ -6,6 +6,7 @@ import { runShutdownHooks } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
 import type { EndpointMeter } from '../../../app/Billing/meter'
 import { BILLING_METER_OF, flushUsage, INTERNAL_SCOPE } from '../../../app/Billing/meter'
+import { forgetResults, resultCacheStats } from '../../../app/Search/ResultCache'
 import Project from '../../../app/Models/Project'
 import { freshBillingState } from '../../fixtures/billing'
 import { testProject } from '../../fixtures/keys'
@@ -14,7 +15,9 @@ import { testProject } from '../../fixtures/keys'
  * Metering is exact (#75): a recorded request log, replayed through the API,
  * leaves exactly the counts the log implies in `usage_counters` (per team and
  * month) and `usage_daily` (per key, endpoint meter and day), and nothing is
- * written until the counters flush.
+ * written until the counters flush. The log repeats the same queries, so
+ * almost every answer comes from the result cache (#60): a cached answer is
+ * billed exactly like one the engine computed.
  */
 
 interface Entry {
@@ -85,10 +88,14 @@ describe('usage metering (#75)', () => {
   it('counts a replayed request log exactly, writing nothing until the flush', async () => {
     const log = recordedLog()
     const expected = { monthly: new Map<string, number>(), daily: new Map<string, number>() }
+    forgetResults()
+    let answered = 0
     for (const group of log) {
       for (const entry of group) {
         const res = await http.get(entry.path, { query: entry.query, headers: { 'X-MapsHQ-Key': keys[entry.key].plaintext } })
         expect({ path: entry.path, key: entry.key, status: res.status }).toEqual({ path: entry.path, key: entry.key, status: entry.status })
+        if (res.status === 200 && (entry.path === '/v1/suggest' || entry.path === '/v1/search'))
+          answered++
         if (!entry.meter)
           continue
         const billing = BILLING_METER_OF[entry.meter]
@@ -99,6 +106,8 @@ describe('usage metering (#75)', () => {
     }
     expect(expected.monthly.get('sessions')).toBe(40)
     expect(expected.monthly.get('requests')).toBe(50)
+    // One suggest and one search reached the engine; every other answer was a cache hit, and was still counted.
+    expect(await resultCacheStats()).toMatchObject({ misses: 2, hits: answered - 2 })
 
     // Nothing on the request path.
     expect(await db.selectFrom('usage_counters').selectAll().execute()).toHaveLength(0)

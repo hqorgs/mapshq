@@ -5,6 +5,7 @@ import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { forgetResults } from '../../../app/Search/ResultCache'
 import { setAddressStore } from '../../../app/Search/runtime'
 import { featureProject, testKey } from '../../fixtures/keys'
 import { sampleDocuments, sampleStore } from '../../fixtures/sample'
@@ -45,11 +46,14 @@ describe('GET /v1/suggest (#53)', () => {
     expect(body.results[0]!.text).toContain('Rue de Miromesnil')
   })
 
-  it('lists every pipeline stage in Server-Timing', async () => {
+  it('lists every pipeline stage in Server-Timing, and the cache lookup', async () => {
+    forgetResults() // a computed answer, not one an earlier test left in the result cache (#60)
     const res = await suggest('1600 pennsy')
     const timing = res.headers.get('server-timing') ?? ''
     for (const stage of ['parse', 'tier1', 'tier2', 'rank', 'format'])
       expect(timing).toContain(`${stage};dur=`)
+    expect(timing).toContain('cache;desc=miss;dur=')
+    expect((await suggest('1600 pennsy')).headers.get('server-timing')).toMatch(/^cache;desc=hit;dur=[\d.]+$/)
   })
 
   it('answers an empty or too-short query with no results, not an error', async () => {
@@ -162,5 +166,73 @@ describe('GET /v1/suggest (#53)', () => {
     expect(body.results.length).toBeGreaterThan(0)
     expect(body.debug?.[0]?.id).toBe(body.results[0]!.properties!.id)
     expect((await (await http.get('/v1/search', { query: { q: '1600 pennsylvania ave nw washington', debug: '1' }, headers: auth })).json<{ debug?: unknown }>()).debug).toBeUndefined()
+  })
+
+  describe('result cache (#60)', () => {
+    /** Count the engine's searches while `run` runs. */
+    async function engineCalls(run: () => Promise<void>): Promise<number> {
+      const index = streetIndex() as MemoryStreetIndex
+      const original = index.search
+      let calls = 0
+      index.search = function (this: MemoryStreetIndex, ...args: Parameters<MemoryStreetIndex['search']>) {
+        calls++
+        return original.apply(this, args)
+      }
+      try {
+        await run()
+      }
+      finally {
+        index.search = original
+      }
+      return calls
+    }
+
+    it('answers a repeat without the engine, whatever its case and spacing, from a point nearby', async () => {
+      forgetResults()
+      let first!: Response
+      let again!: Response
+      const firstCalls = await engineCalls(async () => {
+        first = await suggest('10 downing st', { proximity: '51.5034,-0.1276' })
+      })
+      const againCalls = await engineCalls(async () => {
+        again = await suggest('  10 Downing  ST ', { proximity: '51.5011,-0.1302' })
+      })
+      expect(firstCalls).toBeGreaterThan(0)
+      expect(againCalls).toBe(0)
+      expect(first.headers.get('server-timing')).toContain('cache;desc=miss')
+      const timing = again.headers.get('server-timing') ?? ''
+      expect(timing).toContain('cache;desc=hit')
+      expect(timing).not.toContain('tier1')
+      expect(again.headers.get('x-mapshq-release')).toBe(first.headers.get('x-mapshq-release'))
+      expect(await again.json<Body>()).toEqual(await first.json<Body>())
+    })
+
+    it('keeps /v1/suggest and /v1/search apart', async () => {
+      forgetResults()
+      await suggest('downing st')
+      const res = await http.get('/v1/search', { query: { q: 'downing st' }, headers: auth })
+      expect(res.headers.get('server-timing')).toContain('cache;desc=miss')
+    })
+
+    it('never answers debug=1 from the cache', async () => {
+      forgetResults()
+      const { headers } = await testKey(['geocode', 'debug'])
+      await http.get('/v1/suggest', { query: { q: '1600 pennsy' }, headers })
+      let res!: Response
+      const calls = await engineCalls(async () => {
+        res = await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1' }, headers })
+      })
+      expect(calls).toBeGreaterThan(0)
+      expect(res.headers.get('server-timing')).not.toContain('cache;')
+      expect((await res.json<{ debug?: unknown[] }>()).debug?.length).toBeGreaterThan(0)
+    })
+
+    it('a release swap empties it', async () => {
+      forgetResults()
+      await suggest('hauptstr 12 ber')
+      expect((await suggest('hauptstr 12 ber')).headers.get('server-timing')).toContain('cache;desc=hit')
+      setAddressStore(sampleStore())
+      expect((await suggest('hauptstr 12 ber')).headers.get('server-timing')).toContain('cache;desc=miss')
+    })
   })
 })
