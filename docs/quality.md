@@ -141,7 +141,10 @@ coverage page still loads ts-maps in the head and has a higher budget of 390 KB 
 in total.
 
 **Web vitals.** With `PERF_LIGHTHOUSE=1` the test runs Lighthouse's mobile profile (a mid-range
-phone on a throttled connection) on every public route above. Each route must stay under these bars:
+phone on a throttled connection) on every public route above, and on one dashboard page of each
+kind: billing (the shell alone), the overview (charts), API keys (a table), profile settings (a form)
+and the playground (the map). The dashboard pages are audited signed in: the test starts Chrome
+with the member's session cookie and points Lighthouse at it. Each route must stay under these bars:
 
 | Metric | Bar |
 |---|---|
@@ -160,7 +163,6 @@ PERF_LIGHTHOUSE=1 bun test ./tests/perf/budgets.test.ts
 Lighthouse needs Chrome or Chromium. The helper finds an installed copy, or uses `CHROME_PATH`.
 Reports go to `storage/framework/testing/lighthouse/`; CI keeps them as the `lighthouse` artifact.
 
-Lighthouse does not run on the dashboard: the Stacks helper cannot send the session cookie yet.
 
 ## In CI
 

@@ -68,8 +68,7 @@ export const ROUTES: Record<string, RouteBudget> = {
  * The overview, keys and usage pages carry their charts and key fields. The
  * playground's map imports ts-maps (288 KB gzipped) and is wired to the page's
  * state, so it cannot be a deferred island; until stx can load a module lazily
- * (stacksjs/stx#2332) the playground is held to what it weighs. Lighthouse
- * does not run here: it cannot send the session cookie.
+ * (stacksjs/stx#2332) the playground is held to what it weighs.
  */
 const DASHBOARD_PAGE: RouteBudget = { blockingKb: 76, totalKb: 131 }
 
@@ -95,6 +94,13 @@ export const DASHBOARD_ROUTES: Record<string, RouteBudget> = {
   '/dashboard/settings/security': DASHBOARD_PAGE,
   '/dashboard/settings/notifications': DASHBOARD_PAGE,
 }
+
+/*
+ * Lighthouse on the dashboard runs on one page of each kind rather than all
+ * of them: the shell alone, the charts, the key table, a settings form and
+ * the map. The JavaScript budgets above cover every page.
+ */
+export const LIGHTHOUSE_DASHBOARD_ROUTES = ['/dashboard/billing', '/dashboard', '/dashboard/keys', '/dashboard/settings/profile', '/dashboard/playground']
 
 /*
  * The coverage map is a `client="visible"` island, so ts-maps (288 KB
@@ -237,7 +243,7 @@ async function weigh(route: string, headers: Record<string, string> = {}): Promi
 const csrf = crypto.randomUUID().replaceAll('-', '')
 const FORM_HEADERS = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': `X-CSRF-Token=${csrf}`, 'X-CSRF-Token': csrf }
 
-/** Registers a member through the real form and returns its session cookie. */
+/** Registers a member through the real form and returns its session cookie, `auth-token=…`. */
 async function signUp(): Promise<string> {
   const password = `Pb1!${crypto.randomUUID()}`
   const res = await fetch(new URL('/register', base), {
@@ -259,6 +265,10 @@ async function signUp(): Promise<string> {
     throw new Error(`Registering a member answered ${res.status}: ${await res.text()}`)
   return cookie.split(';')[0]!
 }
+
+/** One member for the whole file, registered when a test first needs it. */
+let member: Promise<string> | null = null
+const session = (): Promise<string> => (member ??= signUp())
 
 const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`
 
@@ -289,24 +299,21 @@ describe('performance budgets (#130)', () => {
   })
 
   describe('JavaScript per dashboard page, gzipped, signed in', () => {
-    let cookie = ''
-    beforeAll(async () => {
-      cookie = await signUp()
-    }, 30_000)
-
     for (const [route, budget] of Object.entries(DASHBOARD_ROUTES))
-      it(route, () => hold(route, budget, { Cookie: cookie }), 30_000)
+      it(route, async () => hold(route, budget, { Cookie: await session() }), 30_000)
   })
 
   describe.skipIf(!lighthouse)('web vitals on a mid-range phone', () => {
-    it('stay under their bars on every route', async () => {
+    /** Runs Lighthouse's mobile profile on `routes` and throws naming every route over a bar. */
+    async function vitals(routes: string[], chromePort?: number): Promise<void> {
       const results = await auditLighthouse({
-        urls: Object.keys(ROUTES).map(route => new URL(route, base).href),
+        urls: routes.map(route => new URL(route, base).href),
         outputDir: resolve('storage/framework/testing/lighthouse'),
         device: 'mobile',
         // The category scores are reported; the bars below are what this test holds.
         minimum: 0,
         timeoutMs: 120_000,
+        chromePort,
       })
       const failures: string[] = []
       for (const result of results) {
@@ -321,9 +328,26 @@ describe('performance budgets (#130)', () => {
         if (over.length)
           failures.push(`${result.url}: ${over.join(', ')}\n  ${formatLighthouseResult(result)}`)
       }
-      expect(results.length).toBe(Object.keys(ROUTES).length)
+      expect(results.length).toBe(routes.length)
       if (failures.length)
         throw new Error(`Over the web-vitals bars (LCP ${WEB_VITALS.lcpMs} ms, TBT ${WEB_VITALS.tbtMs} ms, CLS ${WEB_VITALS.cls}):\n${failures.join('\n')}`)
-    }, 30 * 60_000)
+    }
+
+    it('stay under their bars on every public route', () => vitals(Object.keys(ROUTES)), 30 * 60_000)
+
+    // Lighthouse audits in a Chrome that already holds the member's session,
+    // as `buddy test:page-audit --basic-auth` does; it keeps cookies between loads.
+    it('stay under their bars on the dashboard, signed in', async () => {
+      const [name, value] = (await session()).split(/=(.*)/s) as [string, string]
+      const { launch } = await import('@stacksjs/testing/browser')
+      const chrome = await launch({ shared: false, viewport: false })
+      try {
+        await chrome.cdp.send('Network.setCookie', { name, value, url: base, httpOnly: true, sameSite: 'Lax' })
+        await vitals(LIGHTHOUSE_DASHBOARD_ROUTES, chrome.port)
+      }
+      finally {
+        await chrome.close()
+      }
+    }, 15 * 60_000)
   })
 })
