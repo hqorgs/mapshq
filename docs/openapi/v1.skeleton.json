@@ -2781,7 +2781,9 @@
               "rate_limited",
               "quota_exceeded",
               "internal_error",
-              "unavailable"
+              "unavailable",
+              "region_mismatch",
+              "spend_cap_reached"
             ]
           },
           "detail": {
