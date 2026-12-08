@@ -28,7 +28,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 - `source` is the store's global source table: blobs refer to sources by `source.id`, and the
   resolved address reports `source.slug`.
 - `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
-  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets`, `street_keys` and `cells`.
+  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets`, `street_keys`, `cells` and
+  `geometries`.
 
 Every shard also carries the reverse-geocoding spatial cell table (#140):
 
@@ -44,6 +45,18 @@ CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL);
   their `street.hn` rows in the same worker turn.
 - The table is read only when it exists: a file built before it answers `supported: false`, and
   reverse geocoding falls back to street centroids and places.
+
+A shard may also carry simplified street centrelines for curved-street interpolation (#146):
+
+```sql
+CREATE TABLE geometry (street_id INTEGER PRIMARY KEY, line BLOB NOT NULL);
+```
+
+- `geometry.street_id` matches `street.id`.
+- `geometry.line` is the version 1 polyline blob below. It is populated by
+  `app/Jobs/BuildStreetGeometryJob.ts` (`populateStreetGeometry` in `app/Search/tier2/build.ts`)
+  from sources permitted under the licence review (for example US Census TIGER centrelines).
+- The table is optional: a shard built without it interpolates linearly between endpoints.
 
 Every shard also has address verification's key index (#141):
 
@@ -165,6 +178,21 @@ cell_entry := streetIdDelta:varint hnIndex:varint dLat:zigzag dLng:zigzag
 - `dLat` and `dLng` are zigzag-encoded deltas in millionths of a degree (`1e-6`) from the tile's
   deterministic south-west corner (`tileOriginE6`).
 - Every count and coordinate is bounds-checked, failing with `Tier2FormatError` on corruption.
+
+## Geometry blob
+
+Each row of `geometry` holds a packed version 1 street centreline polyline (`app/Search/tier2/Interpolate.ts`):
+
+```text
+geometry_blob := version:u8 vertexCount:varint (dLat:zigzag dLng:zigzag)*
+```
+
+- `version` is 1. A decoder refuses any other value.
+- `vertexCount` must be at least 2.
+- Each vertex is stored as zigzag-encoded deltas in millionths of a degree (`1e-6`) from the
+  previous vertex (the first is from `(0, 0)`).
+- Every decoded vertex is bounds-checked (`[-90, 90]`, `[-180, 180]`) and trailing bytes are
+  rejected with `Tier2FormatError`.
 
 ## Lookup
 

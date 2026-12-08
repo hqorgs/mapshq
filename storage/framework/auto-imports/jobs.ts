@@ -4,6 +4,7 @@ export { default as BuildBoundaryIndexJob } from '../../../app/Jobs/BuildBoundar
 export { default as BuildCellsJob } from '../../../app/Jobs/BuildCellsJob'
 export { default as BuildPlacesJob } from '../../../app/Jobs/BuildPlacesJob'
 export { default as BuildPostcodesJob } from '../../../app/Jobs/BuildPostcodesJob'
+export { default as BuildStreetGeometryJob } from '../../../app/Jobs/BuildStreetGeometryJob'
 export { default as BuildTimezoneIndexJob } from '../../../app/Jobs/BuildTimezoneIndexJob'
 export { default as ClusterStreetsJob } from '../../../app/Jobs/ClusterStreetsJob'
 export { default as CollectTileUsageJob } from '../../../app/Jobs/CollectTileUsageJob'

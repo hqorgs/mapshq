@@ -258,6 +258,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
           street: hit.document.location,
+          geometry: found?.geometry,
+          streetBbox: hit.document.bbox,
           maxInterpolationGapMeters: config.maxInterpolationGapMeters,
         })
         const entryUnits = resolution.entry?.units

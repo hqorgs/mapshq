@@ -21,6 +21,7 @@
     "BuildCellsJob": true,
     "BuildPlacesJob": true,
     "BuildPostcodesJob": true,
+    "BuildStreetGeometryJob": true,
     "BuildTimezoneIndexJob": true,
     "Bus": true,
     "Campaign": true,

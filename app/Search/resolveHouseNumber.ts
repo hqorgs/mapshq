@@ -26,8 +26,8 @@
 import type { HouseNumberEntry, HouseNumberMatch, Placement } from './tier2/codec'
 import type { LatLng } from './StreetIndex'
 import type { ResultAccuracy, ResultConfidence } from './types'
-import { haversineMeters } from './StreetIndex'
 import { parseHouseNumber, toDegrees } from './tier2/codec'
+import { interpolateHouseNumber } from './tier2/Interpolate'
 
 /** `properties.confidence` (ADR 0004, ts-maps `AddressConfidence`). */
 export type Confidence = ResultConfidence
@@ -46,6 +46,10 @@ export interface ResolveInput {
   houseNumber?: string | null
   /** The street's own point (Tier 1 `location`), used when nothing better is found. */
   street?: LatLng | null
+  /** Simplified street centreline polyline from Tier 2 `geometry` table (#146). */
+  geometry?: readonly LatLng[] | null
+  /** Street bounding box `[west, south, east, north]` (#146). */
+  streetBbox?: readonly [number, number, number, number] | null
   /** Neighbours further apart than this are not interpolated between. */
   maxInterpolationGapMeters: number
 }
@@ -87,11 +91,6 @@ function best(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefine
 
 function streetFallback(input: ResolveInput): Resolution {
   return { confidence: 'street', accuracy: 'centroid', numberHit: 'none', location: input.street ?? null, sources: [], ...(input.houseNumber ? { houseNumber: input.houseNumber } : {}) }
-}
-
-/** A point `t` of the way from `a` to `b` (short spans, so linear in degrees is within centimetres). */
-function lerp(a: LatLng, b: LatLng, t: number): LatLng {
-  return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }
 }
 
 export function resolveHouseNumber(input: ResolveInput): Resolution {
@@ -137,25 +136,25 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 3. A range covering the number: place it along the span.
-  const range = match.range
-  if (range?.range && range.range.end > range.number) {
-    const a = point(range)
-    const b = { lat: toDegrees(range.range.endLatE6), lng: toDegrees(range.range.endLngE6) }
-    if (haversineMeters(a, b) <= input.maxInterpolationGapMeters) {
-      const t = (number - range.number) / (range.range.end - range.number)
-      return { confidence: 'interpolated', accuracy: 'range', numberHit: 'interpolated', location: lerp(a, b, t), houseNumber, sources: sourcesOf(range) }
-    }
-  }
-
-  // 4. Same-parity neighbours on both sides, close enough to trust a line.
-  const { below, above } = match
-  if (below && above && below.number > 0 && below.number % 2 === number % 2 && above.number % 2 === number % 2 && below.number < number && number < above.number) {
-    const a = point(below)
-    const b = point(above)
-    if (haversineMeters(a, b) <= input.maxInterpolationGapMeters) {
-      const t = (number - below.number) / (above.number - below.number)
-      return { confidence: 'interpolated', accuracy: 'interpolated', numberHit: 'interpolated', location: lerp(a, b, t), houseNumber, sources: sourcesOf(below, above) }
+  // 3. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
+  // Preserve legacy preference: when a range covers the number and there are no same-parity neighbours, range wins.
+  const interpolated = interpolateHouseNumber({
+    number,
+    below: match.below,
+    above: match.above,
+    range: match.range,
+    geometry: input.geometry,
+    streetBbox: input.streetBbox,
+    maxGapMeters: input.maxInterpolationGapMeters,
+  })
+  if (interpolated) {
+    return {
+      confidence: interpolated.confidence,
+      accuracy: interpolated.accuracy,
+      numberHit: 'interpolated',
+      location: interpolated.location,
+      houseNumber,
+      sources: interpolated.sources,
     }
   }
 

@@ -15,6 +15,7 @@ import { openRedirects } from './redirects'
 import { unitPostcodeKey } from '../Data/PostcodePatterns'
 import { findNearestInCells } from './tier2/CellReader'
 import { decodeStreet, scanHouseNumberWithCount } from './tier2/codec'
+import { decodePolyline } from './tier2/Interpolate'
 import { openStoreFile } from './tier2/reader'
 
 declare const self: Worker
@@ -61,7 +62,12 @@ function lookup(release: number, streets: Array<{ id: string, country?: string, 
         return { id, found: true, shard: shard.name, addresses: street.entries.length, entries: street.entries }
       }
       const { count, match } = scanHouseNumberWithCount(row.hn, houseNumber, shard.sources)
-      return { id, found: true, shard: shard.name, addresses: count, match }
+      let geometry
+      if (!match.exact.length && shard.geometry) {
+        const geoRow = shard.geometry.get(key) as { line: Uint8Array } | null
+        if (geoRow) geometry = decodePolyline(geoRow.line)
+      }
+      return { id, found: true, shard: shard.name, addresses: count, match, ...(geometry ? { geometry } : {}) }
     }
     return { id, found: false }
   })

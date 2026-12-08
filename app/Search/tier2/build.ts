@@ -14,6 +14,7 @@
  */
 
 import type { PostcodeUnit } from '../../Data/Postcodes'
+import type { LatLng } from '../StreetIndex'
 import type { AddressInput, Placement, RangeSpan } from './codec'
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
@@ -23,6 +24,7 @@ import { NORMALIZATION_VERSION } from '../normalize'
 import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses, toDegrees } from './codec'
 import { encodeCellBlob, latLngToQuadkey } from './CellReader'
 import type { CellEntry } from './CellReader'
+import { encodePolyline } from './Interpolate'
 import { verifyKeyOf } from './verifyKey'
 
 /** `PRAGMA application_id` of every Tier 2 file: 'MHQ2'. */
@@ -581,6 +583,67 @@ export async function populateCells(filePath: string): Promise<{ cells: number, 
     await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
   }
   return { cells: cellCount, points: pointCount, bytes }
+}
+
+/**
+ * Populate (or rebuild) the Tier 2 `geometry` table (simplified street
+ * centrelines for house-number interpolation, #146) on an existing store file
+ * and refresh its manifest.
+ */
+export async function populateStreetGeometry(
+  filePath: string,
+  geometries: AsyncIterable<{ streetId: bigint, points: readonly LatLng[] }> | Iterable<{ streetId: bigint, points: readonly LatLng[] }>,
+): Promise<{ geometries: number, bytes: number }> {
+  const db = new Database(filePath, { readwrite: true, strict: true })
+  let count = 0
+  try {
+    db.run('PRAGMA journal_mode = OFF')
+    db.run('PRAGMA synchronous = OFF')
+    db.run('PRAGMA locking_mode = EXCLUSIVE')
+    db.run('PRAGMA cache_size = -65536')
+    db.run('DROP TABLE IF EXISTS geometry')
+    db.run('CREATE TABLE geometry (street_id INTEGER PRIMARY KEY, line BLOB NOT NULL)')
+    const insert = db.prepare('INSERT OR REPLACE INTO geometry (street_id, line) VALUES (?, ?)')
+    let pending = 0
+    db.run('BEGIN')
+    for await (const g of geometries) {
+      if (g.points.length < 2) continue
+      insert.run(g.streetId, encodePolyline(g.points))
+      count++
+      if (++pending === 20_000) {
+        db.run('COMMIT')
+        db.run('BEGIN')
+        pending = 0
+      }
+    }
+    db.run('COMMIT')
+    insert.finalize()
+    db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (\'geometries\', ?)', [String(count)])
+    db.run('PRAGMA journal_mode = DELETE')
+  }
+  finally {
+    db.close(true)
+  }
+
+  const bytes = statSync(filePath).size
+  const shard = filePath.replace(/^.*\/addr-/, '').replace(/\.sqlite$/, '')
+  const manifestPath = join(dirname(filePath), manifestFileName(shard))
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(await Bun.file(manifestPath).text()) as AddressStoreManifest
+    const check = new Database(filePath, { readonly: true })
+    const started = performance.now()
+    const quickCheck = (check.query('PRAGMA quick_check').all() as Array<{ quick_check: string }>).map(r => r.quick_check).join('; ')
+    const quickCheckMs = Math.round(performance.now() - started)
+    check.close()
+    if (quickCheck !== 'ok')
+      throw new AddressStoreBuildError(`PRAGMA quick_check failed after geometry build on ${filePath}: ${quickCheck}`)
+    manifest.bytes = bytes
+    manifest.sha256 = await sha256(filePath)
+    manifest.quickCheck = quickCheck
+    manifest.quickCheckMs = quickCheckMs
+    await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
+  return { geometries: count, bytes }
 }
 
 /** One row of the staging contract the job reads (one address, already keyed by street id). */

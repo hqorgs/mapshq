@@ -62,6 +62,8 @@ export interface StreetResult {
   entries?: HouseNumberEntry[]
   /** The search result, when a house number was asked for. */
   match?: HouseNumberMatch
+  /** Simplified street centreline from Tier 2 `geometry` table when interpolation may run (#146). */
+  geometry?: LatLng[]
 }
 
 export type UnavailableReason = 'timeout' | 'worker-failed' | 'closed' | 'error'
