@@ -159,7 +159,8 @@ describe('the locality table and clustering (#29)', () => {
     expect(clustered.localitiesSha256).toMatch(/^[0-9a-f]{64}$/)
     const docs = readDocs(countryDocsFile(root, 'US'))
     const adams = docs.find(d => d.d_street === 'Adams St')!
-    expect(adams.d_locality).toBe('DORCHESTER')
+    // The source writes its localities in capitals; the display form is cased (#52).
+    expect(adams.d_locality).toBe('Dorchester')
     expect(adams.locality[0]).toBe('dorchester')
     expect(adams.locality).toContain('boston')
     expect(docs.find(d => d.d_street === 'Beacon St')!.locality).toEqual(expect.arrayContaining(['brookline', 'boston']))

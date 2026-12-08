@@ -10,6 +10,11 @@ one-typo variants and checks recall against `config.mapshq.golden` and `baseline
   Ouverte 2.0, via Overture Maps.
 
 Run against the sample release: `buddy maps:sample --load && buddy maps:golden --country FR`.
+- `us.jsonl`: 144 addresses sampled with `buddy maps:golden --country US --sample 200` from a
+  Boston (Back Bay and South End) release: `buddy maps:sample --country US
+  --bbox=-71.090,42.340,-71.065,42.355 --release us-boston --load`. Data: Massachusetts statewide
+  address points (MassGIS, public domain), via Overture Maps. The area has unit-level addresses
+  (`2 Aguadilla Street # 3`), so it is also the development sample for units (#147).
 
 - `poi.jsonl`: points of interest (#145), well-known places in every launch country (two or more
   each), asked for with `types=poi` and limited to their country. `expectText` is compared folded, so

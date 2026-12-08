@@ -134,6 +134,20 @@ describe('result shape', () => {
     expect(toGeocodingResult(candidate('GB', { houseNumber: '221B', unit: 'Flat 3' }), profileFor('GB')!)!.text).toBe('Flat 3, 221B Downing Street, London SW1A 2AA')
   })
 
+  it('marks a US unit with no designator of its own with #, as USPS Publication 28 does', () => {
+    const line = (unit: string) => toGeocodingResult(candidate('US', { houseNumber: '350', unit }), us)!
+    expect(line('3').text).toBe('350 Pennsylvania Avenue NW # 3, Washington, DC 20500')
+    expect(line('4B').text).toBe('350 Pennsylvania Avenue NW # 4B, Washington, DC 20500')
+    expect(line('B').text).toBe('350 Pennsylvania Avenue NW # B, Washington, DC 20500')
+    // The stored unit is passed on as it is; only the line gains the mark.
+    expect(line('3').properties.unit).toBe('3')
+    // A unit that says what it is keeps its own wording.
+    for (const unit of ['Apt 3', 'STE 200', '#12', 'PH', 'Rear', '3 1/2'])
+      expect(line(unit).text).toBe(`350 Pennsylvania Avenue NW ${unit}, Washington, DC 20500`)
+    // Countries whose style has no such mark are unchanged.
+    expect(toGeocodingResult(candidate('GB', { houseNumber: '221B', unit: '3' }), profileFor('GB')!)!.text).toBe('3, 221B Downing Street, London SW1A 2AA')
+  })
+
   it('omits bbox for suggest', () => {
     const result = toGeocodingResult(candidate('US', { bbox: [0, 0, 1, 1] }), us, { bbox: false })!
     expect(result.bbox).toBeUndefined()

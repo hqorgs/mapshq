@@ -78,7 +78,14 @@ Everything under `storage/maps/` is git-ignored.
 `./buddy test` needs no network and no release: the search tests use an in-memory sample
 (`tests/fixtures/sample.ts`). See `docs/testing.md`.
 
-## Not yet covered
+## A sample with units
 
-- Unit-level addresses: the French data has none. A sample with units needs a source that has them
-  (US registers via #23).
+The Paris data has no units. For unit-level addresses (`2 Aguadilla Street # 3`), build the Boston
+sample, where Massachusetts' statewide register gives most addresses one:
+
+```bash
+./buddy maps:sample --country US --bbox=-71.090,42.340,-71.065,42.355 --release us-boston --load
+```
+
+It takes a few minutes: besides the addresses it downloads the TIGER/Line places of the states the
+area touches, for localities. `tests/golden/us.jsonl` was sampled from it.

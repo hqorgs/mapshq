@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
 import { canonicalStreet, nameForms } from '../Search/CountryProfile'
+import { displayCase } from '../Search/displayCase'
 import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -42,8 +43,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (5: the Tier 2 input carries `street`, #141). */
-export const CLUSTERING_VERSION = 5
+/** Bump when documents or the Tier 2 input change for the same conflated input (6: display names in capitals only are display-cased, #52). */
+export const CLUSTERING_VERSION = 6
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -323,8 +324,8 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
     importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), name: name || foldText(dLocality) }),
     n_addr: Number(row.n_addr),
-    d_street: village ? dLocality : display,
-    d_locality: dLocality,
+    d_street: displayCase(village ? dLocality : display, profile?.languages),
+    d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
     ...(Object.keys(langExtracted.names).length > 0 ? { d_names: langExtracted.names } : {}),

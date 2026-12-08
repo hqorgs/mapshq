@@ -52,6 +52,12 @@ export interface CountryProfile {
    * the separators around them are dropped.
    */
   readonly template: string
+  /**
+   * Written before a unit that carries no designator of its own (`3`, `4B`),
+   * where the country's postal style asks for one: `#` in the US (USPS
+   * Publication 28, § 213: the pound sign when the designator is not known).
+   */
+  readonly unitMark?: string
 }
 
 export interface ProfileDefinition {
@@ -63,6 +69,8 @@ export interface ProfileDefinition {
   regions?: Record<string, string>
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
+  /** See `CountryProfile.unitMark`. */
+  unitMark?: string
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {
@@ -131,6 +139,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regions,
     regionCodes,
     template: def.template,
+    ...(def.unitMark ? { unitMark: def.unitMark } : {}),
   }
 }
 
@@ -263,6 +272,22 @@ export interface AddressParts {
  * valid for the country is shown in its display form (`SW1A 2AA`,
  * `1012 AB`, `00-950`); any other postcode text is shown as given.
  */
+/**
+ * Whether a unit as stored already says what it is: it starts with a
+ * designator of the profile (`APT 3`, `Suite 200`), with `#`, or is a word
+ * rather than an identifier (`PH`, `REAR`). Only a bare identifier, with a
+ * digit or a single letter, takes the profile's `unitMark`.
+ */
+export function hasUnitDesignator(unit: string, profile: CountryProfile): boolean {
+  const v = unit.trim()
+  if (v.startsWith('#'))
+    return true
+  const first = foldText(v.split(/\s+/)[0] ?? '')
+  if (/\s/.test(v) && profile.units.has(first))
+    return true
+  return !(/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(v) && (/\d/.test(v) || [...v].length === 1))
+}
+
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
   const value = (key: keyof AddressParts): string => {
     const v = parts[key]?.trim() ?? ''
@@ -270,6 +295,8 @@ export function formatAddress(parts: AddressParts, profile: CountryProfile): str
     // code, a partial area code) is shown as given.
     if (key === 'postcode' && v && isPostcode(profile.code, v))
       return formatPostcode(profile.code, v)
+    if (key === 'unit' && v && profile.unitMark && !hasUnitDesignator(v, profile))
+      return `${profile.unitMark} ${v}`
     return v
   }
   const line = profile.template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
