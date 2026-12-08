@@ -5,7 +5,7 @@
  * answers and touches nothing, and `/api/health/ready` (with `/api/health`
  * as its alias) runs the database and cache probes plus the ones registered
  * in config/health.ts, answering 503 when a required one fails. Gate traffic,
- * the replacement-instance refresh (#41) and StatusHQ on readiness; restart
+ * the SLO evaluation (#111) and StatusHQ on readiness; restart
  * policies on liveness, so a box whose Typesense is still loading is not
  * killed for it.
  *
@@ -20,7 +20,7 @@
 import type { ReleasePointer } from '../Search/release'
 import { streetIndex } from '../Search/engine'
 import { readPointer } from '../Search/release'
-import { addressStore, ensureTier1 } from '../Search/runtime'
+import { addressStore, ensureTier1, followPointer } from '../Search/runtime'
 
 export type NotReadyReason =
   /** The engine did not answer, or answered that it is not ready (Typesense loading its index after a restart). */
@@ -45,6 +45,7 @@ export class SearchNotReady extends Error {
 
 /** The search engine answers and serves a release. */
 export async function searchEngineProbe(): Promise<void> {
+  await followPointer()
   await ensureTier1()
   const health = await streetIndex().health()
   if (!health.ok)
@@ -74,6 +75,8 @@ export async function addressStoreProbe(): Promise<string> {
 export async function releaseProbe(pointer: ReleasePointer | null = readPointer()): Promise<void> {
   if (!pointer)
     throw new SearchNotReady('no-release-pointer')
+  // A pointer that just moved is followed first: a swap in progress is not a mismatch.
+  await followPointer()
   await ensureTier1()
   const [stats, tier2] = await Promise.all([streetIndex().stats(), addressStoreProbe()])
   if (stats.activeRelease !== pointer.release)

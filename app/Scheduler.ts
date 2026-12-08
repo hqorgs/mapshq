@@ -56,6 +56,9 @@ export default function (): void {
   // Hourly tile freshness, TileJSON validity and build-status check (#170).
   schedule.job('CheckTileFreshnessJob').hourly()
 
+  // Index releases the engine holds but nothing serves, past the rollback grace (#41).
+  schedule.job('PruneEngineReleasesJob').hourly()
+
   // Daily cleanup of expired custom regional PMTiles extracts (#171).
   schedule.job('PruneExtractsJob').daily()
 

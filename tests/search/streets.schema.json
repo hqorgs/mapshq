@@ -130,6 +130,16 @@
       "locale": ""
     },
     {
+      "name": "d_name",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
       "name": "d_street",
       "type": "string",
       "index": false,
@@ -180,6 +190,16 @@
       "locale": ""
     },
     {
+      "name": "d_names",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
       "name": "bbox",
       "type": "float[]",
       "index": false,
@@ -201,6 +221,36 @@
     },
     {
       "name": "source",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "categories",
+      "type": "string[]",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "locale": ""
+    },
+    {
+      "name": "d_number",
       "type": "string",
       "index": false,
       "optional": true,

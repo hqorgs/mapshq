@@ -15,7 +15,7 @@ Objectives, how they are measured, the burn-rate alerts and the paging policy ar
 The framework serves two endpoints:
 
 - `GET /api/health/live` says the process answers. It touches no dependency. Restart policies use it, so a box is never restarted for an outage a restart cannot fix.
-- `GET /api/health/ready` (and its alias `GET /api/health`) runs every probe and answers 503 when a required one fails. Traffic, the replacement-instance refresh (#41) and StatusHQ use it.
+- `GET /api/health/ready` (and its alias `GET /api/health`) runs every probe and answers 503 when a required one fails. Traffic, the SLO evaluation (#111) and StatusHQ use it.
 
 Readiness checks the database and cache, plus the search probes in `config/health.ts` (`app/Health/probes.ts`). Each probe has an 800 ms deadline and the answer is reused for 2 s (`config/mapshq.ts` → `health`), so the endpoint answers within a second even when a dependency hangs.
 
@@ -23,7 +23,7 @@ Readiness checks the database and cache, plus the search probes in `config/healt
 |---|---|---|
 | `search-engine` | Typesense did not answer, answered that it is not ready, or serves no release. After a restart it rebuilds its in-memory index for 20 to 70 minutes and stays here until it finishes. | `./buddy search:status` for the engine's own answer and memory. If it is loading, wait; liveness stays green. If it is down, see [restart](../runbooks/restart.md#3-typesense). |
 | `address-store` | No Tier 2 release is open, or its workers did not answer a lookup in time. | Check the release directory the pointer names exists and is readable, then the worker logs. See [restart](../runbooks/restart.md#4-release-files) and [memory](../runbooks/memory.md#3-tier-2-reads). |
-| `release` | No release pointer, or Tier 1 or Tier 2 serves a release other than the one the pointer names: a swap half done. | Re-run the swap (#41), or point back at the release both tiers serve. |
+| `release` | No release pointer, or this process could not switch to the release the pointer names (its collection is not in Typesense, or its Tier 2 files cannot be opened); the log says which. A process that switched normally is never reported here. | `./buddy maps:publish --release <id>` for the release the pointer names, or `./buddy maps:rollback` (#41). |
 
 The report names the failing probe and says `failed` or `timeout`. The probe's own reason (`engine-unavailable`, `no-active-release`, `store-missing`, `store-unavailable`, `no-release-pointer`, `release-mismatch`) is in `SearchNotReady.reason`. It is not in the response yet. Stacks 9ecd6838a0 lets a probe publish a reason such as `warming` (Typesense still loading, as against down); readiness will show it once MapsHQ runs a published Stacks release with that change.
 

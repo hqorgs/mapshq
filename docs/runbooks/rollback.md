@@ -31,29 +31,21 @@ problem that showed up later.
 
 ## Index release
 
-The previous published build is the rollback target (`previousPublishedBuild()`, shown on
-`/admin/builds`). Its files must still be on the host under `/data/maps/releases/<id>`; the
-bucket keeps the last three releases if they are not.
-
 ```bash
-ls /data/maps/releases
-./buddy maps:load --release <previous-id>
+./buddy maps:rollback
 ```
 
-`maps:load` checks every file against the release manifest, imports the release into Typesense,
-then writes the pointer that the API serves from.
+The pointer remembers the release the live one replaced. That release stays loaded in Typesense
+for `release.keepPreviousHours` (24) after the swap, so rolling back within that time is a
+pointer change: every API process switches within a second, Tier 1 and Tier 2 together. After
+that, `maps:rollback` loads it again from `/data/maps/releases/<id>` (fetching it from the
+bucket, which keeps the last three releases, if it is gone), which takes as long as a publish.
 
-Until the serving-side swap is finished (#41), two things are manual:
+Either way it runs the canary before switching, waits for the API to report the release
+(`/api/health/data`), and marks the bad build `rolled_back` on `/admin/builds`.
 
-- **Restart the API afterwards** (`sudo systemctl restart 'mapshq-api@*'`, and `main`). A running
-  process keeps serving the release it started with; it does not notice the new pointer.
-- **A release Typesense still holds is refused** ("Release … already exists"). Old releases are
-  not dropped from Typesense when a new one goes live. Until #41 makes `maps:load` reuse a kept
-  release, delete that collection first: `./buddy search:status` lists them (`streets_<release>`),
-  and Typesense's `DELETE /collections/<name>` with the admin key removes one. Never the live one.
-
-Importing a release holds both releases in Typesense's memory until the old one is dropped.
-Check its headroom first ([memory](memory.md)).
+To go to a release other than the previous one, publish it:
+`./buddy maps:publish --release <id>`.
 
 ## After
 

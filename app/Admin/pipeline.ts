@@ -13,7 +13,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
 import { readPointer } from '../Search/release'
-import { activeRelease } from '../Search/runtime'
+import { activeRelease, followPointer } from '../Search/runtime'
 
 export interface SourceReleaseRef {
   id: number
@@ -290,6 +290,8 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
 
 /** The release this box serves, from the pointer, with its build when one is recorded. */
 export async function liveRelease(): Promise<LiveRelease> {
+  // A pointer that just moved is followed first, so `serving` names a process that lags, not one that has not looked.
+  await followPointer()
   const pointer = readPointer()
   const serving = activeRelease()?.id ?? null
   const build = pointer

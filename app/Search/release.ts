@@ -30,6 +30,8 @@ export interface ReleasePointer {
   /** The release directory. */
   dir: string
   activatedAt: string
+  /** The release this one replaced, for `buddy maps:rollback` (#41); null for the first. */
+  previous?: { release: string, dir: string } | null
 }
 
 const RELEASE_ID = /^[\w.-]{1,100}$/
@@ -82,12 +84,15 @@ export function readPointer(path = config.mapshq.release.pointer): ReleasePointe
   const pointer = JSON.parse(readFileSync(path, 'utf8')) as Partial<ReleasePointer>
   if (typeof pointer.release !== 'string' || typeof pointer.dir !== 'string')
     throw new ReleaseError(`${path} is not a release pointer`)
-  return { release: pointer.release, dir: pointer.dir, activatedAt: String(pointer.activatedAt ?? '') }
+  const previous = pointer.previous && typeof pointer.previous.release === 'string' && typeof pointer.previous.dir === 'string'
+    ? { release: pointer.previous.release, dir: pointer.previous.dir }
+    : null
+  return { release: pointer.release, dir: pointer.dir, activatedAt: String(pointer.activatedAt ?? ''), previous }
 }
 
-/** Point both tiers at `release` in `dir`. */
-export function writePointer(release: string, dir: string, path = config.mapshq.release.pointer): ReleasePointer {
-  const pointer: ReleasePointer = { release, dir, activatedAt: new Date().toISOString() }
+/** Point both tiers at `release` in `dir`, remembering the release it replaces. */
+export function writePointer(release: string, dir: string, path = config.mapshq.release.pointer, previous: ReleasePointer['previous'] = null): ReleasePointer {
+  const pointer: ReleasePointer = { release, dir, activatedAt: new Date().toISOString(), previous }
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, `${JSON.stringify(pointer, null, 2)}\n`)
@@ -102,16 +107,18 @@ export function writePointer(release: string, dir: string, path = config.mapshq.
  * and announces nothing.
  */
 export async function activateRelease(release: string, dir: string, path = config.mapshq.release.pointer): Promise<ReleasePointer> {
-  let previous: string | null = null
+  let current: ReleasePointer | null = null
   try {
-    previous = readPointer(path)?.release ?? null
+    current = readPointer(path)
   }
   catch {
     // A pointer that cannot be read is replaced; there is no previous release to name.
   }
-  const pointer = writePointer(release, dir, path)
-  if (previous !== release)
-    await dispatchAsync('release:activated', { release, previous, dir, activatedAt: pointer.activatedAt })
+  // Reloading the live release keeps the release it had replaced as the rollback target.
+  const previous = current && current.release !== release ? { release: current.release, dir: current.dir } : (current?.previous ?? null)
+  const pointer = writePointer(release, dir, path, previous)
+  if (current?.release !== release)
+    await dispatchAsync('release:activated', { release, previous: current?.release ?? null, dir, activatedAt: pointer.activatedAt })
   return pointer
 }
 

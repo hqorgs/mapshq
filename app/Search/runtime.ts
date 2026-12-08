@@ -5,8 +5,8 @@
  * Each is built once, on first use. The store is optional: when the release
  * directory is missing or cannot be opened, results come back at street
  * level (the same degraded mode as a Tier 2 timeout) and the reason is
- * logged once. The release swap (#41) replaces the store and the release
- * through `setAddressStore`. Credit lines are re-read from `DataSource`
+ * logged once. The release swap (#41) follows the pointer: `followPointer`
+ * switches the pinned index, the store and the release together. Credit lines are re-read from `DataSource`
  * every `CREDITS_TTL_MS`, so an edited credit shows without a rebuild.
  */
 
@@ -21,6 +21,8 @@ import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { forgetResults } from './ResultCache'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
+import type { ReleasePointer } from './release'
+import type { StreetIndex } from './StreetIndex'
 import { loadRelease, readPointer, readReleaseInfo } from './release'
 
 type Store = NonNullable<SuggestDeps['store']>
@@ -41,6 +43,13 @@ let storeFailedAt = 0
 let release: ActiveRelease | null | undefined
 let tier1: Promise<void> | undefined
 let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefined
+/** The index pinned to the release the last swap installed (#41); until a swap, the process's own. */
+let pinned: StreetIndex | undefined
+/** The pointer this process serves, as `release|dir|activatedAt`; undefined until first read. */
+let followed: string | undefined
+let followCheckedAt = 0
+let following: Promise<void> | undefined
+let failedKey: string | undefined
 const STORE_RETRY_MS = 30_000
 
 /** Where Tier 2 lives: the active release's directory when the pointer names one, else `config.mapshq.store.path`. */
@@ -85,10 +94,117 @@ export function setAddressStore(next: Store | null, nextRelease?: ActiveRelease 
   store = Promise.resolve(next)
   storeFailedAt = 0
   release = nextRelease
+  pinned = undefined
+  // Whoever installs a store says what serves now: the pointer as it stands is followed.
+  followed = currentPointerKey()
 }
 
-function readActiveRelease(): ActiveRelease | null {
-  const pointer = readPointer()
+function pointerKey(pointer: ReleasePointer | null): string {
+  return pointer ? `${pointer.release}|${pointer.dir}|${pointer.activatedAt}` : ''
+}
+
+function currentPointerKey(): string {
+  try {
+    return pointerKey(readPointer())
+  }
+  catch {
+    return ''
+  }
+}
+
+/** The index requests search: pinned to the swapped-in release, or the process's own before any swap. */
+function servingIndex(): StreetIndex {
+  return pinned ?? streetIndex()
+}
+
+/**
+ * Follow the release pointer (#41). Every `release.followMs`, each process
+ * reads the pointer; when it names another release, the new Tier 1 release
+ * and Tier 2 store are made ready first, then the index requests use and the
+ * store are switched in one synchronous step, so a request sees either the
+ * old pair or the new pair. The old store stays open `drainMs` for requests
+ * that started on it. A release that cannot be served (not in the engine,
+ * Tier 2 files missing) is refused and the current one stays live.
+ */
+export function followPointer(options: { force?: boolean } = {}): Promise<void> {
+  const now = Date.now()
+  if (!options.force && now - followCheckedAt < config.mapshq.release.followMs)
+    return following ?? Promise.resolve()
+  followCheckedAt = now
+  following ??= swapIfMoved().finally(() => {
+    following = undefined
+  })
+  return following
+}
+
+async function swapIfMoved(): Promise<void> {
+  let pointer: ReleasePointer | null
+  try {
+    pointer = readPointer()
+  }
+  catch (error) {
+    log.error('[search] the release pointer cannot be read; serving the current release', error)
+    return
+  }
+  const key = pointerKey(pointer)
+  const index = streetIndex()
+  // First sight: when the engine serves nothing yet, or already this release,
+  // the lazily opened store and engine serve this pointer; nothing to switch.
+  if (followed === undefined) {
+    const live = pointer ? (await index.stats()).activeRelease : null
+    if (!pointer || live === null || live === pointer.release) {
+      followed = key
+      return
+    }
+  }
+  if (!pointer || key === followed)
+    return
+
+  try {
+    // Requests keep reading the release they have while the next one is prepared.
+    if (!pinned) {
+      const live = (await index.stats()).activeRelease
+      if (live)
+        pinned = index.pin(live)
+    }
+    const loaded = (await index.stats()).releases.includes(pointer.release)
+    if (!loaded) {
+      if (!(index instanceof MemoryStreetIndex))
+        throw new Error(`release ${pointer.release} is not loaded into the ${index.engine} engine (buddy maps:publish loads it)`)
+      await loadRelease(index, pointer.release, pointer.dir)
+    }
+    const { workers, mmapBytes, timeoutMs } = config.mapshq.store
+    const nextStore = await AddressStore.open({ path: pointer.dir, workers, mmapBytes, timeoutMs })
+    const nextRelease = readActiveRelease(pointer)
+
+    // The switch: one synchronous step.
+    const replaced = store
+    const was = release?.id ?? null
+    pinned = index.pin(pointer.release)
+    forgetResults()
+    store = Promise.resolve(nextStore)
+    storeFailedAt = 0
+    release = nextRelease
+    tier1 = Promise.resolve()
+    followed = key
+    failedKey = undefined
+
+    // The process's own index follows, for the readiness probes and stats.
+    await index.activate(pointer.release)
+    log.info(`[search] now serving release ${pointer.release}${was ? ` (was ${was})` : ''}`)
+    const timer = setTimeout(() => {
+      void replaced?.then(old => old && 'close' in old && typeof old.close === 'function' ? old.close() : undefined).catch(() => {})
+    }, Math.max(0, config.mapshq.release.drainMs))
+    ;(timer as { unref?: () => void }).unref?.()
+  }
+  catch (error) {
+    if (failedKey !== key)
+      log.error(`[search] cannot serve release ${pointer.release} yet; still serving ${release?.id ?? 'the current release'}`, error)
+    failedKey = key
+  }
+}
+
+function readActiveRelease(pointer: ReleasePointer | null = readPointer()): ActiveRelease | null {
   const path = pointer?.dir ?? config.mapshq.store.path
   if (!existsSync(path))
     return null
@@ -163,10 +279,11 @@ export function ensureTier1(): Promise<void> {
 
 /** Everything `suggest()` needs, from this process's engine, store and credits. */
 export async function suggestDeps(): Promise<SuggestDeps> {
+  await followPointer()
   const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
   const current = activeRelease()
   return {
-    index: streetIndex(),
+    index: servingIndex(),
     store,
     ...(current?.id ? { release: current.id } : {}),
     attribution: sources => creditLine(sources, credits, current?.dates),
@@ -200,14 +317,19 @@ export async function closeRuntime(): Promise<void> {
   storeFailedAt = 0
   release = undefined
   tier1 = undefined
+  pinned = undefined
+  followed = undefined
+  followCheckedAt = 0
+  failedKey = undefined
   if (open && 'close' in open && typeof open.close === 'function')
     await open.close()
 }
 
 /** What `reverse()` needs: the engine (loaded from the release), Tier 2 store and credits. */
 export async function reverseDeps(): Promise<import('./reverse').ReverseDeps> {
+  await followPointer()
   const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
-  return { index: streetIndex(), store, attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
+  return { index: servingIndex(), store, attribution: sources => creditLine(sources, credits, activeRelease()?.dates) }
 }
 
 /** The credits of the live release: what `GET /v1/attribution`, the coverage page and the data sources page show. */

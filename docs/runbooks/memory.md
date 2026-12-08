@@ -31,9 +31,11 @@ systemctl show typesense -p MemoryCurrent -p MemoryHigh -p MemoryMax
 
 - Near `MemoryHigh`: systemd is reclaiming from it and it slows down. Past `MemoryMax` it is
   killed, and every start reloads the whole index ([restart](restart.md#3-typesense)).
-- More than one `streets_*` collection in `search:status`: old releases are still loaded (#41).
-  Each holds a full copy of the index. Remove all but the live one (see
-  [rollback](rollback.md#index-release)); this is usually the whole problem.
+- More than one `streets_*` collection in `search:status`: the live release, plus the one it
+  replaced for up to 24 hours after a publish (kept for `maps:rollback`). Each holds a full copy of
+  the index. `PruneEngineReleasesJob` drops anything else, and the replaced release once the 24
+  hours are over, at its next hourly run. To free the memory sooner, lower
+  `release.keepPreviousHours` before that run; rollback then needs a full load.
 - One collection and still too big: the index outgrew its budget. Raise the limit in the host's
   configuration only if the host has the room (other HQ apps share it), and record it in ADR 0001's
   budget. Otherwise reduce the index, as #221 did.

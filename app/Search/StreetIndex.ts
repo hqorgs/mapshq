@@ -178,6 +178,12 @@ export interface StreetIndex {
   activate: (release: string) => Promise<void>
   /** Remove an inactive release. Dropping the active release fails. */
   drop: (release: string) => Promise<void>
+  /**
+   * A view that reads `release` whatever is activated later, sharing this
+   * index's storage. The release swap (#41) hands each request one view, so a
+   * request never searches one release and resolves against another.
+   */
+  pin: (release: string) => StreetIndex
 }
 
 /** Great-circle distance in metres. */

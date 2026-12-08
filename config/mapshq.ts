@@ -45,6 +45,21 @@ const mapshq = {
   release: {
     /** Path of the release pointer file. */
     pointer: env.MAPS_RELEASE_POINTER ?? 'storage/maps/current.json',
+    /** How often each API process checks the pointer for a new release, in milliseconds. */
+    followMs: 1000,
+    /** How long a replaced Tier 2 store stays open for requests that started on it. */
+    drainMs: 30_000,
+    /**
+     * How long the release a swap replaced stays loaded in the engine, so
+     * `buddy maps:rollback` is a pointer change; `PruneEngineReleasesJob` then
+     * drops it. Every other inactive release is dropped at once: each holds a
+     * full copy of the index in Typesense's memory.
+     */
+    keepPreviousHours: 24,
+    /** Golden rows per country `maps:publish` asks the new release before switching to it. */
+    canaryRows: 20,
+    /** How long `maps:publish` waits for the API to report the new release before it gives up. */
+    confirmTimeoutMs: 60_000,
   },
 
   /**

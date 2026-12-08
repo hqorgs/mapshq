@@ -75,9 +75,9 @@ cat /data/maps/current.json
 ls -la "$(jq -r .dir /data/maps/current.json)"
 ```
 
-Point both tiers back at a release that is complete on disk with
-`./buddy maps:load --release <id>` (it checks every file against the release manifest before it
-writes the pointer). See [rollback](rollback.md#index-release).
+Publish a release that is complete, `./buddy maps:publish --release <id>` (it checks every file
+against the release manifest before anything moves), or go back with `./buddy maps:rollback`. See
+[rollback](rollback.md#index-release).
 
 ## 5. Postgres or Redis
 

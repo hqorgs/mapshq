@@ -257,4 +257,13 @@ export class MemoryStreetIndex implements StreetIndex {
     if (!this.releases.delete(release)) throw new Error(`Release ${release} does not exist`)
     this.byId.delete(release)
   }
+
+  pin(release: string): MemoryStreetIndex {
+    if (!this.releases.has(release)) throw new Error(`Release ${release} does not exist`)
+    const view = new MemoryStreetIndex()
+    view.releases = this.releases
+    view.byId = this.byId
+    view.active = release
+    return view
+  }
 }

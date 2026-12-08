@@ -130,6 +130,18 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.stats()).releases).toEqual(['r2'])
     })
 
+    it('pins a view to one release that later activations do not move', async () => {
+      await index.createRelease('r2')
+      await index.import('r2', [{ ...FIXTURE[5], id: '60', name: 'downing street' }])
+      const old = index.pin('r1')
+      await index.activate('r2')
+      expect(ids((await old.search([{ text: 'downing' }]))[0])).toEqual(['6'])
+      expect(ids((await index.search([{ text: 'downing' }]))[0])).toEqual(['60'])
+      expect(ids((await index.pin('r2').search([{ text: 'downing' }]))[0])).toEqual(['60'])
+      await index.activate('r1')
+      await index.drop('r2')
+    })
+
     it('rejects importing into the active release', async () => {
       await expect(index.import('r1', [FIXTURE[0]])).rejects.toThrow()
     })

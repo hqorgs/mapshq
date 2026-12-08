@@ -107,7 +107,32 @@ the legal entity on invoices, receipts and Stripe Tax: see [docs/api/billing.md]
 
 ## Index releases
 
-To be written by #41 (publish and swap) and #42 (scheduled refresh).
+Releases are built on a rented builder, gated, and uploaded to the artifacts bucket with
+`latest.json` naming the newest (docs/data/pipeline.md, #37 to #42). Taking one live on the host
+is a separate, deliberate step (#41):
+
+```bash
+./buddy maps:publish --release <id>   # fetch if needed, verify, load beside the live release, canary, switch
+./buddy maps:rollback                 # back to the release the live one replaced
+```
+
+The swap is in place, on the shared host:
+
+1. The release is fetched from the bucket if it is not under `/data/maps/releases/<id>`, and every
+   file is checked against its manifest. A mismatch stops here.
+2. Its documents are imported into a new Typesense collection beside the live one. A collection
+   that already holds every document is reused.
+3. Golden queries for its countries run against the new collection and Tier 2 files
+   (`release.canaryRows`). A failure drops what was loaded and stops here.
+4. The pointer (`/data/maps/current.json`) is written, naming the new release and the one it
+   replaced. Each API process checks it every second, opens the new Tier 2 files, and switches its
+   collection and files in one step; requests already running finish on the old pair.
+5. The command waits until `/api/health/data` reports the release served, then marks the build
+   published.
+
+The replaced release stays in Typesense for 24 hours so a rollback is instant; then
+`PruneEngineReleasesJob` drops it. While both are loaded, Typesense holds two copies of the index:
+check its headroom before publishing (docs/runbooks/memory.md).
 
 ## Backups, alarms and restore
 

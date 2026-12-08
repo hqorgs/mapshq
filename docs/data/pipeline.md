@@ -64,7 +64,7 @@ source releases, artifacts with checksums, the release gate table and the build 
 Every action needs a reason and is filed in the audit log (`support.build_*`), and the build's page
 lists those entries. The confirmation states the cost: the last finished build's duration at
 `MAPS_BUILDER_HOURLY_COST`. Start and resume are refused while another build is queued, working
-or waiting at `gating`. Rollback goes through the serving-side swap, #41.
+or waiting at `gating`. Taking a release live and rolling it back is `buddy maps:publish` and `buddy maps:rollback` (#41, DEPLOY.md "Index releases").
 
 ## Scheduled refresh (#42)
 

@@ -20,6 +20,16 @@ box is terminated. No user-visible downtime. Mechanism: stacksjs/ts-cloud#261 (C
 ready, `/v1/suggest` and `/v1/search` are answered from an on-disk street-prefix index built from
 the same release artifacts, and responses carry `X-MapsHQ-Degraded: 1`.
 
+## Amendment, 2026-12-08: in-place refresh on the shared host
+
+MapsHQ moved onto the shared HQ host on 2026-12-07 (`DEPLOY.md`), so there is no box of its own to
+replace. Planned index refreshes are done in place (#41): the new release is imported into a
+collection beside the live one, canaried, and switched by the release pointer, which every API
+process follows atomically. Peak memory during a refresh is two copies of the index, and the
+replaced release stays loaded for 24 hours for an instant rollback. Typesense upgrades and host
+patching are host events, shared with the other HQ apps, and restart Typesense: until degraded
+mode is built, they are the outage described under unplanned restarts.
+
 ## Options considered
 
 | Option | Extra monthly cost | Effort | Failure modes | Latency |

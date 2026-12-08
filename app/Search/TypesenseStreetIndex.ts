@@ -606,6 +606,11 @@ export class TypesenseStreetIndex implements StreetIndex {
     await this.guarded('drop', async () => { await this.driver.deleteIndex(collectionName(release)) })
   }
 
+  /** Reads `release`'s collection; whether it exists is checked by whoever pins it (the release swap checks first). */
+  pin(release: string): TypesenseStreetIndex {
+    return new TypesenseStreetIndex(this.driver, { release })
+  }
+
   private requireActive(): string {
     if (!this.active) throw new IndexUnavailableError()
     return collectionName(this.active)

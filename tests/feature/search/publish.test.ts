@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { config } from '@stacksjs/config'
+import { shardOf } from '../../../app/Data/Clustering'
+import { buildManifest, writeManifest } from '../../../app/Data/Manifest'
+import { streetIndex } from '../../../app/Search/engine'
+import { pruneEngineReleases, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
+import { readPointer } from '../../../app/Search/release'
+import { activeRelease, addressStore, closeRuntime, suggestDeps } from '../../../app/Search/runtime'
+import { buildAddressStore } from '../../../app/Search/tier2/build'
+import { fromDegrees } from '../../../app/Search/tier2/codec'
+import { freshBillingState } from '../../fixtures/billing'
+import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
+
+/**
+ * The serving-side swap (#41): a release is verified, loaded beside the live
+ * one, canaried, and switched by the pointer; every process follows the
+ * pointer so a request sees one release's Tier 1 and Tier 2 together;
+ * rollback goes back to the release the live one replaced.
+ */
+
+const root = mkdtempSync(join(tmpdir(), 'mapshq-publish-'))
+const golden = join(root, 'golden')
+const originalPointer = config.mapshq.release.pointer
+const releaseDirOf = (id: string) => join(root, id)
+
+/** A complete release of the sample's German streets: Tier 1 shard, Tier 2 store and manifest. */
+async function makeRelease(id: string): Promise<string> {
+  const dir = releaseDirOf(id)
+  mkdirSync(dir, { recursive: true })
+  const docs = sampleDocuments().filter(d => d.country === 'DE')
+  const lines = docs.map(d => JSON.stringify({
+    id: d.id, name: d.name, name_alt: d.name_alt ?? [], locality: d.locality, region: d.region ?? [], postcodes: d.postcodes ?? [],
+    country: d.country, location: [d.location.lat, d.location.lng], bbox: d.bbox ?? [d.location.lng, d.location.lat, d.location.lng, d.location.lat],
+    importance: d.importance, n_addr: d.addresses ?? 1, d_street: d.display?.street ?? d.name, d_locality: d.display?.locality ?? '',
+    d_region: d.display?.region ?? '', d_postcode: d.display?.postcode ?? '', source: 'sample',
+  }))
+  writeFileSync(join(dir, `streets-${shardOf('DE')}.jsonl`), `${lines.join('\n')}\n`)
+  const streets = SAMPLE_STREETS.filter(s => s.country === 'DE').map(s => ({
+    id: BigInt(s.id),
+    addresses: s.numbers.map(([houseNumber, placement, north]) => ({ houseNumber, placement, latE6: fromDegrees(s.lat + north / 111_320), lngE6: fromDegrees(s.lng), postcode: s.postcode, source: 'sample' })),
+  }))
+  await buildAddressStore(streets, { outDir: dir, shard: 'de', release: id, verify: true })
+  const manifest = await buildManifest(dir, { release: id, countries: { DE: { addressPoints: 2, interpolated: 0, streets: docs.length, places: 0, postcodes: 0 } }, sources: [], commit: null })
+  writeManifest(dir, manifest)
+  return dir
+}
+
+const options = { goldenDir: golden }
+
+describe('publishing a release on the serving host (#41)', () => {
+  beforeAll(async () => {
+    await freshBillingState('sample')
+    await closeRuntime()
+    mkdirSync(golden, { recursive: true })
+    writeFileSync(join(golden, 'de.jsonl'), `${JSON.stringify({ q: 'hauptstraße 12 berlin', class: 'clean', country: 'DE', expectText: 'Hauptstraße 12' })}\n`)
+    config.mapshq.release.pointer = join(root, 'current.json')
+    for (const id of ['pub-a', 'pub-b', 'pub-c', 'pub-d'])
+      await makeRelease(id)
+  }, 60_000)
+
+  afterAll(async () => {
+    config.mapshq.release.pointer = originalPointer
+    await closeRuntime()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('verifies, loads, canaries and switches every reader of the release together', async () => {
+    const first = await publishRelease('pub-a', { ...options, dir: releaseDirOf('pub-a') })
+    expect(first).toMatchObject({ release: 'pub-a', previous: null, load: 'imported', confirmed: true, canary: { rows: 1, ok: true } })
+    expect(activeRelease()?.id).toBe('pub-a')
+    const before = await suggestDeps()
+    expect((await before.index.stats()).activeRelease).toBe('pub-a')
+
+    const second = await publishRelease('pub-b', { ...options, dir: releaseDirOf('pub-b') })
+    expect(second).toMatchObject({ release: 'pub-b', previous: 'pub-a', load: 'imported', confirmed: true })
+    expect(readPointer()).toMatchObject({ release: 'pub-b', previous: { release: 'pub-a', dir: releaseDirOf('pub-a') } })
+
+    // A request that started before the swap keeps reading pub-a, Tier 1 and Tier 2 alike.
+    expect((await before.index.stats()).activeRelease).toBe('pub-a')
+    const oldLookup = await before.store!.lookupStreets([{ id: '0' }])
+    expect(oldLookup).toMatchObject({ status: 'ok', release: 'pub-a' })
+    // A request that starts now reads pub-b in both tiers.
+    const after = await suggestDeps()
+    expect((await after.index.stats()).activeRelease).toBe('pub-b')
+    expect(await (await addressStore())!.lookupStreets([{ id: '0' }])).toMatchObject({ status: 'ok', release: 'pub-b' })
+    // The replaced release stays loaded for rollback.
+    expect((await streetIndex().stats()).releases).toEqual(expect.arrayContaining(['pub-a', 'pub-b']))
+  }, 30_000)
+
+  it('aborts on an artifact that does not match its checksum, before anything moves', async () => {
+    const shard = join(releaseDirOf('pub-c'), `streets-${shardOf('DE')}.jsonl`)
+    writeFileSync(shard, readFileSync(shard, 'utf8').replace('"source":"sample"', '"source":"tampered"'))
+    await expect(publishRelease('pub-c', { ...options, dir: releaseDirOf('pub-c') })).rejects.toThrow(/does not match its manifest/)
+    expect(readPointer()?.release).toBe('pub-b')
+    expect((await streetIndex().stats()).releases).not.toContain('pub-c')
+  })
+
+  it('refuses a release that fails the canary and drops what it loaded', async () => {
+    const strict = join(root, 'golden-strict')
+    mkdirSync(strict, { recursive: true })
+    writeFileSync(join(strict, 'de.jsonl'), `${JSON.stringify({ q: 'hauptstraße 12 berlin', class: 'clean', country: 'DE', expectText: 'Nowhere Lane 99' })}\n`)
+    const failed = publishRelease('pub-d', { goldenDir: strict, dir: releaseDirOf('pub-d') })
+    await expect(failed).rejects.toBeInstanceOf(PublishError)
+    await expect(failed).rejects.toThrow(/failed the canary, nothing was switched/)
+    expect(readPointer()?.release).toBe('pub-b')
+    expect(activeRelease()?.id).toBe('pub-b')
+    expect((await streetIndex().stats()).releases).not.toContain('pub-d')
+  })
+
+  it('rolls back to the replaced release without loading it again, then prunes past the grace', async () => {
+    const back = await rollbackRelease(options)
+    expect(back).toMatchObject({ release: 'pub-a', previous: 'pub-b', load: 'reused', confirmed: true })
+    expect(activeRelease()?.id).toBe('pub-a')
+    expect(readPointer()?.previous?.release).toBe('pub-b')
+
+    // Within the grace the replaced release stays; after it, it is dropped.
+    expect(await pruneEngineReleases(new Date())).toEqual([])
+    const later = new Date(Date.now() + (Number(config.mapshq.release.keepPreviousHours) + 1) * 3_600_000)
+    expect(await pruneEngineReleases(later)).toEqual(['pub-b'])
+    expect((await streetIndex().stats()).releases).toContain('pub-a')
+  }, 30_000)
+
+  it('has nothing to roll back to without a previous release', async () => {
+    writeFileSync(config.mapshq.release.pointer, JSON.stringify({ release: 'pub-a', dir: releaseDirOf('pub-a'), activatedAt: new Date().toISOString() }))
+    await expect(rollbackRelease(options)).rejects.toThrow(/no previous release/)
+  })
+})

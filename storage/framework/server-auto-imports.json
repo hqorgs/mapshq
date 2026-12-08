@@ -164,6 +164,7 @@
     "PruneAnalyticsEventsJob": true,
     "PruneAuditLogJob": true,
     "PruneBatchJobsJob": true,
+    "PruneEngineReleasesJob": true,
     "PruneExpiredDataJob": true,
     "PruneExportsJob": true,
     "PruneExtractsJob": true,

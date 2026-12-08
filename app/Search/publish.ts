@@ -1,0 +1,246 @@
+/**
+ * Taking a release live on the serving host, and back (#41).
+ *
+ * MapsHQ runs on the shared HQ host, so a release is swapped in place:
+ *
+ *   fetch (if not on disk) ─▶ verify against its manifest ─▶ load into the
+ *   engine beside the live release ─▶ canary queries on the new release ─▶
+ *   pointer ─▶ every API process switches (runtime `followPointer`) ─▶
+ *   confirmed through `/api/health/data` ─▶ build marked published
+ *
+ * Nothing moves until the new release has passed the canary: a corrupted
+ * artifact or a release that answers badly leaves the live one serving.
+ * The release it replaced stays loaded for `release.keepPreviousHours`, so
+ * `maps:rollback` is a pointer change; `pruneEngineReleases` drops it after
+ * that, and drops any other inactive release at once (each holds a full copy
+ * of the index in Typesense's memory).
+ */
+
+import type { ManifestFileKind, ReleaseManifest } from '../Data/Manifest'
+import type { StreetIndex } from './StreetIndex'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
+import { fetchRelease } from '../Data/Artifacts'
+import { canTransition } from '../Data/BuildState'
+import { MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
+import { readinessUrl } from '../Slo/slo'
+import { AddressStore } from './AddressStore'
+import { streetIndex } from './engine'
+import { evaluateGolden, judgeGolden } from './golden'
+import { goldenRowsFor } from './goldenSearch'
+import { MemoryStreetIndex } from './MemoryStreetIndex'
+import { activateRelease, readPointer, releaseDir, streamStreetDocuments } from './release'
+import { followPointer, suggestConfig } from './runtime'
+import { suggest } from './suggest'
+
+/** The manifest kinds that are Tier 1 documents, loaded into the engine. */
+const TIER1_KINDS: readonly ManifestFileKind[] = ['streets', 'places', 'postcodes', 'pois']
+
+export class PublishError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PublishError'
+  }
+}
+
+export interface PublishOptions {
+  /** The release directory, when it is not under the artifacts path. */
+  dir?: string
+  /** Golden rows per country the canary asks (`release.canaryRows`). */
+  canaryRows?: number
+  /** Where the canary's golden rows are read from (default `tests/golden`). */
+  goldenDir?: string
+  /** Wait for the API processes to report the release (default: yes, unless the engine is in this process). */
+  confirm?: boolean
+  /** How the API is asked; tests pass the in-process router. */
+  fetcher?: typeof fetch
+}
+
+export interface PublishResult {
+  release: string
+  previous: string | null
+  /** `imported`, or `reused` when the engine already held the whole release. */
+  load: 'imported' | 'reused'
+  documents: number
+  canary: { rows: number, ok: boolean, reasons: string[] }
+  confirmed: boolean
+  dropped: string[]
+}
+
+/** Documents the manifest says the release's Tier 1 files hold. */
+export function expectedDocuments(manifest: ReleaseManifest): number {
+  return manifest.files.filter(f => TIER1_KINDS.includes(f.kind)).reduce((n, f) => n + (f.rows ?? 0), 0)
+}
+
+/** A release directory with a manifest, fetched from the bucket when it is not on disk, and checked file by file. */
+async function verifiedRelease(release: string, dir: string): Promise<ReleaseManifest> {
+  if (!existsSync(join(dir, MANIFEST_FILE))) {
+    if (!config.mapshq.artifacts.bucket)
+      throw new PublishError(`${dir} has no ${MANIFEST_FILE} and no artifacts bucket is configured to fetch it from`)
+    log.info(`[publish] fetching release ${release} from the bucket`)
+    await fetchRelease(release, dir, [...TIER1_KINDS, 'addr', 'addr_manifest', 'redirects', 'info', 'timezones', 'boundaries', 'shapes'])
+  }
+  const manifest = readManifest(dir)
+  if (manifest.release !== release)
+    throw new PublishError(`${dir} holds release ${manifest.release}, not ${release}`)
+  const problems = await verifyRelease(dir, manifest)
+  if (problems.length)
+    throw new PublishError(`release ${release} does not match its manifest: ${problems.join('; ')}`)
+  return manifest
+}
+
+/** Load `release` into the engine, or reuse it when the engine already holds every document. */
+async function loadIntoEngine(index: StreetIndex, release: string, dir: string, expected: number): Promise<{ load: 'imported' | 'reused', documents: number }> {
+  const stats = await index.stats()
+  if (stats.releases.includes(release)) {
+    const held = (await index.pin(release).stats()).documents
+    if (held === expected && expected > 0)
+      return { load: 'reused', documents: held }
+    if (stats.activeRelease === release)
+      throw new PublishError(`release ${release} is live with ${held} documents, its manifest says ${expected}; publish a new release instead`)
+    log.warn(`[publish] the engine holds ${held} of ${expected} documents of ${release}; loading it again`)
+    await index.drop(release)
+  }
+  // Imported beside the live release and not activated: processes switch on the pointer.
+  await index.createRelease(release)
+  let documents = 0
+  try {
+    const result = await index.import(release, streamStreetDocuments(dir))
+    if (result.failed)
+      throw new PublishError(`${result.failed} documents of ${release} did not import: ${result.errors.slice(0, 3).join('; ')}`)
+    documents = result.imported
+  }
+  catch (error) {
+    await index.drop(release).catch(() => {})
+    throw error
+  }
+  if (documents !== expected)
+    throw new PublishError(`release ${release} loaded ${documents} documents, its manifest says ${expected}`)
+  return { load: 'imported', documents }
+}
+
+/** Golden queries against the new release before any traffic sees it. */
+async function canary(index: StreetIndex, release: string, dir: string, manifest: ReleaseManifest, rowsPerCountry: number, goldenDir?: string): Promise<PublishResult['canary']> {
+  const rows = Object.keys(manifest.countries).flatMap(c => (goldenDir ? goldenRowsFor(c, goldenDir) : goldenRowsFor(c)).slice(0, rowsPerCountry))
+  if (!rows.length) {
+    log.warn(`[publish] no golden rows for the countries of ${release}; the canary only checks that the release answers`)
+    const [hits] = await index.pin(release).search([{ text: 'a' }], {})
+    return { rows: 0, ok: true, reasons: hits?.length ? [] : ['the release answered nothing'] }
+  }
+  const { workers, mmapBytes, timeoutMs } = config.mapshq.store
+  const store = await AddressStore.open({ path: dir, workers, mmapBytes, timeoutMs })
+  try {
+    const deps = { index: index.pin(release), store, release, attribution: () => '' }
+    const cfg = suggestConfig()
+    const reports = await evaluateGolden(rows, async ({ q, proximity, countries, types }) => {
+      const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}), ...(types ? { types } : {}) } }, deps, cfg)
+      return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
+    })
+    const verdict = judgeGolden(reports)
+    return { rows: rows.length, ok: verdict.ok, reasons: verdict.reasons }
+  }
+  finally {
+    await store.close()
+  }
+}
+
+/** Wait until the API reports `release` as live and served, through `/api/health/data`. */
+async function confirmServed(release: string, fetcher: typeof fetch, timeoutMs: number): Promise<boolean> {
+  const url = readinessUrl().replace(/\/api\/health\/ready$/, '/api/health/data')
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    try {
+      const res = await fetcher(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) })
+      const body = await res.json().catch(() => null) as { release?: string | null, serving?: string | null } | null
+      if (body?.release === release && !body.serving)
+        return true
+    }
+    catch {}
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+  return false
+}
+
+async function setBuildStatus(release: string, to: 'published' | 'rolled_back'): Promise<void> {
+  const row = await db.selectFrom('index_builds').select(['id', 'status']).where('release', '=', release).executeTakeFirst() as { id: number, status: string } | undefined
+  if (!row || row.status === to)
+    return
+  if (!canTransition(row.status as never, to)) {
+    log.warn(`[publish] build ${row.id} (${release}) is ${row.status}; not marking it ${to}`)
+    return
+  }
+  await db.updateTable('index_builds').set({ status: to, updated_at: new Date().toISOString() } as never).where('id', '=', Number(row.id)).execute()
+}
+
+/**
+ * Drop every release the engine holds except the live one and, within
+ * `keepPreviousHours` of the swap, the one it replaced.
+ */
+export async function pruneEngineReleases(now: Date = new Date(), index: StreetIndex = streetIndex()): Promise<string[]> {
+  const pointer = readPointer()
+  if (!pointer)
+    return []
+  const keep = new Set([pointer.release])
+  const swappedAt = Date.parse(pointer.activatedAt)
+  const graceMs = Number(config.mapshq.release.keepPreviousHours) * 3_600_000
+  if (pointer.previous && Number.isFinite(swappedAt) && now.getTime() - swappedAt < graceMs)
+    keep.add(pointer.previous.release)
+  const stats = await index.stats()
+  if (stats.activeRelease)
+    keep.add(stats.activeRelease)
+  const dropped: string[] = []
+  for (const release of stats.releases.filter(r => !keep.has(r))) {
+    await index.drop(release)
+    dropped.push(release)
+    log.info(`[publish] dropped release ${release} from the ${index.engine} engine`)
+  }
+  return dropped
+}
+
+/** `buddy maps:publish --release <id>`: verify, load, canary, switch, confirm. */
+export async function publishRelease(release: string, options: PublishOptions = {}): Promise<PublishResult> {
+  const settings = config.mapshq.release
+  const dir = options.dir ?? releaseDir(release)
+  const manifest = await verifiedRelease(release, dir)
+  const index = streetIndex()
+  const before = readPointer()
+  const loaded = await loadIntoEngine(index, release, dir, expectedDocuments(manifest))
+
+  const check = await canary(index, release, dir, manifest, options.canaryRows ?? Number(settings.canaryRows), options.goldenDir)
+  if (!check.ok) {
+    if (loaded.load === 'imported' && before?.release !== release)
+      await index.drop(release).catch(() => {})
+    throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
+  }
+
+  await activateRelease(release, dir)
+  const inProcess = index instanceof MemoryStreetIndex
+  let confirmed = false
+  if (inProcess) {
+    await followPointer({ force: true })
+    confirmed = true
+  }
+  else if (options.confirm !== false) {
+    confirmed = await confirmServed(release, options.fetcher ?? fetch, Number(settings.confirmTimeoutMs))
+    if (!confirmed)
+      log.warn(`[publish] the API did not report ${release} within ${settings.confirmTimeoutMs} ms; check /api/health/data`)
+  }
+  await setBuildStatus(release, 'published')
+  const dropped = await pruneEngineReleases()
+  log.info(`[publish] release ${release} is live (${loaded.load}, ${loaded.documents} documents)${before ? `; ${before.release} kept for rollback` : ''}`)
+  return { release, previous: before?.release ?? null, load: loaded.load, documents: loaded.documents, canary: check, confirmed, dropped }
+}
+
+/** `buddy maps:rollback`: back to the release the live one replaced. */
+export async function rollbackRelease(options: Omit<PublishOptions, 'dir'> = {}): Promise<PublishResult> {
+  const pointer = readPointer()
+  if (!pointer?.previous)
+    throw new PublishError('the release pointer names no previous release to roll back to')
+  const bad = pointer.release
+  const result = await publishRelease(pointer.previous.release, { ...options, dir: pointer.previous.dir })
+  await setBuildStatus(bad, 'rolled_back')
+  return result
+}
