@@ -30,6 +30,25 @@ const TIMEOUT_MS = 5_000
 let kept: EdgeDocument | undefined
 let pending: Promise<EdgeDocument> | undefined
 
+/**
+ * The planet build a tile URL names: `planet/20261006` from
+ * `https://tiles.mapshq.org/planet/20261006/{z}/{x}/{y}.pbf`; empty when the
+ * URL has no such path.
+ */
+export function tilesetOf(template: string): string {
+  try {
+    return new URL(template.replace(/\{[zxy]\}/g, '0')).pathname.replace(/^\/+/, '').split('/').slice(0, -3).join('/')
+  }
+  catch {
+    return ''
+  }
+}
+
+/** The build of the TileJSON kept from the Worker, if one is kept; asks the edge nothing. */
+export function keptTileset(): string | undefined {
+  return kept ? tilesetOf(kept.document.tiles[0] ?? '') || undefined : undefined
+}
+
 /** Forget the kept document (tests, or after the tiles origin changes). */
 export function forgetEdgeTileJson(): void {
   kept = undefined
@@ -51,10 +70,21 @@ export interface EdgeTileJsonOptions {
  * the edge within about two minutes of being created or changed (#159).
  */
 export async function edgeTileJson(key: string, options: EdgeTileJsonOptions = {}): Promise<Record<string, unknown>> {
+  const document = await edgeTileDocument(key, options)
+  const suffix = `key=${encodeURIComponent(key)}`
+  return { ...document, tiles: document.tiles.map(url => `${url}${url.includes('?') ? '&' : '?'}${suffix}`) }
+}
+
+/**
+ * The Worker's TileJSON exactly as it served it, shared by every caller
+ * (the tile URLs carry no key). Tilequery (app/Tiles/TileReader.ts) reads
+ * the current archive's tile URL and zoom range from it. Throws as
+ * `edgeTileJson` does. Do not change the returned object.
+ */
+export async function edgeTileDocument(key: string, options: EdgeTileJsonOptions = {}): Promise<Readonly<EdgeDocument['document']>> {
   const now = options.now ?? Date.now()
   const edge = kept && kept.until > now ? kept : await fetchShared(key, options.fetch ?? fetch, now)
-  const suffix = `key=${encodeURIComponent(key)}`
-  return { ...edge.document, tiles: edge.document.tiles.map(url => `${url}${url.includes('?') ? '&' : '?'}${suffix}`) }
+  return edge.document
 }
 
 /** One request to the edge at a time, whoever asks. */

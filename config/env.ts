@@ -747,6 +747,18 @@ const envSchema = defineEnv({
     default: 72,
   },
 
+  // Tilequery (#168, config/mapshq.ts `tiles.query`): a publishable key with the `tiles`
+  // scope that MapsHQ reads planet tiles with, and the zoom read (0: the archive's maxzoom).
+  // Without the key, /v1/tilequery answers 503.
+  MAPS_TILEQUERY_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_TILEQUERY_ZOOM: {
+    validation: schema.number(),
+    default: 0,
+  },
+
   // Batch geocoding result directory (`POST /v1/batch`, config/mapshq.ts `batch`).
   MAPS_BATCH_DIR: {
     validation: schema.string(),

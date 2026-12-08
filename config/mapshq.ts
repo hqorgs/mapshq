@@ -368,6 +368,28 @@ const mapshq = {
       /** The most hours one run reads, so a collector that was down catches up over several runs. */
       maxHoursPerRun: env.MAPS_TILE_USAGE_MAX_HOURS ?? 72,
     },
+    /**
+     * Tilequery (#168, `GET /v1/tilequery/{lng},{lat}`, app/Tiles/TileReader.ts):
+     * reads planet tiles through the tiles Worker with `key`, a publishable
+     * key with the `tiles` scope that MapsHQ keeps for itself (the Worker
+     * counts those tiles against it; the caller is billed the tilequery
+     * request). Without a key the endpoint answers 503.
+     */
+    query: {
+      key: env.MAPS_TILEQUERY_KEY ?? '',
+      /** The zoom read; 0 for the archive's most detailed (its TileJSON `maxzoom`). */
+      zoom: env.MAPS_TILEQUERY_ZOOM ?? 0,
+      /** The largest `radius`, in metres, a request may ask for. */
+      maxRadius: 1000,
+      /** The default and largest `limit`. */
+      defaultLimit: 5,
+      maxLimit: 50,
+      /** Decoded tiles kept in process: at most this many, and about this many bytes. */
+      cache: {
+        tiles: 256,
+        bytes: 128 * 1024 * 1024,
+      },
+    },
   },
 
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */

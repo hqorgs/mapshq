@@ -56,7 +56,8 @@ function present(get: Getter, name: string): string | undefined {
   return v === null || v === undefined || v.trim() === '' ? undefined : v.trim()
 }
 
-function coordinate(raw: string, param: string, max: number, axis: string): number {
+/** A decimal coordinate within ±`max`, refused as `param` otherwise. */
+export function coordinate(raw: string, param: string, max: number, axis: string): number {
   if (!DECIMAL.test(raw))
     throw invalidParameter(param, `${axis} must be a decimal number`)
   const n = Number(raw)

@@ -16,8 +16,8 @@ licence, the row says so and the source is blocked until someone does.
 
 | Status | Rows | Meaning |
 |---|---|---|
-| Approved | 4 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 26 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved | 5 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
+| Approved with conditions | 29 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 8 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -61,7 +61,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S42) are stable so ingest issues can cite them.
+Row ids (S01 to S43) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -117,6 +117,7 @@ Row ids (S01 to S42) are stable so ingest issues can cite them.
 | S32 | OSM-derived routing (Valhalla graph), later milestone | `ODbL-1.0` | "© OpenStreetMap contributors" on every routing response and in docs (ADR 0006) | Yes. **Interpretation:** the graph is built from OSM alone by algorithm, which the (proposal-stage) Trivial Transformations guideline treats as adding nothing that must be shared; adding non-OSM data to the graph would change that | Route results are Produced Works; no storage restriction beyond credit | Approved with conditions |
 | S41 | Timezone Boundary Builder (`timezones-with-oceans`, built from OSM boundaries; the timezone index behind `GET /v1/timezone`, #154) | `ODbL-1.0` | "Timezone boundaries from Timezone Boundary Builder, © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" on every `/v1/timezone` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The index (`timezones.sqlite`) is a Derivative Database: the boundaries recoded into bands by algorithm, nothing else added, kept apart from the search index and never joined to it. We offer it, or the build that makes it from the public release, under the ODbL on request | Answers are Produced Works: a zone name and offset per point, credit only. Systematic harvesting of the boundaries through the API is not allowed (it would rebuild the database) | Approved with conditions |
 | S42 | Overture divisions (`division_area`, land areas of the launch countries) as a separate boundary layer: the boundary index behind `GET /v1/boundaries` and `include=boundaries`, #155 | `ODbL-1.0` (as S28) | "Boundaries from Overture Maps Foundation divisions, © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" on every `/v1/boundaries` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The index (`boundaries.sqlite`) is a Derivative Database: the areas simplified per level and recoded into bands by algorithm, kept apart from the search index and the places tier and never joined to either (no boundary value is written into an address, street or place record). We offer it, or the build that makes it from the public release, under the ODbL on request | Answers are Produced Works: the areas holding a point, credit only. `include=boundaries` adds them to a result at response time; they are never stored in the index or the result cache. Systematic harvesting of the areas through the API is not allowed (it would rebuild the database) | Approved with conditions |
+| S43 | MapsHQ planet vector tiles (built weekly by planetiler from OpenStreetMap in the OpenMapTiles schema, served by the tiles Worker) as the data behind `GET /v1/tilequery`, #168 | `ODbL-1.0` (OSM); the OpenMapTiles schema asks for its own credit | "© OpenMapTiles (openmaptiles.org), © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" as `attribution` on every `/v1/tilequery` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The tiles are the same Derivative Database the map shows (built from OSM alone by algorithm); tilequery reads them and adds nothing to them. Nothing from a tile is written into an address, street or place record | Answers are Produced Works: at most 50 features near one point, credit only. Systematic harvesting of tile data through the API is not allowed (it would rebuild the database); the per-request limit, the 1 km radius cap and plan quotas bound it | Approved with conditions |
 
 ### US federal sources used directly
 

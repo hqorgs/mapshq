@@ -17,6 +17,7 @@
     "BoardColumn": true,
     "BuildAddressStoreJob": true,
     "BuildArtifact": true,
+    "BuildBoundaryIndexJob": true,
     "BuildPlacesJob": true,
     "BuildPostcodesJob": true,
     "BuildTimezoneIndexJob": true,

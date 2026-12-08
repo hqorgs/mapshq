@@ -4,6 +4,7 @@ import { TIERS, validateCoverageMatrix } from '../../database/data/coverage-matr
 import matrixJson from '../../database/data/coverage-matrix.json'
 import { BOUNDARY_DATASET } from '../../app/Data/Boundaries'
 import { TIMEZONE_DATASET } from '../../app/Data/Timezones'
+import { TILEQUERY_DATASET } from '../../app/Tiles/tilequery'
 
 const matrix = matrixJson as CoverageMatrix
 const root = new URL('../../', import.meta.url)
@@ -100,14 +101,24 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(42)
+    expect(statuses.size).toBe(43)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })
 
-  it('keeps the timezone and boundary datasets on licence rows of their own, outside the matrix', async () => {
+  it('counts every row in the licence review\'s summary table', async () => {
+    const statuses = [...(await licenceRowStatuses()).values()]
+    const text = await Bun.file(new URL('docs/legal/data-licences.md', root)).text()
+    const summary = (label: string): number => Number(new RegExp(`^\\| ${label} \\| (\\d+) \\|`, 'm').exec(text)?.[1])
+    expect(summary('Approved')).toBe(statuses.filter(s => s === 'approved').length)
+    expect(summary('Approved with conditions')).toBe(statuses.filter(s => s === 'conditional').length)
+    expect(summary('Blocked')).toBe(statuses.filter(s => s === 'blocked').length)
+    expect(summary('Needs counsel')).toBe(statuses.filter(s => s === 'pending').length)
+  })
+
+  it('keeps the timezone, boundary and tile datasets on licence rows of their own, outside the matrix', async () => {
     const statuses = await licenceRowStatuses()
-    for (const dataset of [TIMEZONE_DATASET, BOUNDARY_DATASET]) {
+    for (const dataset of [TIMEZONE_DATASET, BOUNDARY_DATASET, TILEQUERY_DATASET]) {
       expect([dataset.slug, statuses.get(dataset.licenceRow)]).toEqual([dataset.slug, 'conditional'])
       expect(matrix.sources.some(s => s.licenceRow === dataset.licenceRow)).toBe(false)
     }

@@ -12,6 +12,8 @@ import { timezoneLookup } from '../../Search/Lookup/TimezoneLookup'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { keptTileset } from '../../Tiles/tilejson'
+import { TILEQUERY_DATASET } from '../../Tiles/tilequery'
 
 const MAX_RESPONSE_CACHE = 64
 let cachedReleaseRef: ActiveRelease | null | undefined
@@ -29,7 +31,9 @@ function cachedAttributionBody(
     cachedReleaseRef = release
     cachedCreditsRef = credits
   }
-  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}`
+  // The planet build changes apart from the release, so it is part of the key.
+  const tiles = config.mapshq.tiles.query.key ? `tiles=${keptTileset() ?? ''}` : ''
+  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}:${tiles}`
   const hit = responseCache.get(key)
   if (hit)
     return hit
@@ -53,7 +57,9 @@ function cachedAttributionBody(
 
 /**
  * Datasets the release serves besides the address sources, each with its own
- * endpoint: the timezone index (#154) and the boundary index (#155). Not in
+ * endpoint: the timezone index (#154), the boundary index (#155) and, where
+ * tilequery is configured, the planet tiles it reads (#168; `version` is the
+ * planet build once one has been read). Not in
  * `countries`, which describes each country's address data.
  */
 function releaseDatasets(): Array<Record<string, string>> {
@@ -67,6 +73,11 @@ function releaseDatasets(): Array<Record<string, string>> {
   if (boundaries) {
     const { slug, name, licenseSpdx, licenseUrl, attribution, url } = BOUNDARY_DATASET
     datasets.push({ slug, name, version: boundaries.version, endpoint: '/v1/boundaries', licenseSpdx, licenseUrl, attribution, url })
+  }
+  if (config.mapshq.tiles.query.key) {
+    const { slug, name, licenseSpdx, licenseUrl, attribution, url } = TILEQUERY_DATASET
+    const version = keptTileset()
+    datasets.push({ slug, name, ...(version ? { version } : {}), endpoint: '/v1/tilequery/{lng},{lat}', licenseSpdx, licenseUrl, attribution, url })
   }
   return datasets
 }

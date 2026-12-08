@@ -1500,6 +1500,214 @@
           }
         }
       }
+    },
+    "/v1/tilequery/{coordinates}": {
+      "get": {
+        "operationId": "tilequery",
+        "description": "The map features at, or within radius metres of, a point, read from the planet vector tiles in the OpenMapTiles schema (#168). Each result is the point of the feature nearest the query (the query point itself inside a polygon), nearest first. Results reflect the tiles' generalization at the zoom read.",
+        "parameters": [
+          {
+            "name": "coordinates",
+            "in": "path",
+            "required": true,
+            "description": "Longitude and latitude, comma-separated: -122.2585,37.8025",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
+            }
+          },
+          {
+            "name": "radius",
+            "in": "query",
+            "required": false,
+            "description": "Metres around the point to search; 0 returns only polygons holding the point and features exactly on it",
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Most features returned",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 5
+            }
+          },
+          {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated tile layers to search, such as water,transportation; default all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "geometry",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated geometry types to keep: point, linestring, polygon; default all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dedupe",
+            "in": "query",
+            "required": false,
+            "description": "One result per feature, its nearest copy across tiles; false returns every copy",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-MapsHQ-Tileset": {
+                "description": "The planet build the tiles came from, such as planet/20261206",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-MapsHQ-Tile-Zoom": {
+                "description": "The zoom the tiles were read at",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "features",
+                    "attribution"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "FeatureCollection"
+                      ]
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "type",
+                          "geometry",
+                          "properties"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "Feature"
+                            ]
+                          },
+                          "id": {
+                            "type": "integer",
+                            "description": "The feature's id in the tile, where it has one"
+                          },
+                          "geometry": {
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "coordinates"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "Point"
+                                ]
+                              },
+                              "coordinates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "properties": {
+                            "type": "object",
+                            "description": "The feature's tile properties, and tilequery",
+                            "required": [
+                              "tilequery"
+                            ],
+                            "properties": {
+                              "tilequery": {
+                                "type": "object",
+                                "required": [
+                                  "distance",
+                                  "geometry",
+                                  "layer"
+                                ],
+                                "properties": {
+                                  "distance": {
+                                    "type": "number",
+                                    "description": "Metres from the query point; 0 inside a polygon"
+                                  },
+                                  "geometry": {
+                                    "type": "string",
+                                    "enum": [
+                                      "point",
+                                      "linestring",
+                                      "polygon"
+                                    ]
+                                  },
+                                  "layer": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "attribution": {
+                      "type": "string",
+                      "description": "The credit the tile data needs: OpenMapTiles and OpenStreetMap contributors, ODbL"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "webhooks": {
