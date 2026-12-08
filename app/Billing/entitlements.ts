@@ -96,7 +96,7 @@ export interface MapsEntitlements {
   /** Plans with `permanentGeocoding` may request storable results (`permanent=true`, #144). */
   permanentGeocoding: boolean
   /**
-   * The plan's features from config/saas.ts (`unbranded`, `ipGeolocation`),
+   * The plan's features from config/saas.ts (`unbranded`, `ipGeolocation`, `poiSearch`),
    * which `planFeature:` routes require (app/Middleware/RequirePlanFeature.ts).
    * Read it through `hasFeature`, which also opens every feature to an
    * internal account.

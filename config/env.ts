@@ -697,6 +697,12 @@ const envSchema = defineEnv({
     default: 'storage/maps/ip',
   },
 
+  // Points of interest are in the active release (#145, config/mapshq.ts `poi`): `types=poi` is accepted.
+  MAPS_POI_ENABLED: {
+    validation: schema.boolean(),
+    default: false,
+  },
+
   // An IP2Location account download token (#157, config/mapshq.ts `ip`); empty reads the public LITE folder.
   MAPS_IP2LOCATION_TOKEN: {
     validation: schema.string(),

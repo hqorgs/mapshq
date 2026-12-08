@@ -14,8 +14,8 @@ import type { StreetDocument as SearchDocument } from '../Search/StreetIndex'
 export interface StreetImportDocument {
   /** Street id (63-bit, app/Data/StreetKey.ts) as a decimal string; also the Tier 2 key. */
   id: string
-  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts); `postcode` for a postcode area (#30, app/Data/Postcodes.ts). */
-  kind?: 'street' | 'place' | 'postcode'
+  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts); `postcode` for a postcode area (#30, app/Data/Postcodes.ts); `poi` for a point of interest (#145, app/Data/Pois.ts). */
+  kind?: 'street' | 'place' | 'postcode' | 'poi'
   name: string
   name_alt: string[]
   /** Postal city, municipality, district: folded, distinct. */
@@ -41,6 +41,14 @@ export interface StreetImportDocument {
   d_names?: Record<string, { street?: string, locality?: string }>
   /** `DataSource` slug behind most of the street's addresses: the credit of a street-level result (#44). */
   source: string
+  /** A point of interest's category (#145), Overture's `basic_category`; indexed for filtering, never searched as text. */
+  category?: string
+  /** A point of interest's public categories (#151, `resources/search/categories.json`): what `categories=` and category search filter on. */
+  categories?: string[]
+  /** A point of interest's name as the source wrote it (#145). */
+  d_name?: string
+  /** The house number of a point of interest's address (#145), split from the source's address line. */
+  d_number?: string
 }
 
 const FOLDED = /^[a-z0-9]+(?: [a-z0-9]+)*$/
@@ -77,7 +85,8 @@ export function streetDocumentProblems(doc: unknown): string[] {
   if (!Array.isArray(bbox) || bbox.length !== 4 || bbox.some(v => typeof v !== 'number') || (bbox[0] as number) > (bbox[2] as number) || (bbox[1] as number) > (bbox[3] as number)) p.push('bbox is not [minLng, minLat, maxLng, maxLat]')
   if (!Number.isInteger(d.importance) || (d.importance as number) < 0 || (d.importance as number) > 2 ** 31 - 1) p.push('importance is not a non-negative int32')
   if (!Number.isInteger(d.n_addr) || (d.n_addr as number) < 0) p.push('n_addr is not a non-negative integer')
-  str('d_street')
+  // A point of interest may have no street address; every other document names its street or place.
+  str('d_street', false, d.kind === 'poi')
   str('d_locality', false, true)
   str('d_region', false, true)
   str('d_postcode', false, true)
@@ -100,7 +109,16 @@ export function streetDocumentProblems(doc: unknown): string[] {
       }
     }
   }
-  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place' && d.kind !== 'postcode') p.push('kind is not street, place or postcode')
+  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place' && d.kind !== 'postcode' && d.kind !== 'poi') p.push('kind is not street, place, postcode or poi')
+  if (d.kind === 'poi') {
+    if (typeof d.category !== 'string' || !/^[a-z0-9_]+$/.test(d.category)) p.push('category is not a category key')
+    if (typeof d.d_name !== 'string' || d.d_name === '') p.push('d_name is empty')
+    if (d.categories !== undefined && (!Array.isArray(d.categories) || !d.categories.every(c => typeof c === 'string' && /^[a-z0-9_]+$/.test(c)))) p.push('categories are not category keys')
+  }
+  else if (d.category !== undefined || d.categories !== undefined || d.d_name !== undefined) {
+    p.push('category, categories and d_name are for points of interest only')
+  }
+  if (d.d_number !== undefined && (typeof d.d_number !== 'string' || d.d_number === '')) p.push('d_number is empty')
   return p
 }
 
@@ -122,6 +140,8 @@ export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
     location: { lat: doc.location[0], lng: doc.location[1] },
     importance: doc.importance,
     display: {
+      ...(doc.d_name ? { name: doc.d_name } : {}),
+      ...(doc.d_number ? { number: doc.d_number } : {}),
       street: doc.d_street,
       locality: doc.d_locality,
       region: doc.d_region,
@@ -132,5 +152,7 @@ export function toSearchDocument(doc: StreetImportDocument): SearchDocument {
     bbox: doc.bbox,
     addresses: doc.n_addr,
     source: doc.source,
+    ...(doc.category ? { category: doc.category } : {}),
+    ...(doc.categories?.length ? { categories: doc.categories } : {}),
   }
 }

@@ -9,6 +9,8 @@ import { route } from '@stacksjs/router'
  * suggest or retrieve (`,suggest`, `,retrieve`) with a `session_token` counts
  * as its session instead, and one inside a session costs nothing.
  * `enumeration:` feeds scraping detection (#67) once a request is answered.
+ * `pois` refuses points of interest (`types=poi`, a `categories=` filter, or
+ * retrieving one) from plans without them (#145, #151).
  * `planFeature:` opens a route only to plans with that config/saas.ts
  * feature, refusing others with 403 `plan_not_entitled` before metering.
  * Attribution is free. Unkeyed monitor probes see 401, so the routes that
@@ -16,12 +18,12 @@ import { route } from '@stacksjs/router'
  */
 
 route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }, () => {
-  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
-  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
-  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
+  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['pois', 'meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
+  route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'pois', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
+  route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['pois', 'meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
   route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })
   route.get('/categories', 'Actions/Geocode/CategoriesAction').monitor({ expect: [401] })
-  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['permanent', 'meter:geocode_requests,retrieve', 'enumeration:retrieve'])
+  route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['permanent', 'pois', 'meter:geocode_requests,retrieve', 'enumeration:retrieve'])
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
   route.get('/timezone', 'Actions/Lookup/TimezoneAction').middleware(['meter:timezone_requests']).monitor({ expect: [401] })
   route.get('/boundaries', 'Actions/Lookup/BoundariesAction').middleware(['meter:boundary_requests']).monitor({ expect: [401] })

@@ -5,13 +5,13 @@ import { PROVIDERS, SOURCE_STATUSES, SOURCE_TIERS } from '../../app/Models/DataS
  * Schema for `coverage-matrix.json` (#11, docs/adr/0003-data-sources.md).
  *
  * The matrix is read by the source seeder (#20) and the public coverage page (#128). Source
- * fields mirror `DataSource` (app/Models/DataSource.ts) plus `licenceRow`, the S01..S39 id in
+ * fields mirror `DataSource` (app/Models/DataSource.ts) plus `licenceRow`, the S01..S49 id in
  * docs/legal/data-licences.md that decided the source's status.
  */
 
 export const LEVELS = ['rooftop', 'street', 'place'] as const
 export const GROUPS = ['north-america', 'europe-overture', 'europe-gap'] as const
-export const TIERS = ['address', 'street', 'place', 'postcode'] as const
+export const TIERS = ['address', 'street', 'place', 'postcode', 'poi'] as const
 
 export interface TierSources {
   /** Source slugs, in order of preference. Empty only when `notAvailable` says why. */
@@ -36,11 +36,13 @@ export interface CoverageCountry {
   street: TierSources
   place: TierSources
   postcode: TierSources
+  /** Points of interest (#145): the Overture places theme. */
+  poi: TierSources
   /** Sources that exist for the country but are blocked in the licence review. Never ingested. */
   blockedSources: string[]
   expectedLevel: typeof LEVELS[number]
   knownGaps: string[]
-  /** Plan ids of the issues that own the country's data (M22 to M30). */
+  /** Plan ids of the issues that own the country's data (M22 to M30, and M145 for points of interest). */
   owners: string[]
   /** Licence ids and licence-review rows of every source the country uses (derived from the sources). */
   licences: string[]
@@ -102,12 +104,13 @@ const countryShape = {
   street: tier(),
   place: tier(),
   postcode: tier(),
+  poi: tier(),
   blockedSources: schema.array().each(schema.string()).required(),
   expectedLevel: schema.enum([...LEVELS]).required(),
   knownGaps: schema.array().each(schema.string().min(1)).required(),
-  owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30)$/)).min(1).required(),
+  owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30|145)$/)).min(1).required(),
   licences: schema.array().each(schema.string().min(1)).required(),
-  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[12]\d|3[0-9])$/)).required(),
+  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-4]\d)$/)).required(),
   b0: schema.object().shape({
     addresses: schema.number().min(0).required(),
     streetKeys: schema.number().min(0).required(),
@@ -123,7 +126,7 @@ const sourceShape = {
   region: schema.string().max(100).optional(),
   provider: schema.enum([...PROVIDERS]).required(),
   tier: schema.enum([...SOURCE_TIERS]).required(),
-  licenceRow: schema.string().matches(/^S(0[1-9]|[12]\d|3[0-9])$/).required(),
+  licenceRow: schema.string().matches(/^S(0[1-9]|[1-4]\d)$/).required(),
   licenseSpdx: schema.string().max(64).optional(),
   licenseName: schema.string().min(1).max(255).required(),
   licenseUrl: schema.string().max(500).optional(),

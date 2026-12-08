@@ -102,7 +102,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(47)
+    expect(statuses.size).toBe(48)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })

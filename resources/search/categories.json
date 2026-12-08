@@ -1,7 +1,7 @@
 [
   {
     "id": "coffee",
-    "overture": ["coffee_shop", "cafe", "tea_room", "bakery_cafe"],
+    "overture": ["coffee_shop", "cafe", "tea_room", "bubble_tea_shop"],
     "labels": {
       "en": "Coffee & Cafe",
       "fr": "Café",
@@ -31,7 +31,7 @@
   },
   {
     "id": "restaurant",
-    "overture": ["restaurant", "fast_food_restaurant", "bistro", "diner", "pizzeria"],
+    "overture": ["restaurant", "fast_food_restaurant", "bistro", "diner", "food_court"],
     "labels": {
       "en": "Restaurant",
       "fr": "Restaurant",
@@ -61,7 +61,7 @@
   },
   {
     "id": "pharmacy",
-    "overture": ["pharmacy", "drugstore", "chemist"],
+    "overture": ["pharmacy_and_drug_store", "pharmacy", "drugstore"],
     "labels": {
       "en": "Pharmacy",
       "fr": "Pharmacie",
@@ -93,7 +93,7 @@
   },
   {
     "id": "hospital",
-    "overture": ["hospital", "emergency_room", "medical_center", "clinic"],
+    "overture": ["hospital", "general_hospital", "specialty_hospital", "emergency_department"],
     "labels": {
       "en": "Hospital & Clinic",
       "fr": "Hôpital",
@@ -119,7 +119,7 @@
   },
   {
     "id": "grocery",
-    "overture": ["grocery_store", "supermarket", "convenience_store", "organic_grocery_store"],
+    "overture": ["grocery_store", "organic_grocery_store", "convenience_store", "superstore"],
     "labels": {
       "en": "Grocery & Supermarket",
       "fr": "Supermarché",
@@ -145,7 +145,7 @@
   },
   {
     "id": "fuel",
-    "overture": ["gas_station", "fuel_station", "petrol_station"],
+    "overture": ["gas_station", "fueling_station"],
     "labels": {
       "en": "Gas & Fuel Station",
       "fr": "Station-service",
@@ -171,7 +171,7 @@
   },
   {
     "id": "ev_charging",
-    "overture": ["ev_charging_station", "electric_vehicle_charging_station"],
+    "overture": ["ev_charging_station"],
     "labels": {
       "en": "EV Charging",
       "fr": "Borne de recharge",
@@ -192,7 +192,7 @@
   },
   {
     "id": "hotel",
-    "overture": ["hotel", "motel", "hostel", "bed_and_breakfast", "resort"],
+    "overture": ["hotel", "motel", "hostel", "inn", "bed_and_breakfast", "resort"],
     "labels": {
       "en": "Hotel & Lodging",
       "fr": "Hôtel",
@@ -218,7 +218,7 @@
   },
   {
     "id": "bank",
-    "overture": ["bank", "credit_union"],
+    "overture": ["bank_or_credit_union", "bank", "credit_union"],
     "labels": {
       "en": "Bank",
       "fr": "Banque",
@@ -289,7 +289,7 @@
   },
   {
     "id": "transit",
-    "overture": ["train_station", "subway_station", "bus_station", "tram_station", "ferry_terminal"],
+    "overture": ["train_station", "metro_station", "light_rail_and_subway_station", "bus_station"],
     "labels": {
       "en": "Transit Station",
       "fr": "Gare & Métro",
@@ -311,7 +311,7 @@
   },
   {
     "id": "airport",
-    "overture": ["airport", "international_airport", "airfield"],
+    "overture": ["airport"],
     "labels": {
       "en": "Airport",
       "fr": "Aéroport",
@@ -335,7 +335,7 @@
   },
   {
     "id": "park",
-    "overture": ["park", "national_park", "dog_park", "playground", "botanical_garden"],
+    "overture": ["park", "national_park", "dog_park", "playground", "botanical_garden", "garden"],
     "labels": {
       "en": "Park",
       "fr": "Parc",
@@ -358,7 +358,7 @@
   },
   {
     "id": "bakery",
-    "overture": ["bakery", "pastry_shop"],
+    "overture": ["bakery", "patisserie_cake_shop"],
     "labels": {
       "en": "Bakery",
       "fr": "Boulangerie",
@@ -382,7 +382,7 @@
   },
   {
     "id": "bar",
-    "overture": ["bar", "pub", "cocktail_bar", "wine_bar", "brewery"],
+    "overture": ["bar", "pub", "cocktail_bar", "wine_bar", "brewery", "beer_garden"],
     "labels": {
       "en": "Bar & Pub",
       "fr": "Bar",
@@ -405,7 +405,7 @@
   },
   {
     "id": "gym",
-    "overture": ["gym", "fitness_center", "yoga_studio"],
+    "overture": ["gym", "fitness_studio", "yoga_studio"],
     "labels": {
       "en": "Gym & Fitness",
       "fr": "Salle de sport",
@@ -452,7 +452,7 @@
   },
   {
     "id": "library",
-    "overture": ["library", "public_library"],
+    "overture": ["library"],
     "labels": {
       "en": "Library",
       "fr": "Bibliothèque",
@@ -476,7 +476,7 @@
   },
   {
     "id": "post_office",
-    "overture": ["post_office", "shipping_center"],
+    "overture": ["post_office"],
     "labels": {
       "en": "Post Office",
       "fr": "Poste",

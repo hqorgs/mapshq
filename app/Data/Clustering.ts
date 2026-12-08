@@ -228,7 +228,7 @@ export interface DocumentRow {
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6
 
 /** Folds, drops empties and duplicates, keeps `first` in front and sorts the rest. */
-function foldedList(values: Iterable<string | null | undefined>, first?: string): string[] {
+export function foldedList(values: Iterable<string | null | undefined>, first?: string): string[] {
   const out = new Set<string>()
   for (const v of values) {
     const f = v ? foldText(v) : ''
@@ -244,7 +244,7 @@ function foldedList(values: Iterable<string | null | undefined>, first?: string)
  * query side canonicalizes every word (`saint` to `st`), so a locality must
  * be findable in that form as well as folded. `first`'s forms lead.
  */
-function localityList(values: Iterable<string | null | undefined>, profile: CountryProfile | undefined, first?: string): string[] {
+export function localityList(values: Iterable<string | null | undefined>, profile: CountryProfile | undefined, first?: string): string[] {
   const out = new Set<string>()
   for (const v of values) for (const f of v ? nameForms(v, profile) : []) out.add(f)
   const head = first ? nameForms(first, profile).filter(f => out.has(f)) : []

@@ -16,7 +16,9 @@
  *   lets "Main St" and "main  st" share an entry.
  * - `proximity` is rounded to 0.01° (~1.1 km), the precision the Typesense
  *   sort already uses (`TypesenseStreetIndex`), so nearby callers share an
- *   entry and the ranking reads the same point the engine sorted by.
+ *   entry and the ranking reads the same point the engine sorted by. A
+ *   request that searches points of interest keeps 0.001° (~110 m): they are
+ *   dense, and category search ranks them by distance alone (#151).
  *
  * The rest of the parameters (`bbox`, `countries` in the order given,
  * `types`, `language`, `limit`, the `CF-IPCountry` bias) and the endpoint and
@@ -76,6 +78,9 @@ export interface ResultCacheStats extends LruCacheStats {
 /** The precision `proximity` is honoured to, in degrees (see the module comment). */
 export const PROXIMITY_STEP = 0.01
 
+/** The precision `proximity` is honoured to when the request searches points of interest. */
+export const POI_PROXIMITY_STEP = 0.001
+
 const WHITESPACE = /\s+/gu
 
 /** `q` as the key and the pipeline see it: trimmed, single-spaced and lower case. */
@@ -83,16 +88,18 @@ export function normalizeQuery(q: string): string {
   return q.trim().replace(WHITESPACE, ' ').toLowerCase()
 }
 
-/** A coordinate rounded to `PROXIMITY_STEP`, without float noise (`0.30000000000000004`). */
-function roundCoordinate(value: number): number {
-  return Number((Math.round(value / PROXIMITY_STEP) * PROXIMITY_STEP).toFixed(2))
+/** A coordinate rounded to `step` (a power of ten), without float noise (`0.30000000000000004`). */
+function roundCoordinate(value: number, step: number): number {
+  return Number((Math.round(value / step) * step).toFixed(Math.round(-Math.log10(step))))
 }
 
 /** The request with `q` and `proximity` normalized, as the pipeline should run it. */
 export function cacheableQuery(q: string, params: GeoParams): CacheableQuery {
   const out: GeoParams = { ...params }
-  if (params.proximity)
-    out.proximity = { lat: roundCoordinate(params.proximity.lat), lng: roundCoordinate(params.proximity.lng) }
+  if (params.proximity) {
+    const step = params.types?.includes('poi') ? POI_PROXIMITY_STEP : PROXIMITY_STEP
+    out.proximity = { lat: roundCoordinate(params.proximity.lat, step), lng: roundCoordinate(params.proximity.lng, step) }
+  }
   return { q: normalizeQuery(q), params: out }
 }
 

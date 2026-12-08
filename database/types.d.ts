@@ -674,7 +674,7 @@ declare module '@stacksjs/database' {
       country: string
       region: string
       provider: "corrections" | "overture" | "nad" | "openaddresses" | "national" | "osm" | "geonames" | "tiger"
-      tier: "address" | "street" | "place" | "postcode"
+      tier: "address" | "street" | "place" | "postcode" | "poi"
       license_spdx: string
       license_name: string
       license_url: string

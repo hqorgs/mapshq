@@ -26,7 +26,7 @@ describe('feature ids (#58)', () => {
   })
 
   it('refuses anything this version did not produce', () => {
-    for (const bad of ['', 'abc', 'mhq2:street:1', 'mhq:unknown:1', 'mhq:street:01', 'mhq:street:18446744073709551616', 'mhq:street:1:2', 'mhq:address:1', 'mhq:address:1:', 'mhq:address:1:%E0%A4%A', 'mhq:address:1:12:a:b', 'mhq:address:1:12%20bis:'])
+    for (const bad of ['', 'abc', 'mhq2:street:1', 'mhq:venue:1', 'mhq:poi:1:2', 'mhq:street:01', 'mhq:street:18446744073709551616', 'mhq:street:1:2', 'mhq:address:1', 'mhq:address:1:', 'mhq:address:1:%E0%A4%A', 'mhq:address:1:12:a:b', 'mhq:address:1:12%20bis:'])
       expect(() => decodeFeatureId(bad), bad).toThrow(FeatureIdError)
     // A second spelling of the same feature is refused, so each feature has one id.
     expect(() => decodeFeatureId('mhq:address:1:12%2Fa')).not.toThrow()

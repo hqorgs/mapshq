@@ -27,6 +27,10 @@ const search = await maps.search({ q: '1600 Pennsylvania Ave NW, Washington, DC'
 // 3. Reverse geocoding
 const rev = await maps.reverse({ lat: 52.5163, lng: 13.3777 })
 
+// 3b. Points of interest (Pro and Business): by name, or by public category near a point
+const cafes = await maps.suggest({ q: 'cafe', categories: ['coffee'], proximity: { lat: 48.85, lng: 2.33 } })
+const { categories } = await maps.categories({ language: 'de' })
+
 // 4. Address verification
 const verified = await maps.verify({
   street: 'Unter den Linden',

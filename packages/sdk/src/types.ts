@@ -118,6 +118,8 @@ export interface SearchParams {
   language?: string
   limit?: number
   types?: string[] | string
+  /** Public categories from `categories()` (`coffee`, `pharmacy`); implies `types=poi`. */
+  categories?: string[] | string
   permanent?: boolean
 }
 
@@ -128,6 +130,19 @@ export interface ReverseParams {
   language?: string
   limit?: number
   types?: string[] | string
+  /** Public categories from `categories()`: only the nearest points of interest of those categories. */
+  categories?: string[] | string
+}
+
+/** One public point-of-interest category (`GET /v1/categories`). */
+export interface PoiCategory {
+  id: string
+  label: string
+  labels: Record<string, string>
+}
+
+export interface CategoriesResponse {
+  categories: PoiCategory[]
 }
 
 export interface VerifyParams {

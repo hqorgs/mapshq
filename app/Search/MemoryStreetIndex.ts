@@ -114,7 +114,7 @@ export class MemoryStreetIndex implements StreetIndex {
         for (const doc of docs) {
           if (h.countries?.length && !h.countries.includes(doc.country)) continue
           if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
-          const docCats = doc.categories?.length ? doc.categories : (doc.category ? [doc.category] : [])
+          const docCats = doc.categories ?? []
           if (!h.categories.some(c => docCats.includes(c))) continue
           if (h.bbox) {
             const [w, s, e, n] = h.bbox
@@ -123,6 +123,7 @@ export class MemoryStreetIndex implements StreetIndex {
             if (w <= e ? (lng < w || lng > e) : (lng < w && lng > e)) continue
           }
           const distanceMeters = h.proximity ? haversineMeters(h.proximity, doc.location) : undefined
+          if (distanceMeters !== undefined && h.radiusMeters !== undefined && distanceMeters > h.radiusMeters) continue
           hits.push({ document: doc, textScore: 1, typos: 0, ...(distanceMeters !== undefined ? { distanceMeters } : {}) })
         }
         return hits.sort((a, b) => {
@@ -156,6 +157,7 @@ export class MemoryStreetIndex implements StreetIndex {
     for (const doc of docs) {
       if (query.kinds?.length && !query.kinds.includes(doc.kind)) continue
       if (query.countries?.length && !query.countries.includes(doc.country)) continue
+      if (query.categories?.length && !query.categories.some(c => doc.categories?.includes(c))) continue
       const distanceMeters = haversineMeters(query.point, doc.location)
       if (query.maxMeters !== undefined && distanceMeters > query.maxMeters) continue
       hits.push({ document: doc, textScore: 0, typos: 0, distanceMeters })
@@ -171,7 +173,7 @@ export class MemoryStreetIndex implements StreetIndex {
       if (h.countries?.length && !h.countries.includes(doc.country)) continue
       if (h.kinds?.length && !h.kinds.includes(doc.kind)) continue
       if (h.categories?.length) {
-        const docCats = doc.categories?.length ? doc.categories : (doc.category ? [doc.category] : [])
+        const docCats = doc.categories ?? []
         if (!h.categories.some(c => docCats.includes(c))) continue
       }
       if (h.bbox) {
@@ -193,6 +195,8 @@ export class MemoryStreetIndex implements StreetIndex {
         score += m.weight * (m.kind === 'exact' ? 1 : m.kind === 'prefix' ? 0.9 : 0.6)
       }
       if (!matched) continue
+      const distanceMeters = h.proximity ? haversineMeters(h.proximity, doc.location) : undefined
+      if (distanceMeters !== undefined && h.radiusMeters !== undefined && doc.kind !== 'street' && distanceMeters > h.radiusMeters) continue
       const textScore = score / (total * DEFAULT_FIELD_WEIGHTS.name)
       hits.push({
         document: doc,
@@ -200,7 +204,7 @@ export class MemoryStreetIndex implements StreetIndex {
         typos,
         matchedFields: fieldsOf(matches),
         ...(dropped ? { droppedTokens: dropped } : {}),
-        distanceMeters: h.proximity ? haversineMeters(h.proximity, doc.location) : undefined,
+        distanceMeters,
       })
     }
     return hits

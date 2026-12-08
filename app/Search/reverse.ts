@@ -36,8 +36,10 @@ export interface ReverseConfig {
   streetFallbackMeters?: number
   /** Farthest a place may be from the point. Default 25 km. */
   maxMeters: number
-  /** Restrict results to these types (`address`, `street`, `place`, `postcode`). */
+  /** Restrict results to these types (`address`, `street`, `place`, `postcode`, and `poi` when asked for by name). */
   types?: readonly ResultType[]
+  /** Only points of interest of these public categories (`categories=`, #151; implies `types=poi`). */
+  categories?: readonly string[]
   /** BCP 47 language code for alternate display names. */
   language?: string
 }
@@ -71,6 +73,25 @@ export async function reverse(
   const radiusMeters = config.radiusMeters ?? DEFAULT_REVERSE_CONFIG.radiusMeters!
   const streetFallbackMeters = config.streetFallbackMeters ?? DEFAULT_REVERSE_CONFIG.streetFallbackMeters!
   const formatOpts = config.language ? { language: config.language } : {}
+
+  // 0. Points of interest (#145), only when `types` names them: the nearest places within the street fallback radius.
+  if (config.types?.includes('poi')) {
+    const hits = await deps.index.nearest({ point, kinds: ['poi'], maxMeters: streetFallbackMeters, limit, ...(config.categories?.length ? { categories: [...config.categories] } : {}) })
+    if (hits.length > 0 || config.types.length === 1) {
+      const sources = new Set<string>()
+      const candidates: ResultCandidate[] = hits.map((hit) => {
+        const source = hit.document.source ?? 'mapshq'
+        sources.add(source)
+        return {
+          document: hit.document,
+          id: encodeFeatureId({ kind: 'poi', id: hit.document.id }),
+          source,
+          relevance: Math.max(0, 1 - (hit.distanceMeters ?? 0) / Math.max(streetFallbackMeters, 1)),
+        }
+      })
+      return { ...formatResults(candidates, deps.attribution([...sources]), formatOpts), precision: 'poi' }
+    }
+  }
 
   // 1. Address-level reverse geocoding from Tier 2 quadkey cells (#140).
   if (allows(config.types, 'address') && deps.store && typeof deps.store.lookupReverseCells === 'function') {

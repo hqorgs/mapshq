@@ -12,6 +12,10 @@ never as a session.
 `/v1/retrieve/{id}` (see `timezone.md`); `include=boundaries` adds `properties.boundaries`, the
 administrative areas there (see `boundaries.md`). Both together: `include=timezone,boundaries`.
 
+`types=poi` adds points of interest (businesses, landmarks, stations) on Pro and Business; see
+`pois.md`. Without `types` they are left out, so address search answers as before.
+`categories=coffee,bakery` narrows them to public categories from `GET /v1/categories`.
+
 A coordinate pair or a plus code as `q` (`48.8584, 2.2945`, `8FW4V75V+8Q`) is answered from the point
 and never searched as text; `/v1/suggest` does the same. See `locations.md`.
 

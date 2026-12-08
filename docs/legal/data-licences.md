@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 5 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 33 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 34 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 8 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -61,7 +61,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S47) are stable so ingest issues can cite them.
+Row ids (S01 to S48) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -108,6 +108,7 @@ Row ids (S01 to S47) are stable so ingest issues can cite them.
 | S29 | Overture base, buildings, transportation themes | `ODbL-1.0` (OSM; buildings also Microsoft ML footprints under ODbL) | As S28 | Not needed for the search index | n/a | Blocked for the search index. Use for map tiles is out of scope here |
 | S30 | GeoNames (gazetteer dumps) | `CC-BY-4.0` | "You should give credit to GeoNames when using data or web services with a link or another reference to GeoNames." Response (places), docs | Yes, "commercial usage is allowed". We use the dumps, not the free web service with its credit limits | Yes, credit travels | Approved with conditions |
 | S40 | Natural Earth admin-0 countries, 1:50m (country outlines for the coverage map, #128) | Public domain ("All versions of Natural Earth raster + vector map data found on this website are in the public domain"). Proposed `LicenseRef-PublicDomain` | None required; courtesy credit "Made with Natural Earth" on the data sources page. Drawn on the coverage map only, never joined to the search index | Yes | Yes | Approved |
+| S48 | Overture places theme (points of interest, schema v2): one source per launch country, `overture-places-<cc>`, behind `types=poi` on suggest, search and reverse (#145) | `CDLA-Permissive-2.0` for the theme (Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance); Foursquare OS Places records `Apache-2.0` ("Foursquare data was transformed to the Overture schema"); AllThePlaces records `CC0-1.0` | "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)" on every answer with a point of interest, in `/v1/attribution` with links to both licence texts, and in docs. CDLA Permissive 2.0 §2.1 lets data be shared "so long as the Data Recipient makes available the text of this agreement": the licence link travels with every answer. Foursquare's NOTICE asks an API to keep its full content in the developer documentation, with a notice of our changes: docs/api/pois.md | Yes. Permissive: no share-alike, no field-of-use limit; Results (§3.1) are unrestricted. Points of interest sit in the same collection as streets (nothing to keep apart), never joined into an address, street or place record | Yes, credit travels; a customer that redistributes answers in bulk passes on the licence links (CDLA §2.1, Apache 2.0 §4) | Approved with conditions |
 
 ### OpenStreetMap
 
@@ -364,6 +365,7 @@ Mitigations and fallback:
 | #27 IE, SE, HU, RO, GR | S31, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
 | #33 Conflation | All except S31 | S31 is never matched or merged |
+| #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
 
 ## Questions for counsel
 
@@ -446,6 +448,14 @@ OpenStreetMap:
 - Substantial guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline
 - Trivial Transformations guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline
 - Attribution guidelines (adopted 2021-06-25): https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+Points of interest (S48; read 2026-12-07):
+
+- Overture attribution and licensing (places): https://docs.overturemaps.org/attribution/
+- Overture places guide: https://docs.overturemaps.org/guides/places/
+- CDLA Permissive 2.0: https://cdla.dev/permissive-2-0/
+- Foursquare OS Places NOTICE: https://opensource.foursquare.com/places-notice-txt/
+- Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
 IP geolocation (S44 to S47; read 2026-12-01, IP2Location's terms re-read 2026-12-07):
 

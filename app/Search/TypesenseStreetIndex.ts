@@ -106,14 +106,15 @@ export function cellsInBbox(bbox: readonly [number, number, number, number]): nu
   return out
 }
 
-/** True when every requested kind has an indexed Typesense `geopoint` (places & postcodes, not streets). */
+/** True when every requested kind has an indexed Typesense `geopoint` (places, postcodes and points of interest, not streets). */
 const usesIndexedLocation = (kinds?: readonly StreetKind[]): boolean =>
   Boolean(kinds?.length && !kinds.includes('street'))
 
 /**
  * The collection schema (#45, #221): searchable text pre-folded by the shared
  * normalizer; display fields and street coordinates stored unindexed.
- * `location` is only indexed for non-street documents (places/postcodes), saving
+ * `location` is only indexed for non-street documents (places, postcodes and
+ * points of interest), saving
  * ~61 B/street (~1.1 GB net across 20M streets) while `cell` supports coarse
  * proximity filtering.
  */
@@ -126,8 +127,6 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'region', type: 'string[]', optional: true },
     { name: 'postcodes', type: 'string[]', optional: true },
     { name: 'country', type: 'string' },
-    { name: 'category', type: 'string', optional: true },
-    { name: 'categories', type: 'string[]', optional: true },
     { name: 'location', type: 'geopoint', optional: true },
     { name: 'cell', type: 'int32', optional: true },
     { name: 'lat', type: 'float', index: false, optional: true },
@@ -143,6 +142,10 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'bbox', type: 'float[]', index: false, optional: true },
     { name: 'n_addr', type: 'int32', index: false, optional: true },
     { name: 'source', type: 'string', index: false, optional: true },
+    // Points of interest (#145): Overture's category is stored, the public categories filter (`categories=`, category search, #151); neither is searched as text.
+    { name: 'category', type: 'string', index: false, optional: true },
+    { name: 'categories', type: 'string[]', optional: true },
+    { name: 'd_number', type: 'string', index: false, optional: true },
   ],
   defaultSortingField: 'importance',
   tokenSeparators: ['-', '/', '\'', '.', ','],
@@ -159,8 +162,8 @@ export function collectionName(release: string): string {
   return `${COLLECTION_PREFIX}${release.replace(/[.-]/g, '_')}`
 }
 
-/** A document as stored in Typesense. */
-function toEngine(doc: StreetDocument): Record<string, unknown> {
+/** A document as stored in Typesense (also what `bench:poi` imports, so it measures the stored shape). */
+export function toEngine(doc: StreetDocument): Record<string, unknown> {
   const isStreet = doc.kind === 'street'
   return {
     id: doc.id,
@@ -171,14 +174,13 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.region?.length ? { region: doc.region } : {}),
     ...(doc.postcodes?.length ? { postcodes: doc.postcodes } : {}),
     country: doc.country,
-    ...(doc.category ? { category: doc.category } : {}),
-    ...(doc.categories?.length ? { categories: doc.categories } : {}),
     ...(isStreet
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
     importance: doc.importance,
     ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
+    ...(doc.display?.number !== undefined ? { d_number: doc.display.number } : {}),
     ...(doc.display?.street !== undefined ? { d_street: doc.display.street } : {}),
     ...(doc.display?.locality !== undefined ? { d_locality: doc.display.locality } : {}),
     ...(doc.display?.region !== undefined ? { d_region: doc.display.region } : {}),
@@ -188,6 +190,8 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.bbox ? { bbox: doc.bbox } : {}),
     ...(doc.addresses !== undefined ? { n_addr: doc.addresses } : {}),
     ...(doc.source ? { source: doc.source } : {}),
+    ...(doc.category ? { category: doc.category } : {}),
+    ...(doc.categories?.length ? { categories: doc.categories } : {}),
   }
 }
 
@@ -208,11 +212,10 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   if (raw.name_alt?.length) doc.name_alt = raw.name_alt
   if (raw.region?.length) doc.region = raw.region
   if (raw.postcodes?.length) doc.postcodes = raw.postcodes
-  if (raw.category) doc.category = raw.category
-  if (raw.categories?.length) doc.categories = raw.categories
-  if (raw.d_name !== undefined || raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length || raw.d_names !== undefined) {
+  if (raw.d_name !== undefined || raw.d_number !== undefined || raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length || raw.d_names !== undefined) {
     const display: NonNullable<StreetDocument['display']> = {}
     if (raw.d_name !== undefined) display.name = raw.d_name
+    if (raw.d_number !== undefined) display.number = raw.d_number
     if (raw.d_street !== undefined) display.street = raw.d_street
     if (raw.d_locality !== undefined) display.locality = raw.d_locality
     if (raw.d_region !== undefined) display.region = raw.d_region
@@ -232,6 +235,8 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   if (raw.bbox) doc.bbox = raw.bbox
   if (raw.n_addr !== undefined) doc.addresses = Number(raw.n_addr)
   if (raw.source) doc.source = raw.source
+  if (raw.category) doc.category = raw.category
+  if (raw.categories?.length) doc.categories = raw.categories
   return doc
 }
 
@@ -291,11 +296,20 @@ export class TypesenseStreetIndex implements StreetIndex {
     const isWildcard = tokens.length === 0 && Boolean(h.categories?.length)
     const sort = isWildcard ? [] : [`_text_match(buckets: ${s.buckets}):desc`]
     if (h.proximity && usesIndexedLocation(h.kinds)) {
-      // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
-      // nearby callers share Typesense's bounded search cache.
-      const qLat = Math.round(h.proximity.lat * 100) / 100
-      const qLng = Math.round(h.proximity.lng * 100) / 100
-      sort.push(`location(${qLat}, ${qLng}, precision: ${s.geoPrecisionKm}km):asc`)
+      if (isWildcard) {
+        // Category search ranks by distance alone (#151): the exact point, so
+        // the nearest place comes first and its distance is true.
+        sort.push(`location(${h.proximity.lat}, ${h.proximity.lng}):asc`)
+      }
+      else {
+        // Quantize proximity to 0.01° (~1.1 km, finer than geoPrecisionKm: 3) so
+        // nearby callers share Typesense's bounded search cache.
+        const qLat = Math.round(h.proximity.lat * 100) / 100
+        const qLng = Math.round(h.proximity.lng * 100) / 100
+        sort.push(`location(${qLat}, ${qLng}, precision: ${s.geoPrecisionKm}km):asc`)
+      }
+      if (h.radiusMeters !== undefined)
+        filters.push(`location:(${h.proximity.lat}, ${h.proximity.lng}, ${h.radiusMeters / 1000} km)`)
     }
     sort.push('importance:desc')
     const effectiveCutoff = cutoffMs !== undefined && cutoffMs > 0
@@ -470,6 +484,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const filters: string[] = []
     if (query.kinds?.length) filters.push(listFilter('kind', query.kinds))
     if (query.countries?.length) filters.push(listFilter('country', query.countries))
+    if (query.categories?.length) filters.push(listFilter('categories', query.categories))
 
     if (usesIndexedLocation(query.kinds)) {
       const { results } = await this.guarded('nearest', signal => this.driver.multiSearch([{

@@ -58,6 +58,7 @@ export default defineMiddleware({
   'playgroundKey': 'PlaygroundKey',
   'meter': 'MeterUsage',
   'permanent': 'EnsurePermanentEntitlement',
+  'pois': 'EnsurePoiEntitlement',
   'enumeration': 'WatchEnumeration',
   'planFeature': 'RequirePlanFeature',
   // Add more middleware aliases here

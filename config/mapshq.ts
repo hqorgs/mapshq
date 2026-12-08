@@ -282,6 +282,25 @@ const mapshq = {
   },
 
   /**
+   * Points of interest (#145): Overture places as Tier 1 documents of kind
+   * `poi` (app/Data/Pois.ts, `buddy maps:pois`), found with `types=poi` on
+   * suggest, search and reverse. The cut-off below keeps Tier 1 inside the
+   * memory budget of ADR 0001 (docs/benchmarks/poi.md).
+   */
+  poi: {
+    /** The active release carries `pois-*.jsonl[.zst]` files: only then is `types=poi` accepted. */
+    enabled: env.MAPS_POI_ENABLED ?? false,
+    /** A request without `types` gets points of interest too. Off: they are asked for with `types=poi`, so address autocomplete is unchanged. */
+    inDefaultTypes: false,
+    /** Build: places below this Overture confidence are never kept. */
+    minConfidence: 0.6,
+    /** Build: at most this many documents in a release, the most important first. */
+    maxDocuments: 4_000_000,
+    /** Category search (#151, "pharmacy near me"): places farther than this from `proximity` are not answered. */
+    maxCategoryRadiusMeters: 25_000,
+  },
+
+  /**
    * The Tier 2 address store reader (#49, `app/Search/AddressStore.ts`): where
    * the active release lives, how many workers hold its read-only handles, and
    * how long a request may wait for them before it degrades to street level.
@@ -330,16 +349,6 @@ const mapshq = {
     streetFallbackMeters: 250,
     /** Fallback search radius for nearest place when neither address nor street is found. */
     placeFallbackMeters: 25_000,
-  },
-
-  /** POI search and category discovery (#145, #151, docs/benchmarks/poi.md). */
-  poi: {
-    /** Global gate for POI results; teams can also be gated via the `poi_search` feature flag. */
-    enabled: true,
-    /** Minimum Overture POI importance score (0..1000) staged into Tier 1 (~3M POIs at 600). */
-    minImportance: 600,
-    /** Maximum search radius in metres for proximity-ranked category queries. */
-    maxCategoryRadiusMeters: 25_000,
   },
 
   /**

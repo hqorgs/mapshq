@@ -81,6 +81,26 @@ Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75
   reads Tier 2's zoom-16 quadkey `cell` table directly (#140) with coarse-cell street fallback.
   `buddy bench:index-ram` exposes the `coarse-cell` variant to re-verify on full country imports.
 
+## Points of interest (#145)
+
+Overture places are a third kind of Tier 1 document (`kind: poi`), built per release by
+`BuildPoisJob` and off until `MAPS_POI_ENABLED` (docs/api/pois.md). They share the street
+collection's schema: an indexed `location` geopoint, the public `categories` (#151) indexed for
+filtering, and Overture's category, name and address stored unindexed.
+
+| | Value | Source |
+|---|---|---|
+| Typesense marginal memory per POI document | **214 to 223 bytes** (France and California, 1M documents each) | docs/benchmarks/poi.md |
+| Candidates in the launch countries (open, named, categorized, confidence 0.6 or more) | 33.4M | docs/benchmarks/poi.md |
+| Budget: page cache left once Tier 2 is fully cached (config/cloud.ts: ~3.8 GB less 2.83 GB) | 0.97 GB | |
+| **A release keeps at most** (`config.mapshq.poi.maxDocuments`, the most important first) | **4,000,000 documents** (3.88M for 2026-11-18.0, ties at the cut-off left out), **~0.87 GB** | |
+
+- Points of interest may only take memory Typesense's systemd limit allows, so `memoryHigh` and
+  `memoryMax` in config/cloud.ts grow by about 0.9 GB in the same change that turns
+  `MAPS_POI_ENABLED` on. Tier 2 then stays fully cached.
+- Every candidate (33.4M, ~7.5 GB) fits only the 16 GiB box's page cache; that is the path to
+  long-tail coverage, by raising `maxDocuments` there.
+
 ## Decision rule
 
 Tier 1 extrapolated to at most 7.5 GB passes (measured: 3.71 GB, **pass**). 7.5 to 10 GB would

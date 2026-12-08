@@ -2,7 +2,9 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
+import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
 import { parseGeoParams } from '../../Search/params'
+import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { debugAllowed } from '../../Search/debug'
 import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultCache'
@@ -59,7 +61,12 @@ export default new Action({
         ipCountry: request.headers.get('cf-ipcountry'),
         // `proximity=ip` (#157): the city of the address the request came from.
         callerPoint: () => cityPointOf(clientAddress(request as unknown as Request)),
+        poi: config.mapshq.poi.enabled,
       })
+      // Points of interest in the default types only for plans that include them (#145).
+      const types = effectiveTypes(params.types, (request as { _maps?: Pick<MapsKeyContext, 'entitlements'> })._maps?.entitlements)
+      if (types)
+        params.types = types
       const includes = parseInclude(request.get('include'))
       const permanent = Boolean((request as { _permanent?: boolean })._permanent)
       const projectId = (request as { _maps?: { projectId?: number } })._maps?.projectId

@@ -1,13 +1,17 @@
 // `buddy maps:build`: run the index build steps for some countries (#21, #22, #33, #34),
-// then the release-wide timezone (#154) and boundary (#155) indexes.
+// then the release-wide timezone (#154) and boundary (#155) indexes and, while
+// points of interest are on (or with --only pois), their documents (#145).
 // Each step is a job run in this process; a step whose output exists is skipped,
 // so rerunning the command resumes. The full orchestrated build is #37.
+import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
+import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
-import { buildConfig } from '../Data/BuildProgress'
+import { buildConfig, buildDir } from '../Data/BuildProgress'
 import { SOURCE_MAPPINGS } from '../Data/sources'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
+import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
 import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
@@ -17,7 +21,7 @@ import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import SourceRelease from '../Models/SourceRelease'
 
-export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes', 'timezones', 'boundaries'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes', 'timezones', 'boundaries', 'pois'] as const
 type Step = typeof BUILD_STEPS[number]
 
 interface Options { release?: string, countries: string, only?: string }
@@ -86,6 +90,15 @@ export default defineCommand((cli) => {
           }
           if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
           if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture: version, countries })
+          if (step === 'pois') {
+            // A full scan of the places theme: only when a release will serve them, or when asked for by name.
+            if (!config.mapshq.poi.enabled && !options.only) {
+              log.info('Skipping pois: points of interest are off (MAPS_POI_ENABLED); run --only pois to build them anyway')
+              continue
+            }
+            const { minConfidence, maxDocuments } = config.mapshq.poi
+            await BuildPoisJob.dispatchNow({ countries, overtureRelease: version, outDir: join(buildDir(release), 'pois'), minConfidence, maxDocuments })
+          }
         }
         log.success(`Done: ${steps.join(', ')}`)
         process.exitCode = ExitCode.Success

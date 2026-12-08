@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
+import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
 import matrix from '../../database/data/coverage-matrix.json'
@@ -21,8 +22,10 @@ import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
 import { buildBoundaryIndex } from '../Data/Boundaries'
+import { poiSourceSlug } from '../Data/Pois'
 import { buildTimezoneIndex } from '../Data/Timezones'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
+import { buildPois } from '../Jobs/BuildPoisJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
@@ -36,7 +39,7 @@ export const DEFAULT_SAMPLE_BBOX: [number, number, number, number] = [2.295, 48.
 
 const COVERAGE_MATRIX = matrix as unknown as CoverageMatrix
 
-interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean, previous?: string }
+interface Options { country: string, bbox?: string, release: string, overture?: string, load?: boolean, fresh?: boolean, previous?: string, pois?: boolean }
 
 export function parseBbox(raw: string): [number, number, number, number] {
   const parts = raw.split(',').map(Number)
@@ -101,6 +104,7 @@ export default defineCommand((cli) => {
     .option('--load', 'Make it the active release afterwards (like buddy maps:load)')
     .option('--previous <id>', 'Release to write id redirects against (default: the active release, when it is another one)')
     .option('--fresh', 'Discard an earlier sample build and start again')
+    .option('--pois', 'Add the area\'s points of interest from Overture places (default: on when config.mapshq.poi.enabled)')
     .action(async (options: Options) => {
       try {
         const country = options.country.toUpperCase()
@@ -152,6 +156,18 @@ export default defineCommand((cli) => {
         // The country's places (#29), so "paris" or "lyon" answers with the place itself.
         const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames') })
         copyFileSync(places.file, join(outDir, `places-${shard}.jsonl.zst`))
+        // The area's points of interest (#145), so `types=poi` answers once POIs are switched on.
+        let pois: { count: number, slug: string } | undefined
+        if (options.pois ?? config.mapshq.poi.enabled) {
+          try {
+            const report = await buildPois({ countries: [country], overtureRelease: version, bounds: [bbox], outDir: join(buildDir, 'pois'), minConfidence: config.mapshq.poi.minConfidence, maxDocuments: config.mapshq.poi.maxDocuments })
+            copyFileSync(report.file, join(outDir, `pois-${shard}.jsonl.zst`))
+            pois = { count: report.pois, slug: poiSourceSlug(country) }
+          }
+          catch (error) {
+            log.warn(`No points of interest in this release, so types=poi finds none: ${error instanceof Error ? error.message : String(error)}`)
+          }
+        }
         // Its postcode areas (#30), so "75008" or "SW1A" answers with the area.
         copyFileSync(postcodes.docsFile, join(outDir, `postcodes-${shard}.jsonl.zst`))
         // Country outlines for the coverage map (#128): every country the report lists.
@@ -193,6 +209,8 @@ export default defineCommand((cli) => {
         }
         for (const slug of new Set(Object.keys(places.counts).map(c => `geonames-${c.toLowerCase()}`)))
           dates[slug] = { version: downloaded, downloaded }
+        if (pois)
+          dates[pois.slug] = { version, downloaded }
         writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
 
         // The build and its counts as rows, as `buddy maps:build` records them (#19), so the
@@ -216,7 +234,7 @@ export default defineCommand((cli) => {
 
         if (options.load)
           await activateRelease(options.release, outDir)
-        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places, ${postcodes.areas.toLocaleString()} postcode areas${postcodes.units ? ` and ${postcodes.units.toLocaleString()} unit postcodes` : ''}${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
+        log.success(`Release ${options.release} in ${outDir}: ${manifest.streets.toLocaleString()} streets, ${manifest.addresses.toLocaleString()} addresses, ${places.places.toLocaleString()} places, ${pois ? `${pois.count.toLocaleString()} points of interest, ` : ''}${postcodes.areas.toLocaleString()} postcode areas${postcodes.units ? ` and ${postcodes.units.toLocaleString()} unit postcodes` : ''}${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
         process.exitCode = ExitCode.Success
       }
       catch (error) {

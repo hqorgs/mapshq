@@ -50,6 +50,11 @@ describe('cacheableQuery', () => {
     expect(cacheableQuery('x', { ...base, proximity: { lat: 0.3, lng: 0.1 + 0.2 } }).params.proximity).toEqual({ lat: 0.3, lng: 0.3 })
   })
 
+  it('keeps 0.001 degrees when the request searches points of interest (#151)', () => {
+    expect(cacheableQuery('pharmacy', { ...base, types: ['poi'], proximity: { lat: 38.89768, lng: -77.03652 } }).params.proximity).toEqual({ lat: 38.898, lng: -77.037 })
+    expect(cacheableQuery('x', { ...base, types: ['address', 'poi'], proximity: { lat: 0.1 + 0.2, lng: 1.0006 } }).params.proximity).toEqual({ lat: 0.3, lng: 1.001 })
+  })
+
   it('leaves the other parameters as they are and does not change its input', () => {
     const params: GeoParams = { ...base, countries: ['FR', 'DE'], bbox: [1, 2, 3, 4], types: ['street'], language: 'fr', biasCountry: 'FR', proximity: { lat: 1.234, lng: 5.678 } }
     const out = cacheableQuery('Rue', params)

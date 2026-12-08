@@ -66,8 +66,8 @@ export default {
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_pro_permanent_overage' },
       },
-      // `ipGeolocation`: GET /v1/ip (#157).
-      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'ipGeolocation'],
+      // `ipGeolocation`: GET /v1/ip (#157). `poiSearch`: points of interest, `types=poi` and `categories=` (#145, #151).
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'ipGeolocation', 'poiSearch'],
     },
     {
       key: 'business',
@@ -88,8 +88,8 @@ export default {
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_business_permanent_overage' },
       },
-      // `ipGeolocation`: GET /v1/ip (#157).
-      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'sso', 'subaccounts', 'dedicatedInstances', 'euResidency', 'ipGeolocation'],
+      // `ipGeolocation`: GET /v1/ip (#157). `poiSearch`: points of interest, `types=poi` and `categories=` (#145, #151).
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'sso', 'subaccounts', 'dedicatedInstances', 'euResidency', 'ipGeolocation', 'poiSearch'],
     },
   ],
 

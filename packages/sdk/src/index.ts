@@ -6,6 +6,7 @@
 
 import type {
   BatchJobResponse,
+  CategoriesResponse,
   ClientOptions,
   ProblemDetails,
   RequestOptions,
@@ -90,6 +91,8 @@ export interface MapsHQClient {
   retrieve: (id: string, opts?: RequestOptions & { session_token?: string, permanent?: boolean, language?: string }) => Promise<RetrieveResponse>
   search: (params: SearchParams, opts?: RequestOptions) => Promise<SearchResponse>
   reverse: (params: ReverseParams, opts?: RequestOptions) => Promise<SearchResponse>
+  /** The public point-of-interest categories that `categories` filters on, labelled in `language`. */
+  categories: (opts?: RequestOptions & { language?: string }) => Promise<CategoriesResponse>
   verify: (params: VerifyParams, opts?: RequestOptions) => Promise<VerifyResponse>
   batchCreate: (body: { rows: unknown[], mode?: 'search' | 'verify', countries?: string[], language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BatchJobResponse>
   batchStatus: (id: string, opts?: RequestOptions) => Promise<BatchJobResponse>
@@ -208,6 +211,7 @@ export function createClient(options: ClientOptions): MapsHQClient {
         language: params.language,
         limit: params.limit,
         types: formatList(params.types),
+        categories: formatList(params.categories),
         permanent: params.permanent ? 'true' : undefined,
       })
       return request<SearchResponse>('GET', `/v1/search${q}`, undefined, opts)
@@ -221,8 +225,13 @@ export function createClient(options: ClientOptions): MapsHQClient {
         language: params.language,
         limit: params.limit,
         types: formatList(params.types),
+        categories: formatList(params.categories),
       })
       return request<SearchResponse>('GET', `/v1/reverse${q}`, undefined, opts)
+    },
+
+    categories(opts) {
+      return request<CategoriesResponse>('GET', `/v1/categories${buildQuery({ language: opts?.language })}`, undefined, opts)
     },
 
     verify(params, opts) {

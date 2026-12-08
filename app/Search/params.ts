@@ -11,7 +11,8 @@
  * - `countries`: ISO 3166-1 alpha-2 codes in any case, returned upper case,
  *   at most `maxCountries`, each a covered country.
  * - `language`: a BCP 47 tag, for the display name in bilingual regions.
- * - `types`: a subset of `address,street,place,postcode`.
+ * - `types`: a subset of `address,street,place,postcode`, plus `poi` where
+ *   the active release serves points of interest (#145, `options.poi`).
  * - `limit`: 1 to `maxLimit`, default `defaultLimit`.
  * - With neither `countries` nor a proximity point, `CF-IPCountry` gives a
  *   soft bias (`biasCountry`, never a filter), and only when the request
@@ -20,6 +21,7 @@
 
 import type { LatLng } from './StreetIndex'
 import { invalidParameter } from '../Support/ApiError'
+import { categoryById } from './Query/CategoryDetector'
 
 export const RESULT_TYPES = ['address', 'street', 'place', 'postcode', 'poi'] as const
 export type ResultType = typeof RESULT_TYPES[number]
@@ -49,11 +51,16 @@ export interface ParamOptions {
   ipCountry?: string | null
   /** For `proximity=ip`: the caller's city point, or null when it cannot be placed. Without it `proximity=ip` is refused. */
   callerPoint?: () => LatLng | null
+  /** Points of interest are served (#145, `config.mapshq.poi.enabled`): only then is `types=poi` accepted. */
+  poi?: boolean
 }
 
 type Getter = (name: string) => string | null | undefined
 
 /** A strict decimal number: no hex, no exponent, no blanks. */
+/** Most public categories one request may filter on. */
+const MAX_CATEGORIES = 10
+
 const DECIMAL = /^-?\d{1,3}(?:\.\d{1,12})?$/
 /** BCP 47, as far as a display-name choice needs: language, then subtags. */
 const BCP47 = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i
@@ -149,29 +156,42 @@ export function parseCountries(get: Getter, options: Pick<ParamOptions, 'covered
   return codes
 }
 
-function parseTypes(get: Getter): ResultType[] | undefined {
+function parseTypes(get: Getter, poi: boolean): ResultType[] | undefined {
   const raw = present(get, 'types')
   if (!raw)
     return undefined
   const types = [...new Set(raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean))]
+  const allowed: readonly string[] = poi ? RESULT_TYPES : RESULT_TYPES.filter(t => t !== 'poi')
   for (const t of types) {
-    if (!(RESULT_TYPES as readonly string[]).includes(t))
-      throw invalidParameter('types', `types must be a subset of ${RESULT_TYPES.join(',')}`)
+    if (!allowed.includes(t))
+      throw invalidParameter('types', `types must be a subset of ${allowed.join(',')}`)
   }
   return types as ResultType[]
 }
 
-function parseCategories(get: Getter): string[] | undefined {
+/**
+ * `categories=coffee,pharmacy` (#151): public categories from
+ * `GET /v1/categories`. They narrow points of interest, so they need the
+ * release to serve them and imply `types=poi`; any other type alongside is
+ * refused rather than silently dropped.
+ */
+function parseCategories(get: Getter, poi: boolean, types: ResultType[] | undefined): string[] | undefined {
   const raw = present(get, 'categories')
   if (!raw)
     return undefined
+  if (!poi)
+    throw invalidParameter('categories', 'Points of interest are not served, so categories cannot be filtered on')
   const list = [...new Set(raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean))]
-  if (list.length > 10)
-    throw invalidParameter('categories', 'At most 10 categories')
+  if (!list.length)
+    throw invalidParameter('categories', 'categories must name at least one category')
+  if (list.length > MAX_CATEGORIES)
+    throw invalidParameter('categories', `At most ${MAX_CATEGORIES} categories`)
   for (const c of list) {
-    if (!/^[a-z0-9_]{1,40}$/.test(c))
-      throw invalidParameter('categories', `Invalid category slug: ${c}`)
+    if (!categoryById(c))
+      throw invalidParameter('categories', `Unknown category: ${c.slice(0, 40)} (GET /v1/categories lists them)`)
   }
+  if (types && types.some(t => t !== 'poi'))
+    throw invalidParameter('categories', 'categories narrow points of interest only: send types=poi or leave types out')
   return list
 }
 
@@ -189,8 +209,9 @@ export function parseGeoParams(get: Getter, options: ParamOptions): GeoParams {
   const bbox = parseBbox(get)
   const countries = parseCountries(get, options)
   const language = parseLanguage(get)
-  const types = parseTypes(get)
-  const categories = parseCategories(get)
+  const parsedTypes = parseTypes(get, options.poi === true)
+  const categories = parseCategories(get, options.poi === true, parsedTypes)
+  const types: ResultType[] | undefined = categories ? ['poi'] : parsedTypes
   const limit = parseLimit(get, options)
 
   const params: GeoParams = { limit }

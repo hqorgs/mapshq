@@ -106,6 +106,21 @@ export function mapOvertureCategory(raw: string): string | undefined {
 }
 
 /**
+ * The public category of a place: the most precise element of its Overture
+ * taxonomy path (`taxonomy.hierarchy`, top level first) that maps to one, so
+ * an EV charger (`fueling_station > ev_charging_station`) is `ev_charging`,
+ * not `fuel`. `basicCategory` answers when no element of the path does.
+ */
+export function publicCategoryOf(path: readonly string[], basicCategory?: string): string | undefined {
+  for (let i = path.length - 1; i >= 0; i--) {
+    const id = mapOvertureCategory(path[i]!)
+    if (id)
+      return id
+  }
+  return basicCategory ? mapOvertureCategory(basicCategory) : undefined
+}
+
+/**
  * Detect whether `rawQuery` is a category search (whole-query or with a
  * localized proximity suffix like `"near me"`).
  *

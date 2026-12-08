@@ -7,7 +7,8 @@
  * Property keys follow what ts-maps reads (`housenumber` and
  * `house_number`, `street` and `road`, `unit`, `postcode`, `city`, `state`,
  * `country_code`, `name`, `type`) plus MapsHQ's `id`, `confidence`,
- * `accuracy` and `source` (ADR 0004). `osm_type` and `osm_id` are omitted on
+ * `accuracy` and `source` (ADR 0004), and `category` and `categories` for a point of
+ * interest (#145, #151). `osm_type` and `osm_id` are omitted on
  * purpose: MapsHQ results are not OpenStreetMap objects.
  */
 
@@ -80,10 +81,10 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
   if (!validCenter(center))
     return null
 
-  const houseNumber = doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : ''
-  const street = doc.kind === 'street'
-    ? (names.street ?? doc.display?.street ?? doc.name)
-    : (doc.kind === 'poi' ? (doc.display?.street ?? '') : '')
+  const isPoi = doc.kind === 'poi'
+  // A point of interest's address is its own (#145): number and street as the source gave them.
+  const houseNumber = doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : isPoi ? (doc.display?.number ?? '') : ''
+  const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : isPoi ? (doc.display?.street ?? '') : ''
   const city = names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
   const state = doc.display?.region ?? doc.region?.[0] ?? ''
   const rawPostcode = candidate.postcode ?? doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
@@ -100,20 +101,19 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     name = null
     text = formatAddress({ number: houseNumber, street, unit, postcode, city, state }, profile)
   }
+  else if (isPoi) {
+    placeType = 'poi'
+    type = doc.category ?? 'poi'
+    name = doc.display?.name ?? doc.name
+    // With no street, locality or postcode, the region still says where it is.
+    const address = street || city || postcode ? formatAddress({ number: houseNumber, street, postcode, city, state }, profile) : state
+    text = [name, address].filter(Boolean).join(', ')
+  }
   else if (doc.kind === 'postcode') {
     placeType = candidate.placeType ?? 'postcode'
     type = 'postcode'
     name = postcode || doc.name
     text = formatAddress({ postcode: postcode || doc.name, city, state }, profile)
-  }
-  else if (doc.kind === 'poi') {
-    placeType = 'poi'
-    type = doc.category ?? 'poi'
-    name = doc.display?.name ?? doc.name
-    const addrLine = street || city || postcode
-      ? formatAddress({ street, postcode, city, state }, profile)
-      : state
-    text = [name, addrLine].filter(Boolean).join(', ')
   }
   else {
     placeType = candidate.placeType ?? 'place'
@@ -125,7 +125,8 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     return null
 
   const confidence: ResultConfidence = candidate.confidence ?? (houseNumber ? 'rooftop' : 'street')
-  const accuracy: ResultAccuracy = candidate.accuracy ?? (houseNumber ? 'rooftop' : 'centroid')
+  // A point of interest's point is where the source puts the place, not a resolved address point.
+  const accuracy: ResultAccuracy = candidate.accuracy ?? (houseNumber && !isPoi ? 'rooftop' : 'centroid')
 
   const result: MapsHqResult = {
     text,
@@ -136,7 +137,6 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
       ...(candidate.id ? { id: candidate.id } : {}),
       name,
       type,
-      ...(doc.kind === 'poi' && doc.category ? { category: doc.category } : {}),
       house_number: houseNumber || null,
       housenumber: houseNumber || null,
       street: street || null,
@@ -151,6 +151,8 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
       ...(doc.kind === 'street' ? { confidence } : {}),
       accuracy,
       source: candidate.source,
+      ...(isPoi && doc.category ? { category: doc.category } : {}),
+      ...(isPoi && doc.categories?.length ? { categories: doc.categories } : {}),
     },
   }
   if (candidate.id)

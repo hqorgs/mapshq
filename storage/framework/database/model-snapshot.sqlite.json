@@ -339,7 +339,8 @@
               "address",
               "street",
               "place",
-              "postcode"
+              "postcode",
+              "poi"
             ]
           },
           {
@@ -5557,7 +5558,7 @@
       }
     ]
   },
-  "hash": "e9f76ac6adba8f43a1bec00777a65bf8d88b248ae3efea9668bf1ba8807a8be4",
+  "hash": "44267c69eebdbbe00a0f183950b8b4452e16d64fb6f5ef0e7a6c12d05826093d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T05:09:19.933Z"
+  "updatedAt": "2026-12-08T05:09:46.289Z"
 }

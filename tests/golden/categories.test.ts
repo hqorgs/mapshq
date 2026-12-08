@@ -2,9 +2,20 @@ import type { StreetDocument } from '../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
 import { streetId } from '../../app/Data/StreetKey'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
-import { detectCategoryQuery, listCategories, mapOvertureCategory } from '../../app/Search/Query/CategoryDetector'
-import { toPoiDocument } from '../../app/Search/Schemas/pois'
+import { detectCategoryQuery, listCategories, mapOvertureCategory, publicCategoryOf } from '../../app/Search/Query/CategoryDetector'
+import { toPoiDocument } from '../../app/Data/Pois'
+import { toSearchDocument } from '../../app/Data/StreetDocument'
 import { suggest } from '../../app/Search/suggest'
+import { place } from '../fixtures/pois'
+
+/** A London pharmacy as Overture describes one: `basic_category` `pharmacy_and_drug_store`, public category `pharmacy`. */
+function pharmacy(id: string, name: string, lat: number, lng: number, street: string, postcode: string, brand: string | null = null): StreetDocument {
+  return poi(place({ id, name, alt_names: [], brand, category: 'pharmacy_and_drug_store', path: ['shopping', 'specialty_store', 'pharmacy_and_drug_store', 'pharmacy'], confidence: 0.9, sources: 2, country: 'GB', lat, lng, street_line: street, locality: 'London', postcode, region: null }))
+}
+
+function poi(row: ReturnType<typeof place>): StreetDocument {
+  return toSearchDocument(toPoiDocument(row, 'GB')!)
+}
 
 describe('category search over POIs (#151)', () => {
   it('detects whole-query and localized proximity category queries without hijacking addresses', () => {
@@ -24,6 +35,9 @@ describe('category search over POIs (#151)', () => {
 
     expect(mapOvertureCategory('coffee_shop')).toBe('coffee')
     expect(mapOvertureCategory('gas_station')).toBe('fuel')
+    expect(mapOvertureCategory('pharmacy_and_drug_store')).toBe('pharmacy')
+    expect(publicCategoryOf(['travel_and_transportation', 'fueling_station', 'ev_charging_station'])).toBe('ev_charging')
+    expect(publicCategoryOf(['services_and_business', 'legal_service'], 'legal_service')).toBeUndefined()
     expect(listCategories('de').find(c => c.id === 'pharmacy')?.label).toBe('Apotheke')
   })
 
@@ -31,12 +45,14 @@ describe('category search over POIs (#151)', () => {
     const index = new MemoryStreetIndex()
     await index.createRelease('cat-golden')
     const docs: StreetDocument[] = [
-      // Three pharmacies at increasing distance from (51.5074, -0.1278)
-      toPoiDocument({ id: 'ph-far', name: 'Far Chemist', category: 'pharmacy', confidence: 0.99, brand: 'Boots', hasContact: true, country: 'GB', lat: 51.5250, lng: -0.1278, street: 'Euston Road', locality: 'London', postcode: 'NW1 2RT' }),
-      toPoiDocument({ id: 'ph-near', name: 'Trafalgar Pharmacy', category: 'pharmacy', confidence: 0.85, hasContact: true, country: 'GB', lat: 51.5080, lng: -0.1280, street: 'Strand', locality: 'London', postcode: 'WC2N 5DU' }),
-      toPoiDocument({ id: 'ph-mid', name: 'Covent Garden Chemist', category: 'pharmacy', confidence: 0.95, brand: 'Superdrug', hasContact: true, country: 'GB', lat: 51.5120, lng: -0.1240, street: 'Long Acre', locality: 'London', postcode: 'WC2E 9LA' }),
+      // Three pharmacies at increasing distance from (51.5074, -0.1278); the farthest is a brand, so more important.
+      pharmacy('ph-far', 'Far Chemist', 51.5250, -0.1278, 'Euston Road', 'NW1 2RT', 'Boots'),
+      pharmacy('ph-near', 'Trafalgar Pharmacy', 51.5080, -0.1280, 'Strand', 'WC2N 5DU'),
+      pharmacy('ph-mid', 'Covent Garden Chemist', 51.5120, -0.1240, 'Long Acre', 'WC2E 9LA', 'Superdrug'),
+      // Beyond the category radius: never answered, however close the others are.
+      pharmacy('ph-oxford', 'Oxford Pharmacy', 51.7520, -1.2577, 'High Street', 'OX1 4AA', 'Boots'),
       // Unrelated coffee shop very close by — must NOT appear in pharmacy search
-      toPoiDocument({ id: 'cf-1', name: 'Monmouth Coffee', category: 'coffee_shop', publicCategory: 'coffee', confidence: 0.95, hasContact: true, country: 'GB', lat: 51.5075, lng: -0.1278, street: 'Monmouth Street', locality: 'London', postcode: 'WC2H 9EU' }),
+      poi(place({ id: 'cf-1', name: 'Monmouth Coffee', alt_names: [], category: 'coffee_shop', path: ['food_and_drink', 'non_alcoholic_beverage_venue', 'coffee_shop'], confidence: 0.95, sources: 2, country: 'GB', lat: 51.5075, lng: -0.1278, street_line: 'Monmouth Street', locality: 'London', postcode: 'WC2H 9EU', region: null })),
       // A street containing a category word ("Park Lane")
       {
         id: streetId({ country: 'GB', region: '', locality: 'London', street: 'Park Lane' }).toString(),
@@ -55,11 +71,13 @@ describe('category search over POIs (#151)', () => {
     await index.activate('cat-golden')
 
     const deps = { index, attribution: () => 'Overture Maps Foundation' }
-    const cfg = { minLength: 2, deadlineMs: 500, candidatesPerHypothesis: 10, probeStreets: 5, maxInterpolationGapMeters: 300 }
+    const cfg = { minLength: 2, deadlineMs: 500, candidatesPerHypothesis: 10, probeStreets: 5, maxInterpolationGapMeters: 300, poi: true, categoryRadiusMeters: 25_000 }
+    const london = { lat: 51.5074, lng: -0.1278 }
 
-    // 1. Category query WITH proximity -> POIs ordered strictly by distance (nearest first, regardless of brand importance).
+    // 1. Category query WITH proximity -> POIs ordered strictly by distance (nearest first, regardless of brand importance),
+    //    none beyond the category radius (Oxford is ~83 km away).
     const nearRes = await suggest(
-      { q: 'pharmacy near me', params: { proximity: { lat: 51.5074, lng: -0.1278 }, limit: 5 } },
+      { q: 'pharmacy near me', params: { proximity: london, types: ['poi'], limit: 5 } },
       deps,
       cfg,
     )
@@ -68,11 +86,23 @@ describe('category search over POIs (#151)', () => {
       'Covent Garden Chemist',
       'Far Chemist',
     ])
-    expect(nearRes.body.results.every(r => r.placeType === 'poi' && r.properties?.category === 'pharmacy')).toBe(true)
+    expect(nearRes.body.results.every(r => r.placeType === 'poi' && r.properties?.category === 'pharmacy_and_drug_store')).toBe(true)
+    expect(nearRes.body.results.every(r => (r.properties?.categories as string[] | undefined)?.includes('pharmacy'))).toBe(true)
+
+    // A wider radius lets Oxford in, last.
+    const wide = await suggest({ q: 'pharmacy near me', params: { proximity: london, types: ['poi'], limit: 5 } }, deps, { ...cfg, categoryRadiusMeters: 100_000 })
+    expect(wide.body.results.map(r => r.properties?.name)).toEqual(['Trafalgar Pharmacy', 'Covent Garden Chemist', 'Far Chemist', 'Oxford Pharmacy'])
+
+    // Points of interest are opt-in (#145): without types=poi a category phrase is no category search.
+    const optIn = await suggest({ q: 'pharmacy near me', params: { proximity: london, limit: 5 } }, deps, cfg)
+    expect(optIn.body.results.some(r => r.placeType === 'poi')).toBe(false)
+    // Nor where the release serves none.
+    const off = await suggest({ q: 'pharmacy near me', params: { proximity: london, types: ['poi'], limit: 5 } }, deps, { ...cfg, poi: false })
+    expect(off.body.results.some(r => r.properties?.suggestion_kind === 'category')).toBe(false)
 
     // 2. Category query WITHOUT proximity or bbox -> category suggestion only (not an arbitrary global POI list).
     const noLocRes = await suggest(
-      { q: 'pharmacy', params: { limit: 5, language: 'de' } },
+      { q: 'pharmacy', params: { types: ['poi'], limit: 5, language: 'de' } },
       deps,
       cfg,
     )
@@ -80,6 +110,10 @@ describe('category search over POIs (#151)', () => {
     expect(noLocRes.body.results[0]!.id).toBe('mhq:category:pharmacy')
     expect(noLocRes.body.results[0]!.text).toBe('Apotheke')
     expect(noLocRes.body.results[0]!.properties?.suggestion_kind).toBe('category')
+
+    // Forward geocoding has no place to answer a bare category with, so it searches the text instead.
+    const complete = await suggest({ q: 'pharmacy', params: { types: ['poi'], limit: 5 }, complete: true }, deps, cfg)
+    expect(complete.body.results.some(r => r.properties?.suggestion_kind === 'category')).toBe(false)
 
     // 3. Address query containing a category word ("Park Lane London") still resolves as a street/address!
     const addrRes = await suggest(

@@ -7,7 +7,7 @@ has already finished, and deletes its intermediate files as soon as the next que
 
 ```sh
 buddy maps:build --countries FR                  # every step
-buddy maps:build --countries FR --only stage     # one step: stage, conflate, cluster, postcodes, timezones, boundaries
+buddy maps:build --countries FR --only stage     # one step: stage, conflate, cluster, postcodes, timezones, boundaries, pois
 ```
 
 | Step | Job | Reads | Writes | Rules |
@@ -17,12 +17,19 @@ buddy maps:build --countries FR --only stage     # one step: stage, conflate, cl
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `streets/streets-<shard>.jsonl.zst` | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Tier 2 store (#35) | `BuildAddressStoreJob` | `addresses/country=CC.parquet` | `addr-<shard>.sqlite` | [tier2-format.md](tier2-format.md) |
 
-Two steps cover the whole release rather than one country, and run after the per-country steps:
+Three steps cover the whole release rather than one country, and run after the per-country steps:
 
 | Step | Job | Reads | Writes | Rules |
 |---|---|---|---|---|
 | Timezones (#154) | `BuildTimezoneIndexJob` | Timezone Boundary Builder, downloaded once into `sources/timezones` | `timezones.sqlite` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
 | Boundaries (#155) | `BuildBoundaryIndexJob` | Overture divisions for the build's countries, staged once into `sources/boundaries` | `boundaries.sqlite` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
+| Points of interest (#145) | `BuildPoisJob` | the Overture places theme for the build's countries, read column by column from the release bucket | `pois/pois.jsonl.zst`, `pois/pois.report.json` | [../api/pois.md](../api/pois.md), `app/Data/Pois.ts`, [../benchmarks/poi.md](../benchmarks/poi.md) |
+
+The points-of-interest step scans the whole places theme, so it runs only while
+`config.mapshq.poi.enabled` is set, or when named (`--only pois`, or `buddy maps:pois` with its own
+`--min-confidence` and `--max-documents`). It keeps open, named, categorized places at or above
+`poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
+The output is sorted by id, so two builds of one release are byte-identical.
 
 ## Conflation
 

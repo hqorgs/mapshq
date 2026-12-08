@@ -13,6 +13,9 @@
  * the builder's release gate (#40) and `buddy maps:golden` share it.
  */
 
+import type { ResultType } from './params'
+import { foldText } from './normalize'
+
 export type GoldenClass = 'clean' | 'prefix' | 'typo'
 
 export interface GoldenRow {
@@ -22,9 +25,11 @@ export interface GoldenRow {
   country: string
   proximity?: { lat: number, lng: number }
   countries?: string[]
+  /** Result types to ask for (`poi` for the points-of-interest rows, #145); the default types when absent. */
+  types?: ResultType[]
   /** The feature id that must come back… */
   expectId?: string
-  /** …or text the result's `text` must contain (case-insensitive). */
+  /** …or text the result's `text` must contain, compared folded (case, accents and script: `svetog save` finds `Светог Саве`). */
   expectText?: string
   /** Highest acceptable rank, 1-based. Default 1. */
   maxRank?: number
@@ -33,7 +38,7 @@ export interface GoldenRow {
 }
 
 export interface GoldenHit { id?: string, text: string }
-export type GoldenSearch = (row: { q: string, proximity?: GoldenRow['proximity'], countries?: string[] }) => Promise<GoldenHit[]>
+export type GoldenSearch = (row: { q: string, proximity?: GoldenRow['proximity'], countries?: string[], types?: ResultType[] }) => Promise<GoldenHit[]>
 
 export interface ClassScore { rows: number, recallAt1: number, recallAt5: number }
 
@@ -58,7 +63,7 @@ export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 
 function matches(hit: GoldenHit, row: GoldenRow): boolean {
   if (row.expectId)
     return hit.id === row.expectId
-  return !!row.expectText && hit.text.toLowerCase().includes(row.expectText.toLowerCase())
+  return !!row.expectText && foldText(hit.text).includes(foldText(row.expectText))
 }
 
 /** 1-based rank of the expected result, or null when absent. */
@@ -139,7 +144,7 @@ async function keystrokesToTop5(row: GoldenRow, search: GoldenSearch): Promise<n
   let found: number | null = null
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1
-    const hits = await search({ q: row.q.slice(0, mid), proximity: row.proximity, countries: row.countries })
+    const hits = await search({ q: row.q.slice(0, mid), proximity: row.proximity, countries: row.countries, types: row.types })
     const rank = rankOf(hits, row)
     if (rank !== null && rank <= 5) {
       found = mid
@@ -161,7 +166,7 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
     const failures: GoldenReport['failures'] = []
     const keystrokes: number[] = []
     for (const row of list) {
-      const hits = await search({ q: row.q, proximity: row.proximity, countries: row.countries })
+      const hits = await search({ q: row.q, proximity: row.proximity, countries: row.countries, types: row.types })
       const rank = rankOf(hits, row)
       const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
       t.rows++

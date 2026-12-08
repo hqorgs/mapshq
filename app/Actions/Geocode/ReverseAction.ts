@@ -12,7 +12,7 @@ import { invalidParameter, problemResponse, problemResponses, validationProblem 
  * `GET /v1/reverse` (#140, #56): address-level reverse geocoding from Tier 2
  * zoom-16 quadkey cells, falling back to the nearest street centroid and then
  * to the nearest populated place. `X-MapsHQ-Precision` reports the level
- * returned (`address`, `street`, `postcode`, or `place`).
+ * returned (`poi`, `address`, `street`, `postcode`, or `place`).
  */
 export default new Action({
   name: 'ReverseAction',
@@ -26,10 +26,10 @@ export default new Action({
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
     200: { description: 'Nearest features: `{ results, attribution }` with ts-maps `GeocodingResult` items, closest first' },
-    ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
-    'X-MapsHQ-Precision': { description: 'Precision achieved for this response: `address`, `street`, `postcode`, or `place`' },
+    'X-MapsHQ-Precision': { description: 'Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`' },
   },
 
   async handle(request) {
@@ -39,12 +39,13 @@ export default new Action({
       const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
       const reverseCfg = config.mapshq.reverse
       const geo = parseGeoParams(
-        name => (name === 'language' || name === 'types' || name === 'limit' ? request.get(name) as string | null | undefined : undefined),
+        name => (name === 'language' || name === 'types' || name === 'categories' || name === 'limit' ? request.get(name) as string | null | undefined : undefined),
         {
           covered: config.mapshq.countries,
           maxCountries,
           maxLimit,
           defaultLimit,
+          poi: config.mapshq.poi.enabled,
         },
       )
 
@@ -64,6 +65,7 @@ export default new Action({
         streetFallbackMeters: reverseCfg.streetFallbackMeters,
         maxMeters: reverseCfg.placeFallbackMeters,
         ...(geo.types ? { types: geo.types } : {}),
+        ...(geo.categories ? { categories: geo.categories } : {}),
         ...(geo.language ? { language: geo.language } : {}),
       })
       const headers = new Headers({

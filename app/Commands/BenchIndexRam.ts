@@ -1,20 +1,18 @@
 // `buddy bench:index-ram`: benchmark B1 (#5). Typesense resident memory per
 // Tier 1 street document, measured on real samples, extrapolated to B0.
-import type { Subprocess } from 'bun'
 import process from 'node:process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { defineCommand, log } from '@stacksjs/cli'
 import { path } from '@stacksjs/path'
 import { ExitCode } from '@stacksjs/types'
 import type { Reading, Variant } from '../Data/bench/indexRam'
 import { addressDocsSql, addressSchema, B0_STREET_DOCUMENTS, SAMPLES, slope, streetDocsSql, streetsSchema, VARIANTS, verdict } from '../Data/bench/indexRam'
+import { countLines, LocalTypesense } from '../Data/bench/localTypesense'
 import { geoCell } from '../Search/TypesenseStreetIndex'
 
 interface Options { release: string, extract: boolean, measure: boolean, out: string, departement: string }
 
 const CACHE = (): string => path.projectPath('storage/framework/cache/bench')
-const PORT = 8118
-const KEY = 'bench-local-key'
 
 async function duckdb(sql: string): Promise<void> {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
@@ -38,48 +36,8 @@ async function extract(options: Options): Promise<void> {
   }
 }
 
-class Engine {
-  private proc?: Subprocess
-  private dir = `${CACHE()}/typesense-data`
-  async start(): Promise<void> {
-    rmSync(this.dir, { recursive: true, force: true })
-    mkdirSync(this.dir, { recursive: true })
-    this.proc = Bun.spawn([path.projectPath('pantry/.bin/typesense-server'), `--data-dir=${this.dir}`, `--api-key=${KEY}`, `--api-port=${PORT}`, `--peering-port=${PORT + 1}`, '--enable-cors=false'], { stdout: 'ignore', stderr: 'ignore' })
-    for (let i = 0; i < 120; i++) {
-      try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) return }
-      catch {}
-      await Bun.sleep(500)
-    }
-    throw new Error('Typesense did not become healthy')
-  }
-
-  async stop(): Promise<void> {
-    this.proc?.kill()
-    await this.proc?.exited
-    rmSync(this.dir, { recursive: true, force: true })
-  }
-
-  async call(method: string, url: string, body?: string): Promise<Response> {
-    const res = await fetch(`http://127.0.0.1:${PORT}${url}`, { method, body, headers: { 'X-TYPESENSE-API-KEY': KEY, 'Content-Type': 'application/json' } })
-    if (!res.ok) throw new Error(`${method} ${url}: ${res.status} ${await res.text()}`)
-    return res
-  }
-
-  async activeBytes(): Promise<number> {
-    await Bun.sleep(3000)
-    const m = await (await this.call('GET', '/metrics.json')).json() as Record<string, string>
-    return Number(m.typesense_memory_active_bytes)
-  }
-}
-
-async function countLines(file: string): Promise<number> {
-  let n = 0
-  for await (const chunk of Bun.file(file).stream()) for (const b of chunk) if (b === 10) n++
-  return n
-}
-
 /** Imports `file` into `collection` in quarters, reading memory before and after each. */
-async function measure(engine: Engine, file: string, schema: Record<string, unknown>): Promise<{ readings: Reading[], docsPerSecond: number }> {
+async function measure(engine: LocalTypesense, file: string, schema: Record<string, unknown>): Promise<{ readings: Reading[], docsPerSecond: number }> {
   const fields = new Set((schema.fields as Array<{ name: string }>).map(f => f.name).concat('id'))
   await engine.call('POST', '/collections', JSON.stringify(schema))
   const total = await countLines(file)
@@ -137,7 +95,7 @@ export default defineCommand((cli) => {
     .option('--departement <code>', 'French département for the per-address control run', { default: '69' })
     .option('--out <file>', 'Report path', { default: 'docs/benchmarks/b1.md' })
     .action(async (options: Options) => {
-      const engine = new Engine()
+      const engine = new LocalTypesense(`${CACHE()}/typesense-data`)
       try {
         if (options.extract) await extract(options)
         if (!options.measure) {

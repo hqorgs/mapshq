@@ -5,6 +5,7 @@
  *
  *   <artifacts>/<release>/streets-<shard>.jsonl[.zst]   Tier 1 documents
  *   <artifacts>/<release>/places-<shard>.jsonl[.zst], postcodes-<shard>.jsonl[.zst]   Tier 1 places (#29) and postcode areas (#30)
+ *   <artifacts>/<release>/pois-<shard>.jsonl[.zst]   Tier 1 points of interest (#145)
  *   <artifacts>/<release>/addr-<shard>.sqlite (+ manifest)   Tier 2 store
  *   <artifacts>/<release>/release.json   the sources it was built from, with their dates
  *
@@ -32,8 +33,8 @@ export interface ReleasePointer {
 }
 
 const RELEASE_ID = /^[\w.-]{1,100}$/
-/** Tier 1 files: street documents (#34) and place documents (#29), one JSON object per line. */
-const STREET_FILE = /^(?:(?:streets|places|postcodes)-[a-z0-9][a-z0-9-]*|places)\.jsonl(?:\.zst)?$/
+/** Tier 1 files: street (#34), place (#29), postcode (#30) and point-of-interest (#145) documents, one JSON object per line. */
+const STREET_FILE = /^(?:(?:streets|places|postcodes|pois)-[a-z0-9][a-z0-9-]*|places|pois)\.jsonl(?:\.zst)?$/
 
 export class ReleaseError extends Error {
   constructor(message: string) {

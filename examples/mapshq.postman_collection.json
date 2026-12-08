@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:6ba8b90d3c9f)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:920d9d0726c8)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -173,6 +173,51 @@
       }
     },
     {
+      "name": "GET /v1/ip",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/ip",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "ip"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/ip/{address}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/ip/{address}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "ip",
+            "{address}"
+          ]
+        }
+      }
+    },
+    {
       "name": "POST /v1/verify",
       "request": {
         "method": "POST",
@@ -326,6 +371,28 @@
           "path": [
             "v1",
             "attribution"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/categories",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/categories",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "categories"
           ]
         }
       }

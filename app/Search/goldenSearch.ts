@@ -37,20 +37,21 @@ export function goldenRowsFor(country: string, dir = GOLDEN_DIR): GoldenRow[] {
 export async function localSearch(): Promise<GoldenSearch> {
   const deps = await suggestDeps()
   const cfg = suggestConfig()
-  return async ({ q, proximity, countries }) => {
-    const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}) } }, deps, cfg)
+  return async ({ q, proximity, countries, types }) => {
+    const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}), ...(types ? { types } : {}) } }, deps, cfg)
     return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }) as GoldenHit)
   }
 }
 
 /** Search through a running API. */
 export function httpSearch(baseUrl: string): GoldenSearch {
-  return async ({ q, proximity, countries }) => {
+  return async ({ q, proximity, countries, types }) => {
     const url = new URL('/v1/suggest', baseUrl)
     url.searchParams.set('q', q)
     url.searchParams.set('limit', '5')
     if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
     if (countries) url.searchParams.set('countries', countries.join(','))
+    if (types) url.searchParams.set('types', types.join(','))
     const res = await fetch(url)
     if (!res.ok) throw new Error(`${url.pathname}?q=${q}: HTTP ${res.status}`)
     const body = await res.json() as { results: Array<{ id?: string, text: string }> }

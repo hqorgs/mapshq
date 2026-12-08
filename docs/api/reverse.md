@@ -1,6 +1,6 @@
 # Reverse geocoding
 
-`GET /v1/reverse?lat=<lat>&lng=<lng>[&limit=<1-10>][&radius=<1-1000>][&types=<address,street,place,postcode>][&language=<bcp47>][&include=<timezone,boundaries>]`
+`GET /v1/reverse?lat=<lat>&lng=<lng>[&limit=<1-10>][&radius=<1-1000>][&types=<address,street,place,postcode,poi>][&language=<bcp47>][&include=<timezone,boundaries>]`
 
 Returns the features nearest the coordinate, closest first, as `{ results, attribution }` with
 ts-maps `GeocodingResult` items. It keeps the Gazetteer contract so ts-maps'
@@ -8,6 +8,10 @@ ts-maps `GeocodingResult` items. It keeps the Gazetteer contract so ts-maps'
 
 ## Resolution cascade
 
+0. **Point of interest (`X-MapsHQ-Precision: poi`)**: only when `types` names `poi` (Pro and
+   Business, `pois.md`): the nearest points of interest within 250 m, only those of the given
+   categories with `categories=pharmacy,atm` (which implies `types=poi`). With other types named
+   too and none that close, the cascade below answers.
 1. **Address (`X-MapsHQ-Precision: address`)**: reads the containing zoom-16 quadkey cell and
    overlapping neighbour cells from the Tier 2 address store (`app/Search/tier2/CellReader.ts`),
    picks the nearest address points within `radius` (default **75 m**, maximum **1000 m**), and
@@ -29,7 +33,8 @@ A point more than 25 km from any place (the open sea) answers `{ "results": [] }
 | `lat`, `lng` | Required WGS84 coordinate (`-90..90`, `-180..180`). |
 | `limit` | Maximum results (`1..10`, default `5`). |
 | `radius` | Address search radius in metres (`1..1000`, default `75`). |
-| `types` | Optional comma-separated subset of `address,street,place,postcode`. |
+| `types` | Optional comma-separated subset of `address,street,place,postcode`, plus `poi` where points of interest are served (`pois.md`). |
+| `categories` | Optional comma-separated public categories from `GET /v1/categories`: only points of interest of those categories. Implies `types=poi`. |
 | `language` | Optional BCP 47 language tag for alternate display names. |
 | `include` | `timezone` adds `properties.timezone` (#154); `boundaries` adds `properties.boundaries` (#155). |
 

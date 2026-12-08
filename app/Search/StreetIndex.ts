@@ -1,8 +1,8 @@
 /**
  * The Tier 1 search contract (ADR 0004, #14).
  *
- * Tier 1 holds one document per street-in-locality, plus places and postcode
- * areas. Every engine (Typesense first, Meilisearch as fallback, the degraded
+ * Tier 1 holds one document per street-in-locality, plus places, postcode
+ * areas and points of interest (#145). Every engine (Typesense first, Meilisearch as fallback, the degraded
  * on-disk index from ADR 0002, and the in-memory index for tests) implements
  * this interface and passes `tests/search/street-index.contract.ts`.
  */
@@ -30,16 +30,15 @@ export interface StreetDocument {
   postcodes?: string[]
   /** ISO 3166-1 alpha-2, upper case. */
   country: string
-  /** Primary public POI category (`coffee`, `pharmacy`, ...; `kind: 'poi'` only, #145/#151). */
-  category?: string
-  /** All matching POI categories (`kind: 'poi'` only, #145/#151). */
-  categories?: string[]
   location: LatLng
   /** Higher is more important; the final tie-break. */
   importance: number
   /** Stored, not indexed: display strings for the formatter. */
   display?: {
+    /** A point of interest's name as the source wrote it (#145). */
     name?: string
+    /** The house number of a point of interest's address (#145); a street document's numbers are in Tier 2. */
+    number?: string
     street?: string
     locality?: string
     region?: string
@@ -54,6 +53,10 @@ export interface StreetDocument {
   addresses?: number
   /** Slug of the primary data source behind the document (ADR 0003), for `properties.source` when no house number was resolved. */
   source?: string
+  /** A point of interest's category (#145): Overture's `basic_category`, such as `restaurant` or `train_station`. */
+  category?: string
+  /** A point of interest's public categories (#151, `resources/search/categories.json`), such as `coffee`: what `categories=` and category search filter on. */
+  categories?: string[]
 }
 
 /** One way of reading the user's query, produced by the hypothesis builder (#48). */
@@ -72,6 +75,12 @@ export interface StreetHypothesis {
   categories?: string[]
   /** Bias ranking toward this point (ties within a text-match bucket break by distance). */
   proximity?: LatLng
+  /**
+   * With `proximity`: only documents within this many metres of it. For kinds
+   * whose location is indexed (places, postcodes, points of interest), such as
+   * category search (#151).
+   */
+  radiusMeters?: number
   /** Restrict hits to this bounding box `[west, south, east, north]`. */
   bbox?: [number, number, number, number]
   /** Maximum hits for this hypothesis. Default 30. */
@@ -143,6 +152,8 @@ export interface NearestQuery {
   point: LatLng
   kinds?: StreetKind[]
   countries?: string[]
+  /** Only points of interest with one of these public categories (#151). */
+  categories?: string[]
   /** Only documents within this distance. */
   maxMeters?: number
   /** Default 5. */

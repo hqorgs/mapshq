@@ -41,6 +41,11 @@
           "overture-ca-qc"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-ca"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "The Yukon civic address source is blocked (licence not read); Yukon relies on the national register's rows.",
@@ -49,7 +54,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 16946268,
@@ -58,12 +64,14 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-StatCan-Open-Licence"
       ],
       "licenceRows": [
         "S08",
         "S09",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -92,6 +100,11 @@
           "overture-mx-inegi"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-mx"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "15.7M of 30.7M Overture rows have no house number (B0), so about half of Mexican results resolve at street level."
@@ -99,7 +112,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 30726687,
@@ -108,11 +122,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-INEGI-Libre-Uso"
       ],
       "licenceRows": [
         "S11",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -157,6 +173,11 @@
           "tiger-us"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-us"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "Overture describes US coverage as partial: the NAD plus county sources in a limited set of states. Per-state shortfall is measured in #23.",
@@ -169,7 +190,8 @@
         "M23",
         "M28",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 126202222,
@@ -178,6 +200,7 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-MnGeo-Disclaimer",
         "LicenseRef-PublicDomain",
         "LicenseRef-US-State-PD-Judicial",
@@ -191,7 +214,8 @@
         "S05",
         "S30",
         "S33",
-        "S34"
+        "S34",
+        "S48"
       ]
     },
     {
@@ -220,12 +244,18 @@
           "overture-at"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-at"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 2523030,
@@ -233,11 +263,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -272,12 +304,18 @@
           "overture-be-brussels"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-be"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 7007981,
@@ -285,11 +323,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -318,12 +358,18 @@
           "overture-hr"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-hr"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 1683274,
@@ -332,11 +378,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-HR-Open-Licence"
       ],
       "licenceRows": [
         "S23",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -365,6 +413,11 @@
           "overture-cz"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-cz"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "1.44M of 3.02M rows have no street (house numbers in villages without street names, B0); those resolve by locality and number."
@@ -372,7 +425,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 3022663,
@@ -380,11 +434,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -413,12 +469,18 @@
           "overture-dk"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-dk"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 3933282,
@@ -427,11 +489,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-DK-Frie-Geodata"
       ],
       "licenceRows": [
         "S18",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -460,6 +524,11 @@
           "overture-ee"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-ee"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "0.96M of 2.28M rows have no street (farm and village addresses by name, B0)."
@@ -467,7 +536,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 2279604,
@@ -476,11 +546,13 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CC0-1.0"
+        "CC0-1.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S17",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -509,6 +581,11 @@
           "overture-fo"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-fo"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "Not named in #11; included because Overture covers it and B0 counted it."
@@ -516,7 +593,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 26489,
@@ -525,11 +603,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-FO-Umhvorvisstovan"
       ],
       "licenceRows": [
         "S26",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -558,12 +638,18 @@
           "overture-fi"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-fi"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 3670323,
@@ -571,11 +657,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -604,12 +692,18 @@
           "overture-fr"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-fr"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 26055980,
@@ -618,11 +712,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "etalab-2.0"
       ],
       "licenceRows": [
         "S16",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -695,6 +791,11 @@
           "overture-de-sh"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-de"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "Bavaria has no Overture source. It is served from the separate OSM gap layer (pending counsel) if #25 finds no open Bavarian house-coordinate source; until then Bavaria is at place level.",
@@ -704,7 +805,8 @@
         "M22",
         "M25",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 19300594,
@@ -876,6 +978,7 @@
       ],
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "DL-DE-BY-2.0",
         "DL-DE-ZERO-2.0",
         "ODbL-1.0"
@@ -885,7 +988,8 @@
         "S14",
         "S15",
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -914,6 +1018,11 @@
           "overture-gl"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-gl"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "Not named in #11; included because Overture covers it and B0 counted it."
@@ -921,7 +1030,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 20297,
@@ -930,11 +1040,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-GL-Asiaq"
       ],
       "licenceRows": [
         "S27",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -964,12 +1076,18 @@
           "overture-is-postal-cities"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-is"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 139777,
@@ -978,11 +1096,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-IS-Reuse-Guidelines"
       ],
       "licenceRows": [
         "S24",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1011,12 +1131,18 @@
           "overture-it"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-it"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 26841754,
@@ -1024,11 +1150,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1057,6 +1185,11 @@
           "overture-lv"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-lv"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "0.23M of 0.55M rows have no street (B0)."
@@ -1064,7 +1197,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 550972,
@@ -1072,11 +1206,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1104,6 +1240,11 @@
         "sources": [],
         "notAvailable": "The only source is blocked in the licence review."
       },
+      "poi": {
+        "sources": [
+          "overture-places-li"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "The only address source (OGD v2) is blocked until its licence is read; places only."
@@ -1111,7 +1252,8 @@
       "owners": [
         "M22",
         "M24",
-        "M29"
+        "M29",
+        "M145"
       ],
       "b0": {
         "addresses": 12966,
@@ -1119,10 +1261,12 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1151,12 +1295,18 @@
           "overture-lt"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-lt"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 1131398,
@@ -1164,11 +1314,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1197,12 +1349,18 @@
           "overture-lu"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-lu"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 179699,
@@ -1211,11 +1369,13 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CC0-1.0"
+        "CC0-1.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S17",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1244,12 +1404,18 @@
           "overture-nl"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-nl"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 9997689,
@@ -1258,11 +1424,13 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CC0-1.0"
+        "CC0-1.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S17",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1291,12 +1459,18 @@
           "overture-no"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-no"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 3592681,
@@ -1304,11 +1478,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1337,6 +1513,11 @@
           "overture-pl"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-pl"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "3.08M of 8.64M rows have no street (village addressing, B0); those resolve by locality and number."
@@ -1344,7 +1525,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 8638513,
@@ -1353,11 +1535,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-PL-NoConditions"
       ],
       "licenceRows": [
         "S20",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1385,6 +1569,11 @@
         "sources": [],
         "notAvailable": "The only source is blocked in the licence review."
       },
+      "poi": {
+        "sources": [
+          "overture-places-pt"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Overture lists Portugal (5.6M rows) but no licence for its INE source, so it is blocked; places only until a licence is found (#24 or a dados.gov.pt record)."
@@ -1392,7 +1581,8 @@
       "owners": [
         "M22",
         "M24",
-        "M29"
+        "M29",
+        "M145"
       ],
       "b0": {
         "addresses": 5607450,
@@ -1400,10 +1590,12 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1432,12 +1624,18 @@
           "overture-rs"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-rs"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 2681230,
@@ -1446,11 +1644,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-RS-Open-Data"
       ],
       "licenceRows": [
         "S22",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1479,6 +1679,11 @@
           "overture-sk"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-sk"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [
         "0.94M of 1.70M rows have no street (B0)."
@@ -1486,7 +1691,8 @@
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 1704346,
@@ -1495,11 +1701,13 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CC0-1.0"
+        "CC0-1.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S17",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1528,12 +1736,18 @@
           "overture-si"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-si"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 580377,
@@ -1541,11 +1755,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1574,12 +1790,18 @@
           "overture-es"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-es"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 15627615,
@@ -1587,11 +1809,13 @@
         "estimated": false
       },
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S13",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1620,12 +1844,18 @@
           "overture-ch"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-ch"
+        ]
+      },
       "expectedLevel": "rooftop",
       "knownGaps": [],
       "owners": [
         "M22",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 3306298,
@@ -1634,11 +1864,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "LicenseRef-swisstopo-OGD"
       ],
       "licenceRows": [
         "S19",
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1664,19 +1896,27 @@
         "sources": [],
         "notAvailable": "No approved postcode source."
       },
+      "poi": {
+        "sources": [
+          "overture-places-bg"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
       ],
       "owners": [
         "M27",
-        "M29"
+        "M29",
+        "M145"
       ],
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1702,19 +1942,27 @@
         "sources": [],
         "notAvailable": "No approved postcode source."
       },
+      "poi": {
+        "sources": [
+          "overture-places-cy"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
       ],
       "owners": [
         "M27",
-        "M29"
+        "M29",
+        "M145"
       ],
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1743,6 +1991,11 @@
           "osm-gr"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-gr"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
@@ -1751,7 +2004,8 @@
       "owners": [
         "M27",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 6000000,
@@ -1760,11 +2014,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -1793,6 +2049,11 @@
           "osm-hu"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-hu"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
@@ -1801,7 +2062,8 @@
       "owners": [
         "M27",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 4500000,
@@ -1810,11 +2072,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -1842,6 +2106,11 @@
         "sources": [],
         "notAvailable": "Eircode is not open and no approved postcode source exists."
       },
+      "poi": {
+        "sources": [
+          "overture-places-ie"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
@@ -1851,7 +2120,8 @@
       "owners": [
         "M27",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 2200000,
@@ -1860,11 +2130,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -1890,19 +2162,27 @@
         "sources": [],
         "notAvailable": "No approved postcode source."
       },
+      "poi": {
+        "sources": [
+          "overture-places-mt"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
       ],
       "owners": [
         "M27",
-        "M29"
+        "M29",
+        "M145"
       ],
       "licences": [
-        "CC-BY-4.0"
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
-        "S30"
+        "S30",
+        "S48"
       ]
     },
     {
@@ -1931,6 +2211,11 @@
           "osm-ro"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-ro"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
@@ -1939,7 +2224,8 @@
       "owners": [
         "M27",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 9000000,
@@ -1948,11 +2234,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -1981,6 +2269,11 @@
           "osm-se"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-se"
+        ]
+      },
       "expectedLevel": "place",
       "knownGaps": [
         "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
@@ -1989,7 +2282,8 @@
       "owners": [
         "M27",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 4500000,
@@ -1998,11 +2292,13 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
-        "S31"
+        "S31",
+        "S48"
       ]
     },
     {
@@ -2034,6 +2330,11 @@
           "ons-postcodes-gb"
         ]
       },
+      "poi": {
+        "sources": [
+          "overture-places-gb"
+        ]
+      },
       "expectedLevel": "street",
       "knownGaps": [
         "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
@@ -2043,7 +2344,8 @@
       "owners": [
         "M26",
         "M29",
-        "M30"
+        "M30",
+        "M145"
       ],
       "b0": {
         "addresses": 30000000,
@@ -2052,6 +2354,7 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
         "ODbL-1.0",
         "OGL-UK-3.0"
       ],
@@ -2060,7 +2363,8 @@
         "S31",
         "S36",
         "S37",
-        "S38"
+        "S38",
+        "S48"
       ]
     }
   ],
@@ -3629,6 +3933,576 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "attributionText": "GeoNames (geonames.org), licensed under CC BY 4.0",
       "notes": "Gazetteer dumps, not the web service."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ca",
+      "name": "Overture Maps places: Canada",
+      "country": "CA",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-mx",
+      "name": "Overture Maps places: Mexico",
+      "country": "MX",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-us",
+      "name": "Overture Maps places: United States",
+      "country": "US",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-at",
+      "name": "Overture Maps places: Austria",
+      "country": "AT",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-be",
+      "name": "Overture Maps places: Belgium",
+      "country": "BE",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-hr",
+      "name": "Overture Maps places: Croatia",
+      "country": "HR",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-cz",
+      "name": "Overture Maps places: Czechia",
+      "country": "CZ",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-dk",
+      "name": "Overture Maps places: Denmark",
+      "country": "DK",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ee",
+      "name": "Overture Maps places: Estonia",
+      "country": "EE",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-fo",
+      "name": "Overture Maps places: Faroe Islands",
+      "country": "FO",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-fi",
+      "name": "Overture Maps places: Finland",
+      "country": "FI",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-fr",
+      "name": "Overture Maps places: France",
+      "country": "FR",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-de",
+      "name": "Overture Maps places: Germany",
+      "country": "DE",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-gl",
+      "name": "Overture Maps places: Greenland",
+      "country": "GL",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-is",
+      "name": "Overture Maps places: Iceland",
+      "country": "IS",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-it",
+      "name": "Overture Maps places: Italy",
+      "country": "IT",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-lv",
+      "name": "Overture Maps places: Latvia",
+      "country": "LV",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-li",
+      "name": "Overture Maps places: Liechtenstein",
+      "country": "LI",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-lt",
+      "name": "Overture Maps places: Lithuania",
+      "country": "LT",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-lu",
+      "name": "Overture Maps places: Luxembourg",
+      "country": "LU",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-nl",
+      "name": "Overture Maps places: Netherlands",
+      "country": "NL",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-no",
+      "name": "Overture Maps places: Norway",
+      "country": "NO",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-pl",
+      "name": "Overture Maps places: Poland",
+      "country": "PL",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-pt",
+      "name": "Overture Maps places: Portugal",
+      "country": "PT",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-rs",
+      "name": "Overture Maps places: Serbia",
+      "country": "RS",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-sk",
+      "name": "Overture Maps places: Slovakia",
+      "country": "SK",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-si",
+      "name": "Overture Maps places: Slovenia",
+      "country": "SI",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-es",
+      "name": "Overture Maps places: Spain",
+      "country": "ES",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ch",
+      "name": "Overture Maps places: Switzerland",
+      "country": "CH",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-bg",
+      "name": "Overture Maps places: Bulgaria",
+      "country": "BG",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-cy",
+      "name": "Overture Maps places: Cyprus",
+      "country": "CY",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-gr",
+      "name": "Overture Maps places: Greece",
+      "country": "GR",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-hu",
+      "name": "Overture Maps places: Hungary",
+      "country": "HU",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ie",
+      "name": "Overture Maps places: Ireland",
+      "country": "IE",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-mt",
+      "name": "Overture Maps places: Malta",
+      "country": "MT",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ro",
+      "name": "Overture Maps places: Romania",
+      "country": "RO",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-se",
+      "name": "Overture Maps places: Sweden",
+      "country": "SE",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-gb",
+      "name": "Overture Maps places: United Kingdom",
+      "country": "GB",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
     }
   ]
 }

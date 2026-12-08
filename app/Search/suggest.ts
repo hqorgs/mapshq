@@ -49,6 +49,14 @@ export interface SuggestConfig {
   probeStreets: number
   maxInterpolationGapMeters: number
   rank?: Partial<RankWeights>
+  /**
+   * The release serves points of interest (#145, `config.mapshq.poi.enabled`).
+   * A request without `types` then leaves them out; the action names every
+   * type when a team's default includes them (app/Search/poiAccess.ts).
+   */
+  poi?: boolean
+  /** Category search (#151): how far from `proximity` its places may be (`config.mapshq.poi.maxCategoryRadiusMeters`). */
+  categoryRadiusMeters?: number
 }
 
 export const DEFAULT_SUGGEST_CONFIG: SuggestConfig = {
@@ -107,10 +115,17 @@ export interface SuggestOutcome {
   release?: string
 }
 
-/** `types` to Tier 1 kinds: addresses and streets are both street documents. */
-function kindsFor(types: GeoParams['types']): StreetKind[] | undefined {
+/** Every kind but points of interest: what a request without `types` searches while they are opt-in (#145). */
+const KINDS_WITHOUT_POI: StreetKind[] = ['street', 'place', 'postcode']
+
+/**
+ * `types` to Tier 1 kinds: addresses and streets are both street documents.
+ * Without `types`, every kind, except points of interest when the release
+ * has them: those are asked for by name.
+ */
+export function kindsFor(types: GeoParams['types'], config: Pick<SuggestConfig, 'poi'> = {}): StreetKind[] | undefined {
   if (!types)
-    return undefined
+    return config.poi ? KINDS_WITHOUT_POI : undefined
   const kinds = new Set<StreetKind>()
   for (const t of types) kinds.add(t === 'address' ? 'street' : t)
   return [...kinds]
@@ -170,13 +185,18 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (params.types?.every(t => t === 'postcode'))
     return suggestPostcodes(q, request, deps, config, { units, degraded: unitsDegraded, timings, lap, remaining: () => Math.max(1, config.deadlineMs - (now() - start)) })
 
-  // Category search (#151): e.g. "coffee near me" or "pharmacy".
-  // Only triggers when POI results are allowed and the query is purely a category phrase.
-  const allowsPoi = !params.types || params.types.includes('poi')
-  const detectedCategory = allowsPoi && !params.categories?.length ? detectCategoryQuery(q, params.language) : null
+  // Category search (#151): e.g. "coffee near me" or "pharmacy". Only when
+  // the release serves points of interest and the request searches them
+  // (named in `types`, or in this team's default: app/Search/poiAccess.ts),
+  // so it is opt-in and paid like every other POI result, and only for a
+  // query that is purely a category phrase. Forward geocoding (`complete`)
+  // without a location has no place to answer with, so it searches the text.
+  const allowsPoi = !!config.poi && !!params.types?.includes('poi')
+  const located = !!(params.proximity || params.bbox)
+  const detectedCategory = allowsPoi && !params.categories?.length && (located || !request.complete) ? detectCategoryQuery(q, params.language) : null
   if (detectedCategory) {
     lap('parse')
-    if (!params.proximity && !params.bbox) {
+    if (!located) {
       // Without location context, return a category suggestion rather than an arbitrary global POI list (#151).
       lap('format')
       return {
@@ -209,6 +229,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       categories: [detectedCategory.id],
       ...(params.countries ? { countries: params.countries } : {}),
       ...(params.proximity ? { proximity: params.proximity } : {}),
+      ...(params.proximity && config.categoryRadiusMeters !== undefined ? { radiusMeters: config.categoryRadiusMeters } : {}),
       ...(params.bbox ? { bbox: params.bbox } : {}),
       limit: params.limit,
     }], { signal, cutoffMs: Math.max(1, config.deadlineMs - (now() - start)) })
@@ -248,7 +269,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (!hypotheses.length && !units.length)
     return empty()
 
-  const kinds = kindsFor(params.types)
+  const kinds = kindsFor(params.types, config)
   const wantsAddress = !params.types || params.types.includes('address')
   const wantsStreet = !params.types || params.types.includes('street')
   const searches: StreetHypothesis[] = hypotheses.map(h => ({

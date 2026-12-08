@@ -88,6 +88,25 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     const rev = await client.reverse({ lat: 52.52, lng: 13.405 })
     expect(Array.isArray(rev.results)).toBe(true)
 
+    // Public point-of-interest categories, labelled in the asked language (#151)
+    const categories = await client.categories({ language: 'de' })
+    expect(categories.categories.find(c => c.id === 'pharmacy')?.label).toBe('Apotheke')
+
+    // Category filters reach the API as comma lists
+    const sent: string[] = []
+    const recording = createClient({
+      key: apiKey,
+      baseUrl: 'https://mapshq.test',
+      fetch: (async (input: string | URL | Request) => {
+        sent.push(String(input))
+        return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }) as typeof fetch,
+    })
+    await recording.search({ q: 'cafe', categories: ['coffee', 'bakery'] })
+    await recording.reverse({ lat: 48.86, lng: 2.34, categories: 'pharmacy' })
+    expect(new URL(sent[0]!).searchParams.get('categories')).toBe('coffee,bakery')
+    expect(new URL(sent[1]!).searchParams.get('categories')).toBe('pharmacy')
+
     // Typed MapsHQError on 400 invalid parameter
     let caught: unknown
     try {

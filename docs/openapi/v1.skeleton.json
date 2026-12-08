@@ -102,7 +102,16 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: address,street,place,postcode",
+            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categories",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated public categories from `GET /v1/categories` (up to 10), such as `coffee,bakery`: only points of interest of those categories. Implies `types=poi` and its plan and release rules; with another type in `types`, or an unknown category, 400 `invalid_parameter`.",
             "schema": {
               "type": "string"
             }
@@ -338,7 +347,16 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: address,street,place,postcode",
+            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categories",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated public categories from `GET /v1/categories` (up to 10), such as `coffee,bakery`: only points of interest of those categories. Implies `types=poi` and its plan and release rules; with another type in `types`, or an unknown category, 400 `invalid_parameter`.",
             "schema": {
               "type": "string"
             }
@@ -438,7 +456,16 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated result types (`address,street,place,postcode`)",
+            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categories",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated public categories from `GET /v1/categories` (up to 10): only the nearest points of interest of those categories. Implies `types=poi`.",
             "schema": {
               "type": "string"
             }
@@ -1962,6 +1989,74 @@
         }
       }
     },
+    "/v1/categories": {
+      "get": {
+        "operationId": "categories",
+        "description": "The public point-of-interest categories (#151) that `categories=` filters on and category search (`pharmacy near me`, with `types=poi`) detects, with their labels in each supported language. Free to call.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 language tag for `label`; English when the category has no label in it",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "label",
+                          "labels"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Stable id, such as `pharmacy`"
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "The label in `language`"
+                          },
+                          "labels": {
+                            "type": "object",
+                            "description": "Every label, keyed by ISO 639-1 code",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/tiles.json": {
       "get": {
         "operationId": "tilejson",
@@ -3105,6 +3200,29 @@
                   "interpolated",
                   "street"
                 ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "description": "For `placeType: poi` (#145): the Overture basic category, such as `museum` or `cafe`."
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "For `placeType: poi` (#151): the place's public category from `GET /v1/categories`, when it has one."
+              },
+              "suggestion_kind": {
+                "enum": [
+                  "category"
+                ],
+                "description": "On suggest without a location (#151): this result is a category to repeat the query with (`categories=`), not a place; its `center` is 0,0 and retrieve does not know its id."
               }
             }
           }
@@ -3245,7 +3363,7 @@
               "secret_key_in_url",
               "ip_not_allowed",
               "key_suspended",
-                "team_suspended",
+              "team_suspended",
               "plan_not_entitled",
               "not_found",
               "conflict",

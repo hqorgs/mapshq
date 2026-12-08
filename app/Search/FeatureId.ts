@@ -1,7 +1,7 @@
 /**
  * Public feature ids (#58, ADR 0004): `mhq:<kind>:<id>[:<number>[:<unit>]]`.
  *
- * - `kind` is `street`, `place`, `postcode` or `address`.
+ * - `kind` is `street`, `place`, `postcode`, `poi` (#145) or `address`.
  * - `id` is the uint64 Tier 1 document id (#33) in decimal.
  * - An `address` id adds the house number as the source spells it, and
  *   optionally a unit; both are percent-encoded, so the id stays one URL

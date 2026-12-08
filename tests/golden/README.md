@@ -10,3 +10,10 @@ one-typo variants and checks recall against `config.mapshq.golden` and `baseline
   Ouverte 2.0, via Overture Maps.
 
 Run against the sample release: `buddy maps:sample --load && buddy maps:golden --country FR`.
+
+- `poi.jsonl`: points of interest (#145), well-known places in every launch country (two or more
+  each), asked for with `types=poi` and limited to their country. `expectText` is compared folded, so
+  a Latin query finds a Cyrillic or Greek name. Not part of the address suite or the coverage pages'
+  examples: run them with `buddy maps:golden --pois` against a release built with points of interest
+  (`buddy maps:build --only pois`). `tests/golden/poi.test.ts` runs the rows whose places are in the
+  committed real-data fixture (`tests/fixtures/poi-golden.jsonl`) on every CI run.

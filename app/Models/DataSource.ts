@@ -3,7 +3,7 @@ import { schema } from '@stacksjs/validation/runtime'
 
 /** One address, street, place or postcode source and its licence terms (#18, docs/legal/data-licences.md). */
 export const PROVIDERS = ['corrections', 'overture', 'nad', 'openaddresses', 'national', 'osm', 'geonames', 'tiger'] as const
-export const SOURCE_TIERS = ['address', 'street', 'place', 'postcode'] as const
+export const SOURCE_TIERS = ['address', 'street', 'place', 'postcode', 'poi'] as const
 export const SOURCE_STATUSES = ['approved', 'conditional', 'blocked', 'pending'] as const
 
 export default defineModel({

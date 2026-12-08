@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
+import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
 import { debugAllowed } from '../../Search/debug'
@@ -42,7 +43,7 @@ export default new Action({
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
     200: { description: 'Suggestions: `{ results, attribution }` with ts-maps `GeocodingResult` items' },
-    ...problemResponses('invalid_parameter', 'unavailable', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'Server-Timing': { description: 'Duration of each pipeline stage (parse, tier1, tier2, rank, format), and `cache;desc=hit` or `cache;desc=miss` for the result cache (#60); a hit lists no stages' },
@@ -75,7 +76,12 @@ export default new Action({
         ipCountry: localCountry ?? headerCountry,
         // `proximity=ip` (#157): the city of the address the request came from.
         callerPoint: () => cityPointOf(clientAddress(request as unknown as Request)),
+        poi: config.mapshq.poi.enabled,
       })
+      // Points of interest in the default types only for plans that include them (#145).
+      const types = effectiveTypes(params.types, (request as { _maps?: Pick<MapsKeyContext, 'entitlements'> })._maps?.entitlements)
+      if (types)
+        params.types = types
 
       const token = parseSessionToken(request.get('session_token'))
       const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key'> })._maps

@@ -1,0 +1,75 @@
+{"q":"golden gate bridge","class":"clean","country":"US","countries":["US"],"types":["poi"],"expectText":"Golden Gate Bridge","maxRank":3}
+{"q":"griffith observatory","class":"clean","country":"US","countries":["US"],"types":["poi"],"expectText":"Griffith Observatory","maxRank":3}
+{"q":"empire state building","class":"clean","country":"US","countries":["US"],"types":["poi"],"expectText":"Empire State Building","maxRank":3}
+{"q":"space needle","class":"clean","country":"US","countries":["US"],"types":["poi"],"expectText":"Space Needle","maxRank":3}
+{"q":"cn tower","class":"clean","country":"CA","countries":["CA"],"types":["poi"],"expectText":"CN Tower","maxRank":3}
+{"q":"chateau frontenac","class":"clean","country":"CA","countries":["CA"],"types":["poi"],"expectText":"Frontenac","maxRank":3}
+{"q":"stanley park","class":"clean","country":"CA","countries":["CA"],"types":["poi"],"expectText":"Stanley Park","maxRank":3}
+{"q":"museo frida kahlo","class":"clean","country":"MX","countries":["MX"],"types":["poi"],"expectText":"Frida Kahlo","maxRank":3}
+{"q":"palacio de bellas artes","class":"clean","country":"MX","countries":["MX"],"types":["poi"],"expectText":"Bellas Artes","maxRank":3}
+{"q":"katuaq","class":"clean","country":"GL","countries":["GL"],"types":["poi"],"expectText":"Katuaq","maxRank":3}
+{"q":"schloss schonbrunn","class":"clean","country":"AT","countries":["AT"],"types":["poi"],"expectText":"Schönbrunn","maxRank":3}
+{"q":"stephansdom","class":"clean","country":"AT","countries":["AT"],"types":["poi"],"expectText":"Stephansdom","maxRank":3}
+{"q":"atomium","class":"clean","country":"BE","countries":["BE"],"types":["poi"],"expectText":"Atomium","maxRank":3}
+{"q":"manneken pis","class":"clean","country":"BE","countries":["BE"],"types":["poi"],"expectText":"Manneken","maxRank":3}
+{"q":"kapellbrucke","class":"clean","country":"CH","countries":["CH"],"types":["poi"],"expectText":"Kapellbrücke","maxRank":3}
+{"q":"chateau de chillon","class":"clean","country":"CH","countries":["CH"],"types":["poi"],"expectText":"Chillon","maxRank":3}
+{"q":"prazsky hrad","class":"clean","country":"CZ","countries":["CZ"],"types":["poi"],"expectText":"Pražský hrad","maxRank":3}
+{"q":"karluv most","class":"clean","country":"CZ","countries":["CZ"],"types":["poi"],"expectText":"Karlův most","maxRank":3}
+{"q":"brandenburger tor","class":"clean","country":"DE","countries":["DE"],"types":["poi"],"expectText":"Brandenburger Tor","maxRank":3}
+{"q":"kolner dom","class":"clean","country":"DE","countries":["DE"],"types":["poi"],"expectText":"Kölner Dom","maxRank":3}
+{"q":"schloss neuschwanstein","class":"clean","country":"DE","countries":["DE"],"types":["poi"],"expectText":"Neuschwanstein","maxRank":3}
+{"q":"tivoli","class":"clean","country":"DK","countries":["DK"],"types":["poi"],"expectText":"Tivoli","maxRank":3}
+{"q":"den lille havfrue","class":"clean","country":"DK","countries":["DK"],"types":["poi"],"expectText":"Havfrue","maxRank":3}
+{"q":"kumu kunstimuuseum","class":"clean","country":"EE","countries":["EE"],"types":["poi"],"expectText":"Kumu","maxRank":3}
+{"q":"toompea loss","class":"clean","country":"EE","countries":["EE"],"types":["poi"],"expectText":"Toompea","maxRank":3}
+{"q":"sagrada familia","class":"clean","country":"ES","countries":["ES"],"types":["poi"],"expectText":"Sagrada","maxRank":3}
+{"q":"museo del prado","class":"clean","country":"ES","countries":["ES"],"types":["poi"],"expectText":"Prado","maxRank":3}
+{"q":"alhambra","class":"clean","country":"ES","countries":["ES"],"types":["poi"],"expectText":"Alhambra","maxRank":3}
+{"q":"suomenlinna","class":"clean","country":"FI","countries":["FI"],"types":["poi"],"expectText":"Suomenlinna","maxRank":3}
+{"q":"helsingin tuomiokirkko","class":"clean","country":"FI","countries":["FI"],"types":["poi"],"expectText":"Tuomiokirkko","maxRank":3}
+{"q":"listasavn foroya","class":"clean","country":"FO","countries":["FO"],"types":["poi"],"expectText":"Listasavn Føroya","maxRank":3}
+{"q":"tour eiffel","class":"clean","country":"FR","countries":["FR"],"types":["poi"],"expectText":"Eiffel","maxRank":3}
+{"q":"musee du louvre","class":"clean","country":"FR","countries":["FR"],"types":["poi"],"expectText":"Louvre","maxRank":3}
+{"q":"arc de triomphe","class":"clean","country":"FR","countries":["FR"],"types":["poi"],"expectText":"Arc de Triomphe","maxRank":3}
+{"q":"arena pula","class":"clean","country":"HR","countries":["HR"],"types":["poi"],"expectText":"Arena","maxRank":3}
+{"q":"plitvicka jezera","class":"clean","country":"HR","countries":["HR"],"types":["poi"],"expectText":"Plitvi","maxRank":3}
+{"q":"hallgrimskirkja","class":"clean","country":"IS","countries":["IS"],"types":["poi"],"expectText":"Hallgrímskirkja","maxRank":3}
+{"q":"harpa","class":"clean","country":"IS","countries":["IS"],"types":["poi"],"expectText":"Harpa","maxRank":3}
+{"q":"colosseo","class":"clean","country":"IT","countries":["IT"],"types":["poi"],"expectText":"Colosseo","maxRank":3}
+{"q":"galleria degli uffizi","class":"clean","country":"IT","countries":["IT"],"types":["poi"],"expectText":"Uffizi","maxRank":3}
+{"q":"schloss vaduz","class":"clean","country":"LI","countries":["LI"],"types":["poi"],"expectText":"Schloss Vaduz","maxRank":3}
+{"q":"kunstmuseum liechtenstein","class":"clean","country":"LI","countries":["LI"],"types":["poi"],"expectText":"Kunstmuseum Liechtenstein","maxRank":3}
+{"q":"gedimino pilies bokstas","class":"clean","country":"LT","countries":["LT"],"types":["poi"],"expectText":"Gedimino","maxRank":3}
+{"q":"vilniaus katedra","class":"clean","country":"LT","countries":["LT"],"types":["poi"],"expectText":"Katedra","maxRank":3}
+{"q":"palais grand-ducal","class":"clean","country":"LU","countries":["LU"],"types":["poi"],"expectText":"Palais grand-ducal","maxRank":3}
+{"q":"casemates du bock","class":"clean","country":"LU","countries":["LU"],"types":["poi"],"expectText":"Bock","maxRank":3}
+{"q":"brivibas piemineklis","class":"clean","country":"LV","countries":["LV"],"types":["poi"],"expectText":"Brīvības","maxRank":3}
+{"q":"rigas doms","class":"clean","country":"LV","countries":["LV"],"types":["poi"],"expectText":"Doms","maxRank":3}
+{"q":"rijksmuseum","class":"clean","country":"NL","countries":["NL"],"types":["poi"],"expectText":"Rijksmuseum","maxRank":3}
+{"q":"anne frank huis","class":"clean","country":"NL","countries":["NL"],"types":["poi"],"expectText":"Anne Frank","maxRank":3}
+{"q":"vigelandsparken","class":"clean","country":"NO","countries":["NO"],"types":["poi"],"expectText":"Vigeland","maxRank":3}
+{"q":"holmenkollbakken","class":"clean","country":"NO","countries":["NO"],"types":["poi"],"expectText":"Holmenkoll","maxRank":3}
+{"q":"wawel","class":"clean","country":"PL","countries":["PL"],"types":["poi"],"expectText":"Wawel","maxRank":3}
+{"q":"palac kultury i nauki","class":"clean","country":"PL","countries":["PL"],"types":["poi"],"expectText":"Pałac Kultury","maxRank":3}
+{"q":"torre de belem","class":"clean","country":"PT","countries":["PT"],"types":["poi"],"expectText":"Torre de Belém","maxRank":3}
+{"q":"mosteiro dos jeronimos","class":"clean","country":"PT","countries":["PT"],"types":["poi"],"expectText":"Jerónimos","maxRank":3}
+{"q":"hram svetog save","class":"clean","country":"RS","countries":["RS"],"types":["poi"],"expectText":"Svetog Save","maxRank":3}
+{"q":"beogradska tvrdava","class":"clean","country":"RS","countries":["RS"],"types":["poi"],"expectText":"Beogradska tvrđava","maxRank":3}
+{"q":"blejski grad","class":"clean","country":"SI","countries":["SI"],"types":["poi"],"expectText":"Blejski grad","maxRank":3}
+{"q":"ljubljana castle","class":"clean","country":"SI","countries":["SI"],"types":["poi"],"expectText":"Ljubljana Castle","maxRank":3}
+{"q":"bratislavsky hrad","class":"clean","country":"SK","countries":["SK"],"types":["poi"],"expectText":"Bratislavský hrad","maxRank":3}
+{"q":"spissky hrad","class":"clean","country":"SK","countries":["SK"],"types":["poi"],"expectText":"Spišský hrad","maxRank":3}
+{"q":"british museum","class":"clean","country":"GB","countries":["GB"],"types":["poi"],"expectText":"British Museum","maxRank":3}
+{"q":"tower of london","class":"clean","country":"GB","countries":["GB"],"types":["poi"],"expectText":"Tower of London","maxRank":3}
+{"q":"edinburgh castle","class":"clean","country":"GB","countries":["GB"],"types":["poi"],"expectText":"Edinburgh Castle","maxRank":3}
+{"q":"guinness storehouse","class":"clean","country":"IE","countries":["IE"],"types":["poi"],"expectText":"Guinness Storehouse","maxRank":3}
+{"q":"cliffs of moher","class":"clean","country":"IE","countries":["IE"],"types":["poi"],"expectText":"Cliffs of Moher","maxRank":3}
+{"q":"vasamuseet","class":"clean","country":"SE","countries":["SE"],"types":["poi"],"expectText":"Vasamuseet","maxRank":3}
+{"q":"kungliga slottet","class":"clean","country":"SE","countries":["SE"],"types":["poi"],"expectText":"Kungliga slottet","maxRank":3}
+{"q":"orszaghaz","class":"clean","country":"HU","countries":["HU"],"types":["poi"],"expectText":"Országház","maxRank":3}
+{"q":"szechenyi furdo","class":"clean","country":"HU","countries":["HU"],"types":["poi"],"expectText":"Széchenyi","maxRank":3}
+{"q":"palatul parlamentului","class":"clean","country":"RO","countries":["RO"],"types":["poi"],"expectText":"Palatul Parlamentului","maxRank":3}
+{"q":"castelul bran","class":"clean","country":"RO","countries":["RO"],"types":["poi"],"expectText":"Bran","maxRank":3}
+{"q":"acropolis museum","class":"clean","country":"GR","countries":["GR"],"types":["poi"],"expectText":"Ακρόπολ","maxRank":3}
+{"q":"levkos pyrgos","class":"clean","country":"GR","countries":["GR"],"types":["poi"],"expectText":"Λευκός Πύργος","maxRank":3}

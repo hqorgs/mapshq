@@ -73,9 +73,24 @@ describe('request parameters (#57)', () => {
     refused('language=french!', 'language')
   })
 
-  it('types: a subset of address, street, place, postcode, poi', () => {
-    expect(parse('types=street,PLACE,poi,street').types).toEqual(['street', 'place', 'poi'])
+  it('types: a subset of address, street, place, postcode, and poi where the release serves points of interest (#145)', () => {
+    expect(parse('types=street,PLACE,street').types).toEqual(['street', 'place'])
+    expect(parse('types=street,PLACE,poi,street', { poi: true }).types).toEqual(['street', 'place', 'poi'])
     refused('types=street,unknown', 'types')
+    refused('types=poi', 'types')
+  })
+
+  it('categories: known public categories, implying types=poi, only where points of interest are served (#151)', () => {
+    const served = { poi: true }
+    expect(parse('categories=Pharmacy,coffee,pharmacy', served)).toMatchObject({ categories: ['pharmacy', 'coffee'], types: ['poi'] })
+    expect(parse('categories=coffee&types=poi', served)).toMatchObject({ categories: ['coffee'], types: ['poi'] })
+    expect(() => parse('categories=dentist', served)).toThrow(/GET \/v1\/categories lists them/)
+    refused('categories=dentist', 'categories', served)
+    refused('categories=coffee&types=address', 'categories', served)
+    refused('categories=coffee&types=poi,street', 'categories', served)
+    refused('categories=,', 'categories', served)
+    refused(`categories=${['coffee', 'restaurant', 'pharmacy', 'hospital', 'grocery', 'fuel', 'ev_charging', 'hotel', 'bank', 'atm', 'parking'].join(',')}`, 'categories', served)
+    refused('categories=coffee', 'categories')
   })
 
   it('limit: 1 to the maximum', () => {

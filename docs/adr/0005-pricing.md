@@ -36,6 +36,10 @@
 - IP geolocation (`GET /v1/ip`, #157, ADR 0010) is a paid-plan feature (`ipGeolocation`): Pro and
   Business, billed as requests (`ip_requests`). Free is refused with `403 plan_not_entitled`.
   `proximity=ip` on typeahead is on every plan.
+- Points of interest (`types=poi` on suggest, search and reverse, #145) are a paid-plan feature
+  (`poiSearch`): Pro and Business, billed like the request they are part of. Free is refused with
+  `403 plan_not_entitled`. They are served only once a release carries them
+  (`docs/benchmarks/poi.md`).
 - Annual billing: two months free (Pro $290 / year, Business $1,990 / year).
 - Trials: none; the Free plan is the trial.
 

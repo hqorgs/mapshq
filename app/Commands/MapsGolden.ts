@@ -4,6 +4,7 @@
 // API with --base-url, prints recall@1, recall@5 and median keystrokes per
 // country and class, and exits non-zero below the thresholds or the baseline.
 // --sample <n> first writes <n> clean rows for --country from the active release.
+// --pois runs tests/golden/poi.jsonl instead: well-known places with types=poi (#145).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -17,8 +18,10 @@ import { readPointer } from '../Search/release'
 import { closeRuntime } from '../Search/runtime'
 
 const BASELINE = join(GOLDEN_DIR, 'baseline.json')
+const POI_FILE = join(GOLDEN_DIR, 'poi.jsonl')
+const POI_BASELINE = join(GOLDEN_DIR, 'poi-baseline.json')
 
-interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, seed?: string }
+interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, seed?: string, pois?: boolean }
 
 export default defineCommand((cli) => {
   cli
@@ -28,6 +31,7 @@ export default defineCommand((cli) => {
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
     .option('--seed <n>', 'Seed for sampling and typo variants', { default: '1' })
+    .option('--pois', 'Run the points-of-interest rows (tests/golden/poi.jsonl) instead of the address rows')
     .action(async (options: Options) => {
       try {
         const seed = Number(options.seed ?? 1)
@@ -42,14 +46,20 @@ export default defineCommand((cli) => {
           log.info(`Wrote ${rows.length} clean rows from release ${pointer.release} to ${file}`)
         }
 
-        const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f))
-          .filter(f => !options.country || f === `${options.country.toLowerCase()}.jsonl`)
+        const files = options.pois
+          ? [POI_FILE]
+          : readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f))
+            .filter(f => !options.country || f === `${options.country.toLowerCase()}.jsonl`)
+            .map(f => join(GOLDEN_DIR, f))
         if (!files.length) throw new Error(`no golden files in ${GOLDEN_DIR}${options.country ? ` for ${options.country}` : ''}`)
-        const rows = expandRows(files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))), seed)
+        const clean = files.flatMap(f => readGoldenFile(f))
+          .filter(r => !options.pois || !options.country || r.country === options.country.toUpperCase())
+        const rows = expandRows(clean, seed)
 
         const search = options.baseUrl ? httpSearch(options.baseUrl) : await localSearch()
         const reports = await evaluateGolden(rows, search, { keystrokes: true })
-        const baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : {}
+        const baselineFile = options.pois ? POI_BASELINE : BASELINE
+        const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}
         const verdict = judgeGolden(reports, config.mapshq.golden.thresholds, baseline, config.mapshq.golden.tolerance)
 
         if (options.json) {

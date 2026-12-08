@@ -173,7 +173,7 @@ export async function suggestDeps(): Promise<SuggestDeps> {
 
 /** `config.mapshq.suggest` and `.resolve` / `.rank` as the pipeline's config. */
 export function suggestConfig(): SuggestConfig {
-  const { suggest, resolve, rank } = config.mapshq
+  const { suggest, resolve, rank, poi } = config.mapshq
   return {
     minLength: suggest.minLength,
     deadlineMs: suggest.deadlineMs,
@@ -181,6 +181,8 @@ export function suggestConfig(): SuggestConfig {
     probeStreets: suggest.probeStreets,
     maxInterpolationGapMeters: resolve.maxInterpolationGapMeters,
     rank,
+    poi: poi.enabled,
+    categoryRadiusMeters: poi.maxCategoryRadiusMeters,
   }
 }
 

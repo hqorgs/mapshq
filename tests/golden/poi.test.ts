@@ -1,87 +1,74 @@
-import type { OverturePlaceInput } from '../../app/Search/Schemas/pois'
-import { describe, expect, it } from 'bun:test'
-import { filterOverturePlaces, overturePlacesSql } from '../../app/Jobs/IngestOverturePlacesJob'
+import type { PoiRow } from '../../app/Data/Pois'
+import type { GoldenRow } from '../../app/Search/golden'
+import { beforeAll, describe, expect, it } from 'bun:test'
+import { config } from '@stacksjs/config'
+import { placeCountry, toPoiDocument } from '../../app/Data/Pois'
+import { toSearchDocument } from '../../app/Data/StreetDocument'
+import { evaluateGolden, judgeGolden } from '../../app/Search/golden'
+import { readGoldenFile } from '../../app/Search/goldenSearch'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
-import { retrieve } from '../../app/Search/retrieve'
-import { OVERTURE_PLACES_SOURCE, POI_COLLECTION_SCHEMA, poiImportance, toPoiDocument } from '../../app/Search/Schemas/pois'
-import { suggest } from '../../app/Search/suggest'
+import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../app/Search/suggest'
+import { sampleDocuments, sampleStore } from '../fixtures/sample'
 
-const WELL_KNOWN_POIS: readonly OverturePlaceInput[] = [
-  { id: 'us-smithsonian', name: 'Smithsonian National Air and Space Museum', category: 'museum', confidence: 0.96, hasContact: true, country: 'US', lat: 38.8882, lng: -77.0199, street: '600 Independence Ave SW', locality: 'Washington', region: 'DC', postcode: '20560' },
-  { id: 'gb-british-museum', name: 'British Museum', category: 'museum', confidence: 0.98, hasContact: true, country: 'GB', lat: 51.5194, lng: -0.1270, street: 'Great Russell Street', locality: 'London', postcode: 'WC1B 3DG' },
-  { id: 'fr-louvre', name: 'Musée du Louvre', alternates: ['Louvre Museum'], category: 'museum', confidence: 0.99, hasContact: true, country: 'FR', lat: 48.8606, lng: 2.3376, street: 'Rue de Rivoli', locality: 'Paris', postcode: '75001' },
-  { id: 'de-brandenburg', name: 'Brandenburger Tor', alternates: ['Brandenburg Gate'], category: 'landmark', confidence: 0.97, hasContact: true, country: 'DE', lat: 52.5163, lng: 13.3777, street: 'Pariser Platz', locality: 'Berlin', postcode: '10117' },
-  { id: 'ca-cn-tower', name: 'CN Tower', category: 'landmark', confidence: 0.98, hasContact: true, country: 'CA', lat: 43.6426, lng: -79.3871, street: '290 Bremner Blvd', locality: 'Toronto', region: 'ON', postcode: 'M5V 3L9' },
-  { id: 'nl-rijksmuseum', name: 'Rijksmuseum', category: 'museum', confidence: 0.97, hasContact: true, country: 'NL', lat: 52.3600, lng: 4.8852, street: 'Museumstraat 1', locality: 'Amsterdam', postcode: '1071 XX' },
-  { id: 'es-prado', name: 'Museo Nacional del Prado', alternates: ['Prado Museum'], category: 'museum', confidence: 0.98, hasContact: true, country: 'ES', lat: 40.4138, lng: -3.6921, street: 'Calle de Ruiz de Alarcón 23', locality: 'Madrid', postcode: '28014' },
-  { id: 'it-colosseum', name: 'Colosseo', alternates: ['Colosseum'], category: 'landmark', confidence: 0.99, hasContact: true, country: 'IT', lat: 41.8902, lng: 12.4922, street: 'Piazza del Colosseo 1', locality: 'Roma', postcode: '00184' },
-  // Low-confidence obscure place that must be dropped by the 600 cut-off:
-  { id: 'us-low-conf', name: 'Unverified Corner Stall', category: 'kiosk', confidence: 0.35, hasContact: false, country: 'US', lat: 38.89, lng: -77.02 },
-]
+/**
+ * Golden queries for well-known places (#145), one or more in every launch
+ * country, on real data: tests/fixtures/poi-golden.jsonl holds the Overture
+ * places whose names contain each row's expected text, in its country, so
+ * every landmark competes with the places that share its name. The rows go
+ * through the build's own filters (open, named, categorized, at least
+ * `poi.minConfidence`) and document builder, then through suggest with
+ * `types=poi`, as `buddy maps:golden --pois` runs them against a release.
+ *
+ * Regenerate the fixture after changing the rows or the pinned Overture
+ * release: `buddy bench:poi --golden-fixture`.
+ */
 
-describe('POI search from Overture places (#145)', () => {
-  it('defines the POI Typesense schema and CDLA-Permissive-2.0 source attribution', () => {
-    expect(OVERTURE_PLACES_SOURCE.licence).toBe('CDLA-Permissive-2.0')
-    expect(POI_COLLECTION_SCHEMA.defaultSortingField).toBe('importance')
-    expect(POI_COLLECTION_SCHEMA.fields.some(f => f.name === 'location' && f.type === 'geopoint')).toBe(true)
-    expect(POI_COLLECTION_SCHEMA.fields.some(f => f.name === 'category' && f.type === 'string')).toBe(true)
-    expect(overturePlacesSql('s3://overture/places/*', 'US')).toContain('addresses[1].country = \'US\'')
-  })
+const ROWS = readGoldenFile('tests/golden/poi.jsonl')
+const FIXTURE = 'tests/fixtures/poi-golden.jsonl'
 
-  it('scores POI importance and filters by the memory-budget cut-off', () => {
-    const high = poiImportance({ confidence: 0.95, category: 'airport', brand: 'Heathrow', hasContact: true })
-    const low = poiImportance({ confidence: 0.35, category: 'kiosk', hasContact: false })
-    expect(high).toBeGreaterThanOrEqual(900)
-    expect(low).toBeLessThan(400)
+let index: MemoryStreetIndex
+let places: PoiRow[] = []
 
-    const { documents, total, kept } = filterOverturePlaces(WELL_KNOWN_POIS, 600)
-    expect(total).toBe(WELL_KNOWN_POIS.length)
-    expect(kept).toBe(WELL_KNOWN_POIS.length - 1)
-    expect(documents.some(d => d.display?.name === 'Unverified Corner Stall')).toBe(false)
-  })
+beforeAll(async () => {
+  places = (await Bun.file(FIXTURE).text()).split('\n').filter(Boolean).map(l => JSON.parse(l) as PoiRow)
+  const wanted = new Set(config.mapshq.countries)
+  const docs = places
+    .filter(p => p.confidence >= config.mapshq.poi.minConfidence)
+    .flatMap((p) => {
+      const country = placeCountry(p, wanted)
+      const doc = country ? toPoiDocument(p, country) : null
+      return doc ? [toSearchDocument(doc)] : []
+    })
+  index = new MemoryStreetIndex()
+  await index.createRelease('poi-golden')
+  // The address fixture too: a landmark must win against streets and places that share its words.
+  await index.import('poi-golden', [...sampleDocuments(), ...docs])
+  await index.activate('poi-golden')
+})
 
-  it('finds well-known POIs across launch countries with types=poi and retrieves by mhq:poi id', async () => {
-    const { documents } = filterOverturePlaces(WELL_KNOWN_POIS, 600)
-    const index = new MemoryStreetIndex()
-    await index.createRelease('poi-golden')
-    await index.import('poi-golden', documents)
-    await index.activate('poi-golden')
+const search = async ({ q, countries, types, proximity }: Pick<GoldenRow, 'q' | 'countries' | 'types' | 'proximity'>) => {
+  const { body } = await suggest({ q, params: { limit: 5, ...(countries ? { countries } : {}), ...(types ? { types } : {}), ...(proximity ? { proximity } : {}) } }, { index, store: sampleStore(), attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 10_000, poi: true })
+  return body.results.map(r => ({ id: r.id, text: r.text }))
+}
 
-    const deps = { index, attribution: () => OVERTURE_PLACES_SOURCE.attribution }
-    const cfg = { minLength: 2, deadlineMs: 500, candidatesPerHypothesis: 10, probeStreets: 5, maxInterpolationGapMeters: 300 }
-
-    const queries = [
-      { q: 'British Museum', country: 'GB', expected: 'British Museum' },
-      { q: 'Louvre Museum', country: 'FR', expected: 'Musée du Louvre' },
-      { q: 'Brandenburg Gate', country: 'DE', expected: 'Brandenburger Tor' },
-      { q: 'CN Tower', country: 'CA', expected: 'CN Tower' },
-      { q: 'Rijksmuseum', country: 'NL', expected: 'Rijksmuseum' },
-      { q: 'Prado Museum', country: 'ES', expected: 'Museo Nacional del Prado' },
-      { q: 'Colosseum', country: 'IT', expected: 'Colosseo' },
-      { q: 'Smithsonian', country: 'US', expected: 'Smithsonian National Air and Space Museum' },
-    ]
-
-    for (const tc of queries) {
-      const res = await suggest({ q: tc.q, params: { countries: [tc.country], types: ['poi'], limit: 5 } }, deps, cfg)
-      expect(res.body.results.length, tc.q).toBeGreaterThan(0)
-      const top = res.body.results[0]!
-      expect(top.placeType).toBe('poi')
-      expect(top.properties?.name).toBe(tc.expected)
-      expect(top.properties?.category).toBeTruthy()
-      expect(top.id?.startsWith('mhq:poi:')).toBe(true)
-
-      const retrieved = await retrieve(top.id!, deps, { maxInterpolationGapMeters: 300 })
-      expect(retrieved.body.results).toHaveLength(1)
-      expect(retrieved.body.results[0]!.id).toBe(top.id)
-      expect(retrieved.body.results[0]!.properties?.name).toBe(tc.expected)
+describe('golden queries: points of interest', () => {
+  it('has rows for every launch country, each asking for points of interest in its own country', () => {
+    expect(new Set(ROWS.map(r => r.country))).toEqual(new Set(config.mapshq.countries))
+    for (const row of ROWS) {
+      expect(row).toMatchObject({ class: 'clean', types: ['poi'], countries: [row.country] })
+      expect(row.expectText).toBeTruthy()
     }
   })
 
-  it('converts Overture POI rows into valid documents with folded alternates', () => {
-    const doc = toPoiDocument(WELL_KNOWN_POIS[2]!)
-    expect(doc.kind).toBe('poi')
-    expect(doc.name).toBe('musee du louvre')
-    expect(doc.name_alt).toContain('louvre museum')
-    expect(doc.category).toBe('museum')
+  it('finds every well-known place by its name, among the places that share it', async () => {
+    const reports = await evaluateGolden(ROWS, search)
+    const misses = reports.flatMap(r => r.failures.map(f => `${r.country} ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}`))
+    expect(misses).toEqual([])
+    expect(judgeGolden(reports, { clean: 1, typo: 0 }).ok).toBe(true)
+  })
+
+  it('reads the fixture as real Overture places of every launch country', () => {
+    const countries = new Set(places.map(p => placeCountry(p, new Set(config.mapshq.countries))).filter(Boolean))
+    expect(countries).toEqual(new Set(config.mapshq.countries))
   })
 })
