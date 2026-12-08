@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
 import { refreshDatabase } from '@stacksjs/testing/database'
@@ -346,6 +346,45 @@ describe('performance budgets (#130)', () => {
   describe('JavaScript per dashboard page, gzipped, signed in', () => {
     for (const [route, budget] of Object.entries(DASHBOARD_ROUTES))
       it(route, async () => hold(route, budget, { Cookie: await session() }), 30_000)
+  })
+
+  /*
+   * `PERF_PROFILE=/pricing,/dashboard` records a CPU profile of each named
+   * route's load, as Lighthouse's mobile profile slows the CPU (four times),
+   * beside the Lighthouse reports. A Lighthouse trace says how long a task ran
+   * but not which functions it ran; open the `.cpuprofile` in Chrome's
+   * Performance panel for that. Dashboard routes load signed in.
+   */
+  const profiled = (Bun.env.PERF_PROFILE ?? '').split(',').map(route => route.trim()).filter(Boolean)
+  describe.skipIf(!profiled.length)('CPU profiles on request', () => {
+    it('records where each named route spends its load', async () => {
+      const { launch, navigate } = await import('@stacksjs/testing/browser')
+      const chrome = await launch({ shared: false, viewport: false })
+      try {
+        const { cdp } = chrome
+        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+        await cdp.send('Profiler.enable')
+        await cdp.send('Profiler.setSamplingInterval', { interval: 100 })
+        if (profiled.some(route => route.startsWith('/dashboard'))) {
+          const [name, value] = (await session()).split(/=(.*)/s) as [string, string]
+          await cdp.send('Network.setCookie', { name, value, url: base, httpOnly: true, sameSite: 'Lax' })
+        }
+        const dir = resolve('storage/framework/testing/lighthouse')
+        mkdirSync(dir, { recursive: true })
+        for (const route of profiled) {
+          await cdp.send('Profiler.start')
+          expect(await navigate(cdp, new URL(route, base).href)).toBe(true)
+          const { profile } = await cdp.send('Profiler.stop') as { profile: unknown }
+          const file = resolve(dir, `${route.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'home'}.cpuprofile`)
+          writeFileSync(file, JSON.stringify(profile))
+          console.info(`${route}: CPU profile in ${file}`)
+        }
+      }
+      finally {
+        await chrome.close()
+      }
+    }, 5 * 60_000)
   })
 
   describe.skipIf(!lighthouse)('web vitals on a mid-range phone', () => {

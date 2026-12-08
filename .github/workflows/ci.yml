@@ -16,6 +16,10 @@ on:
         description: Keep each Lighthouse load's trace in the lighthouse artifact
         type: boolean
         default: false
+      profile:
+        description: Routes to record a CPU profile of, comma-separated (/pricing,/dashboard)
+        type: string
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -198,6 +202,7 @@ jobs:
         env:
           PERF_LIGHTHOUSE: '1'
           PERF_TRACES: ${{ inputs.traces && '1' || '' }}
+          PERF_PROFILE: ${{ inputs.profile || '' }}
         run: bun test ./tests/perf/budgets.test.ts
 
       - name: Keep the Lighthouse reports

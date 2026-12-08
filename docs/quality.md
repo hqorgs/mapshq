@@ -182,6 +182,11 @@ With `PERF_TRACES=1`, each load's trace and screenshots are kept beside its repo
 a slow page spends its time on. Run the CI workflow by hand with **traces** ticked to get them from
 the runner.
 
+With `PERF_PROFILE=/pricing,/dashboard`, the test records a CPU profile of each named route's load,
+with the CPU slowed four times as in Lighthouse's mobile profile, and saves it beside the reports.
+A trace shows how long a task ran; the `.cpuprofile` shows which functions ran in it. Open it in
+Chrome's Performance panel. Dashboard routes load signed in. A manual CI run takes the routes in
+its `profile` input.
 
 ## In CI
 
