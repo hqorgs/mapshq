@@ -1,6 +1,7 @@
 import type { NotificationPayload } from '@stacksjs/notifications'
-import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { stripe } from '@stacksjs/payments'
 import { http } from '@stacksjs/testing'
 import { flushRequestStats, recordRequest, resetRequestStats } from '../../app/Billing/request-stats'
 import { computeMonthlySla } from '../../app/Jobs/ComputeSlaJob'
@@ -8,6 +9,7 @@ import SlaPeriod from '../../app/Models/SlaPeriod'
 import { burnRate, decideAlerts, errorBudget, evaluateSlo, monthlySlo, probeReadiness, pruneSloData, sloSettings, windowBadness, windowStarts } from '../../app/Slo/slo'
 import { freshBillingState } from '../fixtures/billing'
 import { testKey, testProject } from '../fixtures/keys'
+import { startFakeStripe } from '../fixtures/stripe'
 
 /**
  * SLOs and burn-rate alerts (#111): five-minute windows of `/v1` answers by
@@ -224,6 +226,36 @@ describe('SLO measurement (#111)', () => {
     expect(Number(period!.creditCents)).toBe(290)
     // No suggest request was measured, so no p95 is claimed.
     expect(period!.p95LatencyMs ?? null).toBeNull()
+  }, 30_000)
+
+  it('applies each credit to the team\'s Stripe balance once, and corrects it when the month is recomputed (#197)', async () => {
+    const fake = startFakeStripe()
+    try {
+      const pro = await testProject('SLO Pro Team', { plan: 'mapshq_pro_monthly' })
+      const customer = await stripe.customers.create({ name: 'SLO Pro Team' })
+      await db.updateTable('teams').set({ stripe_id: customer.id } as never).where('id', '=', pro.teamId).execute()
+      const balance = () => (fake.customers.get(customer.id)?.balance_transactions ?? []) as Array<{ amount: number, currency: string }>
+
+      // The period was recorded without a customer; now it is applied: 10% of $29 owed to the team.
+      await computeMonthlySla({ month: '2026-11', measuredAvailability: 99.884, p95LatencyMs: 30 })
+      expect(balance().map(t => [t.amount, t.currency])).toEqual([[-290, 'usd']])
+      const period = await SlaPeriod.where('team_id', pro.teamId).where('month', '2026-11').first()
+      expect(Number(period!.appliedCents)).toBe(290)
+      expect(period!.creditReference).toMatch(/^cbtxn_/)
+      expect(period!.appliedAt).toBeTruthy()
+
+      // A rerun owes nothing more.
+      await computeMonthlySla({ month: '2026-11', measuredAvailability: 99.884, p95LatencyMs: 30 })
+      expect(balance()).toHaveLength(1)
+
+      // An incident review corrects the month to within target: the credit is taken back.
+      await computeMonthlySla({ month: '2026-11', measuredAvailability: 99.95, p95LatencyMs: 30 })
+      expect(balance().map(t => t.amount)).toEqual([-290, 290])
+      expect(Number((await SlaPeriod.where('team_id', pro.teamId).where('month', '2026-11').first())!.appliedCents)).toBe(0)
+    }
+    finally {
+      fake.stop()
+    }
   }, 30_000)
 
   it('prunes windows and checks past the retention', async () => {

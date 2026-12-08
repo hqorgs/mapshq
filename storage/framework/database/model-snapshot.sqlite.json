@@ -5419,6 +5419,24 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "applied_cents",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": 0
+          },
+          {
+            "name": "credit_reference",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
           }
         ],
         "indexes": [
@@ -5846,7 +5864,7 @@
       }
     ]
   },
-  "hash": "6ab1a891e45f8afaf9c1771ca62949eb57755d69aee93dbdf4979da67639afdf",
+  "hash": "bbbc54b909bd09d09365bab9f843ef175fde8e9565a9a41969c8e732886ebd7d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T09:18:56.455Z"
+  "updatedAt": "2026-12-08T15:51:11.513Z"
 }

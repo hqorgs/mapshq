@@ -2137,6 +2137,8 @@ declare module '@stacksjs/database' {
       credit_percent: number
       credit_cents: number
       applied_at: string
+      applied_cents: number
+      credit_reference: string
     }
     slo_checks: {
       // columns

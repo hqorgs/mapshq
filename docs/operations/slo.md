@@ -98,14 +98,18 @@ outage of the whole host, scheduler included, reaches people through StatusHQ, n
 On the first working day of the month, after `ComputeSlaJob` has run (01:00 UTC on the 1st):
 
 1. `monthlySlo` for the month: availability, bad windows, suggest p50 and p95.
-2. The SLA periods it recorded (`sla_periods`) and any credits they carry.
+2. The SLA periods it recorded (`sla_periods`) and their credits. Each credit is applied to the
+   team's Stripe customer balance, which Stripe takes off the next invoice; `credit_reference` is
+   the balance transaction. A credit that could not be applied (no Stripe customer, a Stripe
+   error) has `applied_cents` below `credit_cents` and is applied by the next run.
 3. Every page and ticket of the month, with its cause and the action taken.
 4. Whether the objectives or alert thresholds should change. A change goes in
    `config/mapshq.ts` and this page together.
 
 If an incident review finds a month's measurement wrong (a probe that failed while the API served
 normally, say), rerun the SLA job with the corrected figure:
-`ComputeSlaJob` with `{ month, measuredAvailability, p95LatencyMs }`.
+`ComputeSlaJob` with `{ month, measuredAvailability, p95LatencyMs }`. Only the difference from
+what was already credited reaches each team's balance.
 
 Request windows and checks are kept 90 days (`retentionDays`) and pruned daily by
 `PruneExpiredDataJob`.

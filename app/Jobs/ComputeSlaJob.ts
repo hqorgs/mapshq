@@ -1,7 +1,7 @@
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { entitlementsFor } from '../Billing/entitlements'
-import { monthlyChargeCents, teamSubscription } from '../Billing/subscriptions'
+import { monthlyCharge, teamSubscription } from '../Billing/subscriptions'
 import Team from '../Models/Team'
 import { monthlySlo } from '../Slo/slo'
 import { recordTeamSlaPeriod } from '../Support/Enterprise/sla'
@@ -52,13 +52,15 @@ export async function computeMonthlySla(payload: ComputeSlaPayload = {}): Promis
     const teamId = Number(team.id)
     const ent = await entitlementsFor(teamId)
     const subscription = ent.plan === 'free' ? null : await teamSubscription(teamId)
+    const charge = monthlyCharge(subscription?.pricingKey)
     const res = await recordTeamSlaPeriod({
       teamId,
       month,
       tier: ent.slaTier,
       measuredAvailability: measured,
       p95LatencyMs: p95,
-      monthlyChargeCents: monthlyChargeCents(subscription?.pricingKey),
+      monthlyChargeCents: charge.cents,
+      currency: charge.currency,
     })
     evaluated++
     if (res.creditCents > 0)

@@ -57,5 +57,15 @@ export default defineModel({
       fillable: true,
       validation: { rule: schema.string().max(40).optional() },
     },
+    // What reached the team's Stripe balance for this month, and the last balance transaction (#197).
+    appliedCents: {
+      fillable: true,
+      default: 0,
+      validation: { rule: schema.number().min(0) },
+    },
+    creditReference: {
+      fillable: true,
+      validation: { rule: schema.string().max(64).optional() },
+    },
   },
 })

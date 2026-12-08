@@ -55,11 +55,11 @@ export interface TeamSubscription {
   endsAt: string | null
 }
 
-type Pricing = { key: string, price: number, interval?: 'day' | 'week' | 'month' | 'year', meter?: string }
+type Pricing = { key: string, price: number, interval?: 'day' | 'week' | 'month' | 'year', meter?: string, currency?: string }
 
 const PLAN_TIER: Record<PlanKey, number> = { free: 0, pro: 1, business: 2 }
 
-interface PaidPricing { key: string, plan: PlanKey, interval: 'month' | 'year', monthly: number }
+interface PaidPricing { key: string, plan: PlanKey, interval: 'month' | 'year', monthly: number, currency: string }
 
 /** A paid plan's licensed price (`mapshq_pro_monthly`), or null for anything else. */
 function findPaidPricing(pricingKey: unknown): PaidPricing | null {
@@ -70,7 +70,7 @@ function findPaidPricing(pricingKey: unknown): PaidPricing | null {
     return null
   const interval = entry.interval === 'year' ? 'year' : 'month'
   const months = interval === 'year' ? 12 : 1
-  return { key, plan: plan.key as PlanKey, interval, monthly: entry.price / months }
+  return { key, plan: plan.key as PlanKey, interval, monthly: entry.price / months, currency: (entry.currency ?? 'usd').toLowerCase() }
 }
 
 /** A paid plan's licensed price (`mapshq_pro_monthly`), or 422. */
@@ -87,7 +87,13 @@ function paidPricing(pricingKey: unknown): PaidPricing {
  * (#197) are a share of this.
  */
 export function monthlyChargeCents(pricingKey: string | null | undefined): number {
-  return Math.round(findPaidPricing(pricingKey)?.monthly ?? 0)
+  return monthlyCharge(pricingKey).cents
+}
+
+/** {@link monthlyChargeCents} with the price's currency (`usd` for a price that is not a paid plan's). */
+export function monthlyCharge(pricingKey: string | null | undefined): { cents: number, currency: string } {
+  const pricing = findPaidPricing(pricingKey)
+  return { cents: Math.round(pricing?.monthly ?? 0), currency: pricing?.currency ?? 'usd' }
 }
 
 /** Every licensed price of a paid plan. */

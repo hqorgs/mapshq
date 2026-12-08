@@ -148,6 +148,21 @@ export function startFakeStripe(): FakeStripe {
           return { id: taxIdId, object: 'tax_id', deleted: true }
         }
       }
+      // Customer balance credits and debits (SLA credits, #197): a negative amount is owed to the customer.
+      if (action === 'balance_transactions') {
+        customer.balance_transactions ??= []
+        if (method === 'GET')
+          return list(customer.balance_transactions, `/v1/customers/${customer.id}/balance_transactions`)
+        if (method === 'POST') {
+          const amount = Number(body.amount)
+          if (!Number.isInteger(amount) || amount === 0 || !body.currency)
+            throw Object.assign(new Error('Invalid balance transaction'), { status: 400 })
+          customer.balance = Number(customer.balance ?? 0) + amount
+          const txn = { id: id('cbtxn'), object: 'customer_balance_transaction', customer: customer.id, amount, currency: body.currency, description: body.description ?? null, metadata: body.metadata ?? {}, ending_balance: customer.balance, type: 'adjustment' }
+          customer.balance_transactions.push(txn)
+          return txn
+        }
+      }
       if (method === 'POST' && !action) {
         if (body.name !== undefined)
           customer.name = body.name
