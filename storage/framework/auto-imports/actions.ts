@@ -72,6 +72,7 @@ export const actions = {
   'Actions/Legal/AcceptTermsAction': '../../../app/Actions/Legal/AcceptTermsAction.ts',
   'Actions/Legal/TermsStatusAction': '../../../app/Actions/Legal/TermsStatusAction.ts',
   'Actions/Lookup/PostcodeAction': '../../../app/Actions/Lookup/PostcodeAction.ts',
+  'Actions/Lookup/TimezoneAction': '../../../app/Actions/Lookup/TimezoneAction.ts',
   'Actions/Project/ArchiveProjectAction': '../../../app/Actions/Project/ArchiveProjectAction.ts',
   'Actions/Project/CreateProjectAction': '../../../app/Actions/Project/CreateProjectAction.ts',
   'Actions/Project/ListProjectsAction': '../../../app/Actions/Project/ListProjectsAction.ts',

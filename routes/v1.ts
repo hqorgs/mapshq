@@ -20,6 +20,7 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })
   route.get('/retrieve/{id}', 'Actions/Geocode/RetrieveAction').middleware(['meter:geocode_requests,retrieve', 'enumeration:retrieve'])
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
+  route.get('/timezone', 'Actions/Lookup/TimezoneAction').middleware(['meter:timezone_requests']).monitor({ expect: [401] })
 })
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.

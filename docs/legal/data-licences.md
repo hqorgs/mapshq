@@ -61,7 +61,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S40) are stable so ingest issues can cite them.
+Row ids (S01 to S41) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -115,6 +115,7 @@ Row ids (S01 to S40) are stable so ingest issues can cite them.
 |---|---|---|---|---|---|---|
 | S31 | OSM address layer for gap areas: United Kingdom, Ireland, Sweden, Hungary, Romania, Greece, Bavaria. Separate layer, never merged, deduplicated or matched against other sources | `ODbL-1.0` | Credit "© OpenStreetMap contributors" linked to openstreetmap.org/copyright. "Geocoders that use OpenStreetMap data must credit OpenStreetMap", and so must applications that incorporate the geocoder: response (per result), docs, and customer UI via the customer terms | Yes, with the obligations in [the share-alike section](#openstreetmap-and-the-share-alike-question): we must offer the OSM layer (or the changes from OSM) under the ODbL | Individual results yes, no share-alike on the customer's database. Systematic harvesting of a region is not allowed (it would form a Derivative Database) | Needs counsel (owner decision 2026-12-01 to proceed; lawyer before launch) |
 | S32 | OSM-derived routing (Valhalla graph), later milestone | `ODbL-1.0` | "© OpenStreetMap contributors" on every routing response and in docs (ADR 0006) | Yes. **Interpretation:** the graph is built from OSM alone by algorithm, which the (proposal-stage) Trivial Transformations guideline treats as adding nothing that must be shared; adding non-OSM data to the graph would change that | Route results are Produced Works; no storage restriction beyond credit | Approved with conditions |
+| S41 | Timezone Boundary Builder (`timezones-with-oceans`, built from OSM boundaries; the timezone index behind `GET /v1/timezone`, #154) | `ODbL-1.0` | "Timezone boundaries from Timezone Boundary Builder, © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" on every `/v1/timezone` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The index (`timezones.sqlite`) is a Derivative Database: the boundaries recoded into bands by algorithm, nothing else added, kept apart from the search index and never joined to it. We offer it, or the build that makes it from the public release, under the ODbL on request | Answers are Produced Works: a zone name and offset per point, credit only. Systematic harvesting of the boundaries through the API is not allowed (it would rebuild the database) | Approved with conditions |
 
 ### US federal sources used directly
 

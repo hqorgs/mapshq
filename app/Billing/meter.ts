@@ -49,6 +49,7 @@ export const BILLING_METER_OF: Readonly<Record<EndpointMeter, BillingMeter>> = O
   verify_requests: 'requests',
   batch_rows: 'requests',
   postcode_requests: 'requests',
+  timezone_requests: 'requests',
 })
 
 /** The scope that marks a key as MapsHQ's own: never metered, never billed. */

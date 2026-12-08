@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
+import { TIMEZONE_DATASET } from '../../Data/Timezones'
 import { creditLine, groupByCountry } from '../../Search/attribution'
+import { timezoneLookup } from '../../Search/Lookup/TimezoneLookup'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
@@ -35,7 +37,7 @@ function cachedAttributionBody(
   const text = creditLine(grouped.flatMap(c => c.sources.map(s => s.slug)), credits, release?.dates)
   const body = format === 'text'
     ? text
-    : JSON.stringify({ release: release?.id ?? null, attribution: text, countries: grouped })
+    : JSON.stringify({ release: release?.id ?? null, attribution: text, countries: grouped, datasets: releaseDatasets() })
   const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"`
   const entry = { body, etag }
   if (responseCache.size >= MAX_RESPONSE_CACHE) {
@@ -45,6 +47,19 @@ function cachedAttributionBody(
   }
   responseCache.set(key, entry)
   return entry
+}
+
+/**
+ * Worldwide datasets the release serves besides the address sources, each
+ * with its own endpoint: the timezone index (#154). Not in `countries`, which
+ * describes each country's address data.
+ */
+function releaseDatasets(): Array<Record<string, string>> {
+  const timezones = timezoneLookup()
+  if (!timezones)
+    return []
+  const { slug, name, licenseSpdx, licenseUrl, attribution, url } = TIMEZONE_DATASET
+  return [{ slug, name, version: timezones.version, endpoint: '/v1/timezone', licenseSpdx, licenseUrl, attribution, url }]
 }
 
 /**
@@ -64,7 +79,7 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: 'Credits by country (`{ release, attribution, countries }`), or one line with `format=text`' },
+    200: { description: 'Credits by country (`{ release, attribution, countries, datasets }`), or one line with `format=text`; `datasets` lists worldwide datasets with their own endpoint, such as the timezone index' },
     304: { description: 'Unchanged since the ETag sent in If-None-Match' },
     ...problemResponses('invalid_parameter', 'internal_error'),
   },

@@ -20,6 +20,7 @@ import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
+import { buildTimezoneIndex } from '../Data/Timezones'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -160,6 +161,14 @@ export default defineCommand((cli) => {
         }
         catch (error) {
           log.warn(`No country outlines in this release, so the coverage page shows no map: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        // The worldwide timezone index (#154), so /v1/timezone answers locally.
+        try {
+          const timezones = await buildTimezoneIndex({ outDir, cacheDir: join(buildConfig().dir, 'sources', 'timezones') })
+          log.info(`Timezone index: ${timezones.zones} zones from timezone-boundary-builder ${timezones.version}`)
+        }
+        catch (error) {
+          log.warn(`No timezone index in this release, so /v1/timezone answers unavailable: ${error instanceof Error ? error.message : String(error)}`)
         }
         const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release, ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) }) // Tier 2 shards are per country
 

@@ -19,6 +19,7 @@
     "BuildArtifact": true,
     "BuildPlacesJob": true,
     "BuildPostcodesJob": true,
+    "BuildTimezoneIndexJob": true,
     "Bus": true,
     "Campaign": true,
     "CampaignSend": true,

@@ -11,6 +11,7 @@ ts-maps' `GazetteerGeocoder.reverse` works against it unchanged.
   geocoding (#140) will change that header, so clients can tell which they got.
 - A point more than 25 km from any place (the open sea) answers `{ "results": [] }` with 200.
 - Invalid or missing coordinates answer `invalid_parameter` naming `lat` or `lng` (see `errors.md`).
+- `include=timezone` adds `properties.timezone` to each result (see `timezone.md`).
 - Billed per request.
 
 Implementation: `app/Actions/Geocode/ReverseAction.ts`, `app/Search/reverse.ts`; places come from

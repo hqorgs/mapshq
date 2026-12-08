@@ -2,6 +2,7 @@
 export { default as BuildAddressStoreJob } from '../../../app/Jobs/BuildAddressStoreJob'
 export { default as BuildPlacesJob } from '../../../app/Jobs/BuildPlacesJob'
 export { default as BuildPostcodesJob } from '../../../app/Jobs/BuildPostcodesJob'
+export { default as BuildTimezoneIndexJob } from '../../../app/Jobs/BuildTimezoneIndexJob'
 export { default as ClusterStreetsJob } from '../../../app/Jobs/ClusterStreetsJob'
 export { default as CollectTileUsageJob } from '../../../app/Jobs/CollectTileUsageJob'
 export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountryJob'

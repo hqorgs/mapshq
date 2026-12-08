@@ -15,6 +15,7 @@ How MapsHQ counts what it bills (#75). Plans and prices are ADR 0005.
 | `POST /v1/verify` (#141) | one `verify_requests` | `requests` |
 | `POST /v1/batch` (#142) | one `batch_rows` per row | `requests` |
 | `GET /v1/postcodes/{country}/{code}` (#156) | one `postcode_requests` | `requests` |
+| `GET /v1/timezone` (#154) | one `timezone_requests` | `requests` |
 
 Only successful answers count: anything but a 2xx (a refusal, an error, a redirect) is never billed. Keys with the `internal` scope
 (`buddy maps:internal-key`, for probes and load tests) are never counted. A team that is one of MapsHQ's own apps (the `internal-account`

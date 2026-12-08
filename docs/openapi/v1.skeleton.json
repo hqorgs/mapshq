@@ -183,6 +183,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            }
           }
         ],
         "responses": {
@@ -332,6 +344,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            }
           }
         ],
         "responses": {
@@ -421,6 +445,18 @@
             "description": "Comma-separated result types",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
             }
           }
         ],
@@ -692,6 +728,122 @@
             "$ref": "#/components/responses/Problem"
           },
           "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/timezone": {
+      "get": {
+        "operationId": "timezone",
+        "description": "The IANA timezone at a point, with its UTC offset, daylight-saving state and abbreviation now or at `at` (#154). Open water answers the nautical zone for the longitude, with `nautical: true`.",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "description": "Latitude",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "description": "Longitude",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "description": "The moment: an ISO 8601 date-time with a zone, or Unix seconds; default now",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-MapsHQ-Timezones": {
+                "description": "The timezone boundary release that answered",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "timezone",
+                    "nautical",
+                    "utc_offset_seconds",
+                    "dst",
+                    "abbreviation",
+                    "at",
+                    "attribution"
+                  ],
+                  "properties": {
+                    "timezone": {
+                      "type": "string",
+                      "description": "IANA identifier, such as America/New_York, or a nautical zone such as Etc/GMT+5",
+                      "example": "America/New_York"
+                    },
+                    "nautical": {
+                      "type": "boolean",
+                      "description": "True over open water"
+                    },
+                    "utc_offset_seconds": {
+                      "type": "integer",
+                      "description": "Seconds east of UTC at `at`",
+                      "example": -18000
+                    },
+                    "dst": {
+                      "type": "boolean",
+                      "description": "Whether daylight-saving time is in force at `at`"
+                    },
+                    "abbreviation": {
+                      "type": "string",
+                      "description": "EST, CEST; the tz database's numeric form (-03, +0530) where English has none",
+                      "example": "EST"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "attribution": {
+                      "type": "string",
+                      "description": "The boundary dataset's credit"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {

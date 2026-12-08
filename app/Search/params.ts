@@ -65,6 +65,17 @@ function coordinate(raw: string, param: string, max: number, axis: string): numb
   return n
 }
 
+/** A required point, `lat` and `lng` (reverse geocoding, timezone lookup). */
+export function parsePoint(get: Getter): LatLng {
+  const lat = present(get, 'lat')
+  const lng = present(get, 'lng')
+  if (lat === undefined)
+    throw invalidParameter('lat', 'lat is required')
+  if (lng === undefined)
+    throw invalidParameter('lng', 'lng is required')
+  return { lat: coordinate(lat, 'lat', 90, 'Latitude'), lng: coordinate(lng, 'lng', 180, 'Longitude') }
+}
+
 function parseProximity(get: Getter): LatLng | undefined {
   const joined = present(get, 'proximity')
   const lat = present(get, 'lat')

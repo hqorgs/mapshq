@@ -535,10 +535,11 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       country: string
       address_points: number
+      interpolated: number
       streets: number
       places: number
       postcodes: number
-      level: "rooftop" | "street" | "place"
+      level: "rooftop" | "interpolated" | "street" | "postcode" | "place"
       sources: unknown
       delta_from_previous: number
       index_build_id: number
@@ -915,6 +916,7 @@ declare module '@stacksjs/database' {
       project_id: number
       api_key_id: number
       status: "queued" | "running" | "completed" | "failed" | "cancelled"
+      mode: "search" | "verify"
       rows: number
       processed: number
       matched: number
@@ -1746,6 +1748,30 @@ declare module '@stacksjs/database' {
       downloads: number
       author: string
     }
+    request_stats: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      project_id: number
+      api_key_id: number
+      endpoint: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests"
+      day: string
+      status: number
+      country: string
+      source: "api" | "playground"
+      count: number
+      latency_total_ms: number
+      latency_le10: number
+      latency_le25: number
+      latency_le50: number
+      latency_le100: number
+      latency_le250: number
+      latency_le500: number
+      latency_le1000: number
+      latency_over: number
+    }
     requests: {
       // columns
       id: number
@@ -2087,6 +2113,27 @@ declare module '@stacksjs/database' {
       require_two_factor: number
       default_project_id: number
     }
+    tile_usage_cursors: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      source: string
+      collected_until: string
+    }
+    tile_usage_hours: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      project_id: number
+      api_key_id: number
+      hour: string
+      tiles: number | bigint
+      tilejson: number
+      bytes: number | bigint
+    }
     transactions: {
       // columns
       id: number
@@ -2118,7 +2165,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests"
+      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests"
       day: string
       source: "api" | "playground"
       count: number
@@ -2129,7 +2176,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "ratePerSecond" | "seats"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "ratePerSecond" | "seats" | "postcodeAddresses"
       quantity: number
       idempotency_key: string
       metadata: unknown

@@ -8,6 +8,9 @@ Geocodes a finished query: an address, a street or a place. It uses the same pip
 `properties.confidence` (`rooftop`, `interpolated` or `street`). Each call is billed as one request,
 never as a session.
 
+`include=timezone` adds `properties.timezone`, the IANA zone at each result's centre, here and on
+`/v1/retrieve/{id}` (see `timezone.md`).
+
 A coordinate pair or a plus code as `q` (`48.8584, 2.2945`, `8FW4V75V+8Q`) is answered from the point
 and never searched as text; `/v1/suggest` does the same. See `locations.md`.
 

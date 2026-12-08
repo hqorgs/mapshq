@@ -5,6 +5,7 @@ import { parseGeoParams } from '../../Search/params'
 import { retrieve } from '../../Search/retrieve'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, retrieveCall } from '../../Search/Session'
+import { includesTimezone, withTimezones } from '../../Search/Lookup/TimezoneLookup'
 import { problemResponse, problemResponses } from '../../Support/ApiError'
 
 /**
@@ -58,6 +59,7 @@ export default new Action({
         maxLimit: limits.maxLimit,
         defaultLimit: limits.defaultLimit,
       })
+      const timezone = includesTimezone(request.get('include'))
       const outcome = await retrieve(rawFeatureId(request), await suggestDeps(), {
         maxInterpolationGapMeters: suggestConfig().maxInterpolationGapMeters,
         ...(geo.language ? { language: geo.language } : {}),
@@ -75,7 +77,7 @@ export default new Action({
       if (outcome.currentId) headers.set('X-MapsHQ-Current-Id', outcome.currentId)
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: outcome.body.results.length })
-      return new Response(JSON.stringify(outcome.body), { status: 200, headers })
+      return new Response(JSON.stringify(timezone ? { ...outcome.body, results: withTimezones(outcome.body.results) } : outcome.body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

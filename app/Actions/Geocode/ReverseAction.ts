@@ -2,19 +2,11 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
-import { parseGeoParams } from '../../Search/params'
+import { parseGeoParams, parsePoint } from '../../Search/params'
 import { DEFAULT_REVERSE_CONFIG, REVERSE_PRECISION, reverse } from '../../Search/reverse'
 import { activeRelease, reverseDeps } from '../../Search/runtime'
+import { includesTimezone, withTimezones } from '../../Search/Lookup/TimezoneLookup'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
-
-/** A coordinate parameter, required and within `max`. */
-function coordinate(raw: unknown, param: 'lat' | 'lng', max: number): number {
-  const text = String(raw ?? '').trim()
-  if (!text) throw invalidParameter(param, `${param} is required`)
-  if (!/^-?\d{1,3}(?:\.\d{1,12})?$/.test(text) || Math.abs(Number(text)) > max)
-    throw invalidParameter(param, `${param} must be a number from -${max} to ${max}`)
-  return Number(text)
-}
 
 /**
  * `GET /v1/reverse` (#56): the places nearest a point, on the Gazetteer
@@ -42,7 +34,8 @@ export default new Action({
 
   async handle(request) {
     try {
-      const point = { lat: coordinate(request.get('lat'), 'lat', 90), lng: coordinate(request.get('lng'), 'lng', 180) }
+      const point = parsePoint(name => request.get(name) as string | null | undefined)
+      const timezone = includesTimezone(request.get('include'))
       const rawLimit = String(request.get('limit') ?? '').trim()
       const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
       if (rawLimit && (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > maxLimit))
@@ -67,7 +60,7 @@ export default new Action({
         headers.set('X-MapsHQ-Release', release.id)
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(body), { status: 200, headers })
+      return new Response(JSON.stringify(timezone ? { ...body, results: withTimezones(body.results) } : body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

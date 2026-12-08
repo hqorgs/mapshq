@@ -2,6 +2,7 @@ import type { CoverageMatrix, CoverageSource } from '../../database/data/coverag
 import { describe, expect, it } from 'bun:test'
 import { TIERS, validateCoverageMatrix } from '../../database/data/coverage-matrix.schema'
 import matrixJson from '../../database/data/coverage-matrix.json'
+import { TIMEZONE_DATASET } from '../../app/Data/Timezones'
 
 const matrix = matrixJson as CoverageMatrix
 const root = new URL('../../', import.meta.url)
@@ -98,9 +99,15 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(40)
+    expect(statuses.size).toBe(41)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
+  })
+
+  it('keeps the timezone dataset on a licence row of its own, outside the matrix', async () => {
+    const statuses = await licenceRowStatuses()
+    expect(statuses.get(TIMEZONE_DATASET.licenceRow)).toBe('conditional')
+    expect(matrix.sources.some(s => s.licenceRow === TIMEZONE_DATASET.licenceRow)).toBe(false)
   })
 
   it('derives each country\'s licence columns from its sources', () => {
