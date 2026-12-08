@@ -10,13 +10,16 @@
  * team (`PATCH /api/teams/{id}`) and change the settings
  * (`PATCH /api/team/settings`). Transferring, deleting and leaving are the
  * framework's `/api/teams/{id}` routes; what deleting takes with it is
- * app/Support/team-deletion.ts, run by `config.auth.teams.beforeDelete`.
+ * app/Support/team-deletion.ts, run by `config.auth.teams.beforeDelete`,
+ * which erases the team's data (app/Support/retention.ts). Owners and admins (`data.export`) download
+ * everything held for the team from `GET /api/team/export` (#112).
  * Every request is in resources/components/SettingsApi.ts, and each route
  * checks the role again: hiding a control is only a courtesy.
  *
  * Teams have no slug: nothing routes by one, so there is nothing to edit.
  */
 import auth from '~/config/auth'
+import mapshq from '~/config/mapshq'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -24,8 +27,9 @@ const pageTitle = 'Team settings'
 const navActive = '/dashboard/settings'
 
 const keyCacheSeconds = auth.apiKeys.cacheTtlSeconds
+const auditLogDays = mapshq.privacy.retention.auditLogDays
 
-defineClientPayload({ keyCacheSeconds })
+defineClientPayload({ keyCacheSeconds, auditLogDays })
 </script>
 
 <script client>
@@ -91,6 +95,7 @@ const send = (request: SettingsRequest) => sendSettingsRequest(request, { onUnau
 
 const canManage = () => context().permissions['members.manage'] === true
 const isOwner = () => context().role === 'owner'
+const canExport = () => context().permissions['data.export'] === true
 // Only known once the owner's people have loaded; until then the API decides.
 const lastOwner = () => isOwner() && peopleLoaded() && activeOwners(people()).length <= 1
 const candidates = () => transferCandidates(people(), selfId())
@@ -374,6 +379,12 @@ load()
       </p>
     </section>
 
+    <section :if="canExport()" class="p-6 bg-panel border border-line rounded-panel" data-settings="export" aria-labelledby="export-title">
+      <h2 id="export-title" class="font-semibold text-base text-fg">Export the team's data</h2>
+      <p class="mt-1 text-fg-muted text-sm">One JSON file with everything MapsHQ holds for the team: members, projects and key details (never the keys themselves), usage, billing records, webhooks, the audit log, and your overlays, datasets, styles and tilesets. The export is recorded in the audit log.</p>
+      <a href="/api/team/export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-settings="export-download">Download JSON</a>
+    </section>
+
     <section :if="isOwner()" class="p-6 bg-panel border border-line rounded-panel" data-settings="transfer" aria-labelledby="transfer-title">
       <h2 id="transfer-title" class="font-semibold text-base text-fg">Transfer ownership</h2>
       <p class="mt-1 text-fg-muted text-sm">Make another member the owner. You stay on the team as an admin; only the owner can delete the team or hand it on again.</p>
@@ -442,11 +453,11 @@ load()
     <DialogDescription>This cannot be undone. Deleting the team:</DialogDescription>
     <ul class="flex flex-col gap-1.5 mt-3 pl-5 list-disc text-fg text-sm" data-settings="delete-consequences">
       <li>revokes every API key of every project immediately: requests with them are refused within {{ keyCacheSeconds }} seconds, from every app and server that uses them;</li>
-      <li>archives every project;</li>
+      <li>erases every project with its key records, usage records, overlays, datasets, styles, tilesets, exports and extracts;</li>
       <li>removes the team's webhook endpoints with their delivery logs, and cancels its batch jobs with their files;</li>
       <li>removes every member and pending invitation, so everyone, you included, loses access.</li>
     </ul>
-    <p class="mt-3 text-fg-muted text-sm">Usage records and invoices are kept for accounting, and the audit log keeps a record of the deletion.</p>
+    <p class="mt-3 text-fg-muted text-sm">Invoices are kept for as long as tax law requires, and the audit log keeps a record of the deletion for {{ auditLogDays }} days. <a href="/api/team/export" download class="text-link underline underline-offset-4 hover:text-link-hover">Export the team's data</a> first if you need it.</p>
     <p class="mt-3 text-fg-muted text-sm">A team on a paid plan cannot be deleted while the plan is running: <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">cancel it on the billing page</a> first, and delete the team once the plan has ended.</p>
     <form @submit="destroy" class="flex flex-col gap-4 mt-5">
       <div :if="deleteError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">

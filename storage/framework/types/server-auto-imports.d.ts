@@ -267,6 +267,7 @@ declare global {
   const ProvisionInstanceJob: typeof import('../../../app/Jobs/ProvisionInstanceJob')['default']
   const PruneAuditLogJob: typeof import('../../../app/Jobs/PruneAuditLogJob')['default']
   const PruneBatchJobsJob: typeof import('../../../app/Jobs/PruneBatchJobsJob')['default']
+  const PruneExpiredDataJob: typeof import('../../../app/Jobs/PruneExpiredDataJob')['default']
   const PruneExportsJob: typeof import('../../../app/Jobs/PruneExportsJob')['default']
   const PruneExtractsJob: typeof import('../../../app/Jobs/PruneExtractsJob')['default']
   const PruneGeofenceStateJob: typeof import('../../../app/Jobs/PruneGeofenceStateJob')['default']

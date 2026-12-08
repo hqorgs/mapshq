@@ -2,8 +2,9 @@
 /**
  * Privacy policy (#87). DRAFT pending legal review. It describes what
  * docs/privacy/data-inventory.md (#112) lists, and every retention period is
- * read from `config.config.mapshq.privacy.retention`, so the policy cannot drift from
- * what the prune jobs delete.
+ * read from `config.mapshq.privacy.retention` (and the session timeout from
+ * `config.mapshq.session`), so the policy cannot drift from what the prune
+ * jobs delete.
  */
 import { config } from '@stacksjs/config'
 
@@ -15,7 +16,7 @@ const r = config.mapshq.privacy.retention
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 const retention = {
   requestLogs: plural(r.requestLogsDays, 'day'),
-  sessions: plural(r.suggestSessionsHours, 'hour'),
+  sessions: config.mapshq.session.idleSeconds % 60 === 0 ? plural(config.mapshq.session.idleSeconds / 60, 'minute') : plural(config.mapshq.session.idleSeconds, 'second'),
   connectCodes: plural(r.connectCodesMinutes, 'minute'),
   batchFiles: plural(r.batchFilesDays, 'day'),
   closedAccount: plural(r.closedAccountDays, 'day'),
@@ -43,7 +44,7 @@ const webhookDeliveriesKept = webhookRetentionDays === false
     <li><strong>We never store search text as it was typed.</strong> Request logs keep a keyed one-way hash of the normalised query, its length and the shape of its words (letters, digits, punctuation), which lets us spot abuse and repeated queries without being able to read them back.</li>
     <li><strong>IP addresses</strong> are used in memory for rate limiting, IP geolocation lookups (<code>GET /v1/ip</code>) and a country hint when the request gives none; looked-up addresses are never stored, and caller IPs are stored only shortened (IPv4 to the first three octets, IPv6 to the first 48 bits) with the request log.</li>
     <li>Request logs are deleted after <strong>{{ retention.requestLogs }}</strong>.</li>
-    <li>Session tokens, which group the keystrokes of one search for billing, are random values created by the customer's application and are not linked to a person. They are kept for <strong>{{ retention.sessions }}</strong>.</li>
+    <li>Session tokens, which group the keystrokes of one search for billing, are random values created by the customer's application and are not linked to a person. They are held in memory only and forgotten <strong>{{ retention.sessions }}</strong> after the last keystroke.</li>
     <li>Files uploaded for batch geocoding, and their results, are deleted <strong>{{ retention.batchFiles }}</strong> after the job completes.</li>
   </ul>
 
@@ -76,7 +77,7 @@ const webhookDeliveriesKept = webhookRetentionDays === false
   <p>The Service runs in Amazon Web Services' us-east-1 region (northern Virginia, United States), so data from the European Economic Area, the United Kingdom and Switzerland is processed in the United States. <mark>[Transfer mechanism, for example the EU Standard Contractual Clauses and the UK addendum, to be confirmed in legal review.]</mark> An EU-only endpoint is planned; this policy will say when it is available.</p>
 
   <h2 id="rights">9. Your rights</h2>
-  <p>Depending on where you live you may have the right to access, correct, delete or export your data, to object to or restrict its use, and to complain to a data protection authority. Account holders can export their data and close their account in the dashboard. For anything else, or to reach us about privacy, write to <mark>[privacy@mapshq.org]</mark>. We answer within 30 days. For searches made through a customer's application, we pass your request to that customer and help them answer it.</p>
+  <p>Depending on where you live you may have the right to access, correct, delete or export your data, to object to or restrict its use, and to complain to a data protection authority. In the dashboard, a team's owners and admins can export all of the team's data, and its owner can delete the team; anyone signed in can download their own personal data. To have your user account itself deleted, write to us. For anything else, or to reach us about privacy, write to <mark>[privacy@mapshq.org]</mark>. We answer within 30 days. For searches made through a customer's application, we pass your request to that customer and help them answer it.</p>
 
   <h2 id="security">10. Security</h2>
   <p>Data is encrypted in transit with TLS and at rest on encrypted disks. API keys and passwords are stored only as hashes, search text is never stored, access to production is limited to the staff who operate it, and account changes are logged. The <a href="/legal/dpa">data processing addendum</a> describes our measures in more detail.</p>

@@ -113,7 +113,7 @@ describe('settings pages (#125): rendering', () => {
   })
 
   it('team settings: name, default project, early warnings, a link to the two-factor rule, transfer, leave and delete', () => {
-    for (const marker of ['name', 'default-project', 'usage-warnings', 'security', 'transfer', 'leave', 'last-owner', 'delete', 'delete-consequences', 'delete-confirm'])
+    for (const marker of ['name', 'default-project', 'usage-warnings', 'security', 'export', 'export-download', 'transfer', 'leave', 'last-owner', 'delete', 'delete-consequences', 'delete-confirm'])
       expect(html.team).toContain(`data-settings="${marker}"`)
     expect(html.team).toContain('href="/dashboard/settings/security"')
     expect(html.team).toContain('role="switch"')
@@ -133,6 +133,10 @@ describe('settings pages (#125): rendering', () => {
     expect(source.team).toMatch(/<Switch[^>]*:disabled="!canManage\(\) \|\| busy\(\) !== ''"/)
     expect(source.team).toContain('<section :if="isOwner()" class="p-6 bg-panel border border-line rounded-panel" data-settings="transfer"')
     expect(source.team).toMatch(/<section :if="isOwner\(\)"[^>]*data-settings="delete"/)
+    // The team export (#112): owners and admins (`data.export`).
+    expect(source.team).toContain('const canExport = () => context().permissions[\'data.export\'] === true')
+    expect(source.team).toMatch(/<section :if="canExport\(\)"[^>]*data-settings="export"/)
+    expect(html.team).toContain('href="/api/team/export" download')
     expect(source.team).toContain(':disabled="lastOwner()" @click="openLeave"')
   })
 
@@ -141,10 +145,10 @@ describe('settings pages (#125): rendering', () => {
     expect(html.team).toContain(`var keyCacheSeconds = ${ttl};`)
     for (const consequence of [
       'revokes every API key of every project immediately',
-      'archives every project',
+      'erases every project with its key records, usage records, overlays, datasets, styles, tilesets, exports and extracts',
       'removes the team\'s webhook endpoints with their delivery logs, and cancels its batch jobs with their files',
       'removes every member and pending invitation, so everyone, you included, loses access',
-      'Usage records and invoices are kept',
+      'Invoices are kept for as long as tax law requires',
       'This cannot be undone',
     ])
       expect(html.team).toContain(consequence)
@@ -155,8 +159,9 @@ describe('settings pages (#125): rendering', () => {
   })
 
   it('profile: name, email change confirmed by a link with the old address told, and a password change that signs other sessions out', () => {
-    for (const marker of ['name', 'email', 'email-sent', 'password', 'password-changed', 'email-changed'])
+    for (const marker of ['name', 'email', 'email-sent', 'password', 'password-changed', 'email-changed', 'data-export', 'data-export-download'])
       expect(html.profile).toContain(`data-profile="${marker}"`)
+    expect(html.profile).toContain('href="/me/data-export" download')
     expect(html.profile).toContain('Your address changes only when you open that link')
     expect(html.profile).toContain('we email {{ profile().email }} to let you know')
     expect(html.profile).toContain('signs you out on every other device and browser')

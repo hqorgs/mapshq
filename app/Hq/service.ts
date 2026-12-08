@@ -89,4 +89,7 @@ export const mapshqAdapter = createMapshqAdapter({
   usage: teamId => hqMeterReadings(teamId),
 })
 
-export const hq = createHqService(mapshqAdapter)
+// A code can be approved for the time the privacy policy states
+// (config/mapshq.ts privacy.retention.connectCodesMinutes); PruneExpiredDataJob
+// deletes the ones nobody approved.
+export const hq = createHqService(mapshqAdapter, { codeTtlMs: Number(config.mapshq.privacy.retention.connectCodesMinutes) * 60_000 })

@@ -442,17 +442,26 @@ const mapshq = {
 
   /**
    * Privacy (#112, docs/privacy/data-inventory.md). Queries are stored only as
-   * `redactQuery` output keyed by `queryHashKey`; retention is in days.
+   * `redactQuery` output keyed by `queryHashKey`. Each retention value has
+   * its unit in its name; app/Support/retention.ts and the prune jobs enforce
+   * them, and the privacy policy and DPA print them.
    */
   privacy: {
     queryHashKey: env.MAPS_QUERY_HASH_KEY ?? '',
     retention: {
+      /** Request logs: the local daily log files (config/logging.ts `retentionDays`) and the LogHQ project. */
       requestLogsDays: 30,
-      suggestSessionsHours: 24,
+      /** How long an HQ connect code can be approved (app/Hq/service.ts); expired ones are pruned daily. */
       connectCodesMinutes: 15,
       batchFilesDays: 7,
+      /**
+       * The latest a closed account's data is gone, as the policy states it.
+       * Deleting a team erases its data at once and a daily sweep removes
+       * anything that landed after (app/Support/retention.ts).
+       */
       closedAccountDays: 30,
       auditLogDays: 365,
+      abuseSignalsDays: 365,
     },
   },
 
@@ -807,6 +816,8 @@ const mapshq = {
     // A batch's results are the customer's own addresses: the roles that could make a secret key and fetch them anyway (#143).
     'batches.download': ['owner', 'admin', 'member'],
     'terms.accept': ['owner', 'admin'],
+    // Everything held for the team, members' emails and the audit log included (#112).
+    'data.export': ['owner', 'admin'],
   } satisfies Record<string, readonly string[]>,
 }
 

@@ -37,6 +37,7 @@ const permissionLabels: Record<Permission, string> = {
   'webhooks.manage': 'Add, change and remove webhook endpoints',
   'batches.download': 'Download the results of batch geocoding jobs',
   'terms.accept': 'Accept the terms of service for the team',
+  'data.export': 'Download all of the team\'s data',
 }
 
 const roles: string[] = [...auth.teams.roles]

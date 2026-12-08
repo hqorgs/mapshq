@@ -2,6 +2,7 @@ import type { LogHqLoggingOptions, LoggingConfig } from '@stacksjs/types'
 import { env, initializeIntegration, REMOTE_TELEMETRY_ENVIRONMENTS } from '@stacksjs/env'
 import { createLogHqTransport } from '@stacksjs/logging/loghq'
 import { storagePath } from '@stacksjs/path'
+import mapshq from './mapshq'
 import services from './services'
 
 const loghq = {
@@ -50,6 +51,16 @@ export const loggingConfig = {
    * @default 'storage/logs/deployments.log'
    */
   deploymentsPath: storagePath('logs/deployments.log'),
+
+  /**
+   * **Retention**
+   *
+   * Daily log files (`stacks-YYYY-MM-DD.log`) older than this many days are
+   * deleted. They carry the request log lines (#102), so this is the request
+   * log retention the privacy policy states (#112, config/mapshq.ts
+   * `privacy.retention.requestLogsDays`). `LOG_RETENTION_DAYS` overrides it.
+   */
+  retentionDays: mapshq.privacy.retention.requestLogsDays,
 
   /**
    * **LogHQ**

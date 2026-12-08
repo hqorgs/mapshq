@@ -1,5 +1,6 @@
 import { defineModel } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
+import mapshq from '../../config/mapshq'
 
 export const ABUSE_ACTIONS = ['flagged', 'throttled', 'suspended'] as const
 export type AbuseAction = typeof ABUSE_ACTIONS[number]
@@ -18,6 +19,13 @@ export default defineModel({
 
   traits: {
     useTimestamps: true,
+    // Kept a year, then deleted by the framework's daily retention run
+    // (`gdpr/prune`, #112, config/mapshq.ts privacy.retention.abuseSignalsDays).
+    gdpr: {
+      basis: 'legitimate_interests',
+      purpose: 'Detecting and stopping scraping and enumeration (#67)',
+      retention: { days: mapshq.privacy.retention.abuseSignalsDays, action: 'delete' },
+    },
   },
 
   indexes: [

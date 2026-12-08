@@ -78,6 +78,8 @@ route.group({ prefix: '/legal/terms', middleware: ['auth', 'team'] }, () => {
 route.get('/team', 'Actions/Team/TeamContextAction').middleware(['auth', 'team'])
 route.get('/team/settings', 'Actions/Team/TeamSettingsAction').middleware(['auth', 'team', 'twoFactor'])
 route.patch('/team/settings', 'Actions/Team/UpdateTeamSettingsAction').middleware(['auth', 'team', 'twoFactor', teamCan('members.manage')])
+// All of the team's data as JSON (#112, app/Support/team-export.ts). It reads every table the team touches.
+route.get('/team/export', 'Actions/Team/ExportTeamDataAction').middleware(['auth', 'team', 'twoFactor', teamCan('data.export')]).rateLimit(5, 'hour')
 
 // The framework's people routes for a team (storage/framework/defaults/routes/dashboard.ts),
 // registered here first so they also pass the team two-factor requirement (#125): a

@@ -28,6 +28,11 @@ export default function (): void {
   // Batch geocoding file retention (config/mapshq.ts privacy.retention.batchFilesDays).
   schedule.job('PruneBatchJobsJob').daily()
 
+  // Expired connect codes, and rows left by deleted teams (#112,
+  // config/mapshq.ts privacy.retention). Models that declare `gdpr.retention`
+  // (abuse signals) are pruned by the framework's own daily run.
+  schedule.job('PruneExpiredDataJob').daily()
+
   // Keys harvesting the index through typeahead, scored per window (#67).
   // Matches config/mapshq.ts abuse.windowMinutes.
   schedule.job('DetectEnumerationJob').everyTenMinutes()

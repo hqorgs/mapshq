@@ -163,6 +163,7 @@
     "PruneAnalyticsEventsJob": true,
     "PruneAuditLogJob": true,
     "PruneBatchJobsJob": true,
+    "PruneExpiredDataJob": true,
     "PruneExportsJob": true,
     "PruneExtractsJob": true,
     "PruneGeofenceStateJob": true,

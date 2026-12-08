@@ -132,6 +132,7 @@ export const actions = {
   'Actions/Styles/ShowCustomStyleAction': '../../../app/Actions/Styles/ShowCustomStyleAction.ts',
   'Actions/Styles/ShowStyleAction': '../../../app/Actions/Styles/ShowStyleAction.ts',
   'Actions/Styles/UpdateCustomStyleAction': '../../../app/Actions/Styles/UpdateCustomStyleAction.ts',
+  'Actions/Team/ExportTeamDataAction': '../../../app/Actions/Team/ExportTeamDataAction.ts',
   'Actions/Team/TeamContextAction': '../../../app/Actions/Team/TeamContextAction.ts',
   'Actions/Team/TeamSecurityAction': '../../../app/Actions/Team/TeamSecurityAction.ts',
   'Actions/Team/TeamSettingsAction': '../../../app/Actions/Team/TeamSettingsAction.ts',
