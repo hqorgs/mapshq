@@ -2,6 +2,7 @@
 export { default as AbuseSignal } from '../../../app/Models/AbuseSignal'
 export { default as BuildArtifact } from '../../../app/Models/BuildArtifact'
 export { default as ChangelogEntry } from '../../../app/Models/ChangelogEntry'
+export { default as Correction } from '../../../app/Models/Correction'
 export { default as CountryCoverage } from '../../../app/Models/CountryCoverage'
 export { default as DataSource } from '../../../app/Models/DataSource'
 export { default as GeocodeBatch } from '../../../app/Models/GeocodeBatch'

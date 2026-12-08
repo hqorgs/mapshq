@@ -19,6 +19,8 @@ import { quoteSql } from './Staging'
 
 /** Lower is better. */
 export const PROVIDER_RANK: Readonly<Record<string, number>> = {
+  // Accepted address corrections (#152) win over every upstream source in conflation.
+  corrections: 0,
   national: 1,
   overture: 1,
   nad: 2,

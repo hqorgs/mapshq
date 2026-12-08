@@ -270,6 +270,14 @@ const mapshq = {
     maxImportRows: 5_000,
   },
 
+  /** Address corrections (`POST /v1/feedback`, #152, `app/Data/Corrections.ts`). */
+  corrections: {
+    /** Maximum correction submissions per API key in a rolling hour. */
+    maxPerKeyPerHour: 20,
+    /** Identical submissions from one key in 24 h that trigger abuse flagging and throttling. */
+    bulkDuplicateThreshold: 3,
+  },
+
   /** Shared `/v1` request parameters (#57, `app/Search/params.ts`). */
   params: {
     maxCountries: 10,

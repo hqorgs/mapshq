@@ -528,6 +528,38 @@ declare module '@stacksjs/database' {
       occurred_at: string
       team_id: number
     }
+    corrections: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      project_id: number
+      api_key_id: number
+      feature_id: string
+      kind: "wrong_position" | "wrong_details" | "missing" | "should_not_exist"
+      status: "pending" | "accepted" | "rejected" | "needs_info"
+      country: string
+      current_lat: number
+      current_lng: number
+      proposed_lat: number
+      proposed_lng: number
+      proposed_house_number: string
+      proposed_street: string
+      proposed_unit: string
+      proposed_city: string
+      proposed_region: string
+      proposed_postcode: string
+      note: string
+      contact_email: string
+      fingerprint: string
+      flagged_abuse: number
+      reviewer_id: number
+      decision_note: string
+      reviewed_at: string
+      applied_release: string
+    }
     country_coverages: {
       // columns
       id: number
@@ -622,7 +654,7 @@ declare module '@stacksjs/database' {
       name: string
       country: string
       region: string
-      provider: "overture" | "nad" | "openaddresses" | "national" | "osm" | "geonames" | "tiger"
+      provider: "corrections" | "overture" | "nad" | "openaddresses" | "national" | "osm" | "geonames" | "tiger"
       tier: "address" | "street" | "place" | "postcode"
       license_spdx: string
       license_name: string

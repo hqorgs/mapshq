@@ -57,3 +57,8 @@ route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'thro
   route.patch('/{id}', 'Actions/Overlay/UpdateOverlayAction').skipCsrf()
   route.delete('/{id}', 'Actions/Overlay/DeleteOverlayAction').skipCsrf()
 })
+
+// Address corrections feedback (#152): tight per-key cap enforced in SubmitCorrectionAction; never metered.
+route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
+  route.post('/feedback', 'Actions/Feedback/SubmitCorrectionAction').skipCsrf()
+})

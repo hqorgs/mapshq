@@ -9,6 +9,7 @@ export { default as ClusterStreetsJob } from '../../../app/Jobs/ClusterStreetsJo
 export { default as CollectTileUsageJob } from '../../../app/Jobs/CollectTileUsageJob'
 export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountryJob'
 export { default as DetectEnumerationJob } from '../../../app/Jobs/DetectEnumerationJob'
+export { default as ExportCorrectionsJob } from '../../../app/Jobs/ExportCorrectionsJob'
 export { default as GeocodeBatchJob } from '../../../app/Jobs/GeocodeBatchJob'
 export { default as PruneAuditLogJob } from '../../../app/Jobs/PruneAuditLogJob'
 export { default as PruneBatchJobsJob } from '../../../app/Jobs/PruneBatchJobsJob'

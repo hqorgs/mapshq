@@ -200,6 +200,9 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.get('/sources/{id}', 'Actions/Admin/ShowSourceAction')
   route.get('/coverage', 'Actions/Admin/AdminCoverageAction')
   route.get('/release', 'Actions/Admin/LiveReleaseAction')
+  // Address corrections moderation queue (#152).
+  route.get('/corrections', 'Actions/Admin/ListCorrectionsAction')
+  route.post('/corrections/{id}/review', 'Actions/Admin/ReviewCorrectionAction')
   // Customers and support (#127).
   route.get('/attention', 'Actions/Admin/Customers/AttentionAction')
   route.get('/customers', 'Actions/Admin/Customers/SearchCustomersAction')

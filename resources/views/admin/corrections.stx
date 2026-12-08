@@ -1,0 +1,163 @@
+<script server>
+/**
+ * Admin moderation queue for submitted address corrections (#152).
+ */
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Address corrections'
+const navActive = '/admin/corrections'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+interface CorrectionItem {
+  id: string
+  feature_id: string | null
+  kind: string
+  status: string
+  country: string
+  current: { lat: number, lng: number } | null
+  proposed: {
+    lat: number | null
+    lng: number | null
+    house_number: string | null
+    street: string | null
+    city: string | null
+    postcode: string | null
+  }
+  distance_delta_meters: number | null
+  note: string | null
+  flagged_abuse: boolean
+  decision_note: string | null
+  created_at: string | null
+}
+
+const loading = state(true)
+const error = state('')
+const notice = state('')
+const busy = state(false)
+const statusFilter = state('pending')
+const items = state<CorrectionItem[]>([])
+const decisionNote = state('')
+
+async function load(): Promise<void> {
+  loading.set(true)
+  error.set('')
+  try {
+    const qs = statusFilter() ? `?status=${encodeURIComponent(statusFilter())}` : ''
+    const res = await fetch(`/api/admin/corrections${qs}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    const data = await res.json().catch(() => ({}))
+    loading.set(false)
+    if (res.status !== 200) {
+      error.set(String(data?.error || 'Could not load corrections.'))
+      return
+    }
+    items.set(Array.isArray(data.corrections) ? data.corrections : [])
+  }
+  catch {
+    loading.set(false)
+    error.set('Network error loading corrections.')
+  }
+}
+
+async function decide(id: string, decision: 'accepted' | 'rejected' | 'needs_info'): Promise<void> {
+  error.set('')
+  notice.set('')
+  const note = decisionNote().trim() || `Marked ${decision} in moderation queue`
+  busy.set(true)
+  try {
+    const res = await fetch(`/api/admin/corrections/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify({ decision, note }),
+    })
+    const data = await res.json().catch(() => ({}))
+    busy.set(false)
+    if (res.status !== 200) {
+      error.set(String(data?.error || 'Could not update correction.'))
+      return
+    }
+    notice.set(`Correction ${id} marked ${decision}.`)
+    await load()
+  }
+  catch {
+    busy.set(false)
+    error.set('Network error updating correction.')
+  }
+}
+
+function setFilter(next: string): void {
+  statusFilter.set(next)
+  void load()
+}
+
+onMount(() => {
+  void load()
+})
+</script>
+
+@extends('admin')
+@section('content')
+<div class="flex flex-col gap-6 mx-auto max-w-6xl">
+  <header class="flex flex-wrap gap-4 items-baseline justify-between">
+    <div>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">Address corrections</h1>
+      <p class="mt-1 text-fg-muted text-sm">Review reports from <code>POST /v1/feedback</code>. Accepted rows export as <code>mapshq-corrections</code> in the next build.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('pending')">Pending</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('accepted')">Accepted</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('rejected')">Rejected</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('needs_info')">Needs info</button>
+    </div>
+  </header>
+
+  <p :if="error()" class="px-4 py-3 text-danger text-sm bg-danger-soft border border-danger rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</p>
+
+  <div class="flex gap-3 items-center p-4 bg-surface border border-line rounded-panel">
+    <label class="text-fg-muted text-xs">Decision note</label>
+    <input class="flex-1 px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Reason recorded in the audit log and sent to the reporter" :value="decisionNote()" @input="decisionNote.set($event.target.value)" />
+  </div>
+
+  <p :if="loading()" class="text-fg-muted text-sm">Loading corrections…</p>
+  <p :if="!loading() && !items().length" class="text-fg-muted text-sm">No corrections in this queue.</p>
+
+  <div :if="!loading() && items().length" class="flex flex-col gap-4">
+    <article :for="item in items()" class="p-5 bg-surface border border-line rounded-panel">
+      <div class="flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="font-mono text-fg text-xs">{{ item.id }}</span>
+          <span class="px-2 py-0.5 text-fg text-xs bg-canvas border border-line rounded-control">{{ item.kind }}</span>
+          <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-control">{{ item.country }}</span>
+          <span :if="item.flagged_abuse" class="px-2 py-0.5 text-danger text-xs bg-danger-soft border border-danger rounded-control">Flagged abuse</span>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="px-3 py-1.5 font-medium text-on-accent text-xs bg-accent-solid rounded-control" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
+          <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
+          <button type="button" class="px-3 py-1.5 text-danger text-xs bg-canvas border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
+        </div>
+      </div>
+
+      <div class="grid gap-4 grid-cols-1 md:grid-cols-2 mt-4 text-xs">
+        <div class="p-3 bg-canvas border border-line rounded-control">
+          <p class="font-medium text-fg-muted uppercase">Current</p>
+          <p class="mt-1 font-mono text-fg">{{ item.current ? `${item.current.lat.toFixed(5)}, ${item.current.lng.toFixed(5)}` : 'No current coordinate' }}</p>
+          <p :if="item.feature_id" class="mt-1 font-mono text-fg-muted">{{ item.feature_id }}</p>
+        </div>
+        <div class="p-3 bg-canvas border border-line rounded-control">
+          <p class="font-medium text-fg-muted uppercase">Proposed</p>
+          <p class="mt-1 font-mono text-fg">{{ item.proposed.lat !== null && item.proposed.lng !== null ? `${item.proposed.lat.toFixed(5)}, ${item.proposed.lng.toFixed(5)}` : 'No coordinate change' }}</p>
+          <p :if="item.distance_delta_meters !== null" class="mt-1 text-fg-muted">Shift: {{ item.distance_delta_meters }} m</p>
+          <p :if="item.proposed.street" class="mt-1 text-fg">{{ [item.proposed.house_number, item.proposed.street, item.proposed.city, item.proposed.postcode].filter(Boolean).join(', ') }}</p>
+        </div>
+      </div>
+
+      <p :if="item.note" class="mt-3 text-fg-muted text-sm">{{ item.note }}</p>
+      <p :if="item.decision_note" class="mt-2 text-fg-muted text-xs">Review note: {{ item.decision_note }}</p>
+    </article>
+  </div>
+</div>
+@endsection
