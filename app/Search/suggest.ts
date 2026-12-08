@@ -35,6 +35,7 @@ import { tokenize } from './Query/tokenize'
 import { rank } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
+import { matchUnit } from './tier2/UnitCodec'
 
 export interface SuggestConfig {
   /** Queries shorter than this (after trimming) return no results, not an error. */
@@ -244,11 +245,13 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
 
   // 4. Resolve and rank everything together.
   const candidates: RankCandidate[] = []
+  const FEW_UNITS_AUTO_EXPAND = 5
   hypotheses.forEach((h, i) => {
     const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
     for (const hit of hitLists[i] ?? []) {
       let resolution: Resolution | undefined
       let matchedUnit: string | undefined
+      let expandedUnits: Array<{ unit: string, location: { lat: number, lng: number } }> | undefined
       if (wantsAddress && hn && hit.document.kind === 'street') {
         const found = matches.get(probeKey(hit.document.id, hn))
         resolution = resolveHouseNumber({
@@ -257,23 +260,44 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           street: hit.document.location,
           maxInterpolationGapMeters: config.maxInterpolationGapMeters,
         })
+        const entryUnits = resolution.entry?.units
         if (h.unit && resolution.numberHit !== 'none') {
-          const unitVal = h.unit.value
-          const units = resolution.entry?.units
-          if (units?.length) {
-            const needle = unitVal.toLowerCase()
-            const matched = units.find(u => u.unit.toLowerCase() === needle)
-            if (matched) {
-              matchedUnit = matched.unit
-              resolution = { ...resolution, location: { lat: toDegrees(matched.latE6), lng: toDegrees(matched.lngE6) } }
+          const unitVal = h.unit.value.trim()
+          if (entryUnits?.length) {
+            if (!unitVal) {
+              // User typed a trailing designator (`10 Main St apt`): offer the building's units (#147).
+              expandedUnits = entryUnits.slice(0, params.limit).map(u => ({
+                unit: u.unit,
+                location: { lat: toDegrees(u.latE6), lng: toDegrees(u.lngE6) },
+              }))
             }
             else {
-              matchedUnit = unitVal
+              const matched = matchUnit(entryUnits, unitVal)
+              if (matched.exact) {
+                matchedUnit = matched.exact.unit
+                resolution = { ...resolution, location: { lat: toDegrees(matched.exact.latE6), lng: toDegrees(matched.exact.lngE6) } }
+              }
+              else if (!request.complete && matched.prefix.length > 0) {
+                expandedUnits = matched.prefix.slice(0, params.limit).map(u => ({
+                  unit: u.unit,
+                  location: { lat: toDegrees(u.latE6), lng: toDegrees(u.lngE6) },
+                }))
+              }
+              else {
+                matchedUnit = unitVal
+              }
             }
           }
-          else {
+          else if (unitVal) {
             matchedUnit = unitVal
           }
+        }
+        else if (!h.unit && !request.complete && resolution.numberHit === 'exact' && entryUnits?.length && entryUnits.length <= FEW_UNITS_AUTO_EXPAND) {
+          // Small multi-unit building: offer base address (if it is one) plus its units as follow-up suggestions (#147).
+          expandedUnits = entryUnits.map(u => ({
+            unit: u.unit,
+            location: { lat: toDegrees(u.latE6), lng: toDegrees(u.lngE6) },
+          }))
         }
       }
       const isAddress = Boolean(resolution && resolution.numberHit !== 'none')
@@ -283,7 +307,16 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         if (!isAddress && !wantsStreet)
           continue
       }
-      candidates.push({ hit, hypothesis: i, ...(resolution ? { resolution } : {}), ...(matchedUnit ? { unit: matchedUnit } : {}) })
+      if (expandedUnits?.length && resolution) {
+        // Keep the base address first when no unit designator was typed and the base itself is a valid address.
+        if (!h.unit && resolution.entry?.isAddress)
+          candidates.push({ hit, hypothesis: i, resolution })
+        for (const u of expandedUnits)
+          candidates.push({ hit, hypothesis: i, resolution: { ...resolution, location: u.location }, unit: u.unit })
+      }
+      else {
+        candidates.push({ hit, hypothesis: i, ...(resolution ? { resolution } : {}), ...(matchedUnit ? { unit: matchedUnit } : {}) })
+      }
     }
   })
   const ranked = rank(candidates, {

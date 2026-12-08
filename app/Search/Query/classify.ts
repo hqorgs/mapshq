@@ -218,6 +218,13 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     const top = current.candidates[0]!
     if (top.class === 'number' && top.houseNumber)
       seenNumber = true
+    // Trailing unit designator after a house number (`1600 Pennsylvania Ave apt` or `#`):
+    // treat as a unit designator even while still being typed (partial) so suggest can list units (#147).
+    const trailingDesignator = current.candidates.find(c => c.class === 'unit' && c.role === 'designator')
+    if (trailingDesignator && seenNumber && !next && current.segment === out[i - 1]?.segment) {
+      trailingDesignator.confidence = Math.max(trailingDesignator.confidence, 0.85)
+      current.candidates = sortCandidates(current.candidates)
+    }
     if (!next)
       continue
     if (next.segment !== current.segment)

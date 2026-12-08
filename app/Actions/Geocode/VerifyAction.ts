@@ -81,6 +81,7 @@ export default new Action({
       }
 
       const line = parseStringField(body.line, 'line', true)!
+      const unit = parseStringField(body.unit, 'unit', false, 64)
       const city = parseStringField(body.city, 'city', true)!
       const postalCode = parseStringField(body.postalCode ?? body.postal_code, 'postalCode', true)!
       const region = parseStringField(body.region, 'region', false)
@@ -108,6 +109,7 @@ export default new Action({
       const outcome = await verifyAddress(
         {
           line,
+          ...(unit ? { unit } : {}),
           city,
           postalCode,
           ...(region ? { region } : {}),

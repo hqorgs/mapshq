@@ -37,12 +37,14 @@ import { buildHypotheses } from './Query/hypotheses'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
 import { toDegrees } from './tier2/codec'
+import { matchUnit, normalizeUnit } from './tier2/UnitCodec'
 import { verifyKeyOf } from './tier2/verifyKey'
 
 export type VerifiedConfidence = 'rooftop' | 'interpolated' | 'street'
 
 export interface VerifyAddressInput {
   line: string
+  unit?: string
   city: string
   postalCode: string
   region?: string
@@ -54,6 +56,7 @@ export interface VerifyAddressInput {
 
 export interface VerifiedAddress {
   line: string
+  unit?: string
   city: string
   postalCode: string
   latitude: number
@@ -258,10 +261,6 @@ function localityAgrees(doc: StreetDocument, city: string): boolean {
   return names.some(name => name === city || name.includes(city) || city.includes(name))
 }
 
-function capitalize(word: string): string {
-  return word ? word[0]!.toUpperCase() + word.slice(1) : word
-}
-
 /** The standardized first line: the street as the release writes it, the number in the country's position. */
 function standardLine(profile: CountryProfile, street: string, houseNumber: string | undefined, unit: string | undefined): string {
   return formatAddress({ number: houseNumber ?? null, street, unit: unit ?? null }, profile)
@@ -328,25 +327,36 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   const streets = inCity.length ? inCity : docs
 
   const houseNumber = reading.houseNumber ? reading.houseNumber.number + reading.houseNumber.suffix : undefined
-  const unitText = reading.unit?.value ? `${capitalize(reading.unit.designator)} ${reading.unit.value.toUpperCase()}` : undefined
+  const requestedUnitRaw = input.unit?.trim() || (reading.unit?.value ? `${reading.unit.designator} ${reading.unit.value}` : undefined)
+  const unitText = requestedUnitRaw ? normalizeUnit(requestedUnitRaw) : undefined
   const release = hits.release || undefined
   const answer = (picked: KeyCandidate | null, degraded = false): KeyAttempt => {
     if (!picked)
       return { status: 'answer', result: null, degraded, ...(release ? { release } : {}) }
     const { doc, resolution } = picked
-    const unit = reading.unit?.value && resolution.entry?.units?.find(u => u.unit.toLowerCase() === reading.unit!.value.toLowerCase())
-    const location = unit ? { lat: toDegrees(unit.latE6), lng: toDegrees(unit.lngE6) } : (resolution.location ?? doc.location)
+    const unitLookup = requestedUnitRaw && resolution.entry?.units?.length
+      ? matchUnit(resolution.entry.units, requestedUnitRaw).exact
+      : undefined
+    const resolvedUnit = unitLookup ? unitLookup.unit : unitText
+    const location = unitLookup ? { lat: toDegrees(unitLookup.latE6), lng: toDegrees(unitLookup.lngE6) } : (resolution.location ?? doc.location)
     const number = resolution.numberHit === 'none' ? houseNumber : (resolution.houseNumber ?? houseNumber)
     const source = resolution.sources[0] ?? doc.source ?? 'mapshq'
     const region = doc.display?.region ?? input.region?.trim()
+    // When the building has known units in Tier 2 and the requested unit is absent,
+    // downgrade rooftop to interpolated so callers know the unit itself was not confirmed (#147).
+    const unitConfirmed = !requestedUnitRaw || !resolution.entry?.units?.length || Boolean(unitLookup)
+    const confidence: VerifiedConfidence = !unitConfirmed && resolution.confidence === 'rooftop'
+      ? 'interpolated'
+      : resolution.confidence
     const result: VerifiedAddress = {
-      line: standardLine(profile, doc.display?.street ?? doc.name, number, unit ? `${capitalize(reading.unit!.designator)} ${unit.unit}` : unitText),
+      line: standardLine(profile, doc.display?.street ?? doc.name, number, resolvedUnit),
+      ...(resolvedUnit ? { unit: resolvedUnit } : {}),
       city: doc.display?.locality ?? input.city.trim(),
       postalCode: standardPostcode(country, resolution.postcode ?? input.postalCode),
       latitude: location.lat,
       longitude: location.lng,
       source,
-      confidence: resolution.confidence,
+      confidence,
       ...(region ? { region } : {}),
       country,
     }
@@ -456,8 +466,10 @@ async function verifyBySearch(input: VerifyAddressInput, country: string | undef
   const region = (typeof props.state === 'string' && props.state.trim()) || input.region?.trim() || undefined
   const resultCountry = (typeof props.country_code === 'string' && props.country_code.trim().toUpperCase()) || country
 
+  const unitProp = typeof props.unit === 'string' && props.unit.trim() ? props.unit.trim() : (input.unit?.trim() ? normalizeUnit(input.unit) : undefined)
   const verified: VerifiedAddress = {
     line: buildLine(best, input, resultCountry),
+    ...(unitProp ? { unit: unitProp } : {}),
     city,
     postalCode: resultCountry ? standardPostcode(resultCountry, postalCode) : postalCode,
     latitude: best.center.lat,

@@ -23,6 +23,7 @@ import { formatResults } from './format'
 import { findUnitById, postcodeCandidate } from './postcodes'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
+import { matchUnit } from './tier2/UnitCodec'
 
 export interface RetrieveOutcome {
   body: ResultEnvelope
@@ -95,7 +96,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
       throw new ApiError('not_found', `No address ${ref.number} on this street in the current release`)
     }
     const matchedUnit = ref.unit && res.entry?.units?.length
-      ? res.entry.units.find(u => u.unit.toLowerCase() === ref.unit!.toLowerCase())
+      ? matchUnit(res.entry.units, ref.unit).exact
       : undefined
     const location = matchedUnit
       ? { lat: toDegrees(matchedUnit.latE6), lng: toDegrees(matchedUnit.lngE6) }
