@@ -101,11 +101,14 @@ env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/u
 
 ## Performance
 
-The budgets are measured on what the production server sends. The test starts the server itself
-with `NODE_ENV=production`, on a free port with the suite's `.env` (never `.env.production`), unless
-`PERF_BASE_URL` names a server that is already running.
+The budgets are measured on what the production servers send. The test starts the site and the
+API itself with `NODE_ENV=production`, on free ports, as `config/cloud.ts` runs them, unless
+`PERF_BASE_URL` names a site that is already running. They use the suite's own throwaway database,
+which the test migrates first. `NODE_ENV=production` also makes Bun read `.env.production`. Without
+that file's private key every value in it stays encrypted and unused, and the test refuses to start
+where the key is available.
 
-**JavaScript per route.** For each public route, the test fetches every script the page loads and
+**JavaScript per route.** For each public route and each dashboard page, the test fetches every script the page loads and
 gzips it, as a browser with an empty cache would receive it. It reports two numbers: the script
 that blocks the first paint (a classic `<script src>` in the head) and the total. The stx runtime,
 65 KB, is the floor on every page. Each budget is set about 10 per cent over the route's measured
@@ -115,6 +118,22 @@ weight, so any growth is a deliberate choice.
 |---|---|---|
 | Marketing, legal, coverage | 72 KB | 110 KB |
 | Sign in, register, password reset | 77 KB | 117 KB |
+| Dashboard pages | 76 KB | 131 KB |
+| Dashboard overview | 86 KB | 140 KB |
+| API keys | 85 KB | 143 KB |
+| Usage | 92 KB | 150 KB |
+| Playground | 395 KB | 460 KB |
+
+For the dashboard, the test registers a member through the real sign-up form and weighs each page
+with that session.
+
+Import stx composables from their own module (`@stacksjs/stx/composables/use-keyboard`), not from
+the barrel. A page's module registry serves an imported module whole, and the barrel added 38 KB of
+blocking script to every dashboard page (stacksjs/stx#2333).
+
+The playground's map imports ts-maps and follows the page's state, so it can't be a deferred
+island. Until stx can load a module lazily (stacksjs/stx#2332), the playground is held to its
+current weight.
 
 The coverage map is a `client="visible"` island, so ts-maps (288 KB) loads when the map scrolls
 into view. stx 38194788653 makes that work. Until a release with that change is installed, the
@@ -122,7 +141,7 @@ coverage page still loads ts-maps in the head and has a higher budget of 390 KB 
 in total.
 
 **Web vitals.** With `PERF_LIGHTHOUSE=1` the test runs Lighthouse's mobile profile (a mid-range
-phone on a throttled connection) on every route above. Each route must stay under these bars:
+phone on a throttled connection) on every public route above. Each route must stay under these bars:
 
 | Metric | Bar |
 |---|---|
@@ -131,21 +150,20 @@ phone on a throttled connection) on every route above. Each route must stay unde
 | Cumulative layout shift | 0.1 |
 
 ```bash
-env DB_DATABASE_PATH=database/agent-settings.sqlite bun test ./tests/perf/budgets.test.ts
+bun test ./tests/perf/budgets.test.ts
 ```
 
 ```bash
-env DB_DATABASE_PATH=database/agent-settings.sqlite PERF_LIGHTHOUSE=1 bun test ./tests/perf/budgets.test.ts
+PERF_LIGHTHOUSE=1 bun test ./tests/perf/budgets.test.ts
 ```
 
 Lighthouse needs Chrome or Chromium. The helper finds an installed copy, or uses `CHROME_PATH`.
 Reports go to `storage/framework/testing/lighthouse/`; CI keeps them as the `lighthouse` artifact.
 
-The dashboard routes need a signed-in session, so they have no budget yet, either for JavaScript
-or for web vitals. The playground is the heaviest page, because its map loads with it.
+Lighthouse does not run on the dashboard: the Stacks helper cannot send the session cookie yet.
 
 ## In CI
 
 `.github/workflows/ci.yml` runs the accessibility, translation, dark-mode and JavaScript checks in
-the `test` job. The `performance` job starts the production server and runs the budgets with
+the `test` job. The `performance` job starts the production servers and runs the budgets with
 Lighthouse. A failing check turns the commit on `main` red and notifies its author.

@@ -27,7 +27,9 @@ defineClientPayload({ commands })
 
 <script client>
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
-import { useHotkey } from '@stacksjs/stx/composables'
+// The composable's own module, not the barrel: a page's module registry
+// serves an imported module whole, and the barrel is every composable (#130).
+import { useHotkey } from '@stacksjs/stx/composables/use-keyboard'
 
 const navOpen = state(false)
 const paletteOpen = state(false)

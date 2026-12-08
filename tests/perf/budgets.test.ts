@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { config } from '@stacksjs/config'
+import { refreshDatabase } from '@stacksjs/testing/database'
 import { auditLighthouse, formatLighthouseResult } from '@stacksjs/testing/lighthouse'
 
 /**
@@ -9,15 +11,20 @@ import { auditLighthouse, formatLighthouseResult } from '@stacksjs/testing/light
  * Two layers. Always: every public route's JavaScript, fetched and gzipped
  * as a browser on a cold cache would receive it, split into what blocks the
  * first paint (a classic `<script src>` in the head) and everything the page
- * loads. With `PERF_LIGHTHOUSE=1`: Lighthouse on a mid-range phone profile,
+ * loads, and the same for every dashboard page, signed in. With `PERF_LIGHTHOUSE=1`: Lighthouse on a mid-range phone profile,
  * holding largest contentful paint, total blocking time (the lab stand-in
  * for interaction latency) and layout shift under their bars. CI runs both
  * in the performance job; a failing budget blocks the merge.
  *
- * The server is the production one (`NODE_ENV=production`: minified client
- * code, no debug bar), started here on a free port unless `PERF_BASE_URL`
- * names one already running. It reads the same `.env` as the rest of the
- * suite, never `.env.production`.
+ * The servers are the production ones (`NODE_ENV=production`: minified client
+ * code, no debug bar), the site and the API it proxies sign-in to, as
+ * config/cloud.ts runs them, started here on free ports unless
+ * `PERF_BASE_URL` names a site already running. They run on this suite's
+ * own throwaway database, migrated here, so the pages read real (empty)
+ * tables and the dashboard has a member to sign in. `NODE_ENV=production`
+ * makes Bun and the env layer read `.env.production` too; without its private
+ * key every value there stays encrypted and unused, and the run refuses to
+ * start where that key is at hand.
  */
 
 /** Largest contentful paint, total blocking time and cumulative layout shift on Lighthouse's mobile profile. */
@@ -56,6 +63,40 @@ export const ROUTES: Record<string, RouteBudget> = {
 }
 
 /*
+ * The dashboard pages, as a member who has just signed up receives them: the
+ * runtime plus each page's modules, with the same ten per cent of headroom.
+ * The overview, keys and usage pages carry their charts and key fields. The
+ * playground's map imports ts-maps (288 KB gzipped) and is wired to the page's
+ * state, so it cannot be a deferred island; until stx can load a module lazily
+ * (stacksjs/stx#2332) the playground is held to what it weighs. Lighthouse
+ * does not run here: it cannot send the session cookie.
+ */
+const DASHBOARD_PAGE: RouteBudget = { blockingKb: 76, totalKb: 131 }
+
+export const DASHBOARD_ROUTES: Record<string, RouteBudget> = {
+  '/dashboard': { blockingKb: 86, totalKb: 140 },
+  '/dashboard/keys': { blockingKb: 85, totalKb: 143 },
+  '/dashboard/usage': { blockingKb: 92, totalKb: 150 },
+  '/dashboard/playground': { blockingKb: 395, totalKb: 460 },
+  '/dashboard/billing': DASHBOARD_PAGE,
+  '/dashboard/projects': DASHBOARD_PAGE,
+  '/dashboard/members': DASHBOARD_PAGE,
+  '/dashboard/audit': DASHBOARD_PAGE,
+  '/dashboard/webhooks': DASHBOARD_PAGE,
+  '/dashboard/batches': DASHBOARD_PAGE,
+  '/dashboard/datasets': DASHBOARD_PAGE,
+  '/dashboard/exports': DASHBOARD_PAGE,
+  '/dashboard/extracts': DASHBOARD_PAGE,
+  '/dashboard/overlays': DASHBOARD_PAGE,
+  '/dashboard/styles': DASHBOARD_PAGE,
+  '/dashboard/enterprise': DASHBOARD_PAGE,
+  '/dashboard/settings': DASHBOARD_PAGE,
+  '/dashboard/settings/profile': DASHBOARD_PAGE,
+  '/dashboard/settings/security': DASHBOARD_PAGE,
+  '/dashboard/settings/notifications': DASHBOARD_PAGE,
+}
+
+/*
  * The coverage map is a `client="visible"` island, so ts-maps (288 KB
  * gzipped) belongs with it rather than in front of the first paint. stx
  * 38194788653 does that; until a release carrying it is installed, the
@@ -70,7 +111,7 @@ if (!islandModulesReleased)
 
 const lighthouse = Bun.env.PERF_LIGHTHOUSE === '1'
 let base = Bun.env.PERF_BASE_URL ?? ''
-let server: ReturnType<typeof Bun.spawn> | null = null
+const servers: ReturnType<typeof Bun.spawn>[] = []
 
 function freePort(): number {
   const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } })
@@ -79,44 +120,65 @@ function freePort(): number {
   return port
 }
 
-async function startServer(): Promise<string> {
-  if (Bun.env.APP_ENV === 'production')
-    throw new Error('Refusing to start a server with APP_ENV=production: the budgets run against local data.')
-  const port = freePort()
+function spawnServer(entry: string, env: Record<string, string>): ReturnType<typeof Bun.spawn> {
   // Its own process group, so the server and anything it spawns go together.
-  server = Bun.spawn(['bun', 'node_modules/@stacksjs/buddy/dist/serve-entry.js'], {
-    env: { ...Bun.env, NODE_ENV: 'production', APP_DEBUG: 'false', PORT: String(port), PORT_API: String(freePort()) },
+  const server = Bun.spawn(['bun', entry], {
+    env: { ...Bun.env, NODE_ENV: 'production', APP_DEBUG: 'false', ...env },
     stdout: 'ignore',
     stderr: 'pipe',
     detached: true,
   })
-  const url = `http://127.0.0.1:${port}`
+  servers.push(server)
+  return server
+}
+
+/** Waits until `url` answers as `ready` says, failing early when a server exits. */
+async function answering(url: string, ready = (status: number): boolean => status < 500): Promise<void> {
   const deadline = Date.now() + 90_000
   while (Date.now() < deadline) {
-    if (server.exitCode !== null)
-      throw new Error(`The server exited with ${server.exitCode}: ${await new Response(server.stderr as ReadableStream).text()}`)
+    for (const server of servers) {
+      if (server.exitCode !== null)
+        throw new Error(`A server exited with ${server.exitCode}: ${await new Response(server.stderr as ReadableStream).text()}`)
+    }
     try {
-      if ((await fetch(url, { redirect: 'manual' })).status < 500)
-        return url
+      if (ready((await fetch(url, { redirect: 'manual' })).status))
+        return
     }
     catch {
       // Not listening yet.
     }
     await Bun.sleep(250)
   }
-  throw new Error('The server did not answer within 90 seconds.')
+  throw new Error(`${url} did not answer within 90 seconds.`)
 }
 
-function stopServer(): void {
-  if (!server)
-    return
-  try {
-    process.kill(-server.pid, 'SIGKILL')
+async function startServers(): Promise<string> {
+  if (Bun.env.APP_ENV === 'production')
+    throw new Error('Refusing to start a server with APP_ENV=production: the budgets run against local data.')
+  if (Bun.env.DOTENV_PRIVATE_KEY_PRODUCTION || (existsSync('.env.keys') && /^DOTENV_PRIVATE_KEY_PRODUCTION=/m.test(readFileSync('.env.keys', 'utf8'))))
+    throw new Error('Refusing to start a server that could decrypt .env.production: the budgets run against local data.')
+  // The suite's database is migrated on first use; the servers use it before this process does.
+  await refreshDatabase()
+  const port = freePort()
+  const apiPort = freePort()
+  spawnServer('node_modules/@stacksjs/actions/dist/serve/api.js', { PORT: String(apiPort), HOST: '127.0.0.1' })
+  spawnServer('node_modules/@stacksjs/buddy/dist/serve-entry.js', { PORT: String(port), PORT_API: String(apiPort), API_URL: `http://127.0.0.1:${apiPort}` })
+  // Any answer from the API means it is listening; the site must render.
+  await answering(`http://127.0.0.1:${apiPort}/`, () => true)
+  const url = `http://127.0.0.1:${port}`
+  await answering(url)
+  return url
+}
+
+function stopServers(): void {
+  for (const server of servers.splice(0)) {
+    try {
+      process.kill(-server.pid, 'SIGKILL')
+    }
+    catch {
+      // Already gone.
+    }
   }
-  catch {
-    // Already gone.
-  }
-  server = null
 }
 
 const gzipped = new Map<string, Promise<number>>()
@@ -140,8 +202,8 @@ interface RouteWeight {
 }
 
 /** The scripts a cold load of `route` downloads before and after the first paint. */
-async function weigh(route: string): Promise<RouteWeight> {
-  const res = await fetch(new URL(route, base), { redirect: 'manual' })
+async function weigh(route: string, headers: Record<string, string> = {}): Promise<RouteWeight> {
+  const res = await fetch(new URL(route, base), { redirect: 'manual', headers: { Accept: 'text/html', ...headers } })
   expect(res.status).toBe(200)
   const html = await res.text()
   const headEnd = html.search(/<\/head>/i)
@@ -171,31 +233,69 @@ async function weigh(route: string): Promise<RouteWeight> {
   return weight
 }
 
+/** A double-submit CSRF pair, as the browser sends with every form post. */
+const csrf = crypto.randomUUID().replaceAll('-', '')
+const FORM_HEADERS = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': `X-CSRF-Token=${csrf}`, 'X-CSRF-Token': csrf }
+
+/** Registers a member through the real form and returns its session cookie. */
+async function signUp(): Promise<string> {
+  const password = `Pb1!${crypto.randomUUID()}`
+  const res = await fetch(new URL('/register', base), {
+    method: 'POST',
+    headers: FORM_HEADERS,
+    body: JSON.stringify({
+      name: 'Performance budgets',
+      email: `perf-${crypto.randomUUID()}@mapshq.test`,
+      password,
+      password_confirmation: password,
+      terms_accepted: true,
+      terms_version: config.auth.registration?.terms?.version,
+      _hp: '',
+      _renderedMs: 10_000,
+    }),
+  })
+  const cookie = res.headers.getSetCookie().find(line => line.startsWith('auth-token='))
+  if (res.status !== 200 || !cookie)
+    throw new Error(`Registering a member answered ${res.status}: ${await res.text()}`)
+  return cookie.split(';')[0]!
+}
+
 const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`
 
 describe('performance budgets (#130)', () => {
   beforeAll(async () => {
     if (!base)
-      base = await startServer()
+      base = await startServers()
   }, 120_000)
 
   afterAll(() => {
-    stopServer()
+    stopServers()
   })
 
+  async function hold(route: string, budget: RouteBudget, headers?: Record<string, string>): Promise<void> {
+    const weight = await weigh(route, headers)
+    const detail = `${route}: ${kb(weight.blocking)} blocking (${weight.blockers.join(', ') || 'none'}), ${kb(weight.total)} in all`
+    // The weights in the log show how close each route runs to its budget.
+    console.info(`${detail}; budget ${budget.blockingKb} / ${budget.totalKb} KB`)
+    if (weight.blocking > budget.blockingKb * 1024)
+      throw new Error(`${detail}; the budget is ${budget.blockingKb} KB blocking`)
+    if (weight.total > budget.totalKb * 1024)
+      throw new Error(`${detail}; the budget is ${budget.totalKb} KB in all`)
+  }
+
   describe('JavaScript per route, gzipped', () => {
-    for (const [route, budget] of Object.entries(ROUTES)) {
-      it(route, async () => {
-        const weight = await weigh(route)
-        const detail = `${route}: ${kb(weight.blocking)} blocking (${weight.blockers.join(', ') || 'none'}), ${kb(weight.total)} in all`
-        // The weights in the log show how close each route runs to its budget.
-        console.info(`${detail}; budget ${budget.blockingKb} / ${budget.totalKb} KB`)
-        if (weight.blocking > budget.blockingKb * 1024)
-          throw new Error(`${detail}; the budget is ${budget.blockingKb} KB blocking`)
-        if (weight.total > budget.totalKb * 1024)
-          throw new Error(`${detail}; the budget is ${budget.totalKb} KB in all`)
-      }, 30_000)
-    }
+    for (const [route, budget] of Object.entries(ROUTES))
+      it(route, () => hold(route, budget), 30_000)
+  })
+
+  describe('JavaScript per dashboard page, gzipped, signed in', () => {
+    let cookie = ''
+    beforeAll(async () => {
+      cookie = await signUp()
+    }, 30_000)
+
+    for (const [route, budget] of Object.entries(DASHBOARD_ROUTES))
+      it(route, () => hold(route, budget, { Cookie: cookie }), 30_000)
   })
 
   describe.skipIf(!lighthouse)('web vitals on a mid-range phone', () => {

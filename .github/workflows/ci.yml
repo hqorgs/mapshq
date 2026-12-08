@@ -182,14 +182,12 @@ jobs:
       - name: Set Application Key
         run: bun buddy key:generate
 
-      # The pages read their tables (plans, coverage, posts) as they render.
-      - name: Migrate the database
-        run: bun buddy migrate
-
-      # tests/perf/budgets.test.ts starts the production server itself
-      # (NODE_ENV=production, minified client code, no debug bar), weighs every
-      # public route's JavaScript and, with PERF_LIGHTHOUSE=1, holds LCP, TBT
-      # and CLS on Lighthouse's mobile profile against the runner's Chrome.
+      # tests/perf/budgets.test.ts migrates the suite's throwaway database and
+      # starts the production site and API on it (NODE_ENV=production, minified
+      # client code, no debug bar). It weighs every public route's JavaScript and,
+      # signed in as a member it registers, every dashboard page's. With
+      # PERF_LIGHTHOUSE=1 it holds LCP, TBT and CLS on the public routes on
+      # Lighthouse's mobile profile against the runner's Chrome.
       # docs/quality.md lists the bars.
       - name: Performance budgets
         env:

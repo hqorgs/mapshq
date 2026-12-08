@@ -49,7 +49,7 @@ const initialQuery = typeof query !== 'undefined' ? String(query.q ?? '').slice(
 <script client>
 import type { DebugEntry, LatLng, PlaygroundMode, PlaygroundQuery, PlaygroundRequest, PlaygroundResult } from '../../components/PlaygroundState'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
-import { copyToClipboard } from '@stacksjs/stx/composables'
+import { copyToClipboard } from '@stacksjs/stx/composables/use-clipboard'
 import {
   bboxFromCorners,
   blendFromShares,
