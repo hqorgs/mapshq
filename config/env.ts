@@ -366,7 +366,7 @@ const envSchema = defineEnv({
   },
 
   MAIL_MAILER: {
-    validation: schema.enum(['ses', 'sendgrid', 'mailgun', 'mailtrap', 'smtp', 'log', 'capture']),
+    validation: schema.enum(['commshq', 'ses', 'sendgrid', 'mailgun', 'mailtrap', 'smtp', 'log', 'capture']),
     default: 'ses',
   },
 

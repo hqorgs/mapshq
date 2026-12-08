@@ -1,13 +1,25 @@
 import type { EmailConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 
+/**
+ * Mail goes out through CommsHQ (#104). In production and staging that is
+ * `buddy hq:connect commshq`'s `COMMSHQ_KEY`; without it every send fails
+ * loudly rather than quietly going nowhere. Local development names its own
+ * mailer in `.env` (`MAIL_MAILER=smtp`, the `buddy mail:dev` catcher), and
+ * test runs capture mail, both of which the framework prefers over this default.
+ *
+ * Transactional mail is from a no-reply address on mapshq.org; customers who
+ * need a person write to support (`config/mapshq.ts` `support.email`).
+ */
 export default {
+  default: 'commshq',
+
   from: {
-    name: env.MAIL_FROM_NAME || 'Mapshq',
-    address: env.MAIL_FROM_ADDRESS || 'hello@example.com',
+    name: env.MAIL_FROM_NAME || 'MapsHQ',
+    address: env.MAIL_FROM_ADDRESS || 'no-reply@mapshq.org',
   },
 
-  domain: env.MAIL_DOMAIN || env.APP_DOMAIN || 'example.com',
+  domain: env.MAIL_DOMAIN || env.APP_DOMAIN || 'mapshq.org',
   mailboxes: [],
   forwards: {},
   url: env.APP_URL || 'mapshq.localhost',

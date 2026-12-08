@@ -28,10 +28,6 @@ export async function sendSubscriptionConfirmation(options: SubscriptionConfirma
 
   await mail.send({
     to: [to],
-    from: {
-      name: config.email.from?.name || appName,
-      address: config.email.from?.address || 'hello@stacksjs.com',
-    },
     subject: `Welcome to ${appName}!`,
     html,
     text,
