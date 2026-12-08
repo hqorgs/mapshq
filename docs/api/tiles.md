@@ -7,8 +7,8 @@ answer to the Worker ahead of time (#159).
 
 ## TileJSON and attribution
 
-`GET /v1/tiles.json` returns the Worker's own TileJSON for `tiles.mapshq.org` (app/Tiles/tilejson.ts,
-#161). The current archive in the tile URLs (`/planet/<build>/{z}/{x}/{y}.pbf`), the vector layers
+`GET /v1/tiles.json` returns the Worker's own TileJSON for `tiles.mapshq.org` (#161,
+app/Tiles/tilejson.ts). The current archive in the tile URLs (`/planet/<build>/{z}/{x}/{y}.pbf`), the vector layers
 and the name and attribution the Worker presents on that host pass through unchanged. The API adds
 only the caller's key: every tile URL gets `?key=<publishable key>`, as the Worker writes them for a
 TileJSON requested with `?key=`, so a map library loads each tile with the key.
