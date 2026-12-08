@@ -15,9 +15,10 @@ whole index in RAM and rebuilds it from disk on every start.
 areas.
 
 - `streets`: `name`, `name_alt[]`, `locality[]`, `region[]`, `postcodes[]`, `country` (filter only,
-  no facet), `location` (geopoint), `importance` (int32, default sort); display fields
-  `d_street`, `d_locality`, `d_region`, `d_postcode` and `n_addr` stored with `index: false`. No
-  facets, no infix. Token separators `- / ' . ,`.
+  no facet), `cell` (int32 0.5° coarse grid cell for proximity filtering, #221), `importance` (int32,
+  default sort); street coordinates (`lat`, `lng`) and display fields (`d_street`, `d_locality`,
+  `d_region`, `d_postcode`, `d_names`, `n_addr`) are stored with `index: false`. Places and postcode
+  areas keep `location` (geopoint). No facets, no infix. Token separators `- / ' . ,`.
 - `places`: the same shape with `kind` (filterable) and `population` (stored, not indexed).
 - All text is folded by the one normalizer (`app/Search/normalize.ts`, #31) at build and query time.
 
@@ -38,9 +39,9 @@ its conformance suite (#14).
 |---|---|---|
 | Launch addresses in Overture | 323,991,459 | B0 |
 | Tier 1 street documents | 17.6M to 20.3M (incl. ~2.6M estimated for countries Overture lacks) | B0 |
-| Typesense marginal memory per street document | 171 bytes worst (France), 150 (Germany) | B1 |
+| Typesense marginal memory per street document | 171 bytes with geopoint, **~114 bytes** with `cell` int32 (#221: 110 B no-geopoint + 4 B int32) | B1 / #221 |
 | Typesense first-import overhead | ~235 MB | B1 |
-| **Tier 1 at the B0 upper bound** | **3.71 GB** | B1 |
+| **Tier 1 at the B0 upper bound** | **2.54 GB** with `cell` (#221; down from 3.71 GB with geopoint) | B1 / #221 |
 | Import throughput | 28,000 to 42,000 documents/s | B1 |
 | Tier 2 size per address | 8.63 bytes (France, 26M addresses, lossless round trip) | B5 |
 | **Tier 2 for NA + EU** | **2.39 GB (Overture countries), 2.83 GB with the gap countries** | B5 |
@@ -71,14 +72,14 @@ Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75
 - **At the full B0 upper bound the margin is thin.** With about 2.1 GB of page cache, 74 to 88% of
   Tier 2 stays cached. B5 measured p95 around 0.6 to 0.8 ms at that level on a local SSD: under the
   1 ms target, without room to grow. B2 (#6) measures it on `m7g.large` with the store on gp3.
-- **The lever that makes 8 GiB comfortable is the indexed geopoint.** B1 measured 110 bytes per
-  street without it against 171 with it: 1.24 GB at the upper bound, which leaves about 3.3 GB of
-  page cache, more than all of Tier 2. Typesense uses the geopoint for the proximity sort in
-  `TypesenseStreetIndex` and for nearest-street lookups. Reverse lookups already have the Tier 2
-  quadkey cells; the proximity sort needs a cheaper key (a coarse cell id to filter the near
-  hypothesis on, with distance left to the reranker, which already weighs it). That change and its
-  memory and quality measurement are tracked in #221. It lands before the full release is
-  imported, not before the first deploy.
+- **The indexed geopoint is replaced on street documents (#221).** B1 measured 110 bytes per
+  street without `location` against 171 with it; adding an `int32` 0.5° coarse `cell` field (+4 B)
+  and storing `lat`/`lng` unindexed (`index: false`) brings Tier 1 at the B0 upper bound down to
+  **~2.54 GB** (under the 2.6 GB target), leaving **~3.3 GB** of page cache on the 8 GiB box — more
+  than all of Tier 2. `TypesenseStreetIndex` pairs each proximity query with a 3×3 `cell` filter
+  sub-query and lets the reranker score exact haversine distance; address-level reverse geocoding
+  reads Tier 2's zoom-16 quadkey `cell` table directly (#140) with coarse-cell street fallback.
+  `buddy bench:index-ram` exposes the `coarse-cell` variant to re-verify on full country imports.
 
 ## Decision rule
 

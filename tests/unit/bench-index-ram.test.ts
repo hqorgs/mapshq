@@ -21,6 +21,11 @@ describe('benchmark B1', () => {
     expect(schema.fields.filter(f => f.name.startsWith('d_')).every(f => f.index === false)).toBe(true)
     expect(schema.fields.some(f => f.facet === true)).toBe(false)
     expect((streetsSchema('s', 'no-geopoint') as { fields: Array<{ name: string }> }).fields.some(f => f.name === 'location')).toBe(false)
+    const coarse = streetsSchema('s', 'coarse-cell') as { fields: Array<{ name: string, type: string, index?: boolean }> }
+    expect(coarse.fields.some(f => f.name === 'location')).toBe(false)
+    expect(coarse.fields.find(f => f.name === 'cell')?.type).toBe('int32')
+    expect(coarse.fields.find(f => f.name === 'lat')).toMatchObject({ type: 'float', index: false })
+    expect(coarse.fields.find(f => f.name === 'lng')).toMatchObject({ type: 'float', index: false })
   })
 
   it('builds one street query per sample', () => {

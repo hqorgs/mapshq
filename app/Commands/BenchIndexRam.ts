@@ -8,6 +8,7 @@ import { path } from '@stacksjs/path'
 import { ExitCode } from '@stacksjs/types'
 import type { Reading, Variant } from '../Data/bench/indexRam'
 import { addressDocsSql, addressSchema, B0_STREET_DOCUMENTS, SAMPLES, slope, streetDocsSql, streetsSchema, VARIANTS, verdict } from '../Data/bench/indexRam'
+import { geoCell } from '../Search/TypesenseStreetIndex'
 
 interface Options { release: string, extract: boolean, measure: boolean, out: string, departement: string }
 
@@ -104,6 +105,13 @@ async function measure(engine: Engine, file: string, schema: Record<string, unkn
     for (const line of lines) {
       if (!line) continue
       const doc = JSON.parse(line) as Record<string, unknown>
+      if (fields.has('cell') && Array.isArray(doc.location) && doc.location.length === 2) {
+        const lat = Number(doc.location[0])
+        const lng = Number(doc.location[1])
+        doc.cell = geoCell(lat, lng)
+        doc.lat = lat
+        doc.lng = lng
+      }
       batch.push(JSON.stringify(Object.fromEntries(Object.entries(doc).filter(([k, v]) => fields.has(k) && v !== null))))
       done++
       if (batch.length >= 10_000) await flush()

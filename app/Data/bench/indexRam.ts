@@ -24,8 +24,8 @@ export const SAMPLES: Sample[] = [
 /** The B0 Tier 1 estimate this benchmark extrapolates to (docs/benchmarks/b0.md, upper bound). */
 export const B0_STREET_DOCUMENTS = 20_250_266
 
-export type Variant = 'full' | 'no-name-alt' | 'no-geopoint' | 'no-postcodes' | 'with-hn-range'
-export const VARIANTS: Variant[] = ['full', 'no-name-alt', 'no-geopoint', 'no-postcodes', 'with-hn-range']
+export type Variant = 'full' | 'no-name-alt' | 'no-geopoint' | 'coarse-cell' | 'no-postcodes' | 'with-hn-range'
+export const VARIANTS: Variant[] = ['full', 'no-name-alt', 'no-geopoint', 'coarse-cell', 'no-postcodes', 'with-hn-range']
 
 interface Field { name: string, type: string, optional?: boolean, index?: boolean, facet?: boolean, sort?: boolean }
 
@@ -49,6 +49,14 @@ export function streetsSchema(name: string, variant: Variant = 'full'): Record<s
   let chosen = fields
   if (variant === 'no-name-alt') chosen = fields.filter(f => f.name !== 'name_alt')
   if (variant === 'no-geopoint') chosen = fields.filter(f => f.name !== 'location')
+  if (variant === 'coarse-cell') {
+    chosen = [
+      ...fields.filter(f => f.name !== 'location'),
+      { name: 'cell', type: 'int32', optional: true },
+      { name: 'lat', type: 'float', index: false, optional: true },
+      { name: 'lng', type: 'float', index: false, optional: true },
+    ]
+  }
   if (variant === 'no-postcodes') chosen = fields.filter(f => f.name !== 'postcodes')
   if (variant === 'with-hn-range') chosen = [...fields, { name: 'hn_min', type: 'int32', optional: true }, { name: 'hn_max', type: 'int32', optional: true }]
   return { name, fields: chosen, token_separators: ['-', '/', '\'', '.', ','], symbols_to_index: [], default_sorting_field: 'importance' }
