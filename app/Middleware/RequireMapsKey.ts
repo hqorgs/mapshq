@@ -40,6 +40,16 @@ async function spendRefusal(request: Request): Promise<void> {
   }
 }
 
+/**
+ * Whether a browser sent this request (#64). Browsers add `Origin` to every
+ * cross-origin request (`null` from a sandboxed frame or a file) and the
+ * `Sec-Fetch-*` metadata to everything they send; neither is something a
+ * server-side HTTP client adds on its own.
+ */
+function fromBrowser(request: Request): boolean {
+  return request.headers.has('origin') || request.headers.has('sec-fetch-mode')
+}
+
 /** Refuse the request with a problem body (#63): a Response, so the code survives the error renderer. */
 function refuse(code: ApiErrorCode, detail: string): never {
   throw problemResponse(new ApiError(code, detail), getTraceId())
@@ -52,6 +62,7 @@ function refuse(code: ApiErrorCode, detail: string): never {
  * The key comes in `X-MapsHQ-Key`. A publishable key may instead be the `key`
  * query parameter, which tile and embed URLs need; a secret key there is
  * refused (`secret_key_in_url`), since URLs end up in logs and referrers.
+ * A secret key sent by a browser is refused too (`secret_key_in_browser`).
  * Preflight requests pass, so browsers can ask first.
  */
 /** Memoize static middleware scope strings (`mapsKey:geocode`, etc.) to avoid per-request splits. */
@@ -105,6 +116,12 @@ export default new Middleware({
     if (usedQuery && verification.key.kind !== 'publishable') {
       await spendRefusal(request as unknown as Request)
       refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
+    }
+    // A secret key in a page is readable by anyone who opens it: refuse it,
+    // so the mistake shows in development rather than as a leaked key (#64).
+    if (verification.key.kind !== 'publishable' && fromBrowser(request as unknown as Request)) {
+      await spendRefusal(request as unknown as Request)
+      refuse('secret_key_in_browser', 'Secret keys must not be used from a browser, where anyone can read them: rotate this key, and call MapsHQ from the browser with a publishable key restricted to your origins')
     }
 
     const accepted = await buildMapsKeyContext(verification.key, 'api')

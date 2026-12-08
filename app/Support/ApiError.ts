@@ -23,6 +23,7 @@ export const API_ERRORS = {
   origin_not_allowed: { status: 403, title: 'Origin not allowed for this key' },
   scope_not_allowed: { status: 403, title: 'Key scope does not allow this endpoint' },
   secret_key_in_url: { status: 403, title: 'Secret keys must not be sent in the URL' },
+  secret_key_in_browser: { status: 403, title: 'Secret keys must not be used from a browser' },
   ip_not_allowed: { status: 403, title: 'Address not allowed for this key' },
   key_suspended: { status: 403, title: 'API key suspended' },
   team_suspended: { status: 403, title: 'Account suspended' },

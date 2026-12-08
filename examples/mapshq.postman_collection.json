@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:920d9d0726c8)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:9c58364f64ce)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

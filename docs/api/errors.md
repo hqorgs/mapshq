@@ -17,6 +17,7 @@ for people and may change.
 | 403 | `origin_not_allowed` | A publishable key used from an origin it is not restricted to |
 | 403 | `scope_not_allowed` | The key's scopes do not include this endpoint |
 | 403 | `secret_key_in_url` | A secret key sent as a query parameter |
+| 403 | `secret_key_in_browser` | A secret key sent by a browser (the request has an `Origin` or `Sec-Fetch-Mode` header). Rotate it, and use a publishable key with an origin allowlist in the browser |
 | 403 | `ip_not_allowed` | A secret key used from an address outside its allowed IP ranges |
 | 403 | `key_suspended` | The key is suspended (an abuse hold); it works again once reinstated |
 | 403 | `team_suspended` | The account is suspended; `detail` says why. Every key of the account is refused |
