@@ -106,7 +106,10 @@ API itself with `NODE_ENV=production`, on free ports, as `config/cloud.ts` runs 
 `PERF_BASE_URL` names a site that is already running. They use the suite's own throwaway database,
 which the test migrates first. `NODE_ENV=production` also makes Bun read `.env.production`. Without
 that file's private key every value in it stays encrypted and unused, and the test refuses to start
-where the key is available.
+where the key is available. The servers run as `APP_ENV=staging`, a deployed environment that isn't
+production. The `.env` a checkout or CI job has says `development`, and the stx server treats either
+variable naming a development environment as development. It would then serve the development page,
+with the hot-reload client and unfingerprinted assets, instead of the page a visitor receives.
 
 **JavaScript per route.** For each public route and each dashboard page, the test fetches every script the page loads and
 gzips it, as a browser with an empty cache would receive it. It reports two numbers: the script
@@ -162,6 +165,9 @@ PERF_LIGHTHOUSE=1 bun test ./tests/perf/budgets.test.ts
 
 Lighthouse needs Chrome or Chromium. The helper finds an installed copy, or uses `CHROME_PATH`.
 Reports go to `storage/framework/testing/lighthouse/`; CI keeps them as the `lighthouse` artifact.
+With `PERF_TRACES=1`, each load's trace and screenshots are kept beside its report. That shows what
+a slow page spends its time on. Run the CI workflow by hand with **traces** ticked to get them from
+the runner.
 
 
 ## In CI

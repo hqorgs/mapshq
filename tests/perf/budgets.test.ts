@@ -19,7 +19,12 @@ import { auditLighthouse, formatLighthouseResult } from '@stacksjs/testing/light
  * The servers are the production ones (`NODE_ENV=production`: minified client
  * code, no debug bar), the site and the API it proxies sign-in to, as
  * config/cloud.ts runs them, started here on free ports unless
- * `PERF_BASE_URL` names a site already running. They run on this suite's
+ * `PERF_BASE_URL` names a site already running. They run as `APP_ENV=staging`,
+ * a deployed environment that is not production: the `.env` a checkout or CI
+ * job has says `development`, and the stx server takes either variable naming
+ * a development environment as development, so it would otherwise serve the
+ * development page (the hot-reload client, unfingerprinted assets) instead of
+ * the one a visitor receives. They run on this suite's
  * own throwaway database, migrated here, so the pages read real (empty)
  * tables and the dashboard has a member to sign in. `NODE_ENV=production`
  * makes Bun and the env layer read `.env.production` too; without its private
@@ -129,7 +134,7 @@ function freePort(): number {
 function spawnServer(entry: string, env: Record<string, string>): ReturnType<typeof Bun.spawn> {
   // Its own process group, so the server and anything it spawns go together.
   const server = Bun.spawn(['bun', entry], {
-    env: { ...Bun.env, NODE_ENV: 'production', APP_DEBUG: 'false', ...env },
+    env: { ...Bun.env, NODE_ENV: 'production', APP_ENV: 'staging', APP_DEBUG: 'false', ...env },
     stdout: 'ignore',
     stderr: 'pipe',
     detached: true,
@@ -314,6 +319,8 @@ describe('performance budgets (#130)', () => {
         minimum: 0,
         timeoutMs: 120_000,
         chromePort,
+        // `PERF_TRACES=1` keeps each load's trace and screenshots beside its report, to find what a slow page spends its time on.
+        saveAssets: Bun.env.PERF_TRACES === '1',
       })
       const failures: string[] = []
       for (const result of results) {

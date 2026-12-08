@@ -11,6 +11,11 @@ on:
 
   # So a maintainer can ship without pushing an empty commit.
   workflow_dispatch:
+    inputs:
+      traces:
+        description: Keep each Lighthouse load's trace in the lighthouse artifact
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -192,6 +197,7 @@ jobs:
       - name: Performance budgets
         env:
           PERF_LIGHTHOUSE: '1'
+          PERF_TRACES: ${{ inputs.traces && '1' || '' }}
         run: bun test ./tests/perf/budgets.test.ts
 
       - name: Keep the Lighthouse reports
