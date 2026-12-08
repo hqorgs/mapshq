@@ -1,7 +1,19 @@
-# Cloudflare WAF & Rate-Limit Rules for `api.mapshq.org` (`#66`)
+# Request filtering for `api.mapshq.org`
 
-1. **Missing/Malformed Key Flood**: Rate-limit IP addresses returning ≥ 60 `401`/`403` responses per minute on `/v1/*` for 10 minutes (mirrors `config.mapshq.keys.refusedPerMinute`).
-2. **Oversized Payload Block**: Block `POST /v1/verify`, `/v1/directions`, `/v1/matrix`, `/v1/match` with `Content-Length > 1048576` (1 MB); allow up to 25 MB on `/v1/batch` and `/v1/datasets/*/import`.
-3. **Origin Secret Enforcement**: Drop direct-to-origin requests missing `X-MapsHQ-Origin-Secret` at Nginx/Caddy (`#93`).
-4. **Managed Rulesets**: Enable Cloudflare Managed Ruleset + OWASP Core Ruleset in Block mode on `/api/*` and `/v1/*` (excluding benign address query strings on `q=`).
-5. **Bot & Scraper Challenge**: Apply Managed Challenge to `/login`, `/register`, and `/api/auth/*` on elevated threat score while keeping `/v1/*` API traffic challenge-free for programmatic clients.
+The web application firewall, the per-route limits and how to switch the WAF to blocking are in
+[docs/operations/waf.md](../operations/waf.md) (#66).
+
+The numbers in force, so any edge rule added later (Cloudflare, #93) matches the app and never
+refuses what it accepts:
+
+| What | Limit | Where it is set |
+|---|---|---|
+| `POST /v1/verify` body | 16 KiB | `config/mapshq.ts` → `verify.maxBodyBytes` |
+| `POST /v1/batch` body | 16 MiB | `config/mapshq.ts` → `batch.maxBodyBytes` |
+| Bodies the WAF inspects | 16 MiB, the largest any route takes | `config/security.ts` → `waf.maxBodyBytes` |
+| `q` | 200 characters | `config/mapshq.ts` → `suggest.maxLength` |
+| Refused key attempts from one address | 30 a minute | `config/mapshq.ts` → `keys.refusedPerMinute` |
+| Methods | GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE; each route only its own | `config/security.ts` → `waf.allowedMethods`, and the routes |
+
+No Cloudflare WAF or rate-limit rules are configured yet. They are part of the Cloudflare proxy work
+(#93), together with the origin secret that rejects requests sent straight to the box.

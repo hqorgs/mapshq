@@ -1,0 +1,83 @@
+/**
+ * Readiness probes for the search stack (#68).
+ *
+ * The framework serves two endpoints: `/api/health/live` says the process
+ * answers and touches nothing, and `/api/health/ready` (with `/api/health`
+ * as its alias) runs the database and cache probes plus the ones registered
+ * in config/health.ts, answering 503 when a required one fails. Gate traffic,
+ * the replacement-instance refresh (#41) and StatusHQ on readiness; restart
+ * policies on liveness, so a box whose Typesense is still loading is not
+ * killed for it.
+ *
+ * Each probe rejects with a short reason (`SearchNotReady`), for the logs.
+ * The installed framework's report shows only `failed` or `timeout`. Stacks
+ * 9ecd6838a0 adds `HealthProbeFailure`, whose reason the report does show,
+ * and a `loading` flag on the engine's health that tells `warming` from
+ * down; once MapsHQ runs a release with it, `SearchNotReady` becomes one and
+ * the engine probe reports `warming`.
+ */
+
+import type { ReleasePointer } from '../Search/release'
+import { streetIndex } from '../Search/engine'
+import { readPointer } from '../Search/release'
+import { addressStore, ensureTier1 } from '../Search/runtime'
+
+export type NotReadyReason =
+  /** The engine did not answer, or answered that it is not ready (Typesense loading its index after a restart). */
+  | 'engine-unavailable'
+  /** The engine answers but serves no release. */
+  | 'no-active-release'
+  /** No Tier 2 release is open: results would be street level only. */
+  | 'store-missing'
+  /** The Tier 2 workers did not answer a lookup. */
+  | 'store-unavailable'
+  /** No release pointer: nothing says which release to serve. */
+  | 'no-release-pointer'
+  /** Tier 1 or Tier 2 serves a release other than the one the pointer names (a swap half done). */
+  | 'release-mismatch'
+
+export class SearchNotReady extends Error {
+  constructor(readonly reason: NotReadyReason, detail?: string) {
+    super(detail ? `${reason}: ${detail}` : reason)
+    this.name = 'SearchNotReady'
+  }
+}
+
+/** The search engine answers and serves a release. */
+export async function searchEngineProbe(): Promise<void> {
+  await ensureTier1()
+  const health = await streetIndex().health()
+  if (!health.ok)
+    throw new SearchNotReady('engine-unavailable', health.detail)
+  if (!health.ready)
+    throw new SearchNotReady('no-active-release', health.detail)
+}
+
+/**
+ * The Tier 2 store is open and its workers answer: one lookup of an id no
+ * release has, which goes through a worker and its SQLite handle.
+ */
+export async function addressStoreProbe(): Promise<string> {
+  const store = await addressStore()
+  if (!store)
+    throw new SearchNotReady('store-missing')
+  const answer = await store.lookupStreets([{ id: '0' }])
+  if (answer.status !== 'ok')
+    throw new SearchNotReady('store-unavailable', answer.reason)
+  return answer.release
+}
+
+/**
+ * The pointer names a release, and Tier 1 and Tier 2 both serve it: a search
+ * and its house numbers come from the same build.
+ */
+export async function releaseProbe(pointer: ReleasePointer | null = readPointer()): Promise<void> {
+  if (!pointer)
+    throw new SearchNotReady('no-release-pointer')
+  await ensureTier1()
+  const [stats, tier2] = await Promise.all([streetIndex().stats(), addressStoreProbe()])
+  if (stats.activeRelease !== pointer.release)
+    throw new SearchNotReady('release-mismatch', `Tier 1 serves ${stats.activeRelease ?? 'nothing'}, the pointer names ${pointer.release}`)
+  if (tier2 !== pointer.release)
+    throw new SearchNotReady('release-mismatch', `Tier 2 serves ${tier2 || 'nothing'}, the pointer names ${pointer.release}`)
+}

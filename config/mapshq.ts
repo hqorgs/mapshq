@@ -48,6 +48,17 @@ const mapshq = {
   },
 
   /**
+   * Readiness probes (#68, config/health.ts). Each probe gets `timeoutMs`, so
+   * `/api/health/ready` answers within a second even when a dependency hangs,
+   * and one answer is reused for `cacheMs`, so a load balancer polling every
+   * second reaches Typesense and the Tier 2 workers at most that often.
+   */
+  health: {
+    timeoutMs: 800,
+    cacheMs: 2000,
+  },
+
+  /**
    * Enumeration and scraping detection (#67, `app/Security/enumeration.ts`).
    * Each key's queries are reduced to counters per window (hashed prefixes,
    * lengths, number and proximity cells, never the text), and a scheduled

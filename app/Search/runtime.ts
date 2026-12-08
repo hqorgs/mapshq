@@ -133,8 +133,10 @@ export function reloadCredits(): void {
  * The in-memory engine holds nothing until something imports into it: on
  * first use it loads the release the pointer names (`buddy maps:load`).
  * Engines with their own storage (Typesense) were loaded by `maps:load`.
+ * The readiness probes (#68) call it too, so a fresh process starts loading
+ * as soon as a load balancer asks whether it is ready.
  */
-function ensureTier1(): Promise<void> {
+export function ensureTier1(): Promise<void> {
   tier1 ??= (async () => {
     const index = streetIndex()
     const pointer = readPointer()
