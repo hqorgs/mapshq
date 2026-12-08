@@ -4,7 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApiKey } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { flushUsage } from '../../../app/Billing/meter'
@@ -197,6 +199,34 @@ describe('GET /v1/ip', () => {
     expect(plain.headers.get('server-timing')).toContain('cache;desc=miss')
     const unplaced = await http.get('/v1/suggest', { query: { q: 'pennsylvania av', proximity: 'ip' }, headers: { ...free, 'X-Forwarded-For': '81.3.4.5' } })
     expect(unplaced.headers.get('server-timing')).toMatch(/^cache;desc=hit/)
+  })
+
+  it('biases suggest towards the country of the caller\'s address when nothing more specific was sent', async () => {
+    forgetResults()
+    resetThrottle()
+    const timing = async (query: Record<string, string>, headers: Record<string, string> = {}): Promise<string | null> => {
+      const res = await http.get('/v1/suggest', { query, headers: { ...free, ...headers } })
+      expect(res.status).toBe(200)
+      return res.headers.get('server-timing')
+    }
+    // From a loopback address there is no country to bias towards.
+    expect(await timing({ q: 'pennsylvania av' })).toContain('cache;desc=miss')
+    // From an address in the United States the US bias makes it another answer, cached as such.
+    expect(await timing({ q: 'pennsylvania av' }, { 'X-Forwarded-For': '8.8.8.8' })).toContain('cache;desc=miss')
+    expect(await timing({ q: 'pennsylvania av' }, { 'X-Forwarded-For': '8.8.8.8' })).toMatch(/^cache;desc=hit/)
+    // A CF-IPCountry header decides instead (trusted only behind the origin check, so here no bias at all).
+    expect(await timing({ q: 'pennsylvania av' }, { 'X-Forwarded-For': '8.8.8.8', 'CF-IPCountry': 'FR' })).toMatch(/^cache;desc=hit/)
+    // So does an explicit point: the country of the address is not looked up.
+    expect(await timing({ q: 'pennsylvania av', proximity: '40.7,-74' })).toContain('cache;desc=miss')
+    expect(await timing({ q: 'pennsylvania av', proximity: '40.7,-74' }, { 'X-Forwarded-For': '8.8.8.8' })).toMatch(/^cache;desc=hit/)
+    // The bias can be turned off.
+    config.mapshq.ip.biasSuggest = false
+    try {
+      expect(await timing({ q: 'pennsylvania av' }, { 'X-Forwarded-For': '8.8.8.8' })).toMatch(/^cache;desc=hit/)
+    }
+    finally {
+      config.mapshq.ip.biasSuggest = true
+    }
   })
 })
 
