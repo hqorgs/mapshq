@@ -17,11 +17,17 @@
  *
  * A value that is not a postcode of the country by its pattern is counted
  * and left out, never indexed.
+ *
+ * Where a source publishes unit postcodes on their own (OS Open Names in
+ * Great Britain, #26, staged by app/Data/Staging.ts `stagePostcodes`), each
+ * code no address names joins as a unit with no addresses: its point is its
+ * centroid, the source's place names its locality, and an area's importance
+ * counts such a unit as `ADDRESSES_PER_UNIT` addresses, never its `n_addr`.
  */
 
 import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { nameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
@@ -30,16 +36,23 @@ import { conflatedFile } from './Conflation'
 import { duckdbRows } from './duckdb'
 import { placeImportance, PEOPLE_PER_ADDRESS } from './Importance'
 import { canonicalPostcode, POSTCODE_PATTERNS } from './PostcodePatterns'
-import { assertCountry, quoteSql, sha256File } from './Staging'
+import { assertCountry, quoteSql, sha256File, stagedPostcodeFiles } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 import { freshWriter } from './sink'
 
 /**
  * Bump when the documents or units change for the same conflated input
  * (2: street-only rows, which carry a postcode district and no address, are
- * left out, #26).
+ * left out; 3: staged unit postcodes join, #26).
  */
-export const POSTCODES_VERSION = 2
+export const POSTCODES_VERSION = 3
+
+/**
+ * Addresses a unit postcode stands for when a source gives the unit and not
+ * its addresses: in the UK a unit averages about 15 delivery points (ONS
+ * Postcode Directory user guide). Used for ranking only.
+ */
+export const ADDRESSES_PER_UNIT = 15
 
 /** Localities kept on a postcode document, most addresses first. */
 export const MAX_POSTCODE_LOCALITIES = 8
@@ -83,7 +96,10 @@ export function postcodeId(country: string, area: string): string {
 /** One distinct postcode value of a country's addresses, with spaces and punctuation removed. */
 export interface PostcodeGroupRow {
   code: string
+  /** Addresses with the code; 0 for a unit only a postcode source gives. */
   n: number
+  /** Points behind the centroid: the addresses, or 1 for a source's unit. */
+  points: number
   lat: number
   lon: number
   min_lon: number
@@ -95,10 +111,12 @@ export interface PostcodeGroupRow {
   localities: Array<{ name: string, n: number }> | null
 }
 
-/** Addresses per distinct postcode, with their centroid, extent and leading localities. */
+const compactCodeSql = (col: string): string => `upper(regexp_replace(${col}, '[^0-9A-Za-z]', '', 'g'))`
+
+/** Addresses per distinct postcode, with their centroid, extent and leading localities, sorted by code. */
 export function postcodeGroupsSql(conflated: string): string {
   return `WITH a AS (
-  SELECT upper(regexp_replace(postcode, '[^0-9A-Za-z]', '', 'g')) AS code, lat, lon, locality, region, source_slug
+  SELECT ${compactCodeSql('postcode')} AS code, lat, lon, locality, region, source_slug
   FROM read_parquet(${quoteSql(conflated)})
   WHERE NOT duplicate AND postcode IS NOT NULL AND number IS NOT NULL
 ),
@@ -107,6 +125,7 @@ top AS (SELECT code, list_slice(list({'name': locality, 'n': n} ORDER BY n DESC,
 SELECT
   a.code AS code,
   count(*)::INTEGER AS n,
+  count(*)::INTEGER AS points,
   avg(a.lat) AS lat, avg(a.lon) AS lon,
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
   mode(a.region ORDER BY a.region) AS region,
@@ -117,6 +136,49 @@ LEFT JOIN top ON top.code = a.code
 WHERE a.code <> ''
 GROUP BY a.code
 ORDER BY a.code`
+}
+
+/** One staged unit postcode (`STAGED_POSTCODE_COLUMNS`), its code compacted. */
+interface StagedUnitRow { code: string, lat: number, lon: number, locality: string | null, region: string | null, source_slug: string }
+
+/**
+ * The staged unit postcodes, sorted by compact code then source. A plain
+ * sort, which DuckDB spills: Great Britain's 1.74 million units grouped or
+ * windowed in SQL came near the process's memory limit.
+ */
+export function stagedUnitsSql(units: readonly string[]): string {
+  return `SELECT ${compactCodeSql('code')} AS code, lat, lon, locality, region, source_slug
+FROM read_parquet([${units.map(quoteSql).join(', ')}], hive_partitioning = false)
+WHERE ${compactCodeSql('code')} <> ''
+ORDER BY 1, source_slug, lat, lon`
+}
+
+/**
+ * The address groups, then each staged unit no address names (the first of
+ * a code given twice), merged in code order. Both inputs are sorted by the
+ * compact code, which is ASCII, so DuckDB's order and JavaScript's agree.
+ */
+export async function* postcodeGroups(groups: AsyncIterable<PostcodeGroupRow>, units: AsyncIterable<StagedUnitRow>): AsyncGenerator<PostcodeGroupRow> {
+  const a = groups[Symbol.asyncIterator]()
+  const b = units[Symbol.asyncIterator]()
+  let x = await a.next()
+  let y = await b.next()
+  let lastUnit = ''
+  while (!x.done || !y.done) {
+    if (!y.done && (y.value.code === lastUnit || (!x.done && y.value.code === x.value.code))) {
+      y = await b.next() // named by an address, or given twice
+      continue
+    }
+    if (!x.done && (y.done || x.value.code < y.value.code)) {
+      yield x.value
+      x = await a.next()
+      continue
+    }
+    const u = y.value!
+    lastUnit = u.code
+    yield { code: u.code, n: 0, points: 1, lat: u.lat, lon: u.lon, min_lon: u.lon, min_lat: u.lat, max_lon: u.lon, max_lat: u.lat, region: u.region, source: u.source_slug, localities: u.locality ? [{ name: u.locality, n: 1 }] : null }
+    y = await b.next()
+  }
 }
 
 /** A full unit postcode as the Tier 2 store keeps it (app/Search/tier2/build.ts `postcode` table). */
@@ -149,22 +211,29 @@ export class AreaTotals {
   maxLon = -Infinity
   maxLat = -Infinity
   units = 0
+  /** Units only a postcode source gives, with no addresses. */
+  sourceUnits = 0
+  /** Points behind the centroid. */
+  points = 0
   readonly localities = new Map<string, number>()
   readonly regions = new Map<string, number>()
   readonly sources = new Map<string, number>()
 
   add(row: PostcodeGroupRow): void {
     const n = Number(row.n)
+    const w = Number(row.points)
     this.n += n
-    this.lat += row.lat * n
-    this.lon += row.lon * n
+    this.points += w
+    if (n === 0) this.sourceUnits++
+    this.lat += row.lat * w
+    this.lon += row.lon * w
     this.minLon = Math.min(this.minLon, row.min_lon)
     this.minLat = Math.min(this.minLat, row.min_lat)
     this.maxLon = Math.max(this.maxLon, row.max_lon)
     this.maxLat = Math.max(this.maxLat, row.max_lat)
     for (const l of row.localities ?? []) this.localities.set(l.name, (this.localities.get(l.name) ?? 0) + Number(l.n))
-    if (row.region) this.regions.set(row.region, (this.regions.get(row.region) ?? 0) + n)
-    this.sources.set(row.source, (this.sources.get(row.source) ?? 0) + n)
+    if (row.region) this.regions.set(row.region, (this.regions.get(row.region) ?? 0) + w)
+    this.sources.set(row.source, (this.sources.get(row.source) ?? 0) + w)
   }
 }
 
@@ -198,9 +267,9 @@ export function toPostcodeDocument(country: string, area: string, totals: AreaTo
     region: region ? [foldText(region)].filter(Boolean) : [],
     postcodes: [area],
     country,
-    location: [round6(totals.lat / totals.n), round6(totals.lon / totals.n)],
+    location: [round6(totals.lat / totals.points), round6(totals.lon / totals.points)],
     bbox: [round6(totals.minLon), round6(totals.minLat), round6(totals.maxLon), round6(totals.maxLat)],
-    importance: postcodeImportance(totals.n),
+    importance: postcodeImportance(totals.n + totals.sourceUnits * ADDRESSES_PER_UNIT),
     n_addr: totals.n,
     d_street: display,
     d_locality: localityNames[0] ?? '',
@@ -222,6 +291,10 @@ export interface PostcodeReport {
   units: number
   /** Addresses whose postcode is valid for the country. */
   addresses: number
+  /** Units from a postcode source that no address names (#26); absent before version 3. */
+  sourceUnits?: number
+  /** SHA-256 of each staged postcode file read (#26). */
+  stagedPostcodesSha256?: Record<string, string>
   /** Distinct values that are not a postcode of the country, and their addresses. */
   invalidCodes: number
   invalidAddresses: number
@@ -249,8 +322,11 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
     throw new Error(`${country}: not conflated (${conflated} is missing)`)
   const level = postcodeLevel(country)
   const conflatedSha256 = await sha256File(conflated)
+  const stagedUnits = level === 'none' ? [] : stagedPostcodeFiles(buildDir, country)
+  const stagedPostcodesSha256: Record<string, string> = {}
+  for (const f of stagedUnits) stagedPostcodesSha256[basename(f)] = await sha256File(f)
   const existing = await readPostcodeReport(buildDir, country)
-  if (existing?.postcodesVersion === POSTCODES_VERSION && existing.conflatedSha256 === conflatedSha256 && existsSync(existing.docsFile) && (!existing.unitsFile || existsSync(existing.unitsFile)))
+  if (existing?.postcodesVersion === POSTCODES_VERSION && existing.conflatedSha256 === conflatedSha256 && JSON.stringify(existing.stagedPostcodesSha256 ?? {}) === JSON.stringify(stagedPostcodesSha256) && existsSync(existing.docsFile) && (!existing.unitsFile || existsSync(existing.unitsFile)))
     return { report: existing, skipped: true }
 
   const started = performance.now()
@@ -262,13 +338,16 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
   const units = level === 'unit'
   const areas = new Map<string, AreaTotals>()
   let unitCount = 0
+  let sourceUnits = 0
   let addresses = 0
   let invalidCodes = 0
   let invalidAddresses = 0
   try {
     const unitWriter = units ? freshWriter(unitsTmp) : undefined
     if (level !== 'none') {
-      for await (const row of duckdbRows<PostcodeGroupRow>(postcodeGroupsSql(conflated))) {
+      const groups = duckdbRows<PostcodeGroupRow>(postcodeGroupsSql(conflated))
+      const rows = stagedUnits.length ? postcodeGroups(groups, duckdbRows<StagedUnitRow>(stagedUnitsSql(stagedUnits))) : groups
+      for await (const row of rows) {
         const code = canonicalPostcode(country, row.code)
         if (!code) {
           invalidCodes++
@@ -276,6 +355,7 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
           continue
         }
         addresses += Number(row.n)
+        if (Number(row.n) === 0) sourceUnits++
         const area = postcodeArea(country, code)
         let totals = areas.get(area)
         if (!totals) areas.set(area, totals = new AreaTotals())
@@ -321,6 +401,8 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
       areas: docs.length,
       units: unitCount,
       addresses,
+      sourceUnits,
+      ...(stagedUnits.length ? { stagedPostcodesSha256 } : {}),
       invalidCodes,
       invalidAddresses,
       docsFile: docsOut,

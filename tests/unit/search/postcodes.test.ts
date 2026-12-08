@@ -7,7 +7,7 @@ import { postcodeId } from '../../../app/Data/Postcodes'
 import { coarsePostcode } from '../../../app/Data/PostcodePatterns'
 import { decodeFeatureId, encodeFeatureId, FeatureIdError } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { findPostcode, findPostcodeAddresses, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
+import { areaPostcodeReadings, findPostcode, findPostcodeAddresses, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
 import { retrieve } from '../../../app/Search/retrieve'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -36,6 +36,9 @@ const DOCS: StreetDocument[] = [
   area('GB', 'sw1a', { lat: 51.502, lng: -0.135, locality: 'London', region: 'England', addresses: 4 }),
   area('GB', 'sw12', { lat: 51.445, lng: -0.148, locality: 'London', region: 'England', addresses: 9 }),
   area('GB', 'ec1a', { lat: 51.517, lng: -0.098, locality: 'London', region: 'England', addresses: 1 }),
+  // A small district and a larger one that starts with its code.
+  area('GB', 'eh2', { lat: 55.953, lng: -3.196, locality: 'Edinburgh', region: 'Scotland', addresses: 1 }),
+  area('GB', 'eh22', { lat: 55.893, lng: -3.068, locality: 'Dalkeith', region: 'Scotland', addresses: 60 }),
   area('FR', '75001', { lat: 48.863, lng: 2.335, locality: 'Paris', region: 'Île-de-France', addresses: 2 }),
   area('FR', '75008', { lat: 48.868, lng: 2.311, locality: 'Paris', region: 'Île-de-France', addresses: 2, display: { street: '75008', locality: 'Paris', region: 'Île-de-France', postcode: '75008', localities: ['Paris', 'Neuilly-sur-Seine'] } }),
   area('US', '20500', { lat: 38.8977, lng: -77.0365, locality: 'Washington', region: 'District of Columbia', addresses: 5 }),
@@ -242,6 +245,21 @@ describe('postcodes in suggest and retrieve', () => {
     expect(top.id).toBe(`mhq:postcode:${postcodeId('GB', 'sw1a')}:SW1A2AA`)
     expect(top.properties).toMatchObject({ type: 'postcode', postcode: 'SW1A 2AA', city: 'London', country_code: 'gb', accuracy: 'centroid' })
     expect(top.center).toEqual({ lat: 51.5035, lng: -0.1278 })
+  })
+
+  it('puts a whole area code first, above larger areas it is the start of, and lists it once (#26)', async () => {
+    const { body } = await run('EH2')
+    const codes = body.results.map(r => r.properties?.postcode)
+    expect(codes[0]).toBe('EH2')
+    expect(codes.filter(c => c === 'EH2')).toHaveLength(1)
+    expect(codes).toContain('EH22')
+    expect(body.results[0]!.id).toBe(encodeFeatureId({ kind: 'postcode', id: postcodeId('GB', 'eh2') }))
+    expect(areaPostcodeReadings('EH2').map(r => [r.country, r.code])).toEqual([['GB', 'eh2']])
+    // A digits-only area may be the start of a house number: left to ranking.
+    expect(areaPostcodeReadings('1012', ['NL'])).toEqual([])
+    // A full unit is not an area reading, and the countries asked rule others out.
+    expect(areaPostcodeReadings('SW1A 2AA')).toEqual([])
+    expect(areaPostcodeReadings('EH2', ['FR'])).toEqual([])
   })
 
   it('leaves the unit out when types or countries rule it out', async () => {

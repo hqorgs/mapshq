@@ -30,7 +30,7 @@ import { resolveLocation } from './location'
 import { buildHypotheses } from './Query/hypotheses'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
-import { findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
+import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { rank } from './rank'
@@ -180,6 +180,13 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
         unitsDegraded = true
       }
+    }
+  }
+  // A whole area code (`EH2`), answered from its Tier 1 document and shown first like a unit (#26).
+  if (wantsPostcode && units.length === 0 && !params.types?.every(t => t === 'postcode')) {
+    for (const reading of areaPostcodeReadings(q, params.countries)) {
+      const record = await findPostcode(reading, deps)
+      if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
     }
   }
   if (params.types?.every(t => t === 'postcode'))
@@ -421,7 +428,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const sources = new Set<string>(units.map(u => u.source))
   const publicIds: string[] = []
   const results: ResultCandidate[] = units.map(u => postcodeCandidate(u))
-  const textResults: ResultCandidate[] = ranked.slice(0, Math.max(0, params.limit - units.length)).map((r) => {
+  // An area shown first is not listed again among the text results.
+  const shownAreas = new Set(units.filter(u => u.level === 'area').map(u => u.document.id))
+  const textResults: ResultCandidate[] = ranked.filter(r => !shownAreas.has(r.hit.document.id)).slice(0, Math.max(0, params.limit - units.length)).map((r) => {
     const res = r.resolution
     const hit = res && res.numberHit !== 'none'
     const doc = r.hit.document

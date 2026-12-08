@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbRows } from '../../app/Data/duckdb'
 import { mappingForSource, requireMappingForSource, SOURCE_MAPPINGS, SourceMappingError } from '../../app/Data/sources'
-import { OS_DOWNLOADS_API, OS_OPEN_NAMES_COLUMNS, OS_OPEN_NAMES_FILE, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from '../../app/Data/sources/os-open-names'
-import { quoteSql, stageCountry, stagedFile } from '../../app/Data/Staging'
+import { OS_DOWNLOADS_API, OS_OPEN_NAMES_COLUMNS, OS_OPEN_NAMES_FILE, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from '../../app/Data/sources/os-open-names'
+import { quoteSql, stageCountry, stagedFile, stagedPostcodesFile } from '../../app/Data/Staging'
 import { zipBytes } from '../fixtures/ip'
 
 // Each case runs DuckDB with the spatial extension.
@@ -27,18 +27,20 @@ const road = (id: string, name1: string, x: number, y: number, more: Partial<Rec
 
 const WESTMINSTER = { POSTCODE_DISTRICT: 'SW1A', POPULATED_PLACE: 'City of Westminster', DISTRICT_BOROUGH: 'City of Westminster', COUNTY_UNITARY: '', REGION: 'London', COUNTRY: 'England' }
 
-/** Two grid squares: named roads, plus a place, a postcode and a numbered road that are left behind. */
+/** Two grid squares: named roads and unit postcodes, plus a place and a numbered road that are left behind. */
 const SQUARE_TQ27 = [
   road('osgb4000000030000001', 'Downing Street', 530047, 179951, WESTMINSTER),
   road('osgb4000000030000002', 'Horse Guards Road', 529850, 179900, WESTMINSTER),
   osRow({ ID: 'osgb4000000030000003', NAME1: 'City of Westminster', TYPE: 'populatedPlace', LOCAL_TYPE: 'Suburban Area', GEOMETRY_X: '529500', GEOMETRY_Y: '179500' }),
-  osRow({ ID: 'SW1A2AA', NAME1: 'SW1A 2AA', TYPE: 'other', LOCAL_TYPE: 'Postcode', GEOMETRY_X: '530047', GEOMETRY_Y: '179951' }),
+  osRow({ ID: 'SW1A2AA', NAME1: 'SW1A 2AA', TYPE: 'other', LOCAL_TYPE: 'Postcode', GEOMETRY_X: '530047', GEOMETRY_Y: '179951', POPULATED_PLACE: 'City of Westminster', DISTRICT_BOROUGH: 'City of Westminster', REGION: 'London', COUNTRY: 'England' }),
   osRow({ ID: 'osgb4000000030000004', NAME1: 'A3212', TYPE: 'transportNetwork', LOCAL_TYPE: 'Numbered Road', GEOMETRY_X: '530200', GEOMETRY_Y: '179000' }),
 ].join('\r\n')
 const SQUARE_ST17 = [
   // A Welsh road: NAME2 is the other language, and a name with a comma is quoted.
   road('osgb4000000040000001', 'Queen Street', 318700, 176400, { NAME1_LANG: 'eng', NAME2: 'Heol y Frenhines', NAME2_LANG: 'cym', POSTCODE_DISTRICT: 'CF10', POPULATED_PLACE: 'Cardiff', COUNTY_UNITARY: 'Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
   road('osgb4000000040000002', 'Bute Terrace, East', 318900, 176000, { POSTCODE_DISTRICT: 'CF10', COUNTY_UNITARY: 'Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
+  // A unit postcode with no populated place: the locality falls back to the unitary authority.
+  osRow({ ID: 'CF101AA', NAME1: 'CF10 1AA', TYPE: 'other', LOCAL_TYPE: 'Postcode', GEOMETRY_X: '318284', GEOMETRY_Y: '176230', COUNTY_UNITARY: 'Caerdydd - Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
 ].join('\r\n')
 
 function archive(header = OS_OPEN_NAMES_COLUMNS.join(',')): Uint8Array {
@@ -83,15 +85,15 @@ describe('OS Open Names (#26)', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('prepares the named roads of a release as Parquet in WGS 84, and does nothing on a rerun', async () => {
+  it('prepares the named roads and unit postcodes of a release as Parquet in WGS 84, and does nothing on a rerun', async () => {
     const dir = join(root, 'prepare', VERSION)
     const api = osApi(archive())
     const messages: string[] = []
     const out = await prepareOsOpenNames({ version: VERSION, dir, fetch: api.fetch, onProgress: m => void messages.push(m) })
 
     expect(out).toBe(join(dir, OS_OPEN_NAMES_FILE))
-    // The archive and the intermediate CSV are gone; only the Parquet stays.
-    expect(readdirSync(dir)).toEqual([OS_OPEN_NAMES_FILE])
+    // The archive and the intermediate CSVs are gone; only the Parquet files stay.
+    expect(readdirSync(dir).sort()).toEqual([OS_OPEN_NAMES_FILE, OS_OPEN_NAMES_POSTCODES_FILE])
     expect(messages.some(m => m.startsWith('downloading opname_csv_gb.zip'))).toBe(true)
 
     const rows = await Array.fromAsync(duckdbRows<{ id: string, name1: string, name2: string | null, postcode_district: string | null, populated_place: string | null, region: string, lat: number, lon: number }>(
@@ -110,6 +112,13 @@ describe('OS Open Names (#26)', () => {
     expect(queen.lat).toBeLessThan(51.49)
     expect(queen.lon).toBeGreaterThan(-3.19)
     expect(queen.lon).toBeLessThan(-3.16)
+
+    const postcodes = await Array.fromAsync(duckdbRows<{ name1: string, populated_place: string | null, county_unitary: string | null, lat: number, lon: number }>(
+      `SELECT name1, nullif(populated_place, '') AS populated_place, nullif(county_unitary, '') AS county_unitary, lat, lon FROM read_parquet(${quoteSql(join(dir, OS_OPEN_NAMES_POSTCODES_FILE))}) ORDER BY id`,
+    ))
+    expect(postcodes.map(r => r.name1)).toEqual(['CF10 1AA', 'SW1A 2AA'])
+    expect(postcodes[1]!.populated_place).toBe('City of Westminster')
+    expect(postcodes[1]!.lat).toBeCloseTo(51.5034, 3)
 
     const [meta] = await Array.fromAsync(duckdbRows<{ v: string }>(
       `SELECT decode(value) AS v FROM parquet_kv_metadata(${quoteSql(out)}) WHERE decode(key) = '${OS_OPEN_NAMES_VERSION_KEY}'`,
@@ -183,6 +192,22 @@ describe('OS Open Names (#26)', () => {
     // No populated place: the locality falls back to the county or unitary authority.
     expect(rows[3]).toMatchObject({ street: 'Bute Terrace, East', locality: 'Cardiff', district: 'Cardiff' })
     expect(rows[2]).toMatchObject({ street: 'Queen Street', street_alt: 'Heol y Frenhines', locality: 'Cardiff', region: 'Wales' })
+
+    // The unit postcodes are staged beside the rows, outside the files conflation reads.
+    expect(report.postcodes).toMatchObject({ rowsBefore: 2, rowsStaged: 2, dropped: { blocked: 0, outside_country: 0, no_code: 0 } })
+    expect(report.postcodes!.file).toBe(stagedPostcodesFile(buildDir, 'GB', 'os-open-names'))
+    const units = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT source_slug, code, locality, region FROM read_parquet(${quoteSql(report.postcodes!.file)})`))
+    expect(units).toEqual([
+      { source_slug: 'os-open-names-gb', code: 'CF10 1AA', locality: 'Caerdydd - Cardiff', region: 'Wales' },
+      { source_slug: 'os-open-names-gb', code: 'SW1A 2AA', locality: 'City of Westminster', region: 'London' },
+    ])
+  })
+
+  it('drops the unit postcodes of a blocked source with its rows', async () => {
+    const buildDir = join(root, 'build-blocked')
+    const { report } = await stageCountry({ buildDir, mapping: SOURCE_MAPPINGS['os-open-names']!, country: 'GB', version: VERSION, sourceDir: join(root, 'prepare', VERSION), blockedSlugs: ['os-open-names-gb'] })
+    expect(report.rowsStaged).toBe(0)
+    expect(report.postcodes).toMatchObject({ rowsBefore: 2, rowsStaged: 0, dropped: { blocked: 2 } })
   })
 
   it('stages nothing outside Great Britain, and needs a source directory to fetch into', async () => {

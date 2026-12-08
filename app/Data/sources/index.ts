@@ -14,8 +14,8 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { OS_DOWNLOADS_API, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
+import { dirname, join } from 'node:path'
+import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
 
 export interface SourceMapping {
@@ -51,6 +51,16 @@ export interface SourceMapping {
    * support it. Receives the Parquet key-value metadata of one input file.
    */
   checkSchemaVersion?: (metadata: Readonly<Record<string, string>>) => string
+  /**
+   * Unit postcodes the source publishes on their own, staged beside its rows
+   * by `app/Data/sources/<name>-postcodes.sql` (`source_key`, then the
+   * `STAGED_POSTCODE_COLUMNS` but `source_slug`). `input` is the file next to
+   * the staged input; slugs come from the same `sourceSlugs` rules.
+   */
+  postcodes?: {
+    input: (stagedInput: string) => string
+    inputColumns: Readonly<Record<string, string>>
+  }
 }
 
 /** `pattern` is matched against the whole key; `*` matches any run of characters. */
@@ -145,6 +155,10 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       if (!version)
         throw new SourceMappingError('OS Open Names input has no release in its metadata; stage the file prepareOsOpenNames writes')
       return version
+    },
+    postcodes: {
+      input: staged => join(dirname(staged), OS_OPEN_NAMES_POSTCODES_FILE),
+      inputColumns: { name1: 'VARCHAR', populated_place: 'VARCHAR', district_borough: 'VARCHAR', county_unitary: 'VARCHAR', region: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
     },
   },
 }

@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path'
 import { insideCountrySql } from './CountryBounds'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
-import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
+import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_COLUMN_NAMES, STAGED_POSTCODE_COLUMNS, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
 
 /** Bump when the staged output changes for the same input (2: the optional `street_alt` column, #26). */
 export const STAGING_VERSION = 2
@@ -35,6 +35,17 @@ export function assertCountry(code: string): string {
 
 export function stageDir(buildDir: string, country: string): string {
   return join(buildDir, 'stage', `country=${assertCountry(country)}`)
+}
+
+/** A mapping's staged unit postcodes (`SourceMapping.postcodes`), outside the glob conflation reads. */
+export function stagedPostcodesFile(buildDir: string, country: string, mapping: string): string {
+  return join(stageDir(buildDir, country), 'postcodes', `${mapping}.parquet`)
+}
+
+/** Every mapping's staged unit postcodes of a country. */
+export function stagedPostcodeFiles(buildDir: string, country: string): string[] {
+  const dir = join(stageDir(buildDir, country), 'postcodes')
+  return existsSync(dir) ? [...new Bun.Glob('*.parquet').scanSync({ cwd: dir })].sort().map(f => join(dir, f)) : []
 }
 
 export function stagedFile(buildDir: string, country: string, mapping: string): string {
@@ -134,6 +145,8 @@ export interface StageReport {
   dropped: Record<DropReason, number>
   /** Rows staged per `DataSource` slug. */
   sources: Record<string, number>
+  /** The unit postcodes staged beside the rows, for a mapping that has them. */
+  postcodes?: StagedPostcodes
   seconds: number
   stagedAt: string
 }
@@ -199,6 +212,82 @@ export class MixedReleaseError extends Error {
   constructor(mapping: string, wanted: string, existing: Map<string, string>) {
     super(`Build already holds ${mapping} rows from ${[...new Set(existing.values())].join(', ')} (${[...existing.keys()].join(', ')}); refusing to mix in ${wanted}`)
     this.name = 'MixedReleaseError'
+  }
+}
+
+export interface StagedPostcodes {
+  file: string
+  sha256: string
+  /** Codes in the source, and those staged. */
+  rowsBefore: number
+  rowsStaged: number
+  dropped: { blocked: number, outside_country: number, no_code: number }
+}
+
+/**
+ * Stages a mapping's unit postcodes (`SourceMapping.postcodes`): the same
+ * slug rules and blocked sources as its rows, a point inside the country,
+ * sorted by code.
+ */
+export async function stagePostcodes(options: { buildDir: string, mapping: SourceMapping, country: string, input: string, blockedSlugs: readonly string[] }): Promise<StagedPostcodes> {
+  const { mapping, country, input } = options
+  const spec = mapping.postcodes
+  if (!spec)
+    throw new SourceMappingError(`${mapping.name} has no unit postcodes`)
+  const described = await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(input)})`, false)
+  assertColumns(described, spec.inputColumns, { allowExtra: true, what: `${mapping.name} postcodes input` })
+  const sql = renderMappingSql(readMappingSql(`${mapping.name}-postcodes`), { input, country }).trim().replace(/;\s*$/, '')
+  const mapped = await rows<DescribedColumn>(`DESCRIBE ${sql}`, false)
+  const mappedColumns = Object.fromEntries(Object.entries(STAGED_POSTCODE_COLUMNS).filter(([name]) => name !== 'source_slug'))
+  assertColumns(mapped, { source_key: 'VARCHAR', ...mappedColumns }, { what: `${mapping.name}-postcodes mapping` })
+
+  const classified = `SELECT m.*, CASE
+    WHEN ${blank('m.code')} THEN 'no_code'
+    WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'
+  END AS drop_reason
+FROM (${sql}) m`
+  const counts = (await rows<{ source_key: string | null, rows: number, kept: number, no_code: number, outside_country: number }>(
+    `SELECT source_key, count(*) AS rows, count(*) FILTER (WHERE drop_reason IS NULL) AS kept, count(*) FILTER (WHERE drop_reason = 'no_code') AS no_code, count(*) FILTER (WHERE drop_reason = 'outside_country') AS outside_country FROM (${classified}) GROUP BY source_key ORDER BY source_key`,
+    false,
+  )).map(c => ({ ...c, rows: Number(c.rows), kept: Number(c.kept), no_code: Number(c.no_code), outside_country: Number(c.outside_country), slug: resolveSourceSlug(mapping.sourceSlugs(country), c.source_key) }))
+  const unknown = counts.filter(c => c.slug === undefined)
+  if (unknown.length > 0)
+    throw new SourceMappingError(`${country}: ${mapping.name} postcodes from sources with no DataSource mapping: ${unknown.map(c => `${c.source_key ?? '(none)'} (${c.rows} rows)`).join(', ')}`)
+  const blocked = new Set(options.blockedSlugs)
+  const staged = counts.filter(c => !blocked.has(c.slug!))
+  const keySlugs = staged.filter(c => c.source_key !== null).map(c => `(${quoteSql(c.source_key!)}, ${quoteSql(c.slug!)})`)
+  const slugs = keySlugs.length ? `SELECT * FROM (VALUES ${keySlugs.join(', ')}) t(source_key, source_slug)` : 'SELECT CAST(NULL AS VARCHAR) AS source_key, CAST(NULL AS VARCHAR) AS source_slug WHERE false'
+
+  const out = stagedPostcodesFile(options.buildDir, country, mapping.name)
+  const tmp = `${out}.tmp`
+  mkdirSync(dirname(out), { recursive: true })
+  rmSync(tmp, { force: true })
+  try {
+    await duckdbExec(`SET preserve_insertion_order=true; COPY (
+  WITH slugs AS (${slugs})
+  SELECT ${STAGED_POSTCODE_COLUMN_NAMES.join(', ')}
+  FROM (${classified}) c
+  JOIN slugs s USING (source_key)
+  WHERE c.drop_reason IS NULL
+  ORDER BY code, source_slug, lat, lon
+) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
+    // The path's `country=CC` is not a column of the file.
+    assertColumns(await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(tmp)}, hive_partitioning = false)`, false), STAGED_POSTCODE_COLUMNS, { what: 'staged postcodes' })
+    renameSync(tmp, out)
+  }
+  finally {
+    rmSync(tmp, { force: true })
+  }
+  return {
+    file: out,
+    sha256: await sha256File(out),
+    rowsBefore: counts.reduce((n, c) => n + c.rows, 0),
+    rowsStaged: staged.reduce((n, c) => n + c.kept, 0),
+    dropped: {
+      blocked: counts.filter(c => blocked.has(c.slug!)).reduce((n, c) => n + c.rows, 0),
+      outside_country: staged.reduce((n, c) => n + c.outside_country, 0),
+      no_code: staged.reduce((n, c) => n + c.no_code, 0),
+    },
   }
 }
 
@@ -294,6 +383,12 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
     rmSync(tmp, { force: true })
   }
 
+  let postcodes: StagedPostcodes | undefined
+  if (mapping.postcodes) {
+    await progress(80, `${country}: staging unit postcodes`)
+    postcodes = await stagePostcodes({ buildDir, mapping, country, input: mapping.postcodes.input(input), blockedSlugs: options.blockedSlugs })
+  }
+
   await progress(90, `${country}: checksumming`)
   const blockedRows = resolved.filter(c => blocked.has(c.slug!)).reduce((s, c) => s + c.rows, 0)
   const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, no_street_or_locality: 0 }
@@ -318,6 +413,7 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
     rowsStaged: staged.reduce((s, c) => s + c.kept, 0),
     dropped,
     sources: Object.fromEntries(Object.entries(sources).sort(([a], [b]) => a.localeCompare(b))),
+    ...(postcodes ? { postcodes } : {}),
     seconds: Math.round((performance.now() - started) / 1000),
     stagedAt: new Date().toISOString(),
   }

@@ -50,7 +50,9 @@ attribution output and the coverage page all need one list of sources to agree o
    benchmark B0), plus TIGER/Line street names and ranges in the United States (S34) and OS Open
    Names in Great Britain (S36). **Postcodes come from the address sources** where rows carry
    them, plus OS Code-Point Open (S37) and the ONS postcode products (S38) for Great Britain.
-   Northern Ireland postcodes (S39) are blocked.
+   Northern Ireland postcodes (S39) are blocked. *(2026-12-08, #26: Great Britain's unit
+   postcodes are staged from OS Open Names (S36), which carries Code-Point Open's units with the
+   place each lies in; Code-Point Open and the ONS products are not read separately.)*
 9. **Expected level** is `rooftop` (house-number points exist for most of the country), `street`
    (streets but not house numbers) or `place` (localities only). Overture point placement varies
    by source (building, entrance, parcel centroid), so `rooftop` is a level of detail, not a

@@ -33,7 +33,7 @@ export default new Job({
       const { report, skipped } = await buildCountryPostcodes({ buildDir: buildDir(build.release as string), country })
       await markStep(build, country, 'postcodes', 'done')
       const invalid = report.invalidCodes ? `; ${report.invalidCodes.toLocaleString()} values on ${report.invalidAddresses.toLocaleString()} addresses are not ${country} postcodes and were left out` : ''
-      log.info(`[job] BuildPostcodesJob ${country}${skipped ? ' (already built, skipped)' : ''}: ${report.level} level, ${report.areas.toLocaleString()} areas, ${report.units.toLocaleString()} unit postcodes over ${report.addresses.toLocaleString()} addresses${invalid}`)
+      log.info(`[job] BuildPostcodesJob ${country}${skipped ? ' (already built, skipped)' : ''}: ${report.level} level, ${report.areas.toLocaleString()} areas, ${report.units.toLocaleString()} unit postcodes over ${report.addresses.toLocaleString()} addresses${report.sourceUnits ? ` (${report.sourceUnits.toLocaleString()} units from a postcode source, with no addresses)` : ''}${invalid}`)
       const coverage = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
       if (coverage) {
         const postcodes = report.level === 'unit' ? report.units : report.areas

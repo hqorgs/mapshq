@@ -105,16 +105,44 @@ Licence v3.0, licence review S36): about 884,000 named roads, each a row with no
    (`https://api.os.uk/downloads/v1/products/OpenNames`). OS serves only its latest release, so a
    pinned version that is no longer current fails, naming the version to pin;
 2. downloads the archive (about 100 MB) and checks both;
-3. checks the header file against the columns the mapping reads, then streams the `Named Road` rows
-   of the 820 data files out of the archive (each entry's CRC-32 checked) into a gzipped CSV;
-4. converts that to `named-roads.parquet` with DuckDB, moving each point from British National Grid
-   (EPSG:27700) to WGS 84 with the `spatial` extension and recording the release in the file's
-   metadata, then removes the archive and the CSV.
+3. checks the header file against the columns the mapping reads, then streams the `Named Road` and
+   `Postcode` rows of the 820 data files out of the archive (each entry's CRC-32 checked) into two
+   gzipped CSVs;
+4. converts them to `named-roads.parquet` and `postcodes.parquet` with DuckDB, moving each point
+   from British National Grid (EPSG:27700) to WGS 84 with the `spatial` extension and recording the
+   release in the files' metadata, then removes the archive and the CSVs.
 
 The populated place is the locality (the district, then the county where there is none), the region
 the region, the postcode district (`SW1A`) the postcode, NAME1 the street and NAME2 `street_alt`.
 Welsh places come as both names in one value (`Barri / Barry`); clustering indexes each half as a
-locality as well. Northern Ireland is not in OS Open Names. Postcodes come from Code-Point Open (#30).
+locality as well. Northern Ireland is not in OS Open Names.
+
+The same archive carries Great Britain's 1.74 million unit postcodes, which OS takes from
+Code-Point Open and places in a populated place, district and region (Code-Point Open itself names
+none). `prepare` writes them to `postcodes.parquet` beside the named roads, and staging stages them
+as unit postcodes (below), so a unit and the streets around it name the same locality.
+
+## Unit postcodes
+
+A mapping with `postcodes` also stages the unit postcodes its source publishes on their own, through
+`app/Data/sources/<name>-postcodes.sql`, into a file conflation does not read:
+
+```
+<config.mapshq.build.dir>/<release>/stage/country=GB/postcodes/os-open-names.parquet
+```
+
+| Column | Type | Meaning |
+|---|---|---|
+| `source_slug` | VARCHAR | As for rows, from the same `sourceSlugs` rules |
+| `code` | VARCHAR | The code as written (`SW1A 2AA`) |
+| `lat`, `lon` | DOUBLE | WGS 84 |
+| `locality` | VARCHAR | The place the code lies in |
+| `region` | VARCHAR | First-level division |
+
+A blocked source's codes are dropped with its rows; a code without a point inside the country, or
+without a code, is dropped and counted. The stage report's `postcodes` holds the file, its SHA-256
+and the counts. The postcodes step (#30) adds every staged code no address names as a unit with no
+addresses (`docs/data/pipeline.md`).
 
 ## Running it
 

@@ -2326,6 +2326,7 @@
       },
       "postcode": {
         "sources": [
+          "os-open-names-gb",
           "os-code-point-open-gb",
           "ons-postcodes-gb"
         ]
@@ -2339,7 +2340,8 @@
       "knownGaps": [
         "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
         "House numbers come only from the separate OSM gap layer, where OSM has them, after counsel review; they are never merged with OS data.",
-        "Northern Ireland: OS Open Names and Code-Point Open cover Great Britain only and NI postcodes (BT) are blocked, so NI is place level unless the OSM layer covers it."
+        "Northern Ireland: OS Open Names and Code-Point Open cover Great Britain only and NI postcodes (BT) are blocked, so NI is place level unless the OSM layer covers it.",
+        "Unit postcodes are staged from OS Open Names, which carries Code-Point Open's units with the populated place, district and region each lies in; Code-Point Open and the ONS products are not read separately. A unit has no address count: neither OS Open Names nor Code-Point Open publishes one."
       ],
       "owners": [
         "M26",

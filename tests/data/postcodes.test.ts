@@ -1,14 +1,15 @@
 import type { StreetImportDocument } from '../../app/Data/StreetDocument'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec } from '../../app/Data/duckdb'
-import { buildCountryPostcodes, canonicalPostcode, postcodeArea, postcodeId, postcodeLevel, readPostcodeUnits } from '../../app/Data/Postcodes'
+import { ADDRESSES_PER_UNIT, buildCountryPostcodes, canonicalPostcode, postcodeArea, postcodeId, postcodeImportance, postcodeLevel, readPostcodeUnits } from '../../app/Data/Postcodes'
 import { sourceTable } from '../../app/Data/SourcePriority'
-import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { stagedPostcodesFile } from '../../app/Data/Staging'
+import { STAGED_POSTCODE_COLUMN_NAMES, STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { streetDocumentProblems } from '../../app/Data/StreetDocument'
 import { AddressStore } from '../../app/Search/AddressStore'
 import { openStoreFile } from '../../app/Search/tier2/reader'
@@ -114,6 +115,68 @@ describe('postcodes (#30)', () => {
     expect(docs.map(d => d.name).sort()).toEqual(['75001', '75008'])
     expect(docs.find(d => d.name === '75001')!.n_addr).toBe(2) // `F-75001` is 75001
     for (const d of docs) expect(streetDocumentProblems(d)).toEqual([])
+  })
+
+  it('adds the unit postcodes a source stages that no address names, as units with no addresses (#26)', async () => {
+    const dir = join(root, 'staged-units')
+    // One address on SW1A 2AA; the rest of Great Britain's codes come from OS Open Names alone.
+    await prepare(dir, 'GB', [['a1', 'London', 'England', 'SW1A 2AA', 'Downing Street', '10', 51.50340, -0.12770]])
+    const units = stagedPostcodesFile(dir, 'GB', 'os-open-names')
+    mkdirSync(join(dir, 'stage', 'country=GB', 'postcodes'), { recursive: true })
+    const unit = (code: string, lat: number, lon: number, locality: string | null, region: string): string =>
+      `('os-open-names-gb', ${lit(code)}, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(locality)}::VARCHAR, ${lit(region)})`
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${[
+      unit('SW1A 2AA', 51.50300, -0.12800, 'City of Westminster', 'London'), // an address names it: the address wins
+      unit('SW1A 1AA', 51.50100, -0.14190, 'City of Westminster', 'London'),
+      unit('sw1a1aa', 51.60000, -0.14190, 'Elsewhere', 'London'), // the same code again: the first is kept
+      unit('SW1A 0AA', 51.49980, -0.12460, 'City of Westminster', 'London'),
+      unit('CF10 1AA', 51.48000, -3.17900, 'Caerdydd - Cardiff', 'Wales'),
+      unit('NOT A CODE', 51.5, -0.1, null, 'London'),
+    ].join(', ')}) t(${STAGED_POSTCODE_COLUMN_NAMES.join(', ')})) TO '${units}' (FORMAT parquet)`)
+
+    const { report } = await buildCountryPostcodes({ buildDir: dir, country: 'GB' })
+    expect(report).toMatchObject({ level: 'unit', areas: 2, units: 4, addresses: 1, sourceUnits: 3, invalidCodes: 1, invalidAddresses: 0 })
+    expect(Object.keys(report.stagedPostcodesSha256 ?? {})).toEqual(['os-open-names.parquet'])
+
+    const docs = readDocs(report.docsFile)
+    for (const d of docs) expect(streetDocumentProblems(d)).toEqual([])
+    const sw1a = docs.find(d => d.name === 'sw1a')!
+    // Three units, one of them with an address: n_addr stays the addresses, importance counts the others too.
+    expect(sw1a.n_addr).toBe(1)
+    expect(sw1a.importance).toBe(postcodeImportance(1 + 2 * ADDRESSES_PER_UNIT))
+    expect(sw1a.location[0]).toBeCloseTo((51.50340 + 51.50100 + 51.49980) / 3, 5)
+    const cf10 = docs.find(d => d.name === 'cf10')!
+    expect(cf10).toMatchObject({ n_addr: 0, d_locality: 'Caerdydd - Cardiff', source: 'os-open-names-gb', importance: postcodeImportance(ADDRESSES_PER_UNIT) })
+
+    const read = await Array.fromAsync(readPostcodeUnits(report.unitsFile))
+    expect(read.map(u => [u.code, u.addresses, u.source])).toEqual([
+      ['CF101AA', 0, 'os-open-names-gb'],
+      ['SW1A0AA', 0, 'os-open-names-gb'],
+      ['SW1A1AA', 0, 'os-open-names-gb'],
+      ['SW1A2AA', 1, 'reg-gb'],
+    ])
+    expect(read[0]).toMatchObject({ lat: 51.48, lon: -3.179, min_lat: 51.48, max_lat: 51.48, locality: 'Caerdydd - Cardiff', region: 'Wales' })
+
+    // A store with no streets still answers its unit postcodes (Great Britain has streets only from OS Open Names).
+    const { manifest, path } = await buildAddressStore([], { outDir: join(dir, 'tier2'), shard: 'gb', postcodes: read })
+    expect(manifest).toMatchObject({ streets: 0, postcodes: 4 })
+    const store = openStoreFile(path)
+    try {
+      const row = store.postcode!.get('CF101AA') as { addresses: number | bigint, locality: string }
+      expect(Number(row.addresses)).toBe(0)
+      expect(row.locality).toBe('Caerdydd - Cardiff')
+    }
+    finally {
+      store.close()
+    }
+
+    // A changed staged file rebuilds; an unchanged one is skipped.
+    expect((await buildCountryPostcodes({ buildDir: dir, country: 'GB' })).skipped).toBe(true)
+    await duckdbExec(`COPY (SELECT * FROM read_parquet('${units}', hive_partitioning = false) WHERE code <> 'CF10 1AA') TO '${units}.new' (FORMAT parquet)`)
+    renameSync(`${units}.new`, units)
+    const again = await buildCountryPostcodes({ buildDir: dir, country: 'GB' })
+    expect(again.skipped).toBe(false)
+    expect(again.report.areas).toBe(1)
   })
 
   it('stores unit postcodes in the Tier 2 file, merging a code given twice', async () => {

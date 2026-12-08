@@ -7,22 +7,24 @@
  * about 820 files, one per 10 km grid square, with no header row (the header
  * is `Doc/OS_Open_Names_Header.csv`), coordinates in British National Grid,
  * and every kind of name in one table. `prepareOsOpenNames` turns a release
- * into the one Parquet file staging reads:
+ * into the two Parquet files staging reads, the named roads and the unit
+ * postcodes:
  *
  * 1. The product listing names the current release and its archive's MD5 and
  *    size. OS serves only its latest release, so a pinned version that is no
  *    longer current fails here, naming the newer one.
  * 2. The archive is downloaded beside its final name and checked against both.
- * 3. The `Named Road` rows of every data file are streamed out of the archive
- *    (each entry's CRC-32 is checked as it inflates) into a gzipped CSV with
- *    the header in front; other kinds (places, postcodes, numbered roads) are
- *    left behind, as places come from GeoNames and postcodes from Code-Point
- *    Open (#30).
- * 4. DuckDB converts that to Parquet, the point moved from EPSG:27700 to
+ * 3. The `Named Road` and `Postcode` rows of every data file are streamed
+ *    out of the archive (each entry's CRC-32 is checked as it inflates) into
+ *    two gzipped CSVs with the header in front. OS derives its postcodes from
+ *    Code-Point Open and names each one's populated place, district and
+ *    region, which Code-Point Open itself does not. Other kinds (places,
+ *    numbered roads) are left behind: places come from GeoNames.
+ * 4. DuckDB converts each to Parquet, the point moved from EPSG:27700 to
  *    WGS 84, with the release recorded in the file's metadata.
  *
- * The archive and the CSV are removed once the Parquet is written; a rerun
- * with the Parquet in place does nothing.
+ * The archive and the CSVs are removed once both Parquet files are written;
+ * a rerun with them in place does nothing.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
@@ -48,14 +50,18 @@ export const OS_OPEN_NAMES_COLUMNS = [
   'RELATED_SPATIAL_OBJECT', 'SAME_AS_DBPEDIA', 'SAME_AS_GEONAMES',
 ] as const
 
-/** The prepared file's name, and the Parquet metadata key that records the release. */
+/** The prepared files' names, and the Parquet metadata key that records the release. */
 export const OS_OPEN_NAMES_FILE = 'named-roads.parquet'
+export const OS_OPEN_NAMES_POSTCODES_FILE = 'postcodes.parquet'
 export const OS_OPEN_NAMES_VERSION_KEY = 'os_open_names_version'
 
 const HEADER_ENTRY = 'Doc/OS_Open_Names_Header.csv'
 const DATA_ENTRY = /^Data\/[^/]+\.csv$/
-/** `TYPE` then `LOCAL_TYPE` of a named road; both are unquoted codes. */
+/** `TYPE` then `LOCAL_TYPE` of a named road and of a unit postcode; both are unquoted codes. */
 const NAMED_ROAD = ',transportNetwork,Named Road,'
+const POSTCODE = ',other,Postcode,'
+
+type OsLine = { kind: 'header' | 'road' | 'postcode', line: string }
 
 export interface OsDownload {
   url: string
@@ -87,8 +93,8 @@ async function md5File(file: string): Promise<string> {
   return hasher.digest('hex')
 }
 
-/** The named-road lines of the archive: the header, then every data file's matching rows, files in name order. */
-async function* namedRoadLines(zip: string): AsyncGenerator<string> {
+/** The archive's header line, then its named roads and unit postcodes, files in name order. */
+async function* osLines(zip: string): AsyncGenerator<OsLine> {
   const entries = zipEntries(zip)
   const header = entries.find(e => e.name === HEADER_ENTRY)
   if (!header)
@@ -100,20 +106,57 @@ async function* namedRoadLines(zip: string): AsyncGenerator<string> {
   }
   if (headerLine !== OS_OPEN_NAMES_COLUMNS.join(','))
     throw new SourceMappingError(`OS Open Names columns changed: ${headerLine.slice(0, 300)}; review the os-open-names mapping`)
-  yield headerLine
+  yield { kind: 'header', line: headerLine }
   const data = entries.filter(e => DATA_ENTRY.test(e.name)).sort((a, b) => a.name.localeCompare(b.name))
   if (!data.length)
     throw new SourceMappingError('OS Open Names archive has no Data/*.csv files')
   for (const entry of data) {
     for await (const line of streamLines(zipEntryStream(zip, entry))) {
       if (line.includes(NAMED_ROAD))
-        yield line
+        yield { kind: 'road', line }
+      else if (line.includes(POSTCODE))
+        yield { kind: 'postcode', line }
     }
   }
 }
 
-/** The DuckDB statement that turns the named-road CSV into the staged input. */
-export function namedRoadsParquetSql(csv: string, out: string, version: string): string {
+/**
+ * Writes the header line into both files, then each line into its kind's
+ * file, gzipped. Each write waits for its stream, so memory holds a few
+ * lines, never a file.
+ */
+async function splitToGzip(lines: AsyncGenerator<OsLine>, files: Record<'road' | 'postcode', string>): Promise<void> {
+  const encoder = new TextEncoder()
+  const kinds = ['road', 'postcode'] as const
+  const streams = Object.fromEntries(kinds.map((kind) => {
+    const gzip = new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>
+    return [kind, { writer: gzip.writable.getWriter(), done: Bun.write(files[kind], new Response(gzip.readable)) }]
+  })) as Record<'road' | 'postcode', { writer: WritableStreamDefaultWriter<Uint8Array>, done: Promise<number> }>
+  try {
+    for await (const { kind, line } of lines) {
+      const bytes = encoder.encode(`${line}\n`)
+      for (const target of kind === 'header' ? kinds : [kind]) {
+        const { writer } = streams[target]
+        await writer.ready
+        await writer.write(bytes)
+      }
+    }
+    for (const kind of kinds) await streams[kind].writer.close()
+    await Promise.all(kinds.map(kind => streams[kind].done))
+  }
+  catch (error) {
+    for (const kind of kinds) await streams[kind].writer.abort(error).catch(() => {})
+    await Promise.allSettled(kinds.map(kind => streams[kind].done))
+    throw error
+  }
+}
+
+/**
+ * The DuckDB statement that turns a CSV of named roads or of unit postcodes
+ * into a staged input. Both have the same columns: a postcode's NAME1 is the
+ * code as written (`SW1A 2AA`), and it has no NAME2 or postcode district.
+ */
+export function osParquetSql(csv: string, out: string, version: string): string {
   const columns = `{${OS_OPEN_NAMES_COLUMNS.map(c => `'${c}': 'VARCHAR'`).join(', ')}}`
   return `INSTALL spatial; LOAD spatial;
 COPY (
@@ -140,10 +183,15 @@ export interface PrepareOsOpenNamesOptions {
   onProgress?: (message: string) => void | Promise<void>
 }
 
-/** The named roads of one OS Open Names release as Parquet (see the module comment); returns its path. */
+/**
+ * The named roads and unit postcodes of one OS Open Names release as Parquet
+ * (see the module comment); returns the named roads' path, with
+ * `OS_OPEN_NAMES_POSTCODES_FILE` beside it.
+ */
 export async function prepareOsOpenNames(options: PrepareOsOpenNamesOptions): Promise<string> {
   const out = join(options.dir, OS_OPEN_NAMES_FILE)
-  if (existsSync(out))
+  const postcodesOut = join(options.dir, OS_OPEN_NAMES_POSTCODES_FILE)
+  if (existsSync(out) && existsSync(postcodesOut))
     return out
   const get = options.fetch ?? fetch
   const progress = async (m: string): Promise<void> => { await options.onProgress?.(m) }
@@ -174,27 +222,19 @@ export async function prepareOsOpenNames(options: PrepareOsOpenNamesOptions): Pr
     throw new Error(`OS Open Names: ${download.fileName} is ${size} bytes with MD5 ${md5}; OS lists ${download.size} bytes and ${download.md5}`)
   }
 
-  await progress('extracting named roads')
-  const csv = join(options.dir, 'named-roads.csv.gz')
-  const lines = namedRoadLines(zip)
-  const encoder = new TextEncoder()
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const next = await lines.next()
-      if (next.done)
-        controller.close()
-      else
-        controller.enqueue(encoder.encode(`${next.value}\n`))
-    },
-  }).pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>)
-  await Bun.write(csv, new Response(body))
+  await progress('extracting named roads and postcodes')
+  const roadsCsv = join(options.dir, 'named-roads.csv.gz')
+  const postcodesCsv = join(options.dir, 'postcodes.csv.gz')
+  await splitToGzip(osLines(zip), { road: roadsCsv, postcode: postcodesCsv })
 
   await progress('writing Parquet')
-  const tmp = `${out}.tmp`
-  rmSync(tmp, { force: true })
-  await duckdbExec(namedRoadsParquetSql(csv, tmp, product.version))
-  renameSync(tmp, out)
-  rmSync(csv, { force: true })
+  for (const [csv, file] of [[roadsCsv, out], [postcodesCsv, postcodesOut]] as const) {
+    const tmp = `${file}.tmp`
+    rmSync(tmp, { force: true })
+    await duckdbExec(osParquetSql(csv, tmp, product.version))
+    renameSync(tmp, file)
+    rmSync(csv, { force: true })
+  }
   rmSync(zip, { force: true })
   return out
 }

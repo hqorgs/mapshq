@@ -113,7 +113,7 @@ Where the builds queue runs, the builder machine, is #38.
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
-| Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts` |
+| Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
 | Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
 
 ## Release assembly

@@ -30,6 +30,22 @@ export const STAGING_COLUMNS = {
 } as const
 
 export type StagingColumn = keyof typeof STAGING_COLUMNS
+/**
+ * Unit postcodes a source publishes on their own (OS Open Names in Great
+ * Britain, #26), staged beside its rows for the postcodes step (#30): one row
+ * a code, with no addresses behind it.
+ */
+export const STAGED_POSTCODE_COLUMNS = {
+  source_slug: 'VARCHAR',
+  code: 'VARCHAR',
+  lat: 'DOUBLE',
+  lon: 'DOUBLE',
+  locality: 'VARCHAR',
+  region: 'VARCHAR',
+} as const
+
+export const STAGED_POSTCODE_COLUMN_NAMES = Object.keys(STAGED_POSTCODE_COLUMNS) as Array<keyof typeof STAGED_POSTCODE_COLUMNS>
+
 export const STAGING_COLUMN_NAMES = Object.keys(STAGING_COLUMNS) as StagingColumn[]
 
 /** One staged row as it reads back from the Parquet. */

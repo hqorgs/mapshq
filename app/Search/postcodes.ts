@@ -206,6 +206,25 @@ export function unitPostcodeReadings(q: string, countries?: readonly string[]): 
 }
 
 /**
+ * The whole area codes `q` is in the countries asked, for suggest to show
+ * first (#26): `EH2` is a complete district even though `EH21` to `EH26`
+ * start with it, and a prefix match would rank the larger ones above it. Only
+ * codes with letters and digits (`EH2`, `K1A`, `D02`), which no address is
+ * typed as; a digits-only area (`1012`, `1000`) may be the start of a house
+ * number, so ranking decides it.
+ */
+export function areaPostcodeReadings(q: string, countries?: readonly string[]): PostcodeInput[] {
+  const scope = countries?.length ? countries.map(c => c.toUpperCase()) : Object.keys(POSTCODE_PATTERNS)
+  const out: PostcodeInput[] = []
+  for (const country of scope) {
+    if (postcodeLevel(country) !== 'unit') continue
+    const input = readPostcode(country, q)
+    if (input && !input.unit && /[a-z]/.test(input.code) && /\d/.test(input.code)) out.push(input)
+  }
+  return out
+}
+
+/**
  * The area text to search for while a postcode is being typed (`types=postcode`):
  * for a country with unit postcodes, the part of the code that names the area,
  * so `SW1A 2` finds `SW1A`; elsewhere the code so far, matched as a prefix. Empty
