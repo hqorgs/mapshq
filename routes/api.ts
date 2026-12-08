@@ -259,11 +259,12 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.delete('/instances/{id}', 'Actions/Admin/DedicatedInstancesAction')
 })
 
-// Customer monthly spend caps & custom usage alerts (#202).
+// Customer monthly spend caps, custom usage alerts (#202), and SLA history (#197).
 route.group({ prefix: '/billing/spend-cap', middleware: ['auth', 'team', 'terms', 'twoFactor'] }, () => {
   route.get('/', 'Actions/Billing/SpendCapAction').middleware(teamCan('billing.manage'))
   route.patch('/', 'Actions/Billing/SpendCapAction').middleware(teamCan('billing.manage'))
 })
+route.get('/billing/sla', 'Actions/Billing/SlaHistoryAction').middleware(['auth', 'team', 'terms', 'twoFactor'])
 
 // Enterprise SSO (SAML 2.0 & OIDC, #196).
 route.group({ prefix: '/sso' }, () => {
@@ -273,6 +274,8 @@ route.group({ prefix: '/sso' }, () => {
   route.post('/{id}/oidc/callback', 'Actions/Auth/SsoAction').skipCsrf()
 })
 route.group({ prefix: '/sso', middleware: ['auth', 'team', 'terms'] }, () => {
+  route.get('/connections', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
   route.post('/connections', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
+  route.delete('/connections/{id}', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
   route.post('/{id}/verify-domain', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
 })

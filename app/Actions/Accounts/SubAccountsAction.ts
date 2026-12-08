@@ -9,7 +9,7 @@ import Team from '../../Models/Team'
 import UsageDaily from '../../Models/UsageDaily'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 import { projectOwner } from '../../Support/apiKeys'
-import { suspendTeam } from '../../Support/suspension'
+import { reinstateTeam, suspendTeam } from '../../Support/suspension'
 
 /**
  * `/v1/accounts` (#203): Reseller & platform sub-account management API.
@@ -136,6 +136,72 @@ export default new Action({
       if (!sub || Number((sub as { parentTeamId?: number | null }).parentTeamId) !== maps.teamId)
         throw new ApiError('not_found', `Sub-account ${idParam} not found`)
 
+      // UPDATE sub-account (name, monthly_quota, rate_per_second)
+      if (method === 'PATCH' && !path.includes('/keys')) {
+        const body = await request.json() as Record<string, unknown>
+        const parentRps = maps.entitlements.ratePerSecond
+        const parentQuota = maps.entitlements.allowance.requests
+        const updates: Record<string, unknown> = {}
+        if (body.name !== undefined) {
+          const name = String(body.name).trim()
+          if (name.length < 2 || name.length > 100)
+            throw invalidParameter('name', 'name must be between 2 and 100 characters')
+          updates.name = name
+        }
+        if (body.rate_per_second !== undefined) {
+          const rps = Number(body.rate_per_second)
+          if (!Number.isInteger(rps) || rps < 1 || rps > parentRps)
+            throw invalidParameter('rate_per_second', `rate_per_second cannot exceed parent plan limit of ${parentRps}`)
+          updates.subaccount_rate_per_second = rps
+        }
+        if (body.monthly_quota !== undefined) {
+          if (body.monthly_quota === null) {
+            updates.subaccount_quota = null
+          }
+          else {
+            const quota = Number(body.monthly_quota)
+            if (!Number.isInteger(quota) || quota < 1 || (parentQuota !== null && quota > parentQuota))
+              throw invalidParameter('monthly_quota', `monthly_quota cannot exceed parent plan allowance of ${parentQuota}`)
+            updates.subaccount_quota = quota
+          }
+        }
+        if (Object.keys(updates).length > 0) {
+          await db.updateTable('teams').set(updates as never).where('id', '=', Number(sub.id)).execute()
+        }
+        const fresh = await Team.where('id', sub.id).first()
+        return new Response(JSON.stringify({
+          id: Number(sub.id),
+          name: fresh?.name ?? sub.name,
+          status: fresh?.suspendedAt ? 'suspended' : 'active',
+          monthly_quota: fresh?.subaccountQuota ?? null,
+          rate_per_second: fresh?.subaccountRatePerSecond ?? null,
+        }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+      }
+
+      // LIST KEYS for sub-account
+      if (method === 'GET' && path.endsWith('/keys')) {
+        const projects = await Project.where('team_id', sub.id).get()
+        const allKeys = []
+        for (const p of projects) {
+          const keys = await listApiKeys(projectOwner(Number(p.id)))
+          for (const k of keys) {
+            allKeys.push({
+              id: k.id,
+              name: k.name,
+              kind: k.kind,
+              prefix: k.prefix,
+              scopes: k.scopes,
+              revoked_at: k.revokedAt ?? null,
+              created_at: k.createdAt ?? null,
+            })
+          }
+        }
+        return new Response(JSON.stringify({ account_id: Number(sub.id), data: allKeys }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        })
+      }
+
       // CREATE KEY for sub-account
       if (method === 'POST' && path.endsWith('/keys')) {
         const body = await request.json() as { name?: string, kind?: 'secret' | 'publishable', scopes?: string[], allowed_origins?: string[] }
@@ -156,12 +222,38 @@ export default new Action({
         }), { status: 201, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
       }
 
+      // REVOKE a single key belonging to the sub-account
+      const keyIdParam = Number(request.getParam?.('keyId') ?? 0)
+      if (method === 'DELETE' && keyIdParam > 0) {
+        const projects = await Project.where('team_id', sub.id).get()
+        let owned = false
+        for (const p of projects) {
+          const keys = await listApiKeys(projectOwner(Number(p.id)))
+          if (keys.some(k => Number(k.id) === keyIdParam)) {
+            owned = true
+            break
+          }
+        }
+        if (!owned) throw new ApiError('not_found', `Key ${keyIdParam} not found on sub-account ${idParam}`)
+        await revokeApiKey(keyIdParam)
+        return new Response(null, { status: 204 })
+      }
+
       // SUSPEND sub-account (immediately refuses all of its keys via team_suspended + cache eviction)
       if (method === 'POST' && path.endsWith('/suspend')) {
         const body = await request.json().catch(() => ({})) as { reason?: string }
         const reason = String(body.reason ?? 'Suspended by parent account').slice(0, 255)
         await suspendTeam(Number(sub.id), reason)
         return new Response(JSON.stringify({ id: Number(sub.id), status: 'suspended', reason }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        })
+      }
+
+      // UNSUSPEND sub-account (immediately lifts suspension & evicts cache)
+      if (method === 'POST' && path.endsWith('/unsuspend')) {
+        await reinstateTeam(Number(sub.id))
+        return new Response(JSON.stringify({ id: Number(sub.id), status: 'active' }), {
           status: 200,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         })

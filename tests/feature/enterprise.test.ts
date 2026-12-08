@@ -7,6 +7,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { actingAs, http } from '@stacksjs/testing'
+import { entitlementsFor } from '../../app/Billing/entitlements'
 import { flushUsage, usageCounter } from '../../app/Billing/meter'
 import { verifySelfHostedInstall } from '../../app/Commands/MapsInstall'
 import { buildManifest, writeManifest } from '../../app/Data/Manifest'
@@ -123,18 +124,28 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     expect(checkRes.status).toBe(200)
     expect(((await checkRes.json()) as { enforced: boolean }).enforced).toBe(true)
 
-    // SAML ACS JIT-provisions new user with mapped role 'admin'
+    // SAML ACS JIT-provisions new user with mapped role 'admin' via real Base64 SAMLResponse XML
+    const samlXml = `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"><saml:Issuer>https://idp.acme.test/saml</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion><saml:Subject><saml:NameID>alice@acme.test</saml:NameID></saml:Subject><saml:AttributeStatement><saml:Attribute Name="displayName"><saml:AttributeValue>Alice Admin</saml:AttributeValue></saml:Attribute><saml:Attribute Name="groups"><saml:AttributeValue>Maps-Admins</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`
     const acsRes = await http.post(`/api/sso/${conn.id}/acs`, {
-      body: { email: 'alice@acme.test', name: 'Alice Admin', groups: ['Maps-Admins'] },
+      body: { SAMLResponse: Buffer.from(samlXml).toString('base64') },
     })
     expect(acsRes.status).toBe(200)
     const acs = await acsRes.json() as { authenticated: boolean, role: string, jit_created: boolean }
     expect(acs.authenticated).toBe(true)
     expect(acs.role).toBe('admin')
     expect(acs.jit_created).toBe(true)
+
+    // List and delete SSO connections
+    const listRes = await actingAs(bizOwner).get('/api/sso/connections')
+    expect(listRes.status).toBe(200)
+    const listed = await listRes.json() as { data: Array<{ id: string }> }
+    expect(listed.data.some(c => c.id === conn.id)).toBe(true)
+
+    const delRes = await actingAs(bizOwner).delete(`/api/sso/connections/${conn.id}`)
+    expect(delRes.status).toBe(204)
   })
 
-  it('SLA Tiers & Automatic Credits (#197): computes credit schedule and persists monthly SlaPeriod rows', async () => {
+  it('SLA Tiers & Automatic Credits (#197): computes credit schedule, persists SlaPeriod rows, and exposes GET /api/billing/sla', async () => {
     expect(computeSlaCreditPercent(99.95, 99.99)).toBe(0)
     expect(computeSlaCreditPercent(99.95, 99.60)).toBe(10)
     expect(computeSlaCreditPercent(99.95, 98.80)).toBe(25)
@@ -147,9 +158,16 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     expect(row).toBeDefined()
     expect(Number(row!.creditPercent)).toBe(10)
     expect(Number(row!.creditCents)).toBe(1990)
+
+    const slaRes = await actingAs(bizOwner).get('/api/billing/sla')
+    expect(slaRes.status).toBe(200)
+    const slaBody = await slaRes.json() as { tier: string, target_availability: number, periods: Array<{ month: string, credit_cents: number }> }
+    expect(slaBody.tier).toBe('business')
+    expect(slaBody.target_availability).toBe(99.95)
+    expect(slaBody.periods.some(p => p.month === '2026-11' && p.credit_cents === 1990)).toBe(true)
   })
 
-  it('Dedicated Instances (#198) & EU Residency (#200): enforces instance binding, EU-only pinning, and retirement key revocation', async () => {
+  it('Dedicated Instances (#198) & EU Residency (#200): enforces instance binding and EU pinning across geocode, routing, verify, and datasets routes', async () => {
     const inst = await provisionDedicatedInstance({
       teamId: bizTeamId,
       region: 'eu-central-1',
@@ -160,13 +178,26 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     const defs = await generateDedicatedCloudBoxes()
     expect(defs.some(d => d.hostname === 'acme.mapshq.org')).toBe(true)
 
-    // Pin a project to EU residency -> refused on global host, allowed on EU host with X-MapsHQ-Region: eu
+    // Pin a project to EU residency -> refused on global host across ALL /v1 groups
     const euProj = await Project.create({ team_id: bizTeamId, name: 'EU Only', slug: 'eu-only', region: 'eu' })
-    const euKey = await createApiKey({ owner: { type: 'Project', id: Number(euProj.id) }, name: 'eu-k', kind: 'secret', scopes: ['geocode'] })
+    const euKey = await createApiKey({
+      owner: { type: 'Project', id: Number(euProj.id) },
+      name: 'eu-k',
+      kind: 'secret',
+      scopes: ['geocode', 'routing', 'datasets', 'verify'],
+    })
 
     const globalRefused = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
     expect(globalRefused.status).toBe(403)
     expect(((await globalRefused.json()) as { code: string }).code).toBe('region_mismatch')
+
+    const datasetsRefused = await http.get('/v1/datasets', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
+    expect(datasetsRefused.status).toBe(403)
+    expect(((await datasetsRefused.json()) as { code: string }).code).toBe('region_mismatch')
+
+    const routingRefused = await http.get('/v1/directions?origin=52.5,13.4&destination=52.51,13.41', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
+    expect(routingRefused.status).toBe(403)
+    expect(((await routingRefused.json()) as { code: string }).code).toBe('region_mismatch')
 
     ;(config.mapshq.residency as { currentRegion: 'global' | 'eu' }).currentRegion = 'eu'
     const euAllowed = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
@@ -265,13 +296,37 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     expect(createSub.status).toBe(201)
     const sub = await createSub.json() as { id: number, name: string }
 
+    // Runtime entitlements enforce sub-account quota, RPS cap, and one-level restriction
+    const subEnt = await entitlementsFor(sub.id)
+    expect(subEnt.ratePerSecond).toBe(20)
+    expect(subEnt.allowance.requests).toBe(50_000)
+    expect(subEnt.subaccounts).toBe(false)
+    expect(subEnt.overage).toBe(false)
+
+    // PATCH updates sub-account quota & RPS
+    const patchSub = await http.patch(`/v1/accounts/${sub.id}`, {
+      body: { rate_per_second: 15, monthly_quota: 25_000 },
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(patchSub.status).toBe(200)
+    const updatedEnt = await entitlementsFor(sub.id)
+    expect(updatedEnt.ratePerSecond).toBe(15)
+    expect(updatedEnt.allowance.requests).toBe(25_000)
+
     // Create a key for the sub-account
     const subKeyRes = await http.post(`/v1/accounts/${sub.id}/keys`, {
       body: { name: 'alpha-key', kind: 'secret', scopes: ['geocode'] },
       headers: { 'X-MapsHQ-Key': bizKey },
     })
     expect(subKeyRes.status).toBe(201)
-    const subKey = ((await subKeyRes.json()) as { plaintext: string }).plaintext
+    const subKeyBody = await subKeyRes.json() as { key_id: number, plaintext: string }
+    const subKey = subKeyBody.plaintext
+
+    // List sub-account keys
+    const listKeysRes = await http.get(`/v1/accounts/${sub.id}/keys`, { headers: { 'X-MapsHQ-Key': bizKey } })
+    expect(listKeysRes.status).toBe(200)
+    const listedKeys = await listKeysRes.json() as { data: Array<{ id: number }> }
+    expect(listedKeys.data.some(k => k.id === subKeyBody.key_id)).toBe(true)
 
     // Sub-account key works
     const ok = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': subKey } })
@@ -305,5 +360,19 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     const refused = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': subKey } })
     expect(refused.status).toBe(403)
     expect(((await refused.json()) as { code: string }).code).toBe('team_suspended')
+
+    // Unsuspending immediately restores key access
+    const unsusRes = await http.post(`/v1/accounts/${sub.id}/unsuspend`, {
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(unsusRes.status).toBe(200)
+    const restored = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': subKey } })
+    expect(restored.status).toBe(200)
+
+    // Revoking individual sub-account key
+    const delKeyRes = await http.delete(`/v1/accounts/${sub.id}/keys/${subKeyBody.key_id}`, {
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(delKeyRes.status).toBe(204)
   })
 })

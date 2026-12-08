@@ -57,6 +57,7 @@ export const actions = {
   'Actions/Billing/OpenBillingPortalAction': '../../../app/Actions/Billing/OpenBillingPortalAction.ts',
   'Actions/Billing/PreviewPlanChangeAction': '../../../app/Actions/Billing/PreviewPlanChangeAction.ts',
   'Actions/Billing/ResumeSubscriptionAction': '../../../app/Actions/Billing/ResumeSubscriptionAction.ts',
+  'Actions/Billing/SlaHistoryAction': '../../../app/Actions/Billing/SlaHistoryAction.ts',
   'Actions/Billing/SpendCapAction': '../../../app/Actions/Billing/SpendCapAction.ts',
   'Actions/Billing/StartCheckoutAction': '../../../app/Actions/Billing/StartCheckoutAction.ts',
   'Actions/Billing/SuggestBillingAddressAction': '../../../app/Actions/Billing/SuggestBillingAddressAction.ts',

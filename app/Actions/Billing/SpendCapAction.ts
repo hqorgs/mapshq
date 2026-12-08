@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { resolveAuthenticatedTeamId } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { getTraceId } from '@stacksjs/router'
+import { invalidateRegionCache } from '../../Middleware/EnforceRegion'
 import { ApiError, invalidParameter, problemResponse } from '../../Support/ApiError'
 import { evaluateTeamSpend } from '../../Support/Enterprise/spend'
 
@@ -47,6 +48,7 @@ export default new Action({
         }
         if (Object.keys(update).length > 0) {
           await db.updateTable('teams').set(update as never).where('id', '=', teamId).execute()
+          invalidateRegionCache(undefined, teamId)
         }
       }
 

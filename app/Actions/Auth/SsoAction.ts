@@ -7,7 +7,16 @@ import { getTraceId } from '@stacksjs/router'
 import { entitlementsFor } from '../../Billing/entitlements'
 import SsoConnection, { SSO_PROTOCOLS } from '../../Models/SsoConnection'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
-import { buildSamlSpMetadata, createDomainRecord, findEnforcedSsoForEmail, matchDomainTxtRecords, provisionSsoMember, type SsoDomainRecord } from '../../Support/Enterprise/sso'
+import {
+  buildSamlSpMetadata,
+  createDomainRecord,
+  findEnforcedSsoForEmail,
+  matchDomainTxtRecords,
+  parseOidcIdToken,
+  parseSamlResponse,
+  provisionSsoMember,
+  type SsoDomainRecord,
+} from '../../Support/Enterprise/sso'
 
 function originUrl(): string {
   const raw = String(config.app.url || 'https://mapshq.org').replace(/\/$/, '')
@@ -59,13 +68,70 @@ export default new Action({
         })
       }
 
-      // SAML ACS or OIDC callback -> JIT member provisioning
+      // SAML ACS or OIDC callback -> parse assertion/ID token & JIT member provisioning
       if ((path.endsWith('/acs') || path.endsWith('/oidc/callback')) && id) {
         const conn = await SsoConnection.where('public_id', id).first()
         if (!conn || !conn.enabled)
           throw new ApiError('not_found', `Active SSO connection ${id} not found`)
-        const body = await request.json() as { email?: string, name?: string, groups?: string[] }
-        const email = String(body.email ?? '').trim().toLowerCase()
+
+        let email = ''
+        let name: string | undefined
+        let groups: string[] = []
+
+        const contentType = request.headers.get('content-type') ?? ''
+        if (path.endsWith('/acs') && contentType.includes('application/x-www-form-urlencoded')) {
+          const formText = await (request as unknown as Request).text()
+          const samlRaw = new URLSearchParams(formText).get('SAMLResponse') ?? ''
+          try {
+            const parsed = parseSamlResponse(samlRaw, { expectedIssuer: String(conn.issuer) })
+            email = parsed.email
+            name = parsed.name
+            groups = parsed.groups
+          }
+          catch (err) {
+            throw invalidParameter('SAMLResponse', err instanceof Error ? err.message : 'Invalid SAMLResponse')
+          }
+        }
+        else {
+          const body = await request.json() as {
+            SAMLResponse?: string
+            id_token?: string
+            email?: string
+            name?: string
+            groups?: string[]
+          }
+          if (path.endsWith('/acs') && typeof body.SAMLResponse === 'string') {
+            try {
+              const parsed = parseSamlResponse(body.SAMLResponse, { expectedIssuer: String(conn.issuer) })
+              email = parsed.email
+              name = parsed.name
+              groups = parsed.groups
+            }
+            catch (err) {
+              throw invalidParameter('SAMLResponse', err instanceof Error ? err.message : 'Invalid SAMLResponse')
+            }
+          }
+          else if (path.endsWith('/oidc/callback') && typeof body.id_token === 'string') {
+            try {
+              const parsed = parseOidcIdToken(body.id_token, {
+                expectedIssuer: String(conn.issuer),
+                expectedAudience: conn.clientId ? String(conn.clientId) : undefined,
+              })
+              email = parsed.email
+              name = parsed.name
+              groups = parsed.groups
+            }
+            catch (err) {
+              throw invalidParameter('id_token', err instanceof Error ? err.message : 'Invalid id_token')
+            }
+          }
+          else {
+            email = String(body.email ?? '').trim().toLowerCase()
+            name = body.name
+            groups = Array.isArray(body.groups) ? body.groups.map(String) : []
+          }
+        }
+
         if (!email || !email.includes('@'))
           throw invalidParameter('email', 'SSO assertion must provide a valid email')
         const domain = email.split('@')[1]!
@@ -76,8 +142,8 @@ export default new Action({
         const provisioned = await provisionSsoMember({
           teamId: Number(conn.teamId),
           email,
-          name: body.name,
-          groups: Array.isArray(body.groups) ? body.groups.map(String) : [],
+          name,
+          groups,
           defaultRole: String(conn.defaultRole || 'member'),
           roleMapping: JSON.parse(conn.roleMapping || '{}') as Record<string, string>,
         })
@@ -100,6 +166,35 @@ export default new Action({
         throw new ApiError('plan_not_entitled', `Enterprise SSO is available on the Business plan (current: ${ent.plan})`, {
           upgradeUrl: config.mapshq.quota.upgradeUrl,
         })
+      }
+
+      // List team SSO connections
+      if (request.method === 'GET' && path.endsWith('/connections')) {
+        const rows = await SsoConnection.where('team_id', teamId).get()
+        return new Response(JSON.stringify({
+          data: rows.map(c => ({
+            id: c.publicId,
+            protocol: c.protocol,
+            issuer: c.issuer,
+            sso_url: c.ssoUrl ?? null,
+            client_id: c.clientId ?? null,
+            domains: JSON.parse(c.domains || '[]') as SsoDomainRecord[],
+            default_role: c.defaultRole || 'member',
+            role_mapping: JSON.parse(c.roleMapping || '{}') as Record<string, string>,
+            enabled: Boolean(c.enabled),
+            enforced: Boolean(c.enforced),
+            metadata_url: `${originUrl()}/api/sso/${c.publicId}/metadata.xml`,
+          })),
+        }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+      }
+
+      // Delete SSO connection
+      if (request.method === 'DELETE' && id) {
+        const conn = await SsoConnection.where('public_id', id).first()
+        if (!conn || Number(conn.teamId) !== teamId)
+          throw new ApiError('not_found', `SSO connection ${id} not found`)
+        await SsoConnection.where('id', conn.id).delete()
+        return new Response(null, { status: 204 })
       }
 
       // Create SSO connection

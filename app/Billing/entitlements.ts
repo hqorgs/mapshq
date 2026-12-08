@@ -150,6 +150,39 @@ function grantTime(value: string): number {
 /** The entitlements of a team, typed. A team with no subscription is on Free. */
 export async function entitlementsFor(team: { id: number | string } | number | string): Promise<MapsEntitlements> {
   const id = typeof team === 'object' ? team.id : team
+  const numericId = Number(id)
+
+  // Reseller & platform sub-accounts (#203): inherit parent team's plan ceiling
+  // and enforce the sub-account's assigned monthly quota & rate-per-second cap.
+  const subRow = Number.isFinite(numericId)
+    ? await db.selectFrom('teams')
+        .select(['parent_team_id', 'subaccount_quota', 'subaccount_rate_per_second'])
+        .where('id', '=', numericId)
+        .executeTakeFirst() as { parent_team_id?: number | null, subaccount_quota?: number | null, subaccount_rate_per_second?: number | null } | undefined
+    : undefined
+
+  if (subRow?.parent_team_id && Number(subRow.parent_team_id) !== numericId) {
+    const parentEnt = await entitlementsFor(Number(subRow.parent_team_id))
+    const subQuota = subRow.subaccount_quota !== null && subRow.subaccount_quota !== undefined ? Number(subRow.subaccount_quota) : null
+    const subRps = subRow.subaccount_rate_per_second !== null && subRow.subaccount_rate_per_second !== undefined ? Number(subRow.subaccount_rate_per_second) : null
+    const clampedRequests = subQuota !== null
+      ? (parentEnt.allowance.requests === null ? subQuota : Math.min(parentEnt.allowance.requests, subQuota))
+      : parentEnt.allowance.requests
+    const clampedRps = subRps !== null && subRps > 0
+      ? Math.min(parentEnt.ratePerSecond, subRps)
+      : parentEnt.ratePerSecond
+    return {
+      ...parentEnt,
+      allowance: {
+        ...parentEnt.allowance,
+        requests: clampedRequests,
+      },
+      ratePerSecond: clampedRps,
+      subaccounts: false,
+      overage: false,
+    }
+  }
+
   const granted = await entitlements({ type: 'team', id })
   if (!granted.plan || !granted.planKey)
     throw new PlanConfigError('config/saas.ts has no plan marked free, so a team without a subscription has no plan.')

@@ -38,12 +38,12 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.
 // Bodies are capped per route (#66): larger ones are refused with 413 before the action runs.
-route.group({ middleware: ['cors', 'mapsKey:verify', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:verify', 'region', 'throttle:v1'] }, () => {
   route.post('/verify', 'Actions/Geocode/VerifyAction').middleware(['permanent', 'meter:verify_requests']).maxBodySize(config.mapshq.verify.maxBodyBytes).skipCsrf()
 })
 
 // Asynchronous batch geocoding (ADR 0004): secret keys with `batch` scope; submit metered per row.
-route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:batch', 'region', 'throttle:v1'] }, () => {
   route.post('/batch', 'Actions/Geocode/BatchCreateAction').middleware(['permanent', 'meter:batch_rows']).maxBodySize(config.mapshq.batch.maxBodyBytes).skipCsrf()
   route.get('/batch/{id}', 'Actions/Geocode/BatchStatusAction')
   route.get('/batch/{id}/results', 'Actions/Geocode/BatchResultsAction')
@@ -52,7 +52,7 @@ route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
 
 // TileJSON descriptor (ADR 0004): keys with `tiles` scope; points to tiles.mapshq.org.
 // Tilequery (#168): features at a point from the same tiles, metered per request.
-route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:tiles', 'region', 'throttle:v1'] }, () => {
   route.get('/tiles.json', 'Actions/Geocode/TilesJsonAction').monitor({ expect: [401] })
   route.get('/terrain.json', 'Actions/Tiles/TerrainJsonAction').monitor({ expect: [401] })
   route.get('/tilequery/{coordinates}', 'Actions/Tiles/TilequeryAction').middleware(['meter:tilequery_requests'])
@@ -75,14 +75,14 @@ route.group({ middleware: ['cors'] }, () => {
 })
 
 // Usage (#83) and Data Exports (#185): secret keys with `usage:read`.
-route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:usage:read', 'region', 'throttle:v1'] }, () => {
   route.get('/usage', 'Actions/Usage/UsageAction').monitor({ expect: [401] })
   route.post('/exports', 'Actions/Exports/ExportsAction').skipCsrf()
   route.get('/exports/{id}', 'Actions/Exports/ExportsAction')
 })
 
 // Private per-project address overlays (#153): secret keys only; never metered.
-route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
+route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }, () => {
   route.get('/', 'Actions/Overlay/ListOverlaysAction')
   route.post('/', 'Actions/Overlay/CreateOverlayAction').skipCsrf()
   route.post('/import', 'Actions/Overlay/ImportOverlaysAction').skipCsrf()
@@ -97,23 +97,25 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }
 
 // Routing & navigation APIs (#173–#180, ADR 0006): driving/walking/cycling directions,
 // matrix, isochrone, map matching, route optimization, and elevation.
-route.group({ middleware: ['cors', 'mapsKey:routing', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:routing', 'region', 'throttle:v1'] }, () => {
   route.get('/directions', 'Actions/Routing/DirectionsAction').middleware(['meter:directions']).monitor({ expect: [401] })
   route.post('/directions', 'Actions/Routing/DirectionsAction').middleware(['meter:directions']).skipCsrf()
   route.post('/matrix', 'Actions/Routing/MatrixAction').middleware(['meter:matrix_elements']).skipCsrf()
   route.get('/isochrone', 'Actions/Routing/IsochroneAction').middleware(['meter:isochrone_contours']).monitor({ expect: [401] })
   route.post('/match', 'Actions/Routing/MatchAction').middleware(['meter:match']).skipCsrf()
   route.post('/optimize', 'Actions/Routing/OptimizeAction').middleware(['meter:optimize_stops']).skipCsrf()
+  route.get('/elevation', 'Actions/Routing/ElevationAction').middleware(['meter:elevation']).monitor({ expect: [401] })
   route.post('/elevation', 'Actions/Routing/ElevationAction').middleware(['meter:elevation']).skipCsrf()
 })
 
 // Data platform (#181 Datasets, #182 Tilesets, #183 Geofences).
-route.group({ middleware: ['cors', 'mapsKey:datasets', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:datasets', 'region', 'throttle:v1'] }, () => {
   route.get('/datasets', 'Actions/Datasets/DatasetsAction')
   route.post('/datasets', 'Actions/Datasets/DatasetsAction').skipCsrf()
   route.get('/datasets/{id}', 'Actions/Datasets/DatasetsAction')
   route.patch('/datasets/{id}', 'Actions/Datasets/DatasetsAction').skipCsrf()
   route.delete('/datasets/{id}', 'Actions/Datasets/DatasetsAction').skipCsrf()
+  route.get('/datasets/{id}/export', 'Actions/Datasets/DatasetsAction')
   route.get('/datasets/{id}/features', 'Actions/Datasets/DatasetFeaturesAction')
   route.post('/datasets/{id}/features', 'Actions/Datasets/DatasetFeaturesAction').skipCsrf()
   route.get('/datasets/{id}/features/{featureId}', 'Actions/Datasets/DatasetFeaturesAction')
@@ -123,12 +125,14 @@ route.group({ middleware: ['cors', 'mapsKey:datasets', 'throttle:v1'] }, () => {
 
   route.get('/geofences', 'Actions/Geofences/GeofencesAction')
   route.post('/geofences', 'Actions/Geofences/GeofencesAction').skipCsrf()
+  route.get('/geofences/{id}', 'Actions/Geofences/GeofencesAction')
+  route.get('/geofences/{id}/states', 'Actions/Geofences/GeofencesAction')
   route.patch('/geofences/{id}', 'Actions/Geofences/GeofencesAction').skipCsrf()
   route.delete('/geofences/{id}', 'Actions/Geofences/GeofencesAction').skipCsrf()
   route.post('/geofences/evaluate', 'Actions/Geofences/EvaluateAction').middleware(['meter:geofence_evaluations']).skipCsrf()
 })
 
-route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:tiles', 'region', 'throttle:v1'] }, () => {
   route.post('/tilesets', 'Actions/Tilesets/TilesetsAction').skipCsrf()
   route.get('/tilesets/{id}', 'Actions/Tilesets/TilesetsAction')
   route.delete('/tilesets/{id}', 'Actions/Tilesets/TilesetsAction').skipCsrf()
@@ -137,11 +141,15 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
 })
 
 // Reseller & platform sub-account management (#203): secret keys with `accounts:manage`.
-route.group({ middleware: ['cors', 'mapsKey:accounts:manage', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:accounts:manage', 'region', 'throttle:v1'] }, () => {
   route.get('/accounts', 'Actions/Accounts/SubAccountsAction')
   route.post('/accounts', 'Actions/Accounts/SubAccountsAction').skipCsrf()
   route.get('/accounts/usage', 'Actions/Accounts/SubAccountsAction')
+  route.patch('/accounts/{id}', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.get('/accounts/{id}/keys', 'Actions/Accounts/SubAccountsAction')
   route.post('/accounts/{id}/keys', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.delete('/accounts/{id}/keys/{keyId}', 'Actions/Accounts/SubAccountsAction').skipCsrf()
   route.post('/accounts/{id}/suspend', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.post('/accounts/{id}/unsuspend', 'Actions/Accounts/SubAccountsAction').skipCsrf()
   route.delete('/accounts/{id}', 'Actions/Accounts/SubAccountsAction').skipCsrf()
 })
