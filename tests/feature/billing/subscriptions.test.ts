@@ -150,7 +150,7 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     expect(up.status).toBe(200)
     expect(((await up.json()) as { data: { at: string } }).data.at).toBe('now')
     const subscription = [...stripeFake.subscriptions.values()][0]!
-    expect(subscription.items.data.map((i: any) => i.price.id).sort()).toEqual(['price_mapshq_business_monthly', 'price_mapshq_business_requests_overage', 'price_mapshq_business_sessions_overage'])
+    expect(subscription.items.data.map((i: any) => i.price.id).sort()).toEqual(['price_mapshq_business_monthly', 'price_mapshq_business_permanent_overage', 'price_mapshq_business_requests_overage', 'price_mapshq_business_sessions_overage'])
     expect(stripeFake.requests.find(r => r.method === 'POST' && r.path === `/v1/subscriptions/${subscription.id}`)!.body).toMatchObject({ proration_behavior: 'create_prorations' })
     expect(await status()).toMatchObject({ plan: 'business', price: 'mapshq_business_monthly' })
 
