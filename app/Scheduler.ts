@@ -49,6 +49,12 @@ export default function (): void {
   // Daily cleanup of expired custom regional PMTiles extracts (#171).
   schedule.job('PruneExtractsJob').daily()
 
+  // Daily privacy retention cleanup of inactive geofence subject states (#183).
+  schedule.job('PruneGeofenceStateJob').daily()
+
+  // Daily cleanup of expired customer usage/invoice/batch export files (#185).
+  schedule.job('PruneExportsJob').daily()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

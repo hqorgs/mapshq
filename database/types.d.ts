@@ -196,6 +196,25 @@ declare module '@stacksjs/database' {
       archived: number
       team_id: number
     }
+    boundaries: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      boundary_id: string
+      level: string
+      name: string
+      iso_code: string
+      parent_id: string
+      country: string
+      source_slug: string
+      license_name: string
+      min_lng: number
+      min_lat: number
+      max_lng: number
+      max_lat: number
+      geometry: string
+    }
     build_artifacts: {
       // columns
       id: number
@@ -665,6 +684,38 @@ declare module '@stacksjs/database' {
       status: "approved" | "conditional" | "blocked" | "pending"
       notes: string
     }
+    dataset_features: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      feature_id: string
+      geometry_type: string
+      geometry: string
+      properties: string
+      min_lng: number
+      min_lat: number
+      max_lng: number
+      max_lat: number
+      byte_size: number
+      dataset_id: number
+    }
+    datasets: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      name: string
+      description: string
+      feature_count: number
+      byte_size: number
+      project_id: number
+    }
     dead_letter_jobs: {
       // columns
       id: number
@@ -853,6 +904,25 @@ declare module '@stacksjs/database' {
       resolution: "unresolved" | "resolved" | "ignored"
       additional_info: string
     }
+    exports: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      type: "usage_by_day" | "usage_by_key" | "invoices" | "batch_results"
+      format: "csv" | "json"
+      parameters: string
+      status: "queued" | "running" | "ready" | "failed" | "expired"
+      row_count: number
+      byte_size: number
+      storage_path: string
+      expires_at: string
+      error_message: string
+      project_id: number
+    }
     extracts: {
       // columns
       id: number
@@ -990,6 +1060,40 @@ declare module '@stacksjs/database' {
       notify_email: number
       notify_webhook: number
       webhook_message_id: string
+    }
+    geofence_states: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      subject_id: string
+      inside: number
+      pending_inside: number
+      pending_since: string
+      last_seen_at: string
+      geofence_id: number
+    }
+    geofences: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      dataset_id: number
+      name: string
+      kind: "polygon" | "circle"
+      geometry: string
+      min_lng: number
+      min_lat: number
+      max_lng: number
+      max_lat: number
+      dwell_seconds: number
+      metadata: string
+      active: number
+      project_id: number
     }
     gift_cards: {
       // columns
@@ -1836,7 +1940,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation"
+      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations"
       day: string
       status: number
       country: string
@@ -2262,6 +2366,30 @@ declare module '@stacksjs/database' {
       tilejson: number
       bytes: number | bigint
     }
+    tilesets: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      name: string
+      status: "queued" | "building" | "ready" | "failed"
+      min_zoom: number
+      max_zoom: number
+      version: number
+      tile_count: number
+      byte_size: number
+      checksum: string
+      storage_path: string
+      bounds: string
+      error_message: string
+      rebuilds_today: number
+      last_rebuild_day: string
+      project_id: number
+      dataset_id: number
+    }
     transactions: {
       // columns
       id: number
@@ -2293,7 +2421,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation"
+      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations"
       day: string
       source: "api" | "playground"
       count: number
@@ -2304,7 +2432,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces" | "customStyles" | "extracts" | "extractMaxZoom" | "matrixElementsPerRequest" | "isochroneMaxMinutes" | "isochroneMaxMeters" | "matchPointsPerRequest" | "optimizeMaxStops" | "elevationPointsPerRequest"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces" | "customStyles" | "extracts" | "extractMaxZoom" | "matrixElementsPerRequest" | "isochroneMaxMinutes" | "isochroneMaxMeters" | "matchPointsPerRequest" | "optimizeMaxStops" | "elevationPointsPerRequest" | "datasets" | "datasetFeatures" | "datasetBytes" | "tilesets" | "tilesetMaxZoom" | "tilesetRebuildsPerDay" | "geofences"
       quantity: number
       idempotency_key: string
       metadata: unknown

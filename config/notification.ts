@@ -49,6 +49,8 @@ export default {
       'payment.failed': { description: 'A renewal payment failed; next_attempt is null once retries have stopped.' },
       'batch.completed': { description: 'A batch geocoding job finished; its results are at result_url (GET with a secret key).' },
       'batch.failed': { description: 'A batch geocoding job stopped for good; refunded_rows rows it never ran went back to the allowance.' },
+      'geofence.entered': { description: 'A tracked subject crossed from outside to inside an active geofence.' },
+      'geofence.exited': { description: 'A tracked subject crossed from inside to outside an active geofence.' },
     },
     retentionDays: 30,
     maxAttempts: 8,

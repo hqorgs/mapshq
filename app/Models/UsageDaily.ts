@@ -19,6 +19,7 @@ export const ENDPOINT_METERS = [
   'optimize_stops',
   'elevation',
   'navigation',
+  'geofence_evaluations',
 ] as const
 
 /**

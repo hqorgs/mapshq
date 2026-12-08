@@ -36,6 +36,10 @@ declare module '@stacksjs/events' {
      * replaced, null for the first. Not sent when the same release is loaded again.
      */
     'release:activated': { release: string, previous: string | null, dir: string, activatedAt: string }
+    /** A tracked subject entered a geofence (#183). */
+    'geofence:entered': { teamId: number, geofenceId: string, geofenceName: string, subject: string, lat: number, lng: number, timestamp: string, metadata: Record<string, unknown> }
+    /** A tracked subject exited a geofence (#183). */
+    'geofence:exited': { teamId: number, geofenceId: string, geofenceName: string, subject: string, lat: number, lng: number, timestamp: string, metadata: Record<string, unknown> }
   }
 }
 
@@ -68,4 +72,7 @@ export default defineEvents({
   'batch:failed': [],
   // The public changelog's data-refresh entry (#129): app/Listeners/Changelog/RecordDataRefresh.ts.
   'release:activated': [],
+  // Geofence crossing webhooks (#183): app/Listeners/Webhooks/GeofenceEntered.ts, GeofenceExited.ts.
+  'geofence:entered': [],
+  'geofence:exited': [],
 })

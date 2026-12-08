@@ -32,7 +32,13 @@ export default new Action({
   async handle(request) {
     try {
       const get = (name: string) => request.get(name) as string | null | undefined
-      const point = parsePoint(get)
+      const rawPoint = get('point')
+      const point = rawPoint && !get('lat') && !get('lng')
+        ? (() => {
+            const [latStr, lngStr] = String(rawPoint).split(',')
+            return parsePoint(k => (k === 'lat' ? latStr : k === 'lng' ? lngStr : undefined))
+          })()
+        : parsePoint(get)
       const levels = parseLevels(request.get('levels'))
       const language = parseLanguage(get)
       const lookup = boundaryLookup()

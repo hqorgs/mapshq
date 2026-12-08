@@ -23,6 +23,8 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/postcodes/{country}/{code}', 'Actions/Lookup/PostcodeAction').middleware(['meter:postcode_requests', 'enumeration:postcode'])
   route.get('/timezone', 'Actions/Lookup/TimezoneAction').middleware(['meter:timezone_requests']).monitor({ expect: [401] })
   route.get('/boundaries', 'Actions/Lookup/BoundariesAction').middleware(['meter:boundary_requests']).monitor({ expect: [401] })
+  route.get('/boundaries/{id}', 'Actions/Boundaries/ShowBoundaryAction').middleware(['meter:boundary_requests'])
+  route.get('/boundaries/{id}/geojson', 'Actions/Boundaries/ShowBoundaryAction').middleware(['meter:boundary_requests'])
   route.get('/ip', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests']).monitor({ expect: [401] })
   route.get('/ip/{address}', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests'])
 })
@@ -54,16 +56,19 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/extracts/{id}', 'Actions/Extract/ShowExtractAction')
 })
 
-// Static map assets (#163 glyphs, #164 sprites) and signed extract downloads (#171).
+// Static map assets (#163 glyphs, #164 sprites), signed extract downloads (#171), and signed exports (#185).
 route.group({ middleware: ['cors'] }, () => {
   route.get('/fonts/{fontstack}/{range}', 'Actions/Tiles/ServeGlyphsAction')
   route.get('/sprites/{version}/{file}', 'Actions/Tiles/ServeSpritesAction')
   route.get('/extracts/{id}/download', 'Actions/Extract/DownloadExtractAction')
+  route.get('/exports/{id}/download', 'Actions/Exports/DownloadExportAction')
 })
 
-// Usage (#83): secret keys with `usage:read`; never metered.
+// Usage (#83) and Data Exports (#185): secret keys with `usage:read`.
 route.group({ middleware: ['cors', 'mapsKey:usage:read', 'throttle:v1'] }, () => {
   route.get('/usage', 'Actions/Usage/UsageAction').monitor({ expect: [401] })
+  route.post('/exports', 'Actions/Exports/ExportsAction').skipCsrf()
+  route.get('/exports/{id}', 'Actions/Exports/ExportsAction')
 })
 
 // Private per-project address overlays (#153): secret keys only; never metered.
@@ -90,4 +95,33 @@ route.group({ middleware: ['cors', 'mapsKey:routing', 'throttle:v1'] }, () => {
   route.post('/match', 'Actions/Routing/MatchAction').middleware(['meter:match']).skipCsrf()
   route.post('/optimize', 'Actions/Routing/OptimizeAction').middleware(['meter:optimize_stops']).skipCsrf()
   route.post('/elevation', 'Actions/Routing/ElevationAction').middleware(['meter:elevation']).skipCsrf()
+})
+
+// Data platform (#181 Datasets, #182 Tilesets, #183 Geofences).
+route.group({ middleware: ['cors', 'mapsKey:datasets', 'throttle:v1'] }, () => {
+  route.get('/datasets', 'Actions/Datasets/DatasetsAction')
+  route.post('/datasets', 'Actions/Datasets/DatasetsAction').skipCsrf()
+  route.get('/datasets/{id}', 'Actions/Datasets/DatasetsAction')
+  route.patch('/datasets/{id}', 'Actions/Datasets/DatasetsAction').skipCsrf()
+  route.delete('/datasets/{id}', 'Actions/Datasets/DatasetsAction').skipCsrf()
+  route.get('/datasets/{id}/features', 'Actions/Datasets/DatasetFeaturesAction')
+  route.post('/datasets/{id}/features', 'Actions/Datasets/DatasetFeaturesAction').skipCsrf()
+  route.get('/datasets/{id}/features/{featureId}', 'Actions/Datasets/DatasetFeaturesAction')
+  route.put('/datasets/{id}/features/{featureId}', 'Actions/Datasets/DatasetFeaturesAction').skipCsrf()
+  route.delete('/datasets/{id}/features/{featureId}', 'Actions/Datasets/DatasetFeaturesAction').skipCsrf()
+  route.post('/datasets/{id}/import', 'Actions/Datasets/ImportDatasetAction').skipCsrf()
+
+  route.get('/geofences', 'Actions/Geofences/GeofencesAction')
+  route.post('/geofences', 'Actions/Geofences/GeofencesAction').skipCsrf()
+  route.patch('/geofences/{id}', 'Actions/Geofences/GeofencesAction').skipCsrf()
+  route.delete('/geofences/{id}', 'Actions/Geofences/GeofencesAction').skipCsrf()
+  route.post('/geofences/evaluate', 'Actions/Geofences/EvaluateAction').middleware(['meter:geofence_evaluations']).skipCsrf()
+})
+
+route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
+  route.post('/tilesets', 'Actions/Tilesets/TilesetsAction').skipCsrf()
+  route.get('/tilesets/{id}', 'Actions/Tilesets/TilesetsAction')
+  route.delete('/tilesets/{id}', 'Actions/Tilesets/TilesetsAction').skipCsrf()
+  route.get('/tilesets/{id}/tiles.json', 'Actions/Tilesets/TilesetTileJsonAction')
+  route.get('/tilesets/{id}/v{version}/{z}/{x}/{y}', 'Actions/Tilesets/TilesetTileJsonAction')
 })

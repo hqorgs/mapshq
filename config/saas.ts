@@ -44,7 +44,7 @@ export default {
       description: 'Address autocomplete and geocoding for side projects, with MapsHQ attribution.',
       pricing: [],
       // A hard cap: past these the API answers 429 with an upgrade link (#80).
-      limits: { sessions: 10_000, requests: 10_000, geocode_permanent: 0, ratePerSecond: 10, seats: 1, postcodeAddresses: 25, overlayPlaces: 100, customStyles: 2, extracts: 1, extractMaxZoom: 10, matrixElementsPerRequest: 25, isochroneMaxMinutes: 30, isochroneMaxMeters: 25_000, matchPointsPerRequest: 100, optimizeMaxStops: 10, elevationPointsPerRequest: 100 },
+      limits: { sessions: 10_000, requests: 10_000, geocode_permanent: 0, ratePerSecond: 10, seats: 1, postcodeAddresses: 25, overlayPlaces: 100, customStyles: 2, extracts: 1, extractMaxZoom: 10, matrixElementsPerRequest: 25, isochroneMaxMinutes: 30, isochroneMaxMeters: 25_000, matchPointsPerRequest: 100, optimizeMaxStops: 10, elevationPointsPerRequest: 100, datasets: 3, datasetFeatures: 5_000, datasetBytes: 10_485_760, tilesets: 2, tilesetMaxZoom: 12, tilesetRebuildsPerDay: 5, geofences: 10 },
       features: [],
     },
     {
@@ -60,13 +60,13 @@ export default {
         { key: 'mapshq_pro_requests_overage', price: 0.075, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
         { key: 'mapshq_pro_permanent_overage', price: 0.3, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 100_000, requests: 100_000, geocode_permanent: 10_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100, overlayPlaces: 5_000, customStyles: 25, extracts: 10, extractMaxZoom: 14, matrixElementsPerRequest: 625, isochroneMaxMinutes: 60, isochroneMaxMeters: 50_000, matchPointsPerRequest: 500, optimizeMaxStops: 25, elevationPointsPerRequest: 500 },
+      limits: { sessions: 100_000, requests: 100_000, geocode_permanent: 10_000, ratePerSecond: 50, seats: 5, postcodeAddresses: 100, overlayPlaces: 5_000, customStyles: 25, extracts: 10, extractMaxZoom: 14, matrixElementsPerRequest: 625, isochroneMaxMinutes: 60, isochroneMaxMeters: 50_000, matchPointsPerRequest: 500, optimizeMaxStops: 25, elevationPointsPerRequest: 500, datasets: 25, datasetFeatures: 100_000, datasetBytes: 268_435_456, tilesets: 20, tilesetMaxZoom: 15, tilesetRebuildsPerDay: 25, geofences: 250 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_pro_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_pro_permanent_overage' },
       },
-      features: ['unbranded', 'permanentGeocoding'],
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct'],
     },
     {
       key: 'business',
@@ -81,13 +81,13 @@ export default {
         { key: 'mapshq_business_requests_overage', price: 0.05, interval: 'month', currency: 'usd', meter: 'mapshq_requests' },
         { key: 'mapshq_business_permanent_overage', price: 0.2, interval: 'month', currency: 'usd', meter: 'mapshq_geocode_permanent' },
       ],
-      limits: { sessions: 1_000_000, requests: 1_000_000, geocode_permanent: 100_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500, overlayPlaces: 50_000, customStyles: 200, extracts: 50, extractMaxZoom: 14, matrixElementsPerRequest: 2_500, isochroneMaxMinutes: 120, isochroneMaxMeters: 100_000, matchPointsPerRequest: 2_000, optimizeMaxStops: 25, elevationPointsPerRequest: 2_000 },
+      limits: { sessions: 1_000_000, requests: 1_000_000, geocode_permanent: 100_000, ratePerSecond: 200, seats: 20, postcodeAddresses: 500, overlayPlaces: 50_000, customStyles: 200, extracts: 50, extractMaxZoom: 14, matrixElementsPerRequest: 2_500, isochroneMaxMinutes: 120, isochroneMaxMeters: 100_000, matchPointsPerRequest: 2_000, optimizeMaxStops: 25, elevationPointsPerRequest: 2_000, datasets: 200, datasetFeatures: 500_000, datasetBytes: 2_147_483_648, tilesets: 100, tilesetMaxZoom: 16, tilesetRebuildsPerDay: 100, geofences: 2_500 },
       overage: {
         sessions: { meter: 'mapshq_sessions', priceKey: 'mapshq_business_sessions_overage' },
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_business_permanent_overage' },
       },
-      features: ['unbranded', 'permanentGeocoding'],
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct'],
     },
   ],
 

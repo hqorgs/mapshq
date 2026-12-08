@@ -21,6 +21,8 @@ export const listeners = {
   'Tiles/PublishTileKeys': '../../../app/Listeners/Tiles/PublishTileKeys.ts',
   'Webhooks/BatchCompleted': '../../../app/Listeners/Webhooks/BatchCompleted.ts',
   'Webhooks/BatchFailed': '../../../app/Listeners/Webhooks/BatchFailed.ts',
+  'Webhooks/GeofenceEntered': '../../../app/Listeners/Webhooks/GeofenceEntered.ts',
+  'Webhooks/GeofenceExited': '../../../app/Listeners/Webhooks/GeofenceExited.ts',
   'Webhooks/KeyRevoked': '../../../app/Listeners/Webhooks/KeyRevoked.ts',
   'Webhooks/KeyRotated': '../../../app/Listeners/Webhooks/KeyRotated.ts',
   'Webhooks/PaymentFailed': '../../../app/Listeners/Webhooks/PaymentFailed.ts',

@@ -555,6 +555,36 @@ const mapshq = {
     attribution: 'Routing data © OpenStreetMap contributors (ODbL 1.0)',
   },
 
+  /** Customer GeoJSON Datasets API (#181). */
+  datasets: {
+    /** Maximum single-feature serialized JSON size in bytes. */
+    maxFeatureBytes: 262_144,
+    /** Maximum vertices in a single GeoJSON feature. */
+    maxFeatureVertices: 10_000,
+    /** Maximum features per paginated page. */
+    maxPageLimit: 500,
+  },
+
+  /** Customer hosted vector tilesets (#182). */
+  tilesets: {
+    /** Directory holding customer PMTiles archives (isolated from planet tiles). */
+    dir: 'storage/maps/tilesets',
+  },
+
+  /** Geofencing state retention and defaults (#183). */
+  geofences: {
+    /** Days before inactive GeofenceState rows are purged per privacy policy. */
+    stateRetentionDays: 30,
+  },
+
+  /** Customer usage, invoice and batch data exports (#185). */
+  exports: {
+    /** Directory storing generated export files. */
+    dir: 'storage/maps/exports',
+    /** Hours before signed export download URLs and files expire. */
+    retentionHours: 24,
+  },
+
   /**
    * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
    * `termsVersion` asks every team to accept the terms again at its next

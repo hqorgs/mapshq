@@ -58,6 +58,22 @@ export interface MapsEntitlements {
   optimizeMaxStops: number
   /** Maximum points per Elevation API request (#178). */
   elevationPointsPerRequest: number
+  /** Maximum customer GeoJSON datasets (#181). */
+  datasets: number
+  /** Maximum features per dataset (#181). */
+  datasetFeatures: number
+  /** Maximum total GeoJSON storage bytes across datasets (#181). */
+  datasetBytes: number
+  /** Maximum hosted customer tilesets (#182). */
+  tilesets: number
+  /** Maximum zoom for customer tilesets (#182). */
+  tilesetMaxZoom: number
+  /** Maximum tileset rebuilds per UTC day (#182). */
+  tilesetRebuildsPerDay: number
+  /** Maximum geofences per team (#183). */
+  geofences: number
+  /** Whether the Boundaries product downloads & tileset are enabled (#184). */
+  boundariesProduct: boolean
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -157,6 +173,14 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     matchPointsPerRequest: internal ? 2_000 : (typeof limits.matchPointsPerRequest === 'number' ? limits.matchPointsPerRequest : 100),
     optimizeMaxStops: internal ? 25 : (typeof limits.optimizeMaxStops === 'number' ? limits.optimizeMaxStops : 10),
     elevationPointsPerRequest: internal ? 2_000 : (typeof limits.elevationPointsPerRequest === 'number' ? limits.elevationPointsPerRequest : 100),
+    datasets: internal ? 200 : (typeof limits.datasets === 'number' ? limits.datasets : 3),
+    datasetFeatures: internal ? 500_000 : (typeof limits.datasetFeatures === 'number' ? limits.datasetFeatures : 5_000),
+    datasetBytes: internal ? 2_147_483_648 : (typeof limits.datasetBytes === 'number' ? limits.datasetBytes : 10_485_760),
+    tilesets: internal ? 100 : (typeof limits.tilesets === 'number' ? limits.tilesets : 2),
+    tilesetMaxZoom: internal ? 16 : (typeof limits.tilesetMaxZoom === 'number' ? limits.tilesetMaxZoom : 12),
+    tilesetRebuildsPerDay: internal ? 100 : (typeof limits.tilesetRebuildsPerDay === 'number' ? limits.tilesetRebuildsPerDay : 5),
+    geofences: internal ? 2_500 : (typeof limits.geofences === 'number' ? limits.geofences : 10),
+    boundariesProduct: internal || granted.features.includes('boundariesProduct'),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

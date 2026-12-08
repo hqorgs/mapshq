@@ -228,9 +228,6 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
           "400": {
             "$ref": "#/components/responses/Problem"
           },
@@ -240,13 +237,16 @@
           "403": {
             "$ref": "#/components/responses/Problem"
           },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem"
+          },
           "429": {
             "$ref": "#/components/responses/Problem"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "410": {
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -1043,9 +1043,6 @@
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/Problem"
-          },
           "400": {
             "$ref": "#/components/responses/Problem"
           },
@@ -1053,6 +1050,9 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {
@@ -1173,9 +1173,6 @@
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/Problem"
-          },
           "400": {
             "$ref": "#/components/responses/Problem"
           },
@@ -1183,6 +1180,9 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {
@@ -1253,9 +1253,6 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
           "400": {
             "$ref": "#/components/responses/Problem"
           },
@@ -1263,6 +1260,9 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {
@@ -2323,6 +2323,154 @@
           }
         }
       }
+    },
+    "geofence.entered": {
+      "post": {
+        "summary": "A tracked subject entered a geofence.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `geofence.entered` or `*`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "geofence.entered"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_geofence_entered"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
+    "geofence.exited": {
+      "post": {
+        "summary": "A tracked subject exited a geofence.",
+        "description": "Sent to each of the team's active endpoints that subscribes to `geofence.exited` or `*`.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "geofence.exited"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_geofence_exited"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3034,6 +3182,94 @@
           "finished_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "WebhookData_geofence_entered": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "geofence_id",
+          "geofence_name",
+          "subject",
+          "lat",
+          "lng",
+          "timestamp"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "geofence_id": {
+            "type": "string"
+          },
+          "geofence_name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metadata": {
+            "type": "object"
+          }
+        }
+      },
+      "WebhookData_geofence_exited": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "geofence_id",
+          "geofence_name",
+          "subject",
+          "lat",
+          "lng",
+          "timestamp"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "geofence_id": {
+            "type": "string"
+          },
+          "geofence_name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metadata": {
+            "type": "object"
           }
         }
       }
