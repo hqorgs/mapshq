@@ -9,6 +9,8 @@ import { route } from '@stacksjs/router'
  * suggest or retrieve (`,suggest`, `,retrieve`) with a `session_token` counts
  * as its session instead, and one inside a session costs nothing.
  * `enumeration:` feeds scraping detection (#67) once a request is answered.
+ * `planFeature:` opens a route only to plans with that config/saas.ts
+ * feature, refusing others with 403 `plan_not_entitled` before metering.
  * Attribution is free. Unkeyed monitor probes see 401, so the routes that
  * can be asked without parameters tell StatusHQ to expect exactly that (#106).
  */
@@ -25,8 +27,9 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }
   route.get('/boundaries', 'Actions/Lookup/BoundariesAction').middleware(['meter:boundary_requests']).monitor({ expect: [401] })
   route.get('/boundaries/{id}', 'Actions/Boundaries/ShowBoundaryAction').middleware(['meter:boundary_requests'])
   route.get('/boundaries/{id}/geojson', 'Actions/Boundaries/ShowBoundaryAction').middleware(['meter:boundary_requests'])
-  route.get('/ip', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests']).monitor({ expect: [401] })
-  route.get('/ip/{address}', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests'])
+  // IP geolocation (#157): plans with the `ipGeolocation` feature; refused before metering otherwise.
+  route.get('/ip', 'Actions/Lookup/IpAction').middleware(['planFeature:ipGeolocation', 'meter:ip_requests']).monitor({ expect: [401] })
+  route.get('/ip/{address}', 'Actions/Lookup/IpAction').middleware(['planFeature:ipGeolocation', 'meter:ip_requests'])
   route.post('/mcp', 'Actions/Mcp/McpAction').middleware(['meter:geocode_requests']).skipCsrf()
 })
 

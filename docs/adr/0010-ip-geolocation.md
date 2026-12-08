@@ -1,9 +1,10 @@
 # ADR 0010: IP geolocation source
 
-- Status: **accepted** (2026-12-07). Implemented with DB-IP IP to City Lite (CC BY 4.0) as default source; `accuracy_radius_km` is emitted strictly when the source provides one (`null` for DB-IP Lite).
+- Status: **accepted** 2026-12-07. Chris asked in #157 for "whatever provides the most whole local
+  data set", served as a paid API; the [Decision](#decision) below is that, and supersedes the
+  DB-IP-only recommendation this ADR first proposed (kept under [Options](#options) for the record).
 - Issue: #157
-- Note on IP2Location LITE DB11: per the December 2026 release clarification in #157, the current ZIP ships CC BY-SA 4.0 + `README_LITE.TXT` without the legacy resell clause, keeping it viable as an alternative source behind the same range format if twice-monthly cadence is desired later.
-- Researched: 2026-12-01. Every source in [Sources](#sources) was read on that date. Not legal advice;
+- Researched: 2026-12-01; IP2Location's licence terms re-read 2026-12-07. Not legal advice;
   **Interpretation** marks my reading of a licence.
 
 ## Context
@@ -37,49 +38,82 @@ Notes:
   counsel question 3 in `docs/legal/data-licences.md` applies to any customer-terms limit on
   storing IP lookup results.
 
-## Recommendation
+## Decision
 
-**DB-IP IP to City Lite (CC BY 4.0), refreshed monthly.**
+**Merge IP2Location LITE and DB-IP Lite into one local database, IP2Location leading.**
 
-- It is the only free city-level source under a plain attribution licence with no share-alike,
-  no "internal use" grant, no "do not resell" clause and no account.
-- Response: `country`, `region`, `city`, `location` (DB-IP's approximate coordinate) and
-  `source`. **`accuracy_radius_km` is omitted** (or `null`), because DB-IP publishes no per-record
-  accuracy; docs say city is approximate and cite DB-IP's own description of Lite as "reduced
-  accuracy". Typeahead bias from IP uses country and region only, never the city point.
-- Attribution: "IP Geolocation by DB-IP" linked to https://db-ip.com in `GET /v1/attribution`, in
-  the `source` field of every IP response, and on the docs page. Because DB-IP asks for the link
-  on pages that display or use results, #87's customer terms pass that on, as they already do for
-  OSM and IGN.
-- Runner-up: MaxMind GeoLite City, if Chris wants a source-stated accuracy radius. It needs a
-  MaxMind account, the 30-day destruction rule in the refresh job and a written confirmation from
-  MaxMind that a paid public API is within the EULA, given §3 and §6.1.
+| Layer | Leads | Fills | Licence rows |
+|---|---|---|---|
+| Location: country, region, city, postcode, approximate point | IP2Location LITE DB11 (CC BY-SA 4.0, twice monthly) | DB-IP IP to City Lite (CC BY 4.0, monthly) | S44, S45 |
+| Network: AS number and name | IP2Location ASN LITE (CC BY-SA 4.0) | DB-IP IP to ASN Lite (CC BY 4.0, monthly) | S46, S47 |
+
+Why this is the most whole data set:
+
+- DB11 places more of the IPv4 space at a city than DB-IP Lite (3.689 against 3.585 billion
+  addresses, December 2026), and carries postcodes, which DB-IP Lite does not.
+- DB-IP fills what DB11 leaves out: a range DB11 has no city for takes DB-IP's answer when DB-IP has
+  a city and does not contradict DB11's country. In the first build that added a city to 13.3
+  million IPv4 addresses and 139,514 IPv6 ranges, and an AS to 5.0 million IPv4 addresses and 228
+  IPv6 ranges.
+- Each answer comes whole from one dataset (never a city from one and a postcode from the other)
+  and names it in `sources`, with its licence and credit.
+
+The licence question that made this ADR first prefer DB-IP alone is settled by IP2Location's own
+terms: the LITE agreement (version 1.1) defines DB1, DB11, PX1, PX10 and ASN LITE as "CC BY-SA 4.0
+Databases", excludes them from "LITE Databases", and says the agreement "governs all LITE Databases
+except the CC BY-SA 4.0 Databases, which are governed exclusively by" CC BY-SA 4.0. Its §5(c)
+"Competing Services" clause (no API or lookup service) restricts "LITE Databases" and so does not
+reach DB11 or ASN LITE. CC BY-SA 4.0 allows commercial use.
+
+**Interpretation, share-alike:** the merged database is Adapted Material of DB11 and is never
+shared: it stays on our servers. Individual answers taken from DB11 are shared under CC BY-SA 4.0
+with its credit and licence named in the response, so a customer may reuse them on the same terms.
+If MapsHQ ever distributes the database (self-hosted, #199), it must go out under CC BY-SA 4.0.
+
+### What is built
+
+- `RefreshIpDatabaseJob` (daily) asks each source whether it has a new release without
+  downloading (`.md5` files, DB-IP's monthly file names, IP2Location's 1st-and-15th calendar),
+  then downloads, verifies the MD5, streams the CSVs out of their zip and gzip files, merges, and
+  writes `ip-<release>.sqlite`. Before the pointer (`current.json`) moves it checks row minimums,
+  a shrink of at most 20% against the database in service, and canary addresses (Google DNS over
+  IPv4 and IPv6 → US, RIPE NCC → NL, APNIC → AU). A failed refresh leaves the database in service
+  untouched. The API picks up a new pointer within 30 seconds, without a restart.
+- `GET /v1/ip/{address}` and `GET /v1/ip` (the caller), on Pro and Business (`ipGeolocation`),
+  metered as `ip_requests`; `proximity=ip` on suggest and search. Reserved addresses are refused
+  before lookup. `docs/api/ip.md`.
+- With an IP2Location account token (`MAPS_IP2LOCATION_TOKEN`) the IP2Location files come from
+  the account download service, as IP2Location's README asks; without one, from its public LITE
+  folder, which publishes an MD5 beside each file.
+
+### Measured (`docs/benchmarks/ip.md`)
+
+| | |
+|---|---|
+| Build from the six downloads | 40 s, peak RSS 589 MB |
+| Database | 153 MB: 2.95M IPv4 and 3.25M IPv6 location ranges, 478k and 186k network ranges |
+| Lookup (both layers), 200,000 addresses per family | IPv4 p50 23 µs, p95 31 µs; IPv6 p50 26 µs, p95 35 µs |
+| Random public IPv4 addresses | 100.0% placed at a city, 95.2% with an AS |
+
+No accuracy radius: neither source publishes one per record, so `accuracy_radius_km` is not in the
+response, and `precision` says whether the answer is a city or only a country.
 
 ## Consequences
 
-- `DataSource` row: DB-IP Lite, `CC-BY-4.0`, credit line above, `approved with conditions`, added
-  to `docs/legal/data-licences.md` as a new row when accepted.
-- `RefreshIpDatabaseJob` downloads the monthly MMDB or CSV, verifies it, converts it to the range
-  artifact and swaps it in atomically; a failed refresh keeps the previous file (acceptance
-  criterion).
-- Privacy: looked-up addresses follow the request-log policy and IP truncation already in the
-  privacy work; the privacy page says lookups are not stored.
-- Private and reserved ranges are rejected before lookup.
-
-## Open questions for Chris
-
-1. Accept no accuracy radius in v1 (DB-IP), or take GeoLite for its radius and its terms?
-2. Should MapsHQ ask IP2Location in writing whether a paid lookup API counts as "resell", to keep
-   it as an alternative with twice-monthly updates?
+- Licence rows S44 to S47 in `docs/legal/data-licences.md`; the four datasets are listed in
+  `GET /v1/attribution` once a database is installed, and every answer carries its credit.
+- Privacy: a looked-up address is never stored. The request log keeps only the first two path
+  segments, so `/v1/ip/{address}` is logged as `/v1/ip`.
+- Recommended, not required: an IP2Location account for the token above (Chris to create).
 
 ## Sources
 
-All read 2026-12-01.
+All read 2026-12-01 unless marked.
 
 - DB-IP Lite overview and licence: https://db-ip.com/db/lite.php
 - DB-IP IP to City Lite (fields, sizes, accuracy index): https://db-ip.com/db/download/ip-to-city-lite
 - IP2Location LITE DB11: https://lite.ip2location.com/database/db11-ip-country-region-city-latitude-longitude-zipcode-timezone
-- IP2Location LITE data licence: https://lite.ip2location.com/data-license
+- IP2Location LITE data licence (now served at https://lite.ip2location.com/terms-of-use, version 1.1, re-read 2026-12-07): https://lite.ip2location.com/data-license
 - IP2Location data accuracy: https://www.ip2location.com/data-accuracy
 - MaxMind GeoLite EULA (last updated February 12, 2026): https://www.maxmind.com/en/geolite2/eula
 - MaxMind GeoLite developer page: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data

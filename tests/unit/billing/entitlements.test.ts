@@ -3,7 +3,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import { entitlementsFor, PlanConfigError } from '../../../app/Billing/entitlements'
+import { entitlementsFor, hasFeature, PlanConfigError } from '../../../app/Billing/entitlements'
 import { testProject } from '../../fixtures/keys'
 
 type Plan = { key: string, free?: boolean, limits: Record<string, number | null>, features?: string[], overage?: Record<string, unknown> }
@@ -57,7 +57,9 @@ describe('team entitlements (#76)', () => {
       postcodeAddresses: free.limits.postcodeAddresses,
       overage: false,
       unbranded: false,
+      features: [],
     })
+    expect(hasFeature(granted, 'ipGeolocation')).toBe(false)
     expect(granted.periodStart).toBeInstanceOf(Date)
     expect(granted.periodEnd!.getTime()).toBeGreaterThan(granted.periodStart!.getTime())
   })
@@ -74,7 +76,15 @@ describe('team entitlements (#76)', () => {
       postcodeAddresses: pro.limits.postcodeAddresses,
       overage: true,
       unbranded: true,
+      features: pro.features,
     })
+    expect(hasFeature(await entitlementsFor(teamId), 'ipGeolocation')).toBe(true)
+  })
+
+  it('opens every plan feature to an internal account (#113), and nothing else to Free', () => {
+    expect(hasFeature({ features: [], internal: true }, 'ipGeolocation')).toBe(true)
+    expect(hasFeature({ features: ['unbranded'], internal: false }, 'ipGeolocation')).toBe(false)
+    expect(hasFeature({ features: ['unbranded', 'ipGeolocation'], internal: false }, 'ipGeolocation')).toBe(true)
   })
 
   it('caps yearly paid plans at their monthly allowance because they carry no overage meter', async () => {

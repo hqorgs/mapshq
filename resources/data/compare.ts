@@ -28,7 +28,7 @@ interface Plan {
   pricing: { key: string, price: number, interval?: string, meter?: string }[]
   limits: { sessions: number, requests: number, ratePerSecond: number, seats: number }
   overage: { sessionsPerThousand: number, requestsPerThousand: number } | null
-  features: { attributionRequired: boolean }
+  features: { attributionRequired: boolean, ipGeolocation: boolean }
 }
 
 const competitors = competitorsJson as unknown as {
@@ -57,7 +57,7 @@ const plans: Plan[] = (saasConfig.plans as unknown as Array<Record<string, any>>
       seats: Number(p.limits?.seats ?? 0),
     },
     overage,
-    features: { attributionRequired: !featuresList.includes('unbranded') },
+    features: { attributionRequired: !featuresList.includes('unbranded'), ipGeolocation: featuresList.includes('ipGeolocation') },
   }
 })
 
@@ -119,6 +119,7 @@ export const mapshqPlans = plans.map((plan) => {
     sessionOverage: plan.overage ? plan.overage.sessionsPerThousand / 100 : null,
     requestOverage: plan.overage ? plan.overage.requestsPerThousand / 100 : null,
     attributionRequired: plan.features.attributionRequired,
+    ipGeolocation: plan.features.ipGeolocation,
   }
 })
 

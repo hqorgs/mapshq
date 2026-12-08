@@ -1709,7 +1709,8 @@
               "optimize_stops",
               "elevation",
               "navigation",
-              "geofence_evaluations"
+              "geofence_evaluations",
+              "ip_requests"
             ]
           },
           {
@@ -2504,7 +2505,8 @@
               "optimize_stops",
               "elevation",
               "navigation",
-              "geofence_evaluations"
+              "geofence_evaluations",
+              "ip_requests"
             ]
           },
           {
@@ -5555,7 +5557,7 @@
       }
     ]
   },
-  "hash": "a2c290856c46f5073eb1b71c2a1da071a9e8b4cc37a30e1274157e63d165e968",
+  "hash": "e9f76ac6adba8f43a1bec00777a65bf8d88b248ae3efea9668bf1ba8807a8be4",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T05:02:08.298Z"
+  "updatedAt": "2026-12-08T05:09:19.933Z"
 }

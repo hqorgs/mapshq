@@ -4,6 +4,9 @@
  * `invalid_parameter` error naming the parameter (#63).
  *
  * - `proximity=lat,lng`, or the Gazetteer pair `lat` + `lng` (same value).
+ *   `proximity=ip` biases towards the city the caller's address is in
+ *   (#157), when the IP database places it in one; otherwise the request
+ *   has no proximity point, as if the parameter were absent.
  * - `bbox=west,south,east,north`, a filter on `location`.
  * - `countries`: ISO 3166-1 alpha-2 codes in any case, returned upper case,
  *   at most `maxCountries`, each a covered country.
@@ -44,6 +47,8 @@ export interface ParamOptions {
   originVerified?: boolean
   /** The request's `CF-IPCountry` header. */
   ipCountry?: string | null
+  /** For `proximity=ip`: the caller's city point, or null when it cannot be placed. Without it `proximity=ip` is refused. */
+  callerPoint?: () => LatLng | null
 }
 
 type Getter = (name: string) => string | null | undefined
@@ -87,13 +92,18 @@ export function parsePoint(get: Getter): LatLng {
   return { lat: coordinate(lat, 'lat', 90, 'Latitude'), lng: coordinate(lng, 'lng', 180, 'Longitude') }
 }
 
-function parseProximity(get: Getter): LatLng | undefined {
+function parseProximity(get: Getter, callerPoint?: () => LatLng | null): LatLng | undefined {
   const joined = present(get, 'proximity')
   const lat = present(get, 'lat')
   const lng = present(get, 'lng')
   if (joined) {
     if (lat || lng)
       throw invalidParameter('proximity', 'Send either proximity or lat and lng, not both')
+    if (joined.toLowerCase() === 'ip') {
+      if (!callerPoint)
+        throw invalidParameter('proximity', 'proximity=ip is not available on this endpoint')
+      return callerPoint() ?? undefined
+    }
     const parts = joined.split(',')
     if (parts.length !== 2)
       throw invalidParameter('proximity', 'proximity must be lat,lng')
@@ -175,7 +185,7 @@ function parseLimit(get: Getter, options: ParamOptions): number {
 }
 
 export function parseGeoParams(get: Getter, options: ParamOptions): GeoParams {
-  const proximity = parseProximity(get)
+  const proximity = parseProximity(get, options.callerPoint)
   const bbox = parseBbox(get)
   const countries = parseCountries(get, options)
   const language = parseLanguage(get)

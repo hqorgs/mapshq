@@ -39,6 +39,18 @@ describe('request parameters (#57)', () => {
     refused('proximity=1,2&lat=1&lng=2', 'proximity')
   })
 
+  it('proximity=ip: the caller\'s city point, or no proximity when it cannot be placed (#157)', () => {
+    const at = { lat: 37.4, lng: -122.1 }
+    expect(parse('proximity=ip', { callerPoint: () => at }).proximity).toEqual(at)
+    expect(parse('proximity=IP', { callerPoint: () => at }).proximity).toEqual(at)
+    const unplaced = parse('proximity=ip', { callerPoint: () => null, originVerified: true, ipCountry: 'fr' })
+    expect(unplaced.proximity).toBeUndefined()
+    // Without a point, the CF-IPCountry bias applies as it does with no proximity at all.
+    expect(unplaced.biasCountry).toBe('FR')
+    refused('proximity=ip', 'proximity')
+    refused('proximity=ip&lat=1&lng=2', 'proximity', { callerPoint: () => at })
+  })
+
   it('bbox: west,south,east,north, antimeridian allowed', () => {
     expect(parse('bbox=-77.1,38.8,-77.0,38.9').bbox).toEqual([-77.1, 38.8, -77.0, 38.9])
     expect(parse('bbox=170,-10,-170,10').bbox).toEqual([170, -10, -170, 10])

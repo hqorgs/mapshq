@@ -243,7 +243,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
               <dd class="mt-1 text-fg">{{ plan.beyond }}</dd>
             </div>
             <div class="sm:col-span-2">
-              <dd class="text-fg-muted">{{ plan.credit }}</dd>
+              <dd class="text-fg-muted">{{ plan.credit }}. {{ plan.ipGeolocation }}.</dd>
             </div>
           </dl>
         </div>

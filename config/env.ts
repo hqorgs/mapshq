@@ -691,6 +691,18 @@ const envSchema = defineEnv({
     default: 50000,
   },
 
+  // The IP database directory (#157, config/mapshq.ts `ip`).
+  MAPS_IP_DIR: {
+    validation: schema.string(),
+    default: 'storage/maps/ip',
+  },
+
+  // An IP2Location account download token (#157, config/mapshq.ts `ip`); empty reads the public LITE folder.
+  MAPS_IP2LOCATION_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // Typesense request budget (#46, config/mapshq.ts `typesense`).
   MAPS_TYPESENSE_TIMEOUT_MS: {
     validation: schema.number(),

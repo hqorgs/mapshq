@@ -40,8 +40,9 @@ export default function (): void {
   // Each run rewrites the hours it reads; the newest few minutes wait for the next.
   schedule.job('CollectTileUsageJob').everyTenMinutes()
 
-  // Monthly IP geolocation range database refresh (#157, ADR 0010).
-  schedule.job('RefreshIpDatabaseJob').monthly()
+  // The IP geolocation database (#157): rebuilt only when IP2Location (1st and
+  // 15th) or DB-IP (monthly) has published; otherwise a few HEAD requests.
+  schedule.job('RefreshIpDatabaseJob').dailyAt('04:30')
 
   // Hourly tile freshness, TileJSON validity and build-status check (#170).
   schedule.job('CheckTileFreshnessJob').hourly()

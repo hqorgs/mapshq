@@ -1,6 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
-import { getTraceId } from '@stacksjs/router'
+import { clientAddress, getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
@@ -11,6 +11,7 @@ import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { cityPointOf } from '../../Search/Lookup/IpLookup'
 
 /**
  * `GET /v1/search` (#55): forward geocoding of a finished query, on the
@@ -56,6 +57,8 @@ export default new Action({
         defaultLimit: limits.defaultLimit,
         originVerified: false,
         ipCountry: request.headers.get('cf-ipcountry'),
+        // `proximity=ip` (#157): the city of the address the request came from.
+        callerPoint: () => cityPointOf(clientAddress(request as unknown as Request)),
       })
       const includes = parseInclude(request.get('include'))
       const permanent = Boolean((request as { _permanent?: boolean })._permanent)

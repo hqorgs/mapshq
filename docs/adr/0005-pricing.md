@@ -33,6 +33,9 @@
   included amount (#80, #81). Customers can set a spend cap (#202).
 - A postcode's address list (`GET /v1/postcodes/{country}/{code}?include=addresses`, #156) is paged;
   the largest page is 25 addresses on Free, 100 on Pro and 500 on Business (`postcodeAddresses`).
+- IP geolocation (`GET /v1/ip`, #157, ADR 0010) is a paid-plan feature (`ipGeolocation`): Pro and
+  Business, billed as requests (`ip_requests`). Free is refused with `403 plan_not_entitled`.
+  `proximity=ip` on typeahead is on every plan.
 - Annual billing: two months free (Pro $290 / year, Business $1,990 / year).
 - Trials: none; the Free plan is the trial.
 

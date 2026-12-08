@@ -95,6 +95,13 @@ export interface MapsEntitlements {
   unbranded: boolean
   /** Plans with `permanentGeocoding` may request storable results (`permanent=true`, #144). */
   permanentGeocoding: boolean
+  /**
+   * The plan's features from config/saas.ts (`unbranded`, `ipGeolocation`),
+   * which `planFeature:` routes require (app/Middleware/RequirePlanFeature.ts).
+   * Read it through `hasFeature`, which also opens every feature to an
+   * internal account.
+   */
+  features: readonly string[]
   periodStart: Date | null
   periodEnd: Date | null
   /** The entitling subscription's row id; `null` on Free. Overage is billed to its customer (#79). */
@@ -200,8 +207,14 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     internal,
     unbranded: granted.features.includes('unbranded'),
     permanentGeocoding: internal || granted.features.includes('permanentGeocoding'),
+    features: [...granted.features],
     periodStart: granted.periodStart,
     periodEnd: granted.periodEnd,
     subscriptionId: granted.subscriptionId,
   }
+}
+
+/** Whether a team may use a plan feature: its plan includes it, or it is one of our own apps (#113). */
+export function hasFeature(granted: Pick<MapsEntitlements, 'features' | 'internal'>, feature: string): boolean {
+  return granted.internal || granted.features.includes(feature)
 }

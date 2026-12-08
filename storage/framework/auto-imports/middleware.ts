@@ -13,6 +13,7 @@ export const middleware = {
   'PlaygroundKey': '../../../app/Middleware/PlaygroundKey.ts',
   'RequireCompatKey': '../../../app/Middleware/RequireCompatKey.ts',
   'RequireMapsKey': '../../../app/Middleware/RequireMapsKey.ts',
+  'RequirePlanFeature': '../../../app/Middleware/RequirePlanFeature.ts',
   'RequireTwoFactor': '../../../app/Middleware/RequireTwoFactor.ts',
   'WatchEnumeration': '../../../app/Middleware/WatchEnumeration.ts',
   'Abilities': '@stacksjs/defaults/app/Middleware/Abilities.ts',

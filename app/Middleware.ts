@@ -59,5 +59,6 @@ export default defineMiddleware({
   'meter': 'MeterUsage',
   'permanent': 'EnsurePermanentEntitlement',
   'enumeration': 'WatchEnumeration',
+  'planFeature': 'RequirePlanFeature',
   // Add more middleware aliases here
 })

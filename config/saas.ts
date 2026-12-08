@@ -66,7 +66,8 @@ export default {
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_pro_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_pro_permanent_overage' },
       },
-      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct'],
+      // `ipGeolocation`: GET /v1/ip (#157).
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'ipGeolocation'],
     },
     {
       key: 'business',
@@ -87,7 +88,8 @@ export default {
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_business_permanent_overage' },
       },
-      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'sso', 'subaccounts', 'dedicatedInstances', 'euResidency'],
+      // `ipGeolocation`: GET /v1/ip (#157).
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'sso', 'subaccounts', 'dedicatedInstances', 'euResidency', 'ipGeolocation'],
     },
   ],
 

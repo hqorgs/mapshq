@@ -44,6 +44,8 @@ export interface HomePlan {
   requests: string
   beyond: string
   credit: string
+  /** Whether `GET /v1/ip` is included (the `ipGeolocation` feature, #157). */
+  ipGeolocation: string
 }
 
 /** A dollar amount without cents when it has none: `$29`, `$1.50`. */
@@ -61,6 +63,7 @@ export const homePlans: HomePlan[] = mapshqPlans.map(plan => ({
     ? 'Hard cap, then a 429 with an upgrade link'
     : `${money(plan.sessionOverage)} per 1,000 sessions, ${money(plan.requestOverage)} per 1,000 requests`,
   credit: plan.attributionRequired ? '"Powered by MapsHQ" credit required' : 'No MapsHQ credit required',
+  ipGeolocation: plan.ipGeolocation ? 'IP geolocation included' : 'IP geolocation on paid plans',
 }))
 
 /* ------------------------------------------------------------------ */

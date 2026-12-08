@@ -1958,7 +1958,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations"
+      endpoint: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations" | "ip_requests"
       day: string
       status: number
       country: string
@@ -2480,7 +2480,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations"
+      meter: "suggest_sessions" | "geocode_requests" | "geocode_permanent" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests" | "tilequery_requests" | "directions" | "matrix_elements" | "isochrone_contours" | "match" | "optimize_stops" | "elevation" | "navigation" | "geofence_evaluations" | "ip_requests"
       day: string
       source: "api" | "playground"
       count: number

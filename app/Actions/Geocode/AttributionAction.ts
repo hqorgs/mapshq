@@ -5,9 +5,11 @@ import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { BOUNDARY_DATASET } from '../../Data/Boundaries'
+import { IP_DATASETS } from '../../Data/Ip/datasets'
 import { TIMEZONE_DATASET } from '../../Data/Timezones'
 import { creditLine, groupByCountry } from '../../Search/attribution'
 import { boundaryLookup } from '../../Search/Lookup/BoundaryLookup'
+import { ipLookup } from '../../Search/Lookup/IpLookup'
 import { timezoneLookup } from '../../Search/Lookup/TimezoneLookup'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
@@ -33,7 +35,9 @@ function cachedAttributionBody(
   }
   // The planet build changes apart from the release, so it is part of the key.
   const tiles = config.mapshq.tiles.query.key ? `tiles=${keptTileset() ?? ''}` : ''
-  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}:${tiles}`
+  // So is the IP database (#157), refreshed on its own schedule.
+  const ip = `ip=${ipLookup()?.info.release ?? ''}`
+  const key = `${format}:${countries ? [...countries].sort().join(',') : '*'}:${tiles}:${ip}`
   const hit = responseCache.get(key)
   if (hit)
     return hit
@@ -59,7 +63,9 @@ function cachedAttributionBody(
  * Datasets the release serves besides the address sources, each with its own
  * endpoint: the timezone index (#154), the boundary index (#155) and, where
  * tilequery is configured, the planet tiles it reads (#168; `version` is the
- * planet build once one has been read). Not in
+ * planet build once one has been read), and the IP databases behind
+ * `/v1/ip` once one is installed (#157; `version` is each one's release in
+ * the database). Not in
  * `countries`, which describes each country's address data.
  */
 function releaseDatasets(): Array<Record<string, string>> {
@@ -78,6 +84,14 @@ function releaseDatasets(): Array<Record<string, string>> {
     const { slug, name, licenseSpdx, licenseUrl, attribution, url } = TILEQUERY_DATASET
     const version = keptTileset()
     datasets.push({ slug, name, ...(version ? { version } : {}), endpoint: '/v1/tilequery/{lng},{lat}', licenseSpdx, licenseUrl, attribution, url })
+  }
+  const ip = ipLookup()
+  for (const source of ip?.info.sources ?? []) {
+    const dataset = IP_DATASETS[source.dataset]
+    if (!dataset || datasets.some(d => d.slug === dataset.slug))
+      continue
+    const { slug, name, licenseSpdx, licenseUrl, attribution, url } = dataset
+    datasets.push({ slug, name, version: source.version, endpoint: '/v1/ip', licenseSpdx, licenseUrl, attribution, url })
   }
   return datasets
 }

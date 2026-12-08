@@ -13,6 +13,7 @@ describe('homepage data', () => {
       expect(shown.price).toBe(`$${((monthly?.price ?? 0) / 100).toLocaleString('en-US')}`)
       expect(shown.sessions).toBe(plan.limits.sessions.toLocaleString('en-US'))
       expect(shown.requests).toBe(plan.limits.requests.toLocaleString('en-US'))
+      expect(shown.ipGeolocation).toBe(plan.features.ipGeolocation ? 'IP geolocation included' : 'IP geolocation on paid plans')
     }
   })
 

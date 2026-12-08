@@ -262,6 +262,26 @@ const mapshq = {
   },
 
   /**
+   * IP geolocation (#157, ADR 0010, `GET /v1/ip`): the IP database built by
+   * `RefreshIpDatabaseJob` from IP2Location LITE and DB-IP Lite
+   * (app/Data/Ip/refresh.ts), and the lookup that answers from it.
+   */
+  ip: {
+    /** Databases (`ip-<release>.sqlite`), their pointer (`current.json`) and the downloads while a refresh runs. */
+    dir: env.MAPS_IP_DIR ?? 'storage/maps/ip',
+    /**
+     * An IP2Location account download token, which IP2Location's README asks
+     * official copies to come through. Without one the refresh reads the
+     * public LITE folder, which publishes an MD5 beside each file.
+     */
+    ip2locationToken: env.MAPS_IP2LOCATION_TOKEN ?? '',
+    /** How long a client may keep an answer, in seconds: the data changes twice a month. */
+    maxAgeSeconds: 86400,
+    /** Without `proximity` or a trusted `CF-IPCountry`, `/v1/suggest` biases towards the country of the caller's address. */
+    biasSuggest: true,
+  },
+
+  /**
    * The Tier 2 address store reader (#49, `app/Search/AddressStore.ts`): where
    * the active release lives, how many workers hold its read-only handles, and
    * how long a request may wait for them before it degrades to street level.
@@ -310,18 +330,6 @@ const mapshq = {
     streetFallbackMeters: 250,
     /** Fallback search radius for nearest place when neither address nor street is found. */
     placeFallbackMeters: 25_000,
-  },
-
-  /** IP geolocation (`GET /v1/ip`, #157, ADR 0010, `app/Search/Lookup/IpLookup.ts`). */
-  ip: {
-    /** Path to the compact read-only IPv4/IPv6 range SQLite database. */
-    path: 'storage/maps/ip.sqlite',
-    /** Monthly DB-IP IP to City Lite CSV URL (`{version}` expands to `YYYY-MM`). */
-    sourceUrl: 'https://download.db-ip.com/free/dbip-city-lite-{version}.csv.gz',
-    sourceSlug: 'db-ip-lite',
-    attribution: 'IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0',
-    /** When true, `/v1/suggest` falls back to country-level IP bias if neither `proximity` nor `CF-IPCountry` is present. */
-    biasSuggest: true,
   },
 
   /** POI search and category discovery (#145, #151, docs/benchmarks/poi.md). */

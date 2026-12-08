@@ -5,6 +5,7 @@ import matrixJson from '../../database/data/coverage-matrix.json'
 import { BOUNDARY_DATASET } from '../../app/Data/Boundaries'
 import { TIMEZONE_DATASET } from '../../app/Data/Timezones'
 import { TILEQUERY_DATASET } from '../../app/Tiles/tilequery'
+import { IP_DATASETS } from '../../app/Data/Ip/datasets'
 
 const matrix = matrixJson as CoverageMatrix
 const root = new URL('../../', import.meta.url)
@@ -101,7 +102,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(43)
+    expect(statuses.size).toBe(47)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })
@@ -116,9 +117,9 @@ describe('coverage matrix', () => {
     expect(summary('Needs counsel')).toBe(statuses.filter(s => s === 'pending').length)
   })
 
-  it('keeps the timezone, boundary and tile datasets on licence rows of their own, outside the matrix', async () => {
+  it('keeps the timezone, boundary, tile and IP datasets on licence rows of their own, outside the matrix', async () => {
     const statuses = await licenceRowStatuses()
-    for (const dataset of [TIMEZONE_DATASET, BOUNDARY_DATASET, TILEQUERY_DATASET]) {
+    for (const dataset of [TIMEZONE_DATASET, BOUNDARY_DATASET, TILEQUERY_DATASET, ...Object.values(IP_DATASETS)]) {
       expect([dataset.slug, statuses.get(dataset.licenceRow)]).toEqual([dataset.slug, 'conditional'])
       expect(matrix.sources.some(s => s.licenceRow === dataset.licenceRow)).toBe(false)
     }

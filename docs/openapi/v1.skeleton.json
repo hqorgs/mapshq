@@ -56,10 +56,10 @@
             "name": "proximity",
             "in": "query",
             "required": false,
-            "description": "Bias point as lat,lng. Alternative to the lat and lng pair; sending both is invalid.",
+            "description": "Bias point as lat,lng, or `ip` for the city of the address the request came from (#157; ignored when it cannot be placed in a city). Alternative to the lat and lng pair; sending both is invalid.",
             "schema": {
               "type": "string",
-              "pattern": "^-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?$"
+              "pattern": "^(ip|-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?)$"
             }
           },
           {
@@ -292,10 +292,10 @@
             "name": "proximity",
             "in": "query",
             "required": false,
-            "description": "Bias point as lat,lng. Alternative to the lat and lng pair; sending both is invalid.",
+            "description": "Bias point as lat,lng, or `ip` for the city of the address the request came from (#157; ignored when it cannot be placed in a city). Alternative to the lat and lng pair; sending both is invalid.",
             "schema": {
               "type": "string",
-              "pattern": "^-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?$"
+              "pattern": "^(ip|-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?)$"
             }
           },
           {
@@ -996,6 +996,479 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/ip": {
+      "get": {
+        "operationId": "ipCaller",
+        "description": "Where an IP address is (country, region, city, postcode, approximate point, timezone) and the autonomous system announcing it (#157), from IP2Location LITE and DB-IP Lite merged. Pro and Business plans (`ipGeolocation`); others get 403 `plan_not_entitled`. Reserved addresses get 422 `reserved_address`. Metered as `ip_requests`. This form answers for the address the request came from.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-MapsHQ-IP-Release": {
+                "description": "The IP database release that answered",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=86400` for an explicit address; `private, no-store` for the caller",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ip",
+                    "version",
+                    "country",
+                    "region",
+                    "city",
+                    "postcode",
+                    "location",
+                    "precision",
+                    "timezone",
+                    "asn",
+                    "sources",
+                    "attribution",
+                    "release"
+                  ],
+                  "properties": {
+                    "ip": {
+                      "type": "string",
+                      "description": "The address asked about, normalised (RFC 5952 for IPv6)",
+                      "example": "8.8.8.8"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "enum": [
+                        4,
+                        6
+                      ]
+                    },
+                    "located_as": {
+                      "type": "string",
+                      "description": "For an IPv6 address carrying an IPv4 one (mapped, NAT64, 6to4): the IPv4 address located"
+                    },
+                    "country": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2",
+                          "example": "US"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "United States"
+                        }
+                      }
+                    },
+                    "region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "California"
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "Mountain View"
+                    },
+                    "postcode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "94043"
+                    },
+                    "location": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The source's approximate point for the city (the capital's when only the country is known); not the address's position",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "precision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "city",
+                        "country",
+                        null
+                      ],
+                      "description": "`city`, `country`, or null when only the network is known"
+                    },
+                    "timezone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "IANA zone at `location`, for city-precision answers",
+                      "example": "America/Los_Angeles"
+                    },
+                    "asn": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "number",
+                        "name"
+                      ],
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "example": 15169
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Google LLC"
+                        }
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "dataset",
+                          "layer",
+                          "license"
+                        ],
+                        "properties": {
+                          "dataset": {
+                            "type": "string",
+                            "enum": [
+                              "ip2location-lite-db11",
+                              "dbip-city-lite",
+                              "ip2location-lite-asn",
+                              "dbip-asn-lite"
+                            ]
+                          },
+                          "layer": {
+                            "type": "string",
+                            "enum": [
+                              "location",
+                              "network"
+                            ]
+                          },
+                          "license": {
+                            "type": "string",
+                            "description": "SPDX identifier",
+                            "example": "CC-BY-SA-4.0"
+                          }
+                        }
+                      }
+                    },
+                    "attribution": {
+                      "type": "string",
+                      "description": "The credit of every dataset the answer was read from; show it with the result"
+                    },
+                    "release": {
+                      "type": "string",
+                      "description": "The IP database release",
+                      "example": "202612-20261201"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/ip/{address}": {
+      "get": {
+        "operationId": "ipAddress",
+        "description": "Where an IP address is (country, region, city, postcode, approximate point, timezone) and the autonomous system announcing it (#157), from IP2Location LITE and DB-IP Lite merged. Pro and Business plans (`ipGeolocation`); others get 403 `plan_not_entitled`. Reserved addresses get 422 `reserved_address`. Metered as `ip_requests`.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "description": "An IPv4 address in dotted decimal, or an IPv6 address (brackets allowed)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "8.8.8.8"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-MapsHQ-IP-Release": {
+                "description": "The IP database release that answered",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=86400` for an explicit address; `private, no-store` for the caller",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ip",
+                    "version",
+                    "country",
+                    "region",
+                    "city",
+                    "postcode",
+                    "location",
+                    "precision",
+                    "timezone",
+                    "asn",
+                    "sources",
+                    "attribution",
+                    "release"
+                  ],
+                  "properties": {
+                    "ip": {
+                      "type": "string",
+                      "description": "The address asked about, normalised (RFC 5952 for IPv6)",
+                      "example": "8.8.8.8"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "enum": [
+                        4,
+                        6
+                      ]
+                    },
+                    "located_as": {
+                      "type": "string",
+                      "description": "For an IPv6 address carrying an IPv4 one (mapped, NAT64, 6to4): the IPv4 address located"
+                    },
+                    "country": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2",
+                          "example": "US"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "United States"
+                        }
+                      }
+                    },
+                    "region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "California"
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "Mountain View"
+                    },
+                    "postcode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "94043"
+                    },
+                    "location": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The source's approximate point for the city (the capital's when only the country is known); not the address's position",
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "precision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "city",
+                        "country",
+                        null
+                      ],
+                      "description": "`city`, `country`, or null when only the network is known"
+                    },
+                    "timezone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "IANA zone at `location`, for city-precision answers",
+                      "example": "America/Los_Angeles"
+                    },
+                    "asn": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "number",
+                        "name"
+                      ],
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "example": 15169
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Google LLC"
+                        }
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "dataset",
+                          "layer",
+                          "license"
+                        ],
+                        "properties": {
+                          "dataset": {
+                            "type": "string",
+                            "enum": [
+                              "ip2location-lite-db11",
+                              "dbip-city-lite",
+                              "ip2location-lite-asn",
+                              "dbip-asn-lite"
+                            ]
+                          },
+                          "layer": {
+                            "type": "string",
+                            "enum": [
+                              "location",
+                              "network"
+                            ]
+                          },
+                          "license": {
+                            "type": "string",
+                            "description": "SPDX identifier",
+                            "example": "CC-BY-SA-4.0"
+                          }
+                        }
+                      }
+                    },
+                    "attribution": {
+                      "type": "string",
+                      "description": "The credit of every dataset the answer was read from; show it with the result"
+                    },
+                    "release": {
+                      "type": "string",
+                      "description": "The IP database release",
+                      "example": "202612-20261201"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {
@@ -2772,12 +3245,13 @@
               "secret_key_in_url",
               "ip_not_allowed",
               "key_suspended",
-              "team_suspended",
+                "team_suspended",
               "plan_not_entitled",
               "not_found",
               "conflict",
               "gone",
               "unprocessable",
+              "reserved_address",
               "rate_limited",
               "quota_exceeded",
               "internal_error",

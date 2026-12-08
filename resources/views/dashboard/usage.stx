@@ -59,6 +59,7 @@ const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
   { value: 'timezone_requests', label: 'Timezone lookups', billedAs: 'Requests' },
   { value: 'boundary_requests', label: 'Boundary lookups', billedAs: 'Requests' },
   { value: 'tilequery_requests', label: 'Tilequery', billedAs: 'Requests' },
+  { value: 'ip_requests', label: 'IP geolocation', billedAs: 'Requests' },
 ]
 const presetOptions = [
   { value: 'today', label: 'Today' },

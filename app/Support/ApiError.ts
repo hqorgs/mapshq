@@ -32,6 +32,7 @@ export const API_ERRORS = {
   conflict: { status: 409, title: 'Conflict' },
   gone: { status: 410, title: 'Gone' },
   unprocessable: { status: 422, title: 'Unprocessable input' },
+  reserved_address: { status: 422, title: 'Address is not on the public internet' },
   rate_limited: { status: 429, title: 'Too many requests' },
   quota_exceeded: { status: 429, title: 'Quota exceeded' },
   spend_cap_reached: { status: 429, title: 'Monthly spend cap reached' },
@@ -44,7 +45,7 @@ export type ApiErrorCode = keyof typeof API_ERRORS
 export interface ApiErrorOptions {
   /** The request parameter at fault, for `invalid_parameter`. */
   param?: string
-  /** For `quota_exceeded`: where to upgrade. */
+  /** For `quota_exceeded` and `plan_not_entitled`: where to upgrade. */
   upgradeUrl?: string
   /** Seconds until a retry may succeed (`Retry-After`), for 429 and 503. */
   retryAfter?: number

@@ -61,6 +61,7 @@ export const BILLING_METER_OF: Readonly<Record<EndpointMeter, BillingMeter>> = O
   elevation: 'requests',
   navigation: 'sessions',
   geofence_evaluations: 'requests',
+  ip_requests: 'requests',
 })
 
 /** The scope that marks a key as MapsHQ's own: never metered, never billed. */

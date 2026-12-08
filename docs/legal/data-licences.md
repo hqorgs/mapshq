@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 5 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 29 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 33 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 8 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -61,7 +61,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S43) are stable so ingest issues can cite them.
+Row ids (S01 to S47) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -140,6 +140,19 @@ Row ids (S01 to S43) are stable so ingest issues can cite them.
 | S37 | OS Code-Point Open (GB unit postcode centroids; Northern Ireland not included) | `OGL-UK-3.0` | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and Database right *year*", "Contains National Statistics data © Crown copyright and database right *year*". Response, docs | Yes | Yes, statements travel | Approved with conditions |
 | S38 | ONS postcode products (ONSPD, NSPL), Great Britain postcodes | `OGL-UK-3.0`, derived from Code-Point Open | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and database right *year*", "Source: Office for National Statistics licensed under the Open Government Licence v.3.0". Response, docs | Yes | Yes, statements travel | Approved with conditions |
 | S39 | ONS postcode products, Northern Ireland postcodes (BT) | Northern Ireland End User Licence: internal business use only; commercial use needs a separate Land and Property Services licence | n/a | No | No | Blocked (strip `BT` rows at staging; #26 records NI as not covered unless the OSM layer or a licence covers it) |
+
+### IP geolocation (#157, ADR 0010)
+
+Worldwide databases behind `GET /v1/ip` and `proximity=ip`, merged into one local file that never
+leaves our servers (`app/Data/Ip`). Each answer comes whole from one dataset and names it, with its
+licence, in `sources`.
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S44 | IP2Location LITE DB11 (IPv4 and IPv6 CSV; leads the location layer), twice monthly | `CC-BY-SA-4.0`. IP2Location's LITE agreement (v1.1) names DB11 among the "CC BY-SA 4.0 Databases" that are "governed exclusively by" CC BY-SA 4.0, outside the agreement and its §5(c) "Competing Services" clause | "MapsHQ uses the IP2Location LITE database for IP geolocation" linked to ip2location.com, the form the DB11 page gives: in `attribution` of every `/v1/ip` answer read from it, in the `datasets` of `/v1/attribution`, and in docs | Yes: "free for personal or commercial use" under CC BY-SA 4.0. **Interpretation:** the merged database is Adapted Material and is never shared; if it ever is (self-hosted, #199) it goes out under CC BY-SA 4.0 | Yes. Answers read from it are shared under CC BY-SA 4.0: credit and licence travel with them (`sources[].license`), and a customer may reuse them on the same terms | Approved with conditions |
+| S45 | DB-IP IP to City Lite (fills the location layer where DB11 has no city), monthly | `CC-BY-4.0` | "IP Geolocation by DB-IP" linked to db-ip.com, which DB-IP asks for on pages that display or use results: in `attribution` of every answer read from it, in `/v1/attribution`, in docs, and passed on to customers in the terms (#87) | Yes: CC BY 4.0 has no non-commercial or share-alike term | Yes, with the credit. No extra restriction may be added (CC BY 4.0 § 2(a)(5)(B); counsel question 3) | Approved with conditions |
+| S46 | IP2Location ASN LITE (leads the network layer: AS number and name) | `CC-BY-SA-4.0`, on the same terms as S44 (named in the same "CC BY-SA 4.0 Databases" definition) | "MapsHQ uses the IP2Location ASN LITE database for autonomous system lookup" linked to ip2location.com (LITE agreement §3(2)): in every answer read from it, in `/v1/attribution`, in docs | Yes, as S44 | As S44 | Approved with conditions |
+| S47 | DB-IP IP to ASN Lite (fills the network layer), monthly | `CC-BY-4.0` | As S45 | Yes, as S45 | As S45 | Approved with conditions |
 
 ## OpenStreetMap and the share-alike question
 
@@ -433,6 +446,14 @@ OpenStreetMap:
 - Substantial guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline
 - Trivial Transformations guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline
 - Attribution guidelines (adopted 2021-06-25): https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+IP geolocation (S44 to S47; read 2026-12-01, IP2Location's terms re-read 2026-12-07):
+
+- IP2Location LITE agreement, version 1.1 (`/data-license` redirects here): https://lite.ip2location.com/terms-of-use
+- IP2Location LITE DB11: https://lite.ip2location.com/database/db11-ip-country-region-city-latitude-longitude-zipcode-timezone
+- IP2Location ASN LITE: https://lite.ip2location.com/database/asn-ip-address-to-asn-mapping
+- DB-IP Lite overview and licence: https://db-ip.com/db/lite.php
+- CC BY-SA 4.0 legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Liechtenstein OGD v2 PDF (404), Kent
