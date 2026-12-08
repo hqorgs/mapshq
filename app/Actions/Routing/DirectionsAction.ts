@@ -120,7 +120,7 @@ export default new Action({
       if (sessionToken) {
         if (sessionToken.length < 8 || sessionToken.length > 128)
           throw invalidParameter('session_token', 'session_token must be between 8 and 128 characters')
-        const decision = touchNavigationSession(maps.teamId, sessionToken)
+        const decision = await touchNavigationSession(maps.teamId, sessionToken)
         req._billable = decision.billable
         req._billableMeter = 'navigation'
         navSession = {

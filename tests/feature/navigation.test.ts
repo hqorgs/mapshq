@@ -6,7 +6,8 @@ import { http } from '@stacksjs/testing'
 import { dailyCounter, flushUsage } from '../../app/Billing/meter'
 import UsageDaily from '../../app/Models/UsageDaily'
 import { encodePolyline, mapValhallaTrip, setRoutingEngine } from '../../app/Support/Routing/engine'
-import { resetNavigationSessions } from '../../app/Support/Routing/session'
+import { cache } from '@stacksjs/cache'
+import { navigationSessionKey, touchNavigationSession } from '../../app/Support/Routing/session'
 import { freshBillingState } from '../fixtures/billing'
 import { testProject } from '../fixtures/keys'
 
@@ -78,19 +79,17 @@ beforeAll(async () => {
 
 beforeEach(() => {
   resetThrottle()
-  resetNavigationSessions()
 })
 
 afterAll(async () => {
   setRoutingEngine(null)
-  resetNavigationSessions()
   resetThrottle()
   await flushUsage()
 })
 
 describe('turn-by-turn navigation sessions and simulated off-route rerouting (#180)', () => {
   it('completes a simulated trip with 3 forced off-route reroutes, voice/banner instructions, and bills exactly 1 navigation session', async () => {
-    const token = 'nav-trip-simulated-001'
+    const token = `nav-trip-${crypto.randomUUID()}`
     const destination = { lat: 52.5163, lng: 13.3777 }
 
     // 1. Start trip -> opens navigation session (billed: true)
@@ -147,5 +146,28 @@ describe('turn-by-turn navigation sessions and simulated off-route rerouting (#1
     const dirRows = await UsageDaily.where('meter', 'directions').get()
     expect(navRows.reduce((s, r) => s + Number(r.count), 0)).toBe(1)
     expect(dirRows.reduce((s, r) => s + Number(r.count), 0)).toBe(0)
+  })
+
+  // The counter is in the framework cache (Redis in production), so a reroute
+  // that reaches another API process, or comes after a restart, is still part
+  // of the trip. It used to be a Map in one process's memory, which billed
+  // such a reroute as a new session and never let go of abandoned trips.
+  it('keeps the session in the shared cache, with the idle window as its TTL', async () => {
+    const token = `nav-${crypto.randomUUID()}`
+    expect(await touchNavigationSession(7, token)).toEqual({ billable: 'session', rerouteCount: 0, sessionToken: token })
+    expect(await cache.get<number>(navigationSessionKey(7, token))).toBe(1)
+    expect(await touchNavigationSession(7, token)).toEqual({ billable: 'none', rerouteCount: 1, sessionToken: token })
+    expect(await cache.get<number>(navigationSessionKey(7, token))).toBe(2)
+
+    // An expired (idle) trip starts over as a new session.
+    await cache.del(navigationSessionKey(7, token))
+    expect((await touchNavigationSession(7, token)).billable).toBe('session')
+  })
+
+  it('never shares a session between teams that pick the same token', async () => {
+    const token = `nav-${crypto.randomUUID()}`
+    expect((await touchNavigationSession(1, token)).billable).toBe('session')
+    expect((await touchNavigationSession(2, token)).billable).toBe('session')
+    expect((await touchNavigationSession(1, token)).billable).toBe('none')
   })
 })
