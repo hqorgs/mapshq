@@ -43,6 +43,12 @@ export default function (): void {
   // Monthly IP geolocation range database refresh (#157, ADR 0010).
   schedule.job('RefreshIpDatabaseJob').monthly()
 
+  // Hourly tile freshness, TileJSON validity and build-status check (#170).
+  schedule.job('CheckTileFreshnessJob').hourly()
+
+  // Daily cleanup of expired custom regional PMTiles extracts (#171).
+  schedule.job('PruneExtractsJob').daily()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

@@ -465,6 +465,30 @@ const mapshq = {
     timeoutMs: 5000,
   },
 
+  /** Tile freshness and build-failure monitoring (#170, app/Tiles/freshness.ts). */
+  tileFreshness: {
+    /** Maximum acceptable age of the weekly planet build before marking degraded, in days. */
+    maxAgeDays: 8,
+    /** Vector layers expected in every valid basemap TileJSON. */
+    expectedLayers: ['water', 'landcover', 'transportation', 'place'] as readonly string[],
+    /** Sample tile coordinates checked at low and high zoom. */
+    lowZoomSample: { z: 2, x: 1, y: 1 },
+    highZoomSample: { z: 12, x: 1171, y: 1566 },
+    /** Optional build-status JSON URL published by the planet build (W2). */
+    buildStatusUrl: '',
+  },
+
+  /** Regional PMTiles extracts (`POST /v1/extracts`, #171, app/Tiles/extracts.ts). */
+  extracts: {
+    dir: 'storage/maps/extracts',
+    /** Source planet archive path or URL (read-only; never written to). */
+    planetSource: '',
+    /** Days custom extracts remain downloadable before `PruneExtractsJob` removes them. */
+    retentionDays: 7,
+    /** Maximum tiles permitted in one custom extract request. */
+    maxTiles: 250_000,
+  },
+
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */
   batch: {
     /** Maximum rows accepted in one batch job. */

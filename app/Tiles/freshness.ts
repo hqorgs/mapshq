@@ -1,0 +1,239 @@
+/**
+ * Consumer-side tile freshness and planet build-failure monitor (#170).
+ *
+ * Fetches the live TileJSON from `tiles.mapshq.org`, verifies required fields
+ * and vector layers, derives the planet build date, checks age against
+ * `config.mapshq.tileFreshness.maxAgeDays`, fetches low- and high-zoom sample
+ * tiles, reads the planet build status JSON (W2), records a `TileHealthCheck`
+ * row, and emits alert/recovery transitions to StatusHQ and on-call hooks.
+ */
+
+import type { TileHealthStatus } from '../Models/TileHealthCheck'
+import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
+import TileHealthCheck from '../Models/TileHealthCheck'
+
+export interface TileFreshnessOptions {
+  baseUrl?: string
+  tileKey?: string
+  buildStatusUrl?: string
+  maxAgeDays?: number
+  expectedLayers?: readonly string[]
+  now?: Date
+  fetchImpl?: (input: string | URL, init?: RequestInit) => Promise<Response>
+  onAlert?: (event: { kind: 'raised' | 'cleared', status: TileHealthStatus, reason: string }) => Promise<void> | void
+}
+
+export interface TileFreshnessReport {
+  status: TileHealthStatus
+  planetDate: string | null
+  ageDays: number | null
+  tilejsonOk: boolean
+  layersOk: boolean
+  lowZoomBytes: number
+  highZoomBytes: number
+  buildStatus: string | null
+  reason: string
+  alertState: 'none' | 'raised' | 'cleared'
+  checkId: number
+}
+
+/** Extract an ISO `YYYY-MM-DD` build date from TileJSON metadata, archive URL, or `planet_date` field. */
+export function extractPlanetDate(tilejson: Record<string, unknown>): string | null {
+  const candidates: string[] = []
+  for (const field of ['planet_date', 'build_date', 'version', 'description', 'name']) {
+    if (typeof tilejson[field] === 'string') candidates.push(tilejson[field] as string)
+  }
+  if (Array.isArray(tilejson.tiles)) {
+    for (const t of tilejson.tiles) {
+      if (typeof t === 'string') candidates.push(t)
+    }
+  }
+  for (const text of candidates) {
+    const iso = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(text)
+    if (iso) return iso[1]!
+    const compact = /\b(20\d{2})(\d{2})(\d{2})\b/.exec(text)
+    if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`
+  }
+  return null
+}
+
+/** Run one end-to-end tile freshness & build-status check and persist history. */
+export async function checkTileFreshness(options: TileFreshnessOptions = {}): Promise<TileFreshnessReport> {
+  const fetchFn = options.fetchImpl ?? ((u, init) => fetch(u, init))
+  const cfg = config.mapshq.tileFreshness
+  const baseUrl = (options.baseUrl ?? config.mapshq.tiles.baseUrl).replace(/\/$/, '')
+  const key = options.tileKey ?? config.mapshq.tiles.query.key
+  const maxAgeDays = options.maxAgeDays ?? cfg.maxAgeDays
+  const expectedLayers = options.expectedLayers ?? cfg.expectedLayers
+  const now = options.now ?? new Date()
+  const buildStatusUrl = options.buildStatusUrl ?? cfg.buildStatusUrl
+
+  const reasons: string[] = []
+  let tilejsonOk = false
+  let layersOk = false
+  let planetDate: string | null = null
+  let ageDays: number | null = null
+  let lowZoomBytes = 0
+  let highZoomBytes = 0
+  let buildStatus: string | null = null
+  let status: TileHealthStatus = 'ok'
+
+  const withKey = (url: string): string => {
+    if (!key) return url
+    const sep = url.includes('?') ? '&' : '?'
+    return `${url}${sep}key=${encodeURIComponent(key)}`
+  }
+
+  // 1. Fetch and validate TileJSON
+  let tileTemplate: string | null = null
+  try {
+    const res = await fetchFn(withKey(`${baseUrl}/tiles.json`))
+    if (!res.ok) {
+      reasons.push(`TileJSON HTTP ${res.status}`)
+      status = 'failed'
+    }
+    else {
+      const tj = await res.json() as Record<string, unknown>
+      const hasTiles = Array.isArray(tj.tiles) && tj.tiles.length > 0 && typeof tj.tiles[0] === 'string'
+      const hasLayers = Array.isArray(tj.vector_layers)
+      if (!hasTiles || !hasLayers) {
+        reasons.push('TileJSON missing required tiles or vector_layers fields')
+        status = 'failed'
+      }
+      else {
+        tilejsonOk = true
+        tileTemplate = String((tj.tiles as string[])[0])
+        const presentLayers = new Set(
+          (tj.vector_layers as Array<{ id?: string }>).map(l => String(l?.id ?? '')),
+        )
+        const missing = expectedLayers.filter(l => !presentLayers.has(l))
+        if (missing.length > 0) {
+          reasons.push(`Missing expected vector layers: ${missing.join(', ')}`)
+          status = 'failed'
+        }
+        else {
+          layersOk = true
+        }
+        planetDate = extractPlanetDate(tj)
+        if (planetDate) {
+          const parsedMs = Date.parse(`${planetDate}T00:00:00Z`)
+          if (Number.isFinite(parsedMs)) {
+            ageDays = Math.round(((now.getTime() - parsedMs) / 86_400_000) * 10) / 10
+            if (ageDays > maxAgeDays) {
+              reasons.push(`Planet tiles are ${ageDays} days old (max ${maxAgeDays} days)`)
+              if (status === 'ok') status = 'degraded'
+            }
+          }
+        }
+      }
+    }
+  }
+  catch (error) {
+    reasons.push(`TileJSON unreachable: ${error instanceof Error ? error.message : String(error)}`)
+    status = 'failed'
+  }
+
+  // 2. Sample low-zoom and high-zoom tiles
+  if (tileTemplate) {
+    const fetchSample = async (sample: { z: number, x: number, y: number }, label: string): Promise<number> => {
+      const u = withKey(
+        tileTemplate!
+          .replace('{z}', String(sample.z))
+          .replace('{x}', String(sample.x))
+          .replace('{y}', String(sample.y)),
+      )
+      try {
+        const res = await fetchFn(u)
+        if (!res.ok) {
+          reasons.push(`${label} sample tile HTTP ${res.status}`)
+          status = 'failed'
+          return 0
+        }
+        const buf = new Uint8Array(await res.arrayBuffer())
+        if (buf.byteLength === 0) {
+          reasons.push(`${label} sample tile returned 0 bytes`)
+          status = 'failed'
+        }
+        return buf.byteLength
+      }
+      catch (error) {
+        reasons.push(`${label} sample tile failed: ${error instanceof Error ? error.message : String(error)}`)
+        status = 'failed'
+        return 0
+      }
+    }
+    lowZoomBytes = await fetchSample(cfg.lowZoomSample, 'Low-zoom')
+    highZoomBytes = await fetchSample(cfg.highZoomSample, 'High-zoom')
+  }
+
+  // 3. Optional weekly build-status record (W2)
+  if (buildStatusUrl) {
+    try {
+      const res = await fetchFn(buildStatusUrl)
+      if (res.ok) {
+        const b = await res.json() as { status?: string, error?: string }
+        buildStatus = b.status ?? 'unknown'
+        if (buildStatus === 'failed' || buildStatus === 'error') {
+          reasons.push(`Weekly planet build reported failure: ${b.error ?? buildStatus}`)
+          status = 'failed'
+        }
+      }
+      else {
+        buildStatus = `http_${res.status}`
+        reasons.push(`Build status endpoint returned HTTP ${res.status}`)
+        if (status === 'ok') status = 'degraded'
+      }
+    }
+    catch (error) {
+      buildStatus = 'unreachable'
+      reasons.push(`Build status unreachable: ${error instanceof Error ? error.message : String(error)}`)
+      if (status === 'ok') status = 'degraded'
+    }
+  }
+
+  const reason = reasons.length ? reasons.join('; ') : 'All tile freshness and sample checks passed'
+
+  // 4. Compare against previous check to raise/clear alerts on transitions
+  const allPrev = await TileHealthCheck.all()
+  const prev = allPrev.length ? allPrev.sort((a, b) => Number(b.id) - Number(a.id))[0] : undefined
+  const wasUnhealthy = Boolean(prev && prev.status !== 'ok')
+  let alertState: 'none' | 'raised' | 'cleared' = 'none'
+  if (status !== 'ok' && !wasUnhealthy) {
+    alertState = 'raised'
+    await options.onAlert?.({ kind: 'raised', status, reason })
+    log.warn(`[tiles/freshness] alert raised (${status}): ${reason}`)
+  }
+  else if (status === 'ok' && wasUnhealthy) {
+    alertState = 'cleared'
+    await options.onAlert?.({ kind: 'cleared', status, reason })
+    log.info('[tiles/freshness] alert cleared: tile freshness recovered')
+  }
+
+  const row = await TileHealthCheck.create({
+    status,
+    planetDate: planetDate ?? undefined,
+    ageDays: ageDays ?? undefined,
+    tilejsonOk,
+    layersOk,
+    lowZoomBytes,
+    highZoomBytes,
+    buildStatus: buildStatus ?? undefined,
+    reason,
+    alertState,
+  })
+
+  return {
+    status,
+    planetDate,
+    ageDays,
+    tilejsonOk,
+    layersOk,
+    lowZoomBytes,
+    highZoomBytes,
+    buildStatus,
+    reason,
+    alertState,
+    checkId: Number(row.id),
+  }
+}

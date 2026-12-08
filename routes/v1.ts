@@ -49,12 +49,15 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/styles/{spec}', 'Actions/Styles/ShowStyleAction')
   route.get('/styles/{owner}/{spec}', 'Actions/Styles/ShowCustomStyleAction')
   route.get('/static/{style}/{position}/{size}', 'Actions/Static/RenderStaticMapAction').middleware(['meter:tilequery_requests'])
+  route.post('/extracts', 'Actions/Extract/CreateExtractAction').skipCsrf()
+  route.get('/extracts/{id}', 'Actions/Extract/ShowExtractAction')
 })
 
-// Static map assets (#163 glyphs, #164 sprites): immutable public CDN assets with CORS.
+// Static map assets (#163 glyphs, #164 sprites) and signed extract downloads (#171).
 route.group({ middleware: ['cors'] }, () => {
   route.get('/fonts/{fontstack}/{range}', 'Actions/Tiles/ServeGlyphsAction')
   route.get('/sprites/{version}/{file}', 'Actions/Tiles/ServeSpritesAction')
+  route.get('/extracts/{id}/download', 'Actions/Extract/DownloadExtractAction')
 })
 
 // Usage (#83): secret keys with `usage:read`; never metered.

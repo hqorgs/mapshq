@@ -853,6 +853,29 @@ declare module '@stacksjs/database' {
       resolution: "unresolved" | "resolved" | "ignored"
       additional_info: string
     }
+    extracts: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      region: string
+      bbox: string
+      min_zoom: number
+      max_zoom: number
+      status: "queued" | "running" | "ready" | "failed" | "expired"
+      estimated_bytes: number
+      actual_bytes: number
+      tile_count: number
+      storage_path: string
+      planet_date: string
+      expires_at: string
+      prebuilt: number
+      error_message: string
+      project_id: number
+    }
     failed_jobs: {
       // columns
       id: number
@@ -2202,6 +2225,22 @@ declare module '@stacksjs/database' {
       require_two_factor: number
       default_project_id: number
     }
+    tile_health_checks: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      status: "ok" | "degraded" | "failed"
+      planet_date: string
+      age_days: number
+      tilejson_ok: number
+      layers_ok: number
+      low_zoom_bytes: number
+      high_zoom_bytes: number
+      build_status: string
+      reason: string
+      alert_state: "none" | "raised" | "cleared"
+    }
     tile_usage_cursors: {
       // columns
       id: number
@@ -2265,7 +2304,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces"
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes" | "sessions" | "requests" | "geocode_permanent" | "ratePerSecond" | "seats" | "postcodeAddresses" | "overlayPlaces" | "customStyles" | "extracts" | "extractMaxZoom"
       quantity: number
       idempotency_key: string
       metadata: unknown
