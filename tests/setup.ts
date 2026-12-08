@@ -10,6 +10,22 @@
 if (!Bun.env.STRIPE_SECRET_KEY)
   Bun.env.STRIPE_SECRET_KEY = 'sk_test_fake_key_for_testing'
 
+// The release pointer and the Tier 2 store default to `storage/maps/`, where a
+// developer's own `maps:load` leaves an active release. The API follows that
+// pointer (#41), so a suite that installed its own release would be switched
+// to whatever the checkout last loaded. Each run gets an empty directory of
+// its own instead, unless the variables are set on purpose.
+{
+  const { mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  if (!Bun.env.MAPS_RELEASE_POINTER || !Bun.env.MAPS_STORE_PATH) {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-test-release-'))
+    Bun.env.MAPS_RELEASE_POINTER ??= join(dir, 'current.json')
+    Bun.env.MAPS_STORE_PATH ??= join(dir, 'current')
+  }
+}
+
 // Loaded with import(), not `import` statements: those are hoisted above the
 // assignment, so @stacksjs/config (which @stacksjs/testing pulls in) was
 // evaluated with the key still empty. Whether that mattered depended on load
