@@ -1,0 +1,100 @@
+import type { ErrorReport, LogRecord } from '@stacksjs/types'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { config } from '@stacksjs/config'
+import { registerErrorReporter } from '@stacksjs/error-handling/reporters'
+import { registerTransport } from '@stacksjs/logging'
+import { http } from '@stacksjs/testing'
+import { errorContext } from '../../app/Support/mapsKeyContext'
+import { forbiddenFieldsIn } from '../../app/Support/privacy'
+import { resetRequestLog } from '../../app/Support/requestLog'
+import { MapsTestError, sendTestError } from '../../app/Support/testError'
+import { freshBillingState } from '../fixtures/billing'
+import { featureProject, testKey } from '../fixtures/keys'
+
+/**
+ * Error reporting (#100): `buddy maps:test-error` sends one tagged error down
+ * the path a failing request takes, and every log line and error report of a
+ * `/v1` request says who made it, never with the key itself.
+ */
+
+const events: ErrorReport[] = []
+const records: LogRecord[] = []
+const detach: Array<() => void> = []
+const settings = config.mapshq.logging as { sampleRate: number, slowMs: number, maxPerMinute: number }
+const before = { ...settings }
+
+describe('error reporting (#100)', () => {
+  beforeAll(async () => {
+    await freshBillingState('error-reporting')
+    detach.push(registerErrorReporter({ name: 'error-reporting-test', report: event => { events.push(event) } }))
+    detach.push(registerTransport({ name: 'error-reporting-test', level: 'debug', log: record => records.push(record) }))
+  }, 60_000)
+
+  afterAll(() => {
+    for (const off of detach.splice(0)) off()
+    Object.assign(settings, before)
+  })
+
+  it('sends a deliberate error to every reporter, searchable by its marker', async () => {
+    events.length = 0
+    const receipt = await sendTestError(new Date('2026-12-08T09:30:00Z'))
+
+    expect(receipt.marker).toMatch(/^maps-test-20261208093000-[0-9a-f]{8}$/)
+    expect(receipt.reporters).toContain('error-reporting-test')
+    expect(events).toHaveLength(1)
+    expect(events[0]!.error).toBeInstanceOf(MapsTestError)
+    expect(events[0]!.error.name).toBe('MapsTestError')
+    expect(events[0]!.error.message).toContain(receipt.marker)
+    expect(events[0]!.context).toMatchObject({ test: true, marker: receipt.marker })
+    expect(forbiddenFieldsIn(events[0]!.context)).toEqual([])
+  })
+
+  it('says whether BugHQ was one of the reporters', async () => {
+    // Locally config/monitoring.ts builds no BugHQ reporter.
+    expect((await sendTestError()).bughq).toBe(false)
+
+    const bughq: ErrorReport[] = []
+    detach.push(registerErrorReporter({ name: 'bughq', report: event => { bughq.push(event) } }))
+    const receipt = await sendTestError()
+    expect(receipt.bughq).toBe(true)
+    expect(bughq).toHaveLength(1)
+    expect(bughq[0]!.error.message).toContain(receipt.marker)
+  })
+
+  it('names the route without the address id a retrieve carries', async () => {
+    const { teamId, projectId } = await featureProject()
+    const context = errorContext({ url: 'http://localhost/v1/retrieve/addr_123abc?session=s1' }, {
+      key: { id: 41 } as never,
+      projectId,
+      teamId,
+      entitlements: { plan: 'business' } as never,
+      throttled: false,
+      source: 'api',
+    })
+    expect(context).toEqual({ route: '/v1/retrieve', team_id: teamId, project_id: projectId, key_id: 41, plan: 'business', source: 'api' })
+  })
+
+  it('puts who made a /v1 request on every log line of it, and never the key', async () => {
+    const { key, headers } = await testKey()
+    const { teamId, projectId } = await featureProject()
+    records.length = 0
+    resetRequestLog()
+    Object.assign(settings, { sampleRate: 1, slowMs: 60_000, maxPerMinute: 6000 })
+
+    const response = await http.get('/v1/suggest', { query: { q: 'Main Street' }, headers: { ...headers, 'X-Request-Id': 'error-context-1' } })
+    expect(response.status).toBe(200)
+
+    const until = Date.now() + 3000
+    const requestLine = (): LogRecord | undefined => records.find(r => String(r.args[0]).startsWith('GET /v1/suggest'))
+    while (!requestLine() && Date.now() < until)
+      await new Promise(resolve => setTimeout(resolve, 10))
+
+    const line = requestLine()
+    expect(line).toBeDefined()
+    expect(line!.context).toMatchObject({ route: '/v1/suggest', team_id: teamId, project_id: projectId, source: 'api' })
+    expect(typeof line!.context?.key_id).toBe('number')
+    expect(typeof line!.context?.plan).toBe('string')
+    expect(forbiddenFieldsIn(line!.context)).toEqual([])
+    expect(JSON.stringify(records)).not.toContain(key)
+  })
+})

@@ -1,0 +1,34 @@
+// `buddy maps:test-error`: send one deliberate error through the same path a
+// failing request takes, and say where it went (#100). Run it after a deploy:
+// the error should be in BugHQ within a minute, tagged with the release. It
+// exits non-zero when BugHQ is not attached here, which is expected locally,
+// where config/monitoring.ts only builds the BugHQ reporter in production and
+// staging.
+import process from 'node:process'
+import { defineCommand, log } from '@stacksjs/cli'
+import { ExitCode } from '@stacksjs/types'
+import { sendTestError } from '../Support/testError'
+
+export default defineCommand((cli) => {
+  cli
+    .command('maps:test-error', 'Send a deliberate error to BugHQ to check error reporting after a deploy')
+    .action(async () => {
+      try {
+        const receipt = await sendTestError()
+        log.info(`Sent test error ${receipt.marker} to: ${receipt.reporters.join(', ') || 'no reporter'}`)
+        if (!receipt.release)
+          log.warn('BUGHQ_RELEASE is not set, so the event carries no release')
+        if (!receipt.bughq) {
+          log.error('BugHQ is not attached in this environment: set BUGHQ_KEY, and run this in production or staging')
+          process.exitCode = ExitCode.FatalError
+          return
+        }
+        log.info(`Find it in BugHQ by searching for ${receipt.marker}`)
+        process.exitCode = ExitCode.Success
+      }
+      catch (error) {
+        log.error(error instanceof Error ? error.message : String(error))
+        process.exitCode = ExitCode.FatalError
+      }
+    })
+})

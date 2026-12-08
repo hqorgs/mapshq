@@ -1,0 +1,71 @@
+# Error reporting
+
+MapsHQ sends its server errors to BugHQ (`config/monitoring.ts`), from production and staging only:
+local, test and CI processes never build the BugHQ reporter, so with `BUGHQ_KEY` unset nothing is
+sent and nothing fails. `buddy hq:connect bughq` creates the project and writes `BUGHQ_KEY`,
+`BUGHQ_READ_KEY` and `BUGHQ_PROJECT_ID`.
+
+Every error leaves through one function, `report()` from `@stacksjs/logging`. It writes the error
+log line, which LogHQ receives like any other line, and hands the error to each reporter. No log
+transport turns error lines into BugHQ events: that would send every error twice.
+
+## What reaches BugHQ
+
+| Failure | Reported | Context |
+|---|---|---|
+| A request that answers 500 or above, or throws | Always | The request below |
+| A request that answers 400 to 499 | Never: it is the caller's mistake, logged at debug | |
+| A queued job whose last attempt failed | Once, after its retries are spent. Needs the Stacks release with [stacksjs/stacks#3656](https://github.com/stacksjs/stacks/issues/3656) | Job name, id, queue, attempts, the dispatching request's id, and the request fields the job carries |
+| A scheduled task in `app/Scheduler.ts` that failed | Always. Needs the same Stacks release | Task name and its schedule |
+| `buddy maps:test-error` | Always | `test: true` and a marker to search for |
+
+### Request context
+
+Once a `/v1` key is accepted (`attachMapsKey` in `app/Support/mapsKeyContext.ts`), the request
+carries these fields on every log line and every error report for the rest of it. A job the request
+dispatches carries them too.
+
+| Field | What it is |
+|---|---|
+| `trace_id` | The request id (`X-Request-Id`), the same one the request log line has |
+| `route` | `/v1/<endpoint>`, without the address id a retrieve carries |
+| `team_id`, `project_id` | Whose request it was |
+| `key_id` | The key's database id. Never the key, its prefix or its hash |
+| `plan` | The team's plan |
+| `source` | `api` or `playground` |
+
+### What is never sent
+
+No report carries a field in `FORBIDDEN_FIELDS` (`app/Support/privacy.ts`): no query text, no
+address, no IP. The tests check the test error and a real request's context against it. The
+framework also replaces the values of secret keys (`password`, `token`, `authorization`,
+`cookie`, `api_key` and others) with `[REDACTED]` before a report leaves the process.
+Once the Stacks release with `scrub` in `config/logging.ts` is installed,
+`FORBIDDEN_FIELDS` is declared there too, so a field that slipped into a context would be
+redacted as well as failing the tests.
+
+## After every deploy
+
+```bash
+./buddy maps:test-error
+```
+
+It sends one `MapsTestError` through `report()`, waits for the reporters to deliver it, prints
+the marker to search for and the reporters it reached, and exits non-zero if BugHQ was not among
+them. The error should be in BugHQ within a minute, tagged with the release. Locally it reaches
+only the database reporter and exits 1, which is expected.
+
+## Release tagging
+
+BugHQ tags each event with `BUGHQ_RELEASE`. The framework does not set it on deploy yet
+([stacksjs/stacks#3657](https://github.com/stacksjs/stacks/issues/3657)), so set it to the
+deployed commit sha in the production env at deploy. `buddy maps:test-error` warns while it is
+empty.
+
+## Alert rules (in BugHQ)
+
+Set these in the BugHQ project, mailed to the ops address:
+
+- **New issue**: the first event of an error not seen before.
+- **Regression**: an issue resolved in an earlier release that happens again.
+- **Spike on `/v1`**: more than 20 events in 5 minutes with a `route` starting `/v1/`.

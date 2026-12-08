@@ -14,10 +14,11 @@ import type { EndpointMeter } from '../Billing/meter'
 import { entitlementsFor } from '../Billing/entitlements'
 import { recordRequest } from '../Billing/request-stats'
 import { getTraceId } from '@stacksjs/router'
+import { Context } from '@stacksjs/utils'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
 import { isKeyThrottled } from '../Security/abuse'
 import { projectTeamId } from './projects'
-import { logRequest } from './requestLog'
+import { logRequest, routePath } from './requestLog'
 import { teamSuspension } from './suspension'
 
 /** The verified key, its project and team, and the team's plan: for actions, the limiter, metering (#75) and logging. */
@@ -60,7 +61,32 @@ export function attachMapsKey(request: object, context: MapsKeyContext): void {
     _apiKeyOwner: { type: context.key.ownerType, id: context.key.ownerId },
     _maps: context,
   })
+  Context.add(errorContext(request as ObservableRequest, context))
   observeRequest(request as ObservableRequest, context)
+}
+
+/**
+ * Who made the request, for every log line and error report for the rest of it
+ * (#100): the route without the address id after it, the team, project and plan,
+ * and the key by its id, never the key itself. The request id travels already,
+ * as the report's `trace_id`. The router gives each request its own `Context`,
+ * so one request never sees another's, and a job this request dispatches
+ * carries the same fields into its own logs and failure report.
+ */
+export function errorContext(request: { url?: string }, context: MapsKeyContext): Record<string, string | number> {
+  let route = ''
+  try {
+    route = routePath(new URL(request.url ?? '', 'http://localhost'))
+  }
+  catch {}
+  return {
+    ...(route ? { route } : {}),
+    team_id: context.teamId,
+    project_id: context.projectId,
+    key_id: context.key.id,
+    plan: context.entitlements.plan,
+    source: context.source,
+  }
 }
 
 interface ObservableRequest {

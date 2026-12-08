@@ -29,7 +29,7 @@ end-user queries are therefore processed in the United States until the EU-only 
 | Connect codes (HQ connect) | Postgres (`hq_connect_codes`), hashed | One-time linking of another Stacks app | Valid for 15 minutes (`connectCodesMinutes`, passed to the HQ service); expired codes deleted daily | Nobody |
 | Batch uploads and results | Object storage | Batch geocoding (M142) | 7 days after completion | The uploading team |
 | Invoices and payment records | Stripe; subscription rows in Postgres | Billing, tax | As tax law requires: kept after the team is deleted and never erased by the closed-account purge | The customer's billing role; MapsHQ billing |
-| Error reports | BugHQ, with request data redacted to the fields above | Fixing defects | BugHQ's retention | MapsHQ engineers |
+| Error reports | BugHQ: the error, its stack, the request id, route, team, project, key id (never the key) and plan; for a job, its name and attempts. No query text ([error reporting](../operations/error-reporting.md)) | Fixing defects | BugHQ's retention | MapsHQ engineers |
 | Site analytics | AnalyticsHQ, cookie-free, no query text, no account identifiers | Product decisions | AnalyticsHQ's retention | MapsHQ |
 
 ## Rules that tests enforce

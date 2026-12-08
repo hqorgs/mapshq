@@ -164,8 +164,8 @@ export function resetRequestLog(): void {
 /* Building and sending a line                                                */
 /* -------------------------------------------------------------------------- */
 
-function routeOf(url: URL): string {
-  // `/v1/<endpoint>` and nothing after it: a retrieve's id names an address.
+/** `/v1/<endpoint>` and nothing after it: a retrieve's id names an address. */
+export function routePath(url: URL): string {
   return url.pathname.split('/').slice(0, 3).join('/') || '/'
 }
 
@@ -182,7 +182,7 @@ export function requestLogLine(answer: AnsweredRequest, reason: LogReason, rate:
   return {
     request_id: answer.requestId,
     method: answer.method.toUpperCase(),
-    path: url ? routeOf(url) : '',
+    path: url ? routePath(url) : '',
     endpoint: answer.endpoint,
     status: answer.status,
     duration_ms: Math.round(answer.durationMs * 10) / 10,
