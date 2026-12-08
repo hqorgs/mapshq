@@ -1,0 +1,45 @@
+import { log } from '@stacksjs/logging'
+import { Job } from '@stacksjs/queue'
+import { gateAndPublish } from '../Data/Publish'
+import { releaseDir } from '../Search/release'
+import IndexBuild from '../Models/IndexBuild'
+
+export interface GateReleasePayload {
+  indexBuildId: number
+  /** The countries the build was asked for. */
+  countries: string[]
+  /** The release directory; the build's release under the artifacts path by default. */
+  dir?: string
+  /** Accept a failing release; recorded on the build, in gate.md and in latest.json. */
+  override?: string
+  golden?: boolean
+  upload?: boolean
+}
+
+/**
+ * The release gate (#40) and publication (#39) for one assembled release:
+ * manifest, count, structure and golden checks, then upload and
+ * `latest.json` when it passes. app/Data/Publish.ts has the steps.
+ */
+export default new Job({
+  name: 'GateReleaseJob',
+  description: 'Gate an assembled release and publish it when it passes',
+  queue: 'builds',
+  tries: 1,
+  timeout: 6 * 60 * 60,
+
+  async handle(payload: GateReleasePayload) {
+    const build = IndexBuild.find(payload.indexBuildId)
+    if (!build)
+      throw new Error(`IndexBuild ${payload.indexBuildId} not found`)
+    const { report, uploaded } = await gateAndPublish(payload.indexBuildId, {
+      dir: payload.dir ?? releaseDir(String(build.release)),
+      countries: payload.countries,
+      override: payload.override,
+      golden: payload.golden,
+      upload: payload.upload,
+    })
+    log.info(`[job] GateReleaseJob ${report.release}: ${report.passed ? 'passed' : report.override ? 'failed, accepted by override' : 'failed'}${uploaded ? ', published' : ''}; ${report.failures.length} failures, ${report.warnings.length} warnings`)
+    return report
+  },
+})

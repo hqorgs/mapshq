@@ -33,6 +33,12 @@ const mapshq = {
     bucket: env.MAPS_ARTIFACTS_BUCKET ?? '',
     /** Key prefix of releases inside the bucket. */
     prefix: env.MAPS_ARTIFACTS_PREFIX ?? 'releases',
+    /** Region of the bucket. */
+    region: env.MAPS_ARTIFACTS_REGION ?? 'us-east-1',
+    /** S3-compatible endpoint; empty for AWS S3. */
+    endpoint: env.MAPS_ARTIFACTS_ENDPOINT ?? '',
+    /** Releases kept in the bucket: the one `latest.json` names, the one before it, and one more (#39). */
+    keep: 3,
   },
 
   /** The active release (#41): a file naming the release both tiers serve. */
@@ -405,6 +411,22 @@ const mapshq = {
   build: {
     dir: env.MAPS_BUILD_DIR ?? 'storage/maps/builds',
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
+    /** The commit the builder machine (#38) runs, recorded in each release's manifest; empty reads it from git. */
+    commit: env.MAPS_BUILDER_COMMIT ?? '',
+  },
+
+  /**
+   * The release gate (#40, app/Data/Gate.ts): what blocks a release before
+   * `latest.json` moves to it. Counts are compared with the last published
+   * build, per country; the golden queries use `golden.thresholds` above.
+   */
+  gate: {
+    /** A country losing more than this share of a count fails the gate (0.02 is 2%). */
+    maxDrop: 0.02,
+    /** A country gaining more than this share is reported as a warning. */
+    warnRise: 0.25,
+    /** The counts compared. */
+    metrics: ['addressPoints', 'streets', 'places', 'postcodes'] as const,
   },
 
   /**

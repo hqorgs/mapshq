@@ -38,5 +38,7 @@ export default defineModel({
     steps: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => JSON.stringify({}) },
     // Id stability from the release before (#58): { "from": "2026-10-21.0", "streets": { before, kept, added, share }, "addresses": { ... } }
     idStability: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
+    // The release gate's report (#40, app/Data/Gate.ts `GateReport`), including an override and its reason.
+    gate: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },
 } as const)

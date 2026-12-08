@@ -7,10 +7,10 @@ Run MapsHQ search entirely inside your own VPC or air-gapped environment with ze
 - **Full NA + EU:** 16 GiB RAM, 4–8 vCPU, 100 GB NVMe SSD.
 
 ## Offline Installation
-1. Place your signed `licence.json` and downloaded country release artifacts alongside `manifest.json`.
-2. Verify licence & SHA-256 artifact checksums offline:
+1. Download the release directory: every file its `manifest.json` lists ([release layout](../data/releases.md)).
+2. Verify offline that your signed licence covers every country in the manifest, and every file's size and SHA-256:
    ```bash
-   ./buddy maps:install ./release/manifest.json --licence ./licence.json
+   ./buddy maps:install ./release --licence ./licence.json
    ```
 3. Start the stack:
    ```bash

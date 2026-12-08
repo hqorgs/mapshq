@@ -1,0 +1,187 @@
+/**
+ * From an assembled release to `latest.json` (#39, #40): write the manifest,
+ * run the release gate, add its report to the release, upload, and move the
+ * pointer, recording each step on the `IndexBuild`.
+ *
+ *   gating ──gate fails, no override──▶ failed
+ *      │
+ *      └─passes (or override with a reason)─▶ upload ─▶ uploaded, latest.json moves, old releases pruned
+ *
+ * Without a bucket (`MAPS_ARTIFACTS_BUCKET` unset, a local build) the gate
+ * still runs and is recorded; nothing is uploaded and the build stays at
+ * `gating`, to be loaded locally with `buddy maps:load`.
+ */
+
+import type { CountryCounts, ManifestSource, ReleaseManifest } from './Manifest'
+import type { GateReport } from './Gate'
+import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
+import { fillCredit } from '../Search/attribution'
+import { createStreetIndex } from '../Search/engine'
+import { GOLDEN_BASELINE } from '../Search/goldenSearch'
+import { readReleaseInfo } from '../Search/release'
+import BuildArtifact from '../Models/BuildArtifact'
+import CountryCoverage from '../Models/CountryCoverage'
+import DataSource from '../Models/DataSource'
+import IndexBuild from '../Models/IndexBuild'
+import { artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease } from './Artifacts'
+import { buildDir, enterStatus, failBuild, loadBuild } from './BuildProgress'
+import { assertNoBuildCollisions, BuildIdCollisionError } from './Conflation'
+import { GATE_MARKDOWN_FILE, GATE_REPORT_FILE, gateAccepts, runGate, writeGateReport } from './Gate'
+import { buildManifest, withFiles, writeManifest } from './Manifest'
+
+type Build = ReturnType<typeof loadBuild>
+
+/** Each country's counts as the build recorded them in `CountryCoverage`. */
+export function buildCounts(buildId: number): Record<string, CountryCounts> {
+  const counts: Record<string, CountryCounts> = {}
+  for (const row of CountryCoverage.where('index_build_id', buildId).get()) {
+    counts[String(row.country)] = {
+      addressPoints: Number(row.addressPoints ?? 0),
+      interpolated: Number(row.interpolated ?? 0),
+      streets: Number(row.streets ?? 0),
+      places: Number(row.places ?? 0),
+      postcodes: Number(row.postcodes ?? 0),
+    }
+  }
+  return counts
+}
+
+/** The release's sources (`release.json`), with the licence and credit line each `DataSource` carries. */
+export function releaseSources(dir: string): ManifestSource[] {
+  const info = readReleaseInfo(dir)
+  if (!info)
+    return []
+  const bySlug = new Map(DataSource.all().map(s => [String(s.slug), s]))
+  return Object.entries(info.sources).map(([slug, dates]) => {
+    const source = bySlug.get(slug)
+    const credit = source?.attributionText ? fillCredit(String(source.attributionText), dates) : null
+    return {
+      slug,
+      version: dates.version ?? '',
+      ...(dates.updated ? { updated: dates.updated } : {}),
+      ...(dates.downloaded ? { downloaded: dates.downloaded } : {}),
+      licence: source?.licenseSpdx ? String(source.licenseSpdx) : null,
+      credit,
+    }
+  })
+}
+
+/** Writes the release's `manifest.json` from its files and the build's counts. */
+export async function writeReleaseManifest(build: Build, dir: string): Promise<ReleaseManifest> {
+  const manifest = await buildManifest(dir, { release: String(build.release), countries: buildCounts(build.id as number), sources: releaseSources(dir) })
+  writeManifest(dir, manifest)
+  return manifest
+}
+
+/** The published release the gate compares with: `latest.json` when there is a bucket, else the last uploaded build. */
+export async function previousRelease(build: Build): Promise<{ release: string, countries: Record<string, CountryCounts>, manifest: ReleaseManifest | null } | null> {
+  if (config.mapshq.artifacts.bucket) {
+    const latest = await readLatest()
+    if (latest && latest.release !== build.release) {
+      const manifest = await readRemoteManifest(latest.release)
+      if (manifest)
+        return { release: manifest.release, countries: manifest.countries, manifest }
+    }
+    return null
+  }
+  const prior = IndexBuild.whereIn('status', ['uploaded', 'published']).orderBy('finished_at', 'desc').get().find(b => b.id !== build.id)
+  return prior ? { release: String(prior.release), countries: buildCounts(prior.id as number), manifest: null } : null
+}
+
+/** One `BuildArtifact` row per uploaded file, keyed by the object key. */
+export async function recordArtifacts(buildId: number, manifest: ReleaseManifest): Promise<void> {
+  for (const file of manifest.files) {
+    const row = { index_build_id: buildId, kind: file.kind, shard: file.shard, path: artifactKey(manifest.release, file.path), bytes: file.bytes, sha256: file.sha256, rows: file.rows ?? 0, contentHash: file.contentHash }
+    const prior = BuildArtifact.where('index_build_id', buildId).where('kind', file.kind).where('shard', file.shard).first()
+    if (prior) await prior.update(row)
+    else await BuildArtifact.create(row)
+  }
+}
+
+export interface PublishOptions {
+  /** The release directory; the build's assembled release by default. */
+  dir: string
+  /** The countries the build was asked for. */
+  countries: readonly string[]
+  /** Accept a failing gate; the reason is recorded. */
+  override?: string
+  /** Run the golden queries (default true). */
+  golden?: boolean
+  /** Upload and move `latest.json` when there is a bucket (default true). */
+  upload?: boolean
+}
+
+export interface PublishResult {
+  report: GateReport
+  manifest: ReleaseManifest
+  uploaded: boolean
+}
+
+/** Gate the release in `dir` and, when it is accepted and there is a bucket, publish it. */
+export async function gateAndPublish(buildId: number, options: PublishOptions): Promise<PublishResult> {
+  let build = loadBuild(buildId)
+  const dir = options.dir
+  try {
+    await enterStatus(build, 'gating')
+    // A rerun gates afresh: an earlier report is not part of the release being checked.
+    for (const name of [GATE_REPORT_FILE, GATE_MARKDOWN_FILE]) rmSync(join(dir, name), { force: true })
+    let manifest = await writeReleaseManifest(build, dir)
+
+    const structure: string[] = []
+    const work = buildDir(String(build.release))
+    if (existsSync(join(work, 'conflate'))) {
+      try {
+        await assertNoBuildCollisions(work, [join(work, 'cluster', 'country=*', 'split-keys.parquet')])
+      }
+      catch (error) {
+        if (!(error instanceof BuildIdCollisionError)) throw error
+        structure.push(error.message)
+      }
+    }
+
+    const previous = await previousRelease(build)
+    const baseline = existsSync(GOLDEN_BASELINE) ? JSON.parse(await Bun.file(GOLDEN_BASELINE).text()) : {}
+    const report = await runGate({
+      dir,
+      manifest,
+      previous,
+      expected: options.countries,
+      counts: { maxDrop: config.mapshq.gate.maxDrop, warnRise: config.mapshq.gate.warnRise, metrics: config.mapshq.gate.metrics },
+      golden: options.golden === false ? null : { index: createStreetIndex(config.mapshq.engine), thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
+      structure,
+      override: options.override,
+    })
+    manifest = await withFiles(dir, manifest, writeGateReport(dir, report))
+    writeManifest(dir, manifest)
+    build = loadBuild(buildId)
+    await build.update({ gate: JSON.stringify(report) })
+
+    if (!gateAccepts(report)) {
+      await failBuild(build, new Error(`Release gate failed: ${report.failures.slice(0, 3).join(' ')}${report.failures.length > 3 ? ` (and ${report.failures.length - 3} more, see gate.md)` : ''}`))
+      return { report, manifest, uploaded: false }
+    }
+    if (report.override)
+      log.warn(`[gate] ${manifest.release} failed the gate and is accepted by override: ${report.override.reason}`)
+
+    if (options.upload === false || !config.mapshq.artifacts.bucket) {
+      log.info(`[gate] ${manifest.release} passed; not uploaded (${options.upload === false ? 'upload off' : 'MAPS_ARTIFACTS_BUCKET is not set'}), load it locally with buddy maps:load --release ${manifest.release}`)
+      return { report, manifest, uploaded: false }
+    }
+    const upload = await uploadRelease(dir, manifest, { previous: previous?.manifest ?? null })
+    await recordArtifacts(buildId, manifest)
+    build = loadBuild(buildId)
+    await enterStatus(build, 'uploaded')
+    await loadBuild(buildId).update({ finishedAt: new Date().toISOString() })
+    await publishLatest(manifest, { passed: report.passed, at: report.at, ...(report.override ? { override: report.override } : {}) })
+    const pruned = await pruneReleases()
+    log.info(`[gate] ${manifest.release} published: ${upload.uploaded.length} files uploaded (${(upload.bytes / 1e6).toFixed(1)} MB), ${upload.copied.length} unchanged and copied; latest.json moved; ${pruned.removed.length ? `pruned ${pruned.removed.join(', ')}` : 'nothing to prune'}`)
+    return { report, manifest, uploaded: true }
+  }
+  catch (error) {
+    await failBuild(loadBuild(buildId), error)
+    throw error
+  }
+}

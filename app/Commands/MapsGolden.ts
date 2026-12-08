@@ -13,11 +13,10 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { sampleGoldenRows } from '../Search/goldenSampler'
-import { GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
+import { GOLDEN_BASELINE, GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
 import { readPointer } from '../Search/release'
 import { closeRuntime } from '../Search/runtime'
 
-const BASELINE = join(GOLDEN_DIR, 'baseline.json')
 const POI_FILE = join(GOLDEN_DIR, 'poi.jsonl')
 const POI_BASELINE = join(GOLDEN_DIR, 'poi-baseline.json')
 
@@ -58,7 +57,7 @@ export default defineCommand((cli) => {
 
         const search = options.baseUrl ? httpSearch(options.baseUrl) : await localSearch()
         const reports = await evaluateGolden(rows, search, { keystrokes: true })
-        const baselineFile = options.pois ? POI_BASELINE : BASELINE
+        const baselineFile = options.pois ? POI_BASELINE : GOLDEN_BASELINE
         const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}
         const verdict = judgeGolden(reports, config.mapshq.golden.thresholds, baseline, config.mapshq.golden.tolerance)
 

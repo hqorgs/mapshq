@@ -220,7 +220,7 @@ declare module '@stacksjs/database' {
       id: number
       created_at: string
       updated_at: string | null
-      kind: "streets" | "addr" | "places" | "prefix" | "manifest"
+      kind: "streets" | "places" | "postcodes" | "pois" | "addr" | "addr_manifest" | "timezones" | "boundaries" | "shapes" | "redirects" | "info" | "gate" | "prefix" | "manifest"
       shard: string
       path: string
       bytes: number
@@ -1164,6 +1164,7 @@ declare module '@stacksjs/database' {
       error: string
       steps: unknown
       id_stability: unknown
+      gate: unknown
     }
     job_batches: {
       // columns

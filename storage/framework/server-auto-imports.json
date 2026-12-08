@@ -93,6 +93,7 @@
     "FormField": true,
     "FormRequest": true,
     "FormSubmission": true,
+    "GateReleaseJob": true,
     "GdprRequest": true,
     "GenerateStoragePreviewJob": true,
     "GeocodeBatch": true,

@@ -18,6 +18,7 @@ export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountry
 export { default as DetectEnumerationJob } from '../../../app/Jobs/DetectEnumerationJob'
 export { default as EvaluateSpendJob } from '../../../app/Jobs/EvaluateSpendJob'
 export { default as ExportCorrectionsJob } from '../../../app/Jobs/ExportCorrectionsJob'
+export { default as GateReleaseJob } from '../../../app/Jobs/GateReleaseJob'
 export { default as GeocodeBatchJob } from '../../../app/Jobs/GeocodeBatchJob'
 export { default as ImportDatasetJob } from '../../../app/Jobs/ImportDatasetJob'
 export { default as ProvisionInstanceJob } from '../../../app/Jobs/ProvisionInstanceJob'

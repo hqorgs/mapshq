@@ -12,6 +12,8 @@ import { suggestConfig, suggestDeps } from './runtime'
 
 /** `<cc>.jsonl` per country, plus `sample.jsonl` (rows of several countries). */
 export const GOLDEN_DIR = 'tests/golden'
+/** Per-country recall the suite must not fall below (`judgeGolden`'s baseline). */
+export const GOLDEN_BASELINE = join(GOLDEN_DIR, 'baseline.json')
 
 export function readGoldenFile(file: string): GoldenRow[] {
   return readFileSync(file, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l) as GoldenRow)

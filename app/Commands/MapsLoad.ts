@@ -1,11 +1,14 @@
 // `buddy maps:load --release <id>`: make a local release the one both tiers serve (#15, #41).
-// Checks every Tier 1 document and the Tier 2 manifests first, then writes the
+// Checks the release manifest (#39), every Tier 1 document and the Tier 2 manifests first, then writes the
 // release pointer. The memory engine loads the pointed-at release on first use;
 // engines with their own storage import it here (Typesense: #46).
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
+import { MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
 import { readRelease } from '../Search/AddressStore'
 import { createStreetIndex } from '../Search/engine'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
@@ -23,6 +26,21 @@ export default defineCommand((cli) => {
         if (!options.release)
           throw new Error('--release is required')
         const dir = options.dir ?? releaseDir(options.release)
+
+        // The manifest (#39): every file present with the checksum it was built with,
+        // and versions this code reads. A release from before manifests loads with a warning.
+        if (existsSync(join(dir, MANIFEST_FILE))) {
+          const manifest = readManifest(dir)
+          if (manifest.release !== options.release)
+            throw new Error(`${dir} holds release ${manifest.release}, not ${options.release}`)
+          const problems = await verifyRelease(dir, manifest)
+          if (problems.length)
+            throw new Error(`${dir} does not match its manifest: ${problems.join('; ')}`)
+          log.info(`Manifest: ${manifest.files.length} files verified`)
+        }
+        else {
+          log.warn(`${dir} has no ${MANIFEST_FILE}; its files are not verified (releases built before #39)`)
+        }
 
         let tier2 = 'none (results will be street level)'
         try {

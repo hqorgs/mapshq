@@ -30,6 +30,7 @@ import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
+import { writeReleaseManifest } from '../Data/Publish'
 import { buildRedirects } from '../Search/idStability'
 import { activateRelease, readPointer, releaseDir, writeReleaseInfo } from '../Search/release'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
@@ -231,6 +232,12 @@ export default defineCommand((cli) => {
           const counts = buildRedirects(releaseDir(previous), outDir, { release: options.release, previous })
           log.info(`Redirects from ${previous}: ${counts.kept.toLocaleString()} ids kept, ${counts.moved.toLocaleString()} merged, ${counts.gone.toLocaleString()} removed, ${counts.carried.toLocaleString()} carried forward`)
         }
+
+        // The manifest (#39), last: every file above with its checksum, so the sample can be
+        // verified (`maps:verify`), gated (`maps:gate`) and installed like a built release.
+        const recorded = IndexBuild.where('release', options.release).first()!
+        const releaseManifest = await writeReleaseManifest(recorded, outDir)
+        log.info(`Manifest: ${releaseManifest.files.length} files`)
 
         if (options.load)
           await activateRelease(options.release, outDir)

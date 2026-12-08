@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { config } from '@stacksjs/config'
+import { Storage } from '@stacksjs/storage'
+import { ARTIFACT_DISK, artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease, verifyRemoteRelease } from '../../app/Data/Artifacts'
+import { buildManifest, writeManifest } from '../../app/Data/Manifest'
+
+// The bucket is a local disk here: the same Storage adapter contract as S3.
+const root = mkdtempSync(join(tmpdir(), 'mapshq-artifacts-'))
+const bucket = join(root, 'bucket')
+const local = join(root, 'local')
+const COUNTS = { FR: { addressPoints: 12, interpolated: 0, streets: 2, places: 0, postcodes: 0 } }
+const prefix = config.mapshq.artifacts.prefix
+
+beforeAll(() => {
+  mkdirSync(bucket, { recursive: true })
+  Storage.configure(ARTIFACT_DISK, { driver: 'local', root: bucket, visibility: 'private' })
+})
+afterAll(() => {
+  Storage.reset()
+  rmSync(root, { recursive: true, force: true })
+})
+
+async function release(id: string, streets: string, builtAt: string) {
+  const dir = join(local, id)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'streets-eu-west.jsonl'), streets)
+  writeFileSync(join(dir, 'addr-fr.sqlite'), `tier 2 of ${id}`)
+  writeFileSync(join(dir, 'addr-fr.manifest.json'), JSON.stringify({ addresses: 12 }))
+  const manifest = await buildManifest(dir, { release: id, countries: COUNTS, sources: [], builtAt, commit: null })
+  writeManifest(dir, manifest)
+  return { dir, manifest }
+}
+
+describe('releases in the bucket (#39)', () => {
+  it('uploads every file under the release prefix with matching checksums, the manifest last', async () => {
+    const { dir, manifest } = await release('2026-10-01.0', '{"id":"1"}\n', '2026-10-01T00:00:00Z')
+    const order: string[] = []
+    const result = await uploadRelease(dir, manifest, { onFile: path => order.push(path) })
+    expect(result.uploaded.sort()).toEqual(manifest.files.map(f => f.path).sort())
+    expect(result.copied).toEqual([])
+    for (const f of manifest.files)
+      expect(existsSync(join(bucket, prefix, '2026-10-01.0', f.path))).toBe(true)
+    expect(await readRemoteManifest('2026-10-01.0')).toEqual(manifest)
+    expect(await verifyRemoteRelease('2026-10-01.0')).toEqual({ manifest, problems: [] })
+    expect(artifactKey('2026-10-01.0', 'manifest.json')).toBe(`${prefix}/2026-10-01.0/manifest.json`)
+  })
+
+  it('copies files unchanged since the previous release instead of uploading them again', async () => {
+    const previous = (await readRemoteManifest('2026-10-01.0'))!
+    const { dir, manifest } = await release('2026-11-01.0', '{"id":"1"}\n', '2026-11-01T00:00:00Z')
+    const result = await uploadRelease(dir, manifest, { previous })
+    // The streets shard and the store's manifest did not change; the store did.
+    expect(result.copied.sort()).toEqual(['addr-fr.manifest.json', 'streets-eu-west.jsonl'])
+    expect(result.uploaded).toEqual(['addr-fr.sqlite'])
+    expect((await verifyRemoteRelease('2026-11-01.0')).problems).toEqual([])
+  })
+
+  it('reports a published file that no longer matches its manifest', async () => {
+    writeFileSync(join(bucket, prefix, '2026-11-01.0', 'addr-fr.sqlite'), 'tampered')
+    const { problems } = await verifyRemoteRelease('2026-11-01.0')
+    expect(problems).toEqual([expect.stringMatching(/^addr-fr\.sqlite has sha256 .*the manifest says/)])
+    expect((await verifyRemoteRelease('2099-01-01.0')).problems).toEqual(['release 2099-01-01.0 has no manifest.json in the bucket'])
+    // Put it back for the tests that follow.
+    writeFileSync(join(bucket, prefix, '2026-11-01.0', 'addr-fr.sqlite'), readFileSync(join(local, '2026-11-01.0', 'addr-fr.sqlite')))
+  })
+
+  it('moves latest.json only to a release that passed the gate and is fully uploaded', async () => {
+    const { manifest } = await release('2026-12-01.0', '{"id":"1"}\n{"id":"2"}\n', '2026-12-01T00:00:00Z')
+    // Not uploaded yet.
+    await expect(publishLatest(manifest, { passed: true, at: '2026-12-01T01:00:00Z' })).rejects.toThrow(/is not uploaded/)
+    const november = (await readRemoteManifest('2026-11-01.0'))!
+    await expect(publishLatest(november, { passed: false, at: '2026-12-01T01:00:00Z' })).rejects.toThrow(/did not pass the release gate/)
+    expect(await readLatest()).toBeNull()
+    const pointer = await publishLatest(november, { passed: true, at: '2026-12-01T01:00:00Z' })
+    expect(await readLatest()).toEqual(pointer)
+    expect(pointer.release).toBe('2026-11-01.0')
+  })
+
+  it('keeps the latest release, the one before it and one more, and removes older ones', async () => {
+    for (const [id, built] of [['2026-07-01.0', '2026-07-01'], ['2026-08-01.0', '2026-08-01'], ['2026-09-01.0', '2026-09-01']] as const) {
+      const { dir, manifest } = await release(id, `{"id":"${id}"}\n`, `${built}T00:00:00Z`)
+      await uploadRelease(dir, manifest)
+    }
+    // A release built after the latest one (on its way) and an unfinished upload stay.
+    const { dir, manifest } = await release('2026-12-01.0', '{"id":"1"}\n{"id":"2"}\n', '2026-12-01T00:00:00Z')
+    await uploadRelease(dir, manifest)
+    mkdirSync(join(bucket, prefix, '2026-06-01.0'), { recursive: true })
+    writeFileSync(join(bucket, prefix, '2026-06-01.0', 'streets-eu-west.jsonl'), 'half an upload')
+
+    const result = await pruneReleases(3)
+    expect(result.kept).toEqual(['2026-09-01.0', '2026-10-01.0', '2026-11-01.0', '2026-12-01.0'])
+    expect(result.removed.sort()).toEqual(['2026-07-01.0', '2026-08-01.0'])
+    expect(result.incomplete).toEqual(['2026-06-01.0'])
+    expect(existsSync(join(bucket, prefix, '2026-07-01.0'))).toBe(false)
+    expect(existsSync(join(bucket, prefix, '2026-10-01.0', 'manifest.json'))).toBe(true)
+  })
+})

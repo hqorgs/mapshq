@@ -1,9 +1,11 @@
 import { defineModel } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
+import { MANIFEST_FILE_KINDS } from '../Data/ArtifactKinds'
 
-export const ARTIFACT_KINDS = ['streets', 'addr', 'places', 'prefix', 'manifest'] as const
+/** Every kind of file a release manifest lists (#39), plus the manifest itself and ADR 0002's degraded-mode `prefix` index. */
+export const ARTIFACT_KINDS = [...MANIFEST_FILE_KINDS, 'prefix', 'manifest'] as const
 
-/** One file a build produced (#19, #39). `prefix` is the degraded-mode index from ADR 0002. */
+/** One file a build produced (#19, #39); `path` is its object key once uploaded. */
 export default defineModel({
   name: 'BuildArtifact',
   table: 'build_artifacts',

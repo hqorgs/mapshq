@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApiKey } from '@stacksjs/auth'
@@ -10,6 +9,7 @@ import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { actingAs, http } from '@stacksjs/testing'
 import { flushUsage, usageCounter } from '../../app/Billing/meter'
 import { verifySelfHostedInstall } from '../../app/Commands/MapsInstall'
+import { buildManifest, writeManifest } from '../../app/Data/Manifest'
 import { computeMonthlySla } from '../../app/Jobs/ComputeSlaJob'
 import { evaluateAllTeamSpend } from '../../app/Jobs/EvaluateSpendJob'
 import Project from '../../app/Models/Project'
@@ -185,7 +185,7 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     expect(retired.revokedKeys).toBe(1)
   })
 
-  it('Self-Hosted Offline Distribution (#199) & Security Trust Assets (#201): verifies offline licence/checksums and security.txt', () => {
+  it('Self-Hosted Offline Distribution (#199) & Security Trust Assets (#201): verifies offline licence/checksums and security.txt', async () => {
     const secret = 'offline-signing-secret-test'
     const lic = signSelfHostedLicence({
       licenceId: 'lic_acme_001',
@@ -199,17 +199,22 @@ describe('Milestone 13 Enterprise (#196–#203)', () => {
     expect(verifySelfHostedLicence(lic, secret, { requiredCountries: ['FR'] }).valid).toBe(false)
     expect(verifySelfHostedLicence(lic, 'wrong-secret').valid).toBe(false)
 
-    // Verify maps:install offline checksum verification
-    const artFile = join(tempDir, 'de.sqlite')
-    writeFileSync(artFile, 'sqlite-fixture-bytes')
-    const sha256 = createHash('sha256').update('sqlite-fixture-bytes').digest('hex')
-    const installOk = verifySelfHostedInstall({
-      release: '2026-12-01',
-      countries: ['DE'],
-      artifacts: [{ path: 'de.sqlite', sha256 }],
-    }, tempDir, lic, secret)
-    expect(installOk.ok).toBe(true)
-    expect(installOk.verifiedFiles).toBe(1)
+    // maps:install checks the release against its manifest (#39), offline
+    const releaseDir = join(tempDir, 'release')
+    mkdirSync(releaseDir, { recursive: true })
+    writeFileSync(join(releaseDir, 'streets-eu-central.jsonl'), '{"id":"1"}\n')
+    writeFileSync(join(releaseDir, 'addr-de.sqlite'), 'sqlite-fixture-bytes')
+    writeFileSync(join(releaseDir, 'addr-de.manifest.json'), JSON.stringify({ addresses: 1 }))
+    const counts = { addressPoints: 1, interpolated: 0, streets: 1, places: 0, postcodes: 0 }
+    writeManifest(releaseDir, await buildManifest(releaseDir, { release: '2026-12-01.0', countries: { DE: counts }, sources: [], commit: null }))
+    const installOk = await verifySelfHostedInstall(releaseDir, lic, secret)
+    expect(installOk).toMatchObject({ ok: true, verifiedFiles: 3, release: '2026-12-01.0', countries: ['DE'] })
+    // A country the licence does not cover, and a file that changed, are both refused.
+    writeManifest(releaseDir, await buildManifest(releaseDir, { release: '2026-12-01.0', countries: { DE: counts, FR: counts }, sources: [], commit: null }))
+    expect((await verifySelfHostedInstall(releaseDir, lic, secret)).ok).toBe(false)
+    writeManifest(releaseDir, await buildManifest(releaseDir, { release: '2026-12-01.0', countries: { DE: counts }, sources: [], commit: null }))
+    writeFileSync(join(releaseDir, 'addr-de.sqlite'), 'SQLITE-fixture-bytes')
+    expect(await verifySelfHostedInstall(releaseDir, lic, secret)).toMatchObject({ ok: false, error: expect.stringContaining('addr-de.sqlite has sha256') })
 
     // Security trust assets (#201)
     expect(existsSync(join(process.cwd(), 'public/.well-known/security.txt'))).toBe(true)

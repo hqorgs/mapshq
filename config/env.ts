@@ -674,6 +674,22 @@ const envSchema = defineEnv({
     default: 'releases',
   },
 
+  MAPS_ARTIFACTS_REGION: {
+    validation: schema.string(),
+    default: 'us-east-1',
+  },
+
+  MAPS_ARTIFACTS_ENDPOINT: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // The builder machine's commit, recorded in release manifests (#38, #39).
+  MAPS_BUILDER_COMMIT: {
+    validation: schema.string(),
+    default: '',
+  },
+
   MAPS_RELEASE_POINTER: {
     validation: schema.string(),
     default: 'storage/maps/current.json',

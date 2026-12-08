@@ -31,6 +31,9 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
 The output is sorted by id, so two builds of one release are byte-identical.
 
+Once a release is assembled, its manifest, the release gate and publication to the artifacts
+bucket are described in [releases.md](releases.md).
+
 ## Conflation
 
 - **Street id.** `COUNTRY|region|locality|street`, each part folded by `foldText`, hashed with
