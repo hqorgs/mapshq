@@ -81,6 +81,26 @@ export default new Action({
         glyphsUrl: styleCfg.glyphsUrl || undefined,
         spriteUrl: styleCfg.spriteUrl || undefined,
       })
+      const includeTerrain = request.get('terrain') === 'true' || request.get('terrain') === '1'
+      if (includeTerrain) {
+        const terrainCfg = config.mapshq.terrain
+        const rawOrigin = String(config.app.url || 'https://api.mapshq.org').replace(/\/$/, '')
+        const origin = /^https?:\/\//i.test(rawOrigin) ? rawOrigin : `https://${rawOrigin}`
+        const terrainUrl = embedKey
+          ? `${origin}/v1/terrain.json?key=${encodeURIComponent(embedKey)}`
+          : `${origin}/v1/terrain.json`
+        const sources = (personalized.sources && typeof personalized.sources === 'object')
+          ? { ...(personalized.sources as Record<string, unknown>) }
+          : {}
+        sources['mapshq-terrain'] = {
+          type: 'raster-dem',
+          url: terrainUrl,
+          tileSize: terrainCfg.tileSize,
+          encoding: terrainCfg.encoding,
+        }
+        personalized.sources = sources
+        personalized.terrain = { source: 'mapshq-terrain', exaggeration: 1.0 }
+      }
       const body = JSON.stringify(personalized, null, 2)
       const etag = `"${styleContentHash(body).slice(0, 16)}"`
       const cacheControl = requestedVersion !== null

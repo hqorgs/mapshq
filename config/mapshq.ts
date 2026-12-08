@@ -504,6 +504,31 @@ const mapshq = {
   },
 
   /**
+   * 3D terrain / elevation raster-DEM source (#166, ADR 0007).
+   * Uses Copernicus DEM GLO-30 encoded as Terrarium 512px lossless PNG tiles
+   * served behind `tiles.mapshq.org/terrain/{z}/{x}/{y}.png`.
+   */
+  terrain: {
+    tileUrlTemplate: 'https://tiles.mapshq.org/terrain/{z}/{x}/{y}.png',
+    encoding: 'terrarium' as 'terrarium' | 'mapbox',
+    tileSize: 512,
+    minzoom: 0,
+    maxzoom: 11,
+    bounds: [-180, -85.0511, 180, 85.0511] as [number, number, number, number],
+    attribution: 'Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.',
+  },
+
+  /**
+   * Satellite & aerial imagery source (#167, ADR 0008).
+   * Unset at launch ("bring your own imagery" for hybrid styles) until an
+   * imagery licensing decision is accepted.
+   */
+  imagery: {
+    sourceUrl: null as string | null,
+    attribution: null as string | null,
+  },
+
+  /**
    * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
    * `termsVersion` asks every team to accept the terms again at its next
    * signed-in request (app/Middleware/EnsureTermsAccepted.ts). Raise it only
