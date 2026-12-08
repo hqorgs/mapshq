@@ -105,6 +105,8 @@ declare global {
   const QuotaGrant: typeof import('../../../app/Models/QuotaGrant')['default']
   const RequestStat: typeof import('../../../app/Models/RequestStat')['default']
   const SourceRelease: typeof import('../../../app/Models/SourceRelease')['default']
+  const Style: typeof import('../../../app/Models/Style')['default']
+  const StyleVersion: typeof import('../../../app/Models/StyleVersion')['default']
   const Subscription: typeof import('../../../app/Models/Subscription')['default']
   const Team: typeof import('../../../app/Models/Team')['default']
   const TeamInvitation: typeof import('../../../app/Models/TeamInvitation')['default']

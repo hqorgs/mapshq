@@ -2030,6 +2030,38 @@ declare module '@stacksjs/database' {
       path: string
       favorite: number
     }
+    style_versions: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      version: number
+      document: string
+      content_hash: string
+      ts_maps_version: string
+      note: string
+      style_id: number
+    }
+    styles: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      owner: string
+      slug: string
+      name: string
+      base_style: "light" | "dark" | "custom"
+      version: number
+      visibility: "public" | "private"
+      status: "draft" | "published"
+      document: string
+      published_document: string
+      content_hash: string
+      ts_maps_version: string
+      storage_path: string
+      team_id: number
+    }
     subscriber_emails: {
       // columns
       id: number

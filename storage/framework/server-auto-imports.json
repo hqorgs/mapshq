@@ -195,6 +195,8 @@
     "StorageItem": true,
     "StorageItemTask": true,
     "Str": true,
+    "Style": true,
+    "StyleVersion": true,
     "Subscriber": true,
     "SubscriberEmail": true,
     "Subscription": true,

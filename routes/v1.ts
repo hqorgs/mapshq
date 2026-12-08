@@ -45,6 +45,8 @@ route.group({ middleware: ['cors', 'mapsKey:batch', 'throttle:v1'] }, () => {
 route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.get('/tiles.json', 'Actions/Geocode/TilesJsonAction').monitor({ expect: [401] })
   route.get('/tilequery/{coordinates}', 'Actions/Tiles/TilequeryAction').middleware(['meter:tilequery_requests'])
+  route.get('/styles', 'Actions/Styles/ListStylesAction').monitor({ expect: [401] })
+  route.get('/styles/{spec}', 'Actions/Styles/ShowStyleAction')
 })
 
 // Usage (#83): secret keys with `usage:read`; never metered.
