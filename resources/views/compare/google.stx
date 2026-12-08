@@ -185,8 +185,9 @@ const englishOnly = true
   <Section id="migrate" title="Moving from Google Places Autocomplete" width="prose">
     <p class="text-fg">Replace the Autocomplete and Place Details calls with MapsHQ's <code>/v1/suggest</code> and <code>/v1/retrieve</code>, sharing one session token, and show the results on the map of your choice.</p>
     <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
+      <li>A Places-compatible endpoint at <code>https://api.mapshq.org/compat/google</code> serves Autocomplete and Place Details, so a server-side client switches by base URL and key.</li>
+      <li><a class="text-link underline" href="/docs/migration/from-google">Migration guide from Google Places Autocomplete</a>: every parameter and field, which are supported, and what differs.</li>
       <li><a class="text-link underline" href="/docs">MapsHQ docs</a>: keys, sessions, the geocoder controls and one snippet per framework binding.</li>
-      <li>A migration guide for Google Places and a Places-compatible endpoint are planned.</li>
     </ul>
   </Section>
 

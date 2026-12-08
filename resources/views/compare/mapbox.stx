@@ -186,8 +186,8 @@ const englishOnly = true
   <Section id="migrate" title="Moving from Mapbox Search Box" width="prose">
     <p class="text-fg">MapsHQ's <code>/v1/suggest</code> and <code>/v1/retrieve</code> follow the Search Box session model, so most integrations change a base URL, a key and a few field names.</p>
     <ul class="mt-3 pl-5 space-y-2 list-disc text-fg">
-      <li><a class="text-link underline" href="/docs">Migration guide from Mapbox Search Box</a> (the ts-maps guide covers suggest, retrieve, session tokens, parameters and result fields).</li>
-      <li>A Mapbox-compatible endpoint is planned so existing clients can switch by base URL alone.</li>
+      <li>A Mapbox-compatible endpoint at <code>https://api.mapshq.org/compat/mapbox</code> serves Search Box suggest, retrieve, forward and reverse, so an existing client switches by base URL and key alone.</li>
+      <li><a class="text-link underline" href="/docs/migration/from-mapbox">Migration guide from Mapbox Search Box</a>: every parameter and field, which are supported, and what differs.</li>
     </ul>
   </Section>
 
