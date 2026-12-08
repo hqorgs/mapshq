@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { COVERAGE_LEVEL_RANK, COVERAGE_LEVELS, coverageLevel } from '../../../app/Coverage/level'
-import { LEVEL_ORDER, LEVELS } from '../../../resources/data/coverage'
+import { translatorFor } from '../../../app/Support/i18n'
+import { LEVEL_ORDER, LEVELS, levelInfo } from '../../../resources/data/coverage'
+import { ensureLocalesLoaded } from '@stacksjs/i18n'
 
 /** A country's coverage level from its build counts (#128). */
 describe('coverageLevel (#128)', () => {
@@ -16,11 +18,18 @@ describe('coverageLevel (#128)', () => {
     expect(coverageLevel({ addressPoints: 0, streets: 0, places: 9 })).toBe('place')
   })
 
-  it('ranks every level, best first, and the coverage pages describe each one in that order', () => {
+  it('ranks every level, best first, and the coverage pages describe each one in that order', async () => {
+    await ensureLocalesLoaded()
     const ranked = [...COVERAGE_LEVELS].sort((a, b) => COVERAGE_LEVEL_RANK[b] - COVERAGE_LEVEL_RANK[a])
     expect(ranked).toEqual([...COVERAGE_LEVELS])
     expect(LEVEL_ORDER).toEqual([...COVERAGE_LEVELS, 'not_covered'])
-    for (const level of LEVEL_ORDER)
-      expect(LEVELS[level].label.length).toBeGreaterThan(0)
+    for (const locale of ['en', 'de']) {
+      for (const level of LEVEL_ORDER) {
+        const info = levelInfo(level, translatorFor(locale))
+        expect(info.label).not.toStartWith('coverage.')
+        expect(info.description).not.toStartWith('coverage.')
+        expect(info.color).toBe(LEVELS[level].color)
+      }
+    }
   })
 })

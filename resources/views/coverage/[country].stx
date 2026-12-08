@@ -7,40 +7,78 @@
  */
 import { countryExamples } from '~/app/Coverage/examples'
 import { countryReport, coverageReport } from '~/app/Coverage/report'
-import { count, day, GROUPS, levelInfo } from '~/resources/data/coverage'
+import { translator } from '~/app/Support/i18n'
+import { count as countOf, groupName, levelInfo as infoFor } from '~/resources/data/coverage'
 
 const code = String(params.country ?? '')
 const country = /^[a-z]{2}$/i.test(code) ? await countryReport(code) : null
 if (!country)
   notFound()
 
+const tr = await translator()
 const report = await coverageReport()
-const examples = country ? await countryExamples(country.code) : []
+const examples = (country ? await countryExamples(country.code) : []).map(example => ({ ...example, gives: tr.t('coverage.country.gives', { result: example.result }) }))
+const count = (n: number) => countOf(n, tr)
+const levelInfo = (level: string) => infoFor(level, tr)
 const info = levelInfo(country?.level ?? 'not_covered')
 const expected = country?.expectedLevel ? levelInfo(country.expectedLevel) : null
-const pageTitle = country ? `Coverage in ${country.name}` : 'Coverage'
-const pageDescription = country ? `${country.name}: ${info.label.toLowerCase()}. Sources, licences, known gaps and example queries for MapsHQ address data.` : ''
+// The country's name in the page's language; the report's own name is English.
+const name = country ? tr.country(country.code) : ''
+const pageTitle = country ? tr.t('coverage.country.title', { country: name }) : tr.t('coverage.title')
+const pageDescription = country ? tr.t('coverage.country.description', { country: name, level: info.label }) : ''
 const canonicalPath = country ? `/coverage/${country.code.toLowerCase()}` : '/coverage'
 const navActive = '/coverage'
-const group = country ? (GROUPS[country.group] ?? country.group) : ''
+const group = country ? groupName(country.group, tr) : ''
 const stats = country
   ? [
-      { label: 'Address points', value: count(country.addressPoints) },
-      { label: 'Streets', value: count(country.streets) },
-      { label: 'Places', value: count(country.places) },
-      { label: 'Postcodes', value: count(country.postcodes) },
+      { label: tr.t('coverage.table.addresses'), value: count(country.addressPoints) },
+      { label: tr.t('coverage.table.streets'), value: count(country.streets) },
+      { label: tr.t('coverage.country.places'), value: count(country.places) },
+      { label: tr.t('coverage.country.postcodes'), value: count(country.postcodes) },
     ]
   : []
 const roundTrip = country?.roundTrip ?? null
-const percent = (n: number) => `${(n * 100).toFixed(1)}%`
+const percentFormat = new Intl.NumberFormat(tr.tag, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const percent = (n: number) => percentFormat.format(n)
 const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(q)}`
+
+function escape(text: string): string {
+  return text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+}
+const lowerCode = country ? country.code.toLowerCase() : ''
+const refreshedLine = country
+  ? tr.rich('coverage.country.refreshed', {
+      date: `<span data-coverage="refreshed">${escape(tr.date(country.updatedAt ?? report.refreshedAt))}</span>`,
+      release: `<span class="font-mono" data-coverage="release">${escape(report.release ?? tr.t('coverage.none_yet'))}</span>`,
+    })
+  : ''
+const noSourcesLine = tr.t('coverage.country.no_sources', { country: name })
+const noExamplesLine = tr.t('coverage.country.no_examples', { country: name })
+const plannedLine = expected && expected.label !== info.label ? tr.t('coverage.country.planned', { level: expected.label }) : ''
+const boundariesLine = country
+  ? tr.rich('coverage.country.boundaries_more', {
+      levels: escape(country.adminLevels.join(', ')),
+      link: `<a href="/docs/api/boundaries" class="text-link underline underline-offset-4 hover:text-link-hover">${escape(tr.t('coverage.country.boundaries_link'))}</a>`,
+    })
+  : ''
+const roundTripLine = roundTrip
+  ? tr.t('coverage.country.round_trip_body', { sampled: count(roundTrip.sampled), top1: percent(roundTrip.top1), top5: percent(roundTrip.top5) })
+    + (roundTrip.levelVerified ? '' : ` ${tr.t('coverage.country.round_trip_unverified', { level: info.label })}`)
+  : ''
+const reportLine = country
+  ? tr.rich('coverage.report.country_body', {
+      country: escape(name),
+      link: `<a href="${escape(report.reportProblem.url)}" class="underline" data-coverage="report-problem">${escape(tr.t('coverage.report.link'))}</a>`,
+      api: `<a href="/api/coverage/${lowerCode}" class="underline">/api/coverage/${lowerCode}</a>`,
+    })
+  : ''
 </script>
 @extends('default')
 @section('content')
 @if(country)
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
-  <p class="mb-4 text-sm"><a href="/coverage" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Coverage</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ country.name }}</span></p>
-  <PageHeader eyebrow="{{ group }}" title="{{ country.name }}" description="{{ info.description }}">
+  <p class="mb-4 text-sm"><a href="/coverage" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ tr.t('coverage.title') }}</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ name }}</span></p>
+  <PageHeader eyebrow="{{ group }}" title="{{ name }}" description="{{ info.description }}">
     <span class="inline-block px-3 py-1 rounded-full text-sm font-medium {{ info.badge }}" data-level="{{ country.level }}">{{ info.label }}</span>
   </PageHeader>
 
@@ -48,22 +86,22 @@ const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(
     @foreach(stats as stat)
       <div>
         <dt class="text-fg-muted text-sm">{{ stat.label }}</dt>
-        <dd class="mt-1 font-medium text-fg tabular-nums">{{ stat.value }}</dd>
+        <dd class="mt-1 font-medium tabular-nums text-fg">{{ stat.value }}</dd>
       </div>
     @endforeach
   </dl>
-  <p class="text-fg-muted text-sm">Data refreshed <span data-coverage="refreshed">{{ day(country.updatedAt ?? report.refreshedAt) }}</span>, release <span class="font-mono" data-coverage="release">{{ report.release ?? 'none yet' }}</span>.@if(expected && expected.label !== info.label) Planned level once every source is in: {{ expected.label.toLowerCase() }}.@endif</p>
+  <p class="text-fg-muted text-sm">{!! refreshedLine !!}@if(plannedLine) {{ plannedLine }}@endif</p>
 
-  <Section id="sources" title="Sources" description="What the live release used for this country, with the licence and the credit line each asks for." width="prose">
+  <Section id="sources" :title="tr.t('coverage.country.sources_title')" :description="tr.t('coverage.country.sources_description')" width="prose">
     @if(country.sources.length === 0)
-      <p class="text-fg" data-coverage="no-sources">No source is in use for {{ country.name }} in this release.</p>
+      <p class="text-fg" data-coverage="no-sources">{{ noSourcesLine }}</p>
     @endif
     <ul class="space-y-4" data-coverage="sources">
       @foreach(country.sources as source)
         <li class="p-4 bg-panel border border-line rounded-panel" data-source="{{ source.slug }}">
           <p class="font-medium text-fg">{{ source.name }}</p>
           <p class="mt-1 text-fg-muted text-sm">
-            @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? 'Licence not recorded' }}@endif
+            @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? tr.t('coverage.country.licence') }}</a>@else{{ source.license ?? tr.t('coverage.country.licence_missing') }}@endif
           </p>
           <p class="mt-2 text-fg text-sm">{{ source.credit }}</p>
         </li>
@@ -72,7 +110,7 @@ const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(
   </Section>
 
   @if(country.knownGaps.length)
-    <Section id="gaps" title="Known gaps" width="prose">
+    <Section id="gaps" :title="tr.t('coverage.country.gaps_title')" width="prose">
       <ul class="pl-5 space-y-2 list-disc text-fg" data-coverage="gaps">
         @foreach(country.knownGaps as gap)
           <li>{{ gap }}</li>
@@ -82,43 +120,43 @@ const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(
   @endif
 
   @if(country.regions.length)
-    <Section id="regions" title="Regions" description="Parts of the country whose data differs from the rest." width="prose">
+    <Section id="regions" :title="tr.t('coverage.country.regions_title')" :description="tr.t('coverage.country.regions_description')" width="prose">
       <ul class="space-y-2 text-fg" data-coverage="regions">
         @foreach(country.regions as region)
-          <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.expectedLevel).label.toLowerCase() }}@if(region.note). {{ region.note }}@endif</li>
+          <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.expectedLevel).label }}@if(region.note). {{ region.note }}@endif</li>
         @endforeach
       </ul>
     </Section>
   @endif
 
   @if(country.adminLevels.length)
-    <Section id="boundaries" title="Boundaries" description="The administrative levels GET /v1/boundaries answers for this country, largest first." width="prose">
-      <p class="text-fg" data-coverage="admin-levels">{{ country.adminLevels.join(', ') }}. See <a href="/docs/api/boundaries" class="text-link underline underline-offset-4 hover:text-link-hover">the boundaries API</a> for what each level means.</p>
+    <Section id="boundaries" :title="tr.t('coverage.country.boundaries_title')" :description="tr.t('coverage.country.boundaries_description')" width="prose">
+      <p class="text-fg" data-coverage="admin-levels">{!! boundariesLine !!}</p>
     </Section>
   @endif
 
   @if(roundTrip)
-    <Section id="round-trip" title="How well search finds it" description="Each release samples records from the data and searches for them the way people type them." width="prose">
-      <p class="text-fg" data-coverage="round-trip">Of {{ count(roundTrip.sampled) }} sampled records, search gave {{ percent(roundTrip.top1) }} as the first result and {{ percent(roundTrip.top5) }} in the top five.@if(!roundTrip.levelVerified) The results did not bear out the {{ info.label.toLowerCase() }} level for most addresses.@endif</p>
+    <Section id="round-trip" :title="tr.t('coverage.country.round_trip_title')" :description="tr.t('coverage.country.round_trip_description')" width="prose">
+      <p class="text-fg" data-coverage="round-trip">{{ roundTripLine }}</p>
     </Section>
   @endif
 
-  <Section id="examples" title="Queries that work" description="Checked against the live release: each gives the expected address as its first result." width="prose">
+  <Section id="examples" :title="tr.t('coverage.country.examples_title')" :description="tr.t('coverage.country.examples_description')" width="prose">
     @if(examples.length === 0)
-      <p class="text-fg-muted" data-coverage="no-examples">No checked example queries for {{ country.name }} yet.</p>
+      <p class="text-fg-muted" data-coverage="no-examples">{{ noExamplesLine }}</p>
     @endif
     <ul class="space-y-2" data-coverage="examples">
       @foreach(examples as example)
         <li class="flex flex-wrap gap-x-3 items-baseline">
           <a href="{{ playground(example.q) }}" class="font-mono text-fg underline-offset-4 hover:underline">{{ example.q }}</a>
-          <span class="text-fg-muted text-sm">gives {{ example.result }}</span>
+          <span class="text-fg-muted text-sm">{{ example.gives }}</span>
         </li>
       @endforeach
     </ul>
   </Section>
 
-  <Section id="report" title="Something wrong or missing?" width="prose">
-    <p class="text-fg">If an address in {{ country.name }} is missing or in the wrong place, <a href="{{ report.reportProblem.url }}" class="underline" data-coverage="report-problem">tell us</a>. The same data is at <a href="/api/coverage/{{ country.code.toLowerCase() }}" class="underline">/api/coverage/{{ country.code.toLowerCase() }}</a>.</p>
+  <Section id="report" :title="tr.t('coverage.report.title')" width="prose">
+    <p class="text-fg">{!! reportLine !!}</p>
   </Section>
 </div>
 @endif

@@ -7,61 +7,77 @@
  */
 import { coverageReport } from '~/app/Coverage/report'
 import { config } from '@stacksjs/config'
-import { count, day, GROUPS, LEVEL_ORDER, LEVELS, levelInfo, levelRank } from '~/resources/data/coverage'
+import { translator } from '~/app/Support/i18n'
+import { count as countOf, groupName as groupOf, LEVEL_ORDER, levelInfo, levelRank } from '~/resources/data/coverage'
 
-const pageTitle = 'Coverage'
-const pageDescription = 'Per country, how good MapsHQ address data is, where it comes from and under which licence, generated from the live release.'
+const tr = await translator()
+const pageTitle = tr.t('coverage.title')
+const pageDescription = tr.t('coverage.description')
 const canonicalPath = '/coverage'
 const navActive = '/coverage'
 
 const report = await coverageReport()
 const tilesUrl = config.mapshq.tiles.baseUrl
-const legend = LEVEL_ORDER.map(level => ({ level, ...LEVELS[level] }))
+const count = (n: number) => countOf(n, tr)
+const day = (iso: string | null | undefined) => tr.date(iso)
+const legend = LEVEL_ORDER.map(level => ({ level, ...levelInfo(level, tr) }))
+// Country names in the page's language; the report's own name is English.
 const rows = report.countries.map(c => ({
   ...c,
-  info: levelInfo(c.level),
+  name: tr.country(c.code),
+  info: levelInfo(c.level, tr),
   rank: levelRank(c.level),
   href: `/coverage/${c.code.toLowerCase()}`,
   licenses: [...new Set(c.sources.map(s => s.license).filter(Boolean))].join(', ') || '—',
   sourceNames: c.sources.map(s => s.name).join(', ') || '—',
 }))
-const totals = LEVEL_ORDER.map(level => ({ level, label: LEVELS[level].label, n: rows.filter(r => r.level === level).length })).filter(t => t.n > 0)
+  .sort((a, b) => tr.compare(a.name, b.name))
+const totals = LEVEL_ORDER.map(level => ({ level, label: levelInfo(level, tr).label, n: rows.filter(r => r.level === level).length }))
+  .filter(t => t.n > 0)
+  .map(t => ({ ...t, countries: tr.t(t.n === 1 ? 'coverage.country_count_one' : 'coverage.country_count_other', { count: tr.count(t.n) }) }))
 // Plain statements of the weak spots: every country short of address points, with its first gap.
 const weak = rows.filter(r => r.level !== 'rooftop').map(r => ({ name: r.name, href: r.href, label: r.info.label, gap: r.knownGaps[0] ?? '' }))
-const groupName = (g: string) => GROUPS[g] ?? g
+const groupName = (g: string) => groupOf(g, tr)
 const refreshed = day(report.refreshedAt)
+const releaseName = report.release ?? tr.t('coverage.none_yet')
+const attributionMore = tr.rich('coverage.attribution.more', { link: `<a href="/attributions" class="underline">${escape(tr.t('coverage.attribution.link'))}</a>` })
+const reportBody = tr.rich('coverage.report.body', { link: `<a href="${escape(report.reportProblem.url)}" class="underline" data-coverage="report-problem">${escape(tr.t('coverage.report.link'))}</a>` })
+
+function escape(text: string): string {
+  return text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+}
 </script>
 @extends('default')
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
-  <PageHeader eyebrow="Coverage" title="What MapsHQ covers, country by country" description="How good the address data is in each country, where it comes from and under which licence. Generated from the release the API serves now; nothing on this page is edited by hand.">
+  <PageHeader :eyebrow="tr.t('coverage.title')" :title="tr.t('coverage.heading')" :description="tr.t('coverage.intro')">
     <a href="/api/coverage.json" class="inline-flex items-center px-3 py-1.5 text-fg text-sm hover:bg-surface border border-line rounded-control">JSON</a>
   </PageHeader>
 
   <dl class="grid gap-4 grid-cols-2 sm:grid-cols-4 py-6" data-coverage="summary">
     <div>
-      <dt class="text-fg-muted text-sm">Data last refreshed</dt>
+      <dt class="text-fg-muted text-sm">{{ tr.t('coverage.refreshed') }}</dt>
       <dd class="mt-1 font-medium text-fg" data-coverage="refreshed">{{ refreshed }}</dd>
     </div>
     <div>
-      <dt class="text-fg-muted text-sm">Live release</dt>
-      <dd class="mt-1 font-mono text-fg text-sm" data-coverage="release">{{ report.release ?? 'none yet' }}</dd>
+      <dt class="text-fg-muted text-sm">{{ tr.t('coverage.release') }}</dt>
+      <dd class="mt-1 font-mono text-fg text-sm" data-coverage="release">{{ releaseName }}</dd>
     </div>
     @foreach(totals as total)
       <div>
         <dt class="text-fg-muted text-sm">{{ total.label }}</dt>
-        <dd class="mt-1 font-medium text-fg">{{ total.n }} {{ total.n === 1 ? 'country' : 'countries' }}</dd>
+        <dd class="mt-1 font-medium text-fg">{{ total.countries }}</dd>
       </div>
     @endforeach
   </dl>
 
   @if(!report.release)
-    <p class="p-4 text-fg bg-surface border border-line rounded-panel" data-coverage="no-release">No release is live yet, so no country is covered. This page fills in by itself once the first release is served.</p>
+    <p class="p-4 text-fg bg-surface border border-line rounded-panel" data-coverage="no-release">{{ tr.t('coverage.no_release') }}</p>
   @endif
 
-  <Section id="map" title="Map" description="Each country coloured by the level of its data.">
-    <CoverageMap client="visible" tiles="{{ tilesUrl }}" src="/api/coverage.geojson" />
-    <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm" aria-label="Legend" data-coverage="legend">
+  <Section id="map" :title="tr.t('coverage.map.title')" :description="tr.t('coverage.map.description')">
+    <CoverageMap client="visible" tiles="{{ tilesUrl }}" src="/api/coverage.geojson" label="{{ tr.t('coverage.map.label') }}" />
+    <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm" aria-label="{{ tr.t('coverage.map.legend') }}" data-coverage="legend">
       @foreach(legend as item)
         <li class="flex gap-2 items-center">
           <span class="inline-block h-3 w-3 rounded-sm" style="background: {{ item.color }}"></span>
@@ -72,18 +88,18 @@ const refreshed = day(report.refreshedAt)
     </ul>
   </Section>
 
-  <Section id="countries" title="Countries" description="Select a column heading to sort. Counts are the live release's.">
+  <Section id="countries" :title="tr.t('coverage.table.title')" :description="tr.t('coverage.table.description')">
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm" data-coverage="table">
         <thead class="text-fg-muted border-b border-line">
           <tr>
-            <th scope="col" class="pr-4 py-2 font-medium" aria-sort="ascending"><button type="button" data-sort="name" class="hover:text-fg">Country</button></th>
-            <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="rank" class="hover:text-fg">Level</button></th>
-            <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="addresses" data-numeric class="hover:text-fg">Address points</button></th>
-            <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="streets" data-numeric class="hover:text-fg">Streets</button></th>
-            <th scope="col" class="pr-4 py-2 font-medium">Sources</th>
-            <th scope="col" class="pr-4 py-2 font-medium">Licence</th>
-            <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="updated" class="hover:text-fg">Last updated</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium" aria-sort="ascending"><button type="button" data-sort="name" class="hover:text-fg">{{ tr.t('coverage.table.country') }}</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="rank" class="hover:text-fg">{{ tr.t('coverage.table.level') }}</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="addresses" data-numeric class="hover:text-fg">{{ tr.t('coverage.table.addresses') }}</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="streets" data-numeric class="hover:text-fg">{{ tr.t('coverage.table.streets') }}</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.table.sources') }}</th>
+            <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.table.licence') }}</th>
+            <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="updated" class="hover:text-fg">{{ tr.t('coverage.table.updated') }}</button></th>
           </tr>
         </thead>
         <tbody>
@@ -104,7 +120,7 @@ const refreshed = day(report.refreshedAt)
   </Section>
 
   @if(weak.length)
-    <Section id="gaps" title="Known weak spots" description="Countries short of address points, and why." width="prose">
+    <Section id="gaps" :title="tr.t('coverage.weak.title')" :description="tr.t('coverage.weak.description')" width="prose">
       <ul class="pl-5 space-y-2 list-disc text-fg" data-coverage="gaps">
         @foreach(weak as item)
           <li><a href="{{ item.href }}" class="font-medium underline-offset-4 hover:underline">{{ item.name }}</a> ({{ item.label }})@if(item.gap): {{ item.gap }}@endif</li>
@@ -113,13 +129,13 @@ const refreshed = day(report.refreshedAt)
     </Section>
   @endif
 
-  <Section id="attribution" title="Attribution" description="The credit the data licences require for this release, as GET /v1/attribution gives it." width="prose">
-    <p class="text-fg" data-coverage="attribution">{{ report.attribution || 'No release is live yet.' }}</p>
-    <p class="mt-2 text-fg-muted text-sm">Every source with its licence and full credit line is on its country's page and on the <a href="/attributions" class="underline">data sources page</a>.</p>
+  <Section id="attribution" :title="tr.t('coverage.attribution.title')" :description="tr.t('coverage.attribution.description')" width="prose">
+    <p class="text-fg" data-coverage="attribution">{{ report.attribution || tr.t('coverage.attribution.none') }}</p>
+    <p class="mt-2 text-fg-muted text-sm">{!! attributionMore !!}</p>
   </Section>
 
-  <Section id="report" title="Something wrong or missing?" width="prose">
-    <p class="text-fg">If an address you expect is missing or in the wrong place, <a href="{{ report.reportProblem.url }}" class="underline" data-coverage="report-problem">tell us</a>. Include the address and what you expected; we check it against the sources before the next release.</p>
+  <Section id="report" :title="tr.t('coverage.report.title')" width="prose">
+    <p class="text-fg">{!! reportBody !!}</p>
   </Section>
 </div>
 
@@ -127,6 +143,8 @@ const refreshed = day(report.refreshedAt)
 // Sort the table by a column; the server's order (by name) works without this.
 const table = document.querySelector<HTMLTableElement>('[data-coverage="table"]')
 const body = table?.querySelector('tbody')
+// Names sort in the page's language, as the server ordered them.
+const lang = document.documentElement.lang || 'en'
 if (table && body) {
   let current = 'name'
   let ascending = true
@@ -140,8 +158,8 @@ if (table && body) {
       rows.sort((a, b) => {
         const x = a.dataset[key] ?? ''
         const y = b.dataset[key] ?? ''
-        const order = numeric ? Number(x) - Number(y) : x.localeCompare(y, 'en')
-        return (ascending ? order : -order) || (a.dataset.name ?? '').localeCompare(b.dataset.name ?? '', 'en')
+        const order = numeric ? Number(x) - Number(y) : x.localeCompare(y, lang)
+        return (ascending ? order : -order) || (a.dataset.name ?? '').localeCompare(b.dataset.name ?? '', lang)
       })
       body.append(...rows)
       for (const th of table.querySelectorAll('th[aria-sort]'))

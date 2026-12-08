@@ -47,7 +47,13 @@ the site header moves between the two. The test checks:
 - every `{placeholder}` survives translation;
 - every key the code uses exists;
 - the German home and pricing pages have no English left, in their text or in the names a screen
-  reader reads (`aria-label`, `title`, `alt`, `placeholder`).
+  reader reads (`aria-label`, `title`, `alt`, `placeholder`);
+- the German coverage pages show the release's counts, dates and country names in German
+  (`tests/feature/coverage-page.test.ts`, which has a release to render).
+
+The coverage pages render the coverage report, and what the report says in words (a country's
+known gaps, a region's note, a source's name and credit line) is the API's data: it shows as the
+report gives it, in English. Credit lines are worded by the licensors and are never translated.
 
 Sentences with inline markup (a `<code>`, a link) use `tr.rich(key, html)`: the translation is
 escaped, and each `{name}` is replaced by markup the view builds, so a translator moves the link
@@ -64,8 +70,9 @@ installed: the pricing table's `labels` (stx 34957ec4808) and the theme toggle's
 env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/i18n/locales.test.ts
 ```
 
-The home page, the pricing page, and the layout, header and footer every marketing page shares are
-translated. Further pages are being moved over one at a time.
+The home page, the pricing page, the coverage pages, and the layout, header and footer every
+marketing page shares are translated. The sign-in, sign-up and password pages are the framework's
+and wait on stacksjs/stacks#3661. Further pages are being moved over one at a time.
 
 ## Dark mode
 

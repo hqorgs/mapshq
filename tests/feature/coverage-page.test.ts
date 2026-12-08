@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { config } from '@stacksjs/config'
+import { config, installRequestContext } from '@stacksjs/config'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { http } from '@stacksjs/testing'
@@ -268,6 +268,34 @@ describe('public coverage (#128)', () => {
 
     for (const country of ['zz', 'fra', ''])
       expect((await page('coverage/[country].stx', { country })).status).toBe(404)
+  })
+
+  // #130: the same pages at /de/, with the report's numbers, dates and country names in German.
+  it('renders the coverage page and a country page in German', async () => {
+    installRequestContext(() => ({ locale: 'de', path: '/de/coverage' }))
+    try {
+      const index = (await page('coverage/index.stx')).html
+      expect(index).toContain('<title>Abdeckung · MapsHQ</title>')
+      expect(index).toContain('Was MapsHQ abdeckt, Land für Land')
+      expect(index).toContain('20. November 2026')
+      expect(index).toContain('26.000.000')
+      expect(index).toContain('Frankreich')
+      expect(index).toContain('data-level="rooftop">Adresspunkte<')
+      expect(index).toContain('aria-label="Karte der Länder, gefärbt nach Abdeckungsstufe')
+      for (const english of ['Data last refreshed', 'Address points', 'Known weak spots', 'Something wrong or missing?', 'none yet', 'Map of countries'])
+        expect(index).not.toContain(english)
+
+      const france = (await page('coverage/[country].stx', { country: 'fr' })).html
+      expect(france).toContain('<title>Abdeckung in Frankreich · MapsHQ</title>')
+      expect(france).toContain('Von 2.000 Stichproben lieferte die Suche 96,2\u00A0% als ersten Treffer und 99,1\u00A0% unter den ersten fünf.')
+      expect(france).toContain('liefert Rue de Miromesnil, 75008 Paris')
+      expect(france).toContain('Daten aktualisiert am <span data-coverage="refreshed">')
+      for (const english of ['Coverage in', 'sampled records', 'Queries that work', 'Data refreshed', 'tell us'])
+        expect(france).not.toContain(english)
+    }
+    finally {
+      installRequestContext(() => ({ locale: 'en', path: '/coverage' }))
+    }
   })
 
   it('lists every source in the release with its licence on the data sources page, and no blocked one', async () => {

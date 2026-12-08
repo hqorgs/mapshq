@@ -11,6 +11,8 @@
 import { LEVELS } from '~/resources/data/coverage'
 
 export const tiles = $props.tiles || ''
+/** The map's accessible name; the page passes it in its own language. */
+export const label = $props.label || 'Map of countries coloured by coverage level; the table below lists the same data'
 export const src = $props.src || '/api/coverage.geojson'
 export const colors = Object.fromEntries(Object.entries(LEVELS).map(([level, info]) => [level, info.color]))
 </script>
@@ -72,4 +74,4 @@ onDestroy(() => {
 })
 </script>
 
-<div ref="mapEl" data-tiles="{{ tiles }}" data-src="{{ src }}" data-colors="{{ JSON.stringify(colors) }}" class="overflow-hidden h-[28rem] w-full bg-surface border border-line rounded-panel" data-coverage="map" role="img" aria-label="Map of countries coloured by coverage level; the table below lists the same data"></div>
+<div ref="mapEl" data-tiles="{{ tiles }}" data-src="{{ src }}" data-colors="{{ JSON.stringify(colors) }}" class="overflow-hidden h-[28rem] w-full bg-surface border border-line rounded-panel" data-coverage="map" role="img" aria-label="{{ label }}"></div>

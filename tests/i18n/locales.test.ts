@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { installRequestContext } from '@stacksjs/config'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { locales, resolveLocale, translator } from '../../app/Support/i18n'
+import { GROUPS, LEVEL_ORDER } from '../../resources/data/coverage'
 import { FEATURES, METERS, PLAN_KEYS } from '../../resources/data/pricing'
 import site from '../../site.config'
 
@@ -75,6 +76,12 @@ function keysInCode(): Set<string> {
   for (const plan of PLAN_KEYS) keys.add(`pricing.plans.${plan}.description`)
   for (const meter of METERS) keys.add(`pricing.meters.${meter}`)
   for (const feature of FEATURES) keys.add(`pricing.features.${feature}`)
+  // resources/data/coverage.ts names the levels and the matrix groups.
+  for (const level of LEVEL_ORDER) {
+    keys.add(`coverage.levels.${level}.label`)
+    keys.add(`coverage.levels.${level}.description`)
+  }
+  for (const group of Object.values(GROUPS)) keys.add(`coverage.groups.${group}`)
   return keys
 }
 
