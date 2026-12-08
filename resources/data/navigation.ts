@@ -5,6 +5,8 @@
  */
 export interface NavLink {
   label: string
+  /** Its `locales/*.yml` key, where the link is translated (#130). `label` is the English. */
+  key?: string
   href: string
   icon?: string
   external?: boolean
@@ -12,45 +14,49 @@ export interface NavLink {
 
 export interface NavGroup {
   label: string
+  key?: string
   links: NavLink[]
 }
 
 export const marketingLinks: NavLink[] = [
-  { label: 'Docs', href: '/docs' },
-  { label: 'Pricing', href: '/pricing' },
-  { label: 'Coverage', href: '/coverage' },
-  { label: 'Changelog', href: '/changelog' },
+  { label: 'Docs', key: 'nav.docs', href: '/docs' },
+  { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
+  { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
+  { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },
 ]
 
 export const footerGroups: NavGroup[] = [
   {
     label: 'Product',
+    key: 'nav.groups.product',
     links: [
-      { label: 'Pricing', href: '/pricing' },
-      { label: 'Coverage', href: '/coverage' },
-      { label: 'Changelog', href: '/changelog' },
-      { label: 'Blog', href: '/blog' },
-      { label: 'Status', href: 'https://status.mapshq.org', external: true },
+      { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
+      { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
+      { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },
+      { label: 'Blog', key: 'nav.blog', href: '/blog' },
+      { label: 'Status', key: 'nav.status', href: 'https://status.mapshq.org', external: true },
     ],
   },
   {
     label: 'Developers',
+    key: 'nav.groups.developers',
     links: [
-      { label: 'Docs', href: '/docs' },
-      { label: 'API reference', href: '/docs/api' },
-      { label: 'Data sources', href: '/attributions' },
+      { label: 'Docs', key: 'nav.docs', href: '/docs' },
+      { label: 'API reference', key: 'nav.api_reference', href: '/docs/api' },
+      { label: 'Data sources', key: 'nav.data_sources', href: '/attributions' },
     ],
   },
   {
     label: 'Legal',
+    key: 'nav.groups.legal',
     links: [
-      { label: 'Security', href: '/security' },
-      { label: 'Service level agreement', href: '/legal/sla' },
-      { label: 'Terms of service', href: '/legal/terms' },
-      { label: 'Privacy policy', href: '/legal/privacy' },
-      { label: 'Data processing addendum', href: '/legal/dpa' },
-      { label: 'Acceptable use', href: '/legal/acceptable-use' },
-      { label: 'Subprocessors', href: '/legal/subprocessors' },
+      { label: 'Security', key: 'nav.security', href: '/security' },
+      { label: 'Service level agreement', key: 'nav.sla', href: '/legal/sla' },
+      { label: 'Terms of service', key: 'nav.terms', href: '/legal/terms' },
+      { label: 'Privacy policy', key: 'nav.privacy', href: '/legal/privacy' },
+      { label: 'Data processing addendum', key: 'nav.dpa', href: '/legal/dpa' },
+      { label: 'Acceptable use', key: 'nav.acceptable_use', href: '/legal/acceptable-use' },
+      { label: 'Subprocessors', key: 'nav.subprocessors', href: '/legal/subprocessors' },
     ],
   },
 ]

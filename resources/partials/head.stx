@@ -19,6 +19,7 @@
 <script server>
 import { config } from '@stacksjs/config'
 import { siteUrl as canonicalOrigin, socialImageFor } from '~/app/Support/seo'
+import { translator } from '~/app/Support/i18n'
 
 interface InheritedContext {
   pageTitle?: string
@@ -32,15 +33,17 @@ interface InheritedContext {
 }
 
 const appName = config.app.name || 'MapsHQ'
+// The fallbacks are in the request's locale too (#130).
+const tr = await translator()
 
 // APP_URL is often a bare host (`mapshq.localhost`); siteUrl() makes it an origin.
 const siteUrl = canonicalOrigin()
 
 const hasTitle = typeof pageTitle !== 'undefined' && Boolean(pageTitle)
-const headTitle = hasTitle ? `${pageTitle} · ${appName}` : `${appName}: address autocomplete and geocoding API`
+const headTitle = hasTitle ? `${pageTitle} · ${appName}` : tr.t('site.default_title', { app: appName })
 const headDescription = typeof pageDescription !== 'undefined' && pageDescription
   ? pageDescription
-  : (config.app.description || `${appName} address autocomplete and geocoding API.`)
+  : (tr.locale === 'en' && config.app.description ? config.app.description : tr.t('site.default_description', { app: appName }))
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? canonicalPath : '/'
 const canonicalUrl = siteUrl ? `${siteUrl}${headPath}` : ''
 const imagePath = typeof pageImage !== 'undefined' && pageImage ? pageImage : socialImageFor(headPath)

@@ -2,15 +2,28 @@
 
   Props: `label`, a marker shown beside the logo ("Docs"), and `active`, the
   href of the current section so its link is marked. Under 768 px the links
-  move into a drawer behind the menu button. --}}
+  move into a drawer behind the menu button.
+
+  Text is in `locales/*.yml` (#130). The language picker is `#lang-picker`,
+  which `buddy serve` wires from site.config.ts: each button goes to the same
+  page in its locale. --}}
 <script server>
 import { marketingLinks } from '~/resources/data/navigation'
+import { locales, translator } from '~/app/Support/i18n'
+import site from '~/site.config'
 
+export const tr = await translator()
 export const label = $props.label || ''
 export const active = $props.active || ''
 export const links = marketingLinks.map(link => ({
   ...link,
+  text: link.key ? tr.t(link.key) : link.label,
   current: active !== '' && link.href === active,
+}))
+export const languages = locales.map(code => ({
+  code,
+  name: (site.i18n.labels as Record<string, string>)[code] ?? code,
+  current: code === tr.locale,
 }))
 </script>
 
@@ -22,7 +35,7 @@ const menuOpen = state(false)
   <div class="flex gap-4 items-center mx-auto px-4 sm:px-6 h-16 max-w-6xl">
     <Logo :label="label" />
 
-    <nav aria-label="Main" class="hidden md:block ml-6">
+    <nav aria-label="{{ tr.t('header.main_nav') }}" class="hidden md:block ml-6">
       <ul class="flex gap-1 items-center">
         @foreach(links as link)
           <li>
@@ -30,20 +43,32 @@ const menuOpen = state(false)
               href="{{ link.href }}"
               class="px-3 py-2 text-sm font-medium rounded-control hover:bg-surface-hover hover:text-fg {{ link.current ? 'text-fg' : 'text-fg-muted' }}"
               @if(link.current)aria-current="page"@endif
-            >{{ link.label }}</a>
+            >{{ link.text }}</a>
           </li>
         @endforeach
       </ul>
     </nav>
 
     <div class="flex gap-2 items-center ml-auto">
+      <div id="lang-picker" role="group" aria-label="{{ tr.t('header.language') }}" class="flex items-center">
+        @foreach(languages as language)
+          <button
+            type="button"
+            data-lang="{{ language.code }}"
+            lang="{{ language.code }}"
+            aria-label="{{ language.name }}"
+            @if(language.current)aria-current="true"@endif
+            class="px-2 py-2 font-medium text-xs uppercase rounded-control hover:bg-surface-hover hover:text-fg {{ language.current ? 'text-fg' : 'text-fg-muted' }}"
+          >{{ language.code }}</button>
+        @endforeach
+      </div>
       <ThemeToggle variant="button" />
-      <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control">Sign in</a>
-      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Get an API key</a>
+      <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
+      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{{ tr.t('common.get_key') }}</a>
       <button
         type="button"
         class="inline-flex md:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control"
-        aria-label="Open menu"
+        aria-label="{{ tr.t('header.open_menu') }}"
         aria-controls="site-menu"
         :aria-expanded="menuOpen() ? 'true' : 'false'"
         @click="menuOpen.set(true)"
@@ -53,14 +78,14 @@ const menuOpen = state(false)
     </div>
   </div>
 
-  <Drawer id="site-menu" :open="menuOpen()" @close="menuOpen.set(false)" position="left" size="sm" title="Menu">
-    <nav aria-label="Main" class="flex flex-col gap-1 p-4">
+  <Drawer id="site-menu" :open="menuOpen()" @close="menuOpen.set(false)" position="left" size="sm" title="{{ tr.t('header.menu') }}">
+    <nav aria-label="{{ tr.t('header.main_nav') }}" class="flex flex-col gap-1 p-4">
       @foreach(links as link)
-        <a href="{{ link.href }}" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(link.current)aria-current="page"@endif>{{ link.label }}</a>
+        <a href="{{ link.href }}" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(link.current)aria-current="page"@endif>{{ link.text }}</a>
       @endforeach
       <hr class="my-3 border-line">
-      <a href="/login" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control">Sign in</a>
-      <a href="/register" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover rounded-control">Get an API key</a>
+      <a href="/login" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
+      <a href="/register" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover rounded-control">{{ tr.t('common.get_key') }}</a>
     </nav>
   </Drawer>
 </header>

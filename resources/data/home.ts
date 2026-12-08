@@ -7,9 +7,14 @@
  * - coverage: `database/data/coverage-matrix.json` (ADR 0003), drawn on the
  *   Natural Earth outlines in `resources/data/country-shapes.json`;
  * - the request and response samples: the result shape in ADR 0004.
+ *
+ * What a visitor reads is in their locale (#130): the words come from
+ * `locales/*.yml` and the numbers, prices and country names from `Intl`, both
+ * through the `Translator` the page passes in.
  */
+import type { Translator } from '../../app/Support/i18n'
 import matrixJson from '../../database/data/coverage-matrix.json'
-import { count, mapshqPlans, usd } from './compare'
+import { mapshqPlans } from './compare'
 import shapesJson from './country-shapes.json'
 
 type Level = 'rooftop' | 'street' | 'place'
@@ -42,29 +47,29 @@ export interface HomePlan {
   period: string
   sessions: string
   requests: string
+  /** "10,000 sessions and 10,000 requests", in the visitor's language. */
+  allowance: string
   beyond: string
   credit: string
   /** Whether `GET /v1/ip` is included (the `ipGeolocation` feature, #157). */
   ipGeolocation: string
 }
 
-/** A dollar amount without cents when it has none: `$29`, `$1.50`. */
-function money(value: number): string {
-  return Number.isInteger(value) ? `$${count(value)}` : usd(value)
+export function homePlansFor(tr: Translator): HomePlan[] {
+  return mapshqPlans.map(plan => ({
+    name: plan.name,
+    price: tr.money(plan.price),
+    period: plan.price === 0 ? '' : tr.t('home.plans.a_month'),
+    sessions: tr.count(plan.sessions),
+    requests: tr.count(plan.requests),
+    allowance: tr.t('home.pricing.allowance', { sessions: tr.count(plan.sessions), requests: tr.count(plan.requests) }),
+    beyond: plan.sessionOverage === null || plan.requestOverage === null
+      ? tr.t('home.plans.hard_cap')
+      : tr.t('home.plans.overage', { session: tr.money(plan.sessionOverage), request: tr.money(plan.requestOverage), thousand: tr.count(1000) }),
+    credit: tr.t(plan.attributionRequired ? 'home.plans.credit_required' : 'home.plans.no_credit'),
+    ipGeolocation: tr.t(plan.ipGeolocation ? 'home.plans.ip_included' : 'home.plans.ip_paid'),
+  }))
 }
-
-export const homePlans: HomePlan[] = mapshqPlans.map(plan => ({
-  name: plan.name,
-  price: money(plan.price),
-  period: plan.price === 0 ? '' : 'a month',
-  sessions: count(plan.sessions),
-  requests: count(plan.requests),
-  beyond: plan.sessionOverage === null || plan.requestOverage === null
-    ? 'Hard cap, then a 429 with an upgrade link'
-    : `${money(plan.sessionOverage)} per 1,000 sessions, ${money(plan.requestOverage)} per 1,000 requests`,
-  credit: plan.attributionRequired ? '"Powered by MapsHQ" credit required' : 'No MapsHQ credit required',
-  ipGeolocation: plan.ipGeolocation ? 'IP geolocation included' : 'IP geolocation on paid plans',
-}))
 
 /* ------------------------------------------------------------------ */
 /* Coverage                                                            */
@@ -106,22 +111,16 @@ function pathOf(shape: Shape): string {
 const inWindow = (shape: Shape): boolean =>
   shape.bbox[2] > WEST && shape.bbox[0] < EAST && shape.bbox[3] > SOUTH && shape.bbox[1] < NORTH
 
-const LEVEL_TEXT: Record<Level, { label: string, description: string }> = {
-  rooftop: { label: 'House numbers', description: 'Address points exist for most of the country.' },
-  street: { label: 'Streets and postcodes', description: 'Streets resolve; house numbers do not.' },
-  place: { label: 'Cities and towns', description: 'Localities only, until an approved address source is added.' },
-}
-
 const LEVEL_ORDER: Level[] = ['rooftop', 'street', 'place']
 const byCode = new Map(matrix.countries.map(country => [country.code, country]))
 
-export interface MapCountry { code: string, name: string, level: Level, label: string, d: string }
+export interface MapCountry { code: string, name: string, level: Level, d: string }
 
 const mapCountries: MapCountry[] = shapes
   .filter(shape => byCode.has(shape.code))
   .map((shape) => {
     const level = byCode.get(shape.code)!.expectedLevel
-    return { code: shape.code, name: shape.name, level, label: LEVEL_TEXT[level].label, d: pathOf(shape) }
+    return { code: shape.code, name: shape.name, level, d: pathOf(shape) }
   })
 
 export const coverageMap = {
@@ -134,16 +133,20 @@ export const coverageMap = {
   place: mapCountries.filter(country => country.level === 'place'),
 }
 
-export const coverageLevels = LEVEL_ORDER.map((level) => {
-  const countries = matrix.countries.filter(country => country.expectedLevel === level)
-  return {
-    level,
-    label: LEVEL_TEXT[level].label,
-    description: LEVEL_TEXT[level].description,
-    countries: countries.length,
-    names: countries.map(country => country.name).sort((a, b) => a.localeCompare(b)).join(', '),
-  }
-})
+/** Each level, its countries named and sorted in the visitor's language. */
+export function coverageLevelsFor(tr: Translator): { level: Level, label: string, description: string, countries: number, inCountries: string, names: string }[] {
+  return LEVEL_ORDER.map((level) => {
+    const countries = matrix.countries.filter(country => country.expectedLevel === level)
+    return {
+      level,
+      label: tr.t(`home.levels.${level}.label`),
+      description: tr.t(`home.levels.${level}.description`),
+      countries: countries.length,
+      inCountries: tr.t('home.coverage.in_countries', { count: tr.count(countries.length) }),
+      names: countries.map(country => tr.country(country.code)).sort(tr.compare).join(', '),
+    }
+  })
+}
 
 export const coverageTotals = {
   countries: matrix.countries.length,
@@ -254,12 +257,14 @@ export const samples = {
 /* ------------------------------------------------------------------ */
 
 /** The geocoding endpoints of ADR 0004 that `routes/v1.ts` serves. */
-export const endpoints = [
-  { method: 'GET', path: '/v1/suggest', purpose: 'Suggestions while the address is being typed.', billed: 'Billed per session' },
-  { method: 'GET', path: '/v1/retrieve/{id}', purpose: 'The full result for the suggestion that was picked.', billed: 'Ends the session' },
-  { method: 'GET', path: '/v1/search', purpose: 'Geocodes a finished address, street or place.', billed: 'Billed per request' },
-  { method: 'GET', path: '/v1/reverse', purpose: 'The cities, towns and villages nearest a coordinate.', billed: 'Billed per request' },
-]
+export function endpointsFor(tr: Translator): { method: string, path: string, purpose: string, billed: string }[] {
+  return [
+    { method: 'GET', path: '/v1/suggest', purpose: tr.t('home.endpoints.suggest'), billed: tr.t('home.endpoints.per_session') },
+    { method: 'GET', path: '/v1/retrieve/{id}', purpose: tr.t('home.endpoints.retrieve'), billed: tr.t('home.endpoints.ends_session') },
+    { method: 'GET', path: '/v1/search', purpose: tr.t('home.endpoints.search'), billed: tr.t('home.endpoints.per_request') },
+    { method: 'GET', path: '/v1/reverse', purpose: tr.t('home.endpoints.reverse'), billed: tr.t('home.endpoints.per_request') },
+  ]
+}
 
 /** The stages every suggest answer times in its `Server-Timing` header (SuggestAction). */
 export const pipeline = ['parse', 'tier1', 'tier2', 'rank', 'format']

@@ -1,14 +1,124 @@
-button:
-  about: About
-  back: Back
-  go: GO
-  home: Home
-  toggle_dark: Toggle dark mode
-  toggle_langs: Change languages
-intro:
-  desc: Rapid Application Development
-  dynamic_route: Demo of dynamic route
-  hi: 'Hi, {name}!'
-  aka: Also known as
-  whats_your_name: What’s your name?
-  not_found: Not found
+# MapsHQ strings, English (#130). Keys match de.yml one for one;
+# tests/i18n/locales.test.ts holds them to it.
+common:
+  get_key: 'Get an API key'
+site:
+  default_title: '{app}: address autocomplete and geocoding API'
+  default_description: '{app} address autocomplete and geocoding API.'
+nav:
+  groups:
+    product: 'Product'
+    developers: 'Developers'
+    legal: 'Legal'
+  docs: 'Docs'
+  pricing: 'Pricing'
+  coverage: 'Coverage'
+  changelog: 'Changelog'
+  blog: 'Blog'
+  status: 'Status'
+  api_reference: 'API reference'
+  data_sources: 'Data sources'
+  security: 'Security'
+  sla: 'Service level agreement'
+  terms: 'Terms of service'
+  privacy: 'Privacy policy'
+  dpa: 'Data processing addendum'
+  acceptable_use: 'Acceptable use'
+  subprocessors: 'Subprocessors'
+header:
+  main_nav: 'Main'
+  sign_in: 'Sign in'
+  open_menu: 'Open menu'
+  menu: 'Menu'
+  language: 'Language'
+footer:
+  tagline: 'Address autocomplete and geocoding for North America and Europe.'
+home:
+  description: 'MapsHQ is an address autocomplete and geocoding API for North America and Europe, built on open address data, with a free plan.'
+  hero:
+    subscribed: 'Thanks. Check your inbox for an email asking you to confirm your subscription; nothing is sent until you do.'
+    eyebrow: 'Address autocomplete and geocoding'
+    title: 'Find any address in North America and Europe as it is typed.'
+    lead: 'MapsHQ is a typeahead and geocoding API built on open address data, with a free plan and prices well below the incumbents.'
+    read_docs: 'Read the docs'
+    select: 'select'
+    caption: 'Illustration, using the example result from the API reference.'
+  status: 'MapsHQ is in development and has not launched. This page describes the API as it is specified and built so far, and its samples are illustrative.'
+  api:
+    title: 'One call per keystroke. One result shape for every endpoint.'
+    lead: 'Suggestions arrive while the address is still a prefix, and a typed house number resolves to its point.'
+    request: 'Request'
+    response: 'Response'
+    keys_title: 'Keys.'
+    keys_body: 'Publishable keys are locked to your origins. Secret keys travel in the header only.'
+    sessions_title: 'Sessions.'
+    sessions_body: 'One token covers up to {max} suggestions and the retrieve that ends them, billed as one session.'
+    credits_title: 'Credits.'
+    credits_body: 'Each response names the data sources behind its results.'
+  endpoints:
+    suggest: 'Suggestions while the address is being typed.'
+    retrieve: 'The full result for the suggestion that was picked.'
+    search: 'Geocodes a finished address, street or place.'
+    reverse: 'The cities, towns and villages nearest a coordinate.'
+    per_session: 'Billed per session'
+    ends_session: 'Ends the session'
+    per_request: 'Billed per request'
+  how:
+    title: 'Open data in, two search tiers, one answer out.'
+    data_title: 'Open address data'
+    data_body: 'Overture Maps is the main address feed, admitted one source at a time after its licence is reviewed. Places come from GeoNames.'
+    memory_title: 'Streets in memory'
+    memory_body: 'The first tier keeps one entry per street in a locality, with places and postcode areas, so the street is found while you type.'
+    disk_title: 'House numbers on disk'
+    disk_body: 'The second tier packs each street''s house numbers into a read-only store. It is read only when a number was typed.'
+    timing_before: 'Every suggest answer times its own stages in a'
+    timing_after: 'header:'
+  coverage:
+    title: '{count} countries and territories, and an honest level for each.'
+    lead: 'Coverage follows the open data. Where a country publishes no open address register, MapsHQ says so instead of guessing.'
+    map_label: 'Map of North America and Europe shaded by the level of detail expected in each country. The list below carries the same information.'
+    caption: 'Expected level per country from the coverage matrix, drawn on Natural Earth outlines. Within Germany, Bavaria is at city and town level; within the United Kingdom, Northern Ireland is.'
+    in_countries: 'in {count}'
+    see_all: 'See coverage country by country'
+  levels:
+    rooftop:
+      label: 'House numbers'
+      description: 'Address points exist for most of the country.'
+    street:
+      label: 'Streets and postcodes'
+      description: 'Streets resolve; house numbers do not.'
+    place:
+      label: 'Cities and towns'
+      description: 'Localities only, until an approved address source is added.'
+  pricing:
+    title: 'Priced per session, not per keystroke.'
+    lead: 'A typeahead session is every suggestion for one address plus the retrieve that ends it. Search and reverse calls count as requests.'
+    see_pricing: 'See pricing'
+    compared_with: 'Compared with'
+    and: 'and'
+    with_sources: ', with sources.'
+    included: 'Included each month'
+    allowance: '{sessions} sessions and {requests} requests'
+    beyond: 'Beyond that'
+    enterprise: 'Enterprise is priced by contract. Data source credits apply on every plan.'
+  plans:
+    a_month: 'a month'
+    hard_cap: 'Hard cap, then a 429 with an upgrade link'
+    overage: '{session} per {thousand} sessions, {request} per {thousand} requests'
+    credit_required: '"Powered by MapsHQ" credit required'
+    no_credit: 'No MapsHQ credit required'
+    ip_included: 'IP geolocation included'
+    ip_paid: 'IP geolocation on paid plans'
+  dx:
+    title: 'A small surface with a stable contract.'
+    tsmaps_title: 'Works with ts-maps unchanged'
+    tsmaps_body: 'Search and reverse speak the ts-maps Gazetteer contract, so its geocoder needs a base URL and a key, and no MapsHQ-specific code.'
+    additive_title: 'Additive within /v1'
+    additive_body: 'New endpoints, optional parameters and fields only. A breaking change is a /v2, and /v1 stays for at least 12 months after it ships.'
+    headers_title: 'Headers that explain themselves'
+    headers_body: 'Responses carry a request id, the standard RateLimit fields and the id of the data release that answered.'
+    errors_title: 'Errors a program can read'
+    errors_body: 'Every error is problem JSON with a stable code and a request id to quote.'
+  cta:
+    title: 'The Free plan is the trial.'
+    body: '{sessions} sessions and {requests} requests a month for {price}.'

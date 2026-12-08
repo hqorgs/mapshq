@@ -25,4 +25,16 @@ export default {
     colors: { light: '#f6f8fa', dark: '#0b1015' },
   },
   pages: {},
+  // English at `/`, German at `/de/` (#130). `buddy serve` routes the prefix,
+  // writes `<html lang>` and the hreflang alternates, and wires the picker in
+  // the site header (`#lang-picker`). Strings are `locales/<code>.yml`, read
+  // through app/Support/i18n.ts.
+  i18n: {
+    locales: ['en', 'de'],
+    defaultLocale: 'en',
+    labels: { en: 'English', de: 'Deutsch' },
+    translationsDir: 'locales',
+    format: 'yml',
+    pickerSelector: '#lang-picker',
+  },
 }

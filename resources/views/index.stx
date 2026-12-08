@@ -9,31 +9,44 @@
  * ADR 0005, the coverage matrix of ADR 0003 and the result shape of ADR 0004.
  * MapsHQ has not launched, so the samples are marked as illustrative and the
  * coverage is the level the matrix expects, not a measured one.
+ *
+ * The words are `home.*` in locales/*.yml (#130), in the locale `buddy serve`
+ * routed this request to; `/de/` is German.
  */
 import { organizationData, softwareApplicationData } from '~/app/Support/seo'
-import { coverageLevels, coverageMap, coverageTotals, endpoints, homePlans, pipeline, sample, samples } from '~/resources/data/home'
+import { translator } from '~/app/Support/i18n'
+import mapshq from '~/config/mapshq'
+import { coverageLevelsFor, coverageMap, coverageTotals, endpointsFor, homePlansFor, pipeline, sample, samples } from '~/resources/data/home'
 
+const tr = await translator()
 const navActive = ''
-const pageDescription = 'MapsHQ is an address autocomplete and geocoding API for North America and Europe, built on open address data, with a free plan.'
+const pageDescription = tr.t('home.description')
+const homePlans = homePlansFor(tr)
+const coverageLevels = coverageLevelsFor(tr)
+const endpoints = endpointsFor(tr)
+// Messages with values are filled here: an object literal inside {{ }} is not one expression to stx.
+const sessionsBody = tr.t('home.api.sessions_body', { max: tr.count(mapshq.session.maxSuggests) })
+const coverageTitle = tr.t('home.coverage.title', { count: tr.count(coverageTotals.countries) })
 // The organization and the product, for search results (#129).
 const structuredData = [organizationData(), softwareApplicationData()]
 const freePlan = homePlans[0]
+const ctaBody = tr.t('home.cta.body', { sessions: freePlan.sessions, requests: freePlan.requests, price: freePlan.price })
 const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 1 }))
 </script>
 
 {{-- Hero --}}
 <section class="mx-auto pb-16 pt-14 px-4 sm:pb-20 sm:pt-20 sm:px-6 max-w-6xl" aria-labelledby="hero-title">
   {{-- CommsHQ sends a new subscriber back here with ?subscribed=1 (#129). --}}
-  <p hidden role="status" class="mb-8 p-4 max-w-2xl text-fg bg-surface-raised border border-line rounded-panel" data-subscribed>Thanks. Check your inbox for an email asking you to confirm your subscription; nothing is sent until you do.</p>
-  <p class="font-medium text-accent text-sm home-rise">Address autocomplete and geocoding</p>
-  <h1 id="hero-title" class="mt-3 max-w-4xl font-semibold text-4xl text-fg tracking-tight sm:text-5xl home-rise">Find any address in North America and Europe as it is typed.</h1>
+  <p hidden role="status" class="mb-8 p-4 max-w-2xl text-fg bg-surface-raised border border-line rounded-panel" data-subscribed>{{ tr.t('home.hero.subscribed') }}</p>
+  <p class="font-medium text-accent text-sm home-rise">{{ tr.t('home.hero.eyebrow') }}</p>
+  <h1 id="hero-title" class="mt-3 max-w-4xl font-semibold text-4xl text-fg tracking-tight sm:text-5xl home-rise">{{ tr.t('home.hero.title') }}</h1>
 
   <div class="grid gap-10 items-start lg:gap-12 lg:grid-cols-12 mt-8 lg:mt-10">
     <div class="lg:col-span-5 min-w-0 home-rise home-rise-2">
-      <p class="max-w-xl text-fg-muted text-lg">MapsHQ is a typeahead and geocoding API built on open address data, with a free plan and prices well below the incumbents.</p>
+      <p class="max-w-xl text-fg-muted text-lg">{{ tr.t('home.hero.lead') }}</p>
       <div class="flex flex-wrap gap-3 mt-8">
-        <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">Get an API key</a>
-        <a href="/docs" class="inline-flex items-center px-5 py-3 font-medium text-base text-fg hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">Read the docs</a>
+        <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
+        <a href="/docs" class="inline-flex items-center px-5 py-3 font-medium text-base text-fg hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">{{ tr.t('home.hero.read_docs') }}</a>
       </div>
     </div>
 
@@ -44,7 +57,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
         <div class="flex gap-3 items-center px-4 py-4 border-b border-line">
           <span class="shrink-0 size-5 text-fg-soft i-hugeicons-search-01" aria-hidden="true"></span>
           <p class="flex-1 min-w-0 font-mono text-base text-fg truncate">{{ sample.typed }}<span class="inline-block ml-px h-5 w-px bg-accent align-middle home-caret" aria-hidden="true"></span></p>
-          <kbd class="hidden sm:inline-flex gap-1 items-center px-2 py-1 font-mono text-fg-soft text-xs border border-line rounded-control"><span class="size-3 i-hugeicons-corner-down-left" aria-hidden="true"></span>select</kbd>
+          <kbd class="hidden sm:inline-flex gap-1 items-center px-2 py-1 font-mono text-fg-soft text-xs border border-line rounded-control"><span class="size-3 i-hugeicons-corner-down-left" aria-hidden="true"></span>{{ tr.t('home.hero.select') }}</kbd>
         </div>
         <div class="flex gap-3 items-center px-4 py-4 bg-accent-soft">
           <span class="shrink-0 size-5 text-accent i-hugeicons-location-01" aria-hidden="true"></span>
@@ -69,7 +82,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
           </div>
         </dl>
       </div>
-      <figcaption class="mt-3 text-fg-soft text-sm">Illustration, using the example result from the API reference.</figcaption>
+      <figcaption class="mt-3 text-fg-soft text-sm">{{ tr.t('home.hero.caption') }}</figcaption>
     </figure>
   </div>
 </section>
@@ -78,37 +91,37 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 <div class="bg-content border-line border-y">
   <p class="flex gap-3 items-start mx-auto px-4 py-4 sm:px-6 max-w-6xl text-fg-muted text-sm">
     <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-information-circle" aria-hidden="true"></span>
-    <span>MapsHQ is in development and has not launched. This page describes the API as it is specified and built so far, and its samples are illustrative.</span>
+    <span>{{ tr.t('home.status') }}</span>
   </p>
 </div>
 
 {{-- The API: one request, one response --}}
 <section class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl" aria-labelledby="api-title">
-  <h2 id="api-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">One call per keystroke. One result shape for every endpoint.</h2>
-  <p class="mt-4 max-w-2xl text-fg-muted text-lg">Suggestions arrive while the address is still a prefix, and a typed house number resolves to its point.</p>
+  <h2 id="api-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.api.title') }}</h2>
+  <p class="mt-4 max-w-2xl text-fg-muted text-lg">{{ tr.t('home.api.lead') }}</p>
 
   <div class="grid overflow-hidden lg:grid-cols-5 mt-10 bg-panel border border-line rounded-panel shadow-sm">
     <div class="flex flex-col lg:col-span-2 min-w-0 border-b border-line lg:border-b-0 lg:border-r">
-      <p class="px-5 py-3 font-medium text-fg-muted text-sm border-b border-line">Request</p>
+      <p class="px-5 py-3 font-medium text-fg-muted text-sm border-b border-line">{{ tr.t('home.api.request') }}</p>
       <pre class="overflow-x-auto px-5 py-4 break-all font-mono leading-6 text-sm whitespace-pre-wrap"><code>{!! samples.requestHtml !!}</code></pre>
       <ul class="flex flex-col gap-4 px-5 py-5 text-sm border-line border-t">
         <li class="flex gap-3">
           <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-key-01" aria-hidden="true"></span>
-          <span class="text-fg-muted"><span class="font-medium text-fg">Keys.</span> Publishable keys are locked to your origins. Secret keys travel in the header only.</span>
+          <span class="text-fg-muted"><span class="font-medium text-fg">{{ tr.t('home.api.keys_title') }}</span> {{ tr.t('home.api.keys_body') }}</span>
         </li>
         <li class="flex gap-3">
           <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-timer-01" aria-hidden="true"></span>
-          <span class="text-fg-muted"><span class="font-medium text-fg">Sessions.</span> One token covers up to 50 suggestions and the retrieve that ends them, billed as one session.</span>
+          <span class="text-fg-muted"><span class="font-medium text-fg">{{ tr.t('home.api.sessions_title') }}</span> {{ sessionsBody }}</span>
         </li>
         <li class="flex gap-3">
           <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-copyright" aria-hidden="true"></span>
-          <span class="text-fg-muted"><span class="font-medium text-fg">Credits.</span> Each response names the data sources behind its results.</span>
+          <span class="text-fg-muted"><span class="font-medium text-fg">{{ tr.t('home.api.credits_title') }}</span> {{ tr.t('home.api.credits_body') }}</span>
         </li>
       </ul>
     </div>
     <div class="lg:col-span-3 min-w-0">
       <p class="flex gap-3 items-center justify-between px-5 py-3 font-medium text-fg-muted text-sm border-b border-line">
-        <span>Response</span>
+        <span>{{ tr.t('home.api.response') }}</span>
         <span class="font-mono font-normal text-fg-soft text-xs">200 application/json</span>
       </p>
       <pre class="overflow-x-auto px-5 py-4 font-mono leading-6 text-sm lg:break-words lg:whitespace-pre-wrap"><code>{!! samples.responseHtml !!}</code></pre>
@@ -129,28 +142,28 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 {{-- How it works --}}
 <section class="bg-content border-line border-y" aria-labelledby="how-title">
   <div class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl">
-    <h2 id="how-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">Open data in, two search tiers, one answer out.</h2>
+    <h2 id="how-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.how.title') }}</h2>
 
     <div class="grid gap-10 md:gap-0 md:grid-cols-3 mt-12">
       <div class="md:pr-8">
         <span class="block size-7 text-accent i-hugeicons-open-source" aria-hidden="true"></span>
-        <h3 class="mt-4 font-semibold text-fg text-lg">Open address data</h3>
-        <p class="mt-2 text-fg-muted">Overture Maps is the main address feed, admitted one source at a time after its licence is reviewed. Places come from GeoNames.</p>
+        <h3 class="mt-4 font-semibold text-fg text-lg">{{ tr.t('home.how.data_title') }}</h3>
+        <p class="mt-2 text-fg-muted">{{ tr.t('home.how.data_body') }}</p>
       </div>
       <div class="md:px-8 md:border-l md:border-line">
         <span class="block size-7 text-accent i-hugeicons-ram-memory" aria-hidden="true"></span>
-        <h3 class="mt-4 font-semibold text-fg text-lg">Streets in memory</h3>
-        <p class="mt-2 text-fg-muted">The first tier keeps one entry per street in a locality, with places and postcode areas, so the street is found while you type.</p>
+        <h3 class="mt-4 font-semibold text-fg text-lg">{{ tr.t('home.how.memory_title') }}</h3>
+        <p class="mt-2 text-fg-muted">{{ tr.t('home.how.memory_body') }}</p>
       </div>
       <div class="md:pl-8 md:border-l md:border-line">
         <span class="block size-7 text-accent i-hugeicons-hard-drive" aria-hidden="true"></span>
-        <h3 class="mt-4 font-semibold text-fg text-lg">House numbers on disk</h3>
-        <p class="mt-2 text-fg-muted">The second tier packs each street's house numbers into a read-only store. It is read only when a number was typed.</p>
+        <h3 class="mt-4 font-semibold text-fg text-lg">{{ tr.t('home.how.disk_title') }}</h3>
+        <p class="mt-2 text-fg-muted">{{ tr.t('home.how.disk_body') }}</p>
       </div>
     </div>
 
     <div class="mt-12 pt-6 border-line border-t">
-      <p class="text-fg-muted text-sm">Every suggest answer times its own stages in a <code class="text-fg">Server-Timing</code> header:</p>
+      <p class="text-fg-muted text-sm">{{ tr.t('home.how.timing_before') }} <code class="text-fg">Server-Timing</code> {{ tr.t('home.how.timing_after') }}</p>
       <ol class="flex flex-wrap gap-x-2 gap-y-3 items-center mt-4 font-mono text-sm">
         @foreach(stages as stage)
           <li class="flex gap-2 items-center">
@@ -167,12 +180,12 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 
 {{-- Coverage --}}
 <section class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl" aria-labelledby="coverage-title">
-  <h2 id="coverage-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">{{ coverageTotals.countries }} countries and territories, and an honest level for each.</h2>
-  <p class="mt-4 max-w-2xl text-fg-muted text-lg">Coverage follows the open data. Where a country publishes no open address register, MapsHQ says so instead of guessing.</p>
+  <h2 id="coverage-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">{{ coverageTitle }}</h2>
+  <p class="mt-4 max-w-2xl text-fg-muted text-lg">{{ tr.t('home.coverage.lead') }}</p>
 
   <figure class="mt-10">
     <div class="overflow-hidden bg-content border border-line rounded-panel">
-      <svg viewBox="0 0 {{ coverageMap.width }} {{ coverageMap.height }}" class="block h-auto w-full" role="img" aria-label="Map of North America and Europe shaded by the level of detail expected in each country. The list below carries the same information.">
+      <svg viewBox="0 0 {{ coverageMap.width }} {{ coverageMap.height }}" class="block h-auto w-full" role="img" aria-label="{{ tr.t('home.coverage.map_label') }}">
         <path d="{{ coverageMap.neighbours }}" class="home-map-land" />
         <g class="home-map-place">
           @foreach(coverageMap.place as country)
@@ -191,7 +204,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
         </g>
       </svg>
     </div>
-    <figcaption class="mt-3 text-fg-soft text-sm">Expected level per country from the coverage matrix, drawn on Natural Earth outlines. Within Germany, Bavaria is at city and town level; within the United Kingdom, Northern Ireland is.</figcaption>
+    <figcaption class="mt-3 text-fg-soft text-sm">{{ tr.t('home.coverage.caption') }}</figcaption>
   </figure>
 
   <dl class="grid gap-8 md:grid-cols-3 mt-10">
@@ -199,7 +212,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
       <div class="flex gap-4">
         <span class="home-swatch home-swatch-{{ level.level }} shrink-0 mt-1 size-4 rounded-control" aria-hidden="true"></span>
         <div>
-          <dt class="font-semibold text-fg">{{ level.label }} <span class="font-normal text-fg-soft">in {{ level.countries }}</span></dt>
+          <dt class="font-semibold text-fg">{{ level.label }} <span class="font-normal text-fg-soft">{{ level.inCountries }}</span></dt>
           <dd class="mt-1 text-fg-muted text-sm">{{ level.description }}</dd>
           @if(level.level !== 'rooftop')
             <dd class="mt-2 text-fg-soft text-sm">{{ level.names }}</dd>
@@ -210,7 +223,7 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
   </dl>
 
   <p class="mt-10">
-    <a href="/coverage" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">See coverage country by country<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+    <a href="/coverage" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">{{ tr.t('home.coverage.see_all') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
   </p>
 </section>
 
@@ -218,12 +231,12 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 <section class="bg-content border-line border-y" aria-labelledby="pricing-title">
   <div class="grid gap-10 lg:gap-12 lg:grid-cols-12 mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl">
     <div class="lg:col-span-4">
-      <h2 id="pricing-title" class="font-semibold text-3xl text-fg tracking-tight">Priced per session, not per keystroke.</h2>
-      <p class="mt-4 text-fg-muted">A typeahead session is every suggestion for one address plus the retrieve that ends it. Search and reverse calls count as requests.</p>
+      <h2 id="pricing-title" class="font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.pricing.title') }}</h2>
+      <p class="mt-4 text-fg-muted">{{ tr.t('home.pricing.lead') }}</p>
       <p class="mt-6">
-        <a href="/pricing" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">See pricing<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+        <a href="/pricing" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">{{ tr.t('home.pricing.see_pricing') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
       </p>
-      <p class="mt-3 text-fg-muted text-sm">Compared with <a href="/compare/mapbox" class="text-link underline underline-offset-4 hover:text-link-hover">Mapbox</a> and <a href="/compare/google" class="text-link underline underline-offset-4 hover:text-link-hover">Google</a>, with sources.</p>
+      <p class="mt-3 text-fg-muted text-sm">{{ tr.t('home.pricing.compared_with') }} <a href="/compare/mapbox" class="text-link underline underline-offset-4 hover:text-link-hover">Mapbox</a> {{ tr.t('home.pricing.and') }} <a href="/compare/google" class="text-link underline underline-offset-4 hover:text-link-hover">Google</a>{{ tr.t('home.pricing.with_sources') }}</p>
     </div>
 
     <div class="lg:col-span-8">
@@ -235,11 +248,11 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
           </div>
           <dl class="grid gap-3 sm:col-span-8 sm:grid-cols-2 text-sm">
             <div>
-              <dt class="text-fg-soft">Included each month</dt>
-              <dd class="mt-1 text-fg">{{ plan.sessions }} sessions and {{ plan.requests }} requests</dd>
+              <dt class="text-fg-soft">{{ tr.t('home.pricing.included') }}</dt>
+              <dd class="mt-1 text-fg">{{ plan.allowance }}</dd>
             </div>
             <div>
-              <dt class="text-fg-soft">Beyond that</dt>
+              <dt class="text-fg-soft">{{ tr.t('home.pricing.beyond') }}</dt>
               <dd class="mt-1 text-fg">{{ plan.beyond }}</dd>
             </div>
             <div class="sm:col-span-2">
@@ -248,40 +261,40 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
           </dl>
         </div>
       @endforeach
-      <p class="pt-6 text-fg-muted text-sm border-line border-t">Enterprise is priced by contract. Data source credits apply on every plan.</p>
+      <p class="pt-6 text-fg-muted text-sm border-line border-t">{{ tr.t('home.pricing.enterprise') }}</p>
     </div>
   </div>
 </section>
 
 {{-- Developer surface --}}
 <section class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl" aria-labelledby="dx-title">
-  <h2 id="dx-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">A small surface with a stable contract.</h2>
+  <h2 id="dx-title" class="max-w-2xl font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.dx.title') }}</h2>
 
   <div class="grid gap-4 md:grid-cols-6 mt-10">
     <div class="flex overflow-hidden flex-col md:col-span-4 min-w-0 bg-panel border border-line rounded-panel">
       <div class="pt-6 px-6">
-        <h3 class="font-semibold text-fg text-lg">Works with ts-maps unchanged</h3>
-        <p class="mt-2 max-w-xl text-fg-muted">Search and reverse speak the ts-maps Gazetteer contract, so its geocoder needs a base URL and a key, and no MapsHQ-specific code.</p>
+        <h3 class="font-semibold text-fg text-lg">{{ tr.t('home.dx.tsmaps_title') }}</h3>
+        <p class="mt-2 max-w-xl text-fg-muted">{{ tr.t('home.dx.tsmaps_body') }}</p>
       </div>
       <pre class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t"><code>{!! samples.tsMapsHtml !!}</code></pre>
     </div>
 
     <div class="flex flex-col md:col-span-2 p-6 bg-accent-soft border border-line rounded-panel">
       <span class="block size-7 text-accent i-hugeicons-git-branch" aria-hidden="true"></span>
-      <h3 class="mt-4 font-semibold text-fg text-lg">Additive within /v1</h3>
-      <p class="mt-2 text-accent-soft-ink">New endpoints, optional parameters and fields only. A breaking change is a /v2, and /v1 stays for at least 12 months after it ships.</p>
+      <h3 class="mt-4 font-semibold text-fg text-lg">{{ tr.t('home.dx.additive_title') }}</h3>
+      <p class="mt-2 text-accent-soft-ink">{{ tr.t('home.dx.additive_body') }}</p>
     </div>
 
     <div class="md:col-span-2 p-6 bg-panel border border-line rounded-panel">
       <span class="block size-7 text-accent i-hugeicons-dashboard-speed-01" aria-hidden="true"></span>
-      <h3 class="mt-4 font-semibold text-fg text-lg">Headers that explain themselves</h3>
-      <p class="mt-2 text-fg-muted">Responses carry a request id, the standard RateLimit fields and the id of the data release that answered.</p>
+      <h3 class="mt-4 font-semibold text-fg text-lg">{{ tr.t('home.dx.headers_title') }}</h3>
+      <p class="mt-2 text-fg-muted">{{ tr.t('home.dx.headers_body') }}</p>
     </div>
 
     <div class="flex overflow-hidden flex-col md:col-span-4 min-w-0 bg-panel border border-line rounded-panel">
       <div class="pt-6 px-6">
-        <h3 class="font-semibold text-fg text-lg">Errors a program can read</h3>
-        <p class="mt-2 max-w-xl text-fg-muted">Every error is problem JSON with a stable code and a request id to quote.</p>
+        <h3 class="font-semibold text-fg text-lg">{{ tr.t('home.dx.errors_title') }}</h3>
+        <p class="mt-2 max-w-xl text-fg-muted">{{ tr.t('home.dx.errors_body') }}</p>
       </div>
       <pre class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t"><code>{!! samples.problemHtml !!}</code></pre>
     </div>
@@ -292,10 +305,10 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 <section class="bg-content border-line border-t" aria-labelledby="cta-title">
   <div class="flex flex-col gap-8 md:flex-row md:items-center md:justify-between mx-auto px-4 py-16 sm:px-6 sm:py-20 max-w-6xl">
     <div>
-      <h2 id="cta-title" class="font-semibold text-3xl text-fg tracking-tight">The Free plan is the trial.</h2>
-      <p class="mt-3 max-w-xl text-fg-muted text-lg">{{ freePlan.sessions }} sessions and {{ freePlan.requests }} requests a month for {{ freePlan.price }}.</p>
+      <h2 id="cta-title" class="font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.cta.title') }}</h2>
+      <p class="mt-3 max-w-xl text-fg-muted text-lg">{{ ctaBody }}</p>
     </div>
-    <a href="/register" class="inline-flex items-center self-start shrink-0 md:self-auto px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">Get an API key</a>
+    <a href="/register" class="inline-flex items-center self-start shrink-0 md:self-auto px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
   </div>
 </section>
 

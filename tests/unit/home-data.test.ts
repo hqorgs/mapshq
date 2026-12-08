@@ -1,7 +1,19 @@
-import { describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, it } from 'bun:test'
 import matrix from '../../database/data/coverage-matrix.json'
 import plans from '../../docs/adr/0005-plans.json'
-import { coverageLevels, coverageMap, coverageTotals, endpoints, homePlans, samples } from '../../resources/data/home'
+import { translator } from '../../app/Support/i18n'
+import { coverageLevelsFor, coverageMap, coverageTotals, endpointsFor, homePlansFor, samples } from '../../resources/data/home'
+
+let homePlans: ReturnType<typeof homePlansFor>
+let coverageLevels: ReturnType<typeof coverageLevelsFor>
+let endpoints: ReturnType<typeof endpointsFor>
+
+beforeAll(async () => {
+  const tr = await translator('en')
+  homePlans = homePlansFor(tr)
+  coverageLevels = coverageLevelsFor(tr)
+  endpoints = endpointsFor(tr)
+})
 
 // The homepage (#115) may not type a figure in: each one is read from the file that decides it.
 describe('homepage data', () => {
@@ -43,8 +55,22 @@ describe('homepage data', () => {
     expect('bbox' in body.results[0]).toBe(false)
   })
 
-  it('writes no em dash or en dash into visible text', () => {
-    const visible = JSON.stringify([homePlans, coverageLevels, endpoints])
+  it('writes no em dash or en dash into visible text, in any locale', async () => {
+    const de = await translator('de')
+    const visible = JSON.stringify([homePlans, coverageLevels, endpoints, homePlansFor(de), coverageLevelsFor(de), endpointsFor(de)])
     expect(/[\u2013\u2014]/.test(visible)).toBe(false)
+  })
+
+  // #130: the same figures, written the way a German reader writes them.
+  it('formats the German plans with German grouping, decimals and country names', async () => {
+    const de = await translator('de')
+    const free = homePlansFor(de)[0]!
+    expect(free.sessions).toBe(plans.plans[0]!.limits.sessions.toLocaleString('de-DE'))
+    expect(free.allowance).toBe(`${free.sessions} Sitzungen und ${free.requests} Anfragen`)
+    const paid = homePlansFor(de).find(plan => plan.beyond.includes('je'))!
+    expect(paid.beyond).toMatch(/^\d+,\d{2}\s\$ je 1\.000 Sitzungen, \d+,\d{2}\s\$ je 1\.000 Anfragen$/)
+    const names = coverageLevelsFor(de).flatMap(level => level.names.split(', '))
+    expect(names).toContain('Vereinigte Staaten')
+    expect(names).not.toContain('United States')
   })
 })

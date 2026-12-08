@@ -2,11 +2,18 @@
   status page, docs and changelog among them. "Data sources" goes to the
   attributions page rather than naming sources here, which keeps the front
   page clear of the Danish, Faroese and Greenlandic front-page credit rule
-  (docs/legal/data-licences.md, attribution design). --}}
+  (docs/legal/data-licences.md, attribution design). Text is in
+  `locales/*.yml` (#130). --}}
 <script server>
 import { footerGroups } from '~/resources/data/navigation'
+import { translator } from '~/app/Support/i18n'
 
-export const groups = footerGroups
+const tr = await translator()
+export const tagline = tr.t('footer.tagline')
+export const groups = footerGroups.map(group => ({
+  text: group.key ? tr.t(group.key) : group.label,
+  links: group.links.map(link => ({ ...link, text: link.key ? tr.t(link.key) : link.label })),
+}))
 export const year = new Date().getFullYear()
 </script>
 
@@ -14,15 +21,15 @@ export const year = new Date().getFullYear()
   <div class="grid gap-8 grid-cols-2 md:grid-cols-4 mx-auto px-4 py-12 sm:px-6 max-w-6xl">
     <div class="flex col-span-2 flex-col gap-3 md:col-span-1">
       <Logo size="sm" />
-      <p class="max-w-xs text-fg-muted text-sm">Address autocomplete and geocoding for North America and Europe.</p>
+      <p class="max-w-xs text-fg-muted text-sm">{{ tagline }}</p>
     </div>
     @foreach(groups as group)
-      <nav aria-label="{{ group.label }}">
-        <h2 class="font-semibold text-fg text-sm">{{ group.label }}</h2>
+      <nav aria-label="{{ group.text }}">
+        <h2 class="font-semibold text-fg text-sm">{{ group.text }}</h2>
         <ul class="flex flex-col gap-2 mt-3">
           @foreach(group.links as link)
             <li>
-              <a href="{{ link.href }}" class="text-fg-muted text-sm underline-offset-4 hover:text-fg hover:underline" @if(link.external)rel="noopener"@endif>{{ link.label }}</a>
+              <a href="{{ link.href }}" class="text-fg-muted text-sm underline-offset-4 hover:text-fg hover:underline" @if(link.external)rel="noopener"@endif>{{ link.text }}</a>
             </li>
           @endforeach
         </ul>

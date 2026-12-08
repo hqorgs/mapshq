@@ -1,14 +1,124 @@
-button:
-  about: Über
-  back: Zurück
-  go: Los
-  home: Startseite
-  toggle_dark: Dunkelmodus umschalten
-  toggle_langs: Sprachen ändern
-intro:
-  desc: Rapid Application Development
-  dynamic_route: Demo einer dynamischen Route
-  hi: 'Hi, {name}!'
-  aka: Auch bekannt als
-  whats_your_name: Wie heißt du?
-  not_found: Nicht gefunden
+# MapsHQ-Texte, Deutsch (#130). Dieselben Schlüssel wie en.yml;
+# tests/i18n/locales.test.ts prüft das.
+common:
+  get_key: 'API-Schlüssel holen'
+site:
+  default_title: '{app}: API für Adress-Autovervollständigung und Geocoding'
+  default_description: '{app}: API für Adress-Autovervollständigung und Geocoding.'
+nav:
+  groups:
+    product: 'Produkt'
+    developers: 'Entwickler'
+    legal: 'Rechtliches'
+  docs: 'Dokumentation'
+  pricing: 'Preise'
+  coverage: 'Abdeckung'
+  changelog: 'Änderungen'
+  blog: 'Blog'
+  status: 'Status'
+  api_reference: 'API-Referenz'
+  data_sources: 'Datenquellen'
+  security: 'Sicherheit'
+  sla: 'Service-Level-Vereinbarung'
+  terms: 'Nutzungsbedingungen'
+  privacy: 'Datenschutzerklärung'
+  dpa: 'Auftragsverarbeitungsvertrag'
+  acceptable_use: 'Nutzungsrichtlinie'
+  subprocessors: 'Unterauftragsverarbeiter'
+header:
+  main_nav: 'Hauptnavigation'
+  sign_in: 'Anmelden'
+  open_menu: 'Menü öffnen'
+  menu: 'Menü'
+  language: 'Sprache'
+footer:
+  tagline: 'Adress-Autovervollständigung und Geocoding für Nordamerika und Europa.'
+home:
+  description: 'MapsHQ ist eine API für Adress-Autovervollständigung und Geocoding in Nordamerika und Europa, gebaut auf offenen Adressdaten, mit kostenlosem Tarif.'
+  hero:
+    subscribed: 'Danke. In Ihrem Posteingang liegt eine E-Mail, mit der Sie Ihr Abonnement bestätigen; bis dahin senden wir nichts.'
+    eyebrow: 'Adress-Autovervollständigung und Geocoding'
+    title: 'Jede Adresse in Nordamerika und Europa finden, noch während sie getippt wird.'
+    lead: 'MapsHQ ist eine Typeahead- und Geocoding-API auf Basis offener Adressdaten, mit kostenlosem Tarif und Preisen deutlich unter denen der etablierten Anbieter.'
+    read_docs: 'Zur Dokumentation'
+    select: 'auswählen'
+    caption: 'Illustration mit dem Beispielergebnis aus der API-Referenz.'
+  status: 'MapsHQ ist in Entwicklung und noch nicht gestartet. Diese Seite beschreibt die API so, wie sie bisher spezifiziert und gebaut ist; die Beispiele dienen der Veranschaulichung.'
+  api:
+    title: 'Ein Aufruf pro Tastendruck. Eine Ergebnisform für jeden Endpunkt.'
+    lead: 'Vorschläge kommen, solange die Adresse erst angefangen ist, und eine getippte Hausnummer führt zu ihrem Punkt.'
+    request: 'Anfrage'
+    response: 'Antwort'
+    keys_title: 'Schlüssel.'
+    keys_body: 'Öffentliche Schlüssel sind an Ihre Origins gebunden. Geheime Schlüssel werden nur im Header übertragen.'
+    sessions_title: 'Sitzungen.'
+    sessions_body: 'Ein Token deckt bis zu {max} Vorschläge und den abschließenden Retrieve ab und wird als eine Sitzung abgerechnet.'
+    credits_title: 'Quellenangaben.'
+    credits_body: 'Jede Antwort nennt die Datenquellen hinter ihren Ergebnissen.'
+  endpoints:
+    suggest: 'Vorschläge, während die Adresse getippt wird.'
+    retrieve: 'Das vollständige Ergebnis zum gewählten Vorschlag.'
+    search: 'Geocodiert eine vollständige Adresse, eine Straße oder einen Ort.'
+    reverse: 'Die Städte, Orte und Dörfer, die einer Koordinate am nächsten liegen.'
+    per_session: 'Abrechnung pro Sitzung'
+    ends_session: 'Beendet die Sitzung'
+    per_request: 'Abrechnung pro Anfrage'
+  how:
+    title: 'Offene Daten hinein, zwei Suchstufen, eine Antwort heraus.'
+    data_title: 'Offene Adressdaten'
+    data_body: 'Overture Maps ist die wichtigste Adressquelle; jede ihrer Einzelquellen wird erst nach Prüfung der Lizenz aufgenommen. Orte stammen aus GeoNames.'
+    memory_title: 'Straßen im Arbeitsspeicher'
+    memory_body: 'Die erste Stufe hält einen Eintrag pro Straße und Ort, dazu Orte und Postleitzahlgebiete, damit die Straße schon beim Tippen gefunden wird.'
+    disk_title: 'Hausnummern auf der Festplatte'
+    disk_body: 'Die zweite Stufe packt die Hausnummern jeder Straße in einen schreibgeschützten Speicher. Er wird nur gelesen, wenn eine Nummer getippt wurde.'
+    timing_before: 'Jede Suggest-Antwort misst ihre eigenen Stufen im'
+    timing_after: 'Header:'
+  coverage:
+    title: '{count} Länder und Gebiete, jeweils mit einer ehrlichen Detailstufe.'
+    lead: 'Die Abdeckung folgt den offenen Daten. Wo ein Land kein offenes Adressregister veröffentlicht, sagt MapsHQ das, statt zu raten.'
+    map_label: 'Karte von Nordamerika und Europa, eingefärbt nach der in jedem Land erwarteten Detailstufe. Die Liste darunter enthält dieselben Informationen.'
+    caption: 'Erwartete Stufe je Land laut Abdeckungsmatrix, gezeichnet auf Umrissen von Natural Earth. Innerhalb Deutschlands liegt Bayern auf Städte- und Ortsebene, innerhalb des Vereinigten Königreichs Nordirland.'
+    in_countries: 'in {count}'
+    see_all: 'Abdeckung Land für Land ansehen'
+  levels:
+    rooftop:
+      label: 'Hausnummern'
+      description: 'Adresspunkte gibt es für den größten Teil des Landes.'
+    street:
+      label: 'Straßen und Postleitzahlen'
+      description: 'Straßen werden gefunden, Hausnummern nicht.'
+    place:
+      label: 'Städte und Orte'
+      description: 'Nur Orte, bis eine geprüfte Adressquelle hinzukommt.'
+  pricing:
+    title: 'Abgerechnet pro Sitzung, nicht pro Tastendruck.'
+    lead: 'Eine Typeahead-Sitzung umfasst alle Vorschläge für eine Adresse und den Retrieve, der sie abschließt. Search- und Reverse-Aufrufe zählen als Anfragen.'
+    see_pricing: 'Preise ansehen'
+    compared_with: 'Verglichen mit'
+    and: 'und'
+    with_sources: ', mit Quellen.'
+    included: 'Jeden Monat enthalten'
+    allowance: '{sessions} Sitzungen und {requests} Anfragen'
+    beyond: 'Darüber hinaus'
+    enterprise: 'Enterprise wird per Vertrag bepreist. Quellenangaben für Datenquellen gelten in jedem Tarif.'
+  plans:
+    a_month: 'im Monat'
+    hard_cap: 'Feste Obergrenze, danach ein 429 mit Upgrade-Link'
+    overage: '{session} je {thousand} Sitzungen, {request} je {thousand} Anfragen'
+    credit_required: 'Hinweis „Powered by MapsHQ“ erforderlich'
+    no_credit: 'Kein MapsHQ-Hinweis erforderlich'
+    ip_included: 'IP-Geolokalisierung inklusive'
+    ip_paid: 'IP-Geolokalisierung in bezahlten Tarifen'
+  dx:
+    title: 'Eine kleine Oberfläche mit stabilem Vertrag.'
+    tsmaps_title: 'Funktioniert unverändert mit ts-maps'
+    tsmaps_body: 'Search und Reverse sprechen den Gazetteer-Vertrag von ts-maps; dessen Geocoder braucht also eine Basis-URL und einen Schlüssel, aber keinen MapsHQ-spezifischen Code.'
+    additive_title: 'Nur Ergänzungen innerhalb von /v1'
+    additive_body: 'Nur neue Endpunkte, optionale Parameter und Felder. Eine inkompatible Änderung wird zu /v2, und /v1 bleibt danach mindestens 12 Monate bestehen.'
+    headers_title: 'Header, die sich selbst erklären'
+    headers_body: 'Antworten tragen eine Request-ID, die standardisierten RateLimit-Felder und die ID des Datenstands, der geantwortet hat.'
+    errors_title: 'Fehler, die ein Programm lesen kann'
+    errors_body: 'Jeder Fehler ist Problem-JSON mit einem stabilen Code und einer Request-ID, die sich angeben lässt.'
+  cta:
+    title: 'Der Free-Tarif ist die Testphase.'
+    body: '{sessions} Sitzungen und {requests} Anfragen im Monat für {price}.'
