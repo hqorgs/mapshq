@@ -1166,6 +1166,8 @@ declare module '@stacksjs/database' {
       steps: unknown
       id_stability: unknown
       gate: unknown
+      trigger: "manual" | "refresh"
+      report: unknown
     }
     job_batches: {
       // columns

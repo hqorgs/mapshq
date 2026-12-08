@@ -44,6 +44,10 @@ export default function (): void {
   // 15th) or DB-IP (monthly) has published; otherwise a few HEAD requests.
   schedule.job('RefreshIpDatabaseJob').dailyAt('04:30')
 
+  // The scheduled index refresh (#42): a newer Overture release is built, gated
+  // and published (or held for approval); stale data raises an alert.
+  schedule.job('CheckSourceReleasesJob').dailyAt('05:15')
+
   // Hourly tile freshness, TileJSON validity and build-status check (#170).
   schedule.job('CheckTileFreshnessJob').hourly()
 

@@ -59,6 +59,10 @@ export interface StartBuildOptions {
   gate?: { override?: string, golden?: boolean, coverage?: boolean, upload?: boolean }
   /** Per staging mapping, a local copy of the release's files to read instead of its release path. */
   inputs?: Readonly<Record<string, string>>
+  /** The Overture release to stage from; `config.mapshq.build.overtureRelease` by default. */
+  overture?: string
+  /** What started the build (#42); `manual` by default. */
+  trigger?: 'manual' | 'refresh'
 }
 
 export interface StartedBuild {
@@ -75,7 +79,7 @@ export interface StartedBuild {
  * and countries without an approved or conditional address source.
  */
 export async function startBuild(options: StartBuildOptions): Promise<StartedBuild> {
-  const overture = buildConfig().overtureRelease
+  const overture = options.overture ?? buildConfig().overtureRelease
   buildDir(options.release) // validates the release id
   const countries = options.countries?.length ? [...options.countries] : buildableCountries(config.mapshq.countries)
   if (!countries.length)
@@ -88,7 +92,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
     throw new BuildRefused([`build ${options.release} is ${existing.status}; a release is never rebuilt once it has been uploaded`])
 
   const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
-  const build = existing ?? await IndexBuild.create({ release: options.release })
+  const build = existing ?? await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
   const buildId = build.id as number
   await attachSourceReleases(buildId, releaseIds)
 
@@ -158,7 +162,7 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
   }
 }
 
-function parseWithout(raw: string | undefined): OptionalPart[] {
+export function parseWithout(raw: string | undefined): OptionalPart[] {
   if (!raw) return []
   const parts = raw.split(',').map(p => p.trim()).filter(Boolean)
   const bad = parts.filter(p => !(OPTIONAL_PARTS as readonly string[]).includes(p))

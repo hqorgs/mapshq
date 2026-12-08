@@ -40,5 +40,9 @@ export default defineModel({
     idStability: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
     // The release gate's report (#40, app/Data/Gate.ts `GateReport`), including an override and its reason.
     gate: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
+    // What started the build: `manual` (buddy maps:build) or `refresh`, the scheduled refresh (#42).
+    trigger: { required: true, fillable: true, default: 'manual', validation: { rule: schema.enum(['manual', 'refresh']) }, factory: () => 'manual' },
+    // The build report (#42, app/Data/Refresh.ts `BuildReport`): outcome, per-country diff, golden and coverage figures, duration, cost.
+    report: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },
 } as const)

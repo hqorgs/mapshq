@@ -588,6 +588,27 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "trigger",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "manual",
+            "enumValues": [
+              "manual",
+              "refresh"
+            ]
+          },
+          {
+            "name": "report",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -5584,7 +5605,7 @@
       }
     ]
   },
-  "hash": "ae312c5bcf66dc5148de50e68506205e258766f8761e81850d27b48ce5e916e3",
+  "hash": "0c6b51d874b68f724f20c514cdbd458b3c4bccdf841ce2ef17b976cf9bec9302",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T06:36:16.128Z"
+  "updatedAt": "2026-12-08T06:48:59.915Z"
 }

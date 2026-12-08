@@ -51,6 +51,44 @@ path.
 With the `sync` queue driver (development) the command runs the whole build before it returns. With
 `database` or `redis`, it returns once the batch is queued, and the builds queue's workers do the work.
 
+## Scheduled refresh (#42)
+
+```sh
+buddy maps:refresh --dry-run      # is there a newer Overture release, and could its build start now?
+buddy maps:refresh                # start it (also with the schedule off)
+buddy maps:refresh --overture 2026-12-16.0 --stale-check
+```
+
+`CheckSourceReleasesJob` runs daily (`app/Scheduler.ts`, 05:15) when `MAPS_REFRESH_ENABLED=true`
+(`app/Data/Refresh.ts`):
+
+- It lists the public Overture bucket anonymously and takes the newest release whose addresses
+  theme has landed. A release is only newer than the newest Overture version any build was pinned
+  to (`index_build_source_releases`), so a refresh that failed is not retried by itself: resume it
+  with `buddy maps:build --release <id> --resume`.
+- No refresh starts while a build is `queued`, working, or at `gating` (gated and waiting); the
+  check and the start run under a cache lock, and release ids are unique, so two checks at once
+  cannot start two builds.
+- `RefreshIndexJob` starts the build with the Overture release id as the release id and
+  `trigger = refresh`, for every launch country with an approved or conditional source.
+- `MAPS_REFRESH_PUBLISH=auto` uploads a release that passes the gate and moves `latest.json`.
+  `approval` (the default) keeps it at `gating` until `buddy maps:gate --release <id>` publishes it.
+  How the serving box picks up a new `latest.json` is #41.
+- The same daily run mails an alert when no build has been published within
+  `MAPS_REFRESH_STALE_DAYS` (45).
+
+Every build, refresh or not, ends with a report (`app/Data/BuildReport.ts`), stored on
+`index_builds.report` and mailed to `MAPS_REFRESH_REPORT_EMAIL`. It is written after the release gate
+(published, waiting for approval, kept local or failed) and when countries or the assembly fail. It
+holds:
+
+- the outcome, and the failures in plain sentences;
+- per country, the counts against the previous release, golden-query recall (clean and with a
+  typo) and the coverage round trip;
+- the duration, and the builder cost at `MAPS_BUILDER_HOURLY_COST` dollars an hour.
+
+Where the builds queue runs, the builder machine, is #38.
+
 ## Steps per country
 
 | Step | Job | Reads | Writes | Rules |

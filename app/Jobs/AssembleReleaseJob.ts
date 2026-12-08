@@ -5,6 +5,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { assembleRelease } from '../Data/Assemble'
 import { enterStatus, failBuild, loadBuild, parseSteps } from '../Data/BuildProgress'
+import { reportBuild } from '../Data/BuildReport'
 import { MANIFEST_FILE } from '../Data/Manifest'
 import { pendingCountries, unfinishedSummary } from '../Data/Orchestration'
 import { releaseDir } from '../Search/release'
@@ -47,6 +48,7 @@ export default new Job({
       const message = `${pending.length} of ${countries.length} countries did not finish: ${unfinishedSummary(steps, countries).join(', ')}. Run buddy maps:build --release ${build.release} --resume to finish them.${last}`
       await failBuild(build, new Error(message))
       log.error(`[job] AssembleReleaseJob ${build.release}: ${message}`)
+      await reportBuild(payload.indexBuildId)
       return
     }
 
@@ -65,6 +67,7 @@ export default new Job({
     }
     catch (error) {
       await failBuild(loadBuild(payload.indexBuildId), error)
+      await reportBuild(payload.indexBuildId)
       throw error
     }
 

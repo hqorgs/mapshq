@@ -701,6 +701,32 @@ const envSchema = defineEnv({
     default: false,
   },
 
+  // Scheduled index refresh (#42, config/mapshq.ts `refresh`).
+  MAPS_REFRESH_ENABLED: {
+    validation: schema.boolean(),
+    default: false,
+  },
+
+  MAPS_REFRESH_PUBLISH: {
+    validation: schema.enum(['auto', 'approval']),
+    default: 'approval',
+  },
+
+  MAPS_REFRESH_STALE_DAYS: {
+    validation: schema.number(),
+    default: 45,
+  },
+
+  MAPS_REFRESH_REPORT_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  MAPS_BUILDER_HOURLY_COST: {
+    validation: schema.number(),
+    default: 0,
+  },
+
   MAPS_RELEASE_POINTER: {
     validation: schema.string(),
     default: 'storage/maps/current.json',

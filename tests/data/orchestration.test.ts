@@ -4,17 +4,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { Storage } from '@stacksjs/storage'
+import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { startBuild } from '../../app/Commands/MapsBuild'
+import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
 import { alreadyPassed } from '../../app/Data/BuildState'
 import { markStep, parseSteps } from '../../app/Data/BuildProgress'
 import { duckdbExec } from '../../app/Data/duckdb'
 import { readManifest } from '../../app/Data/Manifest'
 import { BuildRefused, buildableCountries, countryDone, parseCountries, pendingCountries, unfinishedSummary } from '../../app/Data/Orchestration'
+import { gateAndPublish } from '../../app/Data/Publish'
+import { checkRefreshFreshness, decideRefresh, startRefresh } from '../../app/Data/Refresh'
 import { stagedFile } from '../../app/Data/Staging'
 import { OVERTURE_DATASETS } from '../../app/Data/sources/overture'
 import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
+import { releaseDir } from '../../app/Search/release'
 
 // Two countries through every step, twice, with DuckDB processes for each.
 setDefaultTimeout(240_000)
@@ -166,5 +172,94 @@ describe('maps:build (#37)', () => {
     const third = await startBuild({ ...options, resume: true })
     expect(third.dispatched).toEqual([])
     expect(IndexBuild.find(first.buildId)!.status).toBe('gating')
+  })
+})
+
+/** An anonymous S3 listing of the Overture bucket: `releases`, of which `withAddresses` have the addresses theme. */
+function overtureBucket(releases: string[], withAddresses: string[]) {
+  return async (url: string): Promise<Response> => {
+    const u = new URL(url)
+    const prefix = u.searchParams.get('prefix') ?? ''
+    if (prefix === 'release/')
+      return new Response(`<ListBucketResult><CommonPrefixes><Prefix>release/</Prefix></CommonPrefixes>${releases.map(r => `<CommonPrefixes><Prefix>release/${r}/</Prefix></CommonPrefixes>`).join('')}</ListBucketResult>`)
+    const id = prefix.split('/')[1]!
+    return new Response(`<ListBucketResult><KeyCount>${withAddresses.includes(id) ? 1 : 0}</KeyCount></ListBucketResult>`)
+  }
+}
+
+describe('scheduled refresh (#42)', () => {
+  const OPS = 'ops@example.test'
+  const savedRefresh = { ...config.mapshq.refresh }
+  const refresh = config.mapshq.refresh as { enabled: boolean, publish: 'auto' | 'approval', reportEmail: string }
+  const inputs = { 'overture-addresses': input }
+  beforeAll(async () => {
+    // The markStep race above leaves a build that never ran; queued, it would hold the refresh lock.
+    await IndexBuild.where('release', 'test-steps-race').first()!.delete()
+    Object.assign(refresh, { enabled: true, publish: 'auto', reportEmail: OPS })
+    Storage.configure(ARTIFACT_DISK, { driver: 'local', root: join(root, 'bucket'), visibility: 'private' })
+    ;(config.mapshq.artifacts as { bucket: string }).bucket = 'refresh-test'
+  })
+  afterAll(() => {
+    Object.assign(config.mapshq.refresh, savedRefresh)
+    Storage.reset()
+  })
+
+  it('waits for a build held for approval, refuses to publish a release that fails the gate, then publishes two releases in a row', async () => {
+    mailFake()
+    const pinned = config.mapshq.build.overtureRelease
+    const december = overtureBucket(['2026-10-21.0', pinned, '2026-12-16.0', '2027-01-13.0'], ['2026-10-21.0', pinned, '2026-12-16.0'])
+
+    // The orchestrated build above passed its gate and was kept local: it holds the lock.
+    expect(await decideRefresh({ fetch: december })).toMatchObject({ action: 'busy', overture: '2026-12-16.0', pinned })
+    expect(await startRefresh('2026-12-16.0', { inputs, without: WITHOUT })).toEqual({ started: false, reason: 'build test-orchestrated is gating' })
+
+    // Approving it (maps:gate) publishes it and frees the lock.
+    const held = IndexBuild.where('release', 'test-orchestrated').first()!
+    await gateAndPublish(held.id as number, { dir: releaseDir('test-orchestrated'), countries: ['FR', 'LU'], golden: false })
+    expect(IndexBuild.find(held.id as number)!.status).toBe('uploaded')
+    expect(await decideRefresh({ fetch: december })).toEqual({ action: 'start', overture: '2026-12-16.0', pinned })
+
+    // FR's golden queries are real Paris addresses this toy release cannot answer: the gate fails it.
+    const failed = await startRefresh('2026-12-16.0', { inputs, without: WITHOUT })
+    expect(failed).toMatchObject({ started: true, release: '2026-12-16.0', dispatched: ['FR', 'LU'] })
+    const failedBuild = IndexBuild.where('release', '2026-12-16.0').first()!
+    expect(failedBuild.status).toBe('failed')
+    expect(failedBuild.trigger).toBe('refresh')
+    expect((await readLatest())?.release).toBe('test-orchestrated')
+    const failedReport = JSON.parse(String(failedBuild.report))
+    expect(failedReport).toMatchObject({ release: '2026-12-16.0', trigger: 'refresh', outcome: 'failed', previous: 'test-orchestrated' })
+    expect(failedReport.problems.join(' ')).toContain('FR: clean recall@1')
+    expect(failedReport.countries.find((c: { country: string }) => c.country === 'LU').metrics.find((m: { metric: string }) => m.metric === 'addressPoints')).toMatchObject({ previous: 3, current: 3, change: 0 })
+    const failedMail = emailsTo(OPS).find(m => String(m.subject).includes('2026-12-16.0'))!
+    expect(String(failedMail.subject)).toBe('MapsHQ build 2026-12-16.0: failed')
+    expect(String(failedMail.text ?? failedMail.html)).toContain('FR: clean recall@1')
+
+    // A failed refresh is not retried by itself: its release counts as built until someone resumes it.
+    expect(await decideRefresh({ fetch: december })).toMatchObject({ action: 'none', pinned: '2026-12-16.0' })
+
+    // FR's source is withdrawn; the next two Overture releases build LU alone, and publish without anyone stepping in.
+    await DataSource.where('slug', 'overture-fr').first()!.update({ status: 'blocked' })
+    for (const [release, previous] of [['2027-01-13.0', 'test-orchestrated'], ['2027-02-10.0', '2027-01-13.0']] as const) {
+      const bucket = overtureBucket(['2026-12-16.0', '2027-01-13.0', '2027-02-10.0'], ['2026-12-16.0', '2027-01-13.0', ...(release === '2027-02-10.0' ? ['2027-02-10.0'] : [])])
+      const decision = await decideRefresh({ fetch: bucket })
+      expect(decision).toMatchObject({ action: 'start', overture: release })
+      expect(await startRefresh(release, { inputs, without: WITHOUT })).toMatchObject({ started: true, dispatched: ['LU'] })
+      const built = IndexBuild.where('release', release).first()!
+      expect(built.status).toBe('uploaded')
+      expect((await readLatest())?.release).toBe(release)
+      const report = JSON.parse(String(built.report))
+      expect(report).toMatchObject({ outcome: 'published', previous, problems: [] })
+      expect(report.warnings).toContain('Luxembourg (LU) has no golden queries, so its relevance is not checked.')
+      expect(report.countries.map((c: { country: string }) => c.country)).toEqual(['LU'])
+      expect(emailsTo(OPS).some(m => String(m.subject) === `MapsHQ build ${release}: published`)).toBe(true)
+    }
+
+    // Fresh now; with a shortened threshold, ten days on, the stale alert goes out.
+    expect((await checkRefreshFreshness()).stale).toBe(false)
+    const later = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
+    const stale = await checkRefreshFreshness({ now: later, staleDays: 5 })
+    expect(stale).toMatchObject({ stale: true, alerted: true, lastSuccess: { release: '2027-02-10.0' } })
+    expect(emailsTo(OPS).some(m => String(m.subject) === 'MapsHQ data is stale: no published build in 5 days')).toBe(true)
+    restoreMail()
   })
 })

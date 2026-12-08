@@ -437,6 +437,26 @@ const mapshq = {
   },
 
   /**
+   * The scheduled refresh (#42, app/Data/Refresh.ts). Once a day the scheduler
+   * looks for an Overture release newer than the newest one a build was pinned
+   * to and, when there is one, builds it on the builds queue and gates it.
+   * `publish: 'auto'` uploads a release that passes and moves `latest.json`;
+   * `'approval'` keeps it local until `buddy maps:gate --release <id>`.
+   * Every build gets a report, mailed to `reportEmail` when it is set; no
+   * successful build in `staleDays` raises an alert there.
+   */
+  refresh: {
+    enabled: String(env.MAPS_REFRESH_ENABLED) === 'true',
+    publish: (env.MAPS_REFRESH_PUBLISH === 'auto' ? 'auto' : 'approval') as 'auto' | 'approval',
+    staleDays: Number(env.MAPS_REFRESH_STALE_DAYS ?? 45),
+    reportEmail: env.MAPS_REFRESH_REPORT_EMAIL || '',
+    /** What an hour of the builder machine (#38) costs, in US dollars, for the report's cost line; 0 leaves cost out. */
+    builderHourlyCost: Number(env.MAPS_BUILDER_HOURLY_COST ?? 0),
+    /** The public Overture bucket, listed (anonymously) to find new releases. */
+    overtureBucketUrl: 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com',
+  },
+
+  /**
    * The release gate (#40, app/Data/Gate.ts): what blocks a release before
    * `latest.json` moves to it. Counts are compared with the last published
    * build, per country; the golden queries use `golden.thresholds` above.
