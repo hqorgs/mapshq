@@ -115,6 +115,9 @@ const actionError = state('')
 const busy = state(false)
 // Set once the API refuses a change for the member's role (`keys.manage`).
 const manageRefused = state('')
+// The signed-in person has not verified their email address (#71): keys can
+// be seen, changed and revoked, but creating and rotating one wait for it.
+const unverified = state(false)
 
 const newProjectName = state('')
 const projectError = state('')
@@ -256,7 +259,8 @@ function lines(text: string): string[] {
 }
 
 async function load(): Promise<void> {
-  const { status, data } = await call('/api/projects')
+  const [{ status, data }, me] = await Promise.all([call('/api/projects'), call('/me')])
+  unverified.set(me.status === 200 && !me.data?.email_verified_at)
   if (status === 403) {
     // An unverified email, a second factor the team requires, terms the team
     // has not accepted, or a role without `keys.view`: the API says which.
@@ -507,6 +511,11 @@ load()
     <p class="mt-1 text-fg-muted">You can see this team's keys. Owners, admins and members create, change, rotate and revoke them.</p>
   </div>
 
+  <div :if="canManage() && unverified()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-keys="unverified">
+    <p>Verify your email address to create or rotate keys.</p>
+    <p class="mt-1 text-fg-muted">Open the link we sent when you signed up. <a href="/email/verify" class="text-link underline underline-offset-4 hover:text-link-hover">Send it again</a></p>
+  </div>
+
   <div :if="projects().length === 0" data-keys="no-projects">
     <EmptyState title="No projects yet" description="Keys belong to a project: one per app or environment, such as Checkout or Staging. Create one to issue its first key.">
       <form :if="canManage()" @submit="createProject" class="flex flex-wrap gap-3 items-end justify-center">
@@ -530,7 +539,7 @@ load()
       </div>
       <div class="flex flex-wrap gap-3 items-center">
         <p class="text-fg-muted text-xs">{{ activeKeys().length }} of {{ keyRules.maxPerProject }} active keys</p>
-        <button :if="canManage()" type="button" :disabled="atLimit()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60" data-keys="create">Create key</button>
+        <button :if="canManage()" type="button" :disabled="atLimit() || unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60" data-keys="create">Create key</button>
       </div>
     </div>
     <p :if="canManage() && atLimit()" class="mt-2 text-warning text-xs">This project has {{ keyRules.maxPerProject }} active keys, the most it can have. Revoke one to create another.</p>
@@ -541,7 +550,7 @@ load()
 
       <div :if="!keysLoading() && !keysError() && activeKeys().length === 0" data-keys="empty">
         <EmptyState title="No active keys" :description="canManage() ? 'Create a publishable key for your website or app, or a secret key for your server.' : 'This project has no active keys yet.'">
-          <button :if="canManage()" type="button" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create key</button>
+          <button :if="canManage()" type="button" :disabled="unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Create key</button>
         </EmptyState>
       </div>
 
@@ -584,7 +593,7 @@ load()
               <td class="px-4 py-3 text-right whitespace-nowrap align-top">
                 <div :if="canManage() && !key.revokedAt" class="flex gap-2 justify-end">
                   <button type="button" @click="openEdit(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Edit</button>
-                  <button :if="keyState(key) === 'active'" type="button" @click="openRotate(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rotate</button>
+                  <button :if="keyState(key) === 'active' && !unverified()" type="button" @click="openRotate(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rotate</button>
                   <button type="button" @click="revoking.set(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Revoke</button>
                 </div>
               </td>

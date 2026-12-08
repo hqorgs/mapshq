@@ -57,6 +57,8 @@ declare module '@stacksjs/events' {
  */
 export default defineEvents({
   // eventName: ['Listener1', 'Listener2'] -> listeners resolve from ./app/Listeners/*, then ./app/Actions/*
+  // Also app/Listeners/Legal/RecordSignupTerms.ts (#87) and
+  // app/Listeners/Projects/CreateDefaultProject.ts (#71), each declaring its own `listensTo`.
   'user:registered': ['SendWelcomeEmail'],
   // Customer webhooks (#86) listen to the events below from app/Listeners/Webhooks/,
   // and batch mail (#143) from app/Listeners/Batch/, each declaring its own `listensTo`.

@@ -1,0 +1,16 @@
+<script server>
+/**
+ * Where a mailed password-reset link lands (#71), at
+ * `/password/reset/{token}`, on the marketing layout. The framework's
+ * container posts the new password to `POST /password/reset` (five a minute);
+ * the token is single-use and expires after config/auth.ts
+ * `passwordReset.expire` minutes.
+ */
+const pageTitle = 'Choose a new password'
+const noindex = true
+</script>
+
+@extends('default')
+@section('content')
+<ResetPasswordDashboard />
+@endsection

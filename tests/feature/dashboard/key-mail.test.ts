@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { clearApiKeyCache, verifyApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
 import { bootAppListeners } from '@stacksjs/events'
 import { actingAs, emailsTo, mailFake, restoreMail, sentEmails } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
@@ -53,6 +54,8 @@ describe('key change emails and the rotation overlap (#105, #122)', () => {
     const team = await Team.create({ name: 'Key Mail Co' })
     for (const role of ['owner', 'admin', 'member', 'viewer'] as Role[]) {
       const user = await User.create({ name: `KeyMail${role}`, email: `keymail-${role}@keys.test`, password: 'correct horse battery staple' })
+      // Verified, as creating and rotating keys need (#71).
+      await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(user.id)).execute()
       people[role] = { id: Number(user.id), email: String(user.email) }
       await TeamMember.create({ team_id: team.id, user_id: user.id, role, status: 'active' })
     }

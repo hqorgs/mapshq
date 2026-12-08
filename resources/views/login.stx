@@ -1,0 +1,26 @@
+<script server>
+/**
+ * Sign in (#71), at `/login`, on the marketing layout (#114).
+ *
+ * The form is the framework's sign-in container: it posts to `POST /login`
+ * (five a minute per address, the same answer for an unknown email and a
+ * wrong password), asks for the second factor when the account has one (#72),
+ * offers a passkey, and returns to `?redirect=` or `?next=` on this site.
+ */
+import { config } from '@stacksjs/config'
+
+const pageTitle = 'Sign in'
+const pageDescription = 'Sign in to MapsHQ to manage your API keys, usage and billing.'
+const canonicalPath = '/login'
+const noindex = true
+const passkeys = config.auth?.passkeys?.enabled ? 'true' : ''
+</script>
+
+@extends('default')
+@section('content')
+<LoginDashboard passkeys="{{ passkeys }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
+  <template #social>
+    <SocialSignIn />
+  </template>
+</LoginDashboard>
+@endsection

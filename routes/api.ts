@@ -53,11 +53,12 @@ route.group({ prefix: '/projects', middleware: ['auth', 'team', 'terms', 'twoFac
   route.post('/{project}/archive', 'Actions/Project/ArchiveProjectAction').middleware(teamCan('projects.manage'))
   route.post('/{project}/restore', 'Actions/Project/RestoreProjectAction').middleware(teamCan('projects.manage'))
 
-  // API keys of a project (#70).
+  // API keys of a project (#70). Creating and rotating issue a new key, so they
+  // need a verified email address (#71); changing and revoking do not.
   route.get('/{project}/keys', 'Actions/ApiKey/ListApiKeysAction').middleware(teamCan('keys.view'))
-  route.post('/{project}/keys', 'Actions/ApiKey/CreateApiKeyAction').middleware(teamCan('keys.manage'))
+  route.post('/{project}/keys', 'Actions/ApiKey/CreateApiKeyAction').middleware(['verified', teamCan('keys.manage')])
   route.patch('/{project}/keys/{key}', 'Actions/ApiKey/UpdateApiKeyAction').middleware(teamCan('keys.manage'))
-  route.post('/{project}/keys/{key}/rotate', 'Actions/ApiKey/RotateApiKeyAction').middleware(teamCan('keys.manage'))
+  route.post('/{project}/keys/{key}/rotate', 'Actions/ApiKey/RotateApiKeyAction').middleware(['verified', teamCan('keys.manage')])
   route.post('/{project}/keys/{key}/revoke', 'Actions/ApiKey/RevokeApiKeyAction').middleware(teamCan('keys.manage'))
 })
 

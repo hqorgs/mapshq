@@ -957,7 +957,7 @@
             "name": "name",
             "type": "string",
             "isPrimaryKey": false,
-            "isUnique": true,
+            "isUnique": false,
             "isNullable": false,
             "hasDefault": false,
             "maxLength": 100
@@ -1126,13 +1126,6 @@
           }
         ],
         "indexes": [
-          {
-            "name": "teams_name_unique",
-            "columns": [
-              "name"
-            ],
-            "type": "unique"
-          },
           {
             "name": "teams_uuid_unique",
             "columns": [
@@ -5622,7 +5615,7 @@
       }
     ]
   },
-  "hash": "b4f5d1f16b40e476040573074f8d32528d0dc90a23e04b889b6f53838aaf8374",
+  "hash": "5c454062610324d91670dea3f18a7efd688dc27bad6c784af66cbaafc2babd71",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T06:56:57.984Z"
+  "updatedAt": "2026-12-08T07:41:06.768Z"
 }

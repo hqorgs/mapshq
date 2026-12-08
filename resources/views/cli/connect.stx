@@ -19,7 +19,7 @@ import type { ApprovableTeam } from '~/app/Hq/approval'
 // it could be agreed with by somebody who was sent the link and has no
 // terminal at all.
 const code = new URLSearchParams(useRoute().query).get('code') || ''
-const status = state('loading') // loading | signed-out | invalid | no-team | ready | connected
+const status = state('loading') // loading | signed-out | invalid | no-team | unverified | ready | connected
 const appName = state('')
 const teams = state<ApprovableTeam[]>([])
 const team = state('')
@@ -52,6 +52,11 @@ async function describe(): Promise<void> {
       return
     }
     appName.set(String(data.app))
+    if (data.verified === false) {
+      // Connecting issues keys, which need a verified email address (#71).
+      status.set('unverified')
+      return
+    }
     teams.set(Array.isArray(data.teams) ? data.teams : [])
     if (teams().length === 0) {
       status.set('no-team')
@@ -124,6 +129,12 @@ describe()
     <div :if="status() === 'invalid'" class="text-center">
       <h1 class="font-semibold text-fg text-xl tracking-tight">This link is no longer valid</h1>
       <p class="mt-2 text-fg-muted text-sm">A connection request lasts ten minutes and can be approved once. Run <code>buddy hq:connect mapshq</code> again to get a new one.</p>
+    </div>
+
+    <div :if="status() === 'unverified'" class="text-center">
+      <h1 class="font-semibold text-fg text-xl tracking-tight">Verify your email to connect {{ appName() }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">Connecting an app issues API keys, which need a verified email address. Open the link we sent when you signed up, then reload this page. The request in your terminal lasts ten minutes.</p>
+      <a href="/email/verify" class="inline-block mt-6 text-link text-sm underline underline-offset-4 hover:text-link-hover">Send the link again</a>
     </div>
 
     <div :if="status() === 'no-team'" class="text-center">

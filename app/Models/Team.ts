@@ -50,9 +50,11 @@ export default defineModel({
   hasMany: ['TeamMember', 'TeamInvitation'],
 
   attributes: {
+    // Not unique (#71): every sign-up gets a personal team named after its
+    // owner ("Ada's Team"), so a unique name refused the second person called
+    // Ada. Teams are told apart by id and uuid; the name is only a label.
     name: {
       order: 1,
-      unique: true,
       fillable: true,
       validation: {
         rule: schema.string().required().min(2).max(100),
@@ -160,8 +162,9 @@ export default defineModel({
     },
 
     // The project the dashboard opens on when none is chosen (#125): its keys
-    // and usage come first. Written only by UpdateTeamSettingsAction, which
-    // checks the project is the team's own and not archived; archiving it
+    // and usage come first. Written by UpdateTeamSettingsAction, which
+    // checks the project is the team's own and not archived, and at sign-up
+    // by app/Listeners/Projects/CreateDefaultProject.ts (#71); archiving it
     // clears this.
     defaultProjectId: {
       order: 11,

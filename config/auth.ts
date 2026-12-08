@@ -192,6 +192,20 @@ export default {
   },
 
   /**
+   * Email verification (#71). Signing up mails a link to the address given;
+   * opening it marks the address verified and lands on /email/verify, which
+   * says how it went. Creating or rotating an API key, and changing the plan,
+   * need a verified address (`verified` in routes/api.ts), so a key is never
+   * issued to a mailbox nobody has shown they read. A day is long enough for
+   * a link opened the next morning; the page resends one when it has expired.
+   */
+  emailVerification: {
+    expire: 24 * 60,
+    redirectTo: '/email/verify',
+    sendOnRegister: true,
+  },
+
+  /**
    * Magic-link (passwordless) sign-in. Off by default; parent-portal style
    * apps flip it on so low-friction audiences never need a password.
    */

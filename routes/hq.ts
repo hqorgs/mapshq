@@ -28,6 +28,11 @@ function json(data: unknown, status = 200): Response {
   })
 }
 
+/** Whether the signed-in person has opened the link their verification email carried (#71). */
+function emailVerified(user: { email_verified_at?: unknown }): boolean {
+  return user.email_verified_at !== null && user.email_verified_at !== undefined && user.email_verified_at !== ''
+}
+
 /** The router has already parsed the body, so hand the package what it read. */
 function hqRequest(request: any): HqRequest {
   return {
@@ -59,7 +64,7 @@ route.get('/api/cli/connect/{code}/describe', async (request: any) => {
   const described = await hq.describeConnect(String(request.params?.code ?? ''))
   if (!described)
     return json({ error: 'This connection request is no longer valid.' }, 404)
-  return json({ app: described.app, expires_at: new Date(described.expiresAt).toISOString(), teams: await approvableTeams(Number(user.id), described.app, request) })
+  return json({ app: described.app, expires_at: new Date(described.expiresAt).toISOString(), verified: emailVerified(user), teams: await approvableTeams(Number(user.id), described.app, request) })
 }).middleware('auth').rateLimit(30, 'minute')
 
 // Approving hands a project's keys to whoever holds the code, so it takes a
@@ -71,6 +76,10 @@ route.post('/api/cli/connect/{code}/approve', async (request: any) => {
   const user = await authenticatedUser(request)
   if (!user?.id)
     return json({ error: 'Sign in to approve this connection.' }, 401)
+  // Connecting issues keys, which need a verified email address (#71), as
+  // creating them in the dashboard does.
+  if (!emailVerified(user))
+    return json({ error: 'Verify your email address before connecting an app: open the link we sent when you signed up, then approve again.', reason: 'email_not_verified' }, 403)
 
   try {
     const member = await approvingMember(Number(user.id), request.jsonBody?.team, request)

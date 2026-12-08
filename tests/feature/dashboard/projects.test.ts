@@ -88,8 +88,11 @@ describe('projects page (#125): the flows it drives', () => {
   let outsider: { id: number }
   let teamId: number
 
+  /** A person with a verified email address, which creating keys needs (#71). */
   async function person(name: string) {
-    return User.create({ name, email: `${name.toLowerCase()}@projects-page.test`, password: 'correct horse battery staple' })
+    const user = await User.create({ name, email: `${name.toLowerCase()}@projects-page.test`, password: 'correct horse battery staple' })
+    await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(user.id)).execute()
+    return user
   }
 
   const listAll = async (as: { id: number } = people.owner): Promise<Project[]> => {

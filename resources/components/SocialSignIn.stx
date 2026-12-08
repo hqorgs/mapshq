@@ -1,0 +1,44 @@
+{{-- The social sign-in buttons on the sign-in and sign-up pages (#71, #73).
+
+  Only providers with their credentials in config/services.ts are offered
+  (`configuredSocialProviders()`), so a visitor never meets a button that
+  fails at the redirect. Each button starts the framework's
+  /auth/{provider}/redirect flow, which signs in an account already linked to
+  that provider, links it to the account with the same verified email, or
+  creates one. --}}
+<script server>
+import { configuredSocialProviders } from '@stacksjs/socials'
+
+const ICONS: Record<string, string> = {
+  github: 'i-hugeicons-github',
+  google: 'i-hugeicons-google',
+}
+
+export const providers = configuredSocialProviders().map(provider => ({
+  label: provider.label,
+  href: `/auth/${provider.name}/redirect`,
+  icon: ICONS[provider.name] ?? 'i-hugeicons-user-circle',
+}))
+</script>
+
+@if(providers.length)
+  <div class="mt-6" data-auth="social">
+    <div class="relative">
+      <div class="flex absolute inset-0 items-center" aria-hidden="true">
+        <div class="w-full border-neutral-200 border-t dark:border-neutral-800"></div>
+      </div>
+      <div class="flex relative justify-center text-sm">
+        {{-- The framework's auth card is white (neutral-900 dark); the label sits on it. --}}
+        <span class="px-4 text-fg-muted bg-white dark:bg-neutral-900">Or continue with</span>
+      </div>
+    </div>
+    <div class="grid gap-3 mt-6 {{ providers.length > 1 ? 'grid-cols-2' : 'grid-cols-1' }}">
+      @foreach(providers as provider)
+        <a href="{{ provider.href }}" class="flex gap-2 items-center justify-center px-3 py-2 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-border rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="size-5 {{ provider.icon }}" aria-hidden="true"></span>
+          <span>{{ provider.label }}</span>
+        </a>
+      @endforeach
+    </div>
+  </div>
+@endif

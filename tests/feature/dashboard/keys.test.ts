@@ -39,8 +39,11 @@ async function renderPage(): Promise<string> {
   return renderTemplate(PAGE, { options: await loadStxConfig(process.cwd()) })
 }
 
+/** A person with a verified email address, which creating and rotating keys need (#71). */
 async function person(name: string) {
-  return User.create({ name, email: `${name.toLowerCase()}@keys-page.test`, password: 'correct horse battery staple' })
+  const user = await User.create({ name, email: `${name.toLowerCase()}@keys-page.test`, password: 'correct horse battery staple' })
+  await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(user.id)).execute()
+  return user
 }
 
 /** A request carrying `key` the way a client sends it. */
@@ -60,7 +63,7 @@ describe('API keys page (#122): rendering', () => {
   })
 
   it('has the project picker, the key list, the create control and the empty states', () => {
-    for (const marker of ['project', 'list', 'create', 'empty', 'no-projects', 'forbidden', 'view-only', 'origin-warning', 'snippet', 'trend', 'overlap'])
+    for (const marker of ['project', 'list', 'create', 'empty', 'no-projects', 'forbidden', 'view-only', 'unverified', 'origin-warning', 'snippet', 'trend', 'overlap'])
       expect(html).toContain(`data-keys="${marker}"`)
     expect(html).toContain('data-stx-empty-state')
     expect(html).toContain('data-stx-code-block')

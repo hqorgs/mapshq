@@ -34,7 +34,10 @@ approve. The terminal then writes these to the app's `.env`:
 
 Owners, admins and members of the team. A role needs both `projects.manage` and
 `keys.manage` (`teamPermissions` in `config/mapshq.ts`), so billing members and viewers
-cannot. The team must have accepted the current terms of service.
+cannot. The team must have accepted the current terms of service, and the person approving
+must have verified their email address: connecting issues keys, which wait for a verified
+address as they do in the dashboard (#71). Until then the page asks them to open the link
+from their sign-up email and reload.
 
 ## How the approval is protected
 
@@ -66,6 +69,6 @@ cannot. The team must have accepted the current terms of service.
 ]
 ```
 
-The approve route answers 403 when the member may not connect apps or the terms are not
-accepted, 404 for a team they are not in, 409 for an archived project, a full project or a
+The approve route answers 403 when the member may not connect apps, the terms are not
+accepted or their email address is not verified (`reason: email_not_verified`), 404 for a team they are not in, 409 for an archived project, a full project or a
 request already approved, 410 once it has expired, and 422 for a wrong confirmation code.

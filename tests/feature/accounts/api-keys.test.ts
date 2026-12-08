@@ -16,6 +16,8 @@ let project: string
 
 async function member(name: string) {
   const user = await User.create({ name, email: `${name.toLowerCase()}@example.test`, password: 'correct horse battery staple' })
+  // Verified, as creating keys needs (#71).
+  await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(user.id)).execute()
   const team = await Team.create({ name: `${name} Co` })
   await TeamMember.create({ team_id: team.id, user_id: user.id, role: 'owner', status: 'active' })
   await recordTermsAcceptance(team.id, currentTermsVersion())

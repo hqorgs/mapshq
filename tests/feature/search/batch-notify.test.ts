@@ -50,6 +50,8 @@ describe('batch notifications (#143)', () => {
 
   async function person(name: string) {
     const user = await User.create({ name, email: `${name.toLowerCase()}@notify.test`, password: 'correct horse battery staple' })
+    // Verified, as creating keys needs (#71).
+    await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(user.id)).execute()
     return { id: Number(user.id), email: String(user.email) }
   }
 

@@ -207,7 +207,7 @@ function publishableKey(): KeySummary | undefined {
 function steps(): Array<{ id: string, title: string, detail: string, state: StepState, href: string, action: string }> {
   const keyState = (test: (k: KeySummary) => boolean): StepState => keys() === null ? 'unknown' : liveKeys().some(test) ? 'done' : 'todo'
   return [
-    { id: 'email', title: 'Verify your email', detail: 'Open the link we sent when you signed up. Paid plans and some settings need a verified address.', state: emailVerified(), href: '', action: '' },
+    { id: 'email', title: 'Verify your email', detail: 'Open the link we sent when you signed up. API keys and paid plans need a verified address.', state: emailVerified(), href: '/email/verify', action: 'Send the link again' },
     { id: 'key', title: 'Create an API key', detail: 'A publishable key for the browser, a secret key for your server.', state: keyState(() => true), href: '/dashboard/keys', action: 'Create a key' },
     { id: 'request', title: 'Make a first request', detail: 'Send any request with one of your keys; it is counted here once it reaches the meter.', state: hasTraffic() || liveKeys().some(k => Boolean(k.lastUsedAt)) ? 'done' : 'todo', href: '', action: '' },
     { id: 'origin', title: 'Add an origin restriction', detail: 'List the sites a key may be used from, so a copied key is useless anywhere else.', state: keyState(k => Array.isArray(k.allowedOrigins) && k.allowedOrigins.length > 0), href: '/dashboard/keys', action: 'Edit your keys' },

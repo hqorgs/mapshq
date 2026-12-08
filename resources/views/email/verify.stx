@@ -1,0 +1,123 @@
+<script server>
+/**
+ * Email verification (#71), at `/email/verify`.
+ *
+ * Signing up mails a link to `/verify-email/{id}/{token}`; opening it marks
+ * the address verified and lands here (config/auth.ts
+ * `emailVerification.redirectTo`) with `?verified=1`, or `?verified=0` when
+ * the link was wrong, used or expired. Without either, a signed-in person sees
+ * whether their address is verified and can have the link sent again
+ * (`POST /email/verification-notification`, three a minute). API keys, app
+ * connections and plan changes wait for a verified address.
+ */
+const pageTitle = 'Verify your email'
+const noindex = true
+const outcome = typeof query !== 'undefined' && query && typeof query.verified === 'string' ? query.verified : ''
+
+defineClientPayload({ outcome })
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+// loading | verified | pending | invalid | signed-out
+const status = state('loading')
+const email = state('')
+const busy = state(false)
+const notice = state('')
+const error = state('')
+
+async function load(): Promise<void> {
+  try {
+    const res = await fetch('/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    const me = res.ok ? await res.json().catch(() => null) : null
+    const signedIn = Boolean(me?.id)
+    email.set(signedIn ? String(me.email ?? '') : '')
+    if (outcome === '1' || (signedIn && me.email_verified_at))
+      status.set('verified')
+    else if (outcome === '0')
+      status.set('invalid')
+    else
+      status.set(signedIn ? 'pending' : 'signed-out')
+  }
+  catch {
+    status.set(outcome === '1' ? 'verified' : outcome === '0' ? 'invalid' : 'signed-out')
+  }
+}
+
+async function resend(): Promise<void> {
+  if (busy())
+    return
+  busy.set(true)
+  notice.set('')
+  error.set('')
+  try {
+    const res = await fetch('/email/verification-notification', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: '{}',
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401) {
+      navigate(`/login?next=${encodeURIComponent('/email/verify')}`)
+      return
+    }
+    if (res.status === 429) {
+      error.set('A link was sent moments ago. Wait a minute before asking for another.')
+      return
+    }
+    if (!res.ok) {
+      error.set(String(data?.message || data?.error || 'The link could not be sent. Please try again.'))
+      return
+    }
+    status.set('pending')
+    notice.set(`We sent a new link${email() ? ` to ${email()}` : ''}. It works for a day.`)
+  }
+  catch {
+    error.set('Network error. Please try again.')
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+load()
+</script>
+
+@extends('default')
+@section('content')
+<div class="flex items-center justify-center px-6 py-16 min-h-[70dvh]">
+  <div class="max-w-md w-full text-center" :data-verify-status="status()">
+    <p :if="status() === 'loading'" class="text-fg-muted text-sm">Checking your email address…</p>
+
+    <div :if="status() === 'verified'">
+      <h1 class="font-semibold text-fg text-2xl tracking-tight">Your email is verified</h1>
+      <p class="mt-3 text-fg-muted text-sm">You can now create API keys and connect apps.</p>
+      <a href="/dashboard/keys" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create your first key</a>
+    </div>
+
+    <div :if="status() === 'pending'">
+      <h1 class="font-semibold text-fg text-2xl tracking-tight">Check your inbox</h1>
+      <p class="mt-3 text-fg-muted text-sm">We sent a link to <strong :if="email()" class="text-fg">{{ email() }}</strong><span :if="!email()">your email address</span> when you signed up. Open it to verify the address; API keys wait for it.</p>
+    </div>
+
+    <div :if="status() === 'invalid'">
+      <h1 class="font-semibold text-fg text-2xl tracking-tight">This link does not work</h1>
+      <p class="mt-3 text-fg-muted text-sm">It may have expired after a day, been used already, or been replaced by a newer one. Ask for a new link below.</p>
+    </div>
+
+    <div :if="status() === 'signed-out'">
+      <h1 class="font-semibold text-fg text-2xl tracking-tight">Sign in to verify your email</h1>
+      <p class="mt-3 text-fg-muted text-sm">Sign in and come back here to see whether your address is verified, or to get a new link.</p>
+      <a href="/login?next=%2Femail%2Fverify" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Sign in</a>
+    </div>
+
+    <div :if="status() === 'pending' || (status() === 'invalid' && email())" class="mt-6">
+      <div :if="notice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ notice() }}</div>
+      <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
+      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-verify="resend">Send a new link</button>
+    </div>
+  </div>
+</div>
+@endsection
