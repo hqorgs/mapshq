@@ -6,6 +6,7 @@
 // would make every compilation that touches a name resolve every module.
 export const middleware = {
   'DevelopmentOnly': '../../../app/Middleware/DevelopmentOnly.ts',
+  'EnsurePermanentEntitlement': '../../../app/Middleware/EnsurePermanentEntitlement.ts',
   'EnsureTermsAccepted': '../../../app/Middleware/EnsureTermsAccepted.ts',
   'MeterUsage': '../../../app/Middleware/MeterUsage.ts',
   'PlaygroundKey': '../../../app/Middleware/PlaygroundKey.ts',

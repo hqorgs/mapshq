@@ -18,6 +18,7 @@
     "BuildAddressStoreJob": true,
     "BuildArtifact": true,
     "BuildBoundaryIndexJob": true,
+    "BuildCellsJob": true,
     "BuildPlacesJob": true,
     "BuildPostcodesJob": true,
     "BuildTimezoneIndexJob": true,

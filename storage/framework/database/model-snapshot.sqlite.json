@@ -424,6 +424,15 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "allows_permanent_storage",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": false
           }
         ],
         "indexes": [
@@ -1614,6 +1623,7 @@
             "enumValues": [
               "suggest_sessions",
               "geocode_requests",
+              "geocode_permanent",
               "reverse_requests",
               "verify_requests",
               "batch_rows",
@@ -2128,6 +2138,15 @@
               "search",
               "verify"
             ]
+          },
+          {
+            "name": "permanent",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": false
           }
         ],
         "indexes": [
@@ -2391,6 +2410,7 @@
             "enumValues": [
               "suggest_sessions",
               "geocode_requests",
+              "geocode_permanent",
               "reverse_requests",
               "verify_requests",
               "batch_rows",
@@ -2738,7 +2758,7 @@
       }
     ]
   },
-  "hash": "9cbdf1ec8334125d916c6aa683389dee743982fb7981ecb5f14d33c7f19dffd9",
+  "hash": "75bd2dbeca847c9b51d1f35817ed3dc14fbba390020a1305a416521b3f6aa81d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T01:58:21.882Z"
+  "updatedAt": "2026-12-08T03:35:14.998Z"
 }
