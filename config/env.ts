@@ -719,6 +719,34 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // Tile usage (#160, config/mapshq.ts `tiles.usage`): the Analytics Engine dataset the
+  // tiles Worker writes to, and a token with Account Analytics: Read on its account. The
+  // account and token fall back to the key store's. Without them nothing is collected.
+  MAPS_TILE_USAGE_DATASET: {
+    validation: schema.string(),
+    default: 'mapshq_tile_usage',
+  },
+  MAPS_TILE_USAGE_ACCOUNT_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_TILE_USAGE_API_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_TILE_USAGE_LOOKBACK_HOURS: {
+    validation: schema.number(),
+    default: 3,
+  },
+  MAPS_TILE_USAGE_SETTLE_MINUTES: {
+    validation: schema.number(),
+    default: 5,
+  },
+  MAPS_TILE_USAGE_MAX_HOURS: {
+    validation: schema.number(),
+    default: 72,
+  },
+
   // Batch geocoding result directory (`POST /v1/batch`, config/mapshq.ts `batch`).
   MAPS_BATCH_DIR: {
     validation: schema.string(),

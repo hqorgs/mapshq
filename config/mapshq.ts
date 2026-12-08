@@ -348,6 +348,26 @@ const mapshq = {
       accountId: env.MAPS_TILE_KEYS_ACCOUNT_ID ?? '',
       apiToken: env.MAPS_TILE_KEYS_API_TOKEN ?? '',
     },
+    /**
+     * Tile usage (#160, app/Tiles/usage.ts): the Analytics Engine dataset
+     * the tiles Worker writes one data point per served response to (bound
+     * as `MAPSHQ_TILE_USAGE`), read back with its SQL API into
+     * `tile_usage_hours`. The token needs `Account Analytics: Read` on the
+     * Worker's account; the account and token default to the key store's,
+     * so one token with both permissions serves both. Without them nothing
+     * is collected. Tiles are counted, not billed (ADR 0005).
+     */
+    usage: {
+      dataset: env.MAPS_TILE_USAGE_DATASET ?? 'mapshq_tile_usage',
+      accountId: env.MAPS_TILE_USAGE_ACCOUNT_ID || env.MAPS_TILE_KEYS_ACCOUNT_ID || '',
+      apiToken: env.MAPS_TILE_USAGE_API_TOKEN || env.MAPS_TILE_KEYS_API_TOKEN || '',
+      /** Hours read again on every run, for data points that arrive late. */
+      lookbackHours: env.MAPS_TILE_USAGE_LOOKBACK_HOURS ?? 3,
+      /** Minutes a data point may take to become queryable; the newest are left for the next run. */
+      settleMinutes: env.MAPS_TILE_USAGE_SETTLE_MINUTES ?? 5,
+      /** The most hours one run reads, so a collector that was down catches up over several runs. */
+      maxHoursPerRun: env.MAPS_TILE_USAGE_MAX_HOURS ?? 72,
+    },
   },
 
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */

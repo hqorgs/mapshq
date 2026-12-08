@@ -111,7 +111,8 @@ describe('hq:connect mapshq routes (#109, #110)', () => {
     const usage = await http.get('/api/v1/usage', { headers: { Authorization: `Bearer ${grant.readKey}` } })
     expect(usage.status).toBe(200)
     const meters = await usage.json() as Array<Record<string, any>>
-    expect(meters.map(m => m.meter).sort()).toEqual(['requests', 'sessions'])
+    expect(meters.map(m => m.meter).sort()).toEqual(['requests', 'sessions', 'tiles'])
+    expect(meters.find(m => m.meter === 'tiles')).toMatchObject({ used: 0, limit: null })
     expect((await http.get('/api/v1/usage', { headers: { Authorization: `Bearer ${grant.ingestKey}` } })).status).toBe(401)
 
     // Both keys are in the team's audit log, without their values.

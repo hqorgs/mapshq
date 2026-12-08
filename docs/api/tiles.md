@@ -66,7 +66,45 @@ published, and the Worker, finding no entries, refuses every key.
 
 ## Usage
 
-The Worker also writes one data point per tile, TileJSON or object served to a key into the
+The Worker writes one data point per tile, TileJSON or object served to a key into the
 `MAPSHQ_TILE_USAGE` Analytics Engine dataset (index: the key hash; blobs: kind, cache tier, status,
-archive; doubles: 1 and the bytes). Tiles are not billed at launch (ADR 0005); reading that dataset
-into usage is #160.
+archive; doubles: 1 and the bytes). The write happens after the response, through `waitUntil`, so
+counting never slows a tile down.
+
+`CollectTileUsageJob` runs every ten minutes (app/Tiles/usage.ts) and reads the dataset back with
+the SQL API, per key hash, hour and kind, into `tile_usage_hours`:
+
+- **The unit is a served tile.** 200, 204 (an empty tile), 206 and 304 count, from any cache tier
+  alike; a refusal never counts. TileJSON documents are counted apart and are not part of the unit.
+- **Counts are Analytics Engine's estimates.** It samples heavy traffic, and each point carries the
+  number of requests it stands for (`SUM(_sample_interval)`).
+- **Collecting twice never counts twice.** Each row holds the hour's whole count as last read, and
+  a run writes over it. Every run reads the last three hours again, so a late data point is picked
+  up, and the hour in progress is read until it closes.
+- **A collector that was down catches up.** A cursor (`tile_usage_cursors`) keeps the first hour not
+  yet known to be complete; runs read from there, 72 hours at a time, back as far as Analytics
+  Engine keeps data (three months).
+- **Traffic shows within about fifteen minutes**: five for a point to become queryable, plus the
+  ten-minute schedule.
+- **Revoked keys still count** for what they loaded before they were revoked. Hashes that match no
+  key (deleted keys) are skipped and reported in the job's log line.
+
+Tile usage appears as `tiles` in `GET /v1/usage` (with `daily` per day when `daily=1`), as a `tiles`
+reading with no limit in the HQ usage route, and on the dashboard overview. Tiles are counted, not
+billed or limited (ADR 0005). `X-HQ-Usage` stays about the API's own meters: tile responses come
+from the Worker, not from MapsHQ.
+
+`config/mapshq.ts` `tiles.usage`:
+
+| Setting | Env | Default |
+|---|---|---|
+| `dataset` | `MAPS_TILE_USAGE_DATASET` | `mapshq_tile_usage` |
+| `accountId` | `MAPS_TILE_USAGE_ACCOUNT_ID` | the key store's account |
+| `apiToken` | `MAPS_TILE_USAGE_API_TOKEN` | the key store's token |
+| `lookbackHours` | `MAPS_TILE_USAGE_LOOKBACK_HOURS` | 3 |
+| `settleMinutes` | `MAPS_TILE_USAGE_SETTLE_MINUTES` | 5 |
+| `maxHoursPerRun` | `MAPS_TILE_USAGE_MAX_HOURS` | 72 |
+
+The token needs **Account Analytics: Read** on the Worker's account. One token with both that and
+Workers KV Storage: Edit serves the key store and usage. Without an account and token nothing is
+collected.

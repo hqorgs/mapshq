@@ -36,6 +36,10 @@ export default function (): void {
   // Key changes also publish at once; this catches expiries and anything missed.
   schedule.job('PublishTileKeysJob').everyFiveMinutes()
 
+  // Tile requests per key, read from the tiles Worker's usage dataset (#160).
+  // Each run rewrites the hours it reads; the newest few minutes wait for the next.
+  schedule.job('CollectTileUsageJob').everyTenMinutes()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

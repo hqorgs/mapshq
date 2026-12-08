@@ -1073,6 +1073,48 @@
                           }
                         }
                       }
+                    },
+                    "tiles": {
+                      "type": "object",
+                      "description": "Tile traffic on tiles.mapshq.org this period (#160): counted, not billed or limited. `requests` counts served tiles (200, 204, 206, 304); TileJSON is apart.",
+                      "properties": {
+                        "requests": {
+                          "type": "integer"
+                        },
+                        "tilejson": {
+                          "type": "integer"
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        },
+                        "collectedUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "daily": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "requests": {
+                                "type": "integer"
+                              },
+                              "tilejson": {
+                                "type": "integer"
+                              },
+                              "bytes": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }

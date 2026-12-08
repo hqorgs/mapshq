@@ -3,6 +3,7 @@ export { default as BuildAddressStoreJob } from '../../../app/Jobs/BuildAddressS
 export { default as BuildPlacesJob } from '../../../app/Jobs/BuildPlacesJob'
 export { default as BuildPostcodesJob } from '../../../app/Jobs/BuildPostcodesJob'
 export { default as ClusterStreetsJob } from '../../../app/Jobs/ClusterStreetsJob'
+export { default as CollectTileUsageJob } from '../../../app/Jobs/CollectTileUsageJob'
 export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountryJob'
 export { default as DetectEnumerationJob } from '../../../app/Jobs/DetectEnumerationJob'
 export { default as GeocodeBatchJob } from '../../../app/Jobs/GeocodeBatchJob'

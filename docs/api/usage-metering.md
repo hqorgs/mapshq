@@ -97,6 +97,12 @@ what it used (it is over). The numbers come from `app/Billing/usage.ts`, the sam
 function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
 written. A report is reused for `usage.cacheSeconds` (5).
 
+Every report also carries `tiles`, the team's traffic on tiles.mapshq.org this period (#160):
+`requests` (served tiles), `tilejson`, `bytes` and `collectedUntil`, how far collection has reached.
+With `daily=1` it adds `tiles.daily`, `{ day, requests, tilejson, bytes }`, narrowed by `project_id`
+and `key_id` like the endpoint series. Tiles are counted, not billed or limited; the HQ usage route
+reports them as a `tiles` meter with no limit. How they are counted is in [Tiles](./tiles.md#usage).
+
 The dashboard reads the answers behind the bill from `GET /api/usage/requests` (signed in, the
 `usage.view` permission, 60 a minute). `from` and `to` are UTC days, inclusive, at most 92 days
 apart, and default to this month so far; `project_id`, `key_id` and `endpoint` narrow it. It

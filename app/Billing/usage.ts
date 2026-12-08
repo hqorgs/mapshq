@@ -19,6 +19,7 @@ import { db } from '@stacksjs/database'
 import { evaluate, nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { entitlementsFor } from './entitlements'
 import { BILLING_METER_OF, dailyCounter, ENDPOINT_METERS, parseDailyOwner, usageCounter } from './meter'
+import { tileUsageByDay, tileUsageCollectedUntil } from '../Tiles/usage'
 import { allowanceOf, quotaPolicy, upgradeUrl } from './policy'
 
 export const BILLING_METERS: readonly BillingMeter[] = ['sessions', 'requests']
@@ -43,11 +44,26 @@ export interface DailyUsage {
   playground: number
 }
 
+/** Tile traffic on tiles.mapshq.org (#160): counted, not billed or limited (ADR 0005). */
+export interface TileUsageReport {
+  /** Tiles served this period, empty ones included. */
+  requests: number
+  /** TileJSON documents served; not part of `requests`. */
+  tilejson: number
+  /** Body bytes sent. */
+  bytes: number
+  /** How far collection has reached, ISO 8601; `null` before the first collection. Traffic after it is not in the numbers yet. */
+  collectedUntil: string | null
+  /** With `daily`: one row per day with any tile traffic, oldest first, narrowed like the endpoint series. */
+  daily?: Array<{ day: string, requests: number, tilejson: number, bytes: number }>
+}
+
 export interface UsageReportBody {
   plan: PlanKey
   status: MapsEntitlements['status']
   period: { key: string, start: string, end: string }
   meters: MeterUsageReport[]
+  tiles: TileUsageReport
   /** Present with `daily`: one row per day and endpoint meter with any use, oldest first. */
   daily?: DailyUsage[]
   /** The filters the daily series was narrowed to, as given. */
@@ -132,15 +148,33 @@ export async function usageReport(teamId: number, options: UsageReportOptions = 
     status: granted.status,
     period: { key: period, start: start.toISOString(), end: end.toISOString() },
     meters,
+    tiles: await tileReport(teamId, start, end),
   }
   if (options.daily) {
     body.daily = await dailySeries(teamId, period, options)
+    body.tiles.daily = (await tileUsageByDay(teamId, isoDay(start), isoDay(end), { projectId: options.projectId, keyId: options.keyId }))
+      .map(day => ({ day: day.day, requests: day.tiles, tilejson: day.tilejson, bytes: day.bytes }))
     if (options.filters && (options.filters.project_id || options.filters.key_id))
       body.filters = options.filters
   }
   if (ttl > 0 && !options.now)
     setUsageCache(cacheKey, body, Date.now() + ttl)
   return body
+}
+
+function isoDay(at: Date): string {
+  return at.toISOString().slice(0, 10)
+}
+
+/** The team's tile traffic in `[start, end)`. */
+async function tileReport(teamId: number, start: Date, end: Date): Promise<TileUsageReport> {
+  const days = await tileUsageByDay(teamId, isoDay(start), isoDay(end))
+  return {
+    requests: days.reduce((sum, day) => sum + day.tiles, 0),
+    tilejson: days.reduce((sum, day) => sum + day.tilejson, 0),
+    bytes: days.reduce((sum, day) => sum + day.bytes, 0),
+    collectedUntil: await tileUsageCollectedUntil(),
+  }
 }
 
 /** Stored daily rows for the month, plus what this process has not written yet. */
@@ -192,7 +226,11 @@ async function dailySeries(teamId: number, period: string, options: UsageReportO
 export async function hqMeterReadings(teamId: number): Promise<MeterReading[]> {
   const report = await usageReport(teamId)
   const granted = await entitlementsFor(teamId)
-  return report.meters.map(meter => ({ meter: meter.meter, used: meter.used, limit: meter.limit, period: meter.period, policy: quotaPolicy(granted) }))
+  return [
+    ...report.meters.map(meter => ({ meter: meter.meter, used: meter.used, limit: meter.limit, period: meter.period, policy: quotaPolicy(granted) })),
+    // Counted, never limited (#160, ADR 0005).
+    { meter: 'tiles', used: report.tiles.requests, limit: null, period: report.period.key },
+  ]
 }
 
 /** UTC `YYYY-MM-DD` of the `days` days ending today, oldest first. */

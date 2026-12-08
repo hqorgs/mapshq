@@ -10,7 +10,11 @@
   without a retrieve is still one session.
 - **Every other endpoint** is billed per **request**: `/v1/search`, `/v1/reverse`, `/v1/verify`,
   and each row of a batch job.
-- **Tiles** are not metered at launch. Metering starts with #160 and gets its own allowance then.
+- **Tiles** are counted, not billed, at launch (#160). The unit is a **served tile**: a 200, 204
+  (empty), 206 or 304 from tiles.mapshq.org, from any cache tier alike; refusals do not count and
+  TileJSON documents are counted apart. Counts are Analytics Engine's sampled estimates. Billing
+  them needs an allowance per plan and a soft policy (keep serving past it, never blank an open
+  map), decided with the next pricing change; until then tile usage is shown, never limited.
 - **Permanent geocoding** (storing results) is excluded at launch; it ships later as a separate plan
   flag and meter (#144).
 

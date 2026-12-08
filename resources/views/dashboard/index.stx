@@ -18,6 +18,9 @@
  * the error rate, the median time to answer, and the mix by status and by
  * caller country. `?key=<id>` narrows the chart and the answers to one key;
  * the meters stay the team's, since the allowance is the team's.
+ *
+ * Under the meters, the tiles served from tiles.mapshq.org this period (the
+ * report's `tiles`, #160): counted, never limited, collected every ten minutes.
  */
 import { config } from '@stacksjs/config'
 
@@ -140,7 +143,7 @@ function alerts(): MeterUsageReport[] {
 }
 
 function hasTraffic(): boolean {
-  return (report()?.meters ?? []).some(m => m.used > 0) || (report()?.daily ?? []).length > 0
+  return (report()?.meters ?? []).some(m => m.used > 0) || (report()?.daily ?? []).length > 0 || (report()?.tiles?.requests ?? 0) > 0
 }
 
 function endpointTotals(): Array<{ label: string, billedAs: string, count: number }> {
@@ -329,6 +332,11 @@ loadChecklist()
         <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} past the allowance so far, billed as overage.</p>
         <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}.</p>
       </div>
+    </div>
+    <div :if="report()?.tiles" class="mt-4 p-6 bg-panel border border-line rounded-panel" data-overview-meter="tiles">
+      <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">Map tiles</p>
+      <p class="mt-2 text-fg text-sm"><span class="font-semibold tabular-nums text-2xl" data-overview-tiles>{{ count(report()?.tiles.requests) }}</span> served from tiles.mapshq.org</p>
+      <p class="mt-3 text-fg-muted text-xs">Counted, not billed. Collected about every ten minutes, so the last few minutes are not in yet.</p>
     </div>
   </Section>
 
