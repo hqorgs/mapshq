@@ -2,10 +2,13 @@
  * The data pipeline as the admin area shows it (#126): index builds with
  * their steps, source releases and artifacts; data sources with their licence
  * and release history; per-country coverage against the previous published
- * build; and the release this box serves. Read only: every figure comes from
- * the rows the build jobs write (#19) and the release pointer (#41).
+ * build; and the release this box serves. Every figure comes from the rows
+ * the build jobs write (#19) and the release pointer (#41); the actions staff
+ * take on builds are in app/Admin/builds.ts.
  */
 import type { BuildSteps } from '../Data/BuildProgress'
+import type { BuildReport } from '../Data/BuildReport'
+import type { GateReport } from '../Data/Gate'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
@@ -25,6 +28,10 @@ export interface BuildSummary {
   id: number
   release: string
   status: string
+  /** `manual` or `refresh`, the scheduled refresh (#42). */
+  trigger: string
+  /** When staff cancelled it (#126). */
+  cancelledAt: string | null
   startedAt: string | null
   finishedAt: string | null
   /** Seconds from start to finish, or to now while it runs; null before it started. */
@@ -70,6 +77,12 @@ export interface BuildDetail extends BuildSummary {
   /** The published build the coverage is compared with. */
   comparedWith: { id: number, release: string } | null
   idStability: unknown
+  /** The release gate's report (#40, `GateReport`), when the build was gated. */
+  gate: GateReport | null
+  /** The build report (#42, `BuildReport`), written when the build stopped. */
+  report: BuildReport | null
+  /** What staff did to the build (start, resume, cancel), newest first, from the audit log. */
+  actions: Array<{ type: string, description: string, reason: string | null, by: number | null, at: string | null }>
 }
 
 export interface LiveRelease {
@@ -132,6 +145,10 @@ interface BuildRow {
   steps: string | null
   error: string | null
   id_stability: string | null
+  trigger: string
+  cancelled_at: string | null
+  gate: string | null
+  report: string | null
 }
 
 async function sourceReleasesOf(buildIds: number[]): Promise<Map<number, SourceReleaseRef[]>> {
@@ -174,6 +191,8 @@ function summarize(row: BuildRow, sources: Map<number, SourceReleaseRef[]>, arti
     id: Number(row.id),
     release: row.release,
     status: row.status,
+    trigger: row.trigger ?? 'manual',
+    cancelledAt: isoTime(row.cancelled_at),
     startedAt,
     finishedAt,
     durationSeconds: duration(startedAt, finishedAt, now),
@@ -185,7 +204,7 @@ function summarize(row: BuildRow, sources: Map<number, SourceReleaseRef[]>, arti
   }
 }
 
-const BUILD_COLUMNS = ['id', 'release', 'status', 'started_at', 'finished_at', 'steps', 'error', 'id_stability'] as const
+const BUILD_COLUMNS = ['id', 'release', 'status', 'started_at', 'finished_at', 'steps', 'error', 'id_stability', 'trigger', 'cancelled_at'] as const
 
 /** The most recent builds, newest first. */
 export async function listBuilds(limit = 50, now = Date.now()): Promise<BuildSummary[]> {
@@ -235,7 +254,7 @@ export function compareCoverage(current: readonly CoverageRow[], previous: reado
 
 /** One build with its steps, artifacts and coverage, or null when it does not exist. */
 export async function buildDetail(id: number, now = Date.now()): Promise<BuildDetail | null> {
-  const row = await db.selectFrom('index_builds').select([...BUILD_COLUMNS]).where('id', '=', id).executeTakeFirst() as BuildRow | undefined
+  const row = await db.selectFrom('index_builds').select([...BUILD_COLUMNS, 'gate', 'report']).where('id', '=', id).executeTakeFirst() as BuildRow | undefined
   if (!row)
     return null
   const [sources, artifacts, artifactRows, current, baseline] = await Promise.all([
@@ -246,6 +265,13 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
     baselineFor(row),
   ])
   const previous = baseline ? await coverageOf(baseline.id) : []
+  const actions = await db.selectFrom('activities')
+    .select(['type', 'description', 'properties', 'created_at'])
+    .where('subject_type', '=', 'IndexBuild')
+    .where('subject_id', '=', id)
+    .where('type', 'like', 'support.build_%')
+    .orderBy('id', 'desc')
+    .execute() as Array<{ type: string, description: string, properties: string | null, created_at: string | null }>
   return {
     ...summarize(row, sources, artifacts, readPointer()?.release ?? null, now),
     steps: parseSteps(row.steps),
@@ -253,6 +279,12 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
     coverage: compareCoverage(current, previous),
     comparedWith: baseline,
     idStability: parseJson(row.id_stability),
+    gate: parseJson(row.gate) as GateReport | null,
+    report: parseJson(row.report) as BuildReport | null,
+    actions: actions.map((a) => {
+      const props = (parseJson(a.properties) ?? {}) as { reason?: string, staff?: number }
+      return { type: a.type, description: a.description, reason: props.reason ?? null, by: props.staff ?? null, at: isoTime(a.created_at) }
+    }),
   }
 }
 

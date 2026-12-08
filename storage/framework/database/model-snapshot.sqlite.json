@@ -609,6 +609,23 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "batch_id",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "cancelled_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -5605,7 +5622,7 @@
       }
     ]
   },
-  "hash": "0c6b51d874b68f724f20c514cdbd458b3c4bccdf841ce2ef17b976cf9bec9302",
+  "hash": "b4f5d1f16b40e476040573074f8d32528d0dc90a23e04b889b6f53838aaf8374",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T06:48:59.915Z"
+  "updatedAt": "2026-12-08T06:56:57.984Z"
 }

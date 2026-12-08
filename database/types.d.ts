@@ -1167,6 +1167,8 @@ declare module '@stacksjs/database' {
       id_stability: unknown
       gate: unknown
       trigger: "manual" | "refresh"
+      batch_id: string
+      cancelled_at: string
       report: unknown
     }
     job_batches: {

@@ -1,5 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { getTraceId } from '@stacksjs/router'
+import { buildEstimate } from '../../Admin/builds'
 import { listBuilds } from '../../Admin/pipeline'
 import { problemResponse, problemResponses } from '../../Support/ApiError'
 
@@ -15,13 +16,13 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: '`{ builds }`' },
+    200: { description: '`{ builds, estimate }`: the builds, and what starting one would cost' },
     ...problemResponses('internal_error'),
   },
 
   async handle() {
     try {
-      return json({ builds: await listBuilds() })
+      return json({ builds: await listBuilds(), estimate: buildEstimate() })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

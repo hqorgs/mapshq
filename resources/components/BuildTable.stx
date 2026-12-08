@@ -15,6 +15,7 @@ export const fmt = { bytes, duration, when }
       <tr>
         <th scope="col" class="pr-4 py-2 font-medium">Build</th>
         <th scope="col" class="pr-4 py-2 font-medium">Status</th>
+        <th scope="col" class="pr-4 py-2 font-medium">Trigger</th>
         <th scope="col" class="pr-4 py-2 font-medium">Started</th>
         <th scope="col" class="pr-4 py-2 font-medium">Duration</th>
         <th scope="col" class="pr-4 py-2 font-medium">Countries</th>
@@ -27,6 +28,7 @@ export const fmt = { bytes, duration, when }
         <tr class="border-b border-line align-top" data-build="{{ build.id }}">
           <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="{{ build.href }}" class="font-mono underline-offset-4 hover:underline">{{ build.release }}</a>@if(build.live) <span class="ml-1 px-1.5 py-0.5 text-accent text-xs bg-accent/10 rounded">live</span>@endif</th>
           <td class="pr-4 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium {{ build.badge }}">{{ build.status }}</span></td>
+          <td class="pr-4 py-2" data-trigger="{{ build.trigger }}">{{ build.trigger === 'refresh' ? 'Scheduled refresh' : 'Manual' }}</td>
           <td class="pr-4 py-2 whitespace-nowrap">{{ fmt.when(build.startedAt) }}</td>
           <td class="pr-4 py-2 whitespace-nowrap">{{ fmt.duration(build.durationSeconds) }}</td>
           <td class="pr-4 py-2">{{ build.countries.join(', ') || '—' }}</td>

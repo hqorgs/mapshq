@@ -203,10 +203,13 @@ route.get('/status', 'Actions/Status/GetStatusAction').middleware('throttle:60,1
 // `/changelog/feed.xml` rewrite in config/server.ts.
 route.get('/changelog/feed.xml', 'Actions/Changelog/ChangelogFeedAction').middleware('throttle:60,1')
 
-// The admin area's data pipeline views (#126): staff only, read only.
+// The admin area's data pipeline (#126): staff only. Build actions need a reason and are audited.
 route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () => {
   route.get('/builds', 'Actions/Admin/ListBuildsAction')
+  route.post('/builds', 'Actions/Admin/StartBuildAction')
   route.get('/builds/{id}', 'Actions/Admin/ShowBuildAction')
+  route.post('/builds/{build}/resume', 'Actions/Admin/ResumeBuildAction')
+  route.post('/builds/{build}/cancel', 'Actions/Admin/CancelBuildAction')
   route.get('/sources', 'Actions/Admin/ListSourcesAction')
   route.get('/sources/{id}', 'Actions/Admin/ShowSourceAction')
   route.get('/coverage', 'Actions/Admin/AdminCoverageAction')

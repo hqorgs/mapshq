@@ -233,4 +233,90 @@ describe('admin: builds, sources and coverage (#126)', () => {
     expect(html).toContain('data-country="DE" data-regression="yes"')
     expect(html).toContain('(was street)')
   })
+
+  it('refuses build actions to anyone but staff', async () => {
+    for (const path of ['/api/admin/builds', `/api/admin/builds/${latest.id}/resume`, `/api/admin/builds/${latest.id}/cancel`]) {
+      expect((await http.post(path, { body: { reason: 'try' } })).status).toBe(401)
+      expect((await actingAs(customer).post(path, { reason: 'try' })).status).toBe(403)
+    }
+  })
+
+  it('cancels a running build with a reason: failed, reported, audited, and not cancelled twice', async () => {
+    const running = await IndexBuild.create({ release: '2026-12-16.0', status: 'clustering', startedAt: '2026-12-17 06:00:00', steps: JSON.stringify({ FR: { staging: 'done', conflating: 'done', clustering: 'running' } }) })
+    expect((await actingAs(staff).post(`/api/admin/builds/${running.id}/cancel`, {})).status).toBe(422)
+    const res = await actingAs(staff).post(`/api/admin/builds/${running.id}/cancel`, { reason: 'Wrong Overture release pinned' })
+    expect(res.status).toBe(200)
+    const cancelled = IndexBuild.find(running.id as number)!
+    expect(cancelled.status).toBe('failed')
+    expect(cancelled.cancelledAt).toBeTruthy()
+    expect(String(cancelled.error)).toBe('Cancelled by staff: Wrong Overture release pinned')
+    expect(JSON.parse(String(cancelled.report))).toMatchObject({ outcome: 'failed', problems: ['Cancelled by staff: Wrong Overture release pinned'] })
+    expect((await actingAs(staff).post(`/api/admin/builds/${running.id}/cancel`, { reason: 'again' })).status).toBe(409)
+    expect((await actingAs(staff).post(`/api/admin/builds/${published.id}/cancel`, { reason: 'oops' })).status).toBe(409)
+
+    const { build } = await (await actingAs(staff).get(`/api/admin/builds/${running.id}`)).json() as { build: { trigger: string, cancelledAt: string, actions: Array<{ type: string, reason: string, by: number }> } }
+    expect(build.trigger).toBe('manual')
+    expect(build.cancelledAt).toBeTruthy()
+    expect(build.actions).toEqual([expect.objectContaining({ type: 'support.build_cancelled', reason: 'Wrong Overture release pinned', by: Number(staff.id) })])
+    const { html } = await page('admin/builds/[id].stx', { id: String(running.id) })
+    expect(html).toContain('data-type="support.build_cancelled"')
+    expect(html).toContain('data-admin="resume-form"')
+    expect(html).not.toContain('data-admin="cancel-form"')
+    expect(html).toContain('data-admin="report-problems"')
+    expect(html).toContain('data-admin="outcome">Failed.')
+  })
+
+  it('resumes only failed builds, one build at a time, and passes a refused resume\'s reasons on', async () => {
+    expect((await actingAs(staff).post(`/api/admin/builds/${published.id}/resume`, { reason: 'retry' })).status).toBe(409)
+    const holding = await IndexBuild.create({ release: '2027-01-13.0', status: 'gating' })
+    const busy = await actingAs(staff).post(`/api/admin/builds/${latest.id}/resume`, { reason: 'disk added' })
+    expect(busy.status).toBe(409)
+    expect((await busy.json() as { message?: string, error?: string }).message ?? '').toContain('2027-01-13.0 is gating')
+    const listed = await (await actingAs(staff).get('/api/admin/builds')).json() as { estimate: { busy: { release: string } | null, basedOn: { release: string, hours: number } | null } }
+    expect(listed.estimate).toMatchObject({ busy: { release: '2027-01-13.0' }, basedOn: { release: '2026-10-21.0', hours: 3.5 } })
+    expect((await page('admin/builds/index.stx')).html).toContain('data-admin="builder-busy"')
+    await holding.delete()
+
+    // The failed build's countries are DE and FR; DE has only a conditional source and FR an approved one, so the
+    // resume reaches maps:build. A country without any source is refused with its reason, and nothing is audited.
+    const orphan = await IndexBuild.create({ release: '2026-09-16.0', status: 'failed', steps: JSON.stringify({ PT: { staging: 'failed' } }) })
+    const refused = await actingAs(staff).post(`/api/admin/builds/${orphan.id}/resume`, { reason: 'try PT again' })
+    expect(refused.status).toBe(422)
+    expect(JSON.stringify(await refused.json())).toContain('PT: no address source in DataSource')
+    const { build } = await (await actingAs(staff).get(`/api/admin/builds/${orphan.id}`)).json() as { build: { actions: unknown[] } }
+    expect(build.actions).toEqual([])
+  })
+
+  it('validates a build start and states its cost before anything runs', async () => {
+    expect((await actingAs(staff).post('/api/admin/builds', { release: '2026-12-16.0' })).status).toBe(422)
+    expect((await actingAs(staff).post('/api/admin/builds', { release: 'latest', reason: 'monthly' })).status).toBe(422)
+    expect((await actingAs(staff).post('/api/admin/builds', { release: '2027-03-10.0', countries: 'FR,FRA', reason: 'monthly' })).status).toBe(422)
+    expect((await actingAs(staff).post('/api/admin/builds', { release: '2026-10-21.0', reason: 'again' })).status).toBe(409)
+    const saved = config.mapshq.refresh.builderHourlyCost
+    ;(config.mapshq.refresh as { builderHourlyCost: number }).builderHourlyCost = 0.4
+    const { html } = await page('admin/builds/index.stx')
+    expect(html).toContain('About 3.5 hours of builder time, roughly $1.40, going by build 2026-10-21.0.')
+    expect(html).toContain('data-admin="start-form"')
+    ;(config.mapshq.refresh as { builderHourlyCost: number }).builderHourlyCost = saved
+  })
+
+  it('renders a gated build with its gate table and report, waiting for approval', async () => {
+    const gate = { release: '2027-02-10.0', previous: '2026-10-21.0', at: '2027-02-11T09:00:00.000Z', passed: true, failures: [], warnings: ['Luxembourg (LU) has no golden queries, so its relevance is not checked.'], counts: [], structure: [], golden: null, coverage: null }
+    const report = {
+      release: '2027-02-10.0', trigger: 'refresh', outcome: 'awaiting_approval', previous: '2026-10-21.0', at: '2027-02-11T09:00:00.000Z', startedAt: '2027-02-11 06:00:00', durationMinutes: 180, costUsd: 1.2, problems: [], warnings: gate.warnings, override: null,
+      countries: [{ country: 'FR', name: 'France (FR)', metrics: [{ metric: 'addressPoints', previous: 26_000_000, current: 26_100_000, change: 100_000 / 26_000_000, verdict: 'ok' }], golden: { clean: 0.97, typo: 0.88 }, coverage: { sampled: 2000, top1: 0.955, top5: 0.99, passed: true } }],
+    }
+    const gated = await IndexBuild.create({ release: '2027-02-10.0', status: 'gating', trigger: 'refresh', startedAt: '2027-02-11 06:00:00', gate: JSON.stringify(gate), report: JSON.stringify(report) })
+    const { status, html } = await page('admin/builds/[id].stx', { id: String(gated.id) })
+    expect(status).toBe(200)
+    expect(html).toContain('data-admin="trigger">Scheduled refresh')
+    expect(html).toContain('data-admin="outcome">Passed; waiting for approval (buddy maps:gate), compared with 2026-10-21.0. Ran 3 h 0 min, about $1.20.')
+    expect(html).toContain('data-admin="gate"')
+    expect(html).toMatch(/data-country="FR">[\s\S]*?95\.5%[\s\S]*?99\.0%/)
+    expect(html).toContain('97.0%')
+    expect(html).toContain('data-admin="cancel-form"')
+    expect(html).not.toContain('data-admin="resume-form"')
+    expect((await page('admin/builds/index.stx')).html).toContain('data-trigger="refresh"')
+    await gated.delete()
+  })
 })

@@ -51,6 +51,21 @@ path.
 With the `sync` queue driver (development) the command runs the whole build before it returns. With
 `database` or `redis`, it returns once the batch is queued, and the builds queue's workers do the work.
 
+### From the admin area (#126)
+
+`/admin/builds` lists builds with their trigger and starts one; a build's page shows its steps,
+source releases, artifacts with checksums, the release gate table and the build report. Staff can:
+
+- **Start** a build of a release (`POST /api/admin/builds`).
+- **Resume** a failed or cancelled one: only its unfinished countries run again.
+- **Cancel** one that has not reached the bucket. Its batch stops handing out countries, a running
+  country stops at its next step, nothing is assembled, and the build is failed and reported.
+
+Every action needs a reason and is filed in the audit log (`support.build_*`), and the build's page
+lists those entries. The confirmation states the cost: the last finished build's duration at
+`MAPS_BUILDER_HOURLY_COST`. Start and resume are refused while another build is queued, working
+or waiting at `gating`. Rollback goes through the serving-side swap, #41.
+
 ## Scheduled refresh (#42)
 
 ```sh

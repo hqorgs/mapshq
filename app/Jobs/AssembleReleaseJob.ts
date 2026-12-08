@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { assembleRelease } from '../Data/Assemble'
-import { enterStatus, failBuild, loadBuild, parseSteps } from '../Data/BuildProgress'
+import { enterStatus, failBuild, isCancelled, loadBuild, parseSteps } from '../Data/BuildProgress'
 import { reportBuild } from '../Data/BuildReport'
 import { MANIFEST_FILE } from '../Data/Manifest'
 import { pendingCountries, unfinishedSummary } from '../Data/Orchestration'
@@ -40,6 +40,11 @@ export default new Job({
 
   async handle(payload: AssembleReleasePayload) {
     const build = loadBuild(payload.indexBuildId)
+    if (isCancelled(payload.indexBuildId)) {
+      // Staff cancelled it (#126): the cancel already failed the build and reported it.
+      log.warn(`[job] AssembleReleaseJob ${build.release}: cancelled; not assembled`)
+      return
+    }
     const countries = payload.countries.map(c => c.toUpperCase())
     const steps = parseSteps(build.steps)
     const pending = pendingCountries(steps, countries)

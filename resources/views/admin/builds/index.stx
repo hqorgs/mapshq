@@ -1,5 +1,11 @@
 <script server>
-/** Index builds (#126): every recent build with its status, duration, inputs and outputs. Staff only. */
+/**
+ * Index builds (#126): every recent build with its status, trigger, duration,
+ * inputs and outputs, and a form to start one. The form states what a build
+ * costs (the last finished build's duration at the builder's hourly rate) and
+ * is refused while another build holds the builder. Staff only.
+ */
+import { buildEstimate } from '~/app/Admin/builds'
 import { listBuilds } from '~/app/Admin/pipeline'
 import { badge } from '~/resources/data/admin'
 
@@ -8,10 +14,65 @@ definePageMeta({ middleware: ['auth', 'can:access-admin'] })
 const pageTitle = 'Builds'
 const navActive = '/admin/builds'
 const builds = (await listBuilds(100)).map(b => ({ ...b, badge: badge(b.status), href: `/admin/builds/${b.id}` }))
+const estimate = buildEstimate()
+const costText = estimate.estimatedUsd !== null
+  ? `About ${estimate.basedOn!.hours} hours of builder time, roughly $${estimate.estimatedUsd.toFixed(2)}, going by build ${estimate.basedOn!.release}.`
+  : estimate.basedOn
+    ? `About ${estimate.basedOn.hours} hours of builder time, going by build ${estimate.basedOn.release}; set MAPS_BUILDER_HOURLY_COST to see the cost.`
+    : 'No build has finished yet, so there is no estimate of its duration or cost.'
+</script>
+
+<script client>
+import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+
+const status = state('')
+
+async function act(event: SubmitEvent): Promise<void> {
+  event.preventDefault()
+  const form = event.target as HTMLFormElement
+  if (!confirm(form.dataset.confirm ?? 'Go ahead?'))
+    return
+  status.set('Working…')
+  const res = await fetch(form.dataset.action ?? '', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+  }).catch(() => null)
+  if (!res) {
+    status.set('Network error; nothing was started.')
+    return
+  }
+  const data = await res.json().catch(() => ({})) as { buildId?: number, message?: string, error?: string }
+  if (res.ok && data.buildId) {
+    location.href = `/admin/builds/${data.buildId}`
+    return
+  }
+  status.set(data.message || data.error || `Refused (${res.status}).`)
+}
+
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]'))
+  form.addEventListener('submit', event => act(event as SubmitEvent))
 </script>
 @extends('admin')
 @section('content')
-<PageHeader eyebrow="Operations" title="Index builds" description="The 100 most recent builds, newest first. A build is started with buddy maps:build; this page follows it." />
+<PageHeader eyebrow="Operations" title="Index builds" description="The 100 most recent builds, newest first. Scheduled refreshes start themselves (#42); a build can also be started here or with buddy maps:build." />
+
+<Section id="start" title="Start a build" width="prose">
+  @if(estimate.busy)
+    <p class="text-fg" data-admin="builder-busy">Build <a href="/admin/builds/{{ estimate.busy.id }}" class="font-mono underline">{{ estimate.busy.release }}</a> is {{ estimate.busy.status }}. One build runs at a time; start the next when it is done, or cancel it.</p>
+  @else
+    <form data-action="/api/admin/builds" data-confirm="Start this build? It runs every step for each country on the builder. {{ costText }}" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="start-form">
+      <label class="text-sm">Release (the Overture release it is built from)<input name="release" required pattern="\d{4}-\d{2}-\d{2}\.\d+" placeholder="2026-12-16.0" class="block mt-1 px-2 py-1.5 w-full font-mono bg-surface border border-line rounded-control" /></label>
+      <label class="text-sm">Countries (optional; every launch country with a source when empty)<input name="countries" placeholder="FR,LU" class="block mt-1 px-2 py-1.5 w-full font-mono bg-surface border border-line rounded-control" /></label>
+      <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+      <p class="text-fg-muted text-sm" data-admin="estimate">{{ costText }}</p>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Start build</button>
+      <p class="text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
+    </form>
+  @endif
+</Section>
+
 <Section id="builds">
   <BuildTable :builds="builds" />
 </Section>

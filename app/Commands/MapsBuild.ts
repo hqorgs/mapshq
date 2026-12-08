@@ -94,6 +94,9 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
   const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
   const build = existing ?? await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
   const buildId = build.id as number
+  // Resuming a cancelled build (#126) takes the cancel back.
+  if (existing?.cancelledAt)
+    await existing.update({ cancelledAt: null })
   await attachSourceReleases(buildId, releaseIds)
 
   const steps = parseSteps(IndexBuild.find(buildId)!.steps)
@@ -128,6 +131,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
     .allowFailures()
     .finallyHandler({ kind: 'job', name: 'AssembleReleaseJob', payload: assemble })
     .dispatch()
+  await IndexBuild.find(buildId)!.update({ batchId: batch.id })
   return { buildId, countries, dispatched: pending, batchId: batch.id }
 }
 

@@ -42,6 +42,10 @@ export default defineModel({
     gate: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
     // What started the build: `manual` (buddy maps:build) or `refresh`, the scheduled refresh (#42).
     trigger: { required: true, fillable: true, default: 'manual', validation: { rule: schema.enum(['manual', 'refresh']) }, factory: () => 'manual' },
+    // The queue batch of the build's countries (#37), so staff can cancel it (#126).
+    batchId: { required: false, fillable: true, validation: { rule: schema.string().max(64) }, factory: () => null },
+    // When staff cancelled the build (#126); cleared when it is resumed.
+    cancelledAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
     // The build report (#42, app/Data/Refresh.ts `BuildReport`): outcome, per-country diff, golden and coverage figures, duration, cost.
     report: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },

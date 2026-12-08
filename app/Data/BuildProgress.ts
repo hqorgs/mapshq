@@ -111,3 +111,23 @@ export async function failBuild(build: Build, error: unknown): Promise<void> {
   const current = fresh.status as BuildStatus
   await fresh.update({ status: current === 'failed' ? current : transition(current, 'failed'), error: message.slice(0, 10_000) })
 }
+
+/** Thrown at a step boundary of a build staff cancelled (#126). */
+export class BuildCancelled extends Error {
+  constructor(readonly release: string) {
+    super(`build ${release} was cancelled`)
+    this.name = 'BuildCancelled'
+  }
+}
+
+/** Whether staff cancelled the build. */
+export function isCancelled(buildId: number): boolean {
+  return !!loadBuild(buildId).cancelledAt
+}
+
+/** Stops work on a cancelled build: called before each step, so a running country stops at the next one. */
+export function assertNotCancelled(buildId: number): void {
+  const build = loadBuild(buildId)
+  if (build.cancelledAt)
+    throw new BuildCancelled(String(build.release))
+}

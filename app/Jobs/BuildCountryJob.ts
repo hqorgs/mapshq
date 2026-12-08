@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
-import { buildDir, failBuild, loadBuild, markStep, parseSteps, reportProgress } from '../Data/BuildProgress'
+import { assertNotCancelled, buildDir, failBuild, loadBuild, markStep, parseSteps, reportProgress } from '../Data/BuildProgress'
 import { tier2InputFile } from '../Data/Clustering'
 import { duckdbRows } from '../Data/duckdb'
 import { hashFile } from '../Data/Manifest'
@@ -96,12 +96,19 @@ export default new Job({
     const country = payload.country.toUpperCase()
     const started = performance.now()
 
-    for (const stage of payload.stages)
+    // A cancelled build (#126) stops at the next step boundary.
+    for (const stage of payload.stages) {
+      assertNotCancelled(id)
       await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: stage.sourceReleaseId, countries: [country], ...(stage.input ? { input: stage.input } : {}) })
+    }
+    assertNotCancelled(id)
     await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+    assertNotCancelled(id)
     await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, skipEmit: true })
+    assertNotCancelled(id)
     await BuildPostcodesJob.dispatchNow({ indexBuildId: id, country })
 
+    assertNotCancelled(id)
     const prior = parseSteps(loadBuild(id).steps)[country]?.addresses
     await markStep(build, country, 'addresses', 'running')
     try {
