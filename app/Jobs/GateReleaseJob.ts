@@ -13,12 +13,14 @@ export interface GateReleasePayload {
   /** Accept a failing release; recorded on the build, in gate.md and in latest.json. */
   override?: string
   golden?: boolean
+  /** Run the coverage round trip (#43); default true. */
+  coverage?: boolean
   upload?: boolean
 }
 
 /**
  * The release gate (#40) and publication (#39) for one assembled release:
- * manifest, count, structure and golden checks, then upload and
+ * manifest, count, structure, golden and coverage round-trip checks, then upload and
  * `latest.json` when it passes. app/Data/Publish.ts has the steps.
  */
 export default new Job({
@@ -37,6 +39,7 @@ export default new Job({
       countries: payload.countries,
       override: payload.override,
       golden: payload.golden,
+      coverage: payload.coverage,
       upload: payload.upload,
     })
     log.info(`[job] GateReleaseJob ${report.release}: ${report.passed ? 'passed' : report.override ? 'failed, accepted by override' : 'failed'}${uploaded ? ', published' : ''}; ${report.failures.length} failures, ${report.warnings.length} warnings`)

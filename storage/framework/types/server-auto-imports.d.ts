@@ -256,6 +256,7 @@ declare global {
   const CollectTileUsageJob: typeof import('../../../app/Jobs/CollectTileUsageJob')['default']
   const ComputeSlaJob: typeof import('../../../app/Jobs/ComputeSlaJob')['default']
   const ConflateCountryJob: typeof import('../../../app/Jobs/ConflateCountryJob')['default']
+  const CoverageReportJob: typeof import('../../../app/Jobs/CoverageReportJob')['default']
   const DetectEnumerationJob: typeof import('../../../app/Jobs/DetectEnumerationJob')['default']
   const EvaluateSpendJob: typeof import('../../../app/Jobs/EvaluateSpendJob')['default']
   const ExportCorrectionsJob: typeof import('../../../app/Jobs/ExportCorrectionsJob')['default']

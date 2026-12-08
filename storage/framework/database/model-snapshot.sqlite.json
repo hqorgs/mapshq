@@ -33,6 +33,7 @@
               "redirects",
               "info",
               "gate",
+              "coverage",
               "prefix",
               "manifest"
             ]
@@ -258,6 +259,14 @@
             "isNullable": false,
             "hasDefault": true,
             "defaultValue": 0
+          },
+          {
+            "name": "round_trip",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -5575,7 +5584,7 @@
       }
     ]
   },
-  "hash": "db54012c8a4af088940162185c91d15e8b873a781f6d141d83811a16e4887ab2",
+  "hash": "ae312c5bcf66dc5148de50e68506205e258766f8761e81850d27b48ce5e916e3",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T06:09:35.291Z"
+  "updatedAt": "2026-12-08T06:36:16.128Z"
 }

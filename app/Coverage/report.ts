@@ -19,6 +19,7 @@
  */
 
 import type { CountryShapes, ShapeGeometry } from '../Data/CountryShapes'
+import type { CountryRoundTrip } from './roundTrip'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
@@ -71,8 +72,21 @@ export interface CountryReport {
   adminLevels: string[]
   /** Regions the matrix records separately (German Länder), with their expected level. */
   regions: Array<{ code: string, name: string, expectedLevel: string, note: string | null }>
+  /**
+   * The coverage round trip of the live release (#43): how many sampled
+   * records suggest found first and in the top five, and whether the
+   * confidences it returned bear the level out. Null before a build has run it.
+   */
+  roundTrip: RoundTripSummary | null
   /** When the build that produced these counts finished. */
   updatedAt: string | null
+}
+
+export interface RoundTripSummary {
+  sampled: number
+  top1: number
+  top5: number
+  levelVerified: boolean
 }
 
 export interface CoverageReport {
@@ -97,6 +111,7 @@ interface CoverageRow {
   postcodes: number | string
   level: string
   sources: string
+  round_trip: string | null
 }
 
 interface BuildRow {
@@ -173,9 +188,23 @@ async function liveBuild(release: string): Promise<BuildRow | null> {
 
 async function coverageRows(buildId: number): Promise<CoverageRow[]> {
   return await db.selectFrom('country_coverages')
-    .select(['country', 'address_points', 'streets', 'places', 'postcodes', 'level', 'sources'])
+    .select(['country', 'address_points', 'streets', 'places', 'postcodes', 'level', 'sources', 'round_trip'])
     .where('index_build_id', '=', buildId)
     .execute() as CoverageRow[]
+}
+
+/** The public part of a stored round trip; null when there is none or the level is not covered. */
+function roundTripSummary(raw: string | null | undefined): RoundTripSummary | null {
+  if (!raw) return null
+  try {
+    const rt = JSON.parse(raw) as Partial<CountryRoundTrip>
+    const full = rt.variants?.full
+    if (!full || typeof rt.sampled !== 'number') return null
+    return { sampled: rt.sampled, top1: full.top1, top5: full.top5, levelVerified: rt.levelVerified === true }
+  }
+  catch {
+    return null
+  }
 }
 
 function isoTimestamp(value: string | null | undefined): string | null {
@@ -230,6 +259,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
       knownGaps,
       adminLevels: boundaries?.levelsFor(code) ?? [],
       regions: (plan?.regions ?? []).map(r => ({ code: r.code, name: r.name, expectedLevel: r.expectedLevel, note: r.note ?? null })),
+      roundTrip: level === 'not_covered' ? null : roundTripSummary(row?.round_trip),
       updatedAt: row ? updatedAt : null,
     }
   }).sort((a, b) => a.name.localeCompare(b.name, 'en'))

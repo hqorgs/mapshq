@@ -8,6 +8,10 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
 import { shardOf } from '../../app/Data/Clustering'
 import { readManifest } from '../../app/Data/Manifest'
+import { canonicalStreet } from '../../app/Search/CountryProfile'
+import { profileFor } from '../../app/Search/profiles'
+import { buildAddressStore } from '../../app/Search/tier2/build'
+import { fromDegrees } from '../../app/Search/tier2/codec'
 import { gateAndPublish } from '../../app/Data/Publish'
 import BuildArtifact from '../../app/Models/BuildArtifact'
 import CountryCoverage from '../../app/Models/CountryCoverage'
@@ -30,7 +34,11 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-/** An assembled release and its build, at `emitting` as the cluster step leaves it. */
+/**
+ * An assembled release and its build, at `emitting` as the cluster step
+ * leaves it. Its documents are placeholders, so the relevance checks
+ * (golden queries, coverage round trip) are left to `searchable`.
+ */
 async function assembled(release: string, addressPoints: number) {
   const dir = join(root, release)
   mkdirSync(dir, { recursive: true })
@@ -45,7 +53,7 @@ async function assembled(release: string, addressPoints: number) {
 describe('gate and publish (#39, #40)', () => {
   it('publishes a passing release: manifest with the gate report, upload, artifacts, latest.json', async () => {
     const { dir, build } = await assembled('2026-11-01.0', 1_000)
-    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false })
+    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false, coverage: false })
     expect(report.passed).toBe(true)
     expect(uploaded).toBe(true)
 
@@ -63,7 +71,7 @@ describe('gate and publish (#39, #40)', () => {
 
   it('blocks a release that lost addresses: build failed with the reason, nothing uploaded, latest.json unchanged', async () => {
     const { dir, build } = await assembled('2026-12-01.0', 900)
-    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false })
+    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false, coverage: false })
     expect(report.passed).toBe(false)
     expect(report.previous).toBe('2026-11-01.0')
     expect(uploaded).toBe(false)
@@ -79,11 +87,37 @@ describe('gate and publish (#39, #40)', () => {
     const build = IndexBuild.where('release', '2026-12-01.0').first()!
     const dir = join(root, '2026-12-01.0')
     const reason = 'Luxembourg retired 100 duplicate addresses'
-    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false, override: reason })
+    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false, coverage: false, override: reason })
     expect(report.override).toEqual({ reason })
     expect(uploaded).toBe(true)
     expect(IndexBuild.find(build.id as number)!.status).toBe('uploaded')
     const latest = await readLatest()
     expect(latest).toMatchObject({ release: '2026-12-01.0', gate: { passed: false, override: { reason } } })
+  })
+  it('runs the coverage round trip on a searchable release: coverage.json in the manifest and the bucket, figures on the coverage row', async () => {
+    const release = '2027-01-01.0'
+    const dir = join(root, release)
+    mkdirSync(dir, { recursive: true })
+    const { name, alt } = canonicalStreet('Grand-Rue', profileFor('LU')!)
+    writeFileSync(join(dir, `streets-${shardOf('LU')}.jsonl`), `${JSON.stringify({
+      id: '7001', name, name_alt: alt, locality: ['luxembourg'], region: [], postcodes: ['l1660'], country: 'LU', location: [49.6117, 6.13], bbox: [6.13, 49.6117, 6.13, 49.6117],
+      importance: 1000, n_addr: 2, d_street: 'Grand-Rue', d_locality: 'Luxembourg', d_region: '', d_postcode: 'L-1660', source: 'overture-lu',
+    })}\n`)
+    await buildAddressStore([{ id: 7001n, addresses: ['10', '12'].map((houseNumber, i) => ({ houseNumber, placement: 'rooftop' as const, latE6: fromDegrees(49.6117 + i * 0.0001), lngE6: fromDegrees(6.13), postcode: 'L-1660', source: 'overture-lu' })) }], { outDir: dir, shard: 'lu', verify: true })
+    const build = await IndexBuild.create({ release, status: 'emitting', startedAt: new Date().toISOString() })
+    await CountryCoverage.create({ index_build_id: build.id, country: 'LU', addressPoints: 900, interpolated: 0, streets: 2, places: 0, postcodes: 0, level: 'rooftop', sources: JSON.stringify(['overture-lu']) })
+
+    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false })
+    expect(report.failures).toEqual([])
+    expect(uploaded).toBe(true)
+    const lu = report.coverage!.countries[0]!
+    expect(lu).toMatchObject({ code: 'LU', level: 'rooftop', roundTrip: { sampled: 1, passed: true, levelVerified: true } })
+    expect(report.coverage!.flagged).toEqual([])
+    expect(readManifest(dir).files.find(f => f.path === 'coverage.json')).toMatchObject({ kind: 'coverage', shard: 'all' })
+    expect(existsSync(join(bucket, config.mapshq.artifacts.prefix, release, 'coverage.json'))).toBe(true)
+    expect(BuildArtifact.where('index_build_id', build.id).where('kind', 'coverage').first()).toBeTruthy()
+    const row = CountryCoverage.where('index_build_id', build.id).where('country', 'LU').first()!
+    expect(JSON.parse(String(row.roundTrip))).toMatchObject({ sampled: 1, variants: { full: { top1: 1, top5: 1 } } })
+    expect(readFileSync(join(dir, 'gate.md'), 'utf8')).toContain('## Coverage round trip')
   })
 })

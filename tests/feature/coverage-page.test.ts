@@ -40,6 +40,7 @@ interface ReportCountry {
   streets: number
   sources: Array<{ slug: string, license: string | null, credit: string }>
   knownGaps: string[]
+  roundTrip: { sampled: number, top1: number, top5: number, levelVerified: boolean } | null
   updatedAt: string | null
 }
 interface Report {
@@ -53,7 +54,7 @@ interface Report {
 const MATRIX = matrix as { countries: Array<{ code: string, knownGaps?: string[] }> }
 const FINISHED = '2026-11-20 08:30:00'
 
-async function seedBuild(release: string, rows: Array<{ country: string, level: string, sources: string[], addressPoints?: number, streets?: number, places?: number }>) {
+async function seedBuild(release: string, rows: Array<{ country: string, level: string, sources: string[], addressPoints?: number, streets?: number, places?: number, roundTrip?: object }>) {
   const build = await IndexBuild.create({ release, status: 'published', finishedAt: FINISHED })
   for (const row of rows) {
     await CountryCoverage.create({
@@ -65,6 +66,7 @@ async function seedBuild(release: string, rows: Array<{ country: string, level: 
       streets: row.streets ?? 0,
       places: row.places ?? 0,
       postcodes: 0,
+      ...(row.roundTrip ? { roundTrip: JSON.stringify(row.roundTrip) } : {}),
     })
   }
 }
@@ -110,11 +112,11 @@ describe('public coverage (#128)', () => {
     await DataSource.create({ slug: 'osm-gb', name: 'OpenStreetMap', country: 'GB', provider: 'osm', tier: 'address', status: 'blocked', licenseSpdx: 'ODbL-1.0', shareAlike: true, attributionText: '© OpenStreetMap contributors' })
 
     await seedBuild('cov-r1', [
-      { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000 },
+      { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000, roundTrip: { country: 'FR', level: 'rooftop', kind: 'address', sampled: 2000, variants: { full: { queries: 2000, top1: 0.962, top5: 0.991 } }, confidence: { rooftop: 1900, interpolated: 24 }, threshold: { top1: 0.9, top5: 0.97 }, passed: true, levelVerified: true, misses: [] } },
       { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000 },
       { country: 'PT', level: 'place', sources: ['geonames-pt'], places: 4_000 },
-      // Rows that name only a source the licence review blocked.
-      { country: 'GB', level: 'rooftop', sources: ['osm-gb'], addressPoints: 29_000_000, streets: 800_000 },
+      // Rows that name only a source the licence review blocked; its stored round trip is not shown.
+      { country: 'GB', level: 'rooftop', sources: ['osm-gb'], addressPoints: 29_000_000, streets: 800_000, roundTrip: { sampled: 10, variants: { full: { queries: 10, top1: 1, top5: 1 } }, levelVerified: true } },
       // A country outside the launch matrix that a build happened to produce.
       { country: 'AD', level: 'street', sources: ['overture-fr'], streets: 900 },
     ])
@@ -144,6 +146,9 @@ describe('public coverage (#128)', () => {
     const res = await http.get('/api/coverage.schema.json')
     expect(res.status).toBe(200)
     expect((await res.json() as { $id: string }).$id).toBe((schema as { $id: string }).$id)
+    const qa = await http.get('/api/coverage-qa.schema.json')
+    expect(qa.status).toBe(200)
+    expect((await qa.json() as { $id: string }).$id).toBe('https://mapshq.org/api/coverage-qa.schema.json')
   })
 
   it('lists every launch country, with the live release\'s level and counts', async () => {
@@ -156,6 +161,8 @@ describe('public coverage (#128)', () => {
     const fr = byCode(body, 'FR')
     expect(fr).toMatchObject({ name: 'France', group: 'europe-overture', level: 'rooftop', addressPoints: 26_000_000, streets: 1_200_000, updatedAt: '2026-11-20T08:30:00.000Z' })
     expect(fr.sources.map(s => s.slug)).toEqual(['overture-fr'])
+    expect(fr.roundTrip).toEqual({ sampled: 2000, top1: 0.962, top5: 0.991, levelVerified: true })
+    expect(byCode(body, 'US').roundTrip).toBeNull()
     expect(byCode(body, 'PT').level).toBe('place')
     expect(byCode(body, 'AD')).toMatchObject({ name: 'Andorra', group: 'other', level: 'street' })
     // Sorted by name, as the page shows them.
@@ -169,6 +176,7 @@ describe('public coverage (#128)', () => {
     expect(gb.addressPoints).toBe(0)
     expect(gb.streets).toBe(0)
     expect(gb.sources).toEqual([])
+    expect(gb.roundTrip).toBeNull()
     expect(gb.knownGaps.some(g => g.includes('licence review') && g.includes('OpenStreetMap'))).toBe(true)
   })
 
@@ -249,6 +257,7 @@ describe('public coverage (#128)', () => {
     expect(html).toContain('data-coverage="release">cov-r1<')
     expect(html).toContain('href="/dashboard/playground?q=75008%20rue%20de"')
     expect(html).toContain('gives Rue de Miromesnil, 75008 Paris')
+    expect(html).toContain('Of 2,000 sampled records, search gave 96.2% as the first result and 99.1% in the top five.')
 
     const gb = (await page('coverage/[country].stx', { country: 'GB' })).html
     expect(gb).toContain('data-level="not_covered"')

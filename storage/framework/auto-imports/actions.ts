@@ -64,6 +64,7 @@ export const actions = {
   'Actions/Compat/Google/GoogleCompatAction': '../../../app/Actions/Compat/Google/GoogleCompatAction.ts',
   'Actions/Compat/Mapbox/MapboxCompatAction': '../../../app/Actions/Compat/Mapbox/MapboxCompatAction.ts',
   'Actions/Coverage/CoverageMapAction': '../../../app/Actions/Coverage/CoverageMapAction.ts',
+  'Actions/Coverage/CoverageQaSchemaAction': '../../../app/Actions/Coverage/CoverageQaSchemaAction.ts',
   'Actions/Coverage/CoverageSchemaAction': '../../../app/Actions/Coverage/CoverageSchemaAction.ts',
   'Actions/Coverage/ListCoverageAction': '../../../app/Actions/Coverage/ListCoverageAction.ts',
   'Actions/Coverage/ShowCountryCoverageAction': '../../../app/Actions/Coverage/ShowCountryCoverageAction.ts',

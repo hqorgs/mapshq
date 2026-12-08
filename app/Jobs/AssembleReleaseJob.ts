@@ -17,7 +17,7 @@ export interface AssembleReleasePayload {
   overture: string
   without?: OptionalPart[]
   /** Passed on to the release gate (GateReleaseJob). */
-  gate?: { override?: string, golden?: boolean, upload?: boolean }
+  gate?: { override?: string, golden?: boolean, coverage?: boolean, upload?: boolean }
 }
 
 /**

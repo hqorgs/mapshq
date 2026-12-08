@@ -690,6 +690,17 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // Coverage round-trip QA (#43, config/mapshq.ts `coverage.roundTrip`).
+  MAPS_COVERAGE_SAMPLE: {
+    validation: schema.number(),
+    default: 2000,
+  },
+
+  MAPS_COVERAGE_FAIL_GATE: {
+    validation: schema.boolean(),
+    default: false,
+  },
+
   MAPS_RELEASE_POINTER: {
     validation: schema.string(),
     default: 'storage/maps/current.json',

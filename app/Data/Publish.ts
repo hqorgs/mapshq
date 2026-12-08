@@ -1,7 +1,8 @@
 /**
  * From an assembled release to `latest.json` (#39, #40): write the manifest,
- * run the release gate, add its report to the release, upload, and move the
- * pointer, recording each step on the `IndexBuild`.
+ * run the release gate with the coverage round trip (#43), add their reports
+ * to the release, upload, and move the pointer, recording each step on the
+ * `IndexBuild` and each country's round trip on its `CountryCoverage` row.
  *
  *   gating ──gate fails, no override──▶ failed
  *      │
@@ -18,6 +19,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
+import { COVERAGE_QA_FILE, coverageHistory, recordRoundTrips, writeCoverageQa } from '../Coverage/qa'
 import { fillCredit } from '../Search/attribution'
 import { createStreetIndex } from '../Search/engine'
 import { GOLDEN_BASELINE } from '../Search/goldenSearch'
@@ -110,6 +112,8 @@ export interface PublishOptions {
   override?: string
   /** Run the golden queries (default true). */
   golden?: boolean
+  /** Run the coverage round trip (default true, #43). */
+  coverage?: boolean
   /** Upload and move `latest.json` when there is a bucket (default true). */
   upload?: boolean
 }
@@ -127,7 +131,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
   try {
     await enterStatus(build, 'gating')
     // A rerun gates afresh: an earlier report is not part of the release being checked.
-    for (const name of [GATE_REPORT_FILE, GATE_MARKDOWN_FILE]) rmSync(join(dir, name), { force: true })
+    for (const name of [GATE_REPORT_FILE, GATE_MARKDOWN_FILE, COVERAGE_QA_FILE]) rmSync(join(dir, name), { force: true })
     let manifest = await writeReleaseManifest(build, dir)
 
     const structure: string[] = []
@@ -144,17 +148,24 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
 
     const previous = await previousRelease(build)
     const baseline = existsSync(GOLDEN_BASELINE) ? JSON.parse(await Bun.file(GOLDEN_BASELINE).text()) : {}
+    const index = createStreetIndex(config.mapshq.engine)
     const report = await runGate({
       dir,
       manifest,
       previous,
       expected: options.countries,
       counts: { maxDrop: config.mapshq.gate.maxDrop, warnRise: config.mapshq.gate.warnRise, metrics: config.mapshq.gate.metrics },
-      golden: options.golden === false ? null : { index: createStreetIndex(config.mapshq.engine), thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
+      golden: options.golden === false ? null : { index, thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
+      coverage: options.coverage === false ? null : { index, settings: config.mapshq.coverage.roundTrip, history: await coverageHistory(buildId, Object.keys(manifest.countries)) },
       structure,
       override: options.override,
     })
-    manifest = await withFiles(dir, manifest, writeGateReport(dir, report))
+    const written = writeGateReport(dir, report)
+    if (report.coverage) {
+      written.push(writeCoverageQa(dir, report.coverage))
+      await recordRoundTrips(buildId, report.coverage)
+    }
+    manifest = await withFiles(dir, manifest, written)
     writeManifest(dir, manifest)
     build = loadBuild(buildId)
     await build.update({ gate: JSON.stringify(report) })

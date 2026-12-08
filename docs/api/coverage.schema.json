@@ -23,7 +23,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "adminLevels", "regions", "updatedAt"],
+        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "adminLevels", "regions", "roundTrip", "updatedAt"],
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z]{2}$" },
           "name": { "type": "string" },
@@ -68,6 +68,17 @@
                 "expectedLevel": { "type": "string", "enum": ["rooftop", "street", "place"] },
                 "note": { "type": ["string", "null"] }
               }
+            }
+          },
+          "roundTrip": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["sampled", "top1", "top5", "levelVerified"],
+            "properties": {
+              "sampled": { "type": "integer", "minimum": 0 },
+              "top1": { "type": "number", "minimum": 0, "maximum": 1 },
+              "top5": { "type": "number", "minimum": 0, "maximum": 1 },
+              "levelVerified": { "type": "boolean" }
             }
           },
           "updatedAt": { "type": ["string", "null"], "format": "date-time" }

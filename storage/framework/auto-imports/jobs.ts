@@ -17,6 +17,7 @@ export { default as ClusterStreetsJob } from '../../../app/Jobs/ClusterStreetsJo
 export { default as CollectTileUsageJob } from '../../../app/Jobs/CollectTileUsageJob'
 export { default as ComputeSlaJob } from '../../../app/Jobs/ComputeSlaJob'
 export { default as ConflateCountryJob } from '../../../app/Jobs/ConflateCountryJob'
+export { default as CoverageReportJob } from '../../../app/Jobs/CoverageReportJob'
 export { default as DetectEnumerationJob } from '../../../app/Jobs/DetectEnumerationJob'
 export { default as EvaluateSpendJob } from '../../../app/Jobs/EvaluateSpendJob'
 export { default as ExportCorrectionsJob } from '../../../app/Jobs/ExportCorrectionsJob'

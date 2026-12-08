@@ -191,6 +191,7 @@ route.group({ prefix: '/playground', middleware: ['auth', 'team', 'terms', 'twoF
 // and any origin, regenerated from the live release (app/Coverage/report.ts).
 route.get('/coverage.json', 'Actions/Coverage/ListCoverageAction').middleware('throttle:60,1')
 route.get('/coverage.schema.json', 'Actions/Coverage/CoverageSchemaAction')
+route.get('/coverage-qa.schema.json', 'Actions/Coverage/CoverageQaSchemaAction')
 route.get('/coverage.geojson', 'Actions/Coverage/CoverageMapAction').middleware('throttle:60,1')
 route.get('/coverage/{country}', 'Actions/Coverage/ShowCountryCoverageAction').middleware('throttle:60,1')
 

@@ -46,6 +46,7 @@ interface Options {
   without?: string
   acceptRegression?: string
   golden?: boolean
+  coverage?: boolean
   upload?: boolean
 }
 
@@ -55,7 +56,7 @@ export interface StartBuildOptions {
   countries?: readonly string[]
   resume?: boolean
   without?: readonly OptionalPart[]
-  gate?: { override?: string, golden?: boolean, upload?: boolean }
+  gate?: { override?: string, golden?: boolean, coverage?: boolean, upload?: boolean }
   /** Per staging mapping, a local copy of the release's files to read instead of its release path. */
   inputs?: Readonly<Record<string, string>>
 }
@@ -177,6 +178,7 @@ export default defineCommand((cli) => {
     .option('--without <parts>', `Leave release-wide parts out: ${OPTIONAL_PARTS.join(', ')}`)
     .option('--accept-regression <reason>', 'Publish even when the release gate fails; the reason is recorded')
     .option('--no-golden', 'Skip the golden queries in the release gate')
+    .option('--no-coverage', 'Skip the coverage round trip in the release gate')
     .option('--no-upload', 'Gate the release but keep it local')
     .action(async (options: Options) => {
       try {
@@ -196,6 +198,7 @@ export default defineCommand((cli) => {
         const gate = {
           ...(options.acceptRegression ? { override: options.acceptRegression.trim() } : {}),
           ...(options.golden === false ? { golden: false } : {}),
+          ...(options.coverage === false ? { coverage: false } : {}),
           ...(options.upload === false ? { upload: false } : {}),
         }
         const started = await startBuild({ release, countries, resume: options.resume, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) })

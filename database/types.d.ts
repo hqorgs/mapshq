@@ -220,7 +220,7 @@ declare module '@stacksjs/database' {
       id: number
       created_at: string
       updated_at: string | null
-      kind: "streets" | "places" | "postcodes" | "pois" | "addr" | "addr_manifest" | "timezones" | "boundaries" | "shapes" | "redirects" | "info" | "gate" | "prefix" | "manifest"
+      kind: "streets" | "places" | "postcodes" | "pois" | "addr" | "addr_manifest" | "timezones" | "boundaries" | "shapes" | "redirects" | "info" | "gate" | "coverage" | "prefix" | "manifest"
       shard: string
       path: string
       bytes: number
@@ -593,6 +593,7 @@ declare module '@stacksjs/database' {
       level: "rooftop" | "interpolated" | "street" | "postcode" | "place"
       sources: unknown
       delta_from_previous: number
+      round_trip: unknown
       index_build_id: number
     }
     coupons: {

@@ -32,5 +32,7 @@ export default defineModel({
     sources: { required: true, fillable: true, validation: { rule: schema.json() }, factory: () => JSON.stringify(['overture-fr']) },
     // Signed change in address points against the previous published build, as a fraction (-0.02 is a 2% drop).
     deltaFromPrevious: { required: false, fillable: true, validation: { rule: schema.number() }, factory: () => null },
+    /** The build's round trip for the country (#43, app/Coverage/roundTrip.ts): sampled records, hit rates per variant, whether the level holds. */
+    roundTrip: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },
 } as const)

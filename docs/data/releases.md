@@ -6,6 +6,7 @@ A release is what the build hands to the serving box: one flat directory of arti
 buddy maps:gate --release 2026-12-01.0                     # gate, then upload and move latest.json when it passes
 buddy maps:gate --release 2026-12-01.0 --no-upload         # gate only
 buddy maps:gate --release 2026-12-01.0 --accept-regression "why this regression is expected"
+buddy maps:coverage --release 2026-12-01.0 [--countries FR,LU] [--sample 5000]  # rerun the coverage round trip
 buddy maps:verify --release 2026-12-01.0                   # local files against the manifest
 buddy maps:verify --release 2026-12-01.0 --remote [--fast] # the published copy in the bucket
 ```
@@ -22,6 +23,7 @@ Locally under `config.mapshq.artifacts.path`, and in the bucket under `<prefix>/
 | `timezones.sqlite`, `boundaries.sqlite`, `countries.geojson`, `redirects.sqlite` | lookups (#154, #155), coverage map outlines (#128), id redirects (#58) |
 | `release.json` | the sources and their dates, for credit lines (#44) |
 | `gate.json`, `gate.md` | the release gate's report |
+| `coverage.json` | the coverage round trip per country (#43), validated against `/api/coverage-qa.schema.json` |
 | `manifest.json` | everything above, written last |
 
 A file a release does not contain makes the manifest step fail, so stray build output never ships unlisted.
@@ -45,9 +47,25 @@ Hashing and counting stream every file; a multi-gigabyte shard is never read int
 2. **Structure.** The manifest is valid for this code, every file has its size and sha256, each country has its streets shard and Tier 2 store, and no street id stands for two streets in the build directory.
 3. **Relevance.** When the structure is sound, the golden queries of every country in the release (`tests/golden/<cc>.jsonl`, prefix and one-typo variants included) run through `suggest` against the release itself: its Tier 1 documents loaded into an index of `MAPS_ENGINE` on the builder, its Tier 2 stores opened read-only. Judged by `config.mapshq.golden` and `tests/golden/baseline.json`, as `buddy maps:golden` judges them: 95% recall at 1 on clean addresses, 85% with one typo.
 
+4. **Coverage round trip.** With the release still loaded, records sampled from each country's data run through `suggest` the way people type them ([below](#coverage-round-trip)). A country under its thresholds is a warning, or a failure with `MAPS_COVERAGE_FAIL_GATE=true`. `--no-coverage` skips it.
+
 The report goes to `gate.json` and `gate.md` in the release (and so into its manifest) and onto the build (`index_builds.gate`). `gate.md` names failing countries and queries in plain words.
 
 A failing release fails the build with the first reasons in `index_builds.error`, and nothing is uploaded. `--accept-regression <reason>` accepts it anyway; a reason is required, and it is kept in the report, on the build and in `latest.json`.
+
+## Coverage round trip
+
+`app/Coverage/roundTrip.ts` and `app/Coverage/qa.ts` (#43) check that what the release contains can be found, country by country, at the level the country claims.
+
+- **Sampling.** `MAPS_COVERAGE_SAMPLE` records per country (2,000 by default), chosen by a seeded hash of their id, so the same release gives the same sample and the sample is not the id order. What is sampled follows the country's coverage level: address points from the Tier 2 store for `rooftop` and `interpolated`, streets for `street`, postcode areas for `postcode`, places for `place`.
+- **Variants.** Each record is formatted the way the country writes addresses (its country profile) and searched as people type it: `full`, `no_postcode`, `no_locality`, and `abbreviated` (the street type shortened from the profile's dictionary, `ave` for `avenue`, `str` for `straße`). A variant that would repeat another is skipped.
+- **Scores.** Per variant, the share of records whose id came first (`top1`) and among the first five (`top5`). The `full` variant is judged by `config.mapshq.coverage.roundTrip.thresholds` for the level: rooftop 90% / 97%, interpolated and street 85% / 95%, postcode 90% / 98%, place 80% / 95%.
+- **Level.** For `rooftop`, most addresses found must come back `rooftop`; for `interpolated`, most must be `rooftop` or `interpolated`. Otherwise the country is flagged as not bearing out its level.
+- **Trend.** Each country carries its figures from the five builds before, from `country_coverages.round_trip`, so a slide shows before it crosses a threshold.
+
+The result is written to `coverage.json` in the release (listed in its manifest), onto each `CountryCoverage` row, and into the gate report and `gate.md`. The public coverage pages show the sample size, `top1`, `top5` and whether the level held (`roundTrip` in `GET /api/coverage.json`).
+
+`buddy maps:coverage` (or `CoverageReportJob` on the builds queue) reruns the check on an assembled release, for some countries or a different sample size. It updates the `CountryCoverage` rows; it rewrites `coverage.json` and the manifest only when every country was checked and the release has not been uploaded. It exits non-zero when a country is flagged.
 
 ## Publication
 

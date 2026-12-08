@@ -165,6 +165,27 @@ const mapshq = {
      * coverage table (#126).
      */
     regressionDrop: 0.02,
+    /**
+     * Round-trip QA (#43, app/Coverage/roundTrip.ts), run by the release gate
+     * on every build: `sample` records per country, typed the way people type
+     * them, must come back through suggest. Thresholds are the share found
+     * first (`top1`) and in the top five (`top5`), on the full form, per
+     * level. A country below its threshold, or whose level the round trip does
+     * not bear out, is flagged in gate.md and coverage.json; with `failGate`
+     * it blocks the release.
+     */
+    roundTrip: {
+      sample: Number(env.MAPS_COVERAGE_SAMPLE ?? 2000),
+      seed: 1,
+      failGate: String(env.MAPS_COVERAGE_FAIL_GATE) === 'true',
+      thresholds: {
+        rooftop: { top1: 0.9, top5: 0.97 },
+        interpolated: { top1: 0.85, top5: 0.95 },
+        street: { top1: 0.85, top5: 0.95 },
+        postcode: { top1: 0.9, top5: 0.98 },
+        place: { top1: 0.8, top5: 0.95 },
+      },
+    },
   },
 
   /** The dashboard playground (#124). */

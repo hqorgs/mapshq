@@ -20,11 +20,13 @@
  * `latest.json`.
  */
 
-import type { GoldenReport, GoldenThresholds, GoldenVerdict } from '../Search/golden'
+import type { CoverageQaReport, RoundTripSettings, TrendPoint } from '../Coverage/qa'
+import type { GoldenReport, GoldenRow, GoldenSearch, GoldenThresholds, GoldenVerdict } from '../Search/golden'
 import type { StreetIndex } from '../Search/StreetIndex'
 import type { CountryCounts, ReleaseManifest } from './Manifest'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runCoverageQa } from '../Coverage/qa'
 import { AddressStore } from '../Search/AddressStore'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { goldenRowsFor } from '../Search/goldenSearch'
@@ -67,6 +69,8 @@ export interface GateReport {
   counts: CountCheck[]
   structure: string[]
   golden: { reports: GoldenReport[], verdict: GoldenVerdict, countriesWithoutQueries: string[] } | null
+  /** The round-trip coverage QA (#43); written separately as `coverage.json`. */
+  coverage: CoverageQaReport | null
 }
 
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
@@ -154,30 +158,64 @@ export interface GoldenGateInput {
   goldenDir?: string
 }
 
+/** One result as the gate's checks read it. */
+export interface ReleaseHit { id?: string, text: string, confidence?: string }
+export type ReleaseSearch = (q: string, params?: { proximity?: { lat: number, lng: number }, countries?: string[], types?: GoldenRow['types'] }) => Promise<ReleaseHit[]>
+
+/**
+ * Runs `fn` against the release in `dir` as the API would serve it: its Tier
+ * 1 documents loaded into `index` as `release`, its Tier 2 store opened
+ * read-only, every query going through `suggest`. The index is dropped
+ * afterwards.
+ */
+export async function withReleaseSearch<T>(index: StreetIndex, release: string, dir: string, fn: (search: ReleaseSearch) => Promise<T>): Promise<T> {
+  await loadRelease(index, release, dir)
+  const store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 2_000 })
+  try {
+    const deps = { index, store, release, attribution: () => '' }
+    return await fn(async (q, params = {}) => {
+      const { body } = await suggest({ q, params: { limit: 5, ...(params.proximity ? { proximity: params.proximity } : {}), ...(params.countries ? { countries: params.countries } : {}), ...(params.types ? { types: params.types } : {}) } }, deps, { ...suggestConfig(), deadlineMs: 10_000 })
+      return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text, confidence: (r.properties as { confidence?: string } | undefined)?.confidence }))
+    })
+  }
+  finally {
+    await store.close()
+    await index.drop(release).catch(() => {})
+  }
+}
+
+/** The golden rows of `countries`, and the countries that have none. */
+function goldenRows(input: Pick<GoldenGateInput, 'countries' | 'goldenDir'>): { rows: GoldenRow[], countriesWithoutQueries: string[] } {
+  const rows = input.countries.flatMap(c => goldenRowsFor(c, input.goldenDir))
+  return { rows, countriesWithoutQueries: input.countries.filter(c => !rows.some(r => r.country?.toUpperCase() === c)) }
+}
+
+/** Scores the golden rows through `search` and judges them. */
+async function evaluateGoldenRows(input: GoldenGateInput, rows: GoldenRow[], countriesWithoutQueries: string[], search: ReleaseSearch): Promise<NonNullable<GateReport['golden']>> {
+  const run: GoldenSearch = ({ q, proximity, countries, types }) => search(q, { proximity, countries, types })
+  const reports = await evaluateGolden(expandRows(rows, input.seed ?? 1), run)
+  return { reports, verdict: judgeGolden(reports, input.thresholds, input.baseline ?? {}, input.tolerance ?? 0.01), countriesWithoutQueries }
+}
+
 /**
  * Run the golden queries of `countries` against the release in `dir`: its
  * Tier 1 documents loaded into `index`, its Tier 2 store opened read-only,
  * queried through `suggest` exactly as the API runs it.
  */
 export async function goldenGate(input: GoldenGateInput): Promise<NonNullable<GateReport['golden']>> {
-  const clean = input.countries.flatMap(c => goldenRowsFor(c, input.goldenDir))
-  const countriesWithoutQueries = input.countries.filter(c => !clean.some(r => r.country?.toUpperCase() === c))
-  if (!clean.length)
+  const { rows, countriesWithoutQueries } = goldenRows(input)
+  if (!rows.length)
     return { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }
-  await loadRelease(input.index, input.release, input.dir)
-  const store = await AddressStore.open({ path: input.dir, workers: 1, timeoutMs: 2_000 })
-  try {
-    const deps = { index: input.index, store, release: input.release, attribution: () => '' }
-    const reports = await evaluateGolden(expandRows(clean, input.seed ?? 1), async ({ q, proximity, countries, types }) => {
-      const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}), ...(types ? { types } : {}) } }, deps, { ...suggestConfig(), deadlineMs: 10_000 })
-      return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
-    })
-    return { reports, verdict: judgeGolden(reports, input.thresholds, input.baseline ?? {}, input.tolerance ?? 0.01), countriesWithoutQueries }
-  }
-  finally {
-    await store.close()
-    await input.index.drop(input.release).catch(() => {})
-  }
+  return withReleaseSearch(input.index, input.release, input.dir, search => evaluateGoldenRows(input, rows, countriesWithoutQueries, search))
+}
+
+/** The round-trip coverage QA settings for the gate (#43). */
+export interface CoverageGateInput {
+  /** Where the release is loaded; the golden queries' index when both run. */
+  index: StreetIndex
+  settings: RoundTripSettings
+  /** Earlier builds' figures per country, newest first. */
+  history?: Readonly<Record<string, TrendPoint[]>>
 }
 
 export interface GateInput {
@@ -189,6 +227,8 @@ export interface GateInput {
   expected: readonly string[]
   counts: CountThresholds
   golden: Omit<GoldenGateInput, 'dir' | 'release' | 'countries'> | null
+  /** Round-trip coverage QA (#43). */
+  coverage?: CoverageGateInput | null
   /** Extra structural problems found elsewhere (id collisions in the build directory). */
   structure?: string[]
   override?: string
@@ -202,14 +242,46 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const failures = [...counts.failures, ...structure]
   const warnings = [...counts.warnings]
   let golden: GateReport['golden'] = null
-  if (input.golden && !structure.length) {
-    golden = await goldenGate({ ...input.golden, dir: input.dir, release: `gate-${input.manifest.release}`, countries: Object.keys(input.manifest.countries).sort() })
-    failures.push(...golden.verdict.reasons)
-    for (const country of golden.countriesWithoutQueries)
-      warnings.push(`${countryName(country)} has no golden queries, so its relevance is not checked.`)
+  let coverage: CoverageQaReport | null = null
+  const countries = Object.keys(input.manifest.countries).sort()
+  if ((input.golden || input.coverage) && !structure.length) {
+    const release = `gate-${input.manifest.release}`
+    const goldenInput: GoldenGateInput | null = input.golden ? { ...input.golden, dir: input.dir, release, countries } : null
+    const { rows, countriesWithoutQueries } = goldenInput ? goldenRows(goldenInput) : { rows: [], countriesWithoutQueries: [] }
+    const index = input.golden?.index ?? input.coverage!.index
+    // One load of the release serves both checks.
+    if (rows.length || input.coverage) {
+      await withReleaseSearch(index, release, input.dir, async (search) => {
+        if (goldenInput && rows.length)
+          golden = await evaluateGoldenRows(goldenInput, rows, countriesWithoutQueries, search)
+        if (input.coverage) {
+          coverage = await runCoverageQa({
+            dir: input.dir,
+            release: input.manifest.release,
+            countries: input.manifest.countries,
+            search: (q, country) => search(q, { countries: [country] }),
+            settings: input.coverage.settings,
+            history: input.coverage.history,
+            now: input.now,
+          })
+        }
+      })
+    }
+    if (goldenInput && !golden)
+      golden = { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }
+    const g = golden as GateReport['golden']
+    if (g) {
+      failures.push(...g.verdict.reasons)
+      for (const country of g.countriesWithoutQueries)
+        warnings.push(`${countryName(country)} has no golden queries, so its relevance is not checked.`)
+    }
+    const qa = coverage as CoverageQaReport | null
+    if (qa)
+      (input.coverage!.settings.failGate ? failures : warnings).push(...qa.flagged)
   }
-  else if (input.golden) {
-    warnings.push('The golden queries did not run: the release is not structurally sound.')
+  else if (input.golden || input.coverage) {
+    const skipped = [input.golden ? 'the golden queries' : '', input.coverage ? 'the coverage round trip' : ''].filter(Boolean).join(' and ')
+    warnings.push(`${skipped[0]!.toUpperCase()}${skipped.slice(1)} did not run: the release is not structurally sound.`)
   }
   const reason = input.override?.trim()
   return {
@@ -223,6 +295,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
     counts: counts.checks,
     structure,
     golden,
+    coverage,
   }
 }
 
@@ -264,6 +337,16 @@ export function renderGateMarkdown(report: GateReport): string {
     const misses = report.golden.reports.flatMap(r => r.failures.slice(0, 5).map(f => `- ${countryName(r.country)}, ${f.class}: "${f.q}" ${f.rank ? `ranked ${f.rank}` : 'not found'}`))
     if (misses.length)
       lines.push('', 'First misses:', '', ...misses)
+    lines.push('')
+  }
+  if (report.coverage?.countries.length) {
+    lines.push('## Coverage round trip', '', `${report.coverage.sample.count.toLocaleString('en')} records sampled per country, typed the way people type them; full form, then the variants. The details are in coverage.json.`, '')
+    lines.push('| Country | Level | Sampled | Found first | In top five | No postcode | No locality | Abbreviated | Level holds |', '|---|---|---:|---:|---:|---:|---:|---:|---|')
+    const rate = (v: { top5: number } | undefined): string => v ? percent(v.top5) : '-'
+    for (const c of report.coverage.countries) {
+      const v = c.roundTrip.variants
+      lines.push(`| ${countryName(c.code)} | ${c.level} | ${c.roundTrip.sampled.toLocaleString('en')} | ${v.full ? percent(v.full.top1) : '-'} | ${rate(v.full)} | ${rate(v.no_postcode)} | ${rate(v.no_locality)} | ${rate(v.abbreviated)} | ${c.roundTrip.levelVerified ? 'yes' : 'no'} |`)
+    }
     lines.push('')
   }
   return `${lines.join('\n').trimEnd()}\n`

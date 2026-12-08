@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mapshq.org/api/coverage-qa.schema.json",
+  "title": "MapsHQ coverage QA report",
+  "description": "coverage.json in every release (#43): per country, the counts, the level, and how many sampled records search finds when they are typed the way people type them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "version",
+    "release",
+    "at",
+    "sample",
+    "countries",
+    "flagged"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "release": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "seed"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "flagged": {
+      "type": "array",
+      "description": "One plain sentence per country below its threshold or whose level the round trip does not bear out.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "countries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "level",
+          "counts",
+          "roundTrip",
+          "trend"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "rooftop",
+              "interpolated",
+              "street",
+              "postcode",
+              "place"
+            ]
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "addressPoints",
+              "streets",
+              "places",
+              "postcodes"
+            ],
+            "properties": {
+              "addressPoints": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "streets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "places": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "postcodes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "roundTrip": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "country",
+              "level",
+              "kind",
+              "sampled",
+              "variants",
+              "confidence",
+              "threshold",
+              "passed",
+              "levelVerified",
+              "misses"
+            ],
+            "properties": {
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "rooftop",
+                  "interpolated",
+                  "street",
+                  "postcode",
+                  "place"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "address",
+                  "street",
+                  "postcode",
+                  "place"
+                ]
+              },
+              "sampled": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "variants": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Hit rates per form the records were typed in; thresholds apply to full.",
+                "properties": {
+                  "full": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "queries",
+                      "top1",
+                      "top5"
+                    ],
+                    "properties": {
+                      "queries": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "top1": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "top5": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "no_postcode": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "queries",
+                      "top1",
+                      "top5"
+                    ],
+                    "properties": {
+                      "queries": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "top1": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "top5": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "no_locality": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "queries",
+                      "top1",
+                      "top5"
+                    ],
+                    "properties": {
+                      "queries": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "top1": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "top5": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "abbreviated": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "queries",
+                      "top1",
+                      "top5"
+                    ],
+                    "properties": {
+                      "queries": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "top1": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "top5": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  }
+                }
+              },
+              "confidence": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "How the addresses found first resolved.",
+                "properties": {
+                  "rooftop": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "interpolated": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "street": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "threshold": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "top1",
+                  "top5"
+                ],
+                "properties": {
+                  "top1": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "top5": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "levelVerified": {
+                "type": "boolean"
+              },
+              "misses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "q",
+                    "expectId"
+                  ],
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    },
+                    "expectId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "trend": {
+            "type": "array",
+            "description": "The country in earlier builds, newest first.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "release",
+                "top1",
+                "top5",
+                "addressPoints"
+              ],
+              "properties": {
+                "release": {
+                  "type": "string"
+                },
+                "top1": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "top5": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "addressPoints": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

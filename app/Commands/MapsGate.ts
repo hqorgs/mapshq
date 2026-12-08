@@ -12,7 +12,7 @@ import { closeRuntime } from '../Search/runtime'
 import { releaseDir } from '../Search/release'
 import IndexBuild from '../Models/IndexBuild'
 
-interface Options { release?: string, dir?: string, countries?: string, acceptRegression?: string, golden?: boolean, upload?: boolean }
+interface Options { release?: string, dir?: string, countries?: string, acceptRegression?: string, golden?: boolean, coverage?: boolean, upload?: boolean }
 
 export default defineCommand((cli) => {
   cli
@@ -22,6 +22,7 @@ export default defineCommand((cli) => {
     .option('--countries <codes>', 'Countries the build was asked for (default: every country it has counts for)')
     .option('--accept-regression <reason>', 'Accept a failing release; the reason is recorded on the build, in gate.md and in latest.json')
     .option('--no-golden', 'Skip the golden queries')
+    .option('--no-coverage', 'Skip the coverage round trip')
     .option('--no-upload', 'Gate only; do not upload or move latest.json')
     .action(async (options: Options) => {
       try {
@@ -34,7 +35,7 @@ export default defineCommand((cli) => {
         const countries = options.countries
           ? options.countries.split(',').map(c => c.trim().toUpperCase()).filter(Boolean)
           : Object.keys(buildCounts(build.id as number)).sort()
-        const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries, override: options.acceptRegression, golden: options.golden, upload: options.upload })
+        const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries, override: options.acceptRegression, golden: options.golden, coverage: options.coverage, upload: options.upload })
         console.log(readFileSync(join(dir, GATE_MARKDOWN_FILE), 'utf8'))
         if (gateAccepts(report))
           log.success(`${report.release} ${report.passed ? 'passed' : 'accepted by override'}${uploaded ? ' and is published' : ''}`)

@@ -61,6 +61,7 @@
     "Coupon": true,
     "Courier": true,
     "CourierPing": true,
+    "CoverageReportJob": true,
     "Customer": true,
     "DataSource": true,
     "Dataset": true,

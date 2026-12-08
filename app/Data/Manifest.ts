@@ -149,6 +149,7 @@ export function classifyReleaseFile(name: string): { kind: ManifestFileKind, sha
     'release.json': 'info',
     'gate.json': 'gate',
     'gate.md': 'gate',
+    'coverage.json': 'coverage',
   }
   return fixed[name] ? { kind: fixed[name]!, shard: name === 'gate.md' ? 'md' : 'all' } : null
 }

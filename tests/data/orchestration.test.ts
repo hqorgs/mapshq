@@ -144,6 +144,7 @@ describe('maps:build (#37)', () => {
       'addr-fr.sqlite',
       'addr-lu.manifest.json',
       'addr-lu.sqlite',
+      'coverage.json',
       'gate.json',
       'gate.md',
       'manifest.json',
@@ -157,6 +158,9 @@ describe('maps:build (#37)', () => {
     expect(manifest.countries.FR!.addressPoints).toBe(5)
     expect(manifest.countries.LU!.addressPoints).toBe(3)
     expect(manifest.sources.map(s => s.slug).sort()).toEqual(['overture-fr', 'overture-lu'])
+    // The coverage round trip ran on the real release: every sampled address found, on the building.
+    const coverage = JSON.parse(String(build.gate)).coverage as { countries: Array<{ code: string, roundTrip: { sampled: number, passed: boolean, levelVerified: boolean } }> }
+    expect(coverage.countries.map(c => [c.code, c.roundTrip.sampled, c.roundTrip.passed, c.roundTrip.levelVerified])).toEqual([['FR', 2, true, true], ['LU', 2, true, true]])
 
     // Every country done: a further --resume goes straight to assembly and the gate.
     const third = await startBuild({ ...options, resume: true })
