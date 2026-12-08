@@ -20,6 +20,7 @@ import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { quoteSql, stageCountry } from '../Data/Staging'
+import { buildBoundaryIndex } from '../Data/Boundaries'
 import { buildTimezoneIndex } from '../Data/Timezones'
 import { buildPlaces } from '../Jobs/BuildPlacesJob'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
@@ -169,6 +170,14 @@ export default defineCommand((cli) => {
         }
         catch (error) {
           log.warn(`No timezone index in this release, so /v1/timezone answers unavailable: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        // The country's boundaries around the sample (#155), so /v1/boundaries answers locally.
+        try {
+          const boundaries = await buildBoundaryIndex({ outDir, cacheDir: join(buildConfig().dir, 'sources', 'boundaries'), release: version, countries: [country], bbox: [bbox[0]!, bbox[1]!, bbox[2]!, bbox[3]!] })
+          log.info(`Boundary index: ${boundaries.divisions.toLocaleString()} divisions from Overture ${boundaries.version}`)
+        }
+        catch (error) {
+          log.warn(`No boundary index in this release, so /v1/boundaries answers unavailable: ${error instanceof Error ? error.message : String(error)}`)
         }
         const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release, ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) }) // Tier 2 shards are per country
 

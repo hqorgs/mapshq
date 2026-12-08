@@ -23,7 +23,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "regions", "updatedAt"],
+        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "adminLevels", "regions", "updatedAt"],
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z]{2}$" },
           "name": { "type": "string" },
@@ -51,6 +51,11 @@
             }
           },
           "knownGaps": { "type": "array", "items": { "type": "string" } },
+          "adminLevels": {
+            "description": "Administrative levels the boundary index has for the country (GET /v1/boundaries, #155), largest first",
+            "type": "array",
+            "items": { "type": "string", "enum": ["country", "dependency", "region", "county", "localadmin", "locality", "macrohood", "neighborhood", "microhood"] }
+          },
           "regions": {
             "type": "array",
             "items": {

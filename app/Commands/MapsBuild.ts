@@ -1,4 +1,5 @@
-// `buddy maps:build`: run the index build steps for some countries (#21, #22, #33, #34).
+// `buddy maps:build`: run the index build steps for some countries (#21, #22, #33, #34),
+// then the release-wide timezone (#154) and boundary (#155) indexes.
 // Each step is a job run in this process; a step whose output exists is skipped,
 // so rerunning the command resumes. The full orchestrated build is #37.
 import process from 'node:process'
@@ -6,7 +7,9 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig } from '../Data/BuildProgress'
 import { SOURCE_MAPPINGS } from '../Data/sources'
+import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
+import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
 import ConflateCountryJob from '../Jobs/ConflateCountryJob'
 import StageSourceJob, { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
@@ -14,7 +17,7 @@ import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import SourceRelease from '../Models/SourceRelease'
 
-export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes', 'timezones', 'boundaries'] as const
 type Step = typeof BUILD_STEPS[number]
 
 interface Options { release?: string, countries: string, only?: string }
@@ -81,6 +84,8 @@ export default defineCommand((cli) => {
           if (step === 'postcodes') {
             for (const country of countries) await BuildPostcodesJob.dispatchNow({ indexBuildId: build.id as number, country })
           }
+          if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
+          if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture: version, countries })
         }
         log.success(`Done: ${steps.join(', ')}`)
         process.exitCode = ExitCode.Success

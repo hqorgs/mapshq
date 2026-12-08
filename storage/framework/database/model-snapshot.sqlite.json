@@ -1618,7 +1618,8 @@
               "verify_requests",
               "batch_rows",
               "postcode_requests",
-              "timezone_requests"
+              "timezone_requests",
+              "boundary_requests"
             ]
           },
           {
@@ -2393,7 +2394,8 @@
               "verify_requests",
               "batch_rows",
               "postcode_requests",
-              "timezone_requests"
+              "timezone_requests",
+              "boundary_requests"
             ]
           },
           {
@@ -2734,7 +2736,7 @@
       }
     ]
   },
-  "hash": "5eceac1db9ea594907730b6003c5c008dd55bc0230e6f0304c72682f8c8a1646",
+  "hash": "37de72b945cd1987c97897130f1018a9ae2cd52118c95b4dc90be500bf95f336",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-08T00:59:16.265Z"
+  "updatedAt": "2026-12-08T01:38:12.239Z"
 }

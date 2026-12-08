@@ -7,7 +7,7 @@ has already finished, and deletes its intermediate files as soon as the next que
 
 ```sh
 buddy maps:build --countries FR                  # every step
-buddy maps:build --countries FR --only stage     # one step: stage, conflate, cluster
+buddy maps:build --countries FR --only stage     # one step: stage, conflate, cluster, postcodes, timezones, boundaries
 ```
 
 | Step | Job | Reads | Writes | Rules |
@@ -16,6 +16,13 @@ buddy maps:build --countries FR --only stage     # one step: stage, conflate, cl
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `streets/streets-<shard>.jsonl.zst` | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Tier 2 store (#35) | `BuildAddressStoreJob` | `addresses/country=CC.parquet` | `addr-<shard>.sqlite` | [tier2-format.md](tier2-format.md) |
+
+Two steps cover the whole release rather than one country, and run after the per-country steps:
+
+| Step | Job | Reads | Writes | Rules |
+|---|---|---|---|---|
+| Timezones (#154) | `BuildTimezoneIndexJob` | Timezone Boundary Builder, downloaded once into `sources/timezones` | `timezones.sqlite` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
+| Boundaries (#155) | `BuildBoundaryIndexJob` | Overture divisions for the build's countries, staged once into `sources/boundaries` | `boundaries.sqlite` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
 
 ## Conflation
 

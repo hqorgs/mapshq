@@ -16,10 +16,12 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
+import { crossesOddly } from '../../Data/PolygonBands'
 import { isNauticalZone, microdegrees, TIMEZONE_INDEX_SCHEMA, TIMEZONES_FILE } from '../../Data/Timezones'
-import { invalidParameter } from '../../Support/ApiError'
 import { readPointer } from '../release'
 import { activeRelease } from '../runtime'
+
+export { crossesOddly } from '../../Data/PolygonBands'
 
 export interface TimezoneHit {
   /** The IANA identifier, `America/New_York`, or a nautical zone such as `Etc/GMT+5`. */
@@ -97,30 +99,6 @@ export class TimezoneLookup {
   }
 }
 
-/** Even-odd test of `(x, y)` against one band's chains (`encodeChains`). */
-export function crossesOddly(blob: Uint8Array, x: number, y: number): boolean {
-  const data = blob.byteOffset % 4 === 0
-    ? new Int32Array(blob.buffer, blob.byteOffset, blob.byteLength / 4)
-    : new Int32Array(blob.slice().buffer)
-  let inside = false
-  let at = 1
-  for (let chain = 0; chain < data[0]!; chain++) {
-    const n = data[at++]!
-    let x1 = data[at]!
-    let y1 = data[at + 1]!
-    for (let k = 1; k < n; k++) {
-      const x2 = data[at + k * 2]!
-      const y2 = data[at + k * 2 + 1]!
-      if ((y1 > y) !== (y2 > y) && x < x1 + (y - y1) * (x2 - x1) / (y2 - y1))
-        inside = !inside
-      x1 = x2
-      y1 = y2
-    }
-    at += n * 2
-  }
-  return inside
-}
-
 let current: { release: unknown, lookup: TimezoneLookup | null } | undefined
 let injected: TimezoneLookup | null | undefined
 
@@ -159,19 +137,6 @@ function openOrNull(file: string): TimezoneLookup | null {
 /** Serve `lookup` from now on (tests); `undefined` goes back to the active release's file. */
 export function setTimezoneLookup(lookup: TimezoneLookup | null | undefined): void {
   injected = lookup
-}
-
-/**
- * `include=timezone` on search, reverse and retrieve: whether it was asked
- * for. Any other `include` value is refused.
- */
-export function includesTimezone(raw: unknown): boolean {
-  const names = String(raw ?? '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean)
-  for (const name of names) {
-    if (name !== 'timezone')
-      throw invalidParameter('include', 'include must be `timezone`')
-  }
-  return names.length > 0
 }
 
 /**

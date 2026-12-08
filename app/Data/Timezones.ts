@@ -32,16 +32,19 @@ import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { readZipEntry } from 'ts-maps/gazetteer'
+import type { Ring } from './PolygonBands'
+import { BAND_MICRODEGREES, bandChains, encodeChains, ringBox } from './PolygonBands'
+
+// The band code is shared with the boundary index (#155).
+export { BAND_MICRODEGREES, bandChains, bandOf, encodeChains, microdegrees } from './PolygonBands'
 
 export const TIMEZONE_BOUNDARY_VERSION = '2026f'
 export const TIMEZONE_SOURCE_SLUG = 'timezone-boundary-builder'
 export const TIMEZONES_FILE = 'timezones.sqlite'
 /** The archive's one entry. */
 const ENTRY = 'combined-with-oceans.json'
-/** Band height, in microdegrees: 0.25°. */
-export const BAND_MICRODEGREES = 250_000
 /** The index layout; a reader refuses any other. */
-export const TIMEZONE_INDEX_SCHEMA = 1
+export const TIMEZONE_INDEX_SCHEMA = 2
 
 /**
  * The dataset's licence and credit (docs/legal/data-licences.md, S41). It is
@@ -64,9 +67,6 @@ export function timezoneBoundaryUrl(version = TIMEZONE_BOUNDARY_VERSION): string
   return `https://github.com/evansiroky/timezone-boundary-builder/releases/download/${version}/timezones-with-oceans.geojson.zip`
 }
 
-type Position = [number, number]
-type Ring = Position[]
-
 export interface TimezoneFeature {
   type?: 'Feature'
   properties: { tzid: string }
@@ -85,16 +85,6 @@ export interface TimezoneIndexReport {
 /** The nautical zones over open water: `Etc/GMT`, `Etc/GMT+5`, `Etc/GMT-12`. */
 export function isNauticalZone(tzid: string): boolean {
   return /^Etc\/GMT(?:[+-]\d{1,2})?$/.test(tzid)
-}
-
-/** Degrees to integer microdegrees. */
-export function microdegrees(degrees: number): number {
-  return Math.round(degrees * 1e6)
-}
-
-/** The band a latitude in microdegrees falls in. */
-export function bandOf(y: number): number {
-  return Math.floor(y / BAND_MICRODEGREES)
 }
 
 /** The boundary archive, downloaded once into `cacheDir`. */
@@ -120,55 +110,6 @@ export async function readTimezoneBoundaries(zipFile: string): Promise<TimezoneF
   if (!Array.isArray(collection.features) || collection.features.length === 0)
     throw new Error(`${zipFile} holds no timezone features`)
   return collection.features
-}
-
-/**
- * The polygon's rings as chains per band: a chain is a run of consecutive
- * vertices whose edges all touch the band, so a ring that passes through a
- * band once is one chain there, however many vertices it has.
- */
-export function bandChains(rings: readonly Ring[]): Map<number, number[][]> {
-  const bands = new Map<number, { chains: number[][], last: number }>()
-  let edge = 0
-  for (const ring of rings) {
-    const points = ring.map(([x, y]) => [microdegrees(x), microdegrees(y)] as const)
-    // A ring closes on its first vertex; drop a repeated closing vertex either way.
-    if (points.length > 1 && points[0]![0] === points.at(-1)![0] && points[0]![1] === points.at(-1)![1])
-      points.pop()
-    if (points.length < 3)
-      continue
-    edge += 2 // no chain continues from one ring into the next
-    for (let i = 0; i < points.length; i++, edge++) {
-      const [x1, y1] = points[i]!
-      const [x2, y2] = points[(i + 1) % points.length]!
-      for (let band = bandOf(Math.min(y1, y2)); band <= bandOf(Math.max(y1, y2)); band++) {
-        let entry = bands.get(band)
-        if (!entry) {
-          entry = { chains: [], last: -2 }
-          bands.set(band, entry)
-        }
-        if (entry.last === edge - 1)
-          entry.chains.at(-1)!.push(x2, y2)
-        else
-          entry.chains.push([x1, y1, x2, y2])
-        entry.last = edge
-      }
-    }
-  }
-  return new Map([...bands].map(([band, { chains }]) => [band, chains]))
-}
-
-/** A band's chains as stored: `[chains, n₁, x, y, … , n₂, x, y, …]`, Int32 little-endian. */
-export function encodeChains(chains: readonly number[][]): Uint8Array {
-  const out = new Int32Array(1 + chains.reduce((sum, chain) => sum + 1 + chain.length, 0))
-  let at = 0
-  out[at++] = chains.length
-  for (const chain of chains) {
-    out[at++] = chain.length / 2
-    out.set(chain, at)
-    at += chain.length
-  }
-  return new Uint8Array(out.buffer)
 }
 
 /** Write the index for `features` to `file`, replacing it only once complete. */
@@ -209,18 +150,8 @@ export function writeTimezoneIndex(features: readonly TimezoneFeature[], file: s
           const outer = rings[0]
           if (!outer || outer.length < 4)
             continue
-          let minX = Infinity
-          let minY = Infinity
-          let maxX = -Infinity
-          let maxY = -Infinity
-          for (const [x, y] of outer) {
-            minX = Math.min(minX, x)
-            minY = Math.min(minY, y)
-            maxX = Math.max(maxX, x)
-            maxY = Math.max(maxY, y)
-          }
           const id = ++polygons
-          insertPolygon.run(id, zone, microdegrees(minX), microdegrees(minY), microdegrees(maxX), microdegrees(maxY))
+          insertPolygon.run(id, zone, ...ringBox(outer))
           for (const [band, chains] of bandChains(rings))
             insertEdges.run(id, band, encodeChains(chains))
           vertices += rings.reduce((sum, ring) => sum + ring.length, 0)

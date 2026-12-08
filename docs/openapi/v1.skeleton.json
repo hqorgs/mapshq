@@ -188,12 +188,10 @@
             "name": "include",
             "in": "query",
             "required": false,
-            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "description": "Comma-separated: `timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); `boundaries` adds `properties.boundaries`, the administrative areas there (#155). Each is null where the release has no index for it",
             "schema": {
               "type": "string",
-              "enum": [
-                "timezone"
-              ]
+              "pattern": "^(timezone|boundaries)(,(timezone|boundaries))*$"
             }
           }
         ],
@@ -349,12 +347,10 @@
             "name": "include",
             "in": "query",
             "required": false,
-            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "description": "Comma-separated: `timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); `boundaries` adds `properties.boundaries`, the administrative areas there (#155). Each is null where the release has no index for it",
             "schema": {
               "type": "string",
-              "enum": [
-                "timezone"
-              ]
+              "pattern": "^(timezone|boundaries)(,(timezone|boundaries))*$"
             }
           }
         ],
@@ -451,12 +447,10 @@
             "name": "include",
             "in": "query",
             "required": false,
-            "description": "`timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); null where the release has no timezone index",
+            "description": "Comma-separated: `timezone` adds `properties.timezone`, the IANA zone at each result's centre (#154); `boundaries` adds `properties.boundaries`, the administrative areas there (#155). Each is null where the release has no index for it",
             "schema": {
               "type": "string",
-              "enum": [
-                "timezone"
-              ]
+              "pattern": "^(timezone|boundaries)(,(timezone|boundaries))*$"
             }
           }
         ],
@@ -831,6 +825,143 @@
                     "attribution": {
                       "type": "string",
                       "description": "The boundary dataset's credit"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/boundaries": {
+      "get": {
+        "operationId": "boundaries",
+        "description": "The administrative areas a point is in, country first and down to the neighbourhood where the data has one, at most one per level (#155). An empty list where no launch country's land holds the point.",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "description": "Latitude",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "description": "Longitude",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "levels",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated levels to keep: country, dependency, region, county, localadmin, locality, macrohood, neighborhood, microhood; default all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 tag for the names, where the data has them; default the primary name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-MapsHQ-Boundaries": {
+                "description": "The Overture release the boundaries came from",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "boundaries",
+                    "attribution"
+                  ],
+                  "properties": {
+                    "boundaries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "level",
+                          "id",
+                          "name",
+                          "iso_code"
+                        ],
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "country",
+                              "dependency",
+                              "region",
+                              "county",
+                              "localadmin",
+                              "locality",
+                              "macrohood",
+                              "neighborhood",
+                              "microhood"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "description": "Overture division id (GERS)"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "iso_code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "ISO 3166-1 alpha-2 for a country or dependency, ISO 3166-2 for a region"
+                          }
+                        }
+                      }
+                    },
+                    "attribution": {
+                      "type": "string"
                     }
                   }
                 }

@@ -29,6 +29,7 @@ import type { SourceCredit, SourceDates } from '../Search/attribution'
 import { creditLine, fillCredit } from '../Search/attribution'
 import { NATURAL_EARTH_CREDIT, readCountryShapes } from '../Data/CountryShapes'
 import { readPointer } from '../Search/release'
+import { boundaryLookup } from '../Search/Lookup/BoundaryLookup'
 import { activeRelease, sourceCredits } from '../Search/runtime'
 
 export const COVERAGE_REPORT_VERSION = 1
@@ -66,6 +67,8 @@ export interface CountryReport {
   sources: ReportSource[]
   /** Plain statements of what is missing, from the matrix; a blocked source or an empty release adds its own. */
   knownGaps: string[]
+  /** The administrative levels the live release's boundary index has for the country (#155), largest first; empty without one. */
+  adminLevels: string[]
   /** Regions the matrix records separately (German Länder), with their expected level. */
   regions: Array<{ code: string, name: string, expectedLevel: string, note: string | null }>
   /** When the build that produced these counts finished. */
@@ -190,6 +193,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
   const byCountry = new Map(rows.map(row => [row.country.toUpperCase(), row]))
   const matrixSources = new Map(MATRIX.sources.map(s => [s.slug, s]))
   const updatedAt = isoTimestamp(build?.finished_at)
+  const boundaries = boundaryLookup()
 
   const codes = [...new Set([...MATRIX.countries.map(c => c.code), ...byCountry.keys()])]
   const planned = new Map<string, CoverageCountry>(MATRIX.countries.map(c => [c.code, c]))
@@ -224,6 +228,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
       postcodes: level === 'not_covered' ? 0 : Number(row?.postcodes ?? 0),
       sources: usable.map(slug => presentSource(slug, credits.get(slug), matrixSources.get(slug), release?.dates)),
       knownGaps,
+      adminLevels: boundaries?.levelsFor(code) ?? [],
       regions: (plan?.regions ?? []).map(r => ({ code: r.code, name: r.name, expectedLevel: r.expectedLevel, note: r.note ?? null })),
       updatedAt: row ? updatedAt : null,
     }

@@ -89,6 +89,12 @@ const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(
     </Section>
   @endif
 
+  @if(country.adminLevels.length)
+    <Section id="boundaries" title="Boundaries" description="The administrative levels GET /v1/boundaries answers for this country, largest first." width="prose">
+      <p class="text-fg" data-coverage="admin-levels">{{ country.adminLevels.join(', ') }}. See <a href="/docs/api/boundaries" class="text-link underline underline-offset-4 hover:text-link-hover">the boundaries API</a> for what each level means.</p>
+    </Section>
+  @endif
+
   <Section id="examples" title="Queries that work" description="Checked against the live release: each gives the expected address as its first result." width="prose">
     @if(examples.length === 0)
       <p class="text-fg-muted" data-coverage="no-examples">No checked example queries for {{ country.name }} yet.</p>

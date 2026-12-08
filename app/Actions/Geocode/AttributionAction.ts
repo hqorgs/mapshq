@@ -4,8 +4,10 @@ import { createHash } from 'node:crypto'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
+import { BOUNDARY_DATASET } from '../../Data/Boundaries'
 import { TIMEZONE_DATASET } from '../../Data/Timezones'
 import { creditLine, groupByCountry } from '../../Search/attribution'
+import { boundaryLookup } from '../../Search/Lookup/BoundaryLookup'
 import { timezoneLookup } from '../../Search/Lookup/TimezoneLookup'
 import { parseCountries } from '../../Search/params'
 import { activeRelease, sourceCredits } from '../../Search/runtime'
@@ -50,16 +52,23 @@ function cachedAttributionBody(
 }
 
 /**
- * Worldwide datasets the release serves besides the address sources, each
- * with its own endpoint: the timezone index (#154). Not in `countries`, which
- * describes each country's address data.
+ * Datasets the release serves besides the address sources, each with its own
+ * endpoint: the timezone index (#154) and the boundary index (#155). Not in
+ * `countries`, which describes each country's address data.
  */
 function releaseDatasets(): Array<Record<string, string>> {
+  const datasets: Array<Record<string, string>> = []
   const timezones = timezoneLookup()
-  if (!timezones)
-    return []
-  const { slug, name, licenseSpdx, licenseUrl, attribution, url } = TIMEZONE_DATASET
-  return [{ slug, name, version: timezones.version, endpoint: '/v1/timezone', licenseSpdx, licenseUrl, attribution, url }]
+  if (timezones) {
+    const { slug, name, licenseSpdx, licenseUrl, attribution, url } = TIMEZONE_DATASET
+    datasets.push({ slug, name, version: timezones.version, endpoint: '/v1/timezone', licenseSpdx, licenseUrl, attribution, url })
+  }
+  const boundaries = boundaryLookup()
+  if (boundaries) {
+    const { slug, name, licenseSpdx, licenseUrl, attribution, url } = BOUNDARY_DATASET
+    datasets.push({ slug, name, version: boundaries.version, endpoint: '/v1/boundaries', licenseSpdx, licenseUrl, attribution, url })
+  }
+  return datasets
 }
 
 /**
@@ -79,7 +88,7 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: 'Credits by country (`{ release, attribution, countries, datasets }`), or one line with `format=text`; `datasets` lists worldwide datasets with their own endpoint, such as the timezone index' },
+    200: { description: 'Credits by country (`{ release, attribution, countries, datasets }`), or one line with `format=text`; `datasets` lists worldwide datasets with their own endpoint, such as the timezone and boundary indexes' },
     304: { description: 'Unchanged since the ETag sent in If-None-Match' },
     ...problemResponses('invalid_parameter', 'internal_error'),
   },

@@ -65,7 +65,15 @@ function coordinate(raw: string, param: string, max: number, axis: string): numb
   return n
 }
 
-/** A required point, `lat` and `lng` (reverse geocoding, timezone lookup). */
+/** The optional `language`, a BCP 47 tag as sent; refused when it is not one. */
+export function parseLanguage(get: Getter): string | undefined {
+  const language = present(get, 'language')
+  if (language && !BCP47.test(language))
+    throw invalidParameter('language', 'language must be a BCP 47 tag')
+  return language
+}
+
+/** A required point, `lat` and `lng` (reverse geocoding, timezone and boundary lookups). */
 export function parsePoint(get: Getter): LatLng {
   const lat = present(get, 'lat')
   const lng = present(get, 'lng')
@@ -153,9 +161,7 @@ export function parseGeoParams(get: Getter, options: ParamOptions): GeoParams {
   const proximity = parseProximity(get)
   const bbox = parseBbox(get)
   const countries = parseCountries(get, options)
-  const language = present(get, 'language')
-  if (language && !BCP47.test(language))
-    throw invalidParameter('language', 'language must be a BCP 47 tag')
+  const language = parseLanguage(get)
   const types = parseTypes(get)
   const limit = parseLimit(get, options)
 

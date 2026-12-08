@@ -79,7 +79,7 @@ describe('timezone index', () => {
     const blob = encodeChains(bands.get(2)!)
     expect(crossesOddly(blob, microdegrees(0.5), microdegrees(0.6))).toBe(true)
     expect(crossesOddly(blob, microdegrees(1.5), microdegrees(0.6))).toBe(false)
-    // A blob at an odd offset still decodes.
+    // A blob inside a larger buffer still decodes.
     const shifted = new Uint8Array(blob.length + 1)
     shifted.set(blob, 1)
     expect(crossesOddly(shifted.subarray(1), microdegrees(0.5), microdegrees(0.6))).toBe(true)

@@ -1756,7 +1756,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      endpoint: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests"
+      endpoint: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests"
       day: string
       status: number
       country: string
@@ -2165,7 +2165,7 @@ declare module '@stacksjs/database' {
       team_id: number
       project_id: number
       api_key_id: number
-      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests"
+      meter: "suggest_sessions" | "geocode_requests" | "reverse_requests" | "verify_requests" | "batch_rows" | "postcode_requests" | "timezone_requests" | "boundary_requests"
       day: string
       source: "api" | "playground"
       count: number

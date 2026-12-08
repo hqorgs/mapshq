@@ -55,11 +55,12 @@ under `datasets`.
 `buddy maps:timezones` (or the `BuildTimezoneIndexJob`) downloads the release once and writes
 `timezones.sqlite` into the release directory, next to the Tier 2 store; `buddy maps:sample` adds it
 to sample releases. The index keeps every polygon's bounding box, and its rings cut into 0.25°
-bands of integer microdegrees. A lookup tests the boxes that hold the point and counts how often a
+bands of integer microdegrees, stored as varint deltas (`app/Data/PolygonBands.ts`, shared with
+the boundary index). A lookup tests the boxes that hold the point and counts how often a
 ray from the point crosses one band of each polygon's edges, so it never reads a whole coastline:
-about 0.05 ms at p95 for the full dataset (444 zones, 8.3 million vertices, 84 MB). The offsets come
+about 0.1 ms at p95 for the full dataset (444 zones, 8.3 million vertices, 44 MB). The offsets come
 from the server's own tz database at request time, so a change in a country's rules needs a runtime
 update, not a new index.
 
 Implementation: `app/Actions/Lookup/TimezoneAction.ts`, `app/Search/Lookup/TimezoneLookup.ts`,
-`app/Search/Lookup/timezoneOffset.ts`, `app/Data/Timezones.ts`.
+`app/Search/Lookup/timezoneOffset.ts`, `app/Data/Timezones.ts`, `app/Data/PolygonBands.ts`.

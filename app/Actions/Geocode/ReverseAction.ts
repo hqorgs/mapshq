@@ -5,7 +5,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams, parsePoint } from '../../Search/params'
 import { DEFAULT_REVERSE_CONFIG, REVERSE_PRECISION, reverse } from '../../Search/reverse'
 import { activeRelease, reverseDeps } from '../../Search/runtime'
-import { includesTimezone, withTimezones } from '../../Search/Lookup/TimezoneLookup'
+import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 
 /**
@@ -35,7 +35,7 @@ export default new Action({
   async handle(request) {
     try {
       const point = parsePoint(name => request.get(name) as string | null | undefined)
-      const timezone = includesTimezone(request.get('include'))
+      const includes = parseInclude(request.get('include'))
       const rawLimit = String(request.get('limit') ?? '').trim()
       const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
       if (rawLimit && (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > maxLimit))
@@ -60,7 +60,7 @@ export default new Action({
         headers.set('X-MapsHQ-Release', release.id)
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(timezone ? { ...body, results: withTimezones(body.results) } : body), { status: 200, headers })
+      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

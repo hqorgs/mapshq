@@ -63,6 +63,7 @@ const ENDPOINTS: Array<{ value: Endpoint, label: string, billedAs: string }> = [
   { value: 'batch_rows', label: 'Batch rows', billedAs: 'Requests' },
   { value: 'postcode_requests', label: 'Postcode lookups', billedAs: 'Requests' },
   { value: 'timezone_requests', label: 'Timezone lookups', billedAs: 'Requests' },
+  { value: 'boundary_requests', label: 'Boundary lookups', billedAs: 'Requests' },
 ]
 
 // loading | ready | forbidden | error
