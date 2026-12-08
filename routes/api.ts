@@ -234,4 +234,26 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.get('/abuse', 'Actions/Admin/Abuse/AbuseQueueAction')
   route.post('/abuse/keys/{key}/reinstate', 'Actions/Admin/Abuse/ReinstateKeyAction')
   route.post('/abuse/keys/{key}/unthrottle', 'Actions/Admin/Abuse/LiftThrottleAction')
+  // Dedicated customer instances (#198).
+  route.get('/instances', 'Actions/Admin/DedicatedInstancesAction')
+  route.post('/instances', 'Actions/Admin/DedicatedInstancesAction')
+  route.delete('/instances/{id}', 'Actions/Admin/DedicatedInstancesAction')
+})
+
+// Customer monthly spend caps & custom usage alerts (#202).
+route.group({ prefix: '/billing/spend-cap', middleware: ['auth', 'team', 'terms', 'twoFactor'] }, () => {
+  route.get('/', 'Actions/Billing/SpendCapAction').middleware(teamCan('billing.manage'))
+  route.patch('/', 'Actions/Billing/SpendCapAction').middleware(teamCan('billing.manage'))
+})
+
+// Enterprise SSO (SAML 2.0 & OIDC, #196).
+route.group({ prefix: '/sso' }, () => {
+  route.get('/check', 'Actions/Auth/SsoAction')
+  route.get('/{id}/metadata.xml', 'Actions/Auth/SsoAction')
+  route.post('/{id}/acs', 'Actions/Auth/SsoAction').skipCsrf()
+  route.post('/{id}/oidc/callback', 'Actions/Auth/SsoAction').skipCsrf()
+})
+route.group({ prefix: '/sso', middleware: ['auth', 'team', 'terms'] }, () => {
+  route.post('/connections', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
+  route.post('/{id}/verify-domain', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
 })

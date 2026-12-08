@@ -1,0 +1,304 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createApiKey } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
+import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
+import { actingAs, http } from '@stacksjs/testing'
+import { flushUsage, usageCounter } from '../../app/Billing/meter'
+import { verifySelfHostedInstall } from '../../app/Commands/MapsInstall'
+import { computeMonthlySla } from '../../app/Jobs/ComputeSlaJob'
+import { evaluateAllTeamSpend } from '../../app/Jobs/EvaluateSpendJob'
+import Project from '../../app/Models/Project'
+import SlaPeriod from '../../app/Models/SlaPeriod'
+import User from '../../app/Models/User'
+import { currentTermsVersion, recordTermsAcceptance } from '../../app/Legal/terms'
+import { generateDedicatedCloudBoxes, provisionDedicatedInstance, retireDedicatedInstance } from '../../app/Support/Enterprise/instances'
+import { signSelfHostedLicence, verifySelfHostedLicence } from '../../app/Support/Enterprise/licence'
+import { computeSlaCreditPercent } from '../../app/Support/Enterprise/sla'
+import { freshBillingState } from '../fixtures/billing'
+import { testProject } from '../fixtures/keys'
+
+const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
+
+let bizOwner: any
+let bizTeamId: number
+let bizProjectId: number
+let bizKey: string
+let tempDir: string
+let origRegion: 'global' | 'eu'
+let origDedicated: string | null
+
+beforeAll(async () => {
+  await freshBillingState('enterprise-test')
+  tempDir = mkdtempSync(join(tmpdir(), 'mapshq-m13-'))
+  origRegion = config.mapshq.residency.currentRegion
+  origDedicated = config.mapshq.residency.dedicatedInstanceId
+
+  const biz = await testProject('Enterprise Business Team')
+  bizTeamId = biz.teamId
+  bizProjectId = biz.projectId
+
+  await db.insertInto('subscriptions').values({
+    type: 'default',
+    plan: 'mapshq_business_monthly',
+    provider_id: 'sub_biz_m13_test',
+    provider_status: 'active',
+    unit_price: 19900,
+    provider_type: 'stripe',
+    owner_type: 'team',
+    owner_id: String(bizTeamId),
+  } as never).execute()
+
+  bizOwner = await User.create({ name: 'Biz Owner', email: 'biz-owner@acme.test', password: 'correct horse battery staple' })
+  await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(bizOwner.id)).execute()
+  await TeamMember.create({ team_id: bizTeamId, user_id: bizOwner.id, role: 'owner', status: 'active' })
+  await recordTermsAcceptance(bizTeamId, currentTermsVersion())
+
+  const key = await createApiKey({
+    owner: { type: 'Project', id: bizProjectId },
+    name: 'biz-key',
+    kind: 'secret',
+    scopes: ['geocode', 'accounts:manage'],
+  })
+  bizKey = key.plaintext
+})
+
+beforeEach(() => {
+  resetThrottle()
+  ;(config.mapshq.residency as { currentRegion: 'global' | 'eu', dedicatedInstanceId: string | null }).currentRegion = 'global'
+  ;(config.mapshq.residency as { currentRegion: 'global' | 'eu', dedicatedInstanceId: string | null }).dedicatedInstanceId = null
+})
+
+afterAll(async () => {
+  ;(config.mapshq.residency as { currentRegion: 'global' | 'eu', dedicatedInstanceId: string | null }).currentRegion = origRegion
+  ;(config.mapshq.residency as { currentRegion: 'global' | 'eu', dedicatedInstanceId: string | null }).dedicatedInstanceId = origDedicated
+  rmSync(tempDir, { recursive: true, force: true })
+  resetThrottle()
+  await flushUsage()
+})
+
+describe('Milestone 13 Enterprise (#196–#203)', () => {
+  it('Enterprise SSO (#196): configures SAML, verifies DNS TXT, serves SP metadata XML, enforces domain, and JIT-provisions mapped role', async () => {
+    const createRes = await actingAs(bizOwner).post('/api/sso/connections', {
+      protocol: 'saml',
+      issuer: 'https://idp.acme.test/saml',
+      sso_url: 'https://idp.acme.test/sso',
+      domains: ['acme.test'],
+      default_role: 'viewer',
+      role_mapping: { 'Maps-Admins': 'admin' },
+    })
+    expect(createRes.status).toBe(201)
+    const conn = await createRes.json() as { id: string, domains: Array<{ domain: string, token: string }>, metadata_url: string }
+    expect(conn.id).toMatch(/^sso_/)
+    const token = conn.domains[0]!.token
+    expect(token).toContain('mapshq-sso-verify=')
+
+    // SP Metadata XML
+    const metaRes = await http.get(`/api/sso/${conn.id}/metadata.xml`)
+    expect(metaRes.status).toBe(200)
+    expect(await metaRes.text()).toContain('AssertionConsumerService')
+
+    // Wrong TXT rejected
+    const badVerify = await actingAs(bizOwner).post(`/api/sso/${conn.id}/verify-domain`, {
+      domain: 'acme.test',
+      txt_records: ['wrong-token'],
+    })
+    expect(badVerify.status).toBe(422)
+
+    // Matching TXT verifies, enables & enforces SSO
+    const okVerify = await actingAs(bizOwner).post(`/api/sso/${conn.id}/verify-domain`, {
+      domain: 'acme.test',
+      txt_records: [token],
+      enable: true,
+      enforce: true,
+    })
+    expect(okVerify.status).toBe(200)
+
+    // Domain enforcement check blocks password sign-in for @acme.test
+    const checkRes = await http.get('/api/sso/check?email=alice@acme.test')
+    expect(checkRes.status).toBe(200)
+    expect(((await checkRes.json()) as { enforced: boolean }).enforced).toBe(true)
+
+    // SAML ACS JIT-provisions new user with mapped role 'admin'
+    const acsRes = await http.post(`/api/sso/${conn.id}/acs`, {
+      body: { email: 'alice@acme.test', name: 'Alice Admin', groups: ['Maps-Admins'] },
+    })
+    expect(acsRes.status).toBe(200)
+    const acs = await acsRes.json() as { authenticated: boolean, role: string, jit_created: boolean }
+    expect(acs.authenticated).toBe(true)
+    expect(acs.role).toBe('admin')
+    expect(acs.jit_created).toBe(true)
+  })
+
+  it('SLA Tiers & Automatic Credits (#197): computes credit schedule and persists monthly SlaPeriod rows', async () => {
+    expect(computeSlaCreditPercent(99.95, 99.99)).toBe(0)
+    expect(computeSlaCreditPercent(99.95, 99.60)).toBe(10)
+    expect(computeSlaCreditPercent(99.95, 98.80)).toBe(25)
+
+    const summary = await computeMonthlySla({ month: '2026-11', measuredAvailability: 99.6, p95LatencyMs: 38 })
+    expect(summary.evaluated).toBeGreaterThanOrEqual(1)
+    expect(summary.credited).toBeGreaterThanOrEqual(1)
+
+    const row = await SlaPeriod.where('team_id', bizTeamId).where('month', '2026-11').first()
+    expect(row).toBeDefined()
+    expect(Number(row!.creditPercent)).toBe(10)
+    expect(Number(row!.creditCents)).toBe(1990)
+  })
+
+  it('Dedicated Instances (#198) & EU Residency (#200): enforces instance binding, EU-only pinning, and retirement key revocation', async () => {
+    const inst = await provisionDedicatedInstance({
+      teamId: bizTeamId,
+      region: 'eu-central-1',
+      instanceType: 'm7g.xlarge',
+      hostname: 'acme.mapshq.org',
+    })
+    expect(inst.status).toBe('active')
+    const defs = await generateDedicatedCloudBoxes()
+    expect(defs.some(d => d.hostname === 'acme.mapshq.org')).toBe(true)
+
+    // Pin a project to EU residency -> refused on global host, allowed on EU host with X-MapsHQ-Region: eu
+    const euProj = await Project.create({ team_id: bizTeamId, name: 'EU Only', slug: 'eu-only', region: 'eu' })
+    const euKey = await createApiKey({ owner: { type: 'Project', id: Number(euProj.id) }, name: 'eu-k', kind: 'secret', scopes: ['geocode'] })
+
+    const globalRefused = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
+    expect(globalRefused.status).toBe(403)
+    expect(((await globalRefused.json()) as { code: string }).code).toBe('region_mismatch')
+
+    ;(config.mapshq.residency as { currentRegion: 'global' | 'eu' }).currentRegion = 'eu'
+    const euAllowed = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
+    expect(euAllowed.status).toBe(200)
+    expect(euAllowed.headers.get('x-mapshq-region')).toBe('eu')
+    ;(config.mapshq.residency as { currentRegion: 'global' | 'eu' }).currentRegion = 'global'
+
+    // Dedicated instance isolation: project bound to inst is refused on shared endpoint
+    await Project.where('id', euProj.id).update({ region: 'global', dedicatedInstanceId: inst.publicId })
+    const sharedRefused = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': euKey.plaintext } })
+    expect(sharedRefused.status).toBe(403)
+
+    // Retiring instance revokes bound project keys
+    const retired = await retireDedicatedInstance(inst.publicId)
+    expect(retired.retired).toBe(true)
+    expect(retired.revokedKeys).toBe(1)
+  })
+
+  it('Self-Hosted Offline Distribution (#199) & Security Trust Assets (#201): verifies offline licence/checksums and security.txt', () => {
+    const secret = 'offline-signing-secret-test'
+    const lic = signSelfHostedLicence({
+      licenceId: 'lic_acme_001',
+      customer: 'Acme Corp',
+      countries: ['DE', 'US'],
+      expiresAt: '2028-01-01T00:00:00Z',
+      issuedAt: '2026-12-01T00:00:00Z',
+    }, secret)
+
+    expect(verifySelfHostedLicence(lic, secret, { requiredCountries: ['DE'] }).valid).toBe(true)
+    expect(verifySelfHostedLicence(lic, secret, { requiredCountries: ['FR'] }).valid).toBe(false)
+    expect(verifySelfHostedLicence(lic, 'wrong-secret').valid).toBe(false)
+
+    // Verify maps:install offline checksum verification
+    const artFile = join(tempDir, 'de.sqlite')
+    writeFileSync(artFile, 'sqlite-fixture-bytes')
+    const sha256 = createHash('sha256').update('sqlite-fixture-bytes').digest('hex')
+    const installOk = verifySelfHostedInstall({
+      release: '2026-12-01',
+      countries: ['DE'],
+      artifacts: [{ path: 'de.sqlite', sha256 }],
+    }, tempDir, lic, secret)
+    expect(installOk.ok).toBe(true)
+    expect(installOk.verifiedFiles).toBe(1)
+
+    // Security trust assets (#201)
+    expect(existsSync(join(process.cwd(), 'public/.well-known/security.txt'))).toBe(true)
+    expect(readFileSync(join(process.cwd(), 'public/.well-known/security.txt'), 'utf8')).toContain('security@mapshq.org')
+    expect(existsSync(join(process.cwd(), 'resources/views/security.stx'))).toBe(true)
+    expect(existsSync(join(process.cwd(), 'docs/security/claims.md'))).toBe(true)
+  })
+
+  it('Customer Spend Caps (#202): enforces hard cap with 429 spend_cap_reached and evaluates custom alert thresholds', async () => {
+    // Configure spend cap of $0.00 (0 cents) overage with 'stop' behavior
+    const patchRes = await actingAs(bizOwner).patch('/api/billing/spend-cap', {
+      spend_cap_cents: 0,
+      cap_behavior: 'stop',
+      alert_thresholds: [{ type: 'cents', value: 0 }],
+    })
+    expect(patchRes.status).toBe(200)
+
+    const evalSummary = await evaluateAllTeamSpend()
+    expect(evalSummary.capped).toBeGreaterThanOrEqual(1)
+
+    // Request is refused with 429 spend_cap_reached!
+    const blocked = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': bizKey } })
+    expect(blocked.status).toBe(429)
+    expect(((await blocked.json()) as { code: string }).code).toBe('spend_cap_reached')
+
+    // Raise cap -> requests succeed again
+    await actingAs(bizOwner).patch('/api/billing/spend-cap', {
+      spend_cap_cents: null,
+    })
+    const resumed = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': bizKey } })
+    expect(resumed.status).toBe(200)
+    expect(usageCounter).toBeDefined()
+  })
+
+  it('Reseller Sub-Accounts (#203): creates sub-account, enforces parent limit cap, rolls up usage, and immediately refuses suspended keys', async () => {
+    // Over parent RPS cap (200 on Business) rejected
+    const tooFast = await http.post('/v1/accounts', {
+      body: { name: 'Too Fast Client', rate_per_second: 999 },
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(tooFast.status).toBe(400)
+
+    // Create sub-account
+    const createSub = await http.post('/v1/accounts', {
+      body: { name: 'Reseller Client Alpha', monthly_quota: 50_000, rate_per_second: 20 },
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(createSub.status).toBe(201)
+    const sub = await createSub.json() as { id: number, name: string }
+
+    // Create a key for the sub-account
+    const subKeyRes = await http.post(`/v1/accounts/${sub.id}/keys`, {
+      body: { name: 'alpha-key', kind: 'secret', scopes: ['geocode'] },
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(subKeyRes.status).toBe(201)
+    const subKey = ((await subKeyRes.json()) as { plaintext: string }).plaintext
+
+    // Sub-account key works
+    const ok = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': subKey } })
+    expect(ok.status).toBe(200)
+
+    // Record usage & check parent roll-up
+    await db.insertInto('usage_daily').values({
+      team_id: sub.id,
+      project_id: 1,
+      api_key_id: 99,
+      meter: 'geocode_requests',
+      day: '2026-12-07',
+      source: 'api',
+      count: 77,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as never).execute()
+
+    const rollupRes = await http.get('/v1/accounts/usage', { headers: { 'X-MapsHQ-Key': bizKey } })
+    expect(rollupRes.status).toBe(200)
+    const rollup = await rollupRes.json() as { total_subaccount_units: number }
+    expect(rollup.total_subaccount_units).toBe(77)
+
+    // Suspending sub-account refuses its key immediately with 403 team_suspended
+    const susRes = await http.post(`/v1/accounts/${sub.id}/suspend`, {
+      body: { reason: 'Non-payment' },
+      headers: { 'X-MapsHQ-Key': bizKey },
+    })
+    expect(susRes.status).toBe(200)
+
+    const refused = await http.get('/v1/suggest?q=Berlin', { headers: { 'X-MapsHQ-Key': subKey } })
+    expect(refused.status).toBe(403)
+    expect(((await refused.json()) as { code: string }).code).toBe('team_suspended')
+  })
+})

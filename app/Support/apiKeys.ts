@@ -19,7 +19,7 @@ import { HttpError } from '@stacksjs/error-handling'
 import { findTeamProject } from './projects'
 
 /** `debug` lets a server see the ranking breakdown on `/v1/suggest` and `/v1/search` with `debug=1` (#124). */
-export const KEY_SCOPES = ['geocode', 'verify', 'batch', 'tiles', 'routing', 'datasets', 'datasets:write', 'usage:read', 'debug'] as const
+export const KEY_SCOPES = ['geocode', 'verify', 'batch', 'tiles', 'routing', 'datasets', 'datasets:write', 'accounts:manage', 'usage:read', 'debug'] as const
 export type KeyScope = typeof KEY_SCOPES[number]
 
 /** What a browser key may do: no verification, batch, usage reads or ranking breakdowns (#64, #124). */

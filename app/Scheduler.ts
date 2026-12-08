@@ -55,6 +55,12 @@ export default function (): void {
   // Daily cleanup of expired customer usage/invoice/batch export files (#185).
   schedule.job('PruneExportsJob').daily()
 
+  // Monthly SLA attainment and automatic invoice credit calculation (#197).
+  schedule.job('ComputeSlaJob').monthly()
+
+  // Hourly evaluation of customer monthly spend caps and custom usage alerts (#202).
+  schedule.job('EvaluateSpendJob').hourly()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

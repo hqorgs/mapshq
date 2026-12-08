@@ -54,6 +54,7 @@ export default defineMiddleware({
   'twoFactor': 'RequireTwoFactor',
   'mapsKey': 'RequireMapsKey',
   'compatKey': 'RequireCompatKey',
+  'region': 'EnforceRegion',
   'playgroundKey': 'PlaygroundKey',
   'meter': 'MeterUsage',
   'permanent': 'EnsurePermanentEntitlement',

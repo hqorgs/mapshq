@@ -585,6 +585,26 @@ const mapshq = {
     retentionHours: 24,
   },
 
+  /** Regional residency & dedicated instance binding (#198, #200). */
+  residency: {
+    /** Region this serving process belongs to (`'global'` or `'eu'`). */
+    currentRegion: 'global' as 'global' | 'eu',
+    /** Optional dedicated instance publicId if this box serves a single customer (#198). */
+    dedicatedInstanceId: null as string | null,
+    /** EU-only public API hostname (#200). */
+    euHost: 'https://eu.api.mapshq.org',
+  },
+
+  /** SLA targets and credit schedule (#197). */
+  sla: {
+    targets: {
+      standard: 99.5,
+      pro: 99.9,
+      business: 99.95,
+      dedicated: 99.99,
+    },
+  },
+
   /**
    * Legal documents (#87, resources/views/legal/, app/Legal/). Raising
    * `termsVersion` asks every team to accept the terms again at its next

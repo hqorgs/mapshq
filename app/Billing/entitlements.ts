@@ -74,6 +74,16 @@ export interface MapsEntitlements {
   geofences: number
   /** Whether the Boundaries product downloads & tileset are enabled (#184). */
   boundariesProduct: boolean
+  /** Enterprise SAML/OIDC SSO entitlement (#196). */
+  sso: boolean
+  /** Reseller & platform sub-accounts entitlement (#203). */
+  subaccounts: boolean
+  /** Dedicated single-customer instance entitlement (#198). */
+  dedicatedInstances: boolean
+  /** EU-only residency endpoint pinning entitlement (#200). */
+  euResidency: boolean
+  /** Published SLA tier (#197). */
+  slaTier: 'standard' | 'pro' | 'business'
   /** Paid plans bill usage past the allowance; Free stops at it. Never for an internal account. */
   overage: boolean
   /**
@@ -181,6 +191,11 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     tilesetRebuildsPerDay: internal ? 100 : (typeof limits.tilesetRebuildsPerDay === 'number' ? limits.tilesetRebuildsPerDay : 5),
     geofences: internal ? 2_500 : (typeof limits.geofences === 'number' ? limits.geofences : 10),
     boundariesProduct: internal || granted.features.includes('boundariesProduct'),
+    sso: internal || granted.features.includes('sso'),
+    subaccounts: internal || granted.features.includes('subaccounts'),
+    dedicatedInstances: internal || granted.features.includes('dedicatedInstances'),
+    euResidency: internal || granted.features.includes('euResidency'),
+    slaTier: plan === 'business' ? 'business' : (plan === 'pro' ? 'pro' : 'standard'),
     overage: hasOverage && !internal,
     internal,
     unbranded: granted.features.includes('unbranded'),

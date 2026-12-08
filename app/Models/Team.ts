@@ -172,6 +172,74 @@ export default defineModel({
       },
       factory: () => null,
     },
+
+    // Reseller / platform sub-account hierarchy (#203): one level only.
+    parentTeamId: {
+      order: 12,
+      fillable: false,
+      required: false,
+      foreignKey: false,
+      validation: {
+        rule: schema.number().min(1),
+      },
+      factory: () => null,
+    },
+
+    // Customer monthly spend cap in USD cents (#202); null = uncapped.
+    spendCapCents: {
+      order: 13,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.number().min(0),
+      },
+      factory: () => null,
+    },
+
+    // What happens when spendCapCents is hit (#202): 'stop' refuses overage, 'notify' alerts only.
+    capBehavior: {
+      order: 14,
+      fillable: false,
+      required: false,
+      default: 'stop',
+      validation: {
+        rule: schema.string().max(16),
+      },
+      factory: () => 'stop',
+    },
+
+    // JSON array of custom alert thresholds (e.g. `[{"type":"percent","value":50},{"type":"cents","value":5000}]`, #202).
+    spendAlertThresholds: {
+      order: 15,
+      fillable: false,
+      required: false,
+      default: '[]',
+      validation: {
+        rule: schema.string().max(1000),
+      },
+      factory: () => '[]',
+    },
+
+    // Optional per-sub-account monthly request cap and RPS limit (#203).
+    subaccountQuota: {
+      order: 16,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.number().min(1),
+      },
+      factory: () => null,
+    },
+
+    subaccountRatePerSecond: {
+      order: 17,
+      fillable: false,
+      required: false,
+      validation: {
+        rule: schema.number().min(1),
+      },
+      factory: () => null,
+    },
   },
 
   dashboard: {

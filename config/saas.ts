@@ -87,7 +87,7 @@ export default {
         requests: { meter: 'mapshq_requests', priceKey: 'mapshq_business_requests_overage' },
         geocode_permanent: { meter: 'mapshq_geocode_permanent', priceKey: 'mapshq_business_permanent_overage' },
       },
-      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct'],
+      features: ['unbranded', 'permanentGeocoding', 'boundariesProduct', 'sso', 'subaccounts', 'dedicatedInstances', 'euResidency'],
     },
   ],
 

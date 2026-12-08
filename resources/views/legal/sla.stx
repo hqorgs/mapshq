@@ -1,0 +1,38 @@
+<script server>
+import { config } from '@stacksjs/config'
+
+const pageTitle = 'Service Level Agreement (SLA)'
+const pageDescription = 'MapsHQ monthly availability targets, restart disclosure, measurement via StatusHQ, and automatic invoice credits.'
+const canonicalPath = '/legal/sla'
+const targets = config.mapshq.sla.targets
+</script>
+
+@extends('default')
+@section('content')
+<main class="mx-auto px-6 py-12 max-w-4xl">
+  <h1 class="mb-4 font-semibold text-3xl text-fg tracking-tight">Service Level Agreement (SLA)</h1>
+  <p class="mb-6 text-base text-fg-muted">
+    Monthly availability is measured continuously by StatusHQ probes across covered <code>/v1</code> endpoints
+    (<code>/v1/suggest</code>, <code>/v1/search</code>, <code>/v1/reverse</code>, <code>/v1/retrieve</code>, <code>/v1/verify</code>, and <code>/v1/tiles.json</code>).
+  </p>
+
+  <h2 class="mb-2 font-semibold text-fg text-xl">1. Monthly Availability Targets</h2>
+  <ul class="mb-6 pl-5 space-y-2 list-disc text-fg-muted text-sm">
+    <li><strong>Standard (Free):</strong> {{ targets.standard }}% target (best effort, no service credits; single-box deploys incur brief reload restarts as documented in ADR 0002).</li>
+    <li><strong>Pro:</strong> {{ targets.pro }}% monthly uptime target.</li>
+    <li><strong>Business:</strong> {{ targets.business }}% monthly uptime target (requires multi-node / EU replica deployment).</li>
+    <li><strong>Dedicated Instance:</strong> {{ targets.dedicated }}% monthly uptime target.</li>
+  </ul>
+
+  <h2 class="mb-2 font-semibold text-fg text-xl">2. Automatic Credit Schedule</h2>
+  <p class="mb-4 text-fg-muted text-sm">
+    Credits are calculated monthly by <code>ComputeSlaJob</code> and applied automatically to the next invoice — no manual claim ticket required:
+  </p>
+  <ul class="pl-5 space-y-1 list-disc text-fg-muted text-sm">
+    <li>Up to 0.5% below target: <strong>10% credit</strong></li>
+    <li>0.5% to 1.5% below target: <strong>25% credit</strong></li>
+    <li>1.5% to 4.0% below target: <strong>50% credit</strong></li>
+    <li>More than 4.0% below target: <strong>100% credit</strong></li>
+  </ul>
+</main>
+@endsection

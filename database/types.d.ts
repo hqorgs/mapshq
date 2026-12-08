@@ -730,6 +730,22 @@ declare module '@stacksjs/database' {
       last_failed_at: string | null
       dead_lettered_at: string
     }
+    dedicated_instances: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      region: string
+      instance_type: string
+      hostname: string
+      release: string
+      pinned: number
+      status: "provisioning" | "active" | "retiring" | "retired"
+      origin_secret: string
+    }
     delivery_routes: {
       // columns
       id: number
@@ -1791,6 +1807,8 @@ declare module '@stacksjs/database' {
       archived_at: string
       batch_email: number
       batch_webhook: number
+      region: string
+      dedicated_instance_id: string
       team_id: number
     }
     quarantined_files: {
@@ -2081,6 +2099,21 @@ declare module '@stacksjs/database' {
       timezone: string
       team_id: number
     }
+    sla_periods: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      team_id: number
+      month: string
+      tier: string
+      target_availability: number
+      measured_availability: number
+      p95_latency_ms: number
+      credit_percent: number
+      credit_cents: number
+      applied_at: string
+    }
     sms_opt_outs: {
       // columns
       id: number
@@ -2131,6 +2164,26 @@ declare module '@stacksjs/database' {
       checksum: string
       schema_version: string
       data_source_id: number
+    }
+    sso_connections: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      public_id: string
+      team_id: number
+      protocol: "saml" | "oidc"
+      issuer: string
+      sso_url: string
+      certificate: string
+      client_id: string
+      client_secret: string
+      domains: string
+      default_role: string
+      role_mapping: string
+      enforced: number
+      enabled: number
     }
     storage_item_tasks: {
       // columns
@@ -2328,6 +2381,12 @@ declare module '@stacksjs/database' {
       usage_warnings: number
       require_two_factor: number
       default_project_id: number
+      parent_team_id: number
+      spend_cap_cents: number
+      cap_behavior: string
+      spend_alert_thresholds: string
+      subaccount_quota: number
+      subaccount_rate_per_second: number
     }
     tile_health_checks: {
       // columns

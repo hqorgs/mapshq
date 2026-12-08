@@ -13,7 +13,7 @@ import { route } from '@stacksjs/router'
  * can be asked without parameters tell StatusHQ to expect exactly that (#106).
  */
 
-route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }, () => {
   route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
@@ -82,7 +82,7 @@ route.group({ prefix: '/overlays', middleware: ['cors', 'mapsKey:geocode', 'thro
 })
 
 // Address corrections feedback (#152): tight per-key cap enforced in SubmitCorrectionAction; never metered.
-route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
+route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }, () => {
   route.post('/feedback', 'Actions/Feedback/SubmitCorrectionAction').skipCsrf()
 })
 
@@ -125,4 +125,14 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'throttle:v1'] }, () => {
   route.delete('/tilesets/{id}', 'Actions/Tilesets/TilesetsAction').skipCsrf()
   route.get('/tilesets/{id}/tiles.json', 'Actions/Tilesets/TilesetTileJsonAction')
   route.get('/tilesets/{id}/v{version}/{z}/{x}/{y}', 'Actions/Tilesets/TilesetTileJsonAction')
+})
+
+// Reseller & platform sub-account management (#203): secret keys with `accounts:manage`.
+route.group({ middleware: ['cors', 'mapsKey:accounts:manage', 'throttle:v1'] }, () => {
+  route.get('/accounts', 'Actions/Accounts/SubAccountsAction')
+  route.post('/accounts', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.get('/accounts/usage', 'Actions/Accounts/SubAccountsAction')
+  route.post('/accounts/{id}/keys', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.post('/accounts/{id}/suspend', 'Actions/Accounts/SubAccountsAction').skipCsrf()
+  route.delete('/accounts/{id}', 'Actions/Accounts/SubAccountsAction').skipCsrf()
 })

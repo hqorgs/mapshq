@@ -32,5 +32,9 @@ export default defineModel({
     // (#143), unless the job's own `notify` says otherwise.
     batchEmail: { required: false, fillable: true, default: true, validation: { rule: schema.boolean() }, factory: () => true },
     batchWebhook: { required: false, fillable: true, default: true, validation: { rule: schema.boolean() }, factory: () => true },
+    // Data residency region (#200): 'global' or 'eu' (eu.api.mapshq.org only).
+    region: { required: false, fillable: true, default: 'global', validation: { rule: schema.string().min(2).max(16) }, factory: () => 'global' },
+    // Optional dedicated instance binding (#198): keys of this project work only on this instance.
+    dedicatedInstanceId: { required: false, fillable: true, foreignKey: false, validation: { rule: schema.string().max(64).optional() }, factory: () => null },
   },
 } as const)

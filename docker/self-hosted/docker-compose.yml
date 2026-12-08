@@ -1,0 +1,33 @@
+services:
+  typesense:
+    image: typesense/typesense:27.1
+    restart: unless-stopped
+    environment:
+      TYPESENSE_DATA_DIR: /data
+      TYPESENSE_API_KEY: ${TYPESENSE_API_KEY:-change-me-in-prod}
+    volumes:
+      - typesense-data:/data
+
+  mapshq:
+    build:
+      context: ../..
+      dockerfile: docker/self-hosted/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - typesense
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      MAPSHQ_OFFLINE_MODE: "true"
+      MAPSHQ_LICENCE_PATH: /etc/mapshq/licence.json
+      SEARCH_ENGINE_DRIVER: typesense
+      TYPESENSE_HOST: typesense
+      TYPESENSE_PORT: "8108"
+      TYPESENSE_API_KEY: ${TYPESENSE_API_KEY:-change-me-in-prod}
+    volumes:
+      - ./data/release:/app/storage/maps/current:ro
+      - ./licence.json:/etc/mapshq/licence.json:ro
+
+volumes:
+  typesense-data:
