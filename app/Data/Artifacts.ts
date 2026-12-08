@@ -1,6 +1,7 @@
 /**
  * Releases on object storage (#39): upload with verification, the
- * `latest.json` pointer, retention, and checking a published release.
+ * `latest.json` pointer, retention, checking a published release, and
+ * fetching one back.
  *
  * The bucket is the `artifacts` Storage disk, built from
  * `config.mapshq.artifacts` (an S3 or S3-compatible bucket) the first time it
@@ -17,10 +18,11 @@
 
 import type { StorageAdapter } from '@stacksjs/storage'
 import type { GateVerdict, LatestPointer, ReleaseManifest } from './Manifest'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
-import { LATEST_FILE, latestPointer, MANIFEST_FILE, manifestText, parseLatestPointer, parseManifest } from './Manifest'
+import { hashFile, LATEST_FILE, latestPointer, MANIFEST_FILE, manifestText, parseLatestPointer, parseManifest, writeManifest } from './Manifest'
 
 export const ARTIFACT_DISK = 'artifacts'
 
@@ -215,4 +217,51 @@ export async function verifyRemoteRelease(release: string, options: { fast?: boo
       problems.push(`${file.path} has sha256 ${sha.slice(0, 12)}…, the manifest says ${file.sha256.slice(0, 12)}…`)
   }
   return { manifest, problems }
+}
+
+/**
+ * Downloads the files of a published release whose kind is in `kinds` into
+ * `dir`, each checked against the release's manifest, and writes the
+ * manifest itself last. A file already in `dir` with the right sha256 is
+ * kept. A build fetches the previous release's Tier 1 documents and redirect
+ * table this way to carry its ids forward (#58) when the release is not on
+ * the builder's disk.
+ */
+export async function fetchRelease(release: string, dir: string, kinds: readonly ReleaseManifest['files'][number]['kind'][]): Promise<{ manifest: ReleaseManifest, fetched: string[], kept: string[] }> {
+  const disk = artifactDisk()
+  const manifest = await readRemoteManifest(release)
+  if (!manifest)
+    throw new ArtifactError(`release ${release} has no ${MANIFEST_FILE} in the bucket`)
+  mkdirSync(dir, { recursive: true })
+  const fetched: string[] = []
+  const kept: string[] = []
+  for (const file of manifest.files.filter(f => kinds.includes(f.kind))) {
+    const local = join(dir, file.path)
+    if (existsSync(local) && (await hashFile(local)).sha256 === file.sha256) {
+      kept.push(file.path)
+      continue
+    }
+    const key = artifactKey(release, file.path)
+    const partial = `${local}.part`
+    if (typeof disk.downloadTo === 'function') {
+      const result = await disk.downloadTo(key, partial, { expectedChecksum: file.sha256, algorithm: 'sha256' })
+      if (result.checksum !== file.sha256)
+        throw new ArtifactError(`${key}: downloaded sha256 ${result.checksum.slice(0, 12)}…, the manifest says ${file.sha256.slice(0, 12)}…`)
+    }
+    else if (typeof disk.getStream === 'function') {
+      await Bun.write(partial, new Response(await disk.getStream(key)))
+      const { sha256 } = await hashFile(partial)
+      if (sha256 !== file.sha256) {
+        rmSync(partial, { force: true })
+        throw new ArtifactError(`${key}: downloaded sha256 ${sha256.slice(0, 12)}…, the manifest says ${file.sha256.slice(0, 12)}…`)
+      }
+    }
+    else {
+      throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
+    }
+    renameSync(partial, local)
+    fetched.push(file.path)
+  }
+  writeManifest(dir, manifest)
+  return { manifest, fetched, kept }
 }

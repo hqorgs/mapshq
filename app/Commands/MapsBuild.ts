@@ -1,106 +1,219 @@
-// `buddy maps:build`: run the index build steps for some countries (#21, #22, #33, #34),
-// then the release-wide timezone (#154) and boundary (#155) indexes and, while
-// points of interest are on (or with --only pois), their documents (#145).
-// Each step is a job run in this process; a step whose output exists is skipped,
-// so rerunning the command resumes. The full orchestrated build is #37.
+// `buddy maps:build`: build an index release (#37).
+//
+// The whole pipeline is a queue batch with one BuildCountryJob per country
+// (stage, conflate, cluster, postcodes, Tier 2 store), failures allowed, and
+// AssembleReleaseJob as its persistent `finally` handler: it assembles the
+// release directory once every country is done and hands it to the release
+// gate (#40), which publishes it (#39) when it passes. Progress is in
+// `index_builds.steps` per country and step, and in the build's job progress.
+// `--resume` continues a build, skipping every country that is done.
+// `--only <step>` runs one step for the countries in this process instead.
+import type { BatchableJob } from '@stacksjs/queue'
+import type { OptionalPart } from '../Data/Assemble'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
+import { Batch } from '@stacksjs/queue'
 import { ExitCode } from '@stacksjs/types'
-import { buildConfig, buildDir } from '../Data/BuildProgress'
-import { SOURCE_MAPPINGS } from '../Data/sources'
+import { OPTIONAL_PARTS } from '../Data/Assemble'
+import { buildConfig, buildDir, parseSteps } from '../Data/BuildProgress'
+import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries, pendingCountries, pinSources } from '../Data/Orchestration'
+import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
+import BuildCountryJob, { type BuildCountryPayload } from '../Jobs/BuildCountryJob'
 import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
 import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
 import ConflateCountryJob from '../Jobs/ConflateCountryJob'
-import StageSourceJob, { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
-import DataSource from '../Models/DataSource'
+import StageSourceJob from '../Jobs/StageSourceJob'
 import IndexBuild from '../Models/IndexBuild'
-import SourceRelease from '../Models/SourceRelease'
 
+/** Steps `--only` runs on their own, in this process. */
 export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes', 'timezones', 'boundaries', 'pois'] as const
 type Step = typeof BUILD_STEPS[number]
 
-interface Options { release?: string, countries: string, only?: string }
+/** Build statuses a build cannot be resumed from: its release has been handed on. */
+const HANDED_ON = ['uploaded', 'published', 'rolled_back']
 
-/** Finds or creates the release of every Overture address source of `country` at `version`. */
-async function overtureReleases(country: string, version: string): Promise<number[]> {
-  const sources = DataSource.where('provider', 'overture').where('country', country).get()
-    .filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string))
-  const ids: number[] = []
-  for (const source of sources) {
-    const existing = SourceRelease.where('data_source_id', source.id).where('version', version).first()
-    const release = existing ?? await SourceRelease.create({ dataSourceId: source.id, version, url: SOURCE_MAPPINGS['overture-addresses']!.input(version), fetchedAt: new Date().toISOString() })
-    ids.push(release.id as number)
-  }
-  return ids
+interface Options {
+  release?: string
+  countries?: string
+  input?: string
+  only?: string
+  resume?: boolean
+  without?: string
+  acceptRegression?: string
+  golden?: boolean
+  upload?: boolean
 }
 
-async function stage(buildId: number, countries: string[], version: string): Promise<void> {
-  for (const country of countries) {
-    const releases = await overtureReleases(country, version)
-    if (releases.length === 0) {
-      log.warn(`${country}: no approved Overture source in DataSource (run the DataSource seeder, or the country is not in Overture)`)
-      continue
-    }
-    // One run stages the whole country; the job records counts on every release of the version.
-    await StageSourceJob.dispatchNow({ indexBuildId: buildId, sourceReleaseId: releases[0]!, countries: [country] })
+export interface StartBuildOptions {
+  release: string
+  /** Countries to build; every launch country with an approved address source when absent. */
+  countries?: readonly string[]
+  resume?: boolean
+  without?: readonly OptionalPart[]
+  gate?: { override?: string, golden?: boolean, upload?: boolean }
+  /** Per staging mapping, a local copy of the release's files to read instead of its release path. */
+  inputs?: Readonly<Record<string, string>>
+}
+
+export interface StartedBuild {
+  buildId: number
+  countries: string[]
+  /** Countries this run dispatched; the others were done already. */
+  dispatched: string[]
+  batchId: string | null
+}
+
+/**
+ * Creates or resumes a build and dispatches its work (#37). Refuses, before
+ * any work, a release that exists without `resume`, one already uploaded,
+ * and countries without an approved or conditional address source.
+ */
+export async function startBuild(options: StartBuildOptions): Promise<StartedBuild> {
+  const overture = buildConfig().overtureRelease
+  buildDir(options.release) // validates the release id
+  const countries = options.countries?.length ? [...options.countries] : buildableCountries(config.mapshq.countries)
+  if (!countries.length)
+    throw new BuildRefused(['no launch country has an approved or conditional address source; run the DataSource seeder'])
+
+  const existing = IndexBuild.where('release', options.release).first()
+  if (existing && !options.resume)
+    throw new BuildRefused([`build ${options.release} exists (${existing.status}); pass --resume to continue it, or choose another release id`])
+  if (existing && HANDED_ON.includes(String(existing.status)))
+    throw new BuildRefused([`build ${options.release} is ${existing.status}; a release is never rebuilt once it has been uploaded`])
+
+  const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
+  const build = existing ?? await IndexBuild.create({ release: options.release })
+  const buildId = build.id as number
+  await attachSourceReleases(buildId, releaseIds)
+
+  const steps = parseSteps(IndexBuild.find(buildId)!.steps)
+  const pending = options.resume ? pendingCountries(steps, countries) : countries
+  const assemble = {
+    indexBuildId: buildId,
+    countries,
+    overture,
+    ...(options.without?.length ? { without: [...options.without] } : {}),
+    ...(options.gate ? { gate: options.gate } : {}),
   }
+  if (!pending.length) {
+    log.info(`Build ${options.release}: every country is done; assembling the release`)
+    await AssembleReleaseJob.dispatch(assemble)
+    return { buildId, countries, dispatched: [], batchId: null }
+  }
+
+  // Stacks 0.75.800 types batch entries as `Job<unknown>`, which no typed job is;
+  // stacksjs/stacks@8d05edd3df takes typed jobs (and adds `batchable()`). Drop the
+  // cast when MapsHQ moves to the Stacks release that carries it.
+  const jobs = pending.map(country => ({
+    job: BuildCountryJob,
+    payload: {
+      indexBuildId: buildId,
+      country,
+      stages: stages.filter(s => s.country === country).map(s => ({ sourceReleaseId: s.sourceReleaseId, ...(options.inputs?.[s.mapping] ? { input: options.inputs[s.mapping] } : {}) })),
+    } satisfies BuildCountryPayload,
+  })) as unknown as BatchableJob[]
+  const batch = await Batch.create(jobs)
+    .name(`maps:build ${options.release}`)
+    .onQueue('builds')
+    .allowFailures()
+    .finallyHandler({ kind: 'job', name: 'AssembleReleaseJob', payload: assemble })
+    .dispatch()
+  return { buildId, countries, dispatched: pending, batchId: batch.id }
+}
+
+/** Runs one step for `countries` in this process (`--only`). */
+async function runStep(step: Step, release: string, countries: string[]): Promise<void> {
+  const overture = buildConfig().overtureRelease
+  const build = IndexBuild.where('release', release).first() ?? await IndexBuild.create({ release })
+  const id = build.id as number
+  if (step === 'stage') {
+    const { stages, releaseIds } = await pinSources(countries, { 'overture-addresses': overture })
+    await attachSourceReleases(id, releaseIds)
+    for (const s of stages) await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: s.sourceReleaseId, countries: [s.country] })
+  }
+  if (step === 'conflate') {
+    for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+  }
+  if (step === 'cluster') {
+    // Shards are emitted once, after the last country.
+    for (const [i, country] of countries.entries()) {
+      const last = i === countries.length - 1
+      await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, emitCountries: last ? countries : undefined, skipEmit: !last })
+    }
+  }
+  if (step === 'postcodes') {
+    for (const country of countries) await BuildPostcodesJob.dispatchNow({ indexBuildId: id, country })
+  }
+  if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
+  if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture, countries })
+  if (step === 'pois') {
+    const { minConfidence, maxDocuments } = config.mapshq.poi
+    await BuildPoisJob.dispatchNow({ countries, overtureRelease: overture, outDir: join(buildDir(release), 'pois'), minConfidence, maxDocuments })
+  }
+}
+
+function parseWithout(raw: string | undefined): OptionalPart[] {
+  if (!raw) return []
+  const parts = raw.split(',').map(p => p.trim()).filter(Boolean)
+  const bad = parts.filter(p => !(OPTIONAL_PARTS as readonly string[]).includes(p))
+  if (bad.length)
+    throw new BuildRefused([`--without takes ${OPTIONAL_PARTS.join(', ')}; not ${bad.join(', ')}`])
+  return parts as OptionalPart[]
 }
 
 export default defineCommand((cli) => {
   cli
-    .command('maps:build', 'Run index build steps for some countries')
-    .option('--release <id>', 'Build release id (default: the Overture release with a .0 build suffix)')
-    .option('--countries <codes>', 'Comma-separated ISO alpha-2 codes', { default: 'FR' })
-    .option('--only <step>', `Run one step: ${BUILD_STEPS.join(', ')}`)
+    .command('maps:build', 'Build an index release: every country as a queue batch, then the release gate')
+    .option('--release <id>', 'Build release id (default: the pinned Overture release)')
+    .option('--countries <codes>', 'Comma-separated ISO alpha-2 codes (default: every launch country with an approved address source)')
+    .option('--resume', 'Continue an existing build, skipping countries that are done')
+    .option('--input <path>', 'Read Overture addresses from a local copy of the pinned release (Parquet files or a glob) instead of its S3 path')
+    .option('--only <step>', `Run one step in this process: ${BUILD_STEPS.join(', ')}`)
+    .option('--without <parts>', `Leave release-wide parts out: ${OPTIONAL_PARTS.join(', ')}`)
+    .option('--accept-regression <reason>', 'Publish even when the release gate fails; the reason is recorded')
+    .option('--no-golden', 'Skip the golden queries in the release gate')
+    .option('--no-upload', 'Gate the release but keep it local')
     .action(async (options: Options) => {
       try {
-        const version = buildConfig().overtureRelease
-        const release = options.release ?? version
-        const countries = options.countries.split(',').map(c => c.trim().toUpperCase()).filter(Boolean)
-        const steps: Step[] = options.only ? [options.only as Step] : [...BUILD_STEPS]
-        for (const step of steps) {
-          if (!(BUILD_STEPS as readonly string[]).includes(step))
-            throw new Error(`Unknown step ${step}; one of ${BUILD_STEPS.join(', ')}`)
+        const release = options.release ?? buildConfig().overtureRelease
+        const countries = options.countries ? parseCountries(options.countries) : undefined
+        if (options.only) {
+          if (!(BUILD_STEPS as readonly string[]).includes(options.only))
+            throw new BuildRefused([`unknown step ${options.only}; one of ${BUILD_STEPS.join(', ')}`])
+          const list = countries ?? buildableCountries(config.mapshq.countries)
+          await runStep(options.only as Step, release, list)
+          log.success(`Done: ${options.only} for ${list.join(', ')}`)
+          process.exitCode = ExitCode.Success
+          return
         }
-        const build = IndexBuild.where('release', release).first() ?? await IndexBuild.create({ release })
-        log.info(`Build ${release} (#${build.id}), Overture ${version}, countries ${countries.join(', ')}`)
-        for (const step of steps) {
-          if (step === 'stage') await stage(build.id as number, countries, version)
-          if (step === 'conflate') {
-            for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: build.id as number, country })
-          }
-          if (step === 'cluster') {
-            for (let i = 0; i < countries.length; i++) {
-              const last = i === countries.length - 1
-              await ClusterStreetsJob.dispatchNow({
-                indexBuildId: build.id as number,
-                country: countries[i]!,
-                emitCountries: last ? countries : undefined,
-                skipEmit: !last,
-              })
-            }
-          }
-          if (step === 'postcodes') {
-            for (const country of countries) await BuildPostcodesJob.dispatchNow({ indexBuildId: build.id as number, country })
-          }
-          if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
-          if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture: version, countries })
-          if (step === 'pois') {
-            // A full scan of the places theme: only when a release will serve them, or when asked for by name.
-            if (!config.mapshq.poi.enabled && !options.only) {
-              log.info('Skipping pois: points of interest are off (MAPS_POI_ENABLED); run --only pois to build them anyway')
-              continue
-            }
-            const { minConfidence, maxDocuments } = config.mapshq.poi
-            await BuildPoisJob.dispatchNow({ countries, overtureRelease: version, outDir: join(buildDir(release), 'pois'), minConfidence, maxDocuments })
-          }
+        if (options.acceptRegression !== undefined && !options.acceptRegression.trim())
+          throw new BuildRefused(['--accept-regression needs a reason'])
+        const gate = {
+          ...(options.acceptRegression ? { override: options.acceptRegression.trim() } : {}),
+          ...(options.golden === false ? { golden: false } : {}),
+          ...(options.upload === false ? { upload: false } : {}),
         }
-        log.success(`Done: ${steps.join(', ')}`)
+        const started = await startBuild({ release, countries, resume: options.resume, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) })
+        const skipped = started.countries.filter(c => !started.dispatched.includes(c))
+        log.info(`Build ${release} (#${started.buildId}): ${started.dispatched.length ? `${started.dispatched.join(', ')} dispatched as batch ${started.batchId}` : 'nothing left to build'}${skipped.length ? `; ${skipped.join(', ')} already done` : ''}`)
+        const build = IndexBuild.find(started.buildId)!
+        if ((config.queue?.default ?? 'sync') === 'sync') {
+          const state = String(build.status)
+          if (state === 'failed') {
+            log.error(`Build ${release} failed: ${String(build.error ?? '')}`)
+            process.exitCode = ExitCode.FatalError
+            return
+          }
+          log.success(`Build ${release}: ${state}`)
+        }
+        else {
+          log.success(`Build ${release} queued on the builds queue; follow it in index_builds.steps or the admin pipeline page`)
+        }
         process.exitCode = ExitCode.Success
       }
       catch (error) {

@@ -10,10 +10,11 @@
 import type { BuildStatus } from './BuildState'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
+import { db, mutationCount } from '@stacksjs/database'
 import { path } from '@stacksjs/path'
 import { setJobProgress } from '@stacksjs/queue'
 import IndexBuild from '../Models/IndexBuild'
-import { transition } from './BuildState'
+import { alreadyPassed, transition } from './BuildState'
 
 export type StepState = 'running' | 'done' | 'failed'
 export type BuildSteps = Record<string, Record<string, StepState>>
@@ -58,33 +59,44 @@ export function loadBuild(id: number): Build {
   return build
 }
 
-/** Moves the build into `status` unless it is already there; throws on a move `transition` refuses. */
+/**
+ * Moves the build into `status` unless it is already there or, among the
+ * working statuses, already past it (another country of the build is further
+ * along, #37); throws on a move `transition` refuses. Reads the build afresh,
+ * since country jobs of one build update it side by side.
+ */
 export async function enterStatus(build: Build, status: BuildStatus): Promise<void> {
-  const current = build.status as BuildStatus
-  if (current === status) return
-  await build.update({ status: transition(current, status), ...(build.startedAt ? {} : { startedAt: new Date().toISOString() }) })
+  const fresh = loadBuild(build.id as number)
+  const current = fresh.status as BuildStatus
+  if (current === status || alreadyPassed(current, status)) return
+  await fresh.update({ status: transition(current, status), ...(fresh.startedAt ? {} : { startedAt: new Date().toISOString() }) })
 }
 
-const stepQueues = new Map<number, Promise<void>>()
-
-/** Records one country's step state on the build (serialized per build to prevent lost updates). */
+/**
+ * Records one country's step state on the build. Country jobs of one build
+ * run on separate workers, so the write is a compare-and-swap on the column:
+ * it only lands when `steps` still holds what was read, and is retried on the
+ * fresh value otherwise, so two countries finishing at once both keep their
+ * state.
+ */
 export async function markStep(build: Build, country: string, step: string, state: StepState): Promise<void> {
   const id = build.id as number
-  const prev = stepQueues.get(id) ?? Promise.resolve()
-  const next = prev.catch(() => {}).then(async () => {
-    const fresh = loadBuild(id)
-    const steps = parseSteps(fresh.steps)
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const row = await db.selectFrom('index_builds').select('steps').where('id', '=', id).executeTakeFirst() as { steps: string | null } | undefined
+    if (!row)
+      throw new Error(`IndexBuild ${id} not found`)
+    const steps = parseSteps(row.steps)
     steps[country] = { ...steps[country], [step]: state }
-    await fresh.update({ steps: JSON.stringify(steps) })
-  })
-  stepQueues.set(id, next)
-  try {
-    await next
+    let update = db.updateTable('index_builds')
+      .set({ steps: JSON.stringify(steps), updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19) } as never)
+      .where('id', '=', id)
+    update = row.steps === null ? update.where('steps', 'is', null) : update.where('steps', '=', row.steps)
+    const result = await update.executeTakeFirst()
+    if (mutationCount(result) > 0)
+      return
+    await Bun.sleep(5 + Math.random() * 20)
   }
-  finally {
-    if (stepQueues.get(id) === next)
-      stepQueues.delete(id)
-  }
+  throw new Error(`IndexBuild ${id}: could not record ${country} ${step} ${state}; steps kept changing under it`)
 }
 
 /** Reports the build's live progress (0 to 100). */

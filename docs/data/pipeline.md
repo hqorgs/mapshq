@@ -5,25 +5,83 @@ writes into the build's working directory (`config.mapshq.build.dir`, default `s
 one directory per release), records its state per country in `IndexBuild.steps`, skips a country it
 has already finished, and deletes its intermediate files as soon as the next query has read them.
 
+## Running a build (#37)
+
 ```sh
-buddy maps:build --countries FR                  # every step
-buddy maps:build --countries FR --only stage     # one step: stage, conflate, cluster, postcodes, timezones, boundaries, pois
+buddy maps:build --release 2026-11-18.0 --countries FR,LU   # the whole pipeline, then the release gate
+buddy maps:build --release 2026-11-18.0 --resume            # continue it: finished countries are skipped
+buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, cluster, postcodes, timezones, boundaries, pois
 ```
+
+Without `--countries`, a build covers every launch country (`config.mapshq.countries`) that has an
+approved or conditional address source in `DataSource`. Before any work starts the command:
+
+- refuses a release id that already has a build, unless `--resume` is passed, and a build that has
+  been uploaded (a release is never rebuilt);
+- refuses the whole build when a country it names has no approved or conditional address source,
+  listing every such country and its blocked sources (a blocked source is never staged);
+- pins the source releases it will stage (`SourceRelease` at the pinned Overture version) and
+  records them on the build (`index_build_source_releases`).
+
+The work is a Stacks queue batch on the `builds` queue (`app/Commands/MapsBuild.ts`):
+
+1. One `BuildCountryJob` per country runs stage, conflate, cluster, postcodes and the Tier 2 store
+   in order. Failures are allowed, so one country failing does not stop the others. Each step skips
+   itself when its output is current, so a retry or a resumed build picks up where the country
+   stopped. The job's timeout is sized to the largest country (the US), and the queue renews its
+   lease while it runs (stacksjs/stacks#3572), so a long step is not handed to a second worker.
+2. `AssembleReleaseJob` is the batch's persistent `finally` handler, stored with the batch, so it
+   fires when the last country finishes, whichever worker that is. If any country is unfinished,
+   the build is left `failed` and its error names each one (`LU at staging (failed)`) with the last
+   failure. The finished countries' outputs stay, and `--resume` redoes only the rest. Otherwise it
+   assembles the release directory (`app/Data/Assemble.ts`, below) and dispatches
+   `GateReleaseJob` ([releases.md](releases.md)).
+
+Progress is in the database at any moment: per country and step in `index_builds.steps`
+(`running`, `done`, `failed`), and as a percentage with a message in the build's job progress. Each
+step is recorded with a compare-and-swap on the column, so countries finishing at the same time on
+different workers never overwrite each other. While countries are at different steps, the build's
+status is the furthest step any of them has reached.
+
+Options for the end of the build: `--without places,pois,timezones,boundaries,shapes` leaves
+release-wide parts out; `--accept-regression <reason>`, `--no-golden` and `--no-upload` go to the
+release gate; `--input <path>` reads a local copy of the Overture addresses release instead of its S3
+path.
+
+With the `sync` queue driver (development) the command runs the whole build before it returns. With
+`database` or `redis`, it returns once the batch is queued, and the builds queue's workers do the work.
+
+## Steps per country
 
 | Step | Job | Reads | Writes | Rules |
 |---|---|---|---|---|
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
-| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `streets/streets-<shard>.jsonl.zst` | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
-| Tier 2 store (#35) | `BuildAddressStoreJob` | `addresses/country=CC.parquet` | `addr-<shard>.sqlite` | [tier2-format.md](tier2-format.md) |
+| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
+| Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts` |
+| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
 
-Three steps cover the whole release rather than one country, and run after the per-country steps:
+## Release assembly
 
-| Step | Job | Reads | Writes | Rules |
-|---|---|---|---|---|
-| Timezones (#154) | `BuildTimezoneIndexJob` | Timezone Boundary Builder, downloaded once into `sources/timezones` | `timezones.sqlite` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
-| Boundaries (#155) | `BuildBoundaryIndexJob` | Overture divisions for the build's countries, staged once into `sources/boundaries` | `boundaries.sqlite` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
-| Points of interest (#145) | `BuildPoisJob` | the Overture places theme for the build's countries, read column by column from the release bucket | `pois/pois.jsonl.zst`, `pois/pois.report.json` | [../api/pois.md](../api/pois.md), `app/Data/Pois.ts`, [../benchmarks/poi.md](../benchmarks/poi.md) |
+Once every country is done, `AssembleReleaseJob` builds the release-wide parts and gathers
+everything into `<config.mapshq.artifacts.path>/<release>/`, rebuilt from the build's outputs each
+time:
+
+| File | From | Rules |
+|---|---|---|
+| `streets-<shard>.jsonl.zst` | every country's clustered documents, emitted once per region | `app/Data/Clustering.ts` (`SHARDS`) |
+| `postcodes-cc.jsonl.zst` | the country's postcode areas | `app/Data/Postcodes.ts` |
+| `addr-cc.sqlite`, `addr-cc.manifest.json` | the country's Tier 2 store | [tier2-format.md](tier2-format.md) |
+| `places.jsonl.zst` (#29) | GeoNames, downloaded once into `sources/geonames` | `app/Jobs/BuildPlacesJob.ts` |
+| `pois.jsonl.zst` (#145) | the Overture places theme, while `config.mapshq.poi.enabled` is set | see below |
+| `timezones.sqlite` (#154) | Timezone Boundary Builder, downloaded once into `sources/timezones` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
+| `boundaries.sqlite` (#155) | Overture divisions for the build's countries, staged once into `sources/boundaries` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
+| `countries.geojson` (#128) | Natural Earth outlines, downloaded once into `sources/natural-earth` | `app/Data/CountryShapes.ts` |
+| `release.json` (#44) | the staged sources and their dates | `app/Search/release.ts` |
+| `redirects.sqlite` (#58) | the previous release's ids: its local copy, or fetched from the artifacts bucket and checked against its manifest | `app/Search/idStability.ts` |
+
+The release-wide steps also run on their own with `--only timezones`, `--only boundaries` and
+`--only pois`.
 
 The points-of-interest step scans the whole places theme, so it runs only while
 `config.mapshq.poi.enabled` is set, or when named (`--only pois`, or `buddy maps:pois` with its own
@@ -31,8 +89,8 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
 The output is sorted by id, so two builds of one release are byte-identical.
 
-Once a release is assembled, its manifest, the release gate and publication to the artifacts
-bucket are described in [releases.md](releases.md).
+The release's manifest, the release gate and publication to the artifacts bucket are described in
+[releases.md](releases.md).
 
 ## Conflation
 

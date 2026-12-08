@@ -42,6 +42,19 @@ export function transition(from: BuildStatus, to: BuildStatus): BuildStatus {
   return to
 }
 
+/**
+ * The statuses a build passes through while its countries are worked on.
+ * Country jobs of one build run side by side (#37), each at its own step, so
+ * the build's status is the furthest of them: a country still staging does
+ * not move a build that another country has taken to clustering back.
+ */
+export const WORKING_STATUSES: readonly BuildStatus[] = ['staging', 'normalizing', 'conflating', 'clustering', 'emitting']
+
+/** Whether `status` is a working status `current` has already passed. */
+export function alreadyPassed(current: BuildStatus, status: BuildStatus): boolean {
+  return WORKING_STATUSES.includes(current) && WORKING_STATUSES.includes(status) && PIPELINE.indexOf(current) > PIPELINE.indexOf(status)
+}
+
 export function isTerminal(status: BuildStatus): boolean {
   return status === 'rolled_back'
 }

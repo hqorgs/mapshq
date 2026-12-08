@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
-import { ARTIFACT_DISK, artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease, verifyRemoteRelease } from '../../app/Data/Artifacts'
-import { buildManifest, writeManifest } from '../../app/Data/Manifest'
+import { ARTIFACT_DISK, artifactKey, fetchRelease, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease, verifyRemoteRelease } from '../../app/Data/Artifacts'
+import { buildManifest, readManifest, writeManifest } from '../../app/Data/Manifest'
 
 // The bucket is a local disk here: the same Storage adapter contract as S3.
 const root = mkdtempSync(join(tmpdir(), 'mapshq-artifacts-'))
@@ -96,5 +96,27 @@ describe('releases in the bucket (#39)', () => {
     expect(result.incomplete).toEqual(['2026-06-01.0'])
     expect(existsSync(join(bucket, prefix, '2026-07-01.0'))).toBe(false)
     expect(existsSync(join(bucket, prefix, '2026-10-01.0', 'manifest.json'))).toBe(true)
+  })
+
+  it('fetches the files of a published release it is asked for, checked against the manifest', async () => {
+    const into = join(root, 'fetched', '2026-11-01.0')
+    const first = await fetchRelease('2026-11-01.0', into, ['streets', 'redirects'])
+    expect(first.fetched).toEqual(['streets-eu-west.jsonl'])
+    expect(readFileSync(join(into, 'streets-eu-west.jsonl'), 'utf8')).toBe('{"id":"1"}\n')
+    expect(existsSync(join(into, 'addr-fr.sqlite'))).toBe(false)
+    expect(readManifest(into)).toEqual(first.manifest)
+
+    // A file already there with the right sha256 is kept; a damaged one is fetched again.
+    expect((await fetchRelease('2026-11-01.0', into, ['streets'])).kept).toEqual(['streets-eu-west.jsonl'])
+    writeFileSync(join(into, 'streets-eu-west.jsonl'), 'damaged')
+    expect((await fetchRelease('2026-11-01.0', into, ['streets'])).fetched).toEqual(['streets-eu-west.jsonl'])
+
+    // An object that no longer matches its manifest is refused and leaves nothing behind.
+    writeFileSync(join(bucket, prefix, '2026-11-01.0', 'addr-fr.sqlite'), 'tampered')
+    await expect(fetchRelease('2026-11-01.0', into, ['addr'])).rejects.toThrow(/addr-fr\.sqlite: downloaded sha256 .*the manifest says/)
+    expect(existsSync(join(into, 'addr-fr.sqlite'))).toBe(false)
+    expect(existsSync(join(into, 'addr-fr.sqlite.part'))).toBe(false)
+    writeFileSync(join(bucket, prefix, '2026-11-01.0', 'addr-fr.sqlite'), readFileSync(join(local, '2026-11-01.0', 'addr-fr.sqlite')))
+    await expect(fetchRelease('2099-01-01.0', into, ['streets'])).rejects.toThrow('release 2099-01-01.0 has no manifest.json in the bucket')
   })
 })
