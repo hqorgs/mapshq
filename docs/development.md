@@ -28,7 +28,7 @@ a `Server-Timing` header for each pipeline stage.
 | Step | What it does |
 |---|---|
 | `./buddy seed --only-seeders DataSourceSeeder --skip-models` | Loads the source registry (`database/data/coverage-matrix.json`): licences, credit lines, which sources may be ingested |
-| `./buddy maps:sample --load` | Cuts Paris 8e out of the pinned Overture release (about 8,000 addresses, a few MB), runs the same stage, conflate and cluster steps as `maps:build`, writes both tiers to `storage/maps/releases/sample/`, and makes it the active release |
+| `./buddy maps:sample --load` | Cuts Paris 8e out of the pinned Overture release (about 8,000 addresses, a few MB), runs the same stage, conflate, localities and cluster steps as `maps:build`, writes both tiers to `storage/maps/releases/sample/`, and makes it the active release |
 | `./buddy maps:load --release <id>` | Checks a release in `storage/maps/releases/<id>/` and points the API at it |
 | `./buddy dev` | Starts the servers; the API is on port 3008 |
 

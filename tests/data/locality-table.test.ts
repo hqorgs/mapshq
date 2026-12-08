@@ -1,0 +1,189 @@
+import type { StreetImportDocument } from '../../app/Data/StreetDocument'
+import type { LocalityReport } from '../../app/Data/LocalityTable'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
+import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
+import { conflateCountry } from '../../app/Data/Conflation'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { buildLocalityTable, localityReportFile, MIN_MUNICIPALITY_SHARE, municipalitySourceOf, municipalName, streetMunicipalitiesFile } from '../../app/Data/LocalityTable'
+import { sourceTable } from '../../app/Data/SourcePriority'
+import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { zipBytes } from '../fixtures/ip'
+
+/**
+ * The locality table (#29): each street's municipality from the Census
+ * Bureau's PLACE polygons, so a street the address source puts in a postal
+ * community ("DORCHESTER") is also found under its city ("Boston"). The
+ * polygons and streets below are invented squares and points.
+ */
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+describe('municipality names (#29)', () => {
+  const name = (n: string, lsad: string | null = '25', classfp: string | null = 'C1'): string | null => municipalName({ name: n, lsad, classfp })
+
+  it('keeps a place\'s name, hyphens included', () => {
+    expect(name('Boston', '25', 'C5')).toBe('Boston')
+    expect(name('Brookline', '57', 'U1')).toBe('Brookline')
+    expect(name('Fleming-Neon')).toBe('Fleming-Neon')
+    expect(name('Winston-Salem')).toBe('Winston-Salem')
+  })
+
+  it('takes the city out of a consolidated government\'s name', () => {
+    expect(name('Nashville-Davidson metropolitan government (balance)', '00', 'C8')).toBe('Nashville')
+    expect(name('Louisville/Jefferson County metro government (balance)', '00', 'C8')).toBe('Louisville')
+    expect(name('Indianapolis city (balance)', '00', 'C8')).toBe('Indianapolis')
+    expect(name('Athens-Clarke County unified government (balance)', '00', 'C8')).toBe('Athens')
+    expect(name('Augusta-Richmond County consolidated government (balance)', '00', 'C8')).toBe('Augusta')
+    expect(name('Butte-Silver Bow (balance)', '00', 'C8')).toBe('Butte')
+    expect(name('Milford city (balance)', '00', 'C8')).toBe('Milford')
+    expect(name('Lexington-Fayette', 'UC', 'C1')).toBe('Lexington')
+    expect(name('Lynchburg, Moore County', 'MG', 'C1')).toBe('Lynchburg')
+    expect(name('Hartsville/Trousdale County', '00', 'C1')).toBe('Hartsville')
+  })
+
+  it('names nothing when a consolidated name leaves only a county', () => {
+    expect(name('Greeley County unified government (balance)', '00', 'C8')).toBeNull()
+  })
+
+  it('has a source for the United States only', () => {
+    expect(municipalitySourceOf('us')?.slug).toBe('tiger-us')
+    expect(municipalitySourceOf('FR')).toBeUndefined()
+  })
+})
+
+/** (GEOID, NAME, LSAD, CLASSFP, west, south, east, north) */
+type Area = [string, string, string, string, number, number, number, number]
+
+const AREAS: Area[] = [
+  ['2507000', 'Boston', '25', 'C5', -71.10, 42.25, -71.00, 42.35],
+  ['2509175', 'Brookline', '57', 'U1', -71.16, 42.30, -71.10, 42.35],
+  ['4752006', 'Nashville-Davidson metropolitan government (balance)', '00', 'C8', -86.90, 36.00, -86.60, 36.30],
+  ['2000001', 'Greeley County unified government (balance)', '00', 'C8', -101.90, 38.40, -101.70, 38.60],
+]
+
+const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`)
+
+/** One state's PLACE zip, written as the Census Bureau ships it. */
+async function writePlaceZip(dir: string): Promise<string> {
+  const name = 'tl_2026_25_place'
+  const shpDir = join(dir, `${name}-files`)
+  mkdirSync(shpDir, { recursive: true })
+  const values = AREAS.map(([geoid, n, lsad, classfp, w, s, e, north]) =>
+    `(${lit(geoid)}, ${lit(n)}, ${lit(lsad)}, ${lit(classfp)}, ST_GeomFromText('POLYGON((${w} ${s}, ${e} ${s}, ${e} ${north}, ${w} ${north}, ${w} ${s}))'))`).join(', ')
+  await duckdbExec(`INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
+COPY (SELECT * FROM (VALUES ${values}) t(GEOID, NAME, LSAD, CLASSFP, geom))
+TO '${join(shpDir, `${name}.shp`)}' (FORMAT GDAL, DRIVER 'ESRI Shapefile');`)
+  const zip = join(dir, `${name}.zip`)
+  writeFileSync(zip, zipBytes(readdirSync(shpDir).map(file => ({ name: file, bytes: new Uint8Array(readFileSync(join(shpDir, file))) }))))
+  return zip
+}
+
+/** (id, region, locality, postcode, street, number, lat, lon) */
+type Row = [string, string, string, string, string, string, number, number]
+
+const ROWS: Row[] = [
+  // Dorchester, a postal community inside Boston.
+  ['d1', 'MA', 'DORCHESTER', '02122', 'Adams St', '10', 42.300, -71.060],
+  ['d2', 'MA', 'DORCHESTER', '02122', 'Adams St', '12', 42.3002, -71.0602],
+  ['d3', 'MA', 'DORCHESTER', '02122', 'Adams St', '14', 42.3004, -71.0604],
+  // Beacon St: three addresses in Brookline, one over the line in Boston (25%).
+  ['b1', 'MA', 'BROOKLINE', '02446', 'Beacon St', '1000', 42.3400, -71.1010],
+  ['b2', 'MA', 'BROOKLINE', '02446', 'Beacon St', '1002', 42.3401, -71.1020],
+  ['b3', 'MA', 'BROOKLINE', '02446', 'Beacon St', '1004', 42.3402, -71.1030],
+  ['b4', 'MA', 'BROOKLINE', '02446', 'Beacon St', '998', 42.3400, -71.0990],
+  // Harvard St: one address in ten over the line (10%), too few to name Boston.
+  ...Array.from({ length: 9 }, (_, i): Row => [`h${i}`, 'MA', 'BROOKLINE', '02446', 'Harvard St', String(100 + 2 * i), 42.3200 + i * 0.0002, -71.1200]),
+  ['h9', 'MA', 'BROOKLINE', '02446', 'Harvard St', '300', 42.3200, -71.0990],
+  // Outside every place.
+  ['r1', 'MA', 'PLAINFIELD', '01070', 'Rural Rd', '5', 42.5000, -72.9000],
+  // Inside the balance of Nashville, and inside a county-only government.
+  ['n1', 'TN', 'NASHVILLE', '37203', 'Broadway', '100', 36.1500, -86.7800],
+  ['g1', 'KS', 'TRIBUNE', '67879', 'Main St', '5', 38.4700, -101.7500],
+]
+
+async function prepare(dir: string): Promise<void> {
+  const stage = join(dir, 'stage', 'country=US')
+  mkdirSync(stage, { recursive: true })
+  const values = ROWS.map(([id, region, loc, pc, street, num, lat, lon]) =>
+    `('overture-us-public-domain', ${lit(id)}, 'US', ${lit(region)}, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false)`).join(', ')
+  await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+  await conflateCountry({ buildDir: dir, country: 'US', sources: sourceTable([{ slug: 'overture-us-public-domain', provider: 'overture' }]) })
+}
+
+function readDocs(file: string): StreetImportDocument[] {
+  return new TextDecoder().decode(zstdDecompressSync(readFileSync(file))).trim().split('\n').map(l => JSON.parse(l) as StreetImportDocument)
+}
+
+describe('the locality table and clustering (#29)', () => {
+  let root: string
+  let zip: string
+  let report: LocalityReport
+  const municipalities = new Map<string, string[]>()
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'mapshq-localities-'))
+    zip = await writePlaceZip(join(root, 'downloads'))
+    await prepare(root)
+    report = await buildLocalityTable({ buildDir: root, country: 'US', version: '2026', files: [{ code: '25', path: zip }] })
+    const streets = new Map<string, string>()
+    for await (const row of duckdbRows<{ street_id: string, street: string }>(`SELECT DISTINCT CAST(street_id AS VARCHAR) AS street_id, street FROM read_parquet('${join(root, 'conflate', 'country=US', 'addresses.parquet')}')`))
+      streets.set(row.street_id, row.street)
+    for await (const row of duckdbRows<{ street_id: string, municipalities: string[] }>(`SELECT CAST(street_id AS VARCHAR) AS street_id, municipalities FROM read_parquet('${streetMunicipalitiesFile(root, 'US')}')`))
+      municipalities.set(streets.get(row.street_id)!, row.municipalities)
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it(`gives a street every municipality with at least ${MIN_MUNICIPALITY_SHARE * 100}% of its addresses, the largest first`, () => {
+    expect(municipalities.get('Adams St')).toEqual(['Boston'])
+    expect(municipalities.get('Beacon St')).toEqual(['Brookline', 'Boston'])
+    expect(municipalities.get('Harvard St')).toEqual(['Brookline'])
+    expect(municipalities.get('Broadway')).toEqual(['Nashville'])
+    // Outside every place, or in one that names only a county: nothing.
+    expect(municipalities.has('Rural Rd')).toBe(false)
+    expect(municipalities.has('Main St')).toBe(false)
+  })
+
+  it('reports what it read and placed', () => {
+    expect(report).toMatchObject({ country: 'US', source: 'tiger-us', version: '2026', areas: 4, named: 3, addresses: ROWS.length, inArea: ROWS.length - 2, streets: 6, streetsNamed: 4 })
+    expect(report.conflatedSha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.parse(readFileSync(localityReportFile(root, 'US'), 'utf8'))).toEqual(report)
+  })
+
+  it('adds the municipalities to the searchable locality, keeping the source\'s for display', async () => {
+    const { report: clustered } = await clusterCountry({ buildDir: root, country: 'US' })
+    expect(clustered.localitiesSha256).toMatch(/^[0-9a-f]{64}$/)
+    const docs = readDocs(countryDocsFile(root, 'US'))
+    const adams = docs.find(d => d.d_street === 'Adams St')!
+    expect(adams.d_locality).toBe('DORCHESTER')
+    expect(adams.locality[0]).toBe('dorchester')
+    expect(adams.locality).toContain('boston')
+    expect(docs.find(d => d.d_street === 'Beacon St')!.locality).toEqual(expect.arrayContaining(['brookline', 'boston']))
+    expect(docs.find(d => d.d_street === 'Harvard St')!.locality).not.toContain('boston')
+    expect(docs.find(d => d.d_street === 'Rural Rd')!.locality).toEqual(['plainfield'])
+  })
+
+  it('reclusters when the table changes, and only then', async () => {
+    expect((await clusterCountry({ buildDir: root, country: 'US' })).skipped).toBe(true)
+    rmSync(streetMunicipalitiesFile(root, 'US'))
+    const again = await clusterCountry({ buildDir: root, country: 'US' })
+    expect(again.skipped).toBe(false)
+    expect(again.report.localitiesSha256).toBeNull()
+    expect(readDocs(countryDocsFile(root, 'US')).find(d => d.d_street === 'Adams St')!.locality).not.toContain('boston')
+  })
+
+  it('refuses a country without a source, or without conflated addresses', async () => {
+    await expect(buildLocalityTable({ buildDir: root, country: 'FR', version: '2026', files: [{ code: '25', path: zip }] })).rejects.toThrow('no municipality source')
+    const empty = mkdtempSync(join(tmpdir(), 'mapshq-localities-empty-'))
+    try {
+      await expect(buildLocalityTable({ buildDir: empty, country: 'US', version: '2026', files: [{ code: '25', path: zip }] })).rejects.toThrow('conflate it first')
+    }
+    finally {
+      rmSync(empty, { recursive: true, force: true })
+    }
+  })
+})

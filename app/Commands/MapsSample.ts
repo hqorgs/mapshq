@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
+import { path } from '@stacksjs/path'
 import { ExitCode } from '@stacksjs/types'
 import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
 import matrix from '../../database/data/coverage-matrix.json'
@@ -16,10 +17,12 @@ import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '
 import { conflateCountry } from '../Data/Conflation'
 import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
+import { buildLocalityTable, conflatedRegions, municipalitySourceOf } from '../Data/LocalityTable'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
+import { downloadTigerLayer, STATE_BY_FIPS, tigerCacheDir } from '../Data/sources/tiger'
 import { quoteSql, stageCountry } from '../Data/Staging'
 import { buildBoundaryIndex } from '../Data/Boundaries'
 import { poiSourceSlug } from '../Data/Pois'
@@ -145,6 +148,23 @@ export default defineCommand((cli) => {
           knownSlugs: new Set(sources.map(s => s.slug as string)),
         })
         const { report: conflated } = await conflateCountry({ buildDir, country, sources: sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string }))) })
+        // Each street's municipality (#29), for a country with a source: only the states the sample covers.
+        const municipal = municipalitySourceOf(country)
+        let municipalities: { slug: string, version: string } | undefined
+        if (municipal) {
+          const vintage = buildConfig().tigerVintage
+          const states = (await conflatedRegions(buildDir, country)).filter(code => Object.values(STATE_BY_FIPS).includes(code))
+          if (!states.length) {
+            log.warn(`Localities: the sample's addresses name no state, so no ${municipal.name} file is fetched and streets keep only their source localities`)
+          }
+          else {
+            const root = buildConfig().dir
+            const downloads = await downloadTigerLayer({ vintage, layer: municipal.layer, states, dir: tigerCacheDir(root.startsWith('/') ? root : path.projectPath(root), vintage, municipal.layer) })
+            const localities = await buildLocalityTable({ buildDir, country, version: vintage, files: downloads.files })
+            log.info(`Localities: ${localities.streetsNamed.toLocaleString()} of ${localities.streets.toLocaleString()} streets placed in a municipality from ${municipal.name} ${vintage}`)
+            municipalities = { slug: municipal.slug, version: vintage }
+          }
+        }
         await clusterCountry({ buildDir, country })
         await emitShards(buildDir, [country])
         const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
@@ -212,6 +232,8 @@ export default defineCommand((cli) => {
           dates[slug] = { version: downloaded, downloaded }
         if (pois)
           dates[pois.slug] = { version, downloaded }
+        if (municipalities)
+          dates[municipalities.slug] = { version: municipalities.version, downloaded }
         writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
 
         // The build and its counts as rows, as `buddy maps:build` records them (#19), so the

@@ -19,7 +19,7 @@ import SourceRelease from '../Models/SourceRelease'
 import { SOURCE_MAPPINGS } from './sources'
 
 /** A country's steps in `IndexBuild.steps`, in the order `BuildCountryJob` runs them. */
-export const COUNTRY_STEPS = ['staging', 'conflating', 'clustering', 'postcodes', 'addresses'] as const
+export const COUNTRY_STEPS = ['staging', 'conflating', 'localities', 'clustering', 'postcodes', 'addresses'] as const
 export type CountryStep = typeof COUNTRY_STEPS[number]
 
 /** A build that must not start: every reason, so one run shows them all. */

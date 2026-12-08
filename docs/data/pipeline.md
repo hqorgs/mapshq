@@ -10,7 +10,7 @@ has already finished, and deletes its intermediate files as soon as the next que
 ```sh
 buddy maps:build --release 2026-11-18.0 --countries FR,LU   # the whole pipeline, then the release gate
 buddy maps:build --release 2026-11-18.0 --resume            # continue it: finished countries are skipped
-buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, cluster, postcodes, timezones, boundaries, pois
+buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, localities, cluster, postcodes, timezones, boundaries, pois
 ```
 
 Without `--countries`, a build covers every launch country (`config.mapshq.countries`) that has an
@@ -25,7 +25,7 @@ approved or conditional address source in `DataSource`. Before any work starts t
 
 The work is a Stacks queue batch on the `builds` queue (`app/Commands/MapsBuild.ts`):
 
-1. One `BuildCountryJob` per country runs stage, conflate, cluster, postcodes and the Tier 2 store
+1. One `BuildCountryJob` per country runs stage, conflate, localities, cluster, postcodes and the Tier 2 store
    in order. Failures are allowed, so one country failing does not stop the others. Each step skips
    itself when its output is current, so a retry or a resumed build picks up where the country
    stopped. The job's timeout is sized to the largest country (the US), and the queue renews its
@@ -110,6 +110,7 @@ Where the builds queue runs, the builder machine, is #38.
 |---|---|---|---|---|
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
+| Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts` |
 | Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
@@ -164,6 +165,38 @@ The release's manifest, the release gate and publication to the artifacts bucket
 - **Report.** `conflate/country=CC/report.json`: rows in, duplicates removed, duplicate rate,
   ambiguous rows, duplicates per (kept source, removed source).
 
+## Localities (#29)
+
+Address sources often name a street's postal community or district instead of its city:
+Massachusetts' statewide addresses put Dorchester, Roxbury and Jamaica Plain streets in those
+names and never in "Boston"; Berlin's put streets in Mitte or Prenzlauer Berg. The locality table
+adds each street's municipality to its searchable `locality[]`, so "Adams St Boston" uses the
+locality too. The displayed locality stays the source's ("Dorchester, MA 02122" is how the address
+is written).
+
+- **Sources.** Only a source cleared for the search index can name municipalities
+  (`MUNICIPALITY_SOURCES`). The boundary index (#155) cannot: it is ODbL and kept apart from search
+  (S42, S28). The United States use the Census Bureau's TIGER/Line PLACE layer, every incorporated
+  place and census-designated place, a US federal work under licence row S34, of the same vintage
+  as the address ranges (`MAPS_TIGER_VINTAGE`). One zip per state is kept under
+  `<build dir>/sources/tiger/<vintage>/place/`. A country without a source passes the step
+  unchanged.
+- **Names.** The PLACE name, except for consolidated governments, whose city is the part before
+  the first `-`, `/` or `,` ("Nashville-Davidson metropolitan government (balance)" is Nashville,
+  "Lexington-Fayette" Lexington). A consolidated name that leaves only a county names nothing.
+  The rule is `municipalName`, in Bun.
+- **Streets.** Each address point (duplicates removed) is placed in the polygon that contains it.
+  A street gets every municipality holding at least 20% of its points (`MIN_MUNICIPALITY_SHARE`),
+  the largest share first.
+- **Clustering** adds them after the source's localities. Its report records the table's SHA-256,
+  so a new or changed table reclusters the country and an unchanged one does not.
+- **Report.** `localities/country=CC/report.json`: polygons read and named, addresses and how many
+  lie in a municipality, streets and how many were given one, and the conflated file's SHA-256. The
+  step keeps a table built from the same conflated addresses and vintage.
+- **Measured.** Overture's 146,395 Boston and Brookline addresses (2026-11-18.0) land on 1,615
+  streets, all of them placed, in under two seconds. Roxbury, Dorchester and Jamaica Plain streets
+  gain "boston"; Brookline's keep "brookline".
+
 ## Clustering
 
 - One document per street key. Points are binned into 1.5 km cells; cells that touch, diagonals
@@ -195,7 +228,7 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   `--vintage`. It is recorded as a `SourceRelease` of the `tiger-us` source, whose URL is the
   vintage's ADDRFEAT directory. The command refuses while that source is blocked.
 - **Downloads.** One zip per county, listed from the vintage's directory and kept under
-  `<build dir>/sources/tiger/<vintage>/` between builds. A file already there is not fetched again,
+  `<build dir>/sources/tiger/<vintage>/addrfeat/` between builds. A file already there is not fetched again,
   and a new one is renamed into place only once complete.
 - **Staging** (`app/Data/TigerRanges.ts`, `tiger/country=US/ranges-staged.parquet`). Each numbered
   side of each record becomes one row, with its state, county, ZIP code, parity (`odd`, `even` or

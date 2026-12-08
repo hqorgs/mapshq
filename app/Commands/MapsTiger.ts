@@ -1,34 +1,19 @@
 // `buddy maps:tiger`: stage the US Census TIGER/Line address ranges (#28) into
 // a build and, once the build has conflated US addresses, join them to its
-// streets. The county files are kept under <build dir>/sources/tiger/<vintage>
+// streets. The county files are kept under <build dir>/sources/tiger/<vintage>/addrfeat
 // between builds; the vintage is recorded as a release of the `tiger-us` source.
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { path } from '@stacksjs/path'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig, buildDir } from '../Data/BuildProgress'
 import { conflatedFile } from '../Data/Conflation'
-import { downloadTigerCounties, TIGER_SOURCE_SLUG, tigerAddrfeatDir } from '../Data/sources/tiger'
+import { downloadTigerLayer, tigerCacheDir } from '../Data/sources/tiger'
+import { tigerSourceRelease } from '../Data/TigerRelease'
 import { CONFLICT_RADIUS_M, joinTigerRanges, rangesFile, stageTigerRanges, tigerReportFile } from '../Data/TigerRanges'
-import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
-import DataSource from '../Models/DataSource'
-import SourceRelease from '../Models/SourceRelease'
 
 interface Options { release?: string, vintage?: string, states?: string, concurrency?: string, joinOnly?: boolean }
-
-/** The `tiger-us` release of `vintage`, recorded once. Refuses when the source is not cleared for ingest. */
-export async function tigerSourceRelease(vintage: string): Promise<number> {
-  const source = DataSource.where('slug', TIGER_SOURCE_SLUG).first()
-  if (!source)
-    throw new Error(`No ${TIGER_SOURCE_SLUG} data source: run the DataSourceSeeder (#20)`)
-  if (!(INGESTED_STATUSES as readonly string[]).includes(source.status as string))
-    throw new Error(`${TIGER_SOURCE_SLUG} is ${source.status}, not cleared for ingest (database/data/coverage-matrix.json)`)
-  const existing = SourceRelease.where('data_source_id', source.id).where('version', vintage).first()
-  const release = existing ?? await SourceRelease.create({ dataSourceId: source.id, version: vintage, url: tigerAddrfeatDir(vintage), fetchedAt: new Date().toISOString() })
-  return Number(release.id)
-}
 
 export default defineCommand((cli) => {
   cli
@@ -47,10 +32,11 @@ export default defineCommand((cli) => {
           const states = (options.states ?? '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
           const releaseId = await tigerSourceRelease(vintage)
           const root = buildConfig().dir
-          const cache = join(root.startsWith('/') ? root : path.projectPath(root), 'sources', 'tiger', vintage)
+          const cache = tigerCacheDir(root.startsWith('/') ? root : path.projectPath(root), vintage, 'ADDRFEAT')
           let shown = -1
-          const downloads = await downloadTigerCounties({
+          const downloads = await downloadTigerLayer({
             vintage,
+            layer: 'ADDRFEAT',
             states,
             dir: cache,
             concurrency: Math.max(1, Number(options.concurrency) || 4),
@@ -61,7 +47,7 @@ export default defineCommand((cli) => {
             },
           })
           log.info(`TIGER ${vintage}: ${downloads.files.length} county files (${downloads.fetched} fetched now) in ${cache}`)
-          const report = await stageTigerRanges({ buildDir: dir, vintage, files: downloads.files })
+          const report = await stageTigerRanges({ buildDir: dir, vintage, files: downloads.files.map(file => ({ county: file.code, path: file.path })) })
           log.success(`Staged ${report.staged.toLocaleString()} of ${report.sides.toLocaleString()} numbered sides from ${report.counties} counties (source release ${releaseId})`)
           for (const [reason, n] of Object.entries(report.dropped)) if (n) log.info(`  dropped, ${reason}: ${n.toLocaleString()}`)
         }

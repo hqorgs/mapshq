@@ -35,6 +35,7 @@ import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
+import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
@@ -121,8 +122,16 @@ export function splitKey(streetKey: string, cluster: readonly Cell[]): string {
   return `${streetKey}#${cluster[0]!.cx}:${cluster[0]!.cy}`
 }
 
-/** Per-document aggregates; `cellmap` maps split streets' cells to their document ids. */
-export function documentsSql(conflated: string, cellmap: string): string {
+/**
+ * Per-document aggregates; `cellmap` maps split streets' cells to their
+ * document ids, `municipalities` (the locality table, #29) each street's
+ * municipalities when the country has one.
+ */
+export function documentsSql(conflated: string, cellmap: string, municipalities?: string): string {
+  const mu = municipalities
+    ? `,
+mu AS (SELECT CAST(street_id AS BIGINT) AS street_id, municipalities FROM read_parquet(${quoteSql(municipalities)}))`
+    : ''
   return `WITH m AS (
   SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
   FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
@@ -133,7 +142,7 @@ a AS (
   LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
   WHERE NOT c.duplicate
 ),
-loc AS (SELECT country, locality_fold, count(*) AS n FROM a GROUP BY ALL)
+loc AS (SELECT country, locality_fold, count(*) AS n FROM a GROUP BY ALL)${mu}
 SELECT
   CAST(a.doc_id AS VARCHAR) AS id,
   any_value(a.country) AS country,
@@ -144,6 +153,7 @@ SELECT
   list(DISTINCT a.locality) FILTER (WHERE a.locality IS NOT NULL) AS localities,
   list(DISTINCT a.postal_city) FILTER (WHERE a.postal_city IS NOT NULL) AS postal_cities,
   list(DISTINCT a.district) FILTER (WHERE a.district IS NOT NULL) AS districts,
+  ${municipalities ? 'any_value(mu.municipalities)' : 'CAST(NULL AS VARCHAR[])'} AS municipalities,
   list(DISTINCT a.region) FILTER (WHERE a.region IS NOT NULL) AS regions,
   list(DISTINCT a.postcode) FILTER (WHERE a.postcode IS NOT NULL) AS postcodes,
   count(a.number) AS n_addr,
@@ -153,7 +163,7 @@ SELECT
   -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
   mode(a.source_slug ORDER BY a.source_slug) AS source
 FROM a
-JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
+JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}
 GROUP BY a.doc_id
 ORDER BY a.doc_id`
 }
@@ -212,6 +222,8 @@ export interface DocumentRow {
   localities: string[] | null
   postal_cities: string[] | null
   districts: string[] | null
+  /** The municipalities the locality table (#29) puts the street in; null without one. */
+  municipalities?: string[] | null
   regions: string[] | null
   postcodes: string[] | null
   n_addr: number
@@ -303,7 +315,7 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     id: row.id,
     name: name || foldText(dLocality),
     name_alt: [...altSet].sort(),
-    locality: localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? [])], profile, dLocality),
+    locality: localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? [])], profile, dLocality),
     region: foldedList(row.regions ?? [], row.region ?? undefined),
     postcodes: [...postcodes].sort(),
     country: row.country,
@@ -360,6 +372,8 @@ export interface ClusterReport {
   importanceVersion: number
   country: string
   conflatedSha256: string
+  /** SHA-256 of the locality table the documents took municipalities from (#29); null without one. */
+  localitiesSha256?: string | null
   streetKeys: number
   splitStreets: number
   /** Duplicate same-street documents merged across official languages (#149). */
@@ -395,7 +409,10 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   const { buildDir } = options
   const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
   const existing = await readClusterReport(buildDir, country)
+  const municipalities = existsSync(streetMunicipalitiesFile(buildDir, country)) ? streetMunicipalitiesFile(buildDir, country) : undefined
+  const localitiesSha256 = municipalities ? await sha256File(municipalities) : null
   const current = existing?.clusteringVersion === CLUSTERING_VERSION && existing.importanceVersion === IMPORTANCE_VERSION
+    && (existing.localitiesSha256 ?? null) === localitiesSha256
   if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File))
     return { report: existing, skipped: true }
 
@@ -473,7 +490,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     let written: { sha256: string, lines: number, bytes: number }
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
-      for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap))) {
+      for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities))) {
         const doc = toDocument(row)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
@@ -498,7 +515,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     }
     else {
       async function* lines(): AsyncGenerator<string> {
-        for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap))) {
+        for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities))) {
           const doc = toDocument(row)
           documents++
           addresses += doc.n_addr
@@ -522,6 +539,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       importanceVersion: IMPORTANCE_VERSION,
       country,
       conflatedSha256: await sha256File(conflated),
+      localitiesSha256,
       streetKeys,
       splitStreets,
       ...(bilingualMerged > 0 ? { bilingualMerged } : {}),

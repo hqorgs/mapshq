@@ -8,6 +8,7 @@ import { duckdbRows } from '../Data/duckdb'
 import { hashFile } from '../Data/Manifest'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { buildAddressStore, groupStagedRows, manifestFileName, stagedRowsSql, storeFileName } from '../Search/tier2/build'
+import BuildLocalitiesJob from './BuildLocalitiesJob'
 import ClusterStreetsJob from './ClusterStreetsJob'
 import ConflateCountryJob from './ConflateCountryJob'
 import BuildPostcodesJob from './BuildPostcodesJob'
@@ -72,7 +73,7 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
 
 /**
  * One country of an orchestrated build (#37): stage each pinned source,
- * conflate, cluster (shards are emitted once, when the release is
+ * conflate, find each street's municipalities (#29), cluster (shards are emitted once, when the release is
  * assembled), postcodes, then the Tier 2 store. Every step writes its own
  * output and skips itself when that output is current, so a retry or a
  * `maps:build --resume` picks up where the country stopped. Each step
@@ -86,7 +87,7 @@ export default new Job({
   queue: 'builds',
   tries: 2,
   backoff: [300],
-  // Sized to the largest country (the US: about 126M addresses through five steps).
+  // Sized to the largest country (the US: about 126M addresses through six steps).
   // The queue renews the lease of a running job (stacksjs/stacks#3572), so a long step is not handed to another worker.
   timeout: 16 * 60 * 60,
 
@@ -103,6 +104,8 @@ export default new Job({
     }
     assertNotCancelled(id)
     await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+    assertNotCancelled(id)
+    await BuildLocalitiesJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)
     await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, skipEmit: true })
     assertNotCancelled(id)

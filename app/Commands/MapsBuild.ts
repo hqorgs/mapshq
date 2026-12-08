@@ -22,6 +22,7 @@ import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries,
 import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
 import BuildCountryJob, { type BuildCountryPayload } from '../Jobs/BuildCountryJob'
+import BuildLocalitiesJob from '../Jobs/BuildLocalitiesJob'
 import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
 import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
@@ -31,7 +32,7 @@ import StageSourceJob from '../Jobs/StageSourceJob'
 import IndexBuild from '../Models/IndexBuild'
 
 /** Steps `--only` runs on their own, in this process. */
-export const BUILD_STEPS = ['stage', 'conflate', 'cluster', 'postcodes', 'timezones', 'boundaries', 'pois'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'localities', 'cluster', 'postcodes', 'timezones', 'boundaries', 'pois'] as const
 type Step = typeof BUILD_STEPS[number]
 
 /** Build statuses a build cannot be resumed from: its release has been handed on. */
@@ -147,6 +148,9 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
   }
   if (step === 'conflate') {
     for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+  }
+  if (step === 'localities') {
+    for (const country of countries) await BuildLocalitiesJob.dispatchNow({ indexBuildId: id, country })
   }
   if (step === 'cluster') {
     // Shards are emitted once, after the last country.

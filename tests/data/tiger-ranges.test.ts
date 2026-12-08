@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import { tigerSourceRelease } from '../../app/Commands/MapsTiger'
+import { tigerSourceRelease } from '../../app/Data/TigerRelease'
 import { conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { countiesInListing, countiesOfStates, downloadTigerCounties, tigerAddrfeatDir, tigerAddrfeatFile } from '../../app/Data/sources/tiger'
+import { codesInListing, codesOfStates, downloadTigerLayer, tigerCacheDir, tigerFileName, tigerLayerDir } from '../../app/Data/sources/tiger'
 import { CONFLICT_RADIUS_M, joinTigerRanges, rangeParity, rangesFile, stageRangeSide, stageTigerRanges, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
 import DataSource from '../../app/Models/DataSource'
 import SourceRelease from '../../app/Models/SourceRelease'
@@ -40,21 +40,27 @@ const raw = (over: Partial<RawRangeSide>): RawRangeSide => ({
 })
 
 describe('TIGER sources (#28)', () => {
-  it('names a vintage\'s county files and reads them off the directory listing', () => {
-    expect(tigerAddrfeatDir('2026')).toBe('https://www2.census.gov/geo/tiger/TIGER2026/ADDRFEAT/')
-    expect(tigerAddrfeatFile('2026', '11001')).toBe('tl_2026_11001_addrfeat.zip')
-    expect(() => tigerAddrfeatFile('26', '11001')).toThrow('vintage')
-    expect(() => tigerAddrfeatFile('2026', '1101')).toThrow('county')
-    const listing = '<a href="tl_2026_11001_addrfeat.zip">x</a> <a href="tl_2026_01001_addrfeat.zip">y</a> <a href="tl_2025_02013_addrfeat.zip">old</a> <a href="tl_2026_11001_addrfeat.zip">dup</a>'
-    expect(countiesInListing(listing, '2026')).toEqual(['01001', '11001'])
+  it('names a vintage\'s files of each layer and reads them off the directory listing', () => {
+    expect(tigerLayerDir('2026', 'ADDRFEAT')).toBe('https://www2.census.gov/geo/tiger/TIGER2026/ADDRFEAT/')
+    expect(tigerLayerDir('2026', 'PLACE')).toBe('https://www2.census.gov/geo/tiger/TIGER2026/PLACE/')
+    expect(tigerFileName('2026', 'ADDRFEAT', '11001')).toBe('tl_2026_11001_addrfeat.zip')
+    expect(tigerFileName('2026', 'PLACE', '25')).toBe('tl_2026_25_place.zip')
+    expect(() => tigerFileName('26', 'ADDRFEAT', '11001')).toThrow('vintage')
+    expect(() => tigerFileName('2026', 'ADDRFEAT', '1101')).toThrow('county')
+    expect(() => tigerFileName('2026', 'PLACE', '250')).toThrow('state')
+    expect(tigerCacheDir('/b', '2026', 'PLACE')).toBe('/b/sources/tiger/2026/place')
+    const listing = '<a href="tl_2026_11001_addrfeat.zip">x</a> <a href="tl_2026_01001_addrfeat.zip">y</a> <a href="tl_2025_02013_addrfeat.zip">old</a> <a href="tl_2026_11001_addrfeat.zip">dup</a> <a href="tl_2026_11_place.zip">p</a>'
+    expect(codesInListing(listing, '2026', 'ADDRFEAT')).toEqual(['01001', '11001'])
+    expect(codesInListing(listing, '2026', 'PLACE')).toEqual(['11'])
   })
 
   it('picks the counties of the states asked for, and refuses a code that is not one', () => {
     const counties = ['01001', '11001', '24031', '72001']
-    expect(countiesOfStates(counties, [])).toEqual(counties)
-    expect(countiesOfStates(counties, ['dc', 'MD'])).toEqual(['11001', '24031'])
-    expect(countiesOfStates(counties, ['PR'])).toEqual(['72001'])
-    expect(() => countiesOfStates(counties, ['XX'])).toThrow('XX')
+    expect(codesOfStates(counties, [])).toEqual(counties)
+    expect(codesOfStates(counties, ['dc', 'MD'])).toEqual(['11001', '24031'])
+    expect(codesOfStates(counties, ['PR'])).toEqual(['72001'])
+    expect(codesOfStates(['11', '24', '25'], ['MA'])).toEqual(['25'])
+    expect(() => codesOfStates(counties, ['XX'])).toThrow('XX')
   })
 })
 
@@ -72,13 +78,13 @@ describe('downloading a vintage (#28)', () => {
     }) as unknown as typeof fetch
     try {
       writeFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'kept')
-      await expect(downloadTigerCounties({ vintage: '2026', states: ['DC', 'md'], dir, fetch: fetchStub, concurrency: 1 })).rejects.toThrow('503')
+      await expect(downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['DC', 'md'], dir, fetch: fetchStub, concurrency: 1 })).rejects.toThrow('503')
       expect(existsSync(join(dir, 'tl_2026_24033_addrfeat.zip.part'))).toBe(false)
       expect(asked.some(u => u.includes('_11001_'))).toBe(false)
 
       const progress: number[] = []
-      const result = await downloadTigerCounties({ vintage: '2026', states: ['DC', 'MD'], dir, fetch: fetchStub, onProgress: done => progress.push(done) })
-      expect(result.files.map(f => f.county)).toEqual(['11001', '24031', '24033'])
+      const result = await downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['DC', 'MD'], dir, fetch: fetchStub, onProgress: done => progress.push(done) })
+      expect(result.files.map(f => f.code)).toEqual(['11001', '24031', '24033'])
       expect(result.fetched).toBe(1)
       expect(progress).toEqual([2, 3])
       expect(readFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'utf8')).toBe('kept')
@@ -94,8 +100,8 @@ describe('downloading a vintage (#28)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mapshq-tiger-dl-'))
     const fetchStub = (async () => new Response(listing)) as unknown as typeof fetch
     try {
-      await expect(downloadTigerCounties({ vintage: '2026', states: ['PR'], dir, fetch: fetchStub })).rejects.toThrow('lists no ADDRFEAT files for PR')
-      await expect(downloadTigerCounties({ vintage: '2026', states: [], dir, fetch: (async () => new Response('', { status: 404 })) as unknown as typeof fetch })).rejects.toThrow('404')
+      await expect(downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['PR'], dir, fetch: fetchStub })).rejects.toThrow('lists no ADDRFEAT files for PR')
+      await expect(downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: [], dir, fetch: (async () => new Response('', { status: 404 })) as unknown as typeof fetch })).rejects.toThrow('404')
     }
     finally {
       rmSync(dir, { recursive: true, force: true })
@@ -114,7 +120,7 @@ describe('the tiger-us source release (#28)', () => {
     const id = await tigerSourceRelease('2026')
     expect(await tigerSourceRelease('2026')).toBe(id)
     const release = SourceRelease.find(id)!
-    expect(release).toMatchObject({ version: '2026', url: 'https://www2.census.gov/geo/tiger/TIGER2026/ADDRFEAT/' })
+    expect(release).toMatchObject({ version: '2026', url: 'https://www2.census.gov/geo/tiger/TIGER2026/' })
     expect(Number(release.dataSourceId)).toBe(Number(source.id))
     await source.update({ status: 'blocked' })
     await expect(tigerSourceRelease('2025')).rejects.toThrow('blocked')
