@@ -108,7 +108,7 @@ const snippet = derived(() => {
       </div>
     </div>
 
-    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-field border border-line rounded-control">{{ snippet() }}</pre>
+    <pre tabindex="0" role="region" aria-label="Command to request this extract" class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-field border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ snippet() }}</pre>
   </section>
 </div>
 @endsection

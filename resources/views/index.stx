@@ -121,10 +121,10 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
     </div>
     <div class="lg:col-span-3 min-w-0">
       <p class="flex gap-3 items-center justify-between px-5 py-3 font-medium text-fg-muted text-sm border-b border-line">
-        <span>{{ tr.t('home.api.response') }}</span>
+        <span id="home-response-label">{{ tr.t('home.api.response') }}</span>
         <span class="font-mono font-normal text-fg-soft text-xs">200 application/json</span>
       </p>
-      <pre class="overflow-x-auto px-5 py-4 font-mono leading-6 text-sm lg:break-words lg:whitespace-pre-wrap"><code>{!! samples.responseHtml !!}</code></pre>
+      <pre tabindex="0" role="region" aria-labelledby="home-response-label" class="overflow-x-auto px-5 py-4 font-mono leading-6 text-sm lg:break-words lg:whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"><code>{!! samples.responseHtml !!}</code></pre>
     </div>
   </div>
 
@@ -273,10 +273,10 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
   <div class="grid gap-4 md:grid-cols-6 mt-10">
     <div class="flex overflow-hidden flex-col md:col-span-4 min-w-0 bg-panel border border-line rounded-panel">
       <div class="pt-6 px-6">
-        <h3 class="font-semibold text-fg text-lg">{{ tr.t('home.dx.tsmaps_title') }}</h3>
+        <h3 id="home-tsmaps-title" class="font-semibold text-fg text-lg">{{ tr.t('home.dx.tsmaps_title') }}</h3>
         <p class="mt-2 max-w-xl text-fg-muted">{{ tr.t('home.dx.tsmaps_body') }}</p>
       </div>
-      <pre class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t"><code>{!! samples.tsMapsHtml !!}</code></pre>
+      <pre tabindex="0" role="region" aria-labelledby="home-tsmaps-title" class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"><code>{!! samples.tsMapsHtml !!}</code></pre>
     </div>
 
     <div class="flex flex-col md:col-span-2 p-6 bg-accent-soft border border-line rounded-panel">
@@ -293,10 +293,10 @@ const stages = pipeline.map((name, i) => ({ name, last: i === pipeline.length - 
 
     <div class="flex overflow-hidden flex-col md:col-span-4 min-w-0 bg-panel border border-line rounded-panel">
       <div class="pt-6 px-6">
-        <h3 class="font-semibold text-fg text-lg">{{ tr.t('home.dx.errors_title') }}</h3>
+        <h3 id="home-errors-title" class="font-semibold text-fg text-lg">{{ tr.t('home.dx.errors_title') }}</h3>
         <p class="mt-2 max-w-xl text-fg-muted">{{ tr.t('home.dx.errors_body') }}</p>
       </div>
-      <pre class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t"><code>{!! samples.problemHtml !!}</code></pre>
+      <pre tabindex="0" role="region" aria-labelledby="home-errors-title" class="overflow-x-auto mt-5 px-6 py-5 font-mono leading-6 text-sm bg-surface border-line border-t focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"><code>{!! samples.problemHtml !!}</code></pre>
     </div>
   </div>
 </section>

@@ -344,7 +344,7 @@ loadChecklist()
       <div class="p-6 bg-panel border border-line rounded-panel">
         <p :if="publishableKey()" class="text-fg text-sm" data-overview="publishable-key">Use your publishable key <span class="font-medium">{{ publishableKey()?.name }}</span> (<span class="font-mono text-xs">{{ publishableKey()?.hint }}</span>) from one of the sites it lists. The full key was shown once, when it was created.</p>
         <p :if="checklistLoaded() && keys() !== null && !publishableKey()" class="text-fg text-sm">Create a publishable key on the <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">API keys</a> page, then call the API from your site:</p>
-        <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-surface rounded-control" aria-label="Quickstart"><code>{{ snippet() }}</code></pre>
+        <pre tabindex="0" role="region" aria-label="Quickstart" class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-surface rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><code>{{ snippet() }}</code></pre>
         <p class="mt-3 text-fg-muted text-xs">Every request is described in the <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">API docs</a>.</p>
       </div>
     </Section>
