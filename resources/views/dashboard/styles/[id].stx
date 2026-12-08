@@ -186,13 +186,13 @@ onMount(() => {
       <code :if="style()" class="font-mono text-fg-muted text-xs">{{ style()?.url }}</code>
     </div>
     <div class="flex gap-2 items-center">
-      <button type="button" @click="saveDraft(false)" :disabled="busy()" class="px-4 py-2 text-fg text-sm bg-canvas border border-line rounded-control">Save draft</button>
-      <button type="button" @click="publishStyle" :disabled="busy()" class="px-4 py-2 font-medium text-sm text-white bg-accent-solid rounded-control">Publish</button>
+      <button type="button" @click="saveDraft(false)" :disabled="busy()" class="px-4 py-2 text-fg text-sm bg-field border border-line rounded-control">Save draft</button>
+      <button type="button" @click="publishStyle" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Publish</button>
     </div>
   </header>
 
-  <p :if="error()" class="px-4 py-3 text-red-700 text-sm bg-red-50 border border-red-200 rounded-panel">{{ error() }}</p>
-  <p :if="notice()" class="px-4 py-3 text-emerald-700 text-sm bg-emerald-50 border border-emerald-200 rounded-panel">{{ notice() }}</p>
+  <p :if="error()" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-sm text-success-soft-ink bg-success-soft border border-line rounded-panel">{{ notice() }}</p>
   <p :if="loading()" class="text-fg-muted text-sm">Loading editor…</p>
 
   <div :if="!loading() && style()" class="grid gap-6 lg:grid-cols-3">
@@ -200,11 +200,11 @@ onMount(() => {
       <h2 class="font-medium text-base text-fg">Palette &amp; settings</h2>
       <label class="flex flex-col gap-1 text-fg-muted text-xs">
         Name
-        <input type="text" :model="name" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" />
+        <input type="text" :model="name" class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" />
       </label>
       <label class="flex flex-col gap-1 text-fg-muted text-xs">
         Visibility
-        <select :model="visibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+        <select :model="visibility" class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control">
           <option value="private">Private (team keys only)</option>
           <option value="public">Public</option>
         </select>
@@ -215,7 +215,7 @@ onMount(() => {
         <label class="flex flex-col gap-1 text-fg-muted text-xs">Landcover <input type="color" :model="landColor" /></label>
         <label class="flex flex-col gap-1 text-fg-muted text-xs">Roads <input type="color" :model="roadColor" /></label>
       </div>
-      <button type="button" @click="saveDraft(true)" :disabled="busy()" class="px-3 py-2 text-fg text-xs bg-canvas border border-line rounded-control">Apply palette &amp; save</button>
+      <button type="button" @click="saveDraft(true)" :disabled="busy()" class="px-3 py-2 text-fg text-xs bg-field border border-line rounded-control">Apply palette &amp; save</button>
 
       <div class="pt-4 border-line border-t">
         <h3 class="font-medium text-fg text-sm">Version history</h3>
@@ -223,7 +223,7 @@ onMount(() => {
           <li :for="ver in (style()?.versions || [])" class="flex gap-2 items-center justify-between text-xs">
             <span class="font-mono text-fg">v{{ ver.version }}</span>
             <span class="text-fg-muted truncate">{{ ver.note || ver.contentHash.slice(0, 8) }}</span>
-            <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-canvas border border-line rounded-control">Restore</button>
+            <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-field border border-line rounded-control">Restore</button>
           </li>
         </ul>
       </div>
@@ -235,7 +235,7 @@ onMount(() => {
         aria-labelledby="style-json-heading"
         :model="rawJson"
         rows="22"
-        class="p-3 w-full font-mono text-fg text-xs bg-canvas border border-line rounded-control"
+        class="p-3 w-full font-mono text-fg text-xs bg-field border border-line rounded-control"
       ></textarea>
     </section>
   </div>

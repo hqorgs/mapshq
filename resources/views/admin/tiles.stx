@@ -149,7 +149,7 @@ onMount(() => {
           <td class="py-2 font-mono text-fg-muted text-xs">{{ inst.instance_type }}</td>
           <td class="py-2 font-mono text-fg text-xs uppercase">{{ inst.status }}</td>
           <td class="py-2">
-            <button type="button" class="px-2.5 py-1 text-danger text-xs bg-canvas border border-line rounded-control" @click="retireInstance(inst.id)">Retire</button>
+            <button type="button" class="px-2.5 py-1 text-danger text-xs bg-field border border-line rounded-control" @click="retireInstance(inst.id)">Retire</button>
           </td>
         </tr>
       </tbody>

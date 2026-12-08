@@ -24,7 +24,7 @@ const MATCHED: Record<string, string> = { team: 'Team', member: 'Member', key: '
 <form method="get" action="/admin/customers" class="flex flex-wrap gap-3 py-6" role="search">
   <label for="customer-search" class="sr-only">Search customers</label>
   <input id="customer-search" name="q" type="search" value="{{ q }}" placeholder="acme, dana@acme.com, mapshq_sk_AbCd, a project or request id" autocomplete="off" class="flex-1 px-3 py-2 min-w-64 text-fg bg-surface border border-line rounded-control" />
-  <button type="submit" class="px-4 py-2 font-medium text-white bg-accent rounded-control">Search</button>
+  <button type="submit" class="px-4 py-2 font-medium text-accent-ink bg-accent-solid hover:bg-accent-solid-hover rounded-control">Search</button>
 </form>
 
 @if(q)

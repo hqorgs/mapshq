@@ -119,7 +119,7 @@ onMount(() => {
 
   <div class="flex gap-3 items-center p-4 bg-surface border border-line rounded-panel">
     <label class="text-fg-muted text-xs" for="decision-note">Decision note</label>
-    <input id="decision-note" class="flex-1 px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control" placeholder="Reason recorded in the audit log and sent to the reporter" :value="decisionNote()" @input="decisionNote.set($event.target.value)" />
+    <input id="decision-note" class="flex-1 px-3 py-1.5 text-fg text-sm bg-field border border-line rounded-control" placeholder="Reason recorded in the audit log and sent to the reporter" :value="decisionNote()" @input="decisionNote.set($event.target.value)" />
   </div>
 
   <p :if="loading()" class="text-fg-muted text-sm">Loading corrections…</p>
@@ -130,24 +130,24 @@ onMount(() => {
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div class="flex flex-wrap gap-2 items-center">
           <span class="font-mono text-fg text-xs">{{ item.id }}</span>
-          <span class="px-2 py-0.5 text-fg text-xs bg-canvas border border-line rounded-control">{{ item.kind }}</span>
-          <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-control">{{ item.country }}</span>
+          <span class="px-2 py-0.5 text-fg text-xs bg-field border border-line rounded-control">{{ item.kind }}</span>
+          <span class="px-2 py-0.5 text-fg-muted text-xs bg-field border border-line rounded-control">{{ item.country }}</span>
           <span :if="item.flagged_abuse" class="px-2 py-0.5 text-danger text-xs bg-danger-soft border border-danger rounded-control">Flagged abuse</span>
         </div>
         <div class="flex gap-2">
           <button type="button" class="px-3 py-1.5 font-medium text-on-accent text-xs bg-accent-solid rounded-control" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
-          <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
-          <button type="button" class="px-3 py-1.5 text-danger text-xs bg-canvas border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
+          <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
+          <button type="button" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
         </div>
       </div>
 
       <div class="grid gap-4 grid-cols-1 md:grid-cols-2 mt-4 text-xs">
-        <div class="p-3 bg-canvas border border-line rounded-control">
+        <div class="p-3 bg-field border border-line rounded-control">
           <p class="font-medium text-fg-muted uppercase">Current</p>
           <p class="mt-1 font-mono text-fg">{{ item.current ? `${item.current.lat.toFixed(5)}, ${item.current.lng.toFixed(5)}` : 'No current coordinate' }}</p>
           <p :if="item.feature_id" class="mt-1 font-mono text-fg-muted">{{ item.feature_id }}</p>
         </div>
-        <div class="p-3 bg-canvas border border-line rounded-control">
+        <div class="p-3 bg-field border border-line rounded-control">
           <p class="font-medium text-fg-muted uppercase">Proposed</p>
           <p class="mt-1 font-mono text-fg">{{ item.proposed.lat !== null && item.proposed.lng !== null ? `${item.proposed.lat.toFixed(5)}, ${item.proposed.lng.toFixed(5)}` : 'No coordinate change' }}</p>
           <p :if="item.distance_delta_meters !== null" class="mt-1 text-fg-muted">Shift: {{ item.distance_delta_meters }} m</p>

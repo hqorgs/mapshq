@@ -73,31 +73,31 @@ const snippet = derived(() => {
     <div class="grid gap-4 grid-cols-2 md:grid-cols-6 mt-4">
       <div>
         <label class="block text-fg-muted text-xs" for="ext-w">West lng</label>
-        <input id="ext-w" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="west()" @input="west.set($event.target.value)" />
+        <input id="ext-w" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="west()" @input="west.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="ext-s">South lat</label>
-        <input id="ext-s" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="south()" @input="south.set($event.target.value)" />
+        <input id="ext-s" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="south()" @input="south.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="ext-e">East lng</label>
-        <input id="ext-e" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="east()" @input="east.set($event.target.value)" />
+        <input id="ext-e" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="east()" @input="east.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="ext-n">North lat</label>
-        <input id="ext-n" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="north()" @input="north.set($event.target.value)" />
+        <input id="ext-n" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="north()" @input="north.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="ext-zmin">Min zoom</label>
-        <input id="ext-zmin" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="minZoom()" @input="minZoom.set($event.target.value)" />
+        <input id="ext-zmin" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="minZoom()" @input="minZoom.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="ext-zmax">Max zoom</label>
-        <input id="ext-zmax" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="maxZoom()" @input="maxZoom.set($event.target.value)" />
+        <input id="ext-zmax" type="number" min="0" max="14" class="mt-1 px-3 py-1.5 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="maxZoom()" @input="maxZoom.set($event.target.value)" />
       </div>
     </div>
 
-    <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-5 p-4 bg-canvas border border-line rounded-control" data-extracts="estimate">
+    <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-5 p-4 bg-field border border-line rounded-control" data-extracts="estimate">
       <div>
         <p class="text-fg-muted text-xs uppercase">Estimated tiles</p>
         <p class="mt-1 font-mono font-semibold text-fg text-xl">{{ estimate().valid ? estimate().tiles.toLocaleString() : 'Invalid bbox' }}</p>
@@ -108,7 +108,7 @@ const snippet = derived(() => {
       </div>
     </div>
 
-    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ snippet() }}</pre>
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-field border border-line rounded-control">{{ snippet() }}</pre>
   </section>
 </div>
 @endsection

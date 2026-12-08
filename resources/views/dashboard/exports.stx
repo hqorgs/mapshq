@@ -36,7 +36,7 @@ const curlCmd = derived(() => `curl -X POST https://api.mapshq.org/v1/exports \\
     <div class="grid gap-4 grid-cols-1 md:grid-cols-3 mt-4">
       <div>
         <label class="block text-fg-muted text-xs" for="exp-type">Export type</label>
-        <select id="exp-type" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="exportType()" @change="exportType.set($event.target.value)">
+        <select id="exp-type" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-field border border-line rounded-control" :value="exportType()" @change="exportType.set($event.target.value)">
           <option value="usage_by_day">Usage by day</option>
           <option value="usage_by_key">Usage by API key</option>
           <option value="invoice_lines">Invoice line items</option>
@@ -45,18 +45,18 @@ const curlCmd = derived(() => `curl -X POST https://api.mapshq.org/v1/exports \\
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="exp-fmt">Format</label>
-        <select id="exp-fmt" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="exportFormat()" @change="exportFormat.set($event.target.value)">
+        <select id="exp-fmt" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-field border border-line rounded-control" :value="exportFormat()" @change="exportFormat.set($event.target.value)">
           <option value="csv">CSV</option>
           <option value="json">JSON</option>
         </select>
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="exp-month">Month (YYYY-MM)</label>
-        <input id="exp-month" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" :value="exportMonth()" @input="exportMonth.set($event.target.value)" />
+        <input id="exp-month" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" :value="exportMonth()" @input="exportMonth.set($event.target.value)" />
       </div>
     </div>
 
-    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ curlCmd() }}</pre>
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-field border border-line rounded-control">{{ curlCmd() }}</pre>
   </section>
 </div>
 @endsection

@@ -106,7 +106,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <form data-action="/api/admin/builds/{{ build.id }}/resume" data-confirm="{{ resumeConfirm }}" class="flex gap-2" data-admin="resume-form">
             <label class="sr-only" for="resume-reason">Reason</label>
             <input id="resume-reason" name="reason" required minlength="3" maxlength="500" placeholder="Reason, e.g. the LU licence rule landed" class="flex-1 px-2 py-1.5 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Resume</button>
+            <button type="submit" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Resume</button>
           </form>
         @endif
       @endif

@@ -127,8 +127,8 @@ onMount(() => {
     </p>
   </header>
 
-  <p :if="error()" class="px-4 py-3 text-red-700 text-sm bg-red-50 border border-red-200 rounded-panel">{{ error() }}</p>
-  <p :if="notice()" class="px-4 py-3 text-emerald-700 text-sm bg-emerald-50 border border-emerald-200 rounded-panel">{{ notice() }}</p>
+  <p :if="error()" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ error() }}</p>
+  <p :if="notice()" class="px-4 py-3 text-sm text-success-soft-ink bg-success-soft border border-line rounded-panel">{{ notice() }}</p>
 
   <section class="p-5 bg-surface border border-line rounded-panel">
     <h2 class="font-medium text-base text-fg">Create custom style</h2>
@@ -138,13 +138,13 @@ onMount(() => {
         :model="newName"
         aria-label="Style name"
         placeholder="Style name (e.g. Brand Light)"
-        class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control"
+        class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control"
       />
-      <select :model="newBase" aria-label="Base style" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+      <select :model="newBase" aria-label="Base style" class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control">
         <option value="light">Base: MapsHQ Light</option>
         <option value="dark">Base: MapsHQ Dark</option>
       </select>
-      <select :model="newVisibility" aria-label="Visibility" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control">
+      <select :model="newVisibility" aria-label="Visibility" class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control">
         <option value="private">Private (team keys only)</option>
         <option value="public">Public (any valid tiles key)</option>
       </select>
@@ -152,7 +152,7 @@ onMount(() => {
         type="button"
         @click="createStyle"
         :disabled="busy()"
-        class="px-4 py-2 font-medium text-sm text-white bg-accent-solid rounded-control"
+        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control"
       >
         Create style
       </button>
@@ -167,15 +167,15 @@ onMount(() => {
         <div class="flex flex-col gap-1">
           <div class="flex gap-2 items-center">
             <a :href="`/dashboard/styles/${item.id}`" class="font-medium text-fg hover:underline">{{ item.name }}</a>
-            <span class="px-2 py-0.5 font-mono text-fg-muted text-xs bg-canvas border border-line rounded-pill">v{{ item.version }}</span>
-            <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-pill">{{ item.visibility }}</span>
-            <span class="px-2 py-0.5 text-fg-muted text-xs bg-canvas border border-line rounded-pill">{{ item.status }}</span>
+            <span class="px-2 py-0.5 font-mono text-fg-muted text-xs bg-field border border-line rounded-pill">v{{ item.version }}</span>
+            <span class="px-2 py-0.5 text-fg-muted text-xs bg-field border border-line rounded-pill">{{ item.visibility }}</span>
+            <span class="px-2 py-0.5 text-fg-muted text-xs bg-field border border-line rounded-pill">{{ item.status }}</span>
           </div>
           <code class="font-mono text-fg-muted text-xs">{{ item.url }}</code>
         </div>
         <div class="flex gap-2 items-center">
-          <a :href="`/dashboard/styles/${item.id}`" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control">Edit</a>
-          <button type="button" @click="removeStyle(item.id)" class="px-3 py-1.5 text-red-700 text-xs bg-canvas border border-line rounded-control">Delete</button>
+          <a :href="`/dashboard/styles/${item.id}`" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">Edit</a>
+          <button type="button" @click="removeStyle(item.id)" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control">Delete</button>
         </div>
       </li>
     </ul>

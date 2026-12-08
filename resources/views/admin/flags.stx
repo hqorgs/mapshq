@@ -86,7 +86,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
               <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
             </div>
             <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-            <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Set rollout</button>
+            <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Set rollout</button>
           </form>
         @endif
       </div>
@@ -99,7 +99,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
         </div>
         <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-        <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Set</button>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Set</button>
       </form>
     </div>
 

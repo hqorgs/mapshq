@@ -67,7 +67,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <label class="text-sm">Countries (optional; every launch country with a source when empty)<input name="countries" placeholder="FR,LU" class="block mt-1 px-2 py-1.5 w-full font-mono bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <p class="text-fg-muted text-sm" data-admin="estimate">{{ costText }}</p>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Start build</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Start build</button>
       <p class="text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
     </form>
   @endif

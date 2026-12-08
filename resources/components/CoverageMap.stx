@@ -20,7 +20,10 @@ import 'ts-maps/styles.css'
 import { geoJSON, Map as MapView, styles } from 'ts-maps'
 
 const mapEl = useRef<HTMLDivElement>('mapEl')
+// The basemap follows the page's colour mode (#130), and switches with it.
+const colorMode = useDark()
 let map: MapView | null = null
+let stopTheme: (() => void) | null = null
 
 onMount(async () => {
   const container = mapEl.value
@@ -40,7 +43,9 @@ onMount(async () => {
     return
   }
   const baseUrl = container.dataset.tiles || undefined
-  map = new MapView(container, { center: [50, -35], zoom: 2, style: styles.mapshq(baseUrl ? { baseUrl } : {}) })
+  const basemap = () => styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
+  map = new MapView(container, { center: [50, -35], zoom: 2, style: basemap() })
+  stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
   const layer = geoJSON(data as never, {
     style: (feature: any) => ({
       color: '#ffffff',
@@ -60,6 +65,8 @@ onMount(async () => {
 })
 
 onDestroy(() => {
+  stopTheme?.()
+  stopTheme = null
   map?.remove()
   map = null
 })

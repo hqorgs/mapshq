@@ -177,7 +177,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <label class="flex-1 text-sm">Until<input name="expires_at" type="date" max="{{ grantMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       </div>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Grant</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Grant</button>
     </form>
 
     @if(account.billing.subscription && account.billing.subscription.status === 'trialing')
@@ -185,7 +185,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <h3 class="font-medium text-fg">Extend the trial</h3>
       <label class="text-sm">New trial end<input name="until" type="date" max="{{ trialMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Extend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Extend</button>
     </form>
     @endif
 
@@ -193,14 +193,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     <form data-action="/api/admin/customers/{{ account.team.id }}/unsuspend" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="unsuspend-form">
       <h3 class="font-medium text-fg">Restore API access</h3>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-accent rounded-control">Restore</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Restore</button>
     </form>
     @else
     <form data-action="/api/admin/customers/{{ account.team.id }}/suspend" class="flex flex-col gap-2 p-4 border border-red-500/30 rounded-panel" data-admin="suspend-form">
       <h3 class="font-medium text-fg">Suspend API access</h3>
       <label class="text-sm">Reason, for staff<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Message API callers see (optional)<input name="public_reason" maxlength="255" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-sm text-white bg-red-600 rounded-control">Suspend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-danger-ink text-sm bg-danger-solid hover:bg-danger-solid-hover rounded-control">Suspend</button>
     </form>
     @endif
   </div>

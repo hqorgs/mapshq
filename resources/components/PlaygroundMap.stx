@@ -35,7 +35,10 @@ const emit = defineEmits()
 const view = useReactiveProp<MapState | null>('view', null, { parse: (v: unknown) => v as MapState | null })
 const mapEl = useRef<HTMLDivElement>('mapEl')
 const ready = state(false)
+// The basemap follows the page's colour mode (#130), and switches with it.
+const colorMode = useDark()
 let map: MapView | null = null
+let stopTheme: (() => void) | null = null
 let overlay: ReturnType<typeof layerGroup> | null = null
 
 function build(): void {
@@ -47,7 +50,9 @@ function build(): void {
     return
   }
   const baseUrl = container.dataset.tiles || undefined
-  map = new MapView(container, { center: [45, -40], zoom: 2, style: styles.mapshq(baseUrl ? { baseUrl } : {}) })
+  const basemap = () => styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
+  map = new MapView(container, { center: [45, -40], zoom: 2, style: basemap() })
+  stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
   overlay = layerGroup().addTo(map)
   map.on('click', (e: any) => emit('pick', { lat: e.latlng.lat, lng: e.latlng.lng }))
   ready.set(true)
@@ -60,6 +65,8 @@ effect(() => {
 })
 
 onDestroy(() => {
+  stopTheme?.()
+  stopTheme = null
   map?.remove()
   map = null
   overlay = null

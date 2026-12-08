@@ -200,11 +200,11 @@ onMount(() => {
     <div class="grid gap-4 grid-cols-1 sm:grid-cols-3 mt-4">
       <div>
         <label class="block text-fg-muted text-xs" for="cap-usd">Cap (USD, blank = uncapped)</label>
-        <input id="cap-usd" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-canvas border border-line rounded-control" placeholder="250.00" :value="spendCapDollars()" @input="spendCapDollars.set($event.target.value)" />
+        <input id="cap-usd" class="mt-1 px-3 py-2 w-full font-mono text-fg text-sm bg-field border border-line rounded-control" placeholder="250.00" :value="spendCapDollars()" @input="spendCapDollars.set($event.target.value)" />
       </div>
       <div>
         <label class="block text-fg-muted text-xs" for="cap-behavior">When reached</label>
-        <select id="cap-behavior" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-canvas border border-line rounded-control" :value="capBehavior()" @change="capBehavior.set($event.target.value)">
+        <select id="cap-behavior" class="mt-1 px-3 py-2 w-full text-fg text-sm bg-field border border-line rounded-control" :value="capBehavior()" @change="capBehavior.set($event.target.value)">
           <option value="stop">Stop overage requests (429)</option>
           <option value="notify">Notify only (keep serving)</option>
         </select>
@@ -220,16 +220,16 @@ onMount(() => {
     <p :if="!ssoEntitled()" class="mt-2 text-fg-muted text-sm">Enterprise SSO is available on the Business plan. <a href="/dashboard/billing" class="underline">Upgrade plan</a>.</p>
     <div :if="ssoEntitled()" class="mt-4 space-y-4">
       <div class="grid gap-3 grid-cols-1 sm:grid-cols-4">
-        <select aria-label="SSO protocol" class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" :value="ssoProtocol()" @change="ssoProtocol.set($event.target.value)">
+        <select aria-label="SSO protocol" class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" :value="ssoProtocol()" @change="ssoProtocol.set($event.target.value)">
           <option value="saml">SAML 2.0</option>
           <option value="oidc">OIDC</option>
         </select>
-        <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" aria-label="Issuer URL" placeholder="Issuer URL" :value="ssoIssuer()" @input="ssoIssuer.set($event.target.value)" />
-        <input class="px-3 py-2 text-fg text-sm bg-canvas border border-line rounded-control" aria-label="Verified domain" placeholder="Verified domain (acme.com)" :value="ssoDomain()" @input="ssoDomain.set($event.target.value)" />
+        <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Issuer URL" placeholder="Issuer URL" :value="ssoIssuer()" @input="ssoIssuer.set($event.target.value)" />
+        <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Verified domain" placeholder="Verified domain (acme.com)" :value="ssoDomain()" @input="ssoDomain.set($event.target.value)" />
         <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="createSso()">Add SSO provider</button>
       </div>
       <div :if="ssoConnections().length" class="space-y-2">
-        <div :for="conn in ssoConnections()" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-canvas border border-line rounded-control">
+        <div :for="conn in ssoConnections()" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-field border border-line rounded-control">
           <div>
             <p class="font-mono text-fg text-xs">{{ conn.id }} · {{ conn.protocol.toUpperCase() }} · {{ conn.issuer }}</p>
             <p class="mt-0.5 text-fg-muted text-xs">SP metadata: <a :href="conn.metadata_url" class="underline">{{ conn.metadata_url }}</a></p>

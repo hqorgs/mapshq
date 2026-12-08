@@ -93,9 +93,9 @@ onMount(() => {
         <p class="mt-0.5 text-fg-muted text-sm">Active plan: <span class="font-mono text-fg uppercase">{{ plan() }}</span>. Use a secret key with <code>datasets</code> / <code>datasets:write</code> or <code>tiles</code> scope.</p>
       </div>
       <div class="flex gap-2">
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('datasets')">Datasets</button>
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('tilesets')">Tilesets</button>
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-canvas border border-line rounded-control" @click="activeTab.set('geofences')">Geofences</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('datasets')">Datasets</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('tilesets')">Tilesets</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('geofences')">Geofences</button>
       </div>
     </div>
 
@@ -103,13 +103,13 @@ onMount(() => {
       <label class="text-fg-muted text-xs" for="ds-name-input">Dataset name</label>
       <input
         id="ds-name-input"
-        class="px-3 py-1.5 text-fg text-sm bg-canvas border border-line rounded-control"
+        class="px-3 py-1.5 text-fg text-sm bg-field border border-line rounded-control"
         :value="datasetName()"
         @input="datasetName.set($event.target.value)"
       />
     </div>
 
-    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-canvas border border-line rounded-control">{{ curlSnippet() }}</pre>
+    <pre class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-field border border-line rounded-control">{{ curlSnippet() }}</pre>
   </section>
 </div>
 @endsection
