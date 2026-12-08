@@ -19,6 +19,8 @@ const terms = config.auth?.registration?.terms
 const termsUrl = terms?.url ?? ''
 const privacyUrl = terms?.privacyUrl ?? ''
 const termsVersion = terms?.version ?? ''
+// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

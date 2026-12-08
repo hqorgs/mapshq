@@ -202,6 +202,27 @@ describe('locales (#130)', () => {
     }
   }, 60_000)
 
+  /*
+   * A page on the marketing layout either reads its words through the
+   * translator or declares `englishOnly`, which makes the layout say so on
+   * another locale and mark the content `lang="en"`. A new page cannot stay
+   * English without saying it.
+   */
+  it('translates every marketing page, or says it is in English only', async () => {
+    const pages = files('resources/views', ['.stx']).filter(file => readFileSync(file, 'utf8').includes("@extends('default')"))
+    expect(pages.length).toBeGreaterThan(10)
+    const silent = pages.filter((file) => {
+      const source = readFileSync(file, 'utf8')
+      return !source.includes('await translator()') && !/\bconst englishOnly = true\b/.test(source)
+    })
+    expect(silent).toEqual([])
+
+    const german = await render('security.stx', 'de')
+    expect(german).toContain(de.get('common.english_only')!)
+    const english = await render('security.stx', 'en')
+    expect(english).not.toContain(en.get('common.english_only')!)
+  }, 60_000)
+
   it('still renders the pricing page in English at the default locale', async () => {
     const text = await render('pricing.stx', 'en')
     expect(text).toContain(en.get('pricing.heading')!)

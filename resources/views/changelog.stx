@@ -15,6 +15,8 @@ const navActive = '/changelog'
 const [items, signup] = await Promise.all([changelogItems(), signupForm()])
 const count = (n: number | null): string => n === null ? '—' : n.toLocaleString('en-US')
 const delta = changeText
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

@@ -33,6 +33,8 @@ const byline = joinNames(authors)
 const styles = articleHead()
 const script = articleScript()
 const signup = await signupForm()
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

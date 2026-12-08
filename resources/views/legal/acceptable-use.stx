@@ -7,6 +7,8 @@
 const pageTitle = 'Acceptable use policy'
 const pageDescription = 'What you may not do with the MapsHQ API, and what happens if you do. Draft pending legal review.'
 const canonicalPath = '/legal/acceptable-use'
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

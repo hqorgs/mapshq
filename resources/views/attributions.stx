@@ -26,6 +26,8 @@ const countries = live.countries
   .map(c => ({ ...c, name: countryName(c.country), href: `/coverage/${c.country.toLowerCase()}` }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en'))
 const mapCredit = NATURAL_EARTH_CREDIT
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 @extends('default')
 @section('content')

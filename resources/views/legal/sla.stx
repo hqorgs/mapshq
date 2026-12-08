@@ -5,6 +5,8 @@ const pageTitle = 'Service Level Agreement (SLA)'
 const pageDescription = 'MapsHQ monthly availability targets, restart disclosure, how availability is measured, and automatic invoice credits.'
 const canonicalPath = '/legal/sla'
 const targets = config.mapshq.sla.targets
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

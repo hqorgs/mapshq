@@ -8,6 +8,8 @@
  */
 const pageTitle = 'Connect an app'
 const noindex = true
+// The connect page an HQ CLI opens is in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 <script client>

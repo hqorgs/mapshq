@@ -15,6 +15,8 @@ const noindex = true
 const outcome = typeof query !== 'undefined' && query && typeof query.verified === 'string' ? query.verified : ''
 
 defineClientPayload({ outcome })
+// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 <script client>

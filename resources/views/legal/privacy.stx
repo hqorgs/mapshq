@@ -27,6 +27,8 @@ const webhookRetentionDays = config.notification.webhooks?.retentionDays ?? 30
 const webhookDeliveriesKept = webhookRetentionDays === false
   ? 'They are kept until the endpoint they were sent to is deleted.'
   : `Attempts are deleted after ${plural(webhookRetentionDays, 'day')}.`
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

@@ -6,6 +6,8 @@ const pageTitle = 'Subprocessors'
 const pageDescription = 'The companies that process personal data for MapsHQ, what they receive and where. Draft pending legal review.'
 const canonicalPath = '/legal/subprocessors'
 const rows = SUBPROCESSORS
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

@@ -14,6 +14,8 @@ const pageDescription = 'Sign in to MapsHQ to manage your API keys, usage and bi
 const canonicalPath = '/login'
 const noindex = true
 const passkeys = config.auth?.passkeys?.enabled ? 'true' : ''
+// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

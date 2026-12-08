@@ -4,6 +4,7 @@ common:
   get_key: 'Get an API key'
   skip_to_content: 'Skip to content'
   home_link: 'MapsHQ home'
+  english_only: 'This page is available in English only.'
 theme:
   label: 'Colour theme'
   current: 'Theme: {theme}'

@@ -5,6 +5,8 @@ const pageTitle = 'Security & Compliance'
 const pageDescription = 'How MapsHQ protects customer data, encrypts traffic, handles retention, and discloses security practices honestly.'
 const canonicalPath = '/security'
 const r = config.mapshq.privacy.retention
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

@@ -17,6 +17,8 @@ const r = config.mapshq.privacy.retention
 const idle = config.mapshq.session.idleSeconds
 const sessionIdle = idle % 60 === 0 ? `${idle / 60} minute${idle === 60 ? '' : 's'}` : `${idle} second${idle === 1 ? '' : 's'}`
 const subprocessors = SUBPROCESSORS.map(s => s.name).join(', ')
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

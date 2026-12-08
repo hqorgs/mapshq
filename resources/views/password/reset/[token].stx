@@ -8,6 +8,8 @@
  */
 const pageTitle = 'Choose a new password'
 const noindex = true
+// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

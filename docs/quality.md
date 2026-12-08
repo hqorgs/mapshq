@@ -71,8 +71,14 @@ env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/i
 ```
 
 The home page, the pricing page, the coverage pages, and the layout, header and footer every
-marketing page shares are translated. The sign-in, sign-up and password pages are the framework's
-and wait on stacksjs/stacks#3661. Further pages are being moved over one at a time.
+marketing page shares are translated. The rest are written in English only for now and say so:
+a page declares `englishOnly`, and on another locale the layout puts "Diese Seite gibt es nur auf
+Englisch." above the content and marks the content `lang="en"`, so a screen reader reads it in
+English. That covers the comparison pages (dated, sourced claims about other companies), the legal
+documents (the English text is the one in force), the blog, the changelog, security, data sources,
+the CLI connect page, and the sign-in, sign-up and password pages, which are the framework's and wait on
+stacksjs/stacks#3661. A page on the marketing layout that neither translates nor declares
+`englishOnly` fails the test. Further pages are being moved over one at a time.
 
 ## Dark mode
 

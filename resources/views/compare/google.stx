@@ -21,6 +21,8 @@ const plans = mapshqPlans.map(plan => ({
   sessionText: plan.sessions.toLocaleString('en-US'),
   overageText: plan.sessionOverage === null ? 'Hard cap, then 429' : `${usd(plan.sessionOverage)} per 1,000 sessions`,
 }))
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 @extends('default')
 @section('content')

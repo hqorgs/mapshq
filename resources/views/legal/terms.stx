@@ -8,6 +8,8 @@
 const pageTitle = 'Terms of service'
 const pageDescription = 'The terms that govern use of the MapsHQ API, website and dashboard. Draft pending legal review.'
 const canonicalPath = '/legal/terms'
+// Written in English only for now; on another locale the layout says so (#130).
+const englishOnly = true
 </script>
 
 @extends('default')

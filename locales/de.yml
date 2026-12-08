@@ -4,6 +4,7 @@ common:
   get_key: 'API-Schlüssel holen'
   skip_to_content: 'Zum Inhalt springen'
   home_link: 'MapsHQ-Startseite'
+  english_only: 'Diese Seite gibt es nur auf Englisch.'
 theme:
   label: 'Farbschema'
   current: 'Farbschema: {theme}'

@@ -78,6 +78,8 @@ const layouts = [
   { name: 'Dashboard', href: '/styleguide/dashboard-layout', description: 'Sidebar, team switcher, command palette, user menu, toast outlet.' },
   { name: 'Admin', href: '/styleguide/admin-layout', description: 'The dashboard shell with the violet accent and the Admin marker.' },
 ]
+// An internal reference page, in English only (#130).
+const englishOnly = true
 </script>
 
 @extends('default')
