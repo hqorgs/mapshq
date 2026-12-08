@@ -41,9 +41,10 @@ To watch scraping detection act, send harvest-shaped traffic with a throwaway ke
 `./buddy maps:simulate-scraper --key <key> --kind sweep` (or `walk`, `proximity`); see
 [abuse-detection.md](./api/abuse-detection.md) (#67).
 
-Another area: `./buddy maps:sample --bbox west,south,east,north --release my-area --load`. The source
-must be approved in the registry; today that is France (`OVERTURE_DATASETS` in
-`app/Data/sources/overture.ts`).
+Another area: `./buddy maps:sample --bbox west,south,east,north --release my-area --load`. Every
+launch country with Overture addresses works: `OVERTURE_DATASETS` in `app/Data/sources/overture.ts`
+maps each Overture dataset to its coverage-matrix row, rows whose licence is blocked are dropped, and
+a dataset no rule names stops staging until it has been reviewed.
 
 ## How the API finds its data
 
