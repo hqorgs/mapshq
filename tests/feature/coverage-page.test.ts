@@ -103,8 +103,6 @@ describe('public coverage (#128)', () => {
   beforeAll(async () => {
     await refreshDatabase()
     resetThrottle()
-    // A pointer of this file's own, so a developer's local release never leaks in.
-    config.mapshq.release.pointer = join(scratch, 'current.json')
 
     await DataSource.create({ slug: 'overture-fr', name: 'Base Adresse Nationale', country: 'FR', provider: 'overture', tier: 'address', status: 'approved', licenseSpdx: 'etalab-2.0', licenseUrl: 'https://www.etalab.gouv.fr/licence-ouverte-open-licence/', attributionText: 'Base Adresse Nationale (adresse.data.gouv.fr), Licence Ouverte 2.0' })
     await DataSource.create({ slug: 'overture-us-nad', name: 'National Address Database', country: 'US', provider: 'overture', tier: 'address', status: 'approved', licenseName: 'Public domain', attributionText: 'U.S. Department of Transportation, National Address Database' })
@@ -120,14 +118,19 @@ describe('public coverage (#128)', () => {
       // A country outside the launch matrix that a build happened to produce.
       { country: 'AD', level: 'street', sources: ['overture-fr'], streets: 900 },
     ])
+    const index = streetIndex()
+    if (!(index instanceof MemoryStreetIndex))
+      throw new Error('feature tests run on the memory engine')
+    // First: activating the sample release closes the runtime, which forgets
+    // the live release a goLive() before it would have installed, and points
+    // the release pointer nowhere for as long as it is active.
+    restoreIndex = await activateSampleRelease(index, 'cov-sample')
+    // A pointer of this file's own, so a developer's local release never leaks in.
+    config.mapshq.release.pointer = join(scratch, 'current.json')
     goLive('cov-r1')
     reloadCredits()
     clearCoverageReport()
     clearCountryExamples()
-    const index = streetIndex()
-    if (!(index instanceof MemoryStreetIndex))
-      throw new Error('feature tests run on the memory engine')
-    restoreIndex = await activateSampleRelease(index, 'cov-sample')
     auth = (await testKey(['geocode'])).headers
   }, 120_000)
 
