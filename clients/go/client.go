@@ -1,0 +1,93 @@
+// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:1a6d58d483cf)
+package mapshq
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+type ProblemError struct {
+	Status int    `json:"status"`
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+	Param  string `json:"param,omitempty"`
+}
+
+func (e *ProblemError) Error() string {
+	return fmt.Sprintf("mapshq %d (%s): %s", e.Status, e.Code, e.Detail)
+}
+
+type Client struct {
+	Key        string
+	BaseURL    string
+	HTTPClient *http.Client
+}
+
+func NewClient(key string) *Client {
+	return &Client{Key: key, BaseURL: "https://api.mapshq.org", HTTPClient: http.DefaultClient}
+}
+
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, out any) error {
+	u := strings.TrimRight(c.BaseURL, "/") + path
+	if len(q) > 0 {
+		u += "?" + q.Encode()
+	}
+	var buf *bytes.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		buf = bytes.NewReader(b)
+	} else {
+		buf = bytes.NewReader(nil)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, buf)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("X-MapsHQ-Key", c.Key)
+	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		pe := &ProblemError{Status: resp.StatusCode, Code: "api_error"}
+		_ = json.NewDecoder(resp.Body).Decode(pe)
+		return pe
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+func (c *Client) Suggest(ctx context.Context, query, sessionToken string) (map[string]any, error) {
+	q := url.Values{"q": {query}}
+	if sessionToken != "" {
+		q.Set("session_token", sessionToken)
+	}
+	var out map[string]any
+	err := c.do(ctx, http.MethodGet, "/v1/suggest", q, nil, &out)
+	return out, err
+}
+
+func (c *Client) Search(ctx context.Context, query string) (map[string]any, error) {
+	var out map[string]any
+	err := c.do(ctx, http.MethodGet, "/v1/search", url.Values{"q": {query}}, nil, &out)
+	return out, err
+}
+
+func (c *Client) Reverse(ctx context.Context, lat, lng float64) (map[string]any, error) {
+	q := url.Values{"lat": {fmt.Sprintf("%f", lat)}, "lng": {fmt.Sprintf("%f", lng)}}
+	var out map[string]any
+	err := c.do(ctx, http.MethodGet, "/v1/reverse", q, nil, &out)
+	return out, err
+}

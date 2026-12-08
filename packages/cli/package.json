@@ -1,0 +1,13 @@
+{
+  "name": "@mapshq/cli",
+  "version": "0.1.0",
+  "description": "Command-line interface for MapsHQ geocoding, batch processing, and usage.",
+  "type": "module",
+  "bin": {
+    "mapshq": "./src/cli.ts"
+  },
+  "scripts": {
+    "build:bin": "bun build --compile ./src/cli.ts --outfile ./dist/mapshq"
+  },
+  "license": "MIT"
+}

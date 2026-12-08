@@ -1,0 +1,14 @@
+name: Generated Clients Drift Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify-clients:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun run scripts/generate-clients.ts --check
+      - run: python3 -m py_compile clients/python/mapshq/client.py

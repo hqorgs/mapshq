@@ -1,0 +1,379 @@
+{
+  "info": {
+    "name": "MapsHQ API v1.0.0-skeleton",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:1a6d58d483cf)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "MAPSHQ_BASE_URL",
+      "value": "https://api.mapshq.org"
+    },
+    {
+      "key": "MAPSHQ_KEY",
+      "value": "mapshq_pk_replace_me"
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /v1/suggest",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/suggest",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "suggest"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/retrieve/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/retrieve/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "retrieve",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/search",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/search",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "search"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/reverse",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/reverse",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "reverse"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/postcodes/{country}/{code} — Look up one postcode",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/postcodes/{country}/{code}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "postcodes",
+            "{country}",
+            "{code}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/timezone",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/timezone",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "timezone"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/boundaries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/boundaries",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "boundaries"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/verify",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/verify",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "verify"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/batch",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "batch"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/batch/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/batch/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "batch",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/batch/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/batch/{id}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "batch",
+            "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/batch/{id}/results",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/batch/{id}/results",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "batch",
+            "{id}",
+            "results"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/usage",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/usage",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "usage"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/attribution",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/attribution",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "attribution"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/tiles.json",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tiles.json",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tiles.json"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/tilequery/{coordinates}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tilequery/{coordinates}",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tilequery",
+            "{coordinates}"
+          ]
+        }
+      }
+    }
+  ]
+}

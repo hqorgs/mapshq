@@ -27,6 +27,7 @@ route.group({ middleware: ['cors', 'mapsKey:geocode', 'throttle:v1'] }, () => {
   route.get('/boundaries/{id}/geojson', 'Actions/Boundaries/ShowBoundaryAction').middleware(['meter:boundary_requests'])
   route.get('/ip', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests']).monitor({ expect: [401] })
   route.get('/ip/{address}', 'Actions/Lookup/IpAction').middleware(['meter:geocode_requests'])
+  route.post('/mcp', 'Actions/Mcp/McpAction').middleware(['meter:geocode_requests']).skipCsrf()
 })
 
 // Address verification (ADR 0004): secret keys with `verify` scope; metered per request.

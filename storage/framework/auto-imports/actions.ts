@@ -90,6 +90,7 @@ export const actions = {
   'Actions/Lookup/IpAction': '../../../app/Actions/Lookup/IpAction.ts',
   'Actions/Lookup/PostcodeAction': '../../../app/Actions/Lookup/PostcodeAction.ts',
   'Actions/Lookup/TimezoneAction': '../../../app/Actions/Lookup/TimezoneAction.ts',
+  'Actions/Mcp/McpAction': '../../../app/Actions/Mcp/McpAction.ts',
   'Actions/Overlay/CreateOverlayAction': '../../../app/Actions/Overlay/CreateOverlayAction.ts',
   'Actions/Overlay/DeleteOverlayAction': '../../../app/Actions/Overlay/DeleteOverlayAction.ts',
   'Actions/Overlay/ImportOverlaysAction': '../../../app/Actions/Overlay/ImportOverlaysAction.ts',

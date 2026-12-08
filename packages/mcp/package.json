@@ -1,0 +1,11 @@
+{
+  "name": "@mapshq/mcp",
+  "version": "0.1.0",
+  "description": "Model Context Protocol (MCP) server exposing MapsHQ geocoding tools for AI agents.",
+  "type": "module",
+  "main": "./src/server.ts",
+  "bin": {
+    "mapshq-mcp": "./src/stdio.ts"
+  },
+  "license": "MIT"
+}

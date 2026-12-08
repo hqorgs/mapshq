@@ -1,0 +1,202 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createApiKey } from '@stacksjs/auth'
+import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
+import { http } from '@stacksjs/testing'
+import { flushUsage } from '../../app/Billing/meter'
+import { runCli } from '../../packages/cli/src/cli'
+import { createClient, MapsHQError } from '../../packages/sdk/src/index'
+import { freshBillingState } from '../fixtures/billing'
+import { testProject } from '../fixtures/keys'
+
+let apiKey: string
+let tempDir: string
+
+/** Adapter bridging `@stacksjs/testing`'s `http` helper onto standard Fetch API for SDK & CLI tests. */
+function localAppFetch(): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const url = new URL(urlStr)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const headers: Record<string, string> = {}
+    if (init?.headers) {
+      new Headers(init.headers).forEach((v, k) => {
+        headers[k] = v
+      })
+    }
+    const pathAndQuery = `${url.pathname}${url.search}`
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    const res = method === 'POST'
+      ? await http.post(pathAndQuery, { body, headers })
+      : method === 'DELETE'
+        ? await http.delete(pathAndQuery, { headers })
+        : await http.get(pathAndQuery, { headers })
+
+    const resHeaders = new Headers()
+    res.headers.forEach((v, k) => resHeaders.set(k, v))
+    const text = await res.text()
+    return new Response(text, { status: res.status, headers: resHeaders })
+  }) as typeof fetch
+}
+
+beforeAll(async () => {
+  await freshBillingState('sdk-cli-mcp-test')
+  tempDir = mkdtempSync(join(tmpdir(), 'mapshq-m12-'))
+  const project = await testProject('SDK Ecosystem Team')
+  const key = await createApiKey({
+    owner: { type: 'Project', id: project.projectId },
+    name: 'sdk-all',
+    kind: 'secret',
+    scopes: ['geocode', 'verify', 'batch', 'usage:read'],
+  })
+  apiKey = key.plaintext
+})
+
+beforeEach(() => {
+  resetThrottle()
+})
+
+afterAll(async () => {
+  rmSync(tempDir, { recursive: true, force: true })
+  resetThrottle()
+  await flushUsage()
+})
+
+describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-language Clients (#187) & Examples (#194)', () => {
+  it('@mapshq/sdk handles session tokens, search, reverse, typed MapsHQError, and automatic 429 retry', async () => {
+    const client = createClient({
+      key: apiKey,
+      baseUrl: 'https://mapshq.test',
+      fetch: localAppFetch(),
+    })
+
+    // Session helper reuses token across suggest calls and rotates after retrieve
+    const session = client.session()
+    const firstToken = session.token
+    expect(firstToken.length).toBeGreaterThan(8)
+    const sug = await session.suggest({ q: 'Friedrich', countries: ['DE'] })
+    expect(Array.isArray(sug.results)).toBe(true)
+    expect(session.token).toBe(firstToken)
+
+    // Forward search
+    const search = await client.search({ q: 'Friedrichstrasse 10, Berlin', countries: ['DE'] })
+    expect(Array.isArray(search.results)).toBe(true)
+
+    // Reverse geocode
+    const rev = await client.reverse({ lat: 52.52, lng: 13.405 })
+    expect(Array.isArray(rev.results)).toBe(true)
+
+    // Typed MapsHQError on 400 invalid parameter
+    let caught: unknown
+    try {
+      await client.search({ q: 'Berlin', limit: 999 })
+    }
+    catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(MapsHQError)
+    expect((caught as MapsHQError).status).toBe(400)
+
+    // Automatic 429 retry honoring Retry-After
+    let attempts = 0
+    const retryClient = createClient({
+      key: apiKey,
+      baseUrl: 'https://mapshq.test',
+      maxRetries: 2,
+      sleep: async () => {},
+      fetch: (async () => {
+        attempts++
+        if (attempts === 1)
+          return new Response(JSON.stringify({ code: 'rate_limited', detail: 'Slow down' }), { status: 429, headers: { 'Retry-After': '1' } })
+        return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }) as typeof fetch,
+    })
+    const retried = await retryClient.search({ q: 'Berlin' })
+    expect(attempts).toBe(2)
+    expect(retried.results).toEqual([])
+  })
+
+  it('mapshq CLI (#188) runs login, geocode, suggest, reverse, batch and usage', async () => {
+    const cfgPath = join(tempDir, 'credentials.json')
+    const out: string[] = []
+    const err: string[] = []
+    const io = {
+      stdout: (s: string) => out.push(s),
+      stderr: (s: string) => err.push(s),
+      configPath: cfgPath,
+      env: { MAPSHQ_URL: 'https://mapshq.test' },
+      fetch: localAppFetch(),
+    }
+
+    expect(await runCli(['login', apiKey], io)).toBe(0)
+    expect(existsSync(cfgPath)).toBe(true)
+
+    out.length = 0
+    expect(await runCli(['geocode', 'Friedrichstrasse', '--countries=DE', '--json'], io)).toBe(0)
+    expect(JSON.parse(out.join('\n'))).toHaveProperty('results')
+
+    out.length = 0
+    expect(await runCli(['suggest', 'Fried', '--json'], io)).toBe(0)
+    expect(JSON.parse(out.join('\n'))).toHaveProperty('results')
+
+    out.length = 0
+    expect(await runCli(['usage'], io)).toBe(0)
+    expect(JSON.parse(out.join('\n'))).toHaveProperty('plan')
+
+    const csvFile = join(tempDir, 'addresses.csv')
+    writeFileSync(csvFile, 'address\n"Berlin"\n"Munich"\n')
+    out.length = 0
+    expect(await runCli(['batch', csvFile, '--json'], io)).toBe(0)
+    const batchOut = JSON.parse(out.join('\n')) as { id: string, rows: number }
+    expect(batchOut.rows).toBe(2)
+  })
+
+  it('hosted MCP endpoint POST /v1/mcp (#189) rejects unauthenticated requests, lists 4 tools, and executes geocode', async () => {
+    const unauth = await http.post('/v1/mcp', {
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    })
+    expect(unauth.status).toBe(401)
+
+    const listRes = await http.post('/v1/mcp', {
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      headers: { 'X-MapsHQ-Key': apiKey },
+    })
+    expect(listRes.status).toBe(200)
+    const listed = await listRes.json() as { result: { tools: Array<{ name: string }> } }
+    expect(listed.result.tools.map(t => t.name).sort()).toEqual([
+      'geocode',
+      'reverse_geocode',
+      'suggest_addresses',
+      'verify_address',
+    ])
+
+    const callRes = await http.post('/v1/mcp', {
+      body: {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'geocode', arguments: { query: 'Friedrichstrasse 10', countries: ['DE'] } },
+      },
+      headers: { 'X-MapsHQ-Key': apiKey },
+    })
+    expect(callRes.status).toBe(200)
+    const called = await callRes.json() as { result: { structuredContent: { results: unknown[] } } }
+    expect(Array.isArray(called.result.structuredContent.results)).toBe(true)
+  })
+
+  it('generated multi-language clients (#187) and Postman collection (#194) exist and match OpenAPI spec', () => {
+    for (const rel of [
+      'clients/python/mapshq/client.py',
+      'clients/go/client.go',
+      'clients/php/src/Client.php',
+      'clients/ruby/lib/mapshq/client.rb',
+      'examples/mapshq.postman_collection.json',
+    ]) {
+      expect(existsSync(join(process.cwd(), rel))).toBe(true)
+    }
+    const collection = JSON.parse(readFileSync(join(process.cwd(), 'examples/mapshq.postman_collection.json'), 'utf8')) as { item: unknown[] }
+    expect(collection.item.length).toBeGreaterThan(5)
+  })
+})

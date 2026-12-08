@@ -1,0 +1,316 @@
+/**
+ * Official zero-dependency TypeScript client for the MapsHQ API (#186).
+ *
+ * Works in browsers, Bun, Node.js 18+, Cloudflare Workers, and Deno.
+ */
+
+import type {
+  BatchJobResponse,
+  ClientOptions,
+  ProblemDetails,
+  RequestOptions,
+  RetrieveResponse,
+  ReverseParams,
+  SearchParams,
+  SearchResponse,
+  SuggestParams,
+  SuggestResponse,
+  UsageResponse,
+  VerifyParams,
+  VerifyResponse,
+} from './types'
+import { MapsHQError } from './errors'
+
+export { MapsHQError } from './errors'
+export type * from './types'
+
+const DEFAULT_BASE_URL = 'https://api.mapshq.org'
+
+function generateSessionToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return crypto.randomUUID()
+  return `mhq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function formatList(val: string[] | string | undefined): string | undefined {
+  if (val === undefined) return undefined
+  return Array.isArray(val) ? val.join(',') : val
+}
+
+function formatProximity(val: { lat: number, lng: number } | string | undefined): string | undefined {
+  if (val === undefined) return undefined
+  return typeof val === 'string' ? val : `${val.lat},${val.lng}`
+}
+
+function formatBbox(val: [number, number, number, number] | string | undefined): string | undefined {
+  if (val === undefined) return undefined
+  return typeof val === 'string' ? val : val.join(',')
+}
+
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '')
+      qs.set(k, String(v))
+  }
+  const str = qs.toString()
+  return str ? `?${str}` : ''
+}
+
+function parseRetryDelayMs(res: Response, attempt: number): number {
+  const retryAfter = res.headers.get('retry-after')
+  if (retryAfter) {
+    const secs = Number(retryAfter)
+    if (Number.isFinite(secs) && secs >= 0) return Math.min(30_000, secs * 1000)
+  }
+  const reset = res.headers.get('x-ratelimit-reset')
+  if (reset) {
+    const epoch = Number(reset)
+    if (Number.isFinite(epoch)) {
+      const delta = epoch * 1000 - Date.now()
+      if (delta > 0) return Math.min(30_000, delta)
+    }
+  }
+  return Math.min(5_000, 250 * 2 ** attempt)
+}
+
+export interface SessionClient {
+  readonly token: string
+  suggest: (params: Omit<SuggestParams, 'session_token'>, opts?: RequestOptions) => Promise<SuggestResponse>
+  retrieve: (id: string, opts?: RequestOptions & { permanent?: boolean, language?: string }) => Promise<RetrieveResponse>
+  reset: () => string
+}
+
+export interface MapsHQClient {
+  suggest: (params: SuggestParams, opts?: RequestOptions) => Promise<SuggestResponse>
+  retrieve: (id: string, opts?: RequestOptions & { session_token?: string, permanent?: boolean, language?: string }) => Promise<RetrieveResponse>
+  search: (params: SearchParams, opts?: RequestOptions) => Promise<SearchResponse>
+  reverse: (params: ReverseParams, opts?: RequestOptions) => Promise<SearchResponse>
+  verify: (params: VerifyParams, opts?: RequestOptions) => Promise<VerifyResponse>
+  batchCreate: (body: { rows: unknown[], mode?: 'search' | 'verify', countries?: string[], language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BatchJobResponse>
+  batchStatus: (id: string, opts?: RequestOptions) => Promise<BatchJobResponse>
+  batchResults: (id: string, opts?: RequestOptions) => Promise<string>
+  batchCancel: (id: string, opts?: RequestOptions) => Promise<void>
+  usage: (opts?: RequestOptions) => Promise<UsageResponse>
+  postcode: (country: string, code: string, opts?: RequestOptions & { include?: string }) => Promise<Record<string, unknown>>
+  timezone: (lat: number, lng: number, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  boundaries: (lat: number, lng: number, opts?: RequestOptions & { levels?: string[] | string }) => Promise<Record<string, unknown>>
+  ip: (address?: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  directions: (body: { waypoints: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', alternatives?: boolean, language?: string, session_token?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  matrix: (body: { origins: Array<{ lat: number, lng: number }>, destinations: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', metric?: 'time' | 'distance' | 'both' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  isochrone: (params: { center: { lat: number, lng: number }, contours: number[], profile?: 'driving' | 'walking' | 'cycling', contourMetric?: 'time' | 'distance' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  elevation: (body: { points?: Array<{ lat: number, lng: number }>, line?: Array<{ lat: number, lng: number }> | string, samples?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  /** Create an autocomplete session helper that reuses one `session_token` across suggest calls and final retrieve. */
+  session: (token?: string) => SessionClient
+  /** Low-level authenticated request helper. */
+  request: <T = unknown>(method: string, path: string, body?: unknown, opts?: RequestOptions) => Promise<T>
+}
+
+/** Create a typed MapsHQ API client (#186). */
+export function createClient(options: ClientOptions): MapsHQClient {
+  if (!options.key?.trim())
+    throw new Error('MapsHQ client requires a non-empty API key')
+
+  const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
+  const fetcher = options.fetch ?? fetch
+  const maxRetries = Math.max(0, options.maxRetries ?? 2)
+  const sleep = options.sleep ?? defaultSleep
+
+  async function rawRequest(method: string, path: string, body?: unknown, opts?: RequestOptions): Promise<Response> {
+    const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
+    const headers: Record<string, string> = {
+      'X-MapsHQ-Key': options.key,
+      'Accept': 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts?.headers ?? {}),
+    }
+
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetcher(url, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
+        signal: opts?.signal,
+      })
+
+      if (res.status === 429 && attempt < maxRetries) {
+        const delayMs = parseRetryDelayMs(res, attempt)
+        await sleep(delayMs)
+        continue
+      }
+
+      if (!res.ok) {
+        let problem: ProblemDetails = {
+          title: res.statusText || 'Request failed',
+          status: res.status,
+          code: res.status === 429 ? 'rate_limited' : 'api_error',
+          detail: res.statusText || `HTTP ${res.status}`,
+        }
+        try {
+          const parsed = await res.json() as Partial<ProblemDetails>
+          problem = { ...problem, ...parsed, status: parsed.status ?? res.status }
+        }
+        catch {
+          // Keep default problem object if body wasn't JSON
+        }
+        const retryAfterHeader = res.headers.get('retry-after')
+        const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined
+        throw new MapsHQError(problem, Number.isFinite(retryAfter) ? retryAfter : undefined)
+      }
+
+      return res
+    }
+  }
+
+  async function request<T = unknown>(method: string, path: string, body?: unknown, opts?: RequestOptions): Promise<T> {
+    const res = await rawRequest(method, path, body, opts)
+    if (res.status === 204) return undefined as T
+    return await res.json() as T
+  }
+
+  const client: MapsHQClient = {
+    request,
+
+    suggest(params, opts) {
+      const q = buildQuery({
+        q: params.q,
+        countries: formatList(params.countries),
+        proximity: formatProximity(params.proximity),
+        bbox: formatBbox(params.bbox),
+        language: params.language,
+        limit: params.limit,
+        types: formatList(params.types),
+        categories: formatList(params.categories),
+        session_token: params.session_token,
+      })
+      return request<SuggestResponse>('GET', `/v1/suggest${q}`, undefined, opts)
+    },
+
+    retrieve(id, opts) {
+      const q = buildQuery({
+        session_token: opts?.session_token,
+        permanent: opts?.permanent ? 'true' : undefined,
+        language: opts?.language,
+      })
+      return request<RetrieveResponse>('GET', `/v1/retrieve/${encodeURIComponent(id)}${q}`, undefined, opts)
+    },
+
+    search(params, opts) {
+      const q = buildQuery({
+        q: params.q,
+        countries: formatList(params.countries),
+        proximity: formatProximity(params.proximity),
+        bbox: formatBbox(params.bbox),
+        language: params.language,
+        limit: params.limit,
+        types: formatList(params.types),
+        permanent: params.permanent ? 'true' : undefined,
+      })
+      return request<SearchResponse>('GET', `/v1/search${q}`, undefined, opts)
+    },
+
+    reverse(params, opts) {
+      const q = buildQuery({
+        lat: params.lat,
+        lng: params.lng,
+        radius: params.radius,
+        language: params.language,
+        limit: params.limit,
+        types: formatList(params.types),
+      })
+      return request<SearchResponse>('GET', `/v1/reverse${q}`, undefined, opts)
+    },
+
+    verify(params, opts) {
+      return request<VerifyResponse>('POST', '/v1/verify', params, opts)
+    },
+
+    batchCreate(body, opts) {
+      return request<BatchJobResponse>('POST', '/v1/batch', body, opts)
+    },
+
+    batchStatus(id, opts) {
+      return request<BatchJobResponse>('GET', `/v1/batch/${encodeURIComponent(id)}`, undefined, opts)
+    },
+
+    async batchResults(id, opts) {
+      const res = await rawRequest('GET', `/v1/batch/${encodeURIComponent(id)}/results`, undefined, opts)
+      return await res.text()
+    },
+
+    async batchCancel(id, opts) {
+      await rawRequest('DELETE', `/v1/batch/${encodeURIComponent(id)}`, undefined, opts)
+    },
+
+    usage(opts) {
+      return request<UsageResponse>('GET', '/v1/usage', undefined, opts)
+    },
+
+    postcode(country, code, opts) {
+      const q = buildQuery({ include: opts?.include })
+      return request<Record<string, unknown>>('GET', `/v1/postcodes/${encodeURIComponent(country)}/${encodeURIComponent(code)}${q}`, undefined, opts)
+    },
+
+    timezone(lat, lng, opts) {
+      return request<Record<string, unknown>>('GET', `/v1/timezone${buildQuery({ lat, lng })}`, undefined, opts)
+    },
+
+    boundaries(lat, lng, opts) {
+      return request<Record<string, unknown>>('GET', `/v1/boundaries${buildQuery({ lat, lng, levels: formatList(opts?.levels) })}`, undefined, opts)
+    },
+
+    ip(address, opts) {
+      const path = address ? `/v1/ip/${encodeURIComponent(address)}` : '/v1/ip'
+      return request<Record<string, unknown>>('GET', path, undefined, opts)
+    },
+
+    directions(body, opts) {
+      return request<Record<string, unknown>>('POST', '/v1/directions', body, opts)
+    },
+
+    matrix(body, opts) {
+      return request<Record<string, unknown>>('POST', '/v1/matrix', body, opts)
+    },
+
+    isochrone(params, opts) {
+      const q = buildQuery({
+        center: `${params.center.lat},${params.center.lng}`,
+        contours: params.contours.join(','),
+        profile: params.profile,
+        contourMetric: params.contourMetric,
+      })
+      return request<Record<string, unknown>>('GET', `/v1/isochrone${q}`, undefined, opts)
+    },
+
+    elevation(body, opts) {
+      return request<Record<string, unknown>>('POST', '/v1/elevation', body, opts)
+    },
+
+    session(initialToken) {
+      let currentToken = initialToken || generateSessionToken()
+      return {
+        get token() {
+          return currentToken
+        },
+        suggest(params, opts) {
+          return client.suggest({ ...params, session_token: currentToken }, opts)
+        },
+        async retrieve(id, opts) {
+          const result = await client.retrieve(id, { ...opts, session_token: currentToken })
+          currentToken = generateSessionToken()
+          return result
+        },
+        reset() {
+          currentToken = generateSessionToken()
+          return currentToken
+        },
+      }
+    },
+  }
+
+  return client
+}
