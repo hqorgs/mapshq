@@ -88,9 +88,9 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
   <PageHeader :eyebrow="tr.t('pricing.eyebrow')" :title="tr.t('pricing.heading')" :description="tr.t('pricing.intro')" />
 
   <div class="py-8" data-pricing="plans">
-    <PricingTable :plans="plans" :features="features" :labels="labels" :locale="tr.tag" interval="month" :label="tr.t('pricing.table_label')">
+    <PricingTable headingLevel="2" :plans="plans" :features="features" :labels="labels" :locale="tr.tag" interval="month" :label="tr.t('pricing.table_label')">
       @foreach(plans as plan)
-        <PricingPlan :plan="plan" :labels="labels" :locale="tr.tag">
+        <PricingPlan headingLevel="2" :plan="plan" :labels="labels" :locale="tr.tag">
           <template #cta>
             <a href="{{ plan.ctas.month.href }}" data-price-interval="month" data-pricing-cta="{{ plan.id }}" data-cta-interval="month" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.month.label }}</a>
             <a href="{{ plan.ctas.year.href }}" data-price-interval="year" data-pricing-cta="{{ plan.id }}" data-cta-interval="year" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.year.label }}</a>

@@ -175,7 +175,7 @@ setInterval(() => {
 
 <div :if="view() === 'ready'" class="flex flex-col gap-4 mt-6" data-batches="ready">
   <div :if="batches().length === 0" data-batches="empty">
-    <EmptyState title="No batches yet" description="Submit up to 100,000 rows to POST /v1/batch with a secret key, and the job shows here while it runs." />
+    <EmptyState headingLevel="2" title="No batches yet" description="Submit up to 100,000 rows to POST /v1/batch with a secret key, and the job shows here while it runs." />
   </div>
 
   <article :for="batch in batches()" :id="batch.id" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">

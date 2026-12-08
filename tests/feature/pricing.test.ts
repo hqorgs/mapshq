@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import process from 'node:process'
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
@@ -156,6 +158,22 @@ describe('the page (#116)', () => {
       expect(html).toContain(`data-pricing="${marker}"`)
     expect(html).toContain('up to 50 suggest calls')
     expect(html).toContain('80% and 100%')
+  })
+
+  /*
+   * A screen reader's heading list is the page's outline: the plan cards sit
+   * straight under the page title, so their names are h2, not h3 under nothing.
+   * PricingPlan takes the level from stx 83b3d8bcb8b; before a release with it
+   * the cards stay h3, and this waits.
+   */
+  const takesHeadingLevel = readFileSync(resolve('node_modules/@stacksjs/components/src/ui/pricing/PricingPlan.stx'), 'utf8').includes('headingLevel')
+  it.skipIf(!takesHeadingLevel)('skips no heading level, from the title down', () => {
+    // From the page title on: the header's closed menu drawer has its own heading before it.
+    const page = html.replace(/<(script|template)\b[\s\S]*?<\/\1>/gi, '')
+    const levels = [...page.slice(page.search(/<h1\b/i)).matchAll(/<h([1-6])\b/gi)].map(m => Number(m[1]))
+    expect(levels[0]).toBe(1)
+    const skips = levels.flatMap((level, i) => i > 0 && level > levels[i - 1]! + 1 ? [`h${levels[i - 1]} -> h${level}`] : [])
+    expect(skips).toEqual([])
   })
 
   it('is indexable at its canonical URL with product structured data', () => {

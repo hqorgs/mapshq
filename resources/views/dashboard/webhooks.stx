@@ -266,7 +266,7 @@ load()
   <p :if="actionError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ actionError() }}</p>
 
   <div :if="endpoints().length === 0" data-webhooks="empty">
-    <EmptyState title="No endpoints" description="Add an HTTPS endpoint to hear when a batch finishes, a usage threshold is crossed or a key changes, instead of polling." />
+    <EmptyState headingLevel="2" title="No endpoints" description="Add an HTTPS endpoint to hear when a batch finishes, a usage threshold is crossed or a key changes, instead of polling." />
   </div>
 
   <article :for="endpoint in endpoints()" :data-endpoint="endpoint.id" class="p-5 bg-panel border border-line rounded-panel">

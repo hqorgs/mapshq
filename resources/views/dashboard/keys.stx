@@ -517,7 +517,7 @@ load()
   </div>
 
   <div :if="projects().length === 0" data-keys="no-projects">
-    <EmptyState title="No projects yet" description="Keys belong to a project: one per app or environment, such as Checkout or Staging. Create one to issue its first key.">
+    <EmptyState headingLevel="2" title="No projects yet" description="Keys belong to a project: one per app or environment, such as Checkout or Staging. Create one to issue its first key.">
       <form :if="canManage()" @submit="createProject" class="flex flex-wrap gap-3 items-end justify-center">
         <div class="text-left">
           <label for="new-project-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Project name</label>
