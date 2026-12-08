@@ -152,3 +152,55 @@ jobs:
           path: storage/framework/runtime/library-release/
           if-no-files-found: error
           retention-days: 30
+
+  performance:
+    name: Performance budgets
+    needs: [lint, typecheck]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+
+      - name: Use cached node_modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            node-modules-
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set Application Key
+        run: bun buddy key:generate
+
+      # The pages read their tables (plans, coverage, posts) as they render.
+      - name: Migrate the database
+        run: bun buddy migrate
+
+      # tests/perf/budgets.test.ts starts the production server itself
+      # (NODE_ENV=production, minified client code, no debug bar), weighs every
+      # public route's JavaScript and, with PERF_LIGHTHOUSE=1, holds LCP, TBT
+      # and CLS on Lighthouse's mobile profile against the runner's Chrome.
+      # docs/quality.md lists the bars.
+      - name: Performance budgets
+        env:
+          PERF_LIGHTHOUSE: '1'
+        run: bun test ./tests/perf/budgets.test.ts
+
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: storage/framework/testing/lighthouse/
+          if-no-files-found: ignore
+          retention-days: 14

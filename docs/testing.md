@@ -14,6 +14,11 @@ every push to `main` (`.github/workflows/ci.yml`); a nightly run adds the engine
 | `tests/api/` | HTTP tests of `/v1/*` with Stacks `featureTest`, `http` and `actingAs` | every push |
 | `tests/golden/` | Golden queries per country (#59): `fast/` on every push, the full set nightly | push (fast), nightly (full) |
 | `tests/load/` | Load harness (#61), not run by `buddy test` | nightly once it exists |
+| `tests/a11y/` | WCAG 2.1 AA audit of every page (#130) | every push |
+| `tests/i18n/` | Locale files and translated pages (#130) | every push |
+| `tests/perf/` | JavaScript budgets per route, and web vitals with `PERF_LIGHTHOUSE=1` (#130) | every push; Lighthouse in the `performance` job |
+
+The quality bars these hold, and how to run each one, are in [quality.md](./quality.md).
 
 ## Contract suites
 

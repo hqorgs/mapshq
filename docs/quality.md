@@ -1,0 +1,126 @@
+# Quality bars
+
+The marketing site, the docs and the dashboard are held to four bars: accessibility, translation,
+dark mode and performance. Each is checked by a test that runs in CI on every push to `main`, and
+each can be run on its own machine with one command. This page states the bars and how to check
+them (#130).
+
+| Bar | Held by | Runs in CI |
+|---|---|---|
+| WCAG 2.1 A and AA on every page | `tests/a11y/pages.test.ts` | `test` job |
+| English and German, nothing left untranslated | `tests/i18n/locales.test.ts` | `test` job |
+| Every colour right in light and dark mode | `tests/unit/dark-mode.test.ts` | `test` job |
+| JavaScript budget per route | `tests/perf/budgets.test.ts` | `test` and `performance` jobs |
+| Web vitals on a mid-range phone | `tests/perf/budgets.test.ts` with `PERF_LIGHTHOUSE=1` | `performance` job |
+
+## Accessibility
+
+Every page under `resources/views` (marketing, legal, auth, dashboard and admin) is rendered and
+audited against WCAG 2.1 levels A and AA: labels, accessible names, alt text, landmarks, heading
+order, unique ids, the title and the document language. A new page is audited from the moment it
+exists. Rendering is strict, so a server script that throws fails the test instead of leaving an
+empty page that passes.
+
+```bash
+env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/a11y/pages.test.ts
+```
+
+The page audits wait on three upstream fixes that are merged but not yet released: stx 478c9e4
+(the theme toggle's name in server HTML), Stacks 974e368 (server-rendered names on the dashboard
+fields) and Stacks fd18ed01 (the audit skipping cloaked templates). Until a release past
+`@stacksjs/components` 0.2.1020 and `@stacksjs/testing` and `@stacksjs/defaults` 0.75.800 is
+installed, the audits are skipped. buddy-bot's bump turns them on.
+
+Automated audits do not cover everything. Before a release, also do the demo, signup, key creation
+and billing flows with the keyboard alone and with one screen reader (VoiceOver or NVDA). File what
+you find in the repository that owns it: the combobox in stx, the autocomplete in ts-maps, the rest
+here.
+
+## Translation
+
+Every user-facing string lives in `locales/en.yml` and `locales/de.yml`. Views read strings
+through `translator()` in `app/Support/i18n.ts`, which also formats numbers, money, country names
+and sorting for the request's locale. The locale comes from the URL (`/de/…`), and the switcher in
+the site header moves between the two. The test checks:
+
+- both files have the same keys;
+- every `{placeholder}` survives translation;
+- every key the code uses exists;
+- the German home page has no English left.
+
+```bash
+env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/i18n/locales.test.ts
+```
+
+The home page and the site header and footer are translated. Further pages are being moved over one
+at a time.
+
+## Dark mode
+
+Every colour comes from a token in `resources/assets/styles/tokens.css`, which defines it once for
+light and once for dark. Views use the ts-css utilities that point at those tokens (`bg-panel`,
+`text-fg-muted`, `bg-danger-soft`, `text-accent-ink`). The test holds that:
+
+- every token has a light and a dark value;
+- the contrast pairs the token file promises meet WCAG AA in both modes: body text on every
+  background, `*-ink` on `*-solid`, `*-soft-ink` on `*-soft`, and control borders at 3:1;
+- a fixed palette colour in a view (`text-red-700`) has a `dark:` partner, or appears in the test's
+  short list of colours that must not change, each listed with its reason;
+- every `bg-*` utility names a real token (an unknown one, such as `bg-canvas` was, draws
+  nothing);
+- both maps draw the dark basemap when the page is dark, and switch when the visitor does.
+
+```bash
+env DB_DATABASE_PATH=database/agent-settings.sqlite bun test --isolate ./tests/unit/dark-mode.test.ts
+```
+
+## Performance
+
+The budgets are measured on what the production server sends. The test starts the server itself
+with `NODE_ENV=production`, on a free port with the suite's `.env` (never `.env.production`), unless
+`PERF_BASE_URL` names a server that is already running.
+
+**JavaScript per route.** For each public route, the test fetches every script the page loads and
+gzips it, as a browser with an empty cache would receive it. It reports two numbers: the script
+that blocks the first paint (a classic `<script src>` in the head) and the total. The stx runtime,
+65 KB, is the floor on every page. Each budget is set about 10 per cent over the route's measured
+weight, so any growth is a deliberate choice.
+
+| Routes | Blocking | Total |
+|---|---|---|
+| Marketing, legal, coverage | 72 KB | 110 KB |
+| Sign in, register, password reset | 77 KB | 117 KB |
+
+The coverage map is a `client="visible"` island, so ts-maps (288 KB) loads when the map scrolls
+into view. stx 38194788653 makes that work. Until a release with that change is installed, the
+coverage page still loads ts-maps in the head and has a higher budget of 390 KB blocking and 425 KB
+in total.
+
+**Web vitals.** With `PERF_LIGHTHOUSE=1` the test runs Lighthouse's mobile profile (a mid-range
+phone on a throttled connection) on every route above. Each route must stay under these bars:
+
+| Metric | Bar |
+|---|---|
+| Largest contentful paint | 2.5 s |
+| Total blocking time (the lab measure of interaction latency) | 200 ms |
+| Cumulative layout shift | 0.1 |
+
+```bash
+env DB_DATABASE_PATH=database/agent-settings.sqlite bun test ./tests/perf/budgets.test.ts
+```
+
+```bash
+env DB_DATABASE_PATH=database/agent-settings.sqlite PERF_LIGHTHOUSE=1 bun test ./tests/perf/budgets.test.ts
+```
+
+Lighthouse needs Chrome or Chromium. The helper finds an installed copy, or uses `CHROME_PATH`.
+Reports go to `storage/framework/testing/lighthouse/`; CI keeps them as the `lighthouse` artifact.
+
+The dashboard routes need a signed-in session, so they have no budget yet, either for JavaScript
+or for web vitals. The playground is the heaviest page, because its map loads with it.
+
+## In CI
+
+`.github/workflows/ci.yml` runs the accessibility, translation, dark-mode and JavaScript checks in
+the `test` job. The `performance` job starts the production server and runs the budgets with
+Lighthouse. A failing check turns the commit on `main` red and notifies its author.
