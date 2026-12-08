@@ -591,6 +591,33 @@ const mapshq = {
    */
   statusUrl: env.MAPS_STATUS_URL ?? 'https://status.mapshq.org',
 
+  /**
+   * The API edge cache (#62, ADR 0011): a Cloudflare Worker on `/v1/suggest`
+   * and `/v1/search` (cloud/workers/api-edge.ts) answers repeats from the
+   * edge and replays each one to the origin, which counts and bills it.
+   */
+  edge: {
+    /**
+     * How long the edge keeps an answer, in seconds: sent as
+     * `CDN-Cache-Control: public, max-age=N` on answers the edge may keep.
+     * 0 keeps none, and the Worker then forwards everything.
+     */
+    cacheSeconds: env.MAPS_EDGE_CACHE_SECONDS ?? 300,
+    /**
+     * The key store the Worker checks keys against (app/Edge/keyStore.ts): a
+     * Workers KV namespace, by title, on the Cloudflare account that runs the
+     * Worker, which binds it as `MAPSHQ_API_KEYS`. The token needs `Workers
+     * KV Storage: Edit`. The account and token fall back to the tiles key
+     * store's. Without them nothing is published, and the Worker forwards
+     * every request.
+     */
+    keys: {
+      namespace: env.MAPS_EDGE_KEYS_NAMESPACE || 'mapshq-api-keys',
+      accountId: env.MAPS_EDGE_KEYS_ACCOUNT_ID || env.MAPS_TILE_KEYS_ACCOUNT_ID || '',
+      apiToken: env.MAPS_EDGE_KEYS_API_TOKEN || env.MAPS_TILE_KEYS_API_TOKEN || '',
+    },
+  },
+
   /** Vector tiles, served by the existing R2/Worker deployment (ADR 0005). */
   tiles: {
     /** Public tile origin (`tiles.mapshq.org`). */

@@ -29,6 +29,11 @@ Response headers:
 | `X-MapsHQ-Degraded` | `1` when house numbers couldn't be looked up in time and results are at street level |
 | `X-MapsHQ-Release` | The data release that answered |
 | `Server-Timing` | How long each stage took |
+| `X-MapsHQ-Cache` | `edge` when Cloudflare's edge answered a repeat, `miss` when it looked and forwarded; absent when it didn't look |
+
+An answer from the edge (`X-MapsHQ-Cache: edge`) has no `X-MapsHQ-Billable`, `X-MapsHQ-Session`,
+`X-HQ-Usage` or `Server-Timing`: it's billed a moment later, exactly as a miss would be, when the
+edge passes the request on. See [repeated queries](search.md#repeated-queries).
 
 ## `GET /v1/retrieve/{id}`
 

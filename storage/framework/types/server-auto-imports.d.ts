@@ -276,6 +276,7 @@ declare global {
   const PruneExtractsJob: typeof import('../../../app/Jobs/PruneExtractsJob')['default']
   const PruneGeofenceStateJob: typeof import('../../../app/Jobs/PruneGeofenceStateJob')['default']
   const PruneWebhookDeliveriesJob: typeof import('../../../app/Jobs/PruneWebhookDeliveriesJob')['default']
+  const PublishEdgeKeysJob: typeof import('../../../app/Jobs/PublishEdgeKeysJob')['default']
   const PublishTileKeysJob: typeof import('../../../app/Jobs/PublishTileKeysJob')['default']
   const ReconcileSubscriptionsJob: typeof import('../../../app/Jobs/ReconcileSubscriptionsJob')['default']
   const RefreshIndexJob: typeof import('../../../app/Jobs/RefreshIndexJob')['default']

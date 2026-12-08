@@ -28,6 +28,7 @@ import { teamRecipients } from '../Billing/notices'
 import { abuseReasons, keyReinstated } from '../Notifications/AbuseDetected'
 import { clearThrottle, isKeyThrottledNow, markReviewed } from '../Security/abuse'
 import { json, supportEntries } from './activity'
+import { queueEdgeKeyPublish } from '../Edge/queue'
 import { queueTileKeyPublish } from '../Tiles/keyStatus'
 import { isoTime } from './pipeline'
 import { recordSupport, requireReason } from './support'
@@ -180,7 +181,7 @@ export async function reinstateKey(staff: Staff, keyUuid: string, rawReason: unk
 
   const id = Number(row.id)
   await unsuspendApiKey(id)
-  await queueTileKeyPublish()
+  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish()])
   await clearThrottle(id)
   await markReviewed(id)
   await recordSupport(staff, 'key_reinstated', team.id, `Reinstated the key ${ref.name} (${ref.hint}) after abuse review`, reason, { key: ref.id })

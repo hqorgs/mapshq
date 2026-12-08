@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { upgradeUrl } from '../../Billing/policy'
+import { queueEdgeKeyPublish } from '../../Edge/queue'
 import { ApiError, invalidParameter } from '../../Support/ApiError'
 import { foldText } from '../normalize'
 import { haversineMeters } from '../StreetIndex'
@@ -257,6 +258,7 @@ export async function createOverlay(
   const stamp = new Date().toISOString()
   const publicId = `ovl_${randomUUID().replace(/-/g, '').slice(0, 24)}`
   const aliases = input.aliases ?? []
+  const first = !await projectHasOverlays(ctx.projectId)
   await db.insertInto('overlay_places').values({
     public_id: publicId,
     team_id: ctx.teamId,
@@ -280,6 +282,9 @@ export async function createOverlay(
   } as never).execute()
 
   presenceCache.set(ctx.projectId, true)
+  // The edge answers a project without overlays from its cache; this one has them now (#62).
+  if (first)
+    await queueEdgeKeyPublish()
   const created = await db.selectFrom('overlay_places').selectAll().where('public_id', '=', publicId).executeTakeFirst() as OverlayRow
   return toOverlayView(created)
 }
@@ -358,6 +363,9 @@ export async function deleteOverlay(projectId: number, publicId: string): Promis
     throw new ApiError('not_found', 'Overlay place not found')
   await db.deleteFrom('overlay_places').where('id', '=', existing.id).execute()
   invalidateOverlayPresence(projectId)
+  // The last one gone: the edge may answer this project's keys from its cache again (#62).
+  if (!await projectHasOverlays(projectId))
+    await queueEdgeKeyPublish()
 }
 
 /** Parse a CSV string with headers into validated `OverlayInput[]`. */
@@ -486,6 +494,9 @@ export async function bulkImportOverlays(
   }
 
   presenceCache.set(ctx.projectId, true)
+  // A project's first overlays: the edge must stop answering its keys from its cache (#62).
+  if (imported > 0 && existingRows.length === 0)
+    await queueEdgeKeyPublish()
   return { imported, updated, total: existingRows.length + imported }
 }
 

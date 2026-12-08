@@ -41,6 +41,11 @@ export default function (): void {
   // Key changes also publish at once; this catches expiries and anything missed.
   schedule.job('PublishTileKeysJob').everyFiveMinutes()
 
+  // Which keys the API edge cache may answer for, and the live release, published
+  // to the edge Worker's key store (#62). Changes also publish at once; this catches
+  // expiries, project pinning and anything missed.
+  schedule.job('PublishEdgeKeysJob').everyFiveMinutes()
+
   // Tile requests per key, read from the tiles Worker's usage dataset (#160).
   // Each run rewrites the hours it reads; the newest few minutes wait for the next.
   schedule.job('CollectTileUsageJob').everyTenMinutes()

@@ -15,6 +15,7 @@
 
 import { config } from '@stacksjs/config'
 import Team from '../Models/Team'
+import { queueEdgeKeyPublish } from '../Edge/queue'
 import { queueTileKeyPublish } from '../Tiles/keyStatus'
 
 export interface TeamSuspension {
@@ -75,8 +76,8 @@ export async function suspendTeam(teamId: number, reason: string): Promise<boole
     return false
   await Team.forceUpdate(teamId, { suspendedAt: new Date().toISOString(), suspensionReason: text })
   cache.delete(teamId)
-  // Tiles are checked at the edge, which only learns of this from its key store (#159).
-  await queueTileKeyPublish()
+  // Tiles and cached API answers are served at the edge, which learns of this only from its key stores (#159, #62).
+  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish()])
   return true
 }
 
@@ -86,7 +87,7 @@ export async function reinstateTeam(teamId: number): Promise<boolean> {
     return false
   await Team.forceUpdate(teamId, { suspendedAt: null, suspensionReason: null })
   cache.delete(teamId)
-  await queueTileKeyPublish()
+  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish()])
   return true
 }
 

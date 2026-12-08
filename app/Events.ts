@@ -74,6 +74,7 @@ export default defineEvents({
   'batch:completed': [],
   'batch:failed': [],
   // The public changelog's data-refresh entry (#129): app/Listeners/Changelog/RecordDataRefresh.ts.
+  // The API edge cache's release and purge (#62): app/Listeners/Edge/RefreshEdgeCache.ts.
   'release:activated': [],
   // Geofence crossing webhooks (#183): app/Listeners/Webhooks/GeofenceEntered.ts, GeofenceExited.ts.
   'geofence:entered': [],

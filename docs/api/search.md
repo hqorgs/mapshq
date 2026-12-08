@@ -40,6 +40,22 @@ Settings live in `config/mapshq.ts` under `suggest.resultCache`: `maxEntries` (d
 `GET /api/admin/release` under `resultCache`, and in a log line every `logIntervalSeconds` while there
 is traffic (`docs/operations/logging.md`).
 
+### At the edge
+
+In front of the API, a Cloudflare Worker answers repeats from the data centre nearest the caller
+(#62, [ADR 0011](../adr/0011-api-edge-cache.md)). It checks the key before answering: the key must be
+known to it, a publishable key must come from one of its origins, and a secret key must not come from
+a browser. Every answer it serves is passed on to the API in the background, which checks limits and
+bills it exactly as if the API had answered it. A key the API refuses stops being answered at the edge.
+
+- **Shared answers only**: no `debug`, `permanent` or `proximity=ip` requests, no keys with an IP
+  allowlist, and no projects with [overlay places](overlays.md) or pinned to the EU or a
+  dedicated instance. Those always reach the API.
+- **Lifetime**: 5 minutes (`config/mapshq.ts` `edge.cacheSeconds`, `MAPS_EDGE_CACHE_SECONDS`). A
+  release switch moves the edge to the new release within about two minutes.
+- **`X-MapsHQ-Cache`**: `edge` on an answer from the edge, `miss` when it looked and forwarded. An
+  edge answer carries no `X-HQ-Usage`, `X-MapsHQ-Billable`, `X-MapsHQ-Session` or `Server-Timing`.
+
 ## With ts-maps
 
 The endpoint speaks the Gazetteer contract, so ts-maps needs no MapsHQ-specific code:

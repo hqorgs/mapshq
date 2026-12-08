@@ -11,6 +11,8 @@ export const listeners = {
   'Batch/MailBatchCompleted': '../../../app/Listeners/Batch/MailBatchCompleted.ts',
   'Batch/MailBatchFailed': '../../../app/Listeners/Batch/MailBatchFailed.ts',
   'Changelog/RecordDataRefresh': '../../../app/Listeners/Changelog/RecordDataRefresh.ts',
+  'Edge/PublishEdgeKeys': '../../../app/Listeners/Edge/PublishEdgeKeys.ts',
+  'Edge/RefreshEdgeCache': '../../../app/Listeners/Edge/RefreshEdgeCache.ts',
   'Keys/MailKeyCreated': '../../../app/Listeners/Keys/MailKeyCreated.ts',
   'Keys/MailKeyRevoked': '../../../app/Listeners/Keys/MailKeyRevoked.ts',
   'Keys/MailKeyRotated': '../../../app/Listeners/Keys/MailKeyRotated.ts',

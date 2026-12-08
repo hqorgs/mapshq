@@ -28,9 +28,9 @@
  */
 
 import type { KvEntry, KvKey, KvProvider } from '@stacksjs/ts-cloud/kv'
-import { createHash } from 'node:crypto'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { clearKvNamespaceCache, diffKvEntries, kvFingerprint, syncKvNamespace } from '../Support/kvSync'
 
 /** What the Worker reads for a key (wildloop `cloud/workers/mapshq-tiles.ts` `KeyStatus`). */
 export interface TileKeyStatus {
@@ -77,9 +77,6 @@ export interface TileKeyPublishResult {
 /** A key's SHA-256 hex: what `api_keys.key_hash` holds and what the store is keyed by. */
 const KEY_HASH = /^[0-9a-f]{64}$/
 
-/** KV refuses an expiry less than this far ahead. */
-const KV_MIN_EXPIRY_SECONDS = 60
-
 function list(value: unknown): string[] {
   if (Array.isArray(value))
     return value.map(String)
@@ -125,7 +122,7 @@ export function tileKeyEntry(status: TileKeyStatus): DesiredTileKey {
   const value = JSON.stringify(status.expires === undefined
     ? { active: status.active, origins: status.origins }
     : { active: status.active, origins: status.origins, expires: status.expires })
-  return { status, value, fingerprint: createHash('sha256').update(value).digest('hex').slice(0, 16) }
+  return { status, value, fingerprint: kvFingerprint(value) }
 }
 
 /**
@@ -170,43 +167,15 @@ export async function desiredTileKeys(now: Date = new Date()): Promise<Map<strin
   return desired
 }
 
-/** What a run would change: entries to write and keys to delete. */
+/** What a run would change: entries to write and keys to delete. Only key hashes are managed. */
 export function diffTileKeys(desired: Map<string, DesiredTileKey>, current: KvKey[], now: Date = new Date()): { put: KvEntry[], remove: string[], unchanged: number } {
-  const published = new Map<string, string | undefined>()
-  for (const key of current) {
-    // Only key hashes are ours to manage; anything else in the namespace is left alone.
-    if (KEY_HASH.test(key.name))
-      published.set(key.name, (key.metadata as { v?: string } | undefined)?.v)
-  }
-
-  const put: KvEntry[] = []
-  let unchanged = 0
-  for (const [hash, entry] of desired) {
-    if (published.get(hash) === entry.fingerprint) {
-      unchanged++
-      continue
-    }
-    const expiration = entry.status.expires === undefined ? undefined : Math.floor(entry.status.expires / 1000)
-    put.push({
-      key: hash,
-      value: entry.value,
-      metadata: { v: entry.fingerprint },
-      // KV drops the entry itself at the key's expiry, so it goes even if no
-      // run happens then. The Worker checks `expires` too, so an expiry KV
-      // would refuse (under a minute ahead) is simply left to the value.
-      ...(expiration !== undefined && expiration >= Math.floor(now.getTime() / 1000) + KV_MIN_EXPIRY_SECONDS ? { expiration } : {}),
-    })
-  }
-  const remove = [...published.keys()].filter(hash => !desired.has(hash))
-  return { put, remove, unchanged }
+  const entries = new Map([...desired].map(([hash, entry]) => [hash, { value: entry.value, fingerprint: entry.fingerprint, expires: entry.status.expires }]))
+  return diffKvEntries(entries, current, name => KEY_HASH.test(name), now)
 }
-
-/** The namespace id, looked up (and created if missing) once per process and title. */
-const namespaceIds = new Map<string, string>()
 
 /** Forget the cached namespace id (tests). */
 export function clearTileKeyNamespaceCache(): void {
-  namespaceIds.clear()
+  clearKvNamespaceCache()
 }
 
 export interface PublishTileKeysOptions {
@@ -232,28 +201,8 @@ export async function publishTileKeys(options: PublishTileKeysOptions = {}): Pro
   const kv = options.kv ?? new (await import('@stacksjs/ts-cloud/kv')).KvProvider({ accountId: settings.accountId, apiToken: settings.apiToken, fetch: options.fetch })
   const now = options.now ?? new Date()
 
-  let namespaceId = namespaceIds.get(settings.namespace)
-  if (!namespaceId) {
-    const { namespace } = await kv.ensureNamespace(settings.namespace)
-    namespaceId = namespace!.id
-    namespaceIds.set(settings.namespace, namespaceId)
-  }
-
-  try {
-    const [desired, current] = await Promise.all([desiredTileKeys(now), kv.listKeys(namespaceId)])
-    const { put, remove, unchanged } = diffTileKeys(desired, current, now)
-    if (put.length)
-      await kv.putMany(namespaceId, put)
-    if (remove.length)
-      await kv.deleteMany(namespaceId, remove)
-    return { written: put.length, unchanged, removed: remove.length }
-  }
-  catch (error) {
-    // The namespace may have been deleted and created again under the same
-    // title: the job's retry looks the id up afresh rather than repeating it.
-    namespaceIds.delete(settings.namespace)
-    throw error
-  }
+  const desired = async () => new Map([...await desiredTileKeys(now)].map(([hash, entry]) => [hash, { value: entry.value, fingerprint: entry.fingerprint, expires: entry.status.expires }]))
+  return syncKvNamespace(kv, settings.namespace, desired, name => KEY_HASH.test(name), now)
 }
 
 /**

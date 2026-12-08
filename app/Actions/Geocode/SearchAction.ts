@@ -14,6 +14,7 @@ import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/Overla
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 import { cityPointOf } from '../../Search/Lookup/IpLookup'
+import { isEdgeReplay, markEdgeCacheable, replayResponse, replayResultCount } from '../../Edge/origin'
 
 /**
  * `GET /v1/search` (#55): forward geocoding of a finished query, on the
@@ -21,7 +22,9 @@ import { cityPointOf } from '../../Search/Lookup/IpLookup'
  * map points at MapsHQ by changing `baseUrl` alone.
  *
  * The same pipeline as `/v1/suggest`, with the last word matched whole
- * rather than as a prefix. Billed per request, never as a session.
+ * rather than as a prefix. Billed per request, never as a session. A repeat
+ * the edge answered (#62) arrives as a replay (app/Edge/origin.ts): it is
+ * billed, and answered with 204.
  */
 export default new Action({
   name: 'SearchAction',
@@ -44,6 +47,7 @@ export default new Action({
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
     'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
+    'X-MapsHQ-Cache': { description: '`edge` when the edge cache answered (#62, ADR 0011), `miss` when it looked and forwarded; absent when the edge did not look (an uncacheable request, or no edge in front). An edge answer carries no `X-HQ-Usage`: it is billed when the edge replays it' },
   },
 
   async handle(request) {
@@ -51,6 +55,11 @@ export default new Action({
       const q = String(request.get('q') ?? '')
       if (q.length > config.mapshq.suggest.maxLength)
         throw invalidParameter('q', `q must be at most ${config.mapshq.suggest.maxLength} characters`)
+      // The edge already answered this request: the 2xx bills it, and nothing is searched (#62).
+      if (isEdgeReplay(request)) {
+        Object.assign(request, { _resultCount: replayResultCount(request) })
+        return replayResponse()
+      }
       const { params: limits, countries } = config.mapshq
       const params = parseGeoParams(name => request.get(name) as string | null | undefined, {
         covered: countries,
@@ -108,6 +117,9 @@ export default new Action({
         'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
         'Cache-Control': outcome.degraded || debug || permanent || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
+      // The shared answer, the same for every caller the edge lets through, may be kept there (#62).
+      const callerBiased = String(request.get('proximity') ?? '').trim().toLowerCase() === 'ip'
+      markEdgeCacheable(headers, !outcome.degraded && !debug && !permanent && !overlayHits.length && !callerBiased, outcome.release)
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       // For the request log (#102, app/Support/requestLog.ts).

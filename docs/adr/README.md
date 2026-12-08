@@ -12,3 +12,4 @@
 | 0008 | Satellite imagery (proposed): none at launch; then EOxCloudless z0-13 if licensable, NAIP and national orthophotos at high zooms | #167 |
 | 0009 | Traffic (proposed): no traffic at launch, revisit with a licensed feed or customer probe data | #179 |
 | 0010 | IP geolocation (accepted): IP2Location LITE DB11 and ASN LITE (CC BY-SA 4.0) merged with DB-IP Lite (CC BY 4.0) into one local database; no accuracy radius | #157 |
+| 0011 | Edge caching of suggest and search (accepted): a Cloudflare Worker answers repeats from the edge cache after checking the key against a published key store, and replays each answer to the origin, which limits and bills it | #62 |

@@ -13,6 +13,7 @@ import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultC
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 import { cityPointOf, countryOf } from '../../Search/Lookup/IpLookup'
+import { isEdgeReplay, markEdgeCacheable, replayResponse, replayResultCount } from '../../Edge/origin'
 
 /**
  * `GET /v1/suggest` (#53): typeahead over the active release.
@@ -26,7 +27,8 @@ import { cityPointOf, countryOf } from '../../Search/Lookup/IpLookup'
  * Keys and limits (#74) and the edge cache (#62) wrap this action. Repeats
  * are answered from the in-process result cache (#60, app/Search/ResultCache.ts),
  * which sits after the key check and before billing, so a cached answer is
- * authenticated and billed like any other.
+ * authenticated and billed like any other. A repeat the edge answered arrives
+ * as a replay (app/Edge/origin.ts): it is billed, and answered with 204.
  */
 export default new Action({
   name: 'SuggestAction',
@@ -51,6 +53,7 @@ export default new Action({
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
     'X-MapsHQ-Billable': { description: '`session` (this call starts a billable session), `none` (part of one) or `request` (no session_token)' },
     'X-MapsHQ-Session': { description: '`new` when a session_token with history started a new billable session' },
+    'X-MapsHQ-Cache': { description: '`edge` when the edge cache answered (#62, ADR 0011), `miss` when it looked and forwarded; absent when the edge did not look (an uncacheable request, or no edge in front). An edge answer carries no `X-MapsHQ-Billable`, `X-MapsHQ-Session` or `X-HQ-Usage`: it is billed when the edge replays it' },
   },
 
   async handle(request) {
@@ -58,6 +61,14 @@ export default new Action({
       const q = String(request.get('q') ?? '')
       if (q.length > config.mapshq.suggest.maxLength)
         throw invalidParameter('q', `q must be at most ${config.mapshq.suggest.maxLength} characters`)
+
+      // The edge already answered this request: bill it, as the middleware is doing, and search nothing (#62).
+      if (isEdgeReplay(request)) {
+        const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId'> })._maps
+        const billing = await suggestCall(parseSessionToken(request.get('session_token')), maps?.teamId)
+        Object.assign(request, { _billable: billing.unit, _resultCount: replayResultCount(request) })
+        return replayResponse()
+      }
 
       const { params: limits, countries } = config.mapshq
       // Without `proximity` or `CF-IPCountry`, the country of the caller's address is a soft bias (#157).
@@ -112,6 +123,9 @@ export default new Action({
         'Server-Timing': [serverTiming(outcome.timings), cacheTiming(answer)].filter(Boolean).join(', '),
         'Cache-Control': outcome.degraded || debug || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
+      // The shared answer, the same for every caller the edge lets through, may be kept there (#62).
+      const callerBiased = Boolean(localCountry) || String(request.get('proximity') ?? '').trim().toLowerCase() === 'ip'
+      markEdgeCacheable(headers, !outcome.degraded && !debug && !overlayHits.length && !callerBiased, outcome.release)
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)

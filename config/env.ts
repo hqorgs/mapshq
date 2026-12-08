@@ -825,6 +825,28 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // The API edge Worker's key store (#62, config/mapshq.ts `edge.keys`): a KV namespace
+  // title on the Cloudflare account that runs the Worker (the one holding the
+  // mapshq.org zone), the account id, and a token with Workers KV Storage: Edit. The
+  // account and token fall back to the tiles key store's. Without them nothing is published.
+  MAPS_EDGE_KEYS_NAMESPACE: {
+    validation: schema.string(),
+    default: 'mapshq-api-keys',
+  },
+  MAPS_EDGE_KEYS_ACCOUNT_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_EDGE_KEYS_API_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+  // How long the edge keeps a suggest or search answer (#62, config/mapshq.ts `edge.cacheSeconds`); 0 keeps none.
+  MAPS_EDGE_CACHE_SECONDS: {
+    validation: schema.number(),
+    default: 300,
+  },
+
   // Tile usage (#160, config/mapshq.ts `tiles.usage`): the Analytics Engine dataset the
   // tiles Worker writes to, and a token with Account Analytics: Read on its account. The
   // account and token fall back to the key store's. Without them nothing is collected.

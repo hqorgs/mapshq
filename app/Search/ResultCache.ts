@@ -41,6 +41,9 @@ import type { SuggestOutcome } from './suggest'
 import { LruCacheStore } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
+import { normalizeQuery, roundCoordinate } from './queryKey'
+
+export { normalizeQuery }
 
 export type CachedEndpoint = 'suggest' | 'search'
 
@@ -80,18 +83,6 @@ export const PROXIMITY_STEP = 0.01
 
 /** The precision `proximity` is honoured to when the request searches points of interest. */
 export const POI_PROXIMITY_STEP = 0.001
-
-const WHITESPACE = /\s+/gu
-
-/** `q` as the key and the pipeline see it: trimmed, single-spaced and lower case. */
-export function normalizeQuery(q: string): string {
-  return q.trim().replace(WHITESPACE, ' ').toLowerCase()
-}
-
-/** A coordinate rounded to `step` (a power of ten), without float noise (`0.30000000000000004`). */
-function roundCoordinate(value: number, step: number): number {
-  return Number((Math.round(value / step) * step).toFixed(Math.round(-Math.log10(step))))
-}
 
 /** The request with `q` and `proximity` normalized, as the pipeline should run it. */
 export function cacheableQuery(q: string, params: GeoParams): CacheableQuery {

@@ -28,6 +28,7 @@ export default {
     'RateLimit-Reset',
     'X-HQ-Usage',
     'X-MapsHQ-Release',
+    'X-MapsHQ-Cache',
     'X-MapsHQ-Degraded',
     'X-MapsHQ-Billable',
     'X-MapsHQ-Session',

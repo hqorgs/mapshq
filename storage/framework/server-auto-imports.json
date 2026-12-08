@@ -174,6 +174,7 @@
     "PruneQueryLogsJob": true,
     "PruneRetainedDataJob": true,
     "PruneWebhookDeliveriesJob": true,
+    "PublishEdgeKeysJob": true,
     "PublishScheduledPagesJob": true,
     "PublishTileKeysJob": true,
     "Pulse": true,
