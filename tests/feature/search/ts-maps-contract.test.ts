@@ -1,18 +1,9 @@
 import type { ResultCandidate } from '../../../app/Search/format'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { createApiKey } from '@stacksjs/auth'
-import { route } from '@stacksjs/router'
-import { http } from '@stacksjs/testing'
-import { refreshDatabase } from '@stacksjs/testing/database'
 import { placeFromResult } from 'ts-maps'
 import { GazetteerGeocoder, MapsHQAddressVerifier, MapsHQAuthError, MapsHQGeocoder } from 'ts-maps/services'
-import { streetIndex } from '../../../app/Search/engine'
 import { formatResults } from '../../../app/Search/format'
-import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { setAddressStore } from '../../../app/Search/runtime'
-import { featureProject } from '../../fixtures/keys'
-import { activateSampleRelease } from '../../fixtures/release'
-import { sampleDocuments } from '../../fixtures/sample'
+import { bootContractApp, routerFetch } from '../../fixtures/contract'
 
 /**
  * Renders formatter output through ts-maps' own provider and search code
@@ -62,61 +53,12 @@ const CANDIDATES: ResultCandidate[] = [
 const envelope = formatResults(CANDIDATES, 'Contains data from Overture Maps Foundation')
 let server: ReturnType<typeof Bun.serve>
 let apiKey = ''
-
-/** Direct fetch adapter into MapsHQ's live Stacks router. */
-const routerFetch: typeof fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-  const req = input instanceof Request ? input : new Request(String(input), init)
-  return route.handleRequest(req)
-}) as typeof fetch
-
-let restoreRelease: () => Promise<void> = async () => {}
+let restore: () => Promise<void> = async () => {}
 
 beforeAll(async () => {
-  await refreshDatabase()
-  const index = streetIndex()
-  if (!(index instanceof MemoryStreetIndex))
-    throw new Error('feature tests run on the memory engine')
-  restoreRelease = await activateSampleRelease(index, 'contract-sample')
-  const pennsylvania = sampleDocuments().find(d => d.name.includes('pennsylvania'))
-  setAddressStore({
-    lookupStreets: async ids => ({
-      status: 'ok' as const,
-      release: 'contract-sample',
-      streets: ids.map(ref => ({
-        id: String(ref.id),
-        found: pennsylvania ? String(ref.id) === pennsylvania.id : false,
-        addresses: 1,
-        match: pennsylvania && String(ref.id) === pennsylvania.id && ref.houseNumber === '1600'
-          ? {
-              exact: [{
-                number: 1600,
-                suffix: '',
-                houseNumber: '1600',
-                latE6: 38897676,
-                lngE6: -77036530,
-                placement: 'rooftop' as const,
-                sourceId: 0,
-                source: 'us-nad',
-                postcode: '20500',
-                isAddress: true,
-              }],
-              sameNumber: [],
-            }
-          : { exact: [], sameNumber: [] },
-      })),
-    }),
-  }, { id: 'contract-sample', sources: new Set(['us-nad']) })
-
-  const project = await featureProject()
-  apiKey = (await createApiKey({
-    owner: { type: 'Project', id: project.projectId },
-    name: 'ts-maps contract',
-    kind: 'secret',
-    scopes: ['geocode', 'verify', 'batch', 'tiles', 'usage:read'],
-  })).plaintext
-
-  // Ensure Stacks's route registry is booted before driving `route.handleRequest` directly.
-  await http.get('/v1/attribution')
+  const app = await bootContractApp('contract-sample', 'ts-maps contract')
+  apiKey = app.apiKey
+  restore = app.restore
   server = Bun.serve({
     port: 0,
     fetch: req => (new URL(req.url).pathname === '/v1/search' ? Response.json(envelope) : new Response('not found', { status: 404 })),
@@ -124,8 +66,7 @@ beforeAll(async () => {
 }, 60_000)
 
 afterAll(async () => {
-  await restoreRelease()
-  setAddressStore(null, null)
+  await restore()
   server.stop(true)
 })
 
