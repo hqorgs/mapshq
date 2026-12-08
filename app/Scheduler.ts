@@ -65,8 +65,14 @@ export default function (): void {
   // Daily cleanup of expired customer usage/invoice/batch export files (#185).
   schedule.job('PruneExportsJob').daily()
 
-  // Monthly SLA attainment and automatic invoice credit calculation (#197).
-  schedule.job('ComputeSlaJob').monthly()
+  // SLO evaluation (#111): readiness probe, burn rates, alert mail. Matches
+  // config/mapshq.ts slo.windowMinutes; each run records one window.
+  schedule.job('EvaluateSloJob').everyFiveMinutes()
+
+  // Monthly SLA attainment and automatic invoice credits (#197), from the
+  // month's measured availability. At 01:00 on the 1st, so the month's last
+  // windows have been evaluated.
+  schedule.job('ComputeSlaJob').cron('0 1 1 * *')
 
   // Hourly evaluation of customer monthly spend caps and custom usage alerts (#202).
   schedule.job('EvaluateSpendJob').hourly()

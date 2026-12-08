@@ -115,6 +115,11 @@ function observeRequest(request: ObservableRequest, context: MapsKeyContext): vo
   const endpoint = meter as EndpointMeter
   const country = request.headers?.get?.('cf-ipcountry') ?? null
   const requestId = request._requestId ?? getTraceId() ?? null
+  let route = ''
+  try {
+    route = routePath(new URL(request.url ?? '', 'http://localhost'))
+  }
+  catch {}
   ;(request._afterResponse ??= []).push(({ status, durationMs }) => {
     recordRequest({
       teamId: context.teamId,
@@ -125,6 +130,7 @@ function observeRequest(request: ObservableRequest, context: MapsKeyContext): vo
       durationMs,
       country,
       source: context.source,
+      ...(route ? { route } : {}),
     })
     logRequest({
       requestId,

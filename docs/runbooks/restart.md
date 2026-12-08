@@ -1,0 +1,102 @@
+# Runbook: the API is down or not ready (#111)
+
+Alerts: `not-ready` (page), `fast-burn` (page). StatusHQ: the API or search monitors failing.
+
+MapsHQ is a tenant of the shared HQ host (`DEPLOY.md`). It runs two app services, `main` and
+`api`, as systemd units named `mapshq-main@<release>.service` and `mapshq-api@<release>.service`.
+It shares the host's PostgreSQL, Redis and Typesense with the other HQ apps.
+
+## 1. What is failing
+
+```bash
+curl -s https://api.mapshq.org/api/health/ready | jq
+curl -s -o /dev/null -w '%{http_code}\n' https://api.mapshq.org/api/health/live
+```
+
+| `live` | `ready` | Meaning | Go to |
+|---|---|---|---|
+| no answer or 5xx | no answer | the `api` process is down, or the host or edge is | 2 |
+| 200 | 503 naming `search-engine` | Typesense is down or still loading | 3 |
+| 200 | 503 naming `address-store` or `release` | the release files or pointer | 4 |
+| 200 | 503 naming `database` or `cache` | the host's Postgres or Redis | 5 |
+| 200 | 200 | ready now: the alert is about errors, not readiness | 6 |
+
+The alert mail lists what readiness reported at that moment (`unreachable`, `timeout`,
+`http 502`, or the failing probes).
+
+## 2. The API process
+
+On the host:
+
+```bash
+systemctl list-units 'mapshq-*' --all
+journalctl -u 'mapshq-api@*' --since '30 min ago' | tail -100
+```
+
+- **Failed or restarting in a loop.** The journal says why. A crash right after a deploy is a bad
+  release: [roll it back](rollback.md). Otherwise restart it:
+  `sudo systemctl restart 'mapshq-api@*'`.
+- **Killed for memory** (`oom-kill` or `memory.high` in the journal): see [memory](memory.md).
+- **Running, but `live` does not answer from outside.** Check the edge: Cloudflare's status, and
+  that the host's rpx gateway is up (`systemctl status rpx-gateway`). A request straight to the host's
+  address is refused by design (origin lockdown, `DEPLOY.md`), so test through the domain.
+
+## 3. Typesense
+
+```bash
+./buddy search:status          # the engine's own answer, its memory, the active release
+systemctl status typesense
+journalctl -u typesense --since '30 min ago' | tail -50
+```
+
+**Typesense rebuilds its whole index in memory every time it starts.** While it loads, it answers
+nothing and `/v1/suggest` and `/v1/search` answer 503 `unavailable`. Degraded mode (ADR 0002, #9),
+which would answer from disk meanwhile, is not built yet. So:
+
+- **Loading** (the journal shows it reading collections; memory climbing): wait. Do not restart
+  it; that starts the load over. The time has not been measured on the production index yet
+  (#7); ADR 0001 estimates 20 to 70 minutes for the full street index.
+- **Down** (not running, or failing to start): restart it once, `sudo systemctl restart
+  typesense`, and watch the journal. It serves every HQ app on the host: say so in the
+  incident.
+- **Killed for memory**: see [memory](memory.md) before restarting, or it will be killed again
+  when the load finishes.
+
+Post on `status.mapshq.org` as soon as you know a load is under way, with the estimate.
+
+## 4. Release files
+
+`address-store` failing: the Tier 2 files the pointer names are missing or unreadable.
+`release`: the pointer is missing, or Typesense serves a different release than the pointer names
+(a swap left half done).
+
+```bash
+cat /data/maps/current.json
+ls -la "$(jq -r .dir /data/maps/current.json)"
+```
+
+Point both tiers back at a release that is complete on disk with
+`./buddy maps:load --release <id>` (it checks every file against the release manifest before it
+writes the pointer). See [rollback](rollback.md#index-release).
+
+## 5. Postgres or Redis
+
+These belong to the host and serve every HQ app. `systemctl list-units '*postgres*' '*redis*'`,
+then the journal of whichever failed. If other HQ apps are failing too, it is a host incident: handle it once, for all
+of them.
+
+## 6. Ready, but failing requests
+
+`fast-burn` with readiness green means requests are failing with 5xx while every probe passes.
+
+1. Which routes: the alert mail and `request_windows` for the last hour
+   (`SELECT route, sum(count), sum(errors) FROM request_windows WHERE window_start >= … GROUP BY route`).
+2. What the errors are: BugHQ (`docs/operations/error-reporting.md`) and the request log in LogHQ
+   (`docs/operations/logging.md`).
+3. Started with a deploy or a release swap: [roll back](rollback.md).
+
+## After
+
+When the alert resolves, check `curl -s https://api.mapshq.org/api/health/ready` once more,
+close the StatusHQ incident, and note the cause and duration for the monthly review
+(`docs/operations/slo.md`).

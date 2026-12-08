@@ -755,6 +755,18 @@ const envSchema = defineEnv({
     default: 120,
   },
 
+  // The API site's address on the box, as the main site reaches it (config/cloud.ts sets it in production).
+  API_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // Where EvaluateSloJob asks the API site for readiness (#111); unset, `API_URL` + `/api/health/ready`.
+  MAPS_SLO_READINESS_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // Entries in the suggest and search result cache (#60, config/mapshq.ts `suggest.resultCache`); 0 turns it off.
   MAPS_RESULT_CACHE_ENTRIES: {
     validation: schema.number(),

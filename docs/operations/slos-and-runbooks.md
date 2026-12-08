@@ -1,13 +1,14 @@
-# SLOs, Alerting & On-Call Runbooks (`#111`)
+# Health, monitoring and runbooks (#68, #107, #111)
 
-## Service Level Objectives (Launch Single-Box + EU Replica)
-| Signal | Objective | Measurement |
+Objectives, how they are measured, the burn-rate alerts and the paging policy are in
+[slo.md](slo.md). This page covers the health endpoints and the StatusHQ checks.
+
+| Signal | Objective | Measured by |
 |---|---|---|
-| `/v1/suggest` p95 latency | ≤ 60 ms (edge warm), ≤ 120 ms (origin) | StatusHQ + `RequestStat` |
-| `/v1/search`, `/v1/reverse`, `/v1/verify` p95 latency | ≤ 120 ms (origin) | `RequestStat` |
-| Monthly API availability | 99.5% Free, 99.9% Pro, 99.95% Business (multi-node) | StatusHQ probes (`#107`) |
-| Tile freshness | ≤ 8 days behind weekly build | `CheckTileFreshnessJob` (`#170`) |
-| Index freshness | Monthly refresh completed with 0 golden regressions | `ReleaseGate` (`#40`) |
+| Monthly `/v1` availability | 99.5% (plans' SLA targets in `/legal/sla`) | `EvaluateSloJob`, [slo.md](slo.md) |
+| `/v1/suggest` server-side p95 / p50 | 60 ms / 20 ms | `EvaluateSloJob`, [slo.md](slo.md) |
+| Tile freshness | ≤ 8 days behind the weekly build | `CheckTileFreshnessJob` (#170) |
+| Index freshness | Monthly refresh with no golden regressions | the release gate (#40) |
 
 ## Health and readiness (#68)
 
@@ -20,8 +21,8 @@ Readiness checks the database and cache, plus the search probes in `config/healt
 
 | Failing probe | Meaning | What to do |
 |---|---|---|
-| `search-engine` | Typesense did not answer, answered that it is not ready, or serves no release. After a restart it rebuilds its in-memory index for 20 to 70 minutes and stays here until it finishes. | `./buddy search:status` for the engine's own answer and memory. If it is loading, wait; liveness stays green. If it is down, see runbook 1. |
-| `address-store` | No Tier 2 release is open, or its workers did not answer a lookup in time. | Check the release directory the pointer names exists and is readable, then the worker logs. See runbook 2. |
+| `search-engine` | Typesense did not answer, answered that it is not ready, or serves no release. After a restart it rebuilds its in-memory index for 20 to 70 minutes and stays here until it finishes. | `./buddy search:status` for the engine's own answer and memory. If it is loading, wait; liveness stays green. If it is down, see [restart](../runbooks/restart.md#3-typesense). |
+| `address-store` | No Tier 2 release is open, or its workers did not answer a lookup in time. | Check the release directory the pointer names exists and is readable, then the worker logs. See [restart](../runbooks/restart.md#4-release-files) and [memory](../runbooks/memory.md#3-tier-2-reads). |
 | `release` | No release pointer, or Tier 1 or Tier 2 serves a release other than the one the pointer names: a swap half done. | Re-run the swap (#41), or point back at the release both tiers serve. |
 
 The report names the failing probe and says `failed` or `timeout`. The probe's own reason (`engine-unavailable`, `no-active-release`, `store-missing`, `store-unavailable`, `no-release-pointer`, `release-mismatch`) is in `SearchNotReady.reason`. It is not in the response yet. Stacks 9ecd6838a0 lets a probe publish a reason such as `warming` (Typesense still loading, as against down); readiness will show it once MapsHQ runs a published Stacks release with that change.
@@ -33,14 +34,17 @@ StatusHQ judges a route check by its status code only. A search that answers 200
 | Endpoint | 503 when | What to do |
 |---|---|---|
 | `GET /api/health/data` | No release is live, or its build finished more than `MAPS_REFRESH_STALE_DAYS` (45) days ago. The body has the release, build, age and counts per country. | Check the monthly refresh (`/admin/builds`, the build report mail). See #42. |
-| `GET /api/health/search/na`, `/eu` | The region's known query (one a minute, in turn, from `config/mapshq.ts` → `monitoring.queries`) does not have its expected result in the top three, or took longer than `MAPS_MONITORING_BUDGET_MS` (120 ms). The body names the query, the rank and the time. | Run the query through `/v1/suggest`; compare with the golden suite (`buddy maps:golden`). A rank problem after a release is a data regression: roll back (#41). A time problem is runbook 1 or 2. |
+| `GET /api/health/search/na`, `/eu` | The region's known query (one a minute, in turn, from `config/mapshq.ts` → `monitoring.queries`) does not have its expected result in the top three, or took longer than `MAPS_MONITORING_BUDGET_MS` (120 ms). The body names the query, the rank and the time. | Run the query through `/v1/suggest`; compare with the golden suite (`buddy maps:golden`). A rank problem after a release is a data regression: [roll back](../runbooks/rollback.md#index-release). A time problem: [memory](../runbooks/memory.md). |
 | `GET /api/health/tiles` | The hourly tile check found the tiles failed or stale, or did not run in 150 minutes. | Follow `docs/runbooks/tiles.md`. |
 
 Point one StatusHQ monitor at each from a North American and a European location. Each route is rate limited to 60 a minute.
 
-## On-Call Runbooks
-1. **Typesense OOM or Unreachable**: `GET /api/health/ready` shows `search-engine` failing, and `/v1` answers 503 `unavailable` without taking Bun down. Check Typesense's memory (`systemctl status typesense-server`, `./buddy search:status`), restart the service, then watch readiness until `search-engine` is healthy again.
-2. **Tier 2 SQLite Latency Spike**: Check EBS IOPS and the page cache (`free -m`) and the `MAPS_STORE_WORKERS` setting, and look for slow lookups in LogHQ.
-3. **Abuse / Scraping Spike**: Review `/admin/abuse` (`DetectEnumerationJob`), check the WAF's detection log (`docs/operations/waf.md`), and suspend the key or team at `/admin/customers`.
-4. **Tile Freshness Alert**: Follow `docs/runbooks/tiles.md`.
-5. **Stripe Webhook / Billing Desync**: Run `./buddy queue:work` or trigger `ReconcileSubscriptionsJob` to repair state from Stripe.
+## Runbooks
+
+| Situation | Runbook |
+|---|---|
+| The API is down or not ready; Typesense, release files, Postgres or Redis failing | [restart](../runbooks/restart.md) |
+| A deploy or an index release made things worse | [rollback](../runbooks/rollback.md) |
+| Suggest is slow; Typesense or the page cache short of memory | [memory](../runbooks/memory.md) |
+| Traffic spike or scraping, certificate failure, Cloudflare outage, payment webhook backlog | [traffic](../runbooks/traffic.md) |
+| Tile freshness or tile build alerts | [tiles](../runbooks/tiles.md) |

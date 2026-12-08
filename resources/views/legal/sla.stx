@@ -2,7 +2,7 @@
 import { config } from '@stacksjs/config'
 
 const pageTitle = 'Service Level Agreement (SLA)'
-const pageDescription = 'MapsHQ monthly availability targets, restart disclosure, measurement via StatusHQ, and automatic invoice credits.'
+const pageDescription = 'MapsHQ monthly availability targets, restart disclosure, how availability is measured, and automatic invoice credits.'
 const canonicalPath = '/legal/sla'
 const targets = config.mapshq.sla.targets
 </script>
@@ -11,10 +11,17 @@ const targets = config.mapshq.sla.targets
 @section('content')
 <main class="mx-auto px-6 py-12 max-w-4xl">
   <h1 class="mb-4 font-semibold text-3xl text-fg tracking-tight">Service Level Agreement (SLA)</h1>
-  <p class="mb-6 text-base text-fg-muted">
-    Monthly availability is measured continuously by StatusHQ probes across covered <code>/v1</code> endpoints
-    (<code>/v1/suggest</code>, <code>/v1/search</code>, <code>/v1/reverse</code>, <code>/v1/retrieve</code>, <code>/v1/verify</code>, and <code>/v1/tiles.json</code>).
+  <p class="mb-4 text-base text-fg-muted">
+    Monthly availability covers every <code>/v1</code> endpoint (<code>/v1/suggest</code>, <code>/v1/search</code>,
+    <code>/v1/reverse</code>, <code>/v1/retrieve</code>, <code>/v1/verify</code>, <code>/v1/tiles.json</code> and the rest).
+    It is the share of the month's five-minute windows that were good:
   </p>
+  <ul class="mb-6 pl-5 space-y-2 list-disc text-fg-muted text-sm">
+    <li>Every answer the API sends is counted in its window, with whether it was a server error (5xx).</li>
+    <li>Every five minutes, the API's readiness is checked from outside the API process.</li>
+    <li>A window counts as fully unavailable when the API failed its readiness check, or when no check was recorded for it.</li>
+    <li>Otherwise a window counts as unavailable in proportion to its server errors, once it served at least 20 requests.</li>
+  </ul>
 
   <h2 class="mb-2 font-semibold text-fg text-xl">1. Monthly Availability Targets</h2>
   <ul class="mb-6 pl-5 space-y-2 list-disc text-fg-muted text-sm">

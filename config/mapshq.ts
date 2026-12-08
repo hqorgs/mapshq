@@ -96,6 +96,49 @@ const mapshq = {
   },
 
   /**
+   * Service-level objectives and their alerts (#111, `app/Slo/slo.ts`,
+   * docs/operations/slo.md). Every five minutes `EvaluateSloJob` asks the API
+   * site whether it is ready and reads the five-minute request windows
+   * (`request_windows`, written beside `request_stats`). A window counts as
+   * wholly bad when the API was not ready or did not answer, or when nothing
+   * was evaluated for it (the scheduler or the box was down); otherwise its
+   * share of 5xx answers is its badness.
+   *
+   * The availability objective is the one a single box can meet across an
+   * unplanned restart (ADR 0002): 99.5% allows about 3.6 hours a month, and a
+   * Typesense rebuild takes 20 to 70 minutes until degraded mode (#9) exists.
+   */
+  slo: {
+    /** Where the API site answers readiness: the `api` site's own address on the box in production (`API_URL`). */
+    readinessUrl: env.MAPS_SLO_READINESS_URL || (env.API_URL ? `${String(env.API_URL).replace(/\/+$/, '')}/api/health/ready` : ''),
+    readinessTimeoutMs: 3000,
+    windowMinutes: 5,
+    /** Monthly availability of `/v1`, in percent. */
+    availabilityTarget: 99.5,
+    /** Server-side `/v1/suggest` latency objectives, in milliseconds. */
+    suggestP95Ms: 60,
+    suggestP50Ms: 20,
+    /**
+     * Burn-rate alerts: the share of the month's error budget a window spends,
+     * over two windows at once so a blip that is already over does not page.
+     * Fast: 2% of the budget in an hour. Slow: 5% in six hours.
+     */
+    burn: {
+      fast: { rate: 14.4, longMinutes: 60, shortMinutes: 5 },
+      slow: { rate: 6, longMinutes: 360, shortMinutes: 30 },
+    },
+    /** A window with fewer requests than this is judged by readiness alone: two errors in three requests is not an outage. */
+    minRequests: 20,
+    /** The p95 alert: suggest's p95 over this many minutes, once it had at least `latencyMinRequests` requests. */
+    latencyMinutes: 30,
+    latencyMinRequests: 200,
+    /** The queue alert: a job ready to run has waited longer than this. */
+    queueBacklogMinutes: 15,
+    /** Five-minute request windows and SLO checks are kept this long: the monthly SLA run and review read the previous month. */
+    retentionDays: 90,
+  },
+
+  /**
    * Enumeration and scraping detection (#67, `app/Security/enumeration.ts`).
    * Each key's queries are reduced to counters per window (hashed prefixes,
    * lengths, number and proximity cells, never the text), and a scheduled

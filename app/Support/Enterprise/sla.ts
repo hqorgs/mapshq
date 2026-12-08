@@ -3,6 +3,7 @@
  */
 
 import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
 import SlaPeriod from '../../Models/SlaPeriod'
 
 export type SlaTier = 'standard' | 'pro' | 'business' | 'dedicated'
@@ -22,7 +23,8 @@ export async function recordTeamSlaPeriod(params: {
   month: string
   tier: SlaTier
   measuredAvailability: number
-  p95LatencyMs: number
+  /** Null when no suggest request was measured that month. */
+  p95LatencyMs: number | null
   monthlyChargeCents: number
 }): Promise<{ creditPercent: number, creditCents: number, met: boolean }> {
   const target = config.mapshq.sla.targets[params.tier] ?? 99.5
@@ -32,15 +34,18 @@ export async function recordTeamSlaPeriod(params: {
 
   const existing = await SlaPeriod.where('team_id', params.teamId).where('month', params.month).first()
   if (existing) {
-    await SlaPeriod.where('id', existing.id).update({
+    // Through the query builder, so a recomputed month with no suggest
+    // latency clears the old p95 instead of keeping it.
+    await db.updateTable('sla_periods').set({
       tier: params.tier,
-      targetAvailability: target,
-      measuredAvailability: params.measuredAvailability,
-      p95LatencyMs: params.p95LatencyMs,
-      creditPercent,
-      creditCents,
-      appliedAt,
-    })
+      target_availability: target,
+      measured_availability: params.measuredAvailability,
+      p95_latency_ms: params.p95LatencyMs,
+      credit_percent: creditPercent,
+      credit_cents: creditCents,
+      applied_at: appliedAt ?? null,
+      updated_at: new Date().toISOString(),
+    } as never).where('id', '=', Number(existing.id)).execute()
   }
   else {
     await SlaPeriod.create({
@@ -49,7 +54,7 @@ export async function recordTeamSlaPeriod(params: {
       tier: params.tier,
       targetAvailability: target,
       measuredAvailability: params.measuredAvailability,
-      p95LatencyMs: params.p95LatencyMs,
+      p95LatencyMs: params.p95LatencyMs ?? undefined,
       creditPercent,
       creditCents,
       appliedAt,

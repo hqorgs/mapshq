@@ -59,16 +59,35 @@ type Pricing = { key: string, price: number, interval?: 'day' | 'week' | 'month'
 
 const PLAN_TIER: Record<PlanKey, number> = { free: 0, pro: 1, business: 2 }
 
-/** A paid plan's licensed price (`mapshq_pro_monthly`), or 422. */
-function paidPricing(pricingKey: unknown): { key: string, plan: PlanKey, interval: 'month' | 'year', monthly: number } {
+interface PaidPricing { key: string, plan: PlanKey, interval: 'month' | 'year', monthly: number }
+
+/** A paid plan's licensed price (`mapshq_pro_monthly`), or null for anything else. */
+function findPaidPricing(pricingKey: unknown): PaidPricing | null {
   const key = typeof pricingKey === 'string' ? pricingKey : ''
   const plan = findPlan(key) as { key?: string, free?: boolean, pricing?: Pricing[] } | undefined
   const entry = plan?.pricing?.find(p => p.key === key)
   if (!plan || !entry || entry.meter || plan.free)
-    throw new HttpError(422, `"${key}" is not a paid plan price. Use one of: ${paidPricingKeys().join(', ')}.`)
+    return null
   const interval = entry.interval === 'year' ? 'year' : 'month'
   const months = interval === 'year' ? 12 : 1
   return { key, plan: plan.key as PlanKey, interval, monthly: entry.price / months }
+}
+
+/** A paid plan's licensed price (`mapshq_pro_monthly`), or 422. */
+function paidPricing(pricingKey: unknown): PaidPricing {
+  const pricing = findPaidPricing(pricingKey)
+  if (!pricing)
+    throw new HttpError(422, `"${typeof pricingKey === 'string' ? pricingKey : ''}" is not a paid plan price. Use one of: ${paidPricingKeys().join(', ')}.`)
+  return pricing
+}
+
+/**
+ * What a subscription price charges a month, in cents: a yearly price over
+ * twelve, 0 for a price that is not a paid plan's licensed price. SLA credits
+ * (#197) are a share of this.
+ */
+export function monthlyChargeCents(pricingKey: string | null | undefined): number {
+  return Math.round(findPaidPricing(pricingKey)?.monthly ?? 0)
 }
 
 /** Every licensed price of a paid plan. */

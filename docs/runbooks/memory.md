@@ -1,0 +1,63 @@
+# Runbook: memory pressure and slow suggest (#111)
+
+Alerts: `suggest-p95` (ticket), and the `memory.high` or `oom-kill` lines that other runbooks
+send here.
+
+Suggest's latency budget assumes three things fit in memory at once: Typesense's street index,
+the Bun processes, and the Tier 2 address files in the page cache. When one grows, the page
+cache shrinks first and Tier 2 reads start going to disk. That shows as a slow p95 well before
+anything is killed. The budget is in `config/cloud.ts` and ADR 0001.
+
+## 1. Where the time goes
+
+```bash
+curl -s https://api.mapshq.org/api/health/ready | jq '.services[] | {name, latencyMs}'
+./buddy search:status
+```
+
+- The p95 in the alert is server-side over the last 30 minutes; the request windows break it down
+  by window (`request_windows` with route `/v1/suggest`).
+- Slow everywhere, with Typesense's probe slow too: Typesense (step 2).
+- Typesense fast, suggests with a house number slow: Tier 2 reads (step 3).
+- Started with a release going live: the new release is bigger. Compare document counts in
+  `search:status` with the previous release; see [rollback](rollback.md#index-release).
+
+## 2. Typesense
+
+```bash
+systemctl status typesense                     # memory against its MemoryHigh and MemoryMax
+systemctl show typesense -p MemoryCurrent -p MemoryHigh -p MemoryMax
+```
+
+- Near `MemoryHigh`: systemd is reclaiming from it and it slows down. Past `MemoryMax` it is
+  killed, and every start reloads the whole index ([restart](restart.md#3-typesense)).
+- More than one `streets_*` collection in `search:status`: old releases are still loaded (#41).
+  Each holds a full copy of the index. Remove all but the live one (see
+  [rollback](rollback.md#index-release)); this is usually the whole problem.
+- One collection and still too big: the index outgrew its budget. Raise the limit in the host's
+  configuration only if the host has the room (other HQ apps share it), and record it in ADR 0001's
+  budget. Otherwise reduce the index, as #221 did.
+
+## 3. Tier 2 reads
+
+```bash
+free -m                                        # buff/cache is the page cache
+du -sh "$(jq -r .dir /data/maps/current.json)"  # the Tier 2 files that should fit in it
+```
+
+- Page cache much smaller than the Tier 2 files: something else is using the memory. `systemctl
+  status 'mapshq-*'` and the other HQ apps' units show each one's share.
+- Plenty of page cache, still slow: the lookups are queueing. `MAPS_STORE_WORKERS` (default 2)
+  sets how many workers read Tier 2; raise it only if the CPUs are not already busy (`top`).
+
+## 4. The Bun processes
+
+`main` and `api` each have a `MemoryHigh` in `config/cloud.ts` (256M and 384M). The journal says
+when one is throttled or killed (`journalctl -u 'mapshq-api@*' | grep -i memory`). A process that
+keeps growing until it is killed is a leak: open an issue with the BugHQ and journal evidence,
+and restart it meanwhile.
+
+## After
+
+Note what used the memory in the monthly review. If the budget changed, update `config/cloud.ts`,
+ADR 0001 and `docs/operations/capacity-and-cost.md` together.

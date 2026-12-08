@@ -1980,6 +1980,24 @@ declare module '@stacksjs/database' {
       latency_le1000: number
       latency_over: number
     }
+    request_windows: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      window_start: string
+      route: string
+      count: number
+      errors: number
+      latency_le10: number
+      latency_le25: number
+      latency_le50: number
+      latency_le100: number
+      latency_le250: number
+      latency_le500: number
+      latency_le1000: number
+      latency_over: number
+    }
     requests: {
       // columns
       id: number
@@ -2119,6 +2137,17 @@ declare module '@stacksjs/database' {
       credit_percent: number
       credit_cents: number
       applied_at: string
+    }
+    slo_checks: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      window_start: string
+      ready: number
+      failing: string
+      queue_wait_minutes: number
+      firing: string
     }
     sms_opt_outs: {
       // columns

@@ -32,16 +32,16 @@ export default defineModel({
     },
     targetAvailability: {
       fillable: true,
-      validation: { rule: schema.number().min(0).max(100) },
+      validation: { rule: schema.float().min(0).max(100) },
     },
     measuredAvailability: {
       fillable: true,
-      validation: { rule: schema.number().min(0).max(100) },
+      validation: { rule: schema.float().min(0).max(100) },
     },
+    // The month's suggest p95 (#111); unset when no suggest request was measured.
     p95LatencyMs: {
       fillable: true,
-      default: 0,
-      validation: { rule: schema.number().min(0) },
+      validation: { rule: schema.number().min(0).optional() },
     },
     creditPercent: {
       fillable: true,

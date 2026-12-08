@@ -70,7 +70,8 @@ export interface PruneReport {
   orphanedTeams: TeamErasure[]
 }
 
-function deleted(result: unknown): number {
+/** The rows a delete removed, from its `executeTakeFirst()` result. */
+export function deleted(result: unknown): number {
   return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0)
 }
 
