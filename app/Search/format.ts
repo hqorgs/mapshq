@@ -60,12 +60,13 @@ function validCenter(point: LatLng | undefined): point is LatLng {
 
 /** The alternate display names for the request language, when the profile speaks it. */
 function namesFor(candidate: ResultCandidate, profile: CountryProfile, language?: string): { street?: string, locality?: string } {
-  if (!language || !candidate.names)
+  const table = candidate.names ?? candidate.document.display?.names
+  if (!language || !table)
     return {}
   const primary = foldText(language).split(' ')[0] ?? ''
   if (!profile.languages.includes(primary as never))
     return {}
-  return candidate.names[primary] ?? {}
+  return table[primary] ?? {}
 }
 
 /**

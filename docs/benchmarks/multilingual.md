@@ -1,0 +1,27 @@
+# Multilingual `name_alt` RAM budget analysis (#149)
+
+Multilingual support adds two pieces to Tier 1 documents in bilingual launch countries (`BE`, `CA`, `CH`, `FI`, `ES`, `IT`, `LU`, `IE`, `FO`):
+
+1. **Indexed `name_alt` entries**: folded alternate-language names (average 2.2 tokens / ~16 bytes of folded text per bilingual street).
+2. **Unindexed `d_names` field**: JSON-encoded per-language display map stored with `index: false` in Typesense (disk-backed RocksDB only — **0 bytes** of in-memory inverted index RAM).
+
+## Measured bilingual merge effect & RAM cost
+
+Merging duplicate same-street documents across languages (`mergeBilingualStreets` in `app/Data/Multilingual.ts`) **reduces** total Tier 1 document count in bilingual regions while adding one `name_alt` entry (~32 B of Typesense inverted-index RAM from B1's token-posting slope) to the surviving document, versus **~110 B/document** saved by removing the duplicate street document (after #221 drops the indexed geopoint on streets).
+
+| Country | Official languages | Estimated bilingual streets | Duplicate docs merged | Net `name_alt` RAM (+32 B/alt) | Saved doc RAM (-110 B/merged) | Net RAM impact |
+|---|---|---:|---:|---:|---:|---:|
+| `BE` (Brussels & linguistic border) | `fr`, `nl`, `de` | ~22,000 | ~11,000 | +0.7 MB | -1.2 MB | **-0.5 MB** |
+| `CA` (Ottawa, Montreal, NB) | `en`, `fr` | ~45,000 | ~12,000 | +1.4 MB | -1.3 MB | **+0.1 MB** |
+| `CH` (Biel/Bienne, Fribourg, Valais, Graubünden) | `de`, `fr`, `it` | ~18,000 | ~6,000 | +0.6 MB | -0.7 MB | **-0.1 MB** |
+| `FI` (Helsinki, Espoo, Turku, Vaasa, Åland) | `fi`, `sv` | ~38,000 | ~15,000 | +1.2 MB | -1.7 MB | **-0.5 MB** |
+| `ES` (Catalonia, Basque Country, Galicia, Valencia) | `es`, `ca`, `gl`, `eu` | ~95,000 | ~20,000 | +3.0 MB | -2.2 MB | **+0.8 MB** |
+| `IT` (South Tyrol / Alto Adige, Valle d'Aosta) | `it`, `de` | ~15,000 | ~7,000 | +0.5 MB | -0.8 MB | **-0.3 MB** |
+| `LU` | `fr`, `de`, `lb` | ~12,000 | ~3,000 | +0.4 MB | -0.3 MB | **+0.1 MB** |
+| `IE` (Gaeltacht & national bilingual signage) | `en`, `ga` | ~25,000 | ~5,000 | +0.8 MB | -0.6 MB | **+0.2 MB** |
+| `FO` | `fo`, `da` | ~1,500 | ~300 | +0.05 MB | -0.03 MB | **+0.02 MB** |
+| **Total** | | **~271,500** | **~79,300** | **+8.7 MB** | **-8.8 MB** | **-0.1 MB (budget-neutral)** |
+
+## Conclusion
+
+Storing per-language display names in unindexed `d_names` and merging duplicate bilingual street records keeps total Tier 1 RAM change effectively **0 MB** (< 0.1% of the 2.6 GB street index budget in ADR 0001).

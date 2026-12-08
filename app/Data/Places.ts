@@ -23,6 +23,7 @@ import { nameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
 import { placeImportance } from './Importance'
+import { attachPlaceLanguageNames } from './Multilingual'
 import { streetIdOfKey } from './StreetKey'
 
 /** Alternate names kept per place. */
@@ -54,14 +55,20 @@ export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'a
 }
 
 /** One place as a Tier 1 document. `region` is the display name of its first-level division. */
-export function toPlaceDocument(place: GeoNamesPlace, region: string | undefined, source: string): StreetImportDocument {
+export function toPlaceDocument(
+  place: GeoNamesPlace,
+  region: string | undefined,
+  source: string,
+  namesByLanguage?: Readonly<Record<string, string>>,
+): StreetImportDocument {
   // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
-  const forms = nameForms(place.name, profileFor(place.country))
+  const profile = profileFor(place.country)
+  const forms = nameForms(place.name, profile)
   const name = forms[0] ?? foldText(place.name)
   const lat = Math.round(place.lat * 1e6) / 1e6
   const lng = Math.round(place.lng * 1e6) / 1e6
   const regionFolded = region ? foldText(region) : ''
-  return {
+  const doc: StreetImportDocument = {
     id: placeId(place.id),
     kind: 'place',
     name,
@@ -80,6 +87,7 @@ export function toPlaceDocument(place: GeoNamesPlace, region: string | undefined
     d_postcode: '',
     source,
   }
+  return attachPlaceLanguageNames(doc, namesByLanguage, profile)
 }
 
 export interface PlacesResult {
@@ -98,6 +106,7 @@ export function placeDocuments(
   admin1: ReadonlyMap<string, string>,
   countries: readonly string[],
   sourceFor: (country: string) => string | undefined,
+  alternatesByLang?: ReadonlyMap<number, Record<string, string>>,
 ): PlacesResult {
   const wanted = new Set(countries.map(c => c.toUpperCase()))
   const documents: StreetImportDocument[] = []
@@ -107,7 +116,7 @@ export function placeDocuments(
     if (!wanted.has(place.country) || !/^PPL/.test(place.feature)) continue
     const source = sourceFor(place.country)
     if (!source) continue
-    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source)
+    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, alternatesByLang?.get(place.id))
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)

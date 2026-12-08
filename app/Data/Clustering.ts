@@ -35,6 +35,7 @@ import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
+import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
@@ -158,16 +159,29 @@ ORDER BY a.doc_id`
 }
 
 /** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
-export function tier2InputSql(conflated: string, cellmap: string, out: string): string {
+export function tier2InputSql(conflated: string, cellmap: string, out: string, mergemap?: string): string {
   // Tier 2 has no `unknown` placement: an unstated placement is stored as `rooftop`, the level of
   // detail Overture's registers give (ADR 0003, decision 9); a parcel or range stays what it is.
+  const mergeCte = mergemap
+    ? `,
+  bm AS (
+    SELECT CAST(old_id AS BIGINT) AS old_id, CAST(new_id AS BIGINT) AS new_id
+    FROM read_json(${quoteSql(mergemap)}, format = 'newline_delimited', columns = {old_id: 'VARCHAR', new_id: 'VARCHAR'})
+  )`
+    : ''
+  const mergeJoin = mergemap
+    ? `\n  LEFT JOIN bm ON bm.old_id = coalesce(m.doc_id, c.street_id)`
+    : ''
+  const resolvedId = mergemap
+    ? `coalesce(bm.new_id, m.doc_id, c.street_id)`
+    : `coalesce(m.doc_id, c.street_id)`
   return `COPY (
   WITH m AS (
     SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
     FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
-  )
+  )${mergeCte}
   SELECT
-    coalesce(m.doc_id, c.street_id) AS street_id,
+    ${resolvedId} AS street_id,
     c.number AS house_number,
     c.unit,
     c.postcode,
@@ -182,7 +196,7 @@ export function tier2InputSql(conflated: string, cellmap: string, out: string): 
     -- The street as written, which keys address verification's index (#141).
     c.street
   FROM read_parquet(${quoteSql(conflated)}) c
-  LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}
+  LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}${mergeJoin}
   WHERE NOT c.duplicate AND c.number IS NOT NULL
   ORDER BY street_id, house_number, unit, source, lat_e6, lng_e6
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
@@ -271,6 +285,8 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     const f = profile ? canonicalStreet(half, profile).name : foldText(half)
     if (f) altSet.add(f)
   }
+  const langExtracted = extractStreetLanguageNames(display, dLocality, profile)
+  for (const a of langExtracted.alt) altSet.add(a)
   altSet.delete(name)
   altSet.delete('')
 
@@ -299,6 +315,7 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     d_locality: dLocality,
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
+    ...(Object.keys(langExtracted.names).length > 0 ? { d_names: langExtracted.names } : {}),
     source: row.source,
   }
 }
@@ -345,6 +362,8 @@ export interface ClusterReport {
   conflatedSha256: string
   streetKeys: number
   splitStreets: number
+  /** Duplicate same-street documents merged across official languages (#149). */
+  bilingualMerged?: number
   documents: number
   villageDocuments: number
   addresses: number
@@ -389,6 +408,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   mkdirSync(dir, { recursive: true })
   mkdirSync(join(buildDir, 'addresses'), { recursive: true })
   const cellmap = join(dir, 'cellmap.tmp.ndjson')
+  const mergemap = join(dir, 'mergemap.tmp.ndjson')
   const splitText = join(dir, 'split-keys.tmp.ndjson')
   const docsOut = countryDocsFile(buildDir, country)
   const docsTmp = `${docsOut}.tmp`
@@ -398,9 +418,12 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
 
   let streetKeys = 0
   let splitStreets = 0
+  let bilingualMerged = 0
   let documents = 0
   let villages = 0
   let addresses = 0
+  const countryProfile = profileFor(country)
+  const isBilingual = Boolean(countryProfile && countryProfile.languages.length > 1)
   try {
     await progress(5, `${country}: clustering points by street`)
     const splitRegistry = new StreetIdRegistry()
@@ -446,20 +469,50 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     rmSync(splitText, { force: true })
 
     await progress(35, `${country}: writing documents`)
-    async function* lines(): AsyncGenerator<string> {
+    let hasMergeMap = false
+    let written: { sha256: string, lines: number, bytes: number }
+    if (isBilingual) {
+      const collected: StreetImportDocument[] = []
       for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap))) {
         const doc = toDocument(row)
-        documents++
-        addresses += doc.n_addr
         if (!(row.street ?? '').trim()) villages++
-        yield JSON.stringify(doc)
+        collected.push(doc)
       }
+      const merged = mergeBilingualStreets(collected)
+      bilingualMerged = merged.mergedCount
+      if (merged.redirects.size > 0) {
+        const mw = freshWriter(mergemap)
+        for (const [oldId, newId] of merged.redirects)
+          mw.write(`${JSON.stringify({ old_id: oldId, new_id: newId })}\n`)
+        await mw.end()
+        hasMergeMap = true
+      }
+      async function* mergedLines(): AsyncGenerator<string> {
+        for (const doc of merged.documents) {
+          documents++
+          addresses += doc.n_addr
+          yield JSON.stringify(doc)
+        }
+      }
+      written = await writeZstdLines(mergedLines(), docsTmp)
     }
-    const written = await writeZstdLines(lines(), docsTmp)
+    else {
+      async function* lines(): AsyncGenerator<string> {
+        for await (const row of duckdbRows<DocumentRow>(documentsSql(conflated, cellmap))) {
+          const doc = toDocument(row)
+          documents++
+          addresses += doc.n_addr
+          if (!(row.street ?? '').trim()) villages++
+          yield JSON.stringify(doc)
+        }
+      }
+      written = await writeZstdLines(lines(), docsTmp)
+    }
 
     await progress(75, `${country}: writing Tier 2 input`)
-    await duckdbExec(`SET preserve_insertion_order=true; ${tier2InputSql(conflated, cellmap, tier2Tmp)};`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${tier2InputSql(conflated, cellmap, tier2Tmp, hasMergeMap ? mergemap : undefined)};`)
     rmSync(cellmap, { force: true })
+    rmSync(mergemap, { force: true })
     const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(tier2Tmp)})`))
     renameSync(docsTmp, docsOut)
     renameSync(tier2Tmp, tier2Out)
@@ -471,6 +524,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       conflatedSha256: await sha256File(conflated),
       streetKeys,
       splitStreets,
+      ...(bilingualMerged > 0 ? { bilingualMerged } : {}),
       documents,
       villageDocuments: villages,
       addresses,
@@ -487,7 +541,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     return { report, skipped: false }
   }
   finally {
-    for (const f of [cellmap, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
+    for (const f of [cellmap, mergemap, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
   }
 }
 

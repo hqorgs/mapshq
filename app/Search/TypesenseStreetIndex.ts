@@ -136,6 +136,7 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'd_region', type: 'string', index: false, optional: true },
     { name: 'd_postcode', type: 'string', index: false, optional: true },
     { name: 'd_localities', type: 'string[]', index: false, optional: true },
+    { name: 'd_names', type: 'string', index: false, optional: true },
     { name: 'bbox', type: 'float[]', index: false, optional: true },
     { name: 'n_addr', type: 'int32', index: false, optional: true },
     { name: 'source', type: 'string', index: false, optional: true },
@@ -177,6 +178,7 @@ function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.display?.region !== undefined ? { d_region: doc.display.region } : {}),
     ...(doc.display?.postcode !== undefined ? { d_postcode: doc.display.postcode } : {}),
     ...(doc.display?.localities?.length ? { d_localities: doc.display.localities } : {}),
+    ...(doc.display?.names && Object.keys(doc.display.names).length ? { d_names: JSON.stringify(doc.display.names) } : {}),
     ...(doc.bbox ? { bbox: doc.bbox } : {}),
     ...(doc.addresses !== undefined ? { n_addr: doc.addresses } : {}),
     ...(doc.source ? { source: doc.source } : {}),
@@ -200,13 +202,22 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   if (raw.name_alt?.length) doc.name_alt = raw.name_alt
   if (raw.region?.length) doc.region = raw.region
   if (raw.postcodes?.length) doc.postcodes = raw.postcodes
-  if (raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length) {
+  if (raw.d_street !== undefined || raw.d_locality !== undefined || raw.d_region !== undefined || raw.d_postcode !== undefined || raw.d_localities?.length || raw.d_names !== undefined) {
     const display: NonNullable<StreetDocument['display']> = {}
     if (raw.d_street !== undefined) display.street = raw.d_street
     if (raw.d_locality !== undefined) display.locality = raw.d_locality
     if (raw.d_region !== undefined) display.region = raw.d_region
     if (raw.d_postcode !== undefined) display.postcode = raw.d_postcode
     if (raw.d_localities?.length) display.localities = raw.d_localities
+    if (typeof raw.d_names === 'string' && raw.d_names) {
+      try {
+        display.names = JSON.parse(raw.d_names) as Record<string, { street?: string, locality?: string }>
+      }
+      catch {}
+    }
+    else if (raw.d_names && typeof raw.d_names === 'object') {
+      display.names = raw.d_names as Record<string, { street?: string, locality?: string }>
+    }
     doc.display = display
   }
   if (raw.bbox) doc.bbox = raw.bbox
