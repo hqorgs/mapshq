@@ -5,6 +5,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
 import { parseGeoParams } from '../../Search/params'
 import { documentedParams } from '../../Search/paramDocs'
+import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { debugAllowed } from '../../Search/debug'
@@ -43,7 +44,7 @@ export default new Action({
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
-    200: { description: 'Results: `{ results, attribution, storage }` with ts-maps `GeocodingResult` items' },
+    200: { description: 'Results: `{ results, attribution, storage }` with ts-maps `GeocodingResult` items', schema: RESULT_ENVELOPE_SCHEMA },
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {

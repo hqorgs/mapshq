@@ -9,6 +9,7 @@ import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
 import { documentedParams } from '../../Search/paramDocs'
+import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 
 /**
  * Resolve the canonical feature id from the request.
@@ -46,7 +47,7 @@ export default new Action({
   validationResponse: errors => validationProblem(errors, getTraceId()),
 
   responses: {
-    200: { description: 'The feature: `{ results: [GeocodingResult], attribution, storage }`' },
+    200: { description: 'The feature: `{ results: [GeocodingResult], attribution, storage }`', schema: RESULT_ENVELOPE_SCHEMA },
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'not_found', 'gone', 'unavailable', 'internal_error'),
   },
   responseHeaders: {

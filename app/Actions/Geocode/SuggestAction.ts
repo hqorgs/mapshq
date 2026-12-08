@@ -5,6 +5,7 @@ import { clientAddress, getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseGeoParams } from '../../Search/params'
 import { documentedParams } from '../../Search/paramDocs'
+import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
@@ -48,7 +49,7 @@ export default new Action({
 
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
-    200: { description: 'Suggestions: `{ results, attribution }` with ts-maps `GeocodingResult` items' },
+    200: { description: 'Suggestions: `{ results, attribution }` with ts-maps `GeocodingResult` items', schema: RESULT_ENVELOPE_SCHEMA },
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {

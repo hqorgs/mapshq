@@ -5,6 +5,7 @@ import { schema } from '@stacksjs/validation/runtime'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { parseGeoParams, parsePoint } from '../../Search/params'
 import { documentedParams } from '../../Search/paramDocs'
+import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 import { DEFAULT_REVERSE_CONFIG, reverse } from '../../Search/reverse'
 import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
@@ -27,7 +28,7 @@ export default new Action({
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
-    200: { description: 'Nearest features: `{ results, attribution }` with ts-maps `GeocodingResult` items, closest first' },
+    200: { description: 'Nearest features: `{ results, attribution }` with ts-maps `GeocodingResult` items, closest first', schema: RESULT_ENVELOPE_SCHEMA },
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
