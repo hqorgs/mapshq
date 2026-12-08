@@ -1,7 +1,16 @@
 import type { SecurityConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 import { ApiError, problemResponse } from '../app/Support/ApiError'
+import auth from './auth'
 import mapshq from './mapshq'
+
+/**
+ * Key scopes only a secret key can hold (app/Support/apiKeys.ts: every scope
+ * outside `PUBLISHABLE_SCOPES`). Listed here, not imported, because that
+ * module reaches `@stacksjs/auth`, which reads this config;
+ * tests/unit/config/openapi-security.test.ts keeps the two in step.
+ */
+export const SECRET_ONLY_SCOPES = ['verify', 'batch', 'datasets', 'datasets:write', 'accounts:manage', 'usage:read', 'debug'] as const
 
 /**
  * **Services**
@@ -28,6 +37,41 @@ export default {
     // of model names picks exactly those (['own', 'Product'] adds one framework
     // model to yours). STACKS_MODEL_APIS overrides it. See #2866 and #2954.
     models: 'own',
+
+    // How the OpenAPI document describes MapsHQ keys (#65). `mapsKey` and
+    // `compatKey` take the key in the header; a publishable key may instead be
+    // `key` in the URL (tile and embed URLs), and the Mapbox-compatible routes
+    // also read `access_token`. The playground runs on the signed-in session,
+    // which its `auth` middleware already documents.
+    openapi: {
+      securitySchemes: {
+        mapsHqKey: {
+          type: 'apiKey',
+          in: 'header',
+          name: auth.apiKeys.header,
+          description: `A MapsHQ key: \`${auth.apiKeys.prefixes.publishable}…\` (publishable, origin-restricted, for browsers) or \`${auth.apiKeys.prefixes.secret}…\` (secret, for servers). Each route needs a key with its scope: geocode, verify, batch, tiles or routing.`,
+        },
+        mapsHqKeyQuery: {
+          type: 'apiKey',
+          in: 'query',
+          name: 'key',
+          description: 'A publishable key in the URL, for tile and embed URLs. A secret key here is refused with `secret_key_in_url`.',
+        },
+        mapboxAccessToken: {
+          type: 'apiKey',
+          in: 'query',
+          name: 'access_token',
+          description: 'A publishable MapsHQ key where a Mapbox client sends its token (the `/compat/mapbox` routes).',
+        },
+      },
+      middleware: {
+        mapsKey: ['mapsHqKey', 'mapsHqKeyQuery'],
+        // Scopes a publishable key cannot hold take a secret key, header only.
+        ...Object.fromEntries(SECRET_ONLY_SCOPES.map(scope => [`mapsKey:${scope}`, 'mapsHqKey'])),
+        compatKey: ['mapsHqKey', 'mapsHqKeyQuery', 'mapboxAccessToken'],
+        playgroundKey: null,
+      },
+    },
   },
 
   // Application rate limits (route `.rateLimit()`, `rateLimit()`, the login
