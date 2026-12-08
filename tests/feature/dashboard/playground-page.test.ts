@@ -58,6 +58,20 @@ describe('playground page (#124)', () => {
     expect(html).toContain('data-stx-vendor="ts-maps/styles.css"')
   })
 
+  // #130: the map's `await import('ts-maps')` is a registry of its own,
+  // fetched when the map is first shown, so the page's first paint does not
+  // wait for the map library (stacksjs/stx#2332, stx 0.2.1021).
+  it('loads ts-maps only when the map asks for it', async () => {
+    const served = await renderTemplate(page, { options: { ...await loadStxConfig(), buildMode: 'serve' } as never, context: { query: {} } })
+    const loader = served.match(/<script[^>]*data-stx-lazy-modules[^>]*>([\s\S]*?)<\/script>/)
+    expect(loader).not.toBeNull()
+    const lazySrc = loader![1]!.match(/s\["npm:ts-maps"\]="([^"]+)"/)?.[1]
+    expect(lazySrc).toMatch(/^\/_stx\/modules\.[0-9a-f]+\.js$/)
+    const pageModules = served.match(/<script[^>]*data-stx-modules[^>]*src="([^"]+)"/)?.[1]
+    expect(pageModules).toBeDefined()
+    expect(pageModules).not.toBe(lazySrc)
+  }, 120_000)
+
   it('never puts a key in the page, even one a link carried', () => {
     expect(html).not.toMatch(/mapshq_(sk|pk)_/)
     expect(html).not.toContain('someone-elses')

@@ -9,6 +9,11 @@
   Events: `pick` with { lat, lng } for a click on the map, and `choose` with a
   result's index for a click on its dot.
 
+  ts-maps is loaded with `await import('ts-maps')` when the map is first
+  shown, so the dashboard's first paint does not wait for it (#130): stx
+  0.2.1021 bundles that call into a registry of its own, fetched once on
+  demand (stacksjs/stx#2332).
+
   The map imports the ts-maps stylesheet itself. stx 0.2.1012 does not yet put
   it on the page: signal scripts are bundled without the vendor-CSS step
   (dist/signal-processing.js 936-975), and the bundler registers the bare
@@ -20,7 +25,9 @@ export const tiles = $props.tiles || ''
 
 <script client>
 import 'ts-maps/styles.css'
-import { circleMarker, layerGroup, Map as MapView, rectangle, styles } from 'ts-maps'
+import type { layerGroup, Map as MapView } from 'ts-maps'
+
+type TsMaps = typeof import('ts-maps')
 
 interface MapState {
   active?: boolean
@@ -37,11 +44,14 @@ const mapEl = useRef<HTMLDivElement>('mapEl')
 const ready = state(false)
 // The basemap follows the page's colour mode (#130), and switches with it.
 const colorMode = useDark()
+let lib: TsMaps | null = null
+let loading: Promise<TsMaps> | null = null
+let destroyed = false
 let map: MapView | null = null
 let stopTheme: (() => void) | null = null
 let overlay: ReturnType<typeof layerGroup> | null = null
 
-function build(): void {
+async function build(): Promise<void> {
   const container = mapEl.value
   if (!container)
     return
@@ -49,22 +59,34 @@ function build(): void {
     map.invalidateSize()
     return
   }
+  // One load however often the map is shown before it arrives.
+  loading ??= import('ts-maps')
+  const loaded = await loading
+  if (destroyed || map)
+    return
+  lib = loaded
   const baseUrl = container.dataset.tiles || undefined
-  const basemap = () => styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
-  map = new MapView(container, { center: [45, -40], zoom: 2, style: basemap() })
+  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
+  map = new loaded.Map(container, { center: [45, -40], zoom: 2, style: basemap() })
   stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
-  overlay = layerGroup().addTo(map)
+  overlay = loaded.layerGroup().addTo(map)
   map.on('click', (e: any) => emit('pick', { lat: e.latlng.lat, lng: e.latlng.lng }))
   ready.set(true)
 }
 
 // Built once the page shows it: a map made inside a hidden container has no size.
 effect(() => {
-  if (view()?.active)
-    nextTick(build)
+  if (view()?.active) {
+    nextTick(() => build().catch((error: unknown) => {
+      // A failed load is tried again the next time the map is shown.
+      loading = null
+      console.error('[playground] The map could not load', error)
+    }))
+  }
 })
 
 onDestroy(() => {
+  destroyed = true
   stopTheme?.()
   stopTheme = null
   map?.remove()
@@ -76,8 +98,9 @@ effect(() => {
   const v = view() || {}
   const list = v.results || []
   const chosen = v.selected ?? -1
-  if (!ready() || !overlay)
+  if (!ready() || !overlay || !lib)
     return
+  const { circleMarker, rectangle } = lib
   const layers = overlay
   layers.clearLayers()
   if (v.bbox)

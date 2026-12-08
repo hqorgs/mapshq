@@ -97,6 +97,9 @@ function componentSource(file: string): string {
 const stxTakes = {
   pricingLabels: componentSource('pricing/pricing.ts').includes('export function pricingLabels'),
   themeToggleLabel: componentSource('theme-toggle/ThemeToggle.stx').includes('$props.label'),
+  // Segments drawn on the server (stacksjs/stx b8075427f33); before that the
+  // billing-period toggle's words reach the page only once a browser runs.
+  serverSegments: componentSource('segmented-control/SegmentedControl.stx').includes('serverSegments'),
 }
 const awaitingStx = (key: string): boolean =>
   (!stxTakes.pricingLabels && key.startsWith('pricing.labels.'))
@@ -197,8 +200,10 @@ describe('locales (#130)', () => {
     expect(text).toContain('1,50 $ je 1.000')
     expect(text).toContain('80 % und 100 %')
     if (stxTakes.pricingLabels) {
-      for (const key of ['pricing.labels.monthly', 'pricing.labels.not_included', 'pricing.labels.per_month'])
+      for (const key of ['pricing.labels.not_included', 'pricing.labels.per_month'])
         expect(text).toContain(de.get(key)!)
+      if (stxTakes.serverSegments)
+        expect(text).toContain(de.get('pricing.labels.monthly')!)
     }
   }, 60_000)
 
