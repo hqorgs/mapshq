@@ -129,7 +129,7 @@ export function mountLiveDemo(el: LiveDemoElements, options: LiveDemoOptions): L
         return
       const point: [number, number] = [result.center.lat, result.center.lng]
       if (!map) {
-        const basemap = () => styles.mapshq({ ...(options.tiles ? { baseUrl: options.tiles } : {}), theme: options.isDark?.() ? 'dark' : 'light' })
+        const basemap = () => styles.mapshq({ ...(options.tiles ? { baseUrl: options.tiles } : {}), ...(options.apiKey ? { key: options.apiKey } : {}), theme: options.isDark?.() ? 'dark' : 'light' })
         map = new TsMap(container, { center: point, zoom: 15, style: basemap() })
         const stopTheme = options.onThemeChange?.(() => map?.setStyle(basemap()))
         if (stopTheme)

@@ -14,7 +14,7 @@ import { projectOwner } from '../Support/apiKeys'
 
 interface Options { project?: string }
 
-/** The demo key's restrictions: geocoding only, from the configured origins only. */
+/** The demo key's restrictions: geocoding and tiles only, from the configured origins only. */
 export function demoKeyOptions(projectId: number): Parameters<typeof createApiKey>[0] {
   const origins = config.mapshq.demo.origins
   if (!origins.length)
@@ -23,7 +23,7 @@ export function demoKeyOptions(projectId: number): Parameters<typeof createApiKe
     owner: projectOwner(projectId),
     name: 'Home page demo',
     kind: 'publishable',
-    scopes: ['geocode'],
+    scopes: ['geocode', 'tiles'],
     allowedOrigins: [...origins],
   }
 }

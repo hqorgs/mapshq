@@ -63,9 +63,9 @@ beforeEach(() => {
 })
 
 describe('the demo key (#115)', () => {
-  it('is a geocode-only publishable key, limited to the site\'s origins', async () => {
+  it('is a geocode+tiles publishable key, limited to the site\'s origins', async () => {
     const options = demoKeyOptions(1)
-    expect(options).toMatchObject({ kind: 'publishable', scopes: ['geocode'], allowedOrigins: demo.origins })
+    expect(options).toMatchObject({ kind: 'publishable', scopes: ['geocode', 'tiles'], allowedOrigins: demo.origins })
     expect(demo.origins).toContain('https://mapshq.org')
     const res = await http.get('/v1/suggest', { query: { q: 'pennsy', key: demoKey }, headers: { Origin: 'https://shop.example' } })
     expect(res.status).toBe(403)
