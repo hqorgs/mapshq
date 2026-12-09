@@ -1,0 +1,373 @@
+<script client>
+import { createStudioApi, createStudioSession, getStudioCraft, nativeInputText } from '../functions/native/session'
+
+interface ProjectRow {
+  uuid: string
+  name: string
+}
+
+interface KeyRow {
+  id: string
+  name: string
+  kind: 'publishable' | 'secret' | string
+  hint: string
+  scopes: string[]
+  allowedOrigins: string[] | null
+  lastUsedAt: string | null
+  createdAt: string | null
+  revokedAt: string | null
+}
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+const projects = state<ProjectRow[]>([])
+const activeProjectId = state('')
+const keys = state<KeyRow[]>([])
+const selectedKeys = state<string[]>([])
+const loading = state(true)
+const errorText = state('')
+const notice = state('')
+
+// Create-key sheet state
+const createOpen = state(false)
+const newName = state('')
+const newKind = state<'publishable' | 'secret'>('publishable')
+const newScopes = state('geocode')
+const newOrigins = state('')
+const creating = state(false)
+
+// One-time full key display after creation or rotation; never persisted
+const revealedKey = state('')
+
+const columns = [
+  { id: 'name', title: 'Name', width: 160 },
+  { id: 'kind', title: 'Type', width: 100 },
+  { id: 'hint', title: 'Key', width: 180 },
+  { id: 'restrictions', title: 'Restrictions', width: 180 },
+  { id: 'lastUsed', title: 'Last used', width: 120 },
+  { id: 'created', title: 'Created', width: 120 },
+]
+
+const kindOptions = [
+  { label: 'Publishable (browser/mobile)', value: 'publishable' },
+  { label: 'Secret (server)', value: 'secret' },
+]
+
+const projectOptions = derived(() => projects().map(p => ({ label: p.name, value: p.uuid })))
+const selectedKeyRow = derived(() => {
+  const id = selectedKeys()[0]
+  return id ? keys().find(k => k.id === id) ?? null : null
+})
+
+function summarizeRestrictions(row: KeyRow): string {
+  const origins = row.allowedOrigins?.length ? `${row.allowedOrigins.length} origin(s)` : 'Any origin'
+  const scopes = row.scopes?.length ? row.scopes.join(', ') : 'geocode'
+  return row.kind === 'publishable' ? `${scopes} · ${origins}` : scopes
+}
+
+function shortDate(iso: string | null): string {
+  return iso ? iso.slice(0, 10) : 'Never'
+}
+
+async function loadKeys(projectUuid: string): Promise<void> {
+  if (!projectUuid) {
+    keys.set([])
+    return
+  }
+  loading.set(true)
+  errorText.set('')
+  try {
+    const res = await api.get<{ data?: KeyRow[] }>(`/api/projects/${encodeURIComponent(projectUuid)}/keys`)
+    keys.set(res.data ?? [])
+    selectedKeys.set([])
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to load API keys.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+async function loadProjects(): Promise<void> {
+  loading.set(true)
+  errorText.set('')
+  try {
+    const res = await api.get<{ data?: ProjectRow[] }>('/api/projects')
+    const list = res.data ?? []
+    projects.set(list)
+    if (list.length > 0) {
+      const target = activeProjectId() || list[0]!.uuid
+      activeProjectId.set(target)
+      await loadKeys(target)
+    }
+    else {
+      loading.set(false)
+    }
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to load projects.')
+    loading.set(false)
+  }
+}
+
+function selectProject(ev: unknown): void {
+  const val = typeof ev === 'string' ? ev : String((ev as { value?: unknown })?.value ?? '')
+  if (val && val !== activeProjectId()) {
+    activeProjectId.set(val)
+    void loadKeys(val)
+  }
+}
+
+function selectKind(ev: unknown): void {
+  const val = typeof ev === 'string' ? ev : String((ev as { value?: unknown })?.value ?? 'publishable')
+  if (val === 'publishable' || val === 'secret')
+    newKind.set(val)
+}
+
+function handleSelectionChange(ev: unknown): void {
+  const raw = (ev as { selectedKeys?: unknown, keys?: unknown, key?: unknown }) ?? {}
+  if (Array.isArray(raw.selectedKeys))
+    selectedKeys.set(raw.selectedKeys.map(String))
+  else if (Array.isArray(raw.keys))
+    selectedKeys.set(raw.keys.map(String))
+  else if (typeof raw.key === 'string')
+    selectedKeys.set([raw.key])
+}
+
+async function handleCreateKey(): Promise<void> {
+  const project = activeProjectId()
+  if (!project || !newName().trim()) {
+    errorText.set('Provide a name for the API key.')
+    return
+  }
+  creating.set(true)
+  errorText.set('')
+  try {
+    const origins = newOrigins().split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
+    const scopes = newScopes().split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
+    const created = await api.post<{ key?: string, plaintext?: string, data?: { key?: string } }>(
+      `/api/projects/${encodeURIComponent(project)}/keys`,
+      {
+        name: newName().trim(),
+        kind: newKind(),
+        scopes: scopes.length ? scopes : ['geocode'],
+        ...(newKind() === 'publishable' && origins.length ? { allowed_origins: origins } : {}),
+      },
+    )
+    const fullKey = created.key || created.plaintext || created.data?.key || ''
+    revealedKey.set(fullKey)
+    createOpen.set(false)
+    newName.set('')
+    newOrigins.set('')
+    notice.set('API key created. Copy it now; it will not be shown again.')
+    await loadKeys(project)
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to create API key.')
+  }
+  finally {
+    creating.set(false)
+  }
+}
+
+async function copyRevealedKey(): Promise<void> {
+  if (!revealedKey())
+    return
+  await getStudioCraft()?.clipboard.write(revealedKey())
+  notice.set('Full API key copied to clipboard.')
+}
+
+function dismissRevealedKey(): void {
+  revealedKey.set('')
+}
+
+async function handleRotateSelected(): Promise<void> {
+  const row = selectedKeyRow()
+  const project = activeProjectId()
+  if (!row || !project)
+    return
+  const craft = getStudioCraft()
+  const ok = craft?.dialog?.confirm
+    ? await craft.dialog.confirm({
+      title: `Rotate "${row.name}"?`,
+      message: 'A replacement key will be created and the existing key will remain valid during the overlap window.',
+      confirmLabel: 'Rotate',
+    })
+    : true
+  if (!ok)
+    return
+  try {
+    const res = await api.post<{ key?: string, plaintext?: string }>(
+      `/api/projects/${encodeURIComponent(project)}/keys/${encodeURIComponent(row.id)}/rotate`,
+      { overlap_seconds: 86_400 },
+    )
+    const rotated = res.key || res.plaintext || ''
+    if (rotated)
+      revealedKey.set(rotated)
+    notice.set(`Rotated "${row.name}".`)
+    await loadKeys(project)
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to rotate key.')
+  }
+}
+
+async function handleRevokeSelected(): Promise<void> {
+  const row = selectedKeyRow()
+  const project = activeProjectId()
+  if (!row || !project)
+    return
+  const craft = getStudioCraft()
+  const ok = craft?.dialog?.confirm
+    ? await craft.dialog.confirm({
+      title: `Revoke "${row.name}"?`,
+      message: 'Requests using this key will stop working immediately after the edge cache expires.',
+      confirmLabel: 'Revoke',
+      destructive: true,
+    })
+    : true
+  if (!ok)
+    return
+  try {
+    await api.post(`/api/projects/${encodeURIComponent(project)}/keys/${encodeURIComponent(row.id)}/revoke`, {})
+    notice.set(`Revoked "${row.name}".`)
+    await loadKeys(project)
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to revoke key.')
+  }
+}
+
+onMount(() => {
+  void loadProjects()
+})
+</script>
+
+<div data-native="View" class="flex flex-1 gap-4 p-6">
+  <div data-native="View" class="flex flex-row gap-3 items-center justify-between">
+    <span data-native="Text" testID="keys-title" class="font-bold text-2xl">API Keys</span>
+    <div data-native="View" class="flex flex-row gap-2 items-center">
+      <div
+        data-native="Picker"
+        :if="projects().length > 1"
+        testID="keys-project-picker"
+        :items="projectOptions()"
+        :selectedValue="activeProjectId()"
+        @change="selectProject($event)"
+      ></div>
+      <button data-native="Button" type="button" testID="keys-new" @press="createOpen.set(true)">New Key</button>
+      <button
+        data-native="Button"
+        type="button"
+        testID="keys-rotate"
+        :disabled="!selectedKeyRow()"
+        @press="handleRotateSelected()"
+      >Rotate</button>
+      <button
+        data-native="Button"
+        type="button"
+        testID="keys-revoke"
+        :disabled="!selectedKeyRow()"
+        @press="handleRevokeSelected()"
+      >Revoke</button>
+    </div>
+  </div>
+
+  <span data-native="Text" :if="errorText()" testID="keys-error" class="text-red-600 text-sm" :text="errorText()"></span>
+  <span data-native="Text" :if="notice()" testID="keys-notice" class="text-sm" :text="notice()"></span>
+
+  <div data-native="View" :if="revealedKey()" testID="keys-revealed-banner" class="gap-2 p-4">
+    <span data-native="Text" class="font-semibold text-sm">Save your new key now (shown once)</span>
+    <span data-native="Text" testID="keys-revealed-value" class="font-mono text-sm" :text="revealedKey()"></span>
+    <div data-native="View" class="flex flex-row gap-2">
+      <button data-native="Button" type="button" testID="keys-copy-revealed" @press="copyRevealedKey()">Copy Key</button>
+      <button data-native="Button" type="button" testID="keys-dismiss-revealed" @press="dismissRevealedKey()">Done</button>
+    </div>
+  </div>
+
+  <div data-native="ActivityIndicator" :if="loading()" testID="keys-loading" :animating="true"></div>
+
+  <div
+    data-native="FlatList"
+    role="list"
+    :if="!loading()"
+    testID="keys-table"
+    class="flex flex-1"
+    :selectionMode="'single'"
+    :selectedKeys="selectedKeys()"
+    :columns="columns"
+    :rowHeight="36"
+    @selection-change="handleSelectionChange($event)"
+  >
+    <div data-native="View" :for="row in keys()" :key="row.id" :testID="'key-row-' + row.id" class="flex flex-row gap-3 items-center py-2">
+      <span data-native="Text" column="name" class="font-medium text-sm" :text="row.name"></span>
+      <span data-native="Text" column="kind" class="text-xs" :text="row.kind"></span>
+      <span data-native="Text" column="hint" class="font-mono text-xs" :text="row.hint"></span>
+      <span data-native="Text" column="restrictions" class="text-xs opacity-75" :text="summarizeRestrictions(row)"></span>
+      <span data-native="Text" column="lastUsed" class="text-xs opacity-75" :text="shortDate(row.lastUsedAt)"></span>
+      <span data-native="Text" column="created" class="text-xs opacity-75" :text="shortDate(row.createdAt)"></span>
+    </div>
+  </div>
+
+  <div data-native="Modal" role="dialog" testID="keys-create-modal" :visible="createOpen()" @close="createOpen.set(false)">
+    <div data-native="View" class="gap-4 p-6">
+      <span data-native="Text" class="font-bold text-lg">Create API Key</span>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Name</span>
+        <input
+          data-native="TextInput"
+          testID="keys-create-name"
+          :value="newName()"
+          placeholder="Production web autocomplete"
+          @input="newName.set(nativeInputText($event))"
+        />
+      </div>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Type</span>
+        <div
+          data-native="Picker"
+          testID="keys-create-kind"
+          :items="kindOptions"
+          :selectedValue="newKind()"
+          @change="selectKind($event)"
+        ></div>
+      </div>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Scopes</span>
+        <input
+          data-native="TextInput"
+          testID="keys-create-scopes"
+          :value="newScopes()"
+          placeholder="geocode"
+          @input="newScopes.set(nativeInputText($event))"
+        />
+      </div>
+
+      <div data-native="View" :if="newKind() === 'publishable'" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Allowed origins (comma-separated)</span>
+        <input
+          data-native="TextInput"
+          testID="keys-create-origins"
+          :value="newOrigins()"
+          placeholder="https://app.example.com"
+          @input="newOrigins.set(nativeInputText($event))"
+        />
+      </div>
+
+      <div data-native="View" class="flex flex-row gap-2">
+        <button data-native="Button" type="button" testID="keys-create-submit" :disabled="creating()" @press="handleCreateKey()">Create Key</button>
+        <button data-native="Button" type="button" testID="keys-create-cancel" @press="createOpen.set(false)">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
