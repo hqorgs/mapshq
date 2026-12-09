@@ -280,3 +280,6 @@ route.group({ prefix: '/sso', middleware: ['auth', 'team', 'terms'] }, () => {
   route.delete('/connections/{id}', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
   route.post('/{id}/verify-domain', 'Actions/Auth/SsoAction').middleware(teamCan('members.manage'))
 })
+
+// Browser error reporting intake (#101): filters noise, scrubs secrets, forwards to BugHQ via report().
+route.post('/client-errors', 'Actions/ClientErrorReportAction').maxBodySize(16 * 1024).skipCsrf()

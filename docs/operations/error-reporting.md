@@ -55,6 +55,15 @@ the marker to search for and the reporters it reached, and exits non-zero if Bug
 them. The error should be in BugHQ within a minute, tagged with the release. Locally it reaches
 only the database reporter and exits 1, which is expected.
 
+## Browser error reporting (#101)
+
+Web UIs report caught client errors through `reportError()` (`resources/functions/reportError.ts`) to `POST /api/client-errors` (`app/Actions/ClientErrorReportAction.ts`), which forwards into `report()` server-side so no BugHQ ingest key is exposed to browsers and marketing pages pay zero third-party SDK weight.
+
+- **Noise filtering (`app/Support/browserErrors.ts`):** drops browser-extension stack traces (`chrome-extension://`, `moz-extension://`, `safari-extension://`), `AbortError` from cancelled typeahead requests, `ResizeObserver loop`, and opaque `Script error.`.
+- **Scrubbing:** strips MapsHQ API keys (`mhq_sk_*`, `mhq_pk_*`), `Bearer` tokens, card numbers, and sensitive query parameters (`key`, `q`, `token`, `password`) before transmission and again on the server.
+- **Identity:** attaches `team_id` when signed in on the dashboard and stays anonymous on marketing and documentation pages.
+- **Source maps:** production builds do not serve `.map` files publicly (`404` on `/*.js.map`).
+
 ## Release tagging
 
 BugHQ tags each event with `BUGHQ_RELEASE`. The framework does not set it on deploy yet
