@@ -17,6 +17,30 @@ export const CAPACITY_BUDGET = {
   diskWarningGb: 80,
 } as const
 
+/** Monthly cost delta estimate for running the optional EU replica (#99). */
+export const EU_REPLICA_COST_USD = {
+  computeM7gLarge: 60,
+  ebsGp330Gb: 3,
+  cloudflareLoadBalancing: 20,
+  crossRegionTransfer: 5,
+} as const
+
+export function multiRegionCostSummary(): {
+  singleBoxMonthlyUsd: number
+  euReplicaDeltaUsd: number
+  twoBoxMonthlyUsd: number
+  breakdown: typeof EU_REPLICA_COST_USD
+} {
+  const singleBoxMonthlyUsd = 70
+  const euReplicaDeltaUsd = Object.values(EU_REPLICA_COST_USD).reduce((sum, n) => sum + n, 0)
+  return {
+    singleBoxMonthlyUsd,
+    euReplicaDeltaUsd,
+    twoBoxMonthlyUsd: singleBoxMonthlyUsd + euReplicaDeltaUsd,
+    breakdown: EU_REPLICA_COST_USD,
+  }
+}
+
 export interface CapacitySnapshot {
   capturedAt: string
   host: {

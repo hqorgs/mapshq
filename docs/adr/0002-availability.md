@@ -48,3 +48,24 @@ mode is built, they are the outage described under unplanned restarts.
 - Readiness (#68) reports `degraded` rather than `down` while Typesense loads; StatusHQ (#106,
   #107) shows the API as degraded, not down.
 - SLOs and runbooks (#111) state the degraded window and quality; the restart time is taken from B4.
+
+## Amendment, 2026-12-08: optional EU replica in eu-central-1 (#99)
+
+When European uncached traffic justifies a second serving box, MapsHQ adds an `eu-replica`
+environment (`config/cloud.ts`, `eu-central-1`) running the `api` site with Typesense and Tier 2
+only (accounts, billing, and dashboard remain on the `us-east-1` primary):
+
+- **Failover & unplanned restarts:** Cloudflare geo-steering routes European callers to
+  `eu-central-1` and fails over automatically to `us-east-1` (and vice versa) within one health
+  check interval (~30 s) whenever either box fails `/api/health/ready`, eliminating single-box
+  unplanned-restart outages while degraded mode (`prefix-<release>.sqlite`) remains the safety net
+  if both regions restart simultaneously.
+- **Key & entitlement consistency:** The replica caches API key and entitlement lookups for at most
+  30 seconds (`app/Support/replicaCache.ts`) and accepts signed immediate push invalidations on
+  `POST /api/internal/replica/invalidate` whenever a key is revoked or rotated on the primary.
+- **Release rollout consistency window:** Multi-box publishing (`app/Data/replicaPublish.ts`)
+  downloads, verifies, and loads the release on every box before flipping any pointer, then flips
+  pointers sequentially within a 60-second consistency window (`MAX_POINTER_SKEW_MS = 60_000`) and
+  rolls back already-flipped boxes on any activation failure.
+- **Monthly cost delta:** ~\$88/month (`app/Support/capacity.ts` `EU_REPLICA_COST_USD`: m7g.large
+  compute + 30 GB gp3 + Cloudflare Load Balancing geo-steering + cross-region artifact transfer).

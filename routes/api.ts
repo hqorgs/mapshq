@@ -300,3 +300,6 @@ route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () =>
 // MapsHQ Studio signed update feed and download redirect (#139).
 route.get('/desktop/updates.json', 'Actions/Desktop/UpdateFeedAction')
 route.get('/desktop/download', 'Actions/Desktop/UpdateFeedAction')
+
+// Regional replica key/entitlement cache push invalidation (#99).
+route.post('/internal/replica/invalidate', 'Actions/Internal/ReplicaInvalidateAction').skipCsrf()

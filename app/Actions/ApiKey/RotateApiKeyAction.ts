@@ -6,6 +6,7 @@ import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { activeKeyCount, findTeamKey, presentKey } from '../../Support/apiKeys'
 import { auditKey } from '../../Support/audit'
+import { notifyReplicas } from '../../Support/replicaCache'
 
 /**
  * Replace a key with a new one (#70). The old key keeps working for the
@@ -33,6 +34,7 @@ export default new Action({
       throw new HttpError(409, `A project can have at most ${max} active keys; revoke one before rotating.`)
     const overlapSeconds = rotationOverlap(request.get('overlap_seconds'))
     const { plaintext, key: successor } = await rotateApiKey(key.id, { overlapSeconds })
+    void notifyReplicas({ keyIds: [Number(key.id)] })
     await auditKey('rotated', project, key, { properties: { successor: successor.uuid, successor_hint: successor.hint, overlap_seconds: overlapSeconds } })
     // Mail (#105) and customer webhooks (#86) listen for this.
     dispatch('key:rotated', { teamId: Number(project.team_id), projectId: project.id, project: String(project.uuid), previous: key.uuid, current: successor.uuid, oldKeyValidUntil: new Date(Date.now() + overlapSeconds * 1000).toISOString(), name: successor.name, kind: successor.kind, hint: successor.hint, previousHint: key.hint })
