@@ -79,6 +79,7 @@ export const actions = {
   'Actions/Datasets/DatasetFeaturesAction': '../../../app/Actions/Datasets/DatasetFeaturesAction.ts',
   'Actions/Datasets/DatasetsAction': '../../../app/Actions/Datasets/DatasetsAction.ts',
   'Actions/Datasets/ImportDatasetAction': '../../../app/Actions/Datasets/ImportDatasetAction.ts',
+  'Actions/Device/RegisterDeviceAction': '../../../app/Actions/Device/RegisterDeviceAction.ts',
   'Actions/Exports/DownloadExportAction': '../../../app/Actions/Exports/DownloadExportAction.ts',
   'Actions/Exports/ExportsAction': '../../../app/Actions/Exports/ExportsAction.ts',
   'Actions/Extract/CreateExtractAction': '../../../app/Actions/Extract/CreateExtractAction.ts',

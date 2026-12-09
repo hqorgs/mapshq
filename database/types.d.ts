@@ -802,6 +802,20 @@ declare module '@stacksjs/database' {
       url: string
       error_log: string
     }
+    devices: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      user_id: number
+      team_id: number
+      platform: "ios" | "android"
+      token: string
+      app_version: string
+      alerts_quota: number
+      alerts_incidents: number
+      last_seen_at: string
+    }
     digital_deliveries: {
       // columns
       id: number

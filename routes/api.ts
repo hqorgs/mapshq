@@ -288,3 +288,10 @@ route.post('/client-errors', 'Actions/ClientErrorReportAction').maxBodySize(16 *
 
 // HQ.support signed customer identity (#108).
 route.get('/support/identity', 'Actions/Support/SignIdentityAction').middleware(['auth', 'team', 'terms'])
+
+// Companion mobile app push device tokens (#137).
+route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () => {
+  route.get('/', 'Actions/Device/RegisterDeviceAction')
+  route.post('/', 'Actions/Device/RegisterDeviceAction')
+  route.delete('/{id}', 'Actions/Device/RegisterDeviceAction')
+})
