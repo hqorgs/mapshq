@@ -105,9 +105,6 @@ jobs:
         # template expressions against the same app types.
         run: bun run typecheck:views
 
-      - name: Check OpenAPI specification
-        run: bun buddy generate:openapi-spec --check
-
   test:
     name: Test
     needs: [lint, typecheck]
@@ -153,6 +150,9 @@ jobs:
       # broken test rather than a missing schema.
       - name: Migrate the database
         run: bun buddy migrate
+
+      - name: Check OpenAPI specification
+        run: bun buddy generate:openapi-spec --check
 
       # Build once before tests which consume compiled libraries/hosted assets.
       # No-library applications are an explicit native no-op.
