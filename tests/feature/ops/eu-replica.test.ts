@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
-import process from 'node:process'
+import { config } from '@stacksjs/config'
 import { http } from '@stacksjs/testing'
 import { publishToReplicas, type ReplicaBox } from '../../../app/Data/replicaPublish'
 import { multiRegionCostSummary } from '../../../app/Support/capacity'
@@ -14,7 +14,7 @@ import {
 import { tsCloud } from '../../../config/cloud'
 import { freshBillingState } from '../../fixtures/billing'
 
-const originalSecret = process.env.MAPS_REPLICA_SECRET
+const originalSecret = config.mapshq.replica.secret
 
 describe('EU replica support (#99)', () => {
   beforeAll(async () => {
@@ -23,10 +23,7 @@ describe('EU replica support (#99)', () => {
 
   afterEach(() => {
     replicaKeyCache.clear()
-    if (originalSecret === undefined)
-      delete process.env.MAPS_REPLICA_SECRET
-    else
-      process.env.MAPS_REPLICA_SECRET = originalSecret
+    ;(config.mapshq.replica as { secret: string }).secret = originalSecret
   })
 
   it('declares eu-replica environment in config/cloud.ts and documents cost delta', () => {
@@ -92,11 +89,11 @@ describe('EU replica support (#99)', () => {
   })
 
   it('rejects unauthorized requests and invalidates live cache via POST /api/internal/replica/invalidate', async () => {
-    delete process.env.MAPS_REPLICA_SECRET
+    ;(config.mapshq.replica as { secret: string }).secret = ''
     const unconfigured = await http.post('/api/internal/replica/invalidate', { body: { keyIds: [5] } })
     expect(unconfigured.status).toBe(503)
 
-    process.env.MAPS_REPLICA_SECRET = 'replica-test-secret'
+    ;(config.mapshq.replica as { secret: string }).secret = 'replica-test-secret'
     const badAuth = await http.post('/api/internal/replica/invalidate', {
       headers: { [REPLICA_SECRET_HEADER]: 'wrong-secret' },
       body: { keyIds: [5] },

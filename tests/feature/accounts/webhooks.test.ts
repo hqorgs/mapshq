@@ -108,7 +108,7 @@ describe('customer webhooks (#86)', () => {
 
   it('lists the events an endpoint may subscribe to', async () => {
     const { data } = await (await actingAs(acme.people.member).get('/api/webhooks/events')).json() as { data: Array<{ name: string }> }
-    expect(data.map(e => e.name)).toEqual(['apikey.rotated', 'apikey.revoked', 'usage.threshold_reached', 'quota.exceeded', 'subscription.updated', 'payment.failed', 'batch.completed', 'batch.failed', 'geofence.entered', 'geofence.exited'])
+    expect(data.map(e => e.name)).toEqual(['apikey.rotated', 'apikey.revoked', 'apikey.rate_limited', 'usage.threshold_reached', 'quota.exceeded', 'subscription.updated', 'payment.failed', 'batch.completed', 'batch.failed', 'geofence.entered', 'geofence.exited'])
   })
 
   it('lets owners, admins and members manage endpoints, and not billing members or viewers', async () => {

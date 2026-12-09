@@ -180,6 +180,7 @@ describe('maps:build (#37)', () => {
       'manifest.json',
       'postcodes-fr.jsonl.zst',
       'postcodes-lu.jsonl.zst',
+      'prefix-test-orchestrated.sqlite',
       'release.json',
       'streets-eu-west.jsonl.zst',
     ])

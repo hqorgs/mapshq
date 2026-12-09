@@ -927,6 +927,28 @@ const envSchema = defineEnv({
     default: 'storage/maps/batches',
   },
 
+  // Regional replica cache & push invalidation (#99, config/mapshq.ts `replica`).
+  MAPS_REGION: {
+    validation: schema.string(),
+    default: 'us-east-1',
+  },
+  MAPS_REPLICA_ROLE: {
+    validation: schema.enum(['primary', 'replica']),
+    default: 'primary',
+  },
+  MAPS_REPLICA_SECRET: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_REPLICA_URLS: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_REPLICA_CACHE_TTL_MS: {
+    validation: schema.number(),
+    default: 30000,
+  },
+
   // Queue prefixes (`config/queue.ts`).
   QUEUE_FAILED_PREFIX: {
     validation: schema.string(),

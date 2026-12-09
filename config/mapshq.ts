@@ -914,6 +914,15 @@ const mapshq = {
     euHost: 'https://eu.api.mapshq.org',
   },
 
+  /** Regional read-only replica key cache & push invalidation (#99, app/Support/replicaCache.ts). */
+  replica: {
+    region: env.MAPS_REGION ?? 'us-east-1',
+    role: env.MAPS_REPLICA_ROLE ?? 'primary',
+    secret: env.MAPS_REPLICA_SECRET ?? '',
+    urls: env.MAPS_REPLICA_URLS ?? '',
+    cacheTtlMs: env.MAPS_REPLICA_CACHE_TTL_MS ?? 30000,
+  },
+
   /** SLA targets and credit schedule (#197). */
   sla: {
     targets: {

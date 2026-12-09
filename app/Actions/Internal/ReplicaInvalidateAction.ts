@@ -1,5 +1,5 @@
-import process from 'node:process'
 import { Action } from '@stacksjs/actions/runtime'
+import { config } from '@stacksjs/config'
 import { response } from '@stacksjs/router'
 import { forgetResults } from '../../Search/ResultCache'
 import {
@@ -20,7 +20,7 @@ export default new Action({
   method: 'POST',
 
   async handle(request) {
-    const secret = process.env.MAPS_REPLICA_SECRET ?? ''
+    const secret = config.mapshq.replica.secret
     if (!secret)
       return response.json({ error: 'Replica invalidation is not configured' }, 503)
 
@@ -45,7 +45,7 @@ export default new Action({
 
     return response.json({
       ok: true,
-      region: process.env.MAPS_REGION || 'us-east-1',
+      region: config.mapshq.replica.region || 'us-east-1',
       invalidated,
     }, 200)
   },

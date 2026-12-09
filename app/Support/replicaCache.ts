@@ -10,7 +10,7 @@
  */
 
 import { timingSafeEqual } from 'node:crypto'
-import process from 'node:process'
+import { config } from '@stacksjs/config'
 
 export const DEFAULT_REPLICA_CACHE_TTL_MS = 30_000
 export const REPLICA_SECRET_HEADER = 'x-mapshq-replica-secret'
@@ -111,7 +111,7 @@ export class ReplicaKeyCache {
 export const replicaKeyCache = new ReplicaKeyCache()
 
 /** Constant-time verification of the replica push-invalidation shared secret. */
-export function verifyReplicaSecret(provided: string | null | undefined, expected = process.env.MAPS_REPLICA_SECRET ?? ''): boolean {
+export function verifyReplicaSecret(provided: string | null | undefined, expected = config.mapshq.replica.secret): boolean {
   if (!provided || !expected)
     return false
   const a = Buffer.from(provided)
@@ -121,8 +121,8 @@ export function verifyReplicaSecret(provided: string | null | undefined, expecte
   return timingSafeEqual(a, b)
 }
 
-/** Parses configured replica base URLs from `MAPS_REPLICA_URLS` (comma-separated). */
-export function configuredReplicaUrls(raw = process.env.MAPS_REPLICA_URLS ?? ''): string[] {
+/** Parses configured replica base URLs from `config.mapshq.replica.urls` (comma-separated). */
+export function configuredReplicaUrls(raw = config.mapshq.replica.urls): string[] {
   return raw
     .split(',')
     .map(u => u.trim().replace(/\/+$/, ''))
@@ -131,7 +131,7 @@ export function configuredReplicaUrls(raw = process.env.MAPS_REPLICA_URLS ?? '')
 
 /**
  * Sends a push invalidation to every configured regional replica.
- * No-ops cleanly when `MAPS_REPLICA_URLS` is empty (single-box deployment).
+ * No-ops cleanly when `config.mapshq.replica.urls` is empty (single-box deployment).
  */
 export async function notifyReplicas(
   payload: ReplicaInvalidationPayload,
@@ -143,7 +143,7 @@ export async function notifyReplicas(
   } = {},
 ): Promise<ReplicaPushOutcome[]> {
   const urls = options.urls ?? configuredReplicaUrls()
-  const secret = options.secret ?? (process.env.MAPS_REPLICA_SECRET ?? '')
+  const secret = options.secret ?? config.mapshq.replica.secret
   if (urls.length === 0 || !secret)
     return []
 
