@@ -3,6 +3,8 @@
 export { increment, decrement, reset, count } from '../../../resources/functions/counter'
 export { signInStudio, signOutStudio, loadQuickGeocodePrefs, saveQuickGeocodePrefs, getStudioCraft, createStudioSession, studioBaseUrl, createStudioApi, nativeInputText, DEFAULT_QUICK_GEOCODE_PREFS, isNativeScreen, keychainSession, nativeApi, NativeApiError, nativeCraft } from '../../../resources/functions/native/session'
 export type { StudioSession, QuickGeocodePrefs, SignInResult } from '../../../resources/functions/native/session'
+export { buildSuggestQuery, buildSuggestPath, buildRetrievePath, buildPlaygroundCurl, extractRankingBreakdown, toNativeSuggestions, MAPSHQ_VECTOR_STYLE_URL } from '../../../resources/functions/playground/request'
+export type { PlaygroundQueryOptions, PlaygroundSuggestionItem, RankingBreakdown } from '../../../resources/functions/playground/request'
 export { reportBrowserError } from '../../../resources/functions/reportError'
 export type { ReportBrowserErrorContext } from '../../../resources/functions/reportError'
 export { formatPlanLabel, shapeUsageOverview, buildLinePath, buildEndpointBars } from '../../../resources/functions/usage/series'

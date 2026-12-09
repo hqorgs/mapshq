@@ -1,0 +1,307 @@
+<script client>
+import type { PlaygroundSuggestionItem, RankingBreakdown } from '../functions/playground/request'
+import { createStudioApi, createStudioSession, getStudioCraft, nativeInputText, studioBaseUrl } from '../functions/native/session'
+import {
+  buildPlaygroundCurl,
+  buildRetrievePath,
+  buildSuggestPath,
+  buildSuggestQuery,
+  extractRankingBreakdown,
+  MAPSHQ_VECTOR_STYLE_URL,
+  toNativeSuggestions,
+} from '../functions/playground/request'
+
+interface RetrievedFeature {
+  id: string
+  label: string
+  confidence: string
+  latitude: number
+  longitude: number
+  country: string
+  postcode: string
+}
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+function newSessionToken(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `pg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+const query = state('')
+const sessionToken = state(newSessionToken())
+const countries = state('')
+const language = state('en')
+const limit = state('5')
+const types = state('')
+const useMapCenter = state(false)
+const mapCenter = state({ latitude: 48.8566, longitude: 2.3522 })
+const mapRegion = state({
+  center: { latitude: 48.8566, longitude: 2.3522 },
+  span: { latitudeDelta: 0.12, longitudeDelta: 0.12 },
+})
+
+const suggestions = state<PlaygroundSuggestionItem[]>([])
+const suggestionsLoading = state(false)
+const rankings = state<RankingBreakdown[]>([])
+const selectedFeature = state<RetrievedFeature | null>(null)
+const markers = state<Array<{ id: string, geometry: number[], title: string }>>([])
+const lastPath = state('/v1/suggest?q=')
+const notice = state('')
+const errorText = state('')
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let activeAbort: AbortController | null = null
+let requestSeq = 0
+
+function currentProximity(): string | undefined {
+  if (!useMapCenter())
+    return undefined
+  const c = mapCenter()
+  return `${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}`
+}
+
+async function runSuggest(text: string): Promise<void> {
+  const trimmed = text.trim()
+  if (activeAbort) {
+    activeAbort.abort()
+    activeAbort = null
+  }
+  if (!trimmed) {
+    suggestions.set([])
+    rankings.set([])
+    suggestionsLoading.set(false)
+    return
+  }
+
+  const seq = ++requestSeq
+  const controller = new AbortController()
+  activeAbort = controller
+  suggestionsLoading.set(true)
+  errorText.set('')
+
+  const opts = {
+    q: trimmed,
+    sessionToken: sessionToken(),
+    countries: countries(),
+    proximity: currentProximity(),
+    language: language(),
+    limit: Number(limit()) || 5,
+    types: types(),
+    debug: true,
+  }
+  lastPath.set(buildSuggestPath(opts))
+
+  try {
+    const res = await api.get<{ features?: Array<Record<string, any>>, suggestions?: Array<Record<string, any>> }>(
+      '/v1/suggest',
+      { query: buildSuggestQuery(opts), signal: controller.signal },
+    )
+    if (seq !== requestSeq)
+      return
+    const list = res.features ?? res.suggestions ?? []
+    suggestions.set(toNativeSuggestions(list))
+    rankings.set(list.map(extractRankingBreakdown))
+    markers.set(list.flatMap((f) => {
+      const coords = f.geometry?.coordinates
+      if (!Array.isArray(coords) || coords.length < 2)
+        return []
+      const label = String(f.properties?.name ?? f.properties?.label ?? f.id ?? '')
+      return [{ id: String(f.id ?? label), geometry: [Number(coords[1]), Number(coords[0])], title: label }]
+    }))
+  }
+  catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError' || seq !== requestSeq)
+      return
+    errorText.set(err instanceof Error ? err.message : 'Suggest request failed.')
+  }
+  finally {
+    if (seq === requestSeq)
+      suggestionsLoading.set(false)
+  }
+}
+
+function handleQueryInput(ev: unknown): void {
+  const next = nativeInputText(ev)
+  query.set(next)
+  if (debounceTimer)
+    clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    void runSuggest(next)
+  }, 150)
+}
+
+async function handleSuggestionSelect(ev: unknown): Promise<void> {
+  const id = typeof ev === 'string'
+    ? ev
+    : String((ev as { id?: unknown, nativeEvent?: { id?: unknown } })?.id ?? (ev as { nativeEvent?: { id?: unknown } })?.nativeEvent?.id ?? '')
+  if (!id)
+    return
+
+  const token = sessionToken()
+  const path = buildRetrievePath(id, token)
+  lastPath.set(path)
+  suggestions.set([])
+  errorText.set('')
+
+  try {
+    const res = await api.get<{ feature?: Record<string, any>, features?: Array<Record<string, any>> } & Record<string, any>>(
+      `/v1/retrieve/${encodeURIComponent(id)}`,
+      { query: { session_token: token } },
+    )
+    const feat = res.feature ?? res.features?.[0] ?? res
+    const coords = feat.geometry?.coordinates ?? [0, 0]
+    const lng = Number(coords[0] ?? 0)
+    const lat = Number(coords[1] ?? 0)
+    const props = (feat.properties ?? {}) as Record<string, any>
+    const retrieved: RetrievedFeature = {
+      id: String(feat.id ?? id),
+      label: String(props.full_address ?? props.label ?? props.name ?? id),
+      confidence: String(props.confidence ?? 'unknown'),
+      latitude: lat,
+      longitude: lng,
+      country: String(props.country_code ?? props.country ?? ''),
+      postcode: String(props.postcode ?? ''),
+    }
+    selectedFeature.set(retrieved)
+    mapCenter.set({ latitude: lat, longitude: lng })
+    mapRegion.set({
+      center: { latitude: lat, longitude: lng },
+      span: { latitudeDelta: 0.01, longitudeDelta: 0.01 },
+    })
+    markers.set([{ id: retrieved.id, geometry: [lat, lng], title: retrieved.label }])
+    // Start a fresh session token for the next autocomplete interaction
+    sessionToken.set(newSessionToken())
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Retrieve request failed.')
+  }
+}
+
+function handleRegionChange(ev: unknown): void {
+  const center = (ev as { center?: { latitude: number, longitude: number }, nativeEvent?: { center?: { latitude: number, longitude: number } } })?.center
+    ?? (ev as { nativeEvent?: { center?: { latitude: number, longitude: number } } })?.nativeEvent?.center
+  if (center && Number.isFinite(center.latitude) && Number.isFinite(center.longitude))
+    mapCenter.set({ latitude: center.latitude, longitude: center.longitude })
+}
+
+async function copyAsCurl(): Promise<void> {
+  const cmd = buildPlaygroundCurl(studioBaseUrl(), lastPath())
+  await getStudioCraft()?.clipboard.write(cmd)
+  notice.set('Copied curl command to clipboard.')
+}
+
+function formatScoreParts(row: RankingBreakdown): string {
+  const bits: string[] = [`confidence: ${row.confidence}`]
+  if (row.textMatch !== null) bits.push(`text: ${row.textMatch}`)
+  if (row.distance !== null) bits.push(`dist: ${row.distance}`)
+  if (row.importance !== null) bits.push(`imp: ${row.importance}`)
+  if (row.houseNumber !== null) bits.push(`hn: ${row.houseNumber}`)
+  return bits.join(' · ')
+}
+
+onDestroy(() => {
+  if (debounceTimer)
+    clearTimeout(debounceTimer)
+  activeAbort?.abort()
+})
+</script>
+
+<div data-native="View" class="flex flex-1 gap-4 p-6">
+  <div data-native="View" class="flex flex-row gap-3 items-center justify-between">
+    <span data-native="Text" testID="playground-title" class="font-bold text-2xl">Playground</span>
+    <button data-native="Button" type="button" testID="playground-copy-curl" @press="copyAsCurl()">Copy as curl</button>
+  </div>
+
+  <div data-native="View" class="gap-2">
+    <input
+      data-native="TextInput"
+      testID="playground-search"
+      :value="query()"
+      placeholder="Search an address or place..."
+      :suggestions="suggestions()"
+      :suggestionsLoading="suggestionsLoading()"
+      suggestionsEmptyText="No matching addresses"
+      :suggestionsMaxHeight="280"
+      @input="handleQueryInput($event)"
+      @suggestion-select="handleSuggestionSelect($event)"
+      @suggestions-dismiss="suggestions.set([])"
+    />
+
+    <div data-native="View" class="flex flex-row gap-2 items-center">
+      <input
+        data-native="TextInput"
+        testID="playground-countries"
+        :value="countries()"
+        placeholder="Countries (US,DE)"
+        @input="countries.set(nativeInputText($event))"
+      />
+      <input
+        data-native="TextInput"
+        testID="playground-language"
+        :value="language()"
+        placeholder="Lang (en)"
+        @input="language.set(nativeInputText($event))"
+      />
+      <input
+        data-native="TextInput"
+        testID="playground-limit"
+        :value="limit()"
+        placeholder="Limit (5)"
+        @input="limit.set(nativeInputText($event))"
+      />
+      <input
+        data-native="TextInput"
+        testID="playground-types"
+        :value="types()"
+        placeholder="Types (address,place)"
+        @input="types.set(nativeInputText($event))"
+      />
+      <div
+        data-native="Switch"
+        role="switch"
+        testID="playground-use-center"
+        :value="useMapCenter()"
+        @change="useMapCenter.set(Boolean($event))"
+      ></div>
+      <span data-native="Text" class="text-xs">Bias to map center</span>
+    </div>
+  </div>
+
+  <span data-native="Text" :if="errorText()" testID="playground-error" class="text-red-600 text-sm" :text="errorText()"></span>
+  <span data-native="Text" :if="notice()" testID="playground-notice" class="text-xs" :text="notice()"></span>
+
+  <div data-native="View" class="flex flex-1 flex-row gap-4">
+    <div
+      data-native="Map"
+      testID="playground-map"
+      class="flex-1 min-h-[360px]"
+      :styleUrl="MAPSHQ_VECTOR_STYLE_URL"
+      :region="mapRegion()"
+      :markers="markers()"
+      @region-change-complete="handleRegionChange($event)"
+    ></div>
+
+    <div data-native="ScrollView" testID="playground-inspector" class="gap-3 w-[320px]">
+      <div data-native="View" :if="selectedFeature()" testID="playground-selected" class="gap-1 p-3">
+        <span data-native="Text" class="font-semibold text-sm">Selected feature</span>
+        <span data-native="Text" testID="playground-selected-label" class="font-medium text-sm" :text="selectedFeature()?.label || ''"></span>
+        <span data-native="Text" testID="playground-selected-coords" class="font-mono text-xs" :text="(selectedFeature()?.latitude ?? 0) + ', ' + (selectedFeature()?.longitude ?? 0)"></span>
+        <span data-native="Text" testID="playground-selected-confidence" class="text-xs opacity-75" :text="'Confidence: ' + (selectedFeature()?.confidence || '')"></span>
+      </div>
+
+      <span data-native="Text" class="font-semibold text-sm">Ranking inspector</span>
+      <div data-native="View" :for="row in rankings()" :key="row.id" :testID="'rank-' + row.id" class="gap-1 p-2">
+        <span data-native="Text" class="font-medium text-xs" :text="row.label"></span>
+        <span data-native="Text" class="text-xs opacity-75" :text="formatScoreParts(row)"></span>
+      </div>
+    </div>
+  </div>
+</div>

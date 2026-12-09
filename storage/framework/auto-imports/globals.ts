@@ -29,6 +29,13 @@ declare global {
   const nativeApi: typeof autoImports.nativeApi
   const NativeApiError: typeof autoImports.NativeApiError
   const nativeCraft: typeof autoImports.nativeCraft
+  const buildSuggestQuery: typeof autoImports.buildSuggestQuery
+  const buildSuggestPath: typeof autoImports.buildSuggestPath
+  const buildRetrievePath: typeof autoImports.buildRetrievePath
+  const buildPlaygroundCurl: typeof autoImports.buildPlaygroundCurl
+  const extractRankingBreakdown: typeof autoImports.extractRankingBreakdown
+  const toNativeSuggestions: typeof autoImports.toNativeSuggestions
+  const MAPSHQ_VECTOR_STYLE_URL: typeof autoImports.MAPSHQ_VECTOR_STYLE_URL
   const reportBrowserError: typeof autoImports.reportBrowserError
   const formatPlanLabel: typeof autoImports.formatPlanLabel
   const shapeUsageOverview: typeof autoImports.shapeUsageOverview

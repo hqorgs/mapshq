@@ -32,7 +32,7 @@ function selectSection(section: Section): void {
 
 function openSectionScreen(section: Section): void {
   activeSection.set(section)
-  if (section === 'Overview' || section === 'Keys' || section === 'Settings')
+  if (section === 'Overview' || section === 'Keys' || section === 'Playground' || section === 'Settings')
     getStudioCraft()?.navigation.push(section)
 }
 
