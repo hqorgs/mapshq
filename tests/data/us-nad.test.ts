@@ -1,0 +1,190 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { duckdbRows } from '../../app/Data/duckdb'
+import { mappingForSource, SOURCE_MAPPINGS } from '../../app/Data/sources'
+import { analyzeUsStateCoverage, prepareUsNad, rankUsStateShortfalls, US_NAD_COLUMNS, US_NAD_FILE, usNadReleaseUrl } from '../../app/Data/sources/us-nad'
+import { quoteSql, stageCountry, stagedFile } from '../../app/Data/Staging'
+import { zipBytes } from '../fixtures/ip'
+
+setDefaultTimeout(60_000)
+
+function nadRow(fields: Partial<Record<typeof US_NAD_COLUMNS[number], string>>): string {
+  return US_NAD_COLUMNS.map((col) => {
+    const val = fields[col] ?? ''
+    return /[",]/.test(val) ? `"${val.replaceAll('"', '""')}"` : val
+  }).join(',')
+}
+
+const SAMPLE_NAD_CSV = [
+  US_NAD_COLUMNS.join(','),
+  nadRow({
+    OID_: '1',
+    NAD_UUID: 'nad-uuid-1',
+    State: 'MA',
+    County: 'Suffolk',
+    Inc_Muni: 'Boston',
+    Post_Comm: 'Boston',
+    Post_Code: '02118',
+    StN_PreDir: 'W',
+    StreetName: 'Concord',
+    StN_PosTyp: 'St',
+    Add_Number: '120',
+    Unit: 'Apt 3B',
+    Placement: 'Rooftop',
+    DateUpdate: '2026-01-10',
+    Retired: '',
+    Latitude: '42.3401',
+    Longitude: '-71.0742',
+  }),
+  nadRow({
+    OID_: '2',
+    NAD_UUID: 'nad-uuid-2',
+    State: 'TX',
+    County: 'Travis',
+    Inc_Muni: 'Austin',
+    Post_Comm: 'Austin',
+    Post_Code: '78701',
+    StreetName: 'Congress',
+    StN_PosTyp: 'Ave',
+    Add_Number: '301',
+    Placement: 'Parcel Centroid',
+    DateUpdate: '2026-01-10',
+    Retired: '',
+    Latitude: '30.2654',
+    Longitude: '-97.7431',
+  }),
+  nadRow({
+    OID_: '3',
+    NAD_UUID: 'nad-uuid-3',
+    State: 'WA',
+    County: 'King',
+    Inc_Muni: 'Seattle',
+    Post_Comm: 'Seattle',
+    Post_Code: '98101',
+    StreetName: 'Pine',
+    StN_PosTyp: 'St',
+    Add_Number: '500',
+    Placement: 'Entrance',
+    DateUpdate: '2026-01-10',
+    Retired: '',
+    Latitude: '47.6119',
+    Longitude: '-122.3365',
+  }),
+  nadRow({
+    OID_: '4',
+    NAD_UUID: 'nad-uuid-4',
+    State: 'MA',
+    County: 'Suffolk',
+    Inc_Muni: 'Boston',
+    Post_Comm: 'Boston',
+    Post_Code: '02118',
+    StreetName: 'Old',
+    StN_PosTyp: 'Ln',
+    Add_Number: '9',
+    Placement: 'Rooftop',
+    DateUpdate: '2025-05-01',
+    Retired: '2026-01-01',
+    Latitude: '42.3410',
+    Longitude: '-71.0750',
+  }),
+].join('\n')
+
+let root: string
+
+describe('USDOT NAD direct ingest (#23)', () => {
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'mapshq-us-nad-'))
+  })
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('registers the us-nad mapping for nad-us', () => {
+    expect(mappingForSource({ slug: 'nad-us', provider: 'nad' })?.name).toBe('us-nad')
+    expect(usNadReleaseUrl('17')).toContain('NAD_r17_TXT.zip')
+  })
+
+  it('prepares a NAD zip archive to Parquet and stages placement and retired lifecycle columns', async () => {
+    const srcDir = join(root, 'src', '17')
+    const zip = zipBytes([{ name: 'NAD_r17.txt', text: SAMPLE_NAD_CSV }])
+    const mockFetch = (async () => new Response(zip)) as unknown as typeof fetch
+
+    const parquetPath = await prepareUsNad({ version: '17', dir: srcDir, fetch: mockFetch })
+    expect(parquetPath).toBe(join(srcDir, US_NAD_FILE))
+    expect(readdirSync(srcDir)).toEqual([US_NAD_FILE])
+
+    // Rerunning does not re-download.
+    const rerun = await prepareUsNad({ version: '17', dir: srcDir, fetch: (() => { throw new Error('should not fetch') }) as unknown as typeof fetch })
+    expect(rerun).toBe(parquetPath)
+
+    const buildDir = join(root, 'build')
+    const { report } = await stageCountry({
+      buildDir,
+      country: 'US',
+      mapping: SOURCE_MAPPINGS['us-nad']!,
+      input: parquetPath,
+      version: '17',
+      knownSlugs: new Set(['nad-us']),
+      blockedSlugs: [],
+    })
+
+    expect(report.rowsStaged).toBe(3)
+    expect(report.dropped.retired).toBe(1)
+
+    const rows = await Array.fromAsync(duckdbRows<{
+      source_slug: string
+      source_id: string
+      region: string
+      street: string
+      number: string
+      unit: string | null
+      placement: string
+      retired: boolean
+    }>(`SELECT source_slug, source_id, region, street, number, unit, placement, retired FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) ORDER BY source_id`))
+
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toMatchObject({
+      source_slug: 'nad-us',
+      source_id: 'nad-uuid-1',
+      region: 'MA',
+      street: 'W Concord St',
+      number: '120',
+      unit: 'Apt 3B',
+      placement: 'rooftop',
+      retired: false,
+    })
+    // Parcel centroids stay strictly `parcel`, never promoted to `rooftop`.
+    expect(rows[1]).toMatchObject({
+      source_id: 'nad-uuid-2',
+      region: 'TX',
+      street: 'Congress Ave',
+      placement: 'parcel',
+    })
+    expect(rows[2]).toMatchObject({
+      source_id: 'nad-uuid-3',
+      region: 'WA',
+      street: 'Pine St',
+      placement: 'entrance',
+    })
+
+    const coverage = await analyzeUsStateCoverage(stagedFile(buildDir, 'US', 'us-nad'))
+    expect(coverage.length).toBeGreaterThanOrEqual(50)
+    expect(coverage.find(r => r.state === 'MA')?.stagedAddresses).toBe(1)
+    expect(coverage.find(r => r.state === 'TX')?.stagedAddresses).toBe(1)
+    expect(coverage.find(r => r.state === 'CA')?.status).toBe('gap')
+  })
+
+  it('ranks US states by absolute shortfall against housing-unit baselines', () => {
+    const ranked = rankUsStateShortfalls({
+      CA: 14_000_000, // covered (> 85%)
+      TX: 1_000_000, // huge shortfall (~11.15M)
+      WY: 277_000, // covered (100%)
+    })
+    expect(ranked[0]!.state).toBe('TX')
+    expect(ranked[0]!.status).toBe('gap')
+    expect(ranked.find(r => r.state === 'CA')?.status).toBe('covered')
+    expect(ranked.find(r => r.state === 'WY')?.status).toBe('covered')
+  })
+})

@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
+import { prepareUsNad, US_NAD_INPUT_COLUMNS, US_NAD_VERSION_KEY, usNadReleaseUrl } from './us-nad'
 
 export interface SourceMapping {
   /** File name without `.sql`, also the staged file name: `stage/country=XX/<name>.parquet`. */
@@ -159,6 +160,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     postcodes: {
       input: staged => join(dirname(staged), OS_OPEN_NAMES_POSTCODES_FILE),
       inputColumns: { name1: 'VARCHAR', populated_place: 'VARCHAR', district_borough: 'VARCHAR', county_unitary: 'VARCHAR', region: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
+    },
+  },
+  'us-nad': {
+    name: 'us-nad',
+    providers: ['nad'],
+    slugs: ['nad-us'],
+    input: usNadReleaseUrl,
+    prepare: (version, dir, onProgress) => prepareUsNad({ version, dir, onProgress }),
+    s3: false,
+    inputColumns: US_NAD_INPUT_COLUMNS,
+    sourceSlugs: country => country.toUpperCase() === 'US' ? [{ pattern: 'nad-us', slug: 'nad-us' }] : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[US_NAD_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('USDOT NAD input has no release in its metadata; stage the file prepareUsNad writes')
+      return version
     },
   },
 }
