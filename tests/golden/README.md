@@ -22,13 +22,20 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   address points (MassGIS, public domain), via Overture Maps. The area has unit-level addresses
   (`2 Aguadilla Street # 3`), so it is also the development sample for units (#147).
 
-- `gb.jsonl`: Great Britain at street level (#26), 180 streets and 20 unit postcodes, sampled with
+- `gb.jsonl`: Great Britain at street level (#26): 360 streets and 20 unit postcodes, sampled with
   `--mode street` and `--mode postcode` from a Great Britain build (`buddy maps:build --countries GB`)
-  of OS Open Names 2026-10: the first 180 streets in Wales and Scotland (the part measured locally in
-  the in-memory engine) and the first 20 unit postcodes. Each street row asks for `GB`: an
-  English street alone is read as the US. Measured there: 98.6% recall at 1 on clean rows, 95.1% on
-  prefixes and 91.8% with one typo. Data: OS Open Names (OGL v3), contains OS data © Crown copyright
-  and database right 2026, contains Royal Mail data © Royal Mail copyright and database right 2026.
+  of OS Open Names 2026-10. The streets are 180 in Wales and Scotland and 20 in each of England's nine
+  regions. Each street row asks for `GB`, because an English street alone is read as the US. Measured
+  locally in the in-memory engine, one region at a time (each region's streets and every postcode
+  area in the index):
+
+  | Part | Clean | Prefix | One typo |
+  |---|---:|---:|---:|
+  | Wales and Scotland | 98.6% | 95.1% | 91.8% |
+  | England | 99.4% | 96.6% | 91.1% |
+
+  Recall at 1. Data: OS Open Names (OGL v3), contains OS data © Crown copyright and database right
+  2026, contains Royal Mail data © Royal Mail copyright and database right 2026.
 
 - `poi.jsonl`: points of interest (#145), well-known places in every launch country (two or more
   each), asked for with `types=poi` and limited to their country. `expectText` is compared folded, so
