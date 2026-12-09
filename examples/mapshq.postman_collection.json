@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:397325bd9ae3)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:2f2c2231675b)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -56,6 +56,74 @@
             "v1",
             "retrieve",
             "{id}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/geocode/bulk — Synchronous micro-batch forward and reverse geocoding (up to 50 items)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/geocode/bulk",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "geocode",
+            "bulk"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/verify/bulk — Synchronous micro-batch structured address verification (up to 50 items)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/verify/bulk",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "verify",
+            "bulk"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /v1/tokens — Mint a short-lived HMAC-signed client token from a secret API key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/tokens",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "tokens"
           ]
         }
       }

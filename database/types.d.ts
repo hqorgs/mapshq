@@ -220,7 +220,7 @@ declare module '@stacksjs/database' {
       id: number
       created_at: string
       updated_at: string | null
-      kind: "streets" | "places" | "postcodes" | "pois" | "addr" | "addr_manifest" | "timezones" | "boundaries" | "shapes" | "redirects" | "info" | "gate" | "coverage" | "prefix" | "manifest"
+      kind: "streets" | "places" | "postcodes" | "pois" | "addr" | "addr_manifest" | "prefix" | "timezones" | "boundaries" | "shapes" | "redirects" | "info" | "gate" | "coverage" | "prefix" | "manifest"
       shard: string
       path: string
       bytes: number
