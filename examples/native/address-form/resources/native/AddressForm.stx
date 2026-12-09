@@ -1,0 +1,271 @@
+<script client>
+interface NativeSuggestion {
+  id: string
+  title: string
+  subtitle?: string
+}
+
+interface CraftGlobal {
+  app?: { url?: string }
+  route?: { params?: Record<string, unknown> }
+  storage?: { getSync?: <T = unknown>(key: string) => T | null }
+  location?: {
+    getCurrentPosition: (options?: { enableHighAccuracy?: boolean, timeout?: number }) => Promise<{ latitude: number, longitude: number }>
+  }
+}
+
+function getCraft(): CraftGlobal | undefined {
+  return (globalThis as unknown as { craft?: CraftGlobal }).craft
+}
+
+function inputText(ev: unknown): string {
+  if (typeof ev === 'string')
+    return ev
+  const e = (ev ?? {}) as { text?: unknown, value?: unknown, target?: { value?: unknown }, nativeEvent?: { text?: unknown, value?: unknown } }
+  return String(e.text ?? e.value ?? e.target?.value ?? e.nativeEvent?.text ?? e.nativeEvent?.value ?? '')
+}
+
+function makeSessionToken(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `sample-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function resolveApiKey(): string {
+  const craft = getCraft()
+  const fromParam = craft?.route?.params?.apiKey
+  if (typeof fromParam === 'string' && fromParam.trim())
+    return fromParam.trim()
+  const fromStorage = craft?.storage?.getSync?.<string>('MAPSHQ_KEY')
+  if (typeof fromStorage === 'string' && fromStorage.trim())
+    return fromStorage.trim()
+  const fromGlobal = (globalThis as unknown as { MAPSHQ_KEY?: string }).MAPSHQ_KEY
+  return typeof fromGlobal === 'string' ? fromGlobal.trim() : ''
+}
+
+function apiBase(): string {
+  const url = String(getCraft()?.app?.url || 'https://api.mapshq.org').replace(/\/+$/, '')
+  return url || 'https://api.mapshq.org'
+}
+
+const query = state('')
+const sessionToken = state(makeSessionToken())
+const suggestions = state<NativeSuggestion[]>([])
+const loading = state(false)
+const proximity = state('')
+const statusMessage = state('')
+const errorMessage = state('')
+
+// Checkout address fields populated on suggestion select
+const street = state('')
+const houseNumber = state('')
+const unit = state('')
+const city = state('')
+const region = state('')
+const postcode = state('')
+const country = state('')
+
+let timer: ReturnType<typeof setTimeout> | null = null
+let activeAbort: AbortController | null = null
+
+async function runSuggest(text: string): Promise<void> {
+  const apiKey = resolveApiKey()
+  if (!apiKey) {
+    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
+    suggestions.set([])
+    return
+  }
+
+  activeAbort?.abort()
+  const trimmed = text.trim()
+  if (trimmed.length < 2) {
+    suggestions.set([])
+    loading.set(false)
+    return
+  }
+
+  const controller = new AbortController()
+  activeAbort = controller
+  loading.set(true)
+  errorMessage.set('')
+
+  const params = new URLSearchParams({
+    q: trimmed,
+    session_token: sessionToken(),
+    limit: '5',
+  })
+  if (proximity())
+    params.set('proximity', proximity())
+
+  try {
+    const res = await fetch(`${apiBase()}/v1/suggest?${params.toString()}`, {
+      headers: { 'X-MapsHQ-Key': apiKey, 'Accept': 'application/json' },
+      signal: controller.signal,
+    })
+    if (!res.ok)
+      throw new Error(`Suggest failed (${res.status})`)
+    const data = await res.json() as { features?: Array<Record<string, any>>, suggestions?: Array<Record<string, any>> }
+    const rows = data.features ?? data.suggestions ?? []
+    suggestions.set(rows.map((item) => {
+      const props = (item.properties ?? item) as Record<string, any>
+      const id = String(item.id ?? props.id ?? '')
+      const title = String(props.name ?? props.label ?? props.full_address ?? id)
+      const subtitle = String(props.place_formatted ?? props.locality ?? props.country ?? '')
+      return subtitle ? { id, title, subtitle } : { id, title }
+    }))
+  }
+  catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError')
+      return
+    errorMessage.set(err instanceof Error ? err.message : 'Unable to fetch address suggestions.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+function handleQueryInput(ev: unknown): void {
+  const next = inputText(ev)
+  query.set(next)
+  if (timer)
+    clearTimeout(timer)
+  timer = setTimeout(() => {
+    void runSuggest(next)
+  }, 120)
+}
+
+async function handleSelect(ev: unknown): Promise<void> {
+  const apiKey = resolveApiKey()
+  if (!apiKey) {
+    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
+    return
+  }
+  const id = typeof ev === 'string'
+    ? ev
+    : String((ev as { id?: unknown, nativeEvent?: { id?: unknown } })?.id ?? (ev as { nativeEvent?: { id?: unknown } })?.nativeEvent?.id ?? '')
+  if (!id)
+    return
+
+  suggestions.set([])
+  errorMessage.set('')
+  try {
+    const params = new URLSearchParams({ session_token: sessionToken() })
+    const res = await fetch(`${apiBase()}/v1/retrieve/${encodeURIComponent(id)}?${params.toString()}`, {
+      headers: { 'X-MapsHQ-Key': apiKey, 'Accept': 'application/json' },
+    })
+    if (!res.ok)
+      throw new Error(`Retrieve failed (${res.status})`)
+    const data = await res.json() as { feature?: Record<string, any>, features?: Array<Record<string, any>> } & Record<string, any>
+    const feat = data.feature ?? data.features?.[0] ?? data
+    const props = (feat.properties ?? {}) as Record<string, any>
+    const ctx = (props.context ?? {}) as Record<string, any>
+
+    query.set(String(props.full_address ?? props.label ?? props.name ?? query()))
+    street.set(String(props.street ?? props.street_name ?? ctx.street?.name ?? ''))
+    houseNumber.set(String(props.house_number ?? props.address_number ?? ''))
+    unit.set(String(props.unit ?? props.secondary_unit ?? ''))
+    city.set(String(props.city ?? props.locality ?? ctx.place?.name ?? ''))
+    region.set(String(props.region ?? props.state ?? ctx.region?.name ?? ''))
+    postcode.set(String(props.postcode ?? ctx.postcode?.name ?? ''))
+    country.set(String(props.country_code ?? props.country ?? ctx.country?.country_code ?? ''))
+    statusMessage.set('Address filled from MapsHQ.')
+    sessionToken.set(makeSessionToken())
+  }
+  catch (err) {
+    errorMessage.set(err instanceof Error ? err.message : 'Unable to retrieve address details.')
+  }
+}
+
+async function useCurrentLocation(): Promise<void> {
+  const loc = getCraft()?.location
+  if (!loc) {
+    statusMessage.set('Location services are unavailable on this host.')
+    return
+  }
+  try {
+    const pos = await loc.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000 })
+    proximity.set(`${pos.latitude.toFixed(5)},${pos.longitude.toFixed(5)}`)
+    statusMessage.set(`Biasing suggestions near ${proximity()}`)
+  }
+  catch {
+    statusMessage.set('Could not read current location.')
+  }
+}
+
+onMount(() => {
+  if (!resolveApiKey())
+    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
+})
+
+onDestroy(() => {
+  if (timer)
+    clearTimeout(timer)
+  activeAbort?.abort()
+})
+</script>
+
+<div data-native="ScrollView" class="flex flex-1 p-6">
+  <div data-native="View" class="gap-4 max-w-[480px]">
+    <span data-native="Text" testID="sample-title" class="font-bold text-2xl">Shipping Address</span>
+    <span data-native="Text" testID="sample-error" :if="errorMessage()" class="text-red-600 text-sm" :text="errorMessage()"></span>
+    <span data-native="Text" testID="sample-status" :if="statusMessage()" class="text-xs opacity-75" :text="statusMessage()"></span>
+
+    <div data-native="View" class="gap-1">
+      <div data-native="View" class="flex flex-row items-center justify-between">
+        <span data-native="Text" class="font-medium text-xs">Search address</span>
+        <button data-native="Button" type="button" testID="sample-near-me" @press="useCurrentLocation()">Near me</button>
+      </div>
+      <input
+        data-native="TextInput"
+        testID="sample-address-search"
+        :value="query()"
+        placeholder="Start typing an address..."
+        :suggestions="suggestions()"
+        :suggestionsLoading="loading()"
+        suggestionsEmptyText="No matching addresses"
+        :suggestionsMaxHeight="240"
+        @input="handleQueryInput($event)"
+        @suggestion-select="handleSelect($event)"
+        @suggestions-dismiss="suggestions.set([])"
+      />
+    </div>
+
+    <div data-native="View" class="flex flex-row gap-3">
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">House number</span>
+        <input data-native="TextInput" testID="field-house-number" :value="houseNumber()" @input="houseNumber.set(inputText($event))" />
+      </div>
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">Unit / Apt</span>
+        <input data-native="TextInput" testID="field-unit" :value="unit()" @input="unit.set(inputText($event))" />
+      </div>
+    </div>
+
+    <div data-native="View" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Street</span>
+      <input data-native="TextInput" testID="field-street" :value="street()" @input="street.set(inputText($event))" />
+    </div>
+
+    <div data-native="View" class="flex flex-row gap-3">
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">City</span>
+        <input data-native="TextInput" testID="field-city" :value="city()" @input="city.set(inputText($event))" />
+      </div>
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">State / Region</span>
+        <input data-native="TextInput" testID="field-region" :value="region()" @input="region.set(inputText($event))" />
+      </div>
+    </div>
+
+    <div data-native="View" class="flex flex-row gap-3">
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">Postcode</span>
+        <input data-native="TextInput" testID="field-postcode" :value="postcode()" @input="postcode.set(inputText($event))" />
+      </div>
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">Country</span>
+        <input data-native="TextInput" testID="field-country" :value="country()" @input="country.set(inputText($event))" />
+      </div>
+    </div>
+  </div>
+</div>

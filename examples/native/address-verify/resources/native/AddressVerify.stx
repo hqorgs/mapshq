@@ -1,0 +1,135 @@
+<script client>
+interface CraftGlobal {
+  app?: { url?: string }
+  route?: { params?: Record<string, unknown> }
+  storage?: { getSync?: <T = unknown>(key: string) => T | null }
+}
+
+function getCraft(): CraftGlobal | undefined {
+  return (globalThis as unknown as { craft?: CraftGlobal }).craft
+}
+
+function inputText(ev: unknown): string {
+  if (typeof ev === 'string')
+    return ev
+  const e = (ev ?? {}) as { text?: unknown, value?: unknown, target?: { value?: unknown }, nativeEvent?: { text?: unknown, value?: unknown } }
+  return String(e.text ?? e.value ?? e.target?.value ?? e.nativeEvent?.text ?? e.nativeEvent?.value ?? '')
+}
+
+function resolveApiKey(): string {
+  const craft = getCraft()
+  const fromParam = craft?.route?.params?.apiKey
+  if (typeof fromParam === 'string' && fromParam.trim())
+    return fromParam.trim()
+  const fromStorage = craft?.storage?.getSync?.<string>('MAPSHQ_KEY')
+  if (typeof fromStorage === 'string' && fromStorage.trim())
+    return fromStorage.trim()
+  const fromGlobal = (globalThis as unknown as { MAPSHQ_KEY?: string }).MAPSHQ_KEY
+  return typeof fromGlobal === 'string' ? fromGlobal.trim() : ''
+}
+
+function apiBase(): string {
+  const url = String(getCraft()?.app?.url || 'https://api.mapshq.org').replace(/\/+$/, '')
+  return url || 'https://api.mapshq.org'
+}
+
+const line1 = state('')
+const city = state('')
+const postcode = state('')
+const country = state('US')
+const submitting = state(false)
+const verdict = state('')
+const normalized = state('')
+const confidence = state('')
+const errorMessage = state('')
+
+async function handleVerify(): Promise<void> {
+  const apiKey = resolveApiKey()
+  if (!apiKey) {
+    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your MapsHQ API key.')
+    return
+  }
+  submitting.set(true)
+  errorMessage.set('')
+  verdict.set('')
+  normalized.set('')
+  confidence.set('')
+
+  try {
+    const res = await fetch(`${apiBase()}/v1/verify`, {
+      method: 'POST',
+      headers: {
+        'X-MapsHQ-Key': apiKey,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        address: {
+          line1: line1().trim(),
+          city: city().trim(),
+          postcode: postcode().trim(),
+          country: country().trim().toUpperCase(),
+        },
+      }),
+    })
+    if (!res.ok)
+      throw new Error(`Verify failed (${res.status})`)
+    const data = await res.json() as {
+      verdict?: string
+      confidence?: string
+      normalized?: { full_address?: string, formatted?: string }
+      feature?: { properties?: { full_address?: string, confidence?: string } }
+    }
+    verdict.set(String(data.verdict ?? 'unknown'))
+    confidence.set(String(data.confidence ?? data.feature?.properties?.confidence ?? 'unknown'))
+    normalized.set(String(data.normalized?.full_address ?? data.normalized?.formatted ?? data.feature?.properties?.full_address ?? ''))
+  }
+  catch (err) {
+    errorMessage.set(err instanceof Error ? err.message : 'Address verification failed.')
+  }
+  finally {
+    submitting.set(false)
+  }
+}
+
+onMount(() => {
+  if (!resolveApiKey())
+    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your MapsHQ API key.')
+})
+</script>
+
+<div data-native="ScrollView" class="flex flex-1 p-6">
+  <div data-native="View" class="gap-4 max-w-[460px]">
+    <span data-native="Text" testID="verify-title" class="font-bold text-2xl">Verify Address</span>
+    <span data-native="Text" :if="errorMessage()" testID="verify-error" class="text-red-600 text-sm" :text="errorMessage()"></span>
+
+    <div data-native="View" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Street address</span>
+      <input data-native="TextInput" testID="verify-line1" :value="line1()" placeholder="1600 Pennsylvania Ave NW" @input="line1.set(inputText($event))" />
+    </div>
+
+    <div data-native="View" class="flex flex-row gap-3">
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">City</span>
+        <input data-native="TextInput" testID="verify-city" :value="city()" placeholder="Washington" @input="city.set(inputText($event))" />
+      </div>
+      <div data-native="View" class="flex-1 gap-1">
+        <span data-native="Text" class="font-medium text-xs">Postcode</span>
+        <input data-native="TextInput" testID="verify-postcode" :value="postcode()" placeholder="20500" @input="postcode.set(inputText($event))" />
+      </div>
+    </div>
+
+    <div data-native="View" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Country (ISO-2)</span>
+      <input data-native="TextInput" testID="verify-country" :value="country()" placeholder="US" @input="country.set(inputText($event))" />
+    </div>
+
+    <button data-native="Button" type="button" testID="verify-submit" :disabled="submitting()" @press="handleVerify()">Verify Address</button>
+
+    <div data-native="View" :if="verdict()" testID="verify-result" class="gap-1 p-4">
+      <span data-native="Text" testID="verify-verdict" class="font-semibold text-base" :text="'Verdict: ' + verdict()"></span>
+      <span data-native="Text" testID="verify-confidence" class="text-xs opacity-75" :text="'Confidence: ' + confidence()"></span>
+      <span data-native="Text" :if="normalized()" testID="verify-normalized" class="text-sm" :text="normalized()"></span>
+    </div>
+  </div>
+</div>

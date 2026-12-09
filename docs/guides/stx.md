@@ -43,3 +43,9 @@ async function pick(id: string) {
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `pick(id)` | `Promise<void>` | Retrieves coordinates/components and starts a fresh session token |
+
+## Native Craft samples
+
+For macOS, iOS, and Android native screens (no WebView), see:
+- [`examples/native/address-form/`](../../examples/native/address-form/README.md) — checkout address form using the native `TextInput` suggestions popover
+- [`examples/native/address-verify/`](../../examples/native/address-verify/README.md) — structured address verification against `POST /v1/verify`
