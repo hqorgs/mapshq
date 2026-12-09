@@ -179,6 +179,16 @@ export const tsCloud: TsCloudConfig = {
   },
 
   sites: {
+    // BunPress documentation (#118), built locally and mounted at /docs on
+    // mapshq.org alongside `llms.txt`, `llms-full.txt`, and plain-markdown pages.
+    docs: {
+      root: './dist/docs/.bunpress',
+      path: '/docs',
+      domain,
+      deploy: 'server',
+      build: 'PATH="$PWD/node_modules/.bin:$PATH" bun node_modules/@stacksjs/buddy/dist/cli.js build docs && bun node_modules/@stacksjs/buddy/dist/cli.js docs:llms --out dist/docs/.bunpress --base-url https://mapshq.org/docs && test -d dist/docs/.bunpress',
+    },
+
     main: {
       root: '.',
       path: '/',
@@ -230,6 +240,11 @@ export const tsCloud: TsCloudConfig = {
     www: {
       domain: `www.${domain}`,
       redirect: `https://${domain}`,
+    },
+
+    docsHost: {
+      domain: `docs.${domain}`,
+      redirect: `https://${domain}/docs`,
     },
   },
 }
