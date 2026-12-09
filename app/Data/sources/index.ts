@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
 import { OPENADDRESSES_BATCH_BASE, OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
+import { OSM_GAP_INPUT_COLUMNS, OSM_GAP_SLUGS, OSM_GAP_VERSION_KEY, osmGapRulesForCountry } from './osm-gap'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
 import { prepareUsNad, US_NAD_INPUT_COLUMNS, US_NAD_VERSION_KEY, usNadReleaseUrl } from './us-nad'
 
@@ -206,6 +207,21 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[DE_BY_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('Bavaria OSM input has no release in its metadata')
+      return version
+    },
+  },
+  'osm-gap': {
+    name: 'osm-gap',
+    providers: ['osm'],
+    slugs: OSM_GAP_SLUGS,
+    input: version => `osm-gap-${version}.parquet`,
+    s3: false,
+    inputColumns: OSM_GAP_INPUT_COLUMNS,
+    sourceSlugs: osmGapRulesForCountry,
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[OSM_GAP_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('OSM gap input has no release in its metadata')
       return version
     },
   },
