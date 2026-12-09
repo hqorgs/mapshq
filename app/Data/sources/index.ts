@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
 import { OPENADDRESSES_BATCH_BASE, OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
@@ -190,6 +191,21 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[OPENADDRESSES_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('OpenAddresses input has no release in its metadata; stage the file prepareOpenAddresses writes')
+      return version
+    },
+  },
+  'de-by': {
+    name: 'de-by',
+    providers: ['osm'],
+    slugs: ['osm-de-by'],
+    input: version => `osm-de-by-${version}.parquet`,
+    s3: false,
+    inputColumns: DE_BY_INPUT_COLUMNS,
+    sourceSlugs: country => country.toUpperCase() === 'DE' ? [{ pattern: 'osm-de-by', slug: 'osm-de-by' }] : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[DE_BY_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('Bavaria OSM input has no release in its metadata')
       return version
     },
   },
