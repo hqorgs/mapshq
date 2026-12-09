@@ -17,7 +17,7 @@ import { sampleStore } from '../../fixtures/sample'
  * pointer is not right, while `/api/health/live` stays up.
  */
 
-interface Report { status: 'ok' | 'degraded' | 'critical', services: Array<{ name: string, status: 'healthy' | 'failing', required: boolean, latencyMs: number, message?: string }> }
+interface Report { status: 'ok' | 'degraded' | 'critical', services: Array<{ name: string, status: 'healthy' | 'failing', required: boolean, latencyMs: number, message?: string, reason?: string }> }
 
 const dir = mkdtempSync(join(tmpdir(), 'mapshq-readiness-'))
 const pointerFile = join(dir, 'current.json')
@@ -45,6 +45,8 @@ describe('readiness of the search stack (#68)', () => {
   beforeAll(async () => {
     // Tier 1 and Tier 2 both serve the sample release.
     await freshBillingState('sample')
+    pointTo('sample')
+    setAddressStore(sampleStore())
     await loadHealthConfig()
     // Every case here changes a dependency and asks again at once.
     configureHealth({ cacheMs: 0, timeoutMs: config.mapshq.health.timeoutMs })
@@ -113,12 +115,13 @@ describe('readiness of the search stack (#68)', () => {
     expect(ms).toBeLessThan(1000)
   })
 
-  it('an engine that is still loading fails readiness while liveness stays up', async () => {
-    const health = spyOn(streetIndex(), 'health').mockResolvedValue({ ok: false, ready: false, detail: 'HTTP 503 (still loading or not ready)' })
+  it('an engine that is still loading reports warming on readiness while liveness stays up', async () => {
+    const health = spyOn(streetIndex(), 'health').mockResolvedValue({ ok: false, ready: false, loading: true, detail: 'HTTP 503 (still loading or not ready)' })
     try {
       const { status, report } = await ready()
       expect(status).toBe(503)
       expect(failing(report)).toEqual(['search-engine'])
+      expect(service(report, 'search-engine')).toMatchObject({ status: 'failing', message: 'failed', reason: 'warming' })
 
       const live = await http.get('/api/health/live')
       expect(live.status).toBe(200)
@@ -135,19 +138,22 @@ describe('readiness of the search stack (#68)', () => {
       const { status, report } = await ready()
       expect(status).toBe(503)
       expect(failing(report)).toEqual(['search-engine'])
+      expect(service(report, 'search-engine')).toMatchObject({ status: 'failing', message: 'failed', reason: 'no-active-release' })
     }
     finally {
       health.mockRestore()
     }
   })
 
-  it('reports measured latency and only the framework\'s own words for a failure', async () => {
+  it('reports measured latency, safe probe reason slugs, and only the framework\'s own words for a failure', async () => {
     pointTo(null)
     const { report } = await ready()
     for (const s of report.services) {
       expect(s.latencyMs).toBeGreaterThanOrEqual(0)
-      if (s.status === 'failing')
+      if (s.status === 'failing') {
         expect(['failed', 'timeout']).toContain(s.message!)
+        expect(s.reason).toBe('no-release-pointer')
+      }
     }
   })
 

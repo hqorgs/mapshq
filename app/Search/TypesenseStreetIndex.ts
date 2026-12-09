@@ -559,8 +559,13 @@ export class TypesenseStreetIndex implements StreetIndex {
   }
 
   async health(): Promise<IndexHealth> {
-    const h = await this.driver.health({ timeoutMs: this.settings.timeoutMs }).catch(error => ({ ok: false, detail: String(error) }))
-    return { ok: h.ok, ready: h.ok && this.active !== null, detail: h.ok ? (this.active ? `release ${this.active}` : 'no active release') : (h.detail ?? 'unreachable') }
+    const h = await this.driver.health({ timeoutMs: this.settings.timeoutMs }).catch(error => ({ ok: false, loading: false, detail: String(error) }))
+    return {
+      ok: h.ok,
+      ready: h.ok && this.active !== null,
+      ...(h.loading ? { loading: true } : {}),
+      detail: h.ok ? (this.active ? `release ${this.active}` : 'no active release') : (h.detail ?? 'unreachable'),
+    }
   }
 
   async stats(): Promise<IndexStats> {

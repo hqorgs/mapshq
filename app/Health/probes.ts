@@ -9,21 +9,23 @@
  * policies on liveness, so a box whose Typesense is still loading is not
  * killed for it.
  *
- * Each probe rejects with a short reason (`SearchNotReady`), for the logs.
- * The installed framework's report shows only `failed` or `timeout`. Stacks
- * 9ecd6838a0 adds `HealthProbeFailure`, whose reason the report does show,
- * and a `loading` flag on the engine's health that tells `warming` from
- * down; once MapsHQ runs a release with it, `SearchNotReady` becomes one and
- * the engine probe reports `warming`.
+ * Each probe rejects with a `SearchNotReady` (`HealthProbeFailure`), whose
+ * safe `reason` slug is surfaced directly in the `/api/health/ready` report
+ * alongside `message: 'failed'` (`warming` when Typesense is still loading its
+ * index, `release-mismatch` during a half-done swap, etc.), while detailed
+ * diagnostics stay in server logs.
  */
 
 import type { ReleasePointer } from '../Search/release'
+import { HealthProbeFailure } from '@stacksjs/router'
 import { streetIndex } from '../Search/engine'
 import { readPointer } from '../Search/release'
 import { addressStore, ensureTier1, followPointer } from '../Search/runtime'
 
 export type NotReadyReason =
-  /** The engine did not answer, or answered that it is not ready (Typesense loading its index after a restart). */
+  /** The engine is reachable but still loading its index (Typesense 503 after restart). */
+  | 'warming'
+  /** The engine did not answer or reported an unhealthy error. */
   | 'engine-unavailable'
   /** The engine answers but serves no release. */
   | 'no-active-release'
@@ -36,10 +38,11 @@ export type NotReadyReason =
   /** Tier 1 or Tier 2 serves a release other than the one the pointer names (a swap half done). */
   | 'release-mismatch'
 
-export class SearchNotReady extends Error {
-  constructor(readonly reason: NotReadyReason, detail?: string) {
-    super(detail ? `${reason}: ${detail}` : reason)
-    this.name = 'SearchNotReady'
+export class SearchNotReady extends HealthProbeFailure {
+  declare readonly reason: NotReadyReason
+
+  constructor(reason: NotReadyReason, detail?: string) {
+    super(reason, detail ? `${reason}: ${detail}` : reason)
   }
 }
 
@@ -49,7 +52,7 @@ export async function searchEngineProbe(): Promise<void> {
   await ensureTier1()
   const health = await streetIndex().health()
   if (!health.ok)
-    throw new SearchNotReady('engine-unavailable', health.detail)
+    throw new SearchNotReady(health.loading ? 'warming' : 'engine-unavailable', health.detail)
   if (!health.ready)
     throw new SearchNotReady('no-active-release', health.detail)
 }

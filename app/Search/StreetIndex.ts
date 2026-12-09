@@ -126,6 +126,8 @@ export interface IndexHealth {
   ok: boolean
   /** A release is active and searchable. */
   ready: boolean
+  /** The engine is reachable but still loading its index (e.g. Typesense HTTP 503 during startup). */
+  loading?: boolean
   detail?: string
 }
 
