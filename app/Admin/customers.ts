@@ -123,7 +123,8 @@ async function loggedRequestHits(q: string): Promise<CustomerHit[]> {
   const loghq = config.services.loghq as { url?: string, readKey?: string, project?: string } | undefined
   if (!loghq?.url || !loghq.readKey || !loghq.project || !REQUEST_ID.test(q))
     return []
-  const client = createHqClient({ services: { loghq: { url: loghq.url, readKey: loghq.readKey, project: loghq.project } }, timeoutMs: 3000 })
+  const allowPrivateHosts = ['local', 'development', 'test', 'testing'].includes(String(config.app.env || ''))
+  const client = createHqClient({ services: { loghq: { url: loghq.url, readKey: loghq.readKey, project: loghq.project } }, timeoutMs: 3000, allowPrivateHosts })
   const page = await client.logs.list({ request: q, channel: 'mapshq', limit: 5 })
   if (!page.ok)
     return []

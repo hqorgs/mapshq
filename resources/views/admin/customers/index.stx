@@ -13,9 +13,9 @@ definePageMeta({ middleware: ['auth', 'can:access-admin'] })
 const pageTitle = 'Customers'
 const navActive = '/admin/customers'
 const q = typeof query !== 'undefined' ? String(query.q ?? '').slice(0, 200) : ''
-const hits = q ? await searchCustomers(q) : []
-const attention = await accountsNeedingAttention()
 const MATCHED: Record<string, string> = { team: 'Team', member: 'Member', key: 'API key', project: 'Project', request: 'Request id' }
+const hits = (q ? await searchCustomers(q) : []).map(hit => ({ ...hit, matchedLabel: MATCHED[hit.matched] ?? hit.matched }))
+const attention = await accountsNeedingAttention()
 </script>
 @extends('admin')
 @section('content')
@@ -36,7 +36,7 @@ const MATCHED: Record<string, string> = { team: 'Team', member: 'Member', key: '
     @foreach(hits as hit)
       <li class="flex flex-wrap gap-3 items-baseline py-3" data-team="{{ hit.teamId }}">
         <a href="/admin/customers/{{ hit.teamId }}" class="font-medium text-fg underline-offset-4 hover:underline">{{ hit.name }}</a>
-        <span class="px-2 py-0.5 text-fg-muted text-xs bg-gray-500/10 rounded-full">{{ MATCHED[hit.matched] }}</span>
+        <span class="px-2 py-0.5 text-fg-muted text-xs bg-gray-500/10 rounded-full">{{ hit.matchedLabel }}</span>
         <span class="text-fg-muted text-sm">{{ hit.detail }}</span>
       </li>
     @endforeach
