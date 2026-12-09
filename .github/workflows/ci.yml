@@ -59,6 +59,9 @@ jobs:
       - name: Lint
         run: bun buddy lint
 
+      - name: Check for plaintext secrets
+        run: bun scripts/check-plaintext-secrets.ts .env.production
+
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest

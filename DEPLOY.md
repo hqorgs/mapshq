@@ -98,7 +98,16 @@ manual dispatch. The encrypted keys the deploy itself reads are `DEPLOY_SSH_KEY`
 login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the zone) and
 `PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation).
 
-Rotation is still to be written by #94.
+### Rotating secrets (#94)
+
+Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plaintext-secrets.ts` fails CI if a plaintext secret is committed). Rotate each credential in place, commit `.env.production`, and push so `.github/workflows/deploy.yml` rolls it out:
+
+- **Deploy SSH key (`DEPLOY_SSH_KEY`):** generate a new ed25519 keypair, append the new public key to `ubuntu@184.197.11.148:~/.ssh/authorized_keys`, store the new private key via `./buddy env:set DEPLOY_SSH_KEY --stdin --file .env.production`, verify a deploy succeeds, then remove the old public key from `authorized_keys`.
+- **AWS credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`):** create a new key pair on the least-privilege MapsHQ IAM user, set both values with `./buddy env:set`, run `./buddy deploy --prod --plan`, then deactivate and delete the old IAM access key.
+- **Cloudflare API token (`CLOUDFLARE_API_TOKEN`, `MAPS_TILE_KEYS_API_TOKEN`, `MAPS_EDGE_KEYS_API_TOKEN`):** roll or mint a replacement token with identical zone/KV/Analytics Engine scopes, update with `./buddy env:set`, deploy, and revoke the previous token.
+- **Porkbun API keys (`PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`):** generate a new API key pair in Porkbun, update with `./buddy env:set`, verify `./buddy dns:diff`, and delete the old pair. To roll back DNS delegation to Porkbun nameservers in an emergency, restore `curitiba.ns.porkbun.com` / `fortaleza.ns.porkbun.com` / `maceio.ns.porkbun.com` / `salvador.ns.porkbun.com` at Porkbun.
+- **Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`):** roll the secret key in Stripe with a 24-hour expiry on the old key, update `.env.production`, deploy, then expire the old key. Rotate the webhook signing secret after adding a replacement endpoint or rolling in Stripe.
+- **Dotenv private key (`DOTENV_PRIVATE_KEY_PRODUCTION`):** generate a fresh keypair (`npx dotenvx encrypt` with a new `.env.keys`), re-encrypt every secret in `.env.production`, update the `DOTENV_PRIVATE_KEY_PRODUCTION` GitHub Actions secret before pushing the re-encrypted `.env.production`, and delete the old private key once the deploy succeeds.
 
 ## The home page demo
 
