@@ -14,6 +14,7 @@ declare global {
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset
   const count: typeof autoImports.count
+  const reportBrowserError: typeof autoImports.reportBrowserError
 }
 
 export {}
