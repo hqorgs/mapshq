@@ -540,6 +540,8 @@ auth:
     register_description: 'Create a MapsHQ account: address autocomplete, geocoding and maps APIs with a free tier.'
     forgot_password_title: 'Reset your password'
     reset_password_title: 'Choose a new password'
+  social:
+    or_continue_with: 'Or continue with'
   common:
     emailLabel: 'Email address'
     emailPlaceholder: 'you@example.com'

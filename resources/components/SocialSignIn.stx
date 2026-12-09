@@ -8,12 +8,15 @@
   and then lands on the dashboard. --}}
 <script server>
 import { configuredSocialProviders } from '@stacksjs/socials'
+import { translator } from '~/app/Support/i18n'
 
 const ICONS: Record<string, string> = {
   github: 'i-hugeicons-github',
   google: 'i-hugeicons-google',
 }
 
+const tr = await translator()
+export const orContinueWith = tr.t('auth.social.or_continue_with')
 export const providers = configuredSocialProviders().map(provider => ({
   label: provider.label,
   href: `/auth/${provider.name}?redirect_to=/dashboard`,
@@ -28,8 +31,8 @@ export const providers = configuredSocialProviders().map(provider => ({
         <div class="w-full border-neutral-200 border-t dark:border-neutral-800"></div>
       </div>
       <div class="flex relative justify-center text-sm">
-        {{-- The framework's auth card is white (neutral-900 dark); the label sits on it. --}}
-        <span class="px-4 text-fg-muted bg-white dark:bg-neutral-900">Or continue with</span>
+        {{-- Uses the auth card surface token (--stx-auth-card-bg, stacksjs/stacks#3653) with panel fallback. --}}
+        <span class="px-4 text-fg-muted bg-[var(--stx-auth-card-bg,var(--stx-panel,#fff))]">{{ orContinueWith }}</span>
       </div>
     </div>
     <div class="grid gap-3 mt-6 {{ providers.length > 1 ? 'grid-cols-2' : 'grid-cols-1' }}">

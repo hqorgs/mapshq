@@ -540,6 +540,8 @@ auth:
     register_description: 'Erstellen Sie ein MapsHQ-Konto: Adress-Autocomplete, Geocoding und Karten-APIs mit kostenlosem Tarif.'
     forgot_password_title: 'Passwort zurücksetzen'
     reset_password_title: 'Neues Passwort wählen'
+  social:
+    or_continue_with: 'Oder fortfahren mit'
   common:
     emailLabel: 'E-Mail-Adresse'
     emailPlaceholder: 'name@beispiel.de'
