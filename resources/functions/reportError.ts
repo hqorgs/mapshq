@@ -15,7 +15,7 @@ export interface ReportBrowserErrorContext {
 }
 
 /** Reports an Error or message to MapsHQ's browser error intake (`POST /api/client-errors`). */
-export function reportError(error: unknown, context: ReportBrowserErrorContext = {}): boolean {
+export function reportBrowserError(error: unknown, context: ReportBrowserErrorContext = {}): boolean {
   const err = error instanceof Error ? error : new Error(String(error ?? 'Unknown error'))
   const raw = {
     name: err.name,
