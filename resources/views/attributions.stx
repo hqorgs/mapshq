@@ -7,41 +7,32 @@
  */
 import { liveAttribution } from '~/app/Search/runtime'
 import { NATURAL_EARTH_CREDIT } from '~/app/Data/CountryShapes'
+import { translator } from '~/app/Support/i18n'
 
-const pageTitle = 'Data sources'
-const pageDescription = 'The open data behind MapsHQ: every source in the live release, its licence and its credit line.'
+const tr = await translator()
+const pageTitle = tr.t('attributions.title')
+const pageDescription = tr.t('attributions.description')
 const canonicalPath = '/attributions'
 
 const live = await liveAttribution()
-const displayNames = new Intl.DisplayNames(['en'], { type: 'region' })
-const countryName = (code: string) => {
-  try {
-    return displayNames.of(code) ?? code
-  }
-  catch {
-    return code
-  }
-}
 const countries = live.countries
-  .map(c => ({ ...c, name: countryName(c.country), href: `/coverage/${c.country.toLowerCase()}` }))
-  .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+  .map(c => ({ ...c, name: tr.country(c.country), href: `/coverage/${c.country.toLowerCase()}` }))
+  .sort((a, b) => a.name.localeCompare(b.name, tr.locale))
 const mapCredit = NATURAL_EARTH_CREDIT
-// Written in English only for now; on another locale the layout says so (#130).
-const englishOnly = true
 </script>
 @extends('default')
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
-  <PageHeader eyebrow="Data" title="Data sources" description="MapsHQ is built from open data. These are the sources in the release the API serves now, with the licence each is published under and the credit it asks for." />
+  <PageHeader eyebrow="{{ tr.t('attributions.eyebrow') }}" title="{{ tr.t('attributions.heading') }}" description="{{ tr.t('attributions.intro') }}" />
 
-  <Section id="credit" title="One-line credit" description="Show this where you display results, or link to this page with the label &quot;Data sources&quot;." width="prose">
-    <p class="text-fg" data-attributions="line">{{ live.attribution || 'No release is live yet.' }}</p>
-    <p class="mt-2 text-fg-muted text-sm">Release <span class="font-mono" data-attributions="release">{{ live.release ?? 'none yet' }}</span>. Each result names its source in <code>properties.source</code>, and <code>GET /v1/attribution</code> returns this page as JSON for your key.</p>
+  <Section id="credit" title="{{ tr.t('attributions.credit_title') }}" description="{{ tr.t('attributions.credit_description') }}" width="prose">
+    <p class="text-fg" data-attributions="line">{{ live.attribution || tr.t('attributions.no_release') }}</p>
+    <p class="mt-2 text-fg-muted text-sm">{{ tr.t('attributions.release_prefix') }} <span class="font-mono" data-attributions="release">{{ live.release ?? tr.t('attributions.release_none') }}</span>{{ tr.t('attributions.release_note_before_prop') }} <code>properties.source</code>{{ tr.t('attributions.release_note_between') }} <code>GET /v1/attribution</code> {{ tr.t('attributions.release_note_after_endpoint') }}</p>
   </Section>
 
-  <Section id="sources" title="By country">
+  <Section id="sources" title="{{ tr.t('attributions.by_country') }}">
     @if(countries.length === 0)
-      <p class="text-fg-muted">No release is live yet, so no source is in use.</p>
+      <p class="text-fg-muted">{{ tr.t('attributions.no_sources') }}</p>
     @endif
     <div class="grid gap-6 md:grid-cols-2">
       @foreach(countries as country)
@@ -52,7 +43,7 @@ const englishOnly = true
               <li>
                 <p class="font-medium text-fg">{{ source.name }}</p>
                 <p class="text-fg-muted">
-                  @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? 'Licence not recorded' }}@endif
+                  @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? tr.t('attributions.licence_fallback') }}</a>@else{{ source.license ?? tr.t('attributions.licence_missing') }}@endif
                 </p>
                 <p class="text-fg">{{ source.credit }}</p>
               </li>
@@ -63,8 +54,8 @@ const englishOnly = true
     </div>
   </Section>
 
-  <Section id="maps" title="Maps on this site" width="prose">
-    <p class="text-fg">The coverage map's country outlines: {{ mapCredit }} (public domain). They are drawn only, never part of the search data.</p>
+  <Section id="maps" title="{{ tr.t('attributions.maps_title') }}" width="prose">
+    <p class="text-fg">{{ tr.t('attributions.maps_body', { credit: mapCredit }) }}</p>
   </Section>
 </div>
 @endsection

@@ -6,28 +6,28 @@
  * anchor; app/Changelog/entries.ts is the one list the page and the feed read.
  */
 import { changelogItems, changeText } from '~/app/Changelog/entries'
+import { translator } from '~/app/Support/i18n'
 import { signupForm } from '~/app/Support/newsletter'
 
-const pageTitle = 'Changelog'
-const pageDescription = 'What changed in MapsHQ: API, data, dashboard and SDK changes, and every data refresh, newest first.'
+const tr = await translator()
+const pageTitle = tr.t('changelog.title')
+const pageDescription = tr.t('changelog.description')
 const canonicalPath = '/changelog'
 const navActive = '/changelog'
 const [items, signup] = await Promise.all([changelogItems(), signupForm()])
-const count = (n: number | null): string => n === null ? '—' : n.toLocaleString('en-US')
+const count = (n: number | null): string => n === null ? '—' : tr.count(n)
 const delta = changeText
-// Written in English only for now; on another locale the layout says so (#130).
-const englishOnly = true
 </script>
 
 @extends('default')
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
-  <PageHeader eyebrow="Changelog" title="What changed in MapsHQ" description="API, data, dashboard and SDK changes, and every data refresh.">
-    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-changelog="feed">RSS feed</a>
+  <PageHeader eyebrow="{{ tr.t('changelog.eyebrow') }}" title="{{ tr.t('changelog.heading') }}" description="{{ tr.t('changelog.intro') }}">
+    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-changelog="feed">{{ tr.t('changelog.rss_feed') }}</a>
   </PageHeader>
 
   @if(items.length === 0)
-    <p class="py-8 text-fg-muted" data-changelog="empty">Nothing yet.</p>
+    <p class="py-8 text-fg-muted" data-changelog="empty">{{ tr.t('changelog.empty') }}</p>
   @endif
 
   <ol class="divide-line divide-y" data-changelog="entries">
@@ -52,17 +52,17 @@ const englishOnly = true
                 <table class="w-full text-left text-sm" data-changelog="countries">
                   <thead class="text-fg-muted border-b border-line">
                     <tr>
-                      <th scope="col" class="pr-4 py-2 font-medium">Country</th>
-                      <th scope="col" class="pr-4 py-2 font-medium">Level</th>
-                      <th scope="col" class="pr-4 py-2 font-medium text-right">Address points</th>
-                      <th scope="col" class="pr-4 py-2 font-medium text-right">Change</th>
+                      <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('changelog.col_country') }}</th>
+                      <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('changelog.col_level') }}</th>
+                      <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('changelog.col_points') }}</th>
+                      <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('changelog.col_change') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     @foreach(item.refresh.changed as c)
                       <tr class="border-b border-line" data-country="{{ c.country }}">
                         <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="underline-offset-4 hover:underline">{{ c.name }}</a></th>
-                        <td class="pr-4 py-2">{{ c.level ?? 'not covered' }}@if(c.previousLevel && c.previousLevel !== c.level) <span class="text-fg-muted">(was {{ c.previousLevel }})</span>@endif</td>
+                        <td class="pr-4 py-2">{{ c.level ?? tr.t('changelog.not_covered') }}@if(c.previousLevel && c.previousLevel !== c.level) <span class="text-fg-muted">{{ tr.t('changelog.was_level', { level: c.previousLevel }) }}</span>@endif</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ count(c.change === 'removed' ? null : c.addressPoints) }}</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ delta(c) }}</td>
                       </tr>
@@ -71,7 +71,7 @@ const englishOnly = true
                 </table>
               </div>
             @endif
-            <p class="mt-3 text-fg-muted text-sm">Release <span class="font-mono">{{ item.refresh?.release }}</span>@if(item.refresh?.previousRelease), replacing <span class="font-mono">{{ item.refresh.previousRelease }}</span>@endif. <a href="/coverage" class="underline underline-offset-4">Coverage today</a>.</p>
+            <p class="mt-3 text-fg-muted text-sm">{{ tr.t('changelog.release_prefix') }} <span class="font-mono">{{ item.refresh?.release }}</span>@if(item.refresh?.previousRelease){{ tr.t('changelog.replacing_prefix') }} <span class="font-mono">{{ item.refresh.previousRelease }}</span>@endif. <a href="/coverage" class="underline underline-offset-4">{{ tr.t('changelog.coverage_today') }}</a>.</p>
           @endif
         </article>
       </li>

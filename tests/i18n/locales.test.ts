@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { installRequestContext } from '@stacksjs/config'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
+import { refreshDatabase } from '@stacksjs/testing/database'
 import { locales, resolveLocale, translator } from '../../app/Support/i18n'
 import { GROUPS, LEVEL_ORDER } from '../../resources/data/coverage'
 import { FEATURES, METERS, PLAN_KEYS } from '../../resources/data/pricing'
@@ -225,6 +226,18 @@ describe('locales (#130)', () => {
     const securityDe = await render('security.stx', 'de')
     expect(securityDe).toContain(de.get('security.page_title')!)
     expect(securityDe).not.toContain(de.get('common.english_only')!)
+
+    await refreshDatabase()
+    for (const [view, prefix, headingKey] of [
+      ['attributions.stx', 'attributions', 'attributions.heading'],
+      ['changelog.stx', 'changelog', 'changelog.heading'],
+      ['blog.stx', 'blog', 'blog.heading'],
+    ] as const) {
+      const rendered = await render(view, 'de')
+      expect(rendered).toContain(de.get(headingKey)!)
+      expect(rendered).not.toContain(de.get('common.english_only')!)
+      expect(englishLeftIn(rendered, [prefix])).toEqual([])
+    }
 
     const german = await render('legal/sla.stx', 'de')
     expect(german).toContain(de.get('common.english_only')!)
