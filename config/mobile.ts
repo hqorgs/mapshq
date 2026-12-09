@@ -1,41 +1,51 @@
 import type { MobileConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 
+const rawUrl = String(env.APP_URL || '').replace(/\/+$/, '')
+const appUrl = rawUrl
+  ? (/^https?:\/\//.test(rawUrl) ? rawUrl : `https://${rawUrl}`)
+  : 'https://mapshq.org'
+
+/**
+ * **MapsHQ Companion** (#137): native iOS and Android app built from the same
+ * stx native screens under `resources/native/` (`Overview`, `SignIn`, `Alerts`).
+ */
 export default {
   ios: {
-    appName: env.APP_NAME ?? 'Mapshq',
-    // A placeholder the App Store rejects on purpose: replace it with your own
-    // reverse-DNS id before the first build you mean to ship.
-    bundleId: 'com.example.mapshq',
-    version: '1.0.0',
-    buildNumber: '1',
+    renderer: 'native',
+    nativeScreens: {
+      '/m/': 'Overview',
+      '/m/sign-in': 'SignIn',
+      '/m/alerts': 'Alerts',
+    },
+    nativeScreensDir: 'resources/native',
+    appName: 'MapsHQ',
+    bundleId: 'org.mapshq.companion',
+    url: appUrl,
     deploymentTarget: '16.0',
-    url: env.APP_URL,
-    darkMode: true,
-    backgroundColor: '#0a0a0a',
     orientations: ['portrait'],
+    urlSchemes: ['mapshq'],
     capabilities: {
-      haptics: true,
-      share: true,
+      pushNotifications: true,
       secureStorage: true,
-      clipboard: true,
-      localDatabase: true,
+      haptics: true,
     },
   },
   android: {
-    appName: env.APP_NAME ?? 'Mapshq',
-    // Replace with your own reverse-DNS package name before releasing to Google Play.
-    packageName: 'com.example.mapshq',
-    version: '1.0.0',
-    versionCode: 1,
-    url: env.APP_URL,
-    darkMode: true,
-    backgroundColor: '#0a0a0a',
+    renderer: 'native',
+    nativeScreens: {
+      '/m/': 'Overview',
+      '/m/sign-in': 'SignIn',
+      '/m/alerts': 'Alerts',
+    },
+    nativeScreensDir: 'resources/native',
+    appName: 'MapsHQ',
+    packageName: 'org.mapshq.companion',
+    url: appUrl,
     capabilities: {
-      haptics: true,
-      share: true,
+      pushNotifications: true,
       secureStorage: true,
-      localDatabase: true,
+      haptics: true,
     },
   },
 } satisfies MobileConfig

@@ -1,0 +1,180 @@
+<script client>
+import { createStudioApi, createStudioSession, getStudioCraft } from '../functions/native/session'
+
+interface AlertItem {
+  id: string
+  kind: 'quota_threshold' | 'status_incident' | string
+  title: string
+  body: string
+  createdAt: string
+  read: boolean
+}
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+const loading = state(true)
+const alerts = state<AlertItem[]>([])
+const alertsQuota = state(true)
+const alertsIncidents = state(true)
+const deviceToken = state('')
+const notice = state('')
+const errorText = state('')
+
+async function syncDevicePrefs(): Promise<void> {
+  const craft = getStudioCraft()
+  const token = deviceToken()
+  if (!token)
+    return
+  const platform = craft?.platform === 'android' ? 'android' : 'ios'
+  try {
+    await api.post('/api/devices', {
+      platform,
+      token,
+      appVersion: craft?.app?.version || '0.1.0',
+      alertsQuota: alertsQuota(),
+      alertsIncidents: alertsIncidents(),
+    })
+    notice.set('Alert preferences updated.')
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to save alert preferences.')
+  }
+}
+
+async function enablePushNotifications(): Promise<void> {
+  const craft = getStudioCraft()
+  if (!craft?.push) {
+    notice.set('Push registration is only available on iOS and Android devices.')
+    return
+  }
+  try {
+    const token = await craft.push.register()
+    deviceToken.set(token)
+    await syncDevicePrefs()
+    notice.set('Push notifications enabled for this device.')
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Push registration failed.')
+  }
+}
+
+function toggleQuotaAlerts(value: unknown): void {
+  const next = typeof value === 'boolean' ? value : Boolean((value as { value?: unknown })?.value)
+  alertsQuota.set(next)
+  void syncDevicePrefs()
+}
+
+function toggleIncidentAlerts(value: unknown): void {
+  const next = typeof value === 'boolean' ? value : Boolean((value as { value?: unknown })?.value)
+  alertsIncidents.set(next)
+  void syncDevicePrefs()
+}
+
+function toggleRead(id: string): void {
+  alerts.set(alerts().map(a => a.id === id ? { ...a, read: !a.read } : a))
+}
+
+async function loadAlerts(): Promise<void> {
+  loading.set(true)
+  errorText.set('')
+  try {
+    const [devicesRes, statusRes] = await Promise.all([
+      api.get<{ data?: Array<{ alertsQuota?: boolean, alertsIncidents?: boolean }> }>('/api/devices').catch(() => ({ data: [] })),
+      api.get<{ incidents?: Array<{ id?: string, title?: string, status?: string, updatedAt?: string }>, notices?: AlertItem[] }>('/api/status').catch(() => ({ incidents: [], notices: [] })),
+    ])
+    const firstDevice = devicesRes.data?.[0]
+    if (firstDevice) {
+      if (typeof firstDevice.alertsQuota === 'boolean')
+        alertsQuota.set(firstDevice.alertsQuota)
+      if (typeof firstDevice.alertsIncidents === 'boolean')
+        alertsIncidents.set(firstDevice.alertsIncidents)
+    }
+
+    const fromNotices = statusRes.notices ?? []
+    const fromIncidents: AlertItem[] = (statusRes.incidents ?? []).map((inc, idx) => ({
+      id: String(inc.id ?? `inc-${idx}`),
+      kind: 'status_incident',
+      title: String(inc.title ?? 'Service update'),
+      body: `Status: ${inc.status ?? 'investigating'}`,
+      createdAt: String(inc.updatedAt ?? ''),
+      read: false,
+    }))
+    alerts.set([...fromNotices, ...fromIncidents])
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to load alerts.')
+  }
+  finally {
+    loading.set(false)
+  }
+}
+
+onMount(() => {
+  void loadAlerts()
+})
+</script>
+
+<div data-native="ScrollView" class="flex flex-1 p-5">
+  <div data-native="View" class="gap-5">
+    <div data-native="View" class="flex flex-row items-center justify-between">
+      <span data-native="Text" testID="alerts-title" class="font-bold text-2xl">Alerts</span>
+      <button data-native="Button" type="button" testID="alerts-enable-push" @press="enablePushNotifications()">Enable Push</button>
+    </div>
+
+    <span data-native="Text" :if="errorText()" testID="alerts-error" class="text-red-600 text-sm" :text="errorText()"></span>
+    <span data-native="Text" :if="notice()" testID="alerts-notice" class="text-xs opacity-75" :text="notice()"></span>
+
+    <div data-native="View" class="gap-3 p-4">
+      <span data-native="Text" class="font-semibold text-base">Notification Preferences</span>
+
+      <div data-native="View" class="flex flex-row items-center justify-between">
+        <span data-native="Text" class="text-sm">Quota thresholds (80%, 100%)</span>
+        <div
+          data-native="Switch"
+          role="switch"
+          testID="pref-quota-alerts"
+          :value="alertsQuota()"
+          @change="toggleQuotaAlerts($event)"
+        ></div>
+      </div>
+
+      <div data-native="View" class="flex flex-row items-center justify-between">
+        <span data-native="Text" class="text-sm">StatusHQ service incidents</span>
+        <div
+          data-native="Switch"
+          role="switch"
+          testID="pref-incident-alerts"
+          :value="alertsIncidents()"
+          @change="toggleIncidentAlerts($event)"
+        ></div>
+      </div>
+    </div>
+
+    <div data-native="ActivityIndicator" :if="loading()" testID="alerts-loading" :animating="true"></div>
+
+    <div data-native="View" :if="!loading() && alerts().length === 0" testID="alerts-empty" class="gap-1 p-4">
+      <span data-native="Text" class="font-medium text-base">All clear</span>
+      <span data-native="Text" class="text-sm opacity-75">No quota threshold warnings or service incidents right now.</span>
+    </div>
+
+    <div data-native="View" :if="!loading() && alerts().length > 0" class="gap-3">
+      <div data-native="View" :for="item in alerts()" :key="item.id" :testID="'alert-' + item.id" class="gap-1 p-4">
+        <span data-native="Text" class="font-semibold text-sm" :text="item.title"></span>
+        <span data-native="Text" class="text-xs opacity-75" :text="item.body"></span>
+        <button
+          data-native="Button"
+          type="button"
+          :testID="'alert-read-' + item.id"
+          :text="item.read ? 'Read' : 'Mark as read'"
+          @press="toggleRead(item.id)"
+        ></button>
+      </div>
+    </div>
+  </div>
+</div>

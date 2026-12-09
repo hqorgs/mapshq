@@ -1,0 +1,106 @@
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { join } from 'node:path'
+import { compileNativeBundle } from '@stacksjs/stx/native'
+import { mountNativeScreen, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
+import mobileConfig from '../../config/mobile'
+
+const ROOT = join(import.meta.dir, '..', '..')
+
+let bundleCode = ''
+let bundleIssues: Array<{ level?: string, message: string }> = []
+
+beforeAll(async () => {
+  const result = await compileNativeBundle({
+    screens: {
+      Overview: join(ROOT, 'resources/native/Overview.stx'),
+      SignIn: join(ROOT, 'resources/native/SignIn.stx'),
+      Alerts: join(ROOT, 'resources/native/Alerts.stx'),
+    },
+    initialScreen: 'Overview',
+  })
+  bundleCode = result.code
+  bundleIssues = result.diagnostics.filter((d: { level?: string, message: string }) =>
+    d.level === 'error' || (d.message !== 'dropped-subtree: style' && d.message !== 'dropped-subtree: script'),
+  )
+}, 30_000)
+
+afterEach(unmountAllNativeScreens)
+
+describe('MapsHQ mobile companion app (#137)', () => {
+  it('configures iOS and Android native targets in config/mobile.ts reusing Overview, SignIn, and Alerts', () => {
+    expect(bundleIssues).toEqual([])
+    expect(mobileConfig.ios?.renderer).toBe('native')
+    expect(mobileConfig.android?.renderer).toBe('native')
+    expect(mobileConfig.ios?.nativeScreens).toEqual({
+      '/m/': 'Overview',
+      '/m/sign-in': 'SignIn',
+      '/m/alerts': 'Alerts',
+    })
+    expect(mobileConfig.android?.nativeScreens).toEqual(mobileConfig.ios?.nativeScreens)
+    expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
+    expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(true)
+  })
+
+  it.each(['ios', 'android'] as const)('renders Alerts, registers push token, toggles read state, and updates alert preferences on %s', async (platform) => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-mob-1' }) }
+    const devicePosts: Array<Record<string, unknown>> = []
+
+    const screen = mountNativeScreen(bundleCode, 'Alerts', {
+      platform,
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: (module, method, args) => {
+        if (module === 'SecureStorage' && method === 'get')
+          return keychain[String(args[0])] ?? null
+        return undefined
+      },
+      craft: {
+        push: {
+          register: async () => `${platform}-push-token-1234567890abcdef`,
+        },
+      },
+      api: (path, init) => {
+        if (path === '/api/devices' && (!init.method || init.method === 'GET'))
+          return { data: [{ alertsQuota: true, alertsIncidents: true }] }
+        if (path === '/api/devices' && init.method === 'POST') {
+          const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
+          devicePosts.push(body)
+          return { data: body }
+        }
+        if (path === '/api/status') {
+          return {
+            notices: [{
+              id: 'q-80',
+              kind: 'quota_threshold',
+              title: 'MapsHQ requests at 80%',
+              body: '80,000 / 100,000 used this month.',
+              createdAt: '2026-12-08T12:00:00Z',
+              read: false,
+            }],
+            incidents: [],
+          }
+        }
+        return {}
+      },
+    })
+
+    await screen.waitFor(() => screen.byTestID('alert-q-80') !== undefined, 'Quota alert rendered')
+    expect(screen.texts()).toContain('MapsHQ requests at 80%')
+
+    // Mark read
+    screen.press(screen.byTestID('alert-read-q-80')!)
+    await screen.waitFor(() => screen.texts().includes('Read'), 'Alert marked read')
+
+    // Register push token
+    screen.press(screen.byTestID('alerts-enable-push')!)
+    await screen.waitFor(() => devicePosts.length >= 1, 'Device registered for push')
+    expect(devicePosts[0]!.platform).toBe(platform)
+    expect(devicePosts[0]!.alertsQuota).toBe(true)
+
+    // Disable quota alerts preference -> posts alertsQuota: false
+    screen.press(screen.byTestID('pref-quota-alerts')!, 'onValueChange', { value: false })
+    await screen.waitFor(() => devicePosts.length >= 2, 'Updated alert preference saved')
+    expect(devicePosts[1]!.alertsQuota).toBe(false)
+  }, 30_000)
+})
