@@ -97,9 +97,12 @@ interface MapsHQResultLike {
   label?: string
   text?: string
   type?: string
+  placeType?: string
+  center?: { lat: number, lng: number }
   coordinates?: { lat: number, lng: number }
   lat?: number
   lng?: number
+  properties?: Record<string, string | null | undefined>
   components?: Record<string, string | null | undefined>
   country?: string
   distance?: number
@@ -107,8 +110,9 @@ interface MapsHQResultLike {
 
 function buildMapboxContext(c: Record<string, string | null | undefined> = {}) {
   const ctx: Record<string, unknown> = {}
+  const houseNumber = c.house_number ?? c.housenumber
   if (c.country || c.country_code)
-    ctx.country = { name: c.country ?? c.country_code, country_code: (c.country_code ?? '').toUpperCase() }
+    ctx.country = { name: c.country ?? c.country_code!.toUpperCase(), country_code: (c.country_code ?? '').toUpperCase() }
   if (c.state)
     ctx.region = { name: c.state, ...(c.state_code ? { region_code: c.state_code } : {}) }
   if (c.postcode)
@@ -117,8 +121,8 @@ function buildMapboxContext(c: Record<string, string | null | undefined> = {}) {
     ctx.place = { name: c.city }
   if (c.street)
     ctx.street = { name: c.street }
-  if (c.house_number)
-    ctx.address = { address_number: c.house_number, street_name: c.street ?? '' }
+  if (houseNumber)
+    ctx.address = { address_number: houseNumber, street_name: c.street ?? '' }
   return ctx
 }
 
@@ -127,13 +131,14 @@ export function toMapboxSuggestResponse(native: { results?: MapsHQResultLike[], 
   const suggestions = (native.results ?? []).map((item) => {
     const label = String(item.label ?? item.text ?? '')
     const parts = label.split(',').map(s => s.trim())
+    const props = item.properties ?? item.components
     return {
       name: parts[0] ?? label,
       mapbox_id: String(item.id ?? ''),
-      feature_type: item.type ?? 'address',
+      feature_type: item.placeType ?? item.type ?? 'address',
       full_address: label,
       place_formatted: parts.slice(1).join(', '),
-      context: buildMapboxContext(item.components),
+      context: buildMapboxContext(props),
       ...(typeof item.distance === 'number' ? { distance: Math.round(item.distance) } : {}),
     }
   })
@@ -151,24 +156,90 @@ export function toMapboxFeatureCollection(
   return {
     type: 'FeatureCollection',
     features: features.map((f) => {
-      const lat = f.coordinates?.lat ?? f.lat ?? 0
-      const lng = f.coordinates?.lng ?? f.lng ?? 0
+      const lat = f.center?.lat ?? f.coordinates?.lat ?? f.lat ?? 0
+      const lng = f.center?.lng ?? f.coordinates?.lng ?? f.lng ?? 0
       const label = String(f.label ?? f.text ?? '')
       const parts = label.split(',').map(s => s.trim())
+      const props = f.properties ?? f.components
       return {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [lng, lat] },
         properties: {
           name: parts[0] ?? label,
           mapbox_id: String(f.id ?? ''),
-          feature_type: f.type ?? 'address',
+          feature_type: f.placeType ?? f.type ?? 'address',
           full_address: label,
           place_formatted: parts.slice(1).join(', '),
           coordinates: { latitude: lat, longitude: lng },
-          context: buildMapboxContext(f.components),
+          context: buildMapboxContext(props),
         },
       }
     }),
     attribution: attribution || '© MapsHQ, © OpenStreetMap contributors',
+  }
+}
+
+/** Map a Mapbox Directions profile (`driving`, `driving-traffic`, `walking`, `cycling`) to MapsHQ's profile. */
+export function mapMapboxDirectionsProfile(raw: string): 'driving' | 'walking' | 'cycling' | null {
+  switch (raw.trim().toLowerCase()) {
+    case 'driving':
+    case 'driving-traffic':
+      return 'driving'
+    case 'walking':
+      return 'walking'
+    case 'cycling':
+      return 'cycling'
+    default:
+      return null
+  }
+}
+
+/** Parse Mapbox Directions `lng,lat;lng,lat` path parameter into `{ lat, lng }[]`. */
+export function parseMapboxDirectionsCoordinates(raw: string): Array<{ lat: number, lng: number }> | null {
+  const parts = raw.split(';').map(s => s.trim()).filter(Boolean)
+  if (parts.length < 2)
+    return null
+  const out: Array<{ lat: number, lng: number }> = []
+  for (const part of parts) {
+    const pair = part.split(',').map(s => Number(s.trim()))
+    if (pair.length !== 2 || !Number.isFinite(pair[0]) || !Number.isFinite(pair[1]))
+      return null
+    const [lng, lat] = pair as [number, number]
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180)
+      return null
+    out.push({ lat, lng })
+  }
+  return out
+}
+
+/** Convert MapsHQ `/v1/directions` JSON into Mapbox Directions API v5 response shape. */
+export function toMapboxDirectionsResponse(
+  native: { routes?: Array<{ distance?: number, duration?: number, geometry?: unknown, steps?: unknown[], summary?: string }> },
+  waypoints: Array<{ lat: number, lng: number }>,
+): Record<string, unknown> {
+  const routes = (native.routes ?? []).map(route => ({
+    weight_name: 'auto',
+    weight: route.duration ?? 0,
+    duration: route.duration ?? 0,
+    distance: route.distance ?? 0,
+    geometry: route.geometry,
+    legs: [
+      {
+        summary: route.summary ?? '',
+        duration: route.duration ?? 0,
+        distance: route.distance ?? 0,
+        steps: route.steps ?? [],
+      },
+    ],
+  }))
+  return {
+    code: routes.length > 0 ? 'Ok' : 'NoRoute',
+    routes,
+    waypoints: waypoints.map((wp, idx) => ({
+      name: '',
+      location: [wp.lng, wp.lat],
+      distance: 0,
+      waypoint_index: idx,
+    })),
   }
 }

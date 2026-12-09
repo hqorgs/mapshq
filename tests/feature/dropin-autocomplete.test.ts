@@ -17,6 +17,8 @@ describe('hosted drop-in autocomplete script (#131)', () => {
     const body = await pinned.text()
     expect(body).toContain('mapshq-autocomplete')
     expect(body).toContain('mapshq:select')
+    expect(body).toContain('mapshq:ratelimit')
+    expect(body).toContain('Get a free API key')
     expect(Bun.gzipSync(Buffer.from(body)).byteLength).toBeLessThan(80_000)
 
     const notMod = await http.get('/v1/autocomplete/v1.js', { headers: { 'If-None-Match': etag! } })

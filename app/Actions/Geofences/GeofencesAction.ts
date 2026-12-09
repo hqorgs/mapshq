@@ -9,6 +9,7 @@ import DatasetFeature from '../../Models/DatasetFeature'
 import Geofence from '../../Models/Geofence'
 import GeofenceState from '../../Models/GeofenceState'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 import { circleBbox, GeoValidationError, validateGeoJsonGeometry } from '../../Support/Geo/geojson'
 
 function presentFence(row: Record<string, unknown>) {
@@ -153,10 +154,10 @@ export default new Action({
           metadata: JSON.stringify(metadata),
           active,
         })
-        return new Response(JSON.stringify(presentFence(created as unknown as Record<string, unknown>)), {
+        return await commitIdempotentResponse(request, new Response(JSON.stringify(presentFence(created as unknown as Record<string, unknown>)), {
           status: 201,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        })
+        }))
       }
 
       const row = await Geofence.where('public_id', id).first()

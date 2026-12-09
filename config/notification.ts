@@ -43,6 +43,7 @@ export default {
     events: {
       'apikey.rotated': { description: 'An API key was rotated; the old key works until previous_key_valid_until.' },
       'apikey.revoked': { description: 'An API key was revoked and stops working within 30 seconds.' },
+      'apikey.rate_limited': { description: 'An API key hit its per-second rate limit (debounced to at most once per minute per key).' },
       'usage.threshold_reached': { description: 'A billing meter crossed a usage notice threshold (80% or 100% of the monthly allowance).' },
       'quota.exceeded': { description: 'A plan without overage used its whole monthly allowance of a meter; requests are refused until resets_at.' },
       'subscription.updated': { description: 'The team\'s plan, subscription status or end date changed.' },

@@ -4,17 +4,105 @@
  * Built directly on `ts-maps/autocomplete` (`AddressAutocomplete`) and
  * `ts-maps/services` (`MapsHQGeocoder`), requiring no map and no framework.
  *
- * Supports two zero-build modes:
+ * Supports two zero-build modes (with an API key, or keyless under the free
+ * hourly public allowance — showing an inline signup prompt when rate-limited):
  *  1. `<mapshq-autocomplete data-key="mapshq_pk_..." data-countries="US,DE">`
- *  2. `<input data-mapshq-autocomplete data-key="mapshq_pk_..." data-field-city="#city" ...>`
+ *  2. `<input data-mapshq-autocomplete data-field-city="#city" ...>`
  *
- * Fires a bubbling `mapshq:select` CustomEvent with `{ detail: { result } }`.
+ * Fires bubbling `mapshq:select` (`{ detail: { result } }`) and
+ * `mapshq:ratelimit` (`{ detail: { signupUrl, upgradeUrl, retryAfter, detail } }`).
  */
 
 import type { AutofillMapping } from 'ts-maps/autocomplete'
 import type { GeocodingResult } from 'ts-maps/services'
 import { AddressAutocomplete } from 'ts-maps/autocomplete'
 import { MapsHQGeocoder } from 'ts-maps/services'
+
+interface RateLimitInfo {
+  detail: string
+  signupUrl: string
+  upgradeUrl: string
+  retryAfter?: number
+}
+
+function showRateLimitBanner(hostEl: HTMLElement, input: HTMLInputElement, info: RateLimitInfo): void {
+  const existing = hostEl.querySelector<HTMLElement>('[data-mapshq-ratelimit]')
+    ?? input.parentElement?.querySelector<HTMLElement>('[data-mapshq-ratelimit]')
+  const banner = existing ?? document.createElement('div')
+  banner.dataset.mapshqRatelimit = '1'
+  banner.setAttribute('role', 'status')
+  banner.style.marginTop = '6px'
+  banner.style.padding = '8px 10px'
+  banner.style.fontSize = '12px'
+  banner.style.lineHeight = '1.4'
+  banner.style.borderRadius = '6px'
+  banner.style.border = '1px solid rgba(180, 83, 9, 0.35)'
+  banner.style.background = 'rgba(254, 243, 199, 0.85)'
+  banner.style.color = '#78350f'
+  banner.textContent = `${info.detail} `
+
+  const link = document.createElement('a')
+  link.href = info.signupUrl
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.textContent = 'Get a free API key →'
+  link.style.fontWeight = '600'
+  link.style.color = 'inherit'
+  link.style.textDecoration = 'underline'
+  banner.appendChild(link)
+
+  if (!existing) {
+    if (hostEl === input && input.parentElement)
+      input.insertAdjacentElement('afterend', banner)
+    else
+      hostEl.appendChild(banner)
+  }
+}
+
+function createKeylessProvider(baseUrl: string, onRateLimit: (info: RateLimitInfo) => void) {
+  const base = baseUrl.replace(/\/$/, '')
+  const handleStatus = async (res: Response): Promise<boolean> => {
+    if (res.status !== 429) return res.ok
+    let body: { detail?: string, signup_url?: string, upgrade_url?: string } = {}
+    try {
+      body = await res.json() as typeof body
+    }
+    catch {}
+    const retryAfter = Number(res.headers.get('retry-after'))
+    onRateLimit({
+      detail: body.detail || 'Free hourly typeahead limit reached.',
+      signupUrl: body.signup_url || 'https://mapshq.org/register',
+      upgradeUrl: body.upgrade_url || 'https://mapshq.org/pricing',
+      ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+    })
+    return false
+  }
+
+  return {
+    async suggest(query: string, opts?: { limit?: number, countries?: string[], language?: string, signal?: AbortSignal }): Promise<GeocodingResult[]> {
+      const qs = new URLSearchParams({ q: query })
+      if (opts?.limit) qs.set('limit', String(opts.limit))
+      if (opts?.countries?.length) qs.set('countries', opts.countries.join(','))
+      if (opts?.language) qs.set('language', opts.language)
+      const res = await fetch(`${base}/v1/suggest?${qs.toString()}`, { signal: opts?.signal })
+      if (!await handleStatus(res)) return []
+      const data = await res.json() as { results?: GeocodingResult[] }
+      return data.results ?? []
+    },
+    async search(query: string, opts?: { limit?: number, countries?: string[], language?: string, signal?: AbortSignal }): Promise<GeocodingResult[]> {
+      return this.suggest(query, opts)
+    },
+    async retrieve(id: string, opts?: { language?: string, signal?: AbortSignal }): Promise<GeocodingResult | null> {
+      const qs = new URLSearchParams()
+      if (opts?.language) qs.set('language', opts.language)
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      const res = await fetch(`${base}/v1/retrieve/${encodeURIComponent(id)}${suffix}`, { signal: opts?.signal })
+      if (!await handleStatus(res)) return null
+      const data = await res.json() as { results?: GeocodingResult[] }
+      return data.results?.[0] ?? null
+    },
+  }
+}
 
 function readAutofillMapping(el: HTMLElement): AutofillMapping {
   const map: AutofillMapping = {}
@@ -46,9 +134,7 @@ function fillExtraFields(el: HTMLElement, result: GeocodingResult): void {
 }
 
 function attachToInput(input: HTMLInputElement, hostEl: HTMLElement, fallbackKey?: string, fallbackBaseUrl?: string): AddressAutocomplete | null {
-  const key = hostEl.dataset.key || fallbackKey || ''
-  if (!key) return null
-
+  const key = (hostEl.dataset.key || fallbackKey || '').trim()
   const baseUrl = hostEl.dataset.baseUrl || fallbackBaseUrl || 'https://api.mapshq.org'
   const countries = hostEl.dataset.countries
     ? hostEl.dataset.countries.split(',').map(c => c.trim().toUpperCase()).filter(Boolean)
@@ -57,9 +143,18 @@ function attachToInput(input: HTMLInputElement, hostEl: HTMLElement, fallbackKey
   const minLength = hostEl.dataset.minLength ? Number(hostEl.dataset.minLength) : 2
   const placeholder = hostEl.dataset.placeholder || input.placeholder || 'Enter an address'
 
-  const provider = new MapsHQGeocoder({ apiKey: key, endpoint: baseUrl })
+  const provider = key
+    ? new MapsHQGeocoder({ apiKey: key, endpoint: baseUrl })
+    : createKeylessProvider(baseUrl, (info) => {
+        showRateLimitBanner(hostEl, input, info)
+        hostEl.dispatchEvent(new CustomEvent('mapshq:ratelimit', {
+          bubbles: true,
+          composed: true,
+          detail: info,
+        }))
+      })
   const ac = new AddressAutocomplete(input, {
-    provider,
+    provider: provider as never,
     countries,
     language,
     minLength: Number.isFinite(minLength) ? minLength : 2,

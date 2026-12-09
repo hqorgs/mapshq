@@ -5,6 +5,7 @@ import { getTraceId } from '@stacksjs/router'
 import { buildExportById } from '../../Jobs/BuildExportJob'
 import Export, { EXPORT_FORMATS, EXPORT_TYPES } from '../../Models/Export'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 import { exportDownloadUrl } from '../../Support/Exports/signing'
 
 function presentExport(row: Record<string, unknown>) {
@@ -102,10 +103,10 @@ export default new Action({
 
         await buildExportById({ exportId: Number(created.id) })
         const ready = await Export.where('id', created.id).first()
-        return new Response(JSON.stringify(presentExport(ready as unknown as Record<string, unknown>)), {
+        return await commitIdempotentResponse(request, new Response(JSON.stringify(presentExport(ready as unknown as Record<string, unknown>)), {
           status: 201,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        })
+        }))
       }
 
       throw new ApiError('invalid_parameter', `Unsupported method ${method}`)

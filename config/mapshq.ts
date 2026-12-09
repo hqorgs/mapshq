@@ -771,6 +771,36 @@ const mapshq = {
     maxBodyBytes: 16 * 1024,
   },
 
+  /** Synchronous micro-batch endpoints (`POST /v1/geocode/bulk`, `POST /v1/verify/bulk`). */
+  bulk: {
+    /** Maximum items accepted in one synchronous bulk call. */
+    maxItems: 50,
+    /** Maximum request body size in bytes for synchronous bulk calls. */
+    maxBodyBytes: 256 * 1024,
+  },
+
+  /** `Idempotency-Key` replay cache for mutating `/v1` POST routes. */
+  idempotency: {
+    /** How long a completed idempotent response is cached, in seconds (24 hours). */
+    ttlSeconds: 24 * 60 * 60,
+    /** How long an in-flight lock stays held before expiring if a process crashes. */
+    inFlightSeconds: 60,
+    /** Maximum accepted `Idempotency-Key` header length. */
+    maxKeyLength: 255,
+  },
+
+  /** Server-minted short-lived client tokens (`POST /v1/tokens`). */
+  tokens: {
+    /** Token prefix for signed short-lived client tokens. */
+    prefix: 'mapshq_tok_',
+    /** Default token lifetime in seconds (15 minutes). */
+    defaultTtlSeconds: 900,
+    /** Minimum token lifetime in seconds (1 minute). */
+    minTtlSeconds: 60,
+    /** Maximum token lifetime in seconds (1 hour). */
+    maxTtlSeconds: 3600,
+  },
+
   /** Asynchronous batch geocoding (`POST /v1/batch`, app/Search/batch.ts). */
   batch: {
     /** Maximum rows accepted in one batch job. */

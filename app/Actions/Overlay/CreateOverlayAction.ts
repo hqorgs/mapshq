@@ -3,6 +3,7 @@ import { getTraceId } from '@stacksjs/router'
 import { createOverlay, validateOverlayInput } from '../../Search/Overlay/OverlayLookup'
 import { resolveOverlayScope } from '../../Search/Overlay/scope'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 
 /** `POST /v1/overlays` and `POST /api/overlays` (#153): create one private overlay place. */
 export default new Action({
@@ -31,10 +32,10 @@ export default new Action({
       }
       const input = validateOverlayInput(body)
       const place = await createOverlay(scope, input)
-      return new Response(JSON.stringify({ place }), {
+      return await commitIdempotentResponse(request, new Response(JSON.stringify({ place }), {
         status: 201,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      })
+      }))
     }
     catch (error) {
       return problemResponse(error, getTraceId())

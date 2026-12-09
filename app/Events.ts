@@ -10,6 +10,8 @@ declare module '@stacksjs/events' {
     'key:rotated': { teamId: number, projectId: number | undefined, project: string, previous: string | null, current: string | null, oldKeyValidUntil: string, name?: string, kind?: string, hint?: string, previousHint?: string }
     /** A project's API key was revoked (#70); it stops working within the key cache's TTL. */
     'key:revoked': { teamId: number, projectId: number | undefined, project: string, key: string | null, name: string, kind: string, hint?: string }
+    /** An API key hit its per-second rate limit (debounced per minute per key). */
+    'key:rate_limited': { teamId: number, project: string, key: string, name: string, kind: string, limit: number, windowSeconds: number, retryAfter: number, bucket: number }
     /** A team's billing meter crossed a notice threshold this period (#81); emailed once. */
     'usage:threshold_reached': { teamId: number, meter: 'sessions' | 'requests' | 'geocode_permanent', period: string, threshold: number, used: number, limit: number }
     /**
@@ -67,6 +69,7 @@ export default defineEvents({
   'key:updated': [],
   'key:rotated': [],
   'key:revoked': [],
+  'key:rate_limited': [],
   'usage:threshold_reached': [],
   'quota:exceeded': [],
   'subscription:updated': [],

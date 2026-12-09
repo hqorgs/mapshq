@@ -6,16 +6,31 @@
 
 import type {
   BatchJobResponse,
+  BoundariesResponse,
+  BulkGeocodeItem,
+  BulkGeocodeResponse,
+  BulkVerifyResponse,
   CategoriesResponse,
   ClientOptions,
+  ClientTokenResponse,
+  DirectionsResponse,
+  ElevationResponse,
+  IpResponse,
+  IsochroneResponse,
+  MatchResponse,
+  MatrixResponse,
+  OptimizeResponse,
+  PostcodeResponse,
   ProblemDetails,
   RequestOptions,
+  ResponseFormat,
   RetrieveResponse,
   ReverseParams,
   SearchParams,
   SearchResponse,
   SuggestParams,
   SuggestResponse,
+  TimezoneResponse,
   UsageResponse,
   VerifyParams,
   VerifyResponse,
@@ -88,27 +103,33 @@ export interface SessionClient {
 
 export interface MapsHQClient {
   suggest: (params: SuggestParams, opts?: RequestOptions) => Promise<SuggestResponse>
-  retrieve: (id: string, opts?: RequestOptions & { session_token?: string, permanent?: boolean, language?: string }) => Promise<RetrieveResponse>
+  retrieve: (id: string, opts?: RequestOptions & { session_token?: string, permanent?: boolean, language?: string, format?: ResponseFormat, fields?: string[] | string }) => Promise<RetrieveResponse>
   search: (params: SearchParams, opts?: RequestOptions) => Promise<SearchResponse>
   reverse: (params: ReverseParams, opts?: RequestOptions) => Promise<SearchResponse>
   /** The public point-of-interest categories that `categories` filters on, labelled in `language`. */
   categories: (opts?: RequestOptions & { language?: string }) => Promise<CategoriesResponse>
   verify: (params: VerifyParams, opts?: RequestOptions) => Promise<VerifyResponse>
+  /** Synchronous micro-batch forward/reverse geocoding (up to 50 items). */
+  bulkGeocode: (body: { items: Array<string | BulkGeocodeItem>, countries?: string[] | string, language?: string, limit?: number, permanent?: boolean }, opts?: RequestOptions) => Promise<BulkGeocodeResponse>
+  /** Synchronous micro-batch structured address verification (up to 50 items). */
+  bulkVerify: (body: { items: Array<Record<string, unknown>>, countries?: string[] | string, language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BulkVerifyResponse>
+  /** Mint a short-lived signed client token (`mapshq_tok_...`) from a secret API key. */
+  createToken: (body?: { scopes?: string[], ttl_seconds?: number, origins?: string[], subject?: string }, opts?: RequestOptions) => Promise<ClientTokenResponse>
   batchCreate: (body: { rows: unknown[], mode?: 'search' | 'verify', countries?: string[], language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BatchJobResponse>
   batchStatus: (id: string, opts?: RequestOptions) => Promise<BatchJobResponse>
   batchResults: (id: string, opts?: RequestOptions) => Promise<string>
   batchCancel: (id: string, opts?: RequestOptions) => Promise<void>
   usage: (opts?: RequestOptions) => Promise<UsageResponse>
-  postcode: (country: string, code: string, opts?: RequestOptions & { include?: string }) => Promise<Record<string, unknown>>
-  timezone: (lat: number, lng: number, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  boundaries: (lat: number, lng: number, opts?: RequestOptions & { levels?: string[] | string }) => Promise<Record<string, unknown>>
-  ip: (address?: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  directions: (body: { waypoints: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', alternatives?: boolean, language?: string, geometries?: 'points' | 'polyline6' | 'geojson', session_token?: string }, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  matrix: (body: { origins: Array<{ lat: number, lng: number }>, destinations: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', metric?: 'time' | 'distance' | 'both' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  isochrone: (params: { center: { lat: number, lng: number }, contours: number[], profile?: 'driving' | 'walking' | 'cycling', contourMetric?: 'time' | 'distance' }, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  match: (body: { coordinates: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', timestamps?: number[], radiuses?: number[] }, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  optimize: (body: { stops: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', source?: 'first' | 'any', roundtrip?: boolean }, opts?: RequestOptions) => Promise<Record<string, unknown>>
-  elevation: (body: { points?: Array<{ lat: number, lng: number }>, line?: Array<{ lat: number, lng: number }> | string, samples?: number }, opts?: RequestOptions) => Promise<Record<string, unknown>>
+  postcode: (country: string, code: string, opts?: RequestOptions & { include?: string }) => Promise<PostcodeResponse>
+  timezone: (lat: number, lng: number, opts?: RequestOptions) => Promise<TimezoneResponse>
+  boundaries: (lat: number, lng: number, opts?: RequestOptions & { levels?: string[] | string }) => Promise<BoundariesResponse>
+  ip: (address?: string, opts?: RequestOptions) => Promise<IpResponse>
+  directions: (body: { waypoints: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', alternatives?: boolean, language?: string, geometries?: 'points' | 'polyline6' | 'geojson', session_token?: string }, opts?: RequestOptions) => Promise<DirectionsResponse>
+  matrix: (body: { origins: Array<{ lat: number, lng: number }>, destinations: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', metric?: 'time' | 'distance' | 'both' }, opts?: RequestOptions) => Promise<MatrixResponse>
+  isochrone: (params: { center: { lat: number, lng: number }, contours: number[], profile?: 'driving' | 'walking' | 'cycling', contourMetric?: 'time' | 'distance' }, opts?: RequestOptions) => Promise<IsochroneResponse>
+  match: (body: { coordinates: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', timestamps?: number[], radiuses?: number[] }, opts?: RequestOptions) => Promise<MatchResponse>
+  optimize: (body: { stops: Array<{ lat: number, lng: number }>, profile?: 'driving' | 'walking' | 'cycling', source?: 'first' | 'any', roundtrip?: boolean }, opts?: RequestOptions) => Promise<OptimizeResponse>
+  elevation: (body: { points?: Array<{ lat: number, lng: number }>, line?: Array<{ lat: number, lng: number }> | string, samples?: number }, opts?: RequestOptions) => Promise<ElevationResponse>
   boundary: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
   boundaryGeoJson: (id: string, opts?: RequestOptions) => Promise<Record<string, unknown>>
   styles: (opts?: RequestOptions) => Promise<Record<string, unknown>>
@@ -170,11 +191,9 @@ export interface MapsHQClient {
   request: <T = unknown>(method: string, path: string, body?: unknown, opts?: RequestOptions) => Promise<T>
 }
 
-/** Create a typed MapsHQ API client (#186). */
-export function createClient(options: ClientOptions): MapsHQClient {
-  if (!options.key?.trim())
-    throw new Error('MapsHQ client requires a non-empty API key')
-
+/** Create a typed MapsHQ API client (#186). Omit `key` for keyless public `suggest()` / `retrieve()`. */
+export function createClient(options: ClientOptions = {}): MapsHQClient {
+  const apiKey = options.key?.trim() || ''
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
   const fetcher = options.fetch ?? fetch
   const maxRetries = Math.max(0, options.maxRetries ?? 2)
@@ -183,9 +202,10 @@ export function createClient(options: ClientOptions): MapsHQClient {
   async function rawRequest(method: string, path: string, body?: unknown, opts?: RequestOptions): Promise<Response> {
     const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
     const headers: Record<string, string> = {
-      'X-MapsHQ-Key': options.key,
+      ...(apiKey ? { 'X-MapsHQ-Key': apiKey } : {}),
       'Accept': 'application/json',
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts?.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
       ...(opts?.headers ?? {}),
     }
 
@@ -246,6 +266,8 @@ export function createClient(options: ClientOptions): MapsHQClient {
         types: formatList(params.types),
         categories: formatList(params.categories),
         session_token: params.session_token,
+        format: params.format,
+        fields: formatList(params.fields),
       })
       return request<SuggestResponse>('GET', `/v1/suggest${q}`, undefined, opts)
     },
@@ -255,6 +277,8 @@ export function createClient(options: ClientOptions): MapsHQClient {
         session_token: opts?.session_token,
         permanent: opts?.permanent ? 'true' : undefined,
         language: opts?.language,
+        format: opts?.format,
+        fields: formatList(opts?.fields),
       })
       return request<RetrieveResponse>('GET', `/v1/retrieve/${encodeURIComponent(id)}${q}`, undefined, opts)
     },
@@ -270,6 +294,8 @@ export function createClient(options: ClientOptions): MapsHQClient {
         types: formatList(params.types),
         categories: formatList(params.categories),
         permanent: params.permanent ? 'true' : undefined,
+        format: params.format,
+        fields: formatList(params.fields),
       })
       return request<SearchResponse>('GET', `/v1/search${q}`, undefined, opts)
     },
@@ -283,6 +309,8 @@ export function createClient(options: ClientOptions): MapsHQClient {
         limit: params.limit,
         types: formatList(params.types),
         categories: formatList(params.categories),
+        format: params.format,
+        fields: formatList(params.fields),
       })
       return request<SearchResponse>('GET', `/v1/reverse${q}`, undefined, opts)
     },
@@ -293,6 +321,18 @@ export function createClient(options: ClientOptions): MapsHQClient {
 
     verify(params, opts) {
       return request<VerifyResponse>('POST', '/v1/verify', params, opts)
+    },
+
+    bulkGeocode(body, opts) {
+      return request<BulkGeocodeResponse>('POST', '/v1/geocode/bulk', body, opts)
+    },
+
+    bulkVerify(body, opts) {
+      return request<BulkVerifyResponse>('POST', '/v1/verify/bulk', body, opts)
+    },
+
+    createToken(body, opts) {
+      return request<ClientTokenResponse>('POST', '/v1/tokens', body ?? {}, opts)
     },
 
     batchCreate(body, opts) {
@@ -318,28 +358,28 @@ export function createClient(options: ClientOptions): MapsHQClient {
 
     postcode(country, code, opts) {
       const q = buildQuery({ include: opts?.include })
-      return request<Record<string, unknown>>('GET', `/v1/postcodes/${encodeURIComponent(country)}/${encodeURIComponent(code)}${q}`, undefined, opts)
+      return request<PostcodeResponse>('GET', `/v1/postcodes/${encodeURIComponent(country)}/${encodeURIComponent(code)}${q}`, undefined, opts)
     },
 
     timezone(lat, lng, opts) {
-      return request<Record<string, unknown>>('GET', `/v1/timezone${buildQuery({ lat, lng })}`, undefined, opts)
+      return request<TimezoneResponse>('GET', `/v1/timezone${buildQuery({ lat, lng })}`, undefined, opts)
     },
 
     boundaries(lat, lng, opts) {
-      return request<Record<string, unknown>>('GET', `/v1/boundaries${buildQuery({ lat, lng, levels: formatList(opts?.levels) })}`, undefined, opts)
+      return request<BoundariesResponse>('GET', `/v1/boundaries${buildQuery({ lat, lng, levels: formatList(opts?.levels) })}`, undefined, opts)
     },
 
     ip(address, opts) {
       const path = address ? `/v1/ip/${encodeURIComponent(address)}` : '/v1/ip'
-      return request<Record<string, unknown>>('GET', path, undefined, opts)
+      return request<IpResponse>('GET', path, undefined, opts)
     },
 
     directions(body, opts) {
-      return request<Record<string, unknown>>('POST', '/v1/directions', body, opts)
+      return request<DirectionsResponse>('POST', '/v1/directions', body, opts)
     },
 
     matrix(body, opts) {
-      return request<Record<string, unknown>>('POST', '/v1/matrix', body, opts)
+      return request<MatrixResponse>('POST', '/v1/matrix', body, opts)
     },
 
     isochrone(params, opts) {
@@ -349,19 +389,19 @@ export function createClient(options: ClientOptions): MapsHQClient {
         profile: params.profile,
         contourMetric: params.contourMetric,
       })
-      return request<Record<string, unknown>>('GET', `/v1/isochrone${q}`, undefined, opts)
+      return request<IsochroneResponse>('GET', `/v1/isochrone${q}`, undefined, opts)
     },
 
     elevation(body, opts) {
-      return request<Record<string, unknown>>('POST', '/v1/elevation', body, opts)
+      return request<ElevationResponse>('POST', '/v1/elevation', body, opts)
     },
 
     match(body, opts) {
-      return request<Record<string, unknown>>('POST', '/v1/match', body, opts)
+      return request<MatchResponse>('POST', '/v1/match', body, opts)
     },
 
     optimize(body, opts) {
-      return request<Record<string, unknown>>('POST', '/v1/optimize', body, opts)
+      return request<OptimizeResponse>('POST', '/v1/optimize', body, opts)
     },
 
     boundary(id, opts) {
@@ -383,7 +423,7 @@ export function createClient(options: ClientOptions): MapsHQClient {
 
     staticMapUrl(params) {
       const qs = new URLSearchParams()
-      qs.set('key', options.key)
+      if (apiKey) qs.set('key', apiKey)
       if (params.format) qs.set('format', params.format)
       if (params.path) qs.set('path', params.path)
       for (const m of params.markers ?? []) qs.append('marker', m)

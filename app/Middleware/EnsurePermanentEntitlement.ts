@@ -1,5 +1,6 @@
+import type { MapsKeyContext, MapsPublicContext } from './RequireMapsKey'
+import { config } from '@stacksjs/config'
 import { getTraceId, Middleware } from '@stacksjs/router'
-import type { MapsKeyContext } from './RequireMapsKey'
 import { upgradeUrl } from '../Billing/policy'
 import { parsePermanentFlag } from '../Search/permanent'
 import { ApiError, problemResponse } from '../Support/ApiError'
@@ -11,6 +12,7 @@ interface PermanentRequest {
   get?: (name: string) => unknown
   clone?: () => Request
   _maps?: MapsKeyContext
+  _mapsPublic?: MapsPublicContext
   _permanent?: boolean
   _parsedSearchParams?: URLSearchParams
 }
@@ -71,8 +73,20 @@ export default new Middleware({
       return
 
     const context = req._maps
-    if (!context)
+    if (!context) {
+      if (req._mapsPublic) {
+        const signupUrl = config.mapshq.suggest.public.signupUrl
+        throw problemResponse(
+          new ApiError(
+            'plan_not_entitled',
+            `Permanent geocoding requires a paid plan; sign up at ${signupUrl} or view plans at ${upgradeUrl()}`,
+            { signupUrl, upgradeUrl: upgradeUrl() },
+          ),
+          getTraceId(),
+        )
+      }
       return
+    }
     if (!context.entitlements.permanentGeocoding) {
       throw problemResponse(
         new ApiError(

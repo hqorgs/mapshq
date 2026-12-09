@@ -1,3 +1,4 @@
+import type { MapsKeyContext, MapsPublicContext } from '../../Middleware/RequireMapsKey'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
@@ -8,6 +9,7 @@ import { parseSessionToken, retrieveCall } from '../../Search/Session'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { parseFieldMask, parseResponseFormat, serializeGeocodeEnvelope } from '../../Support/responseFormat'
 import { documentedParams } from '../../Search/paramDocs'
 import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 
@@ -43,7 +45,7 @@ export default new Action({
   description: 'The full result for a suggestion\'s id; ends its suggest session',
   method: 'GET',
 
-  validations: documentedParams('session_token', 'language', 'include'),
+  validations: documentedParams('session_token', 'language', 'include', 'format', 'fields'),
   validationResponse: errors => validationProblem(errors, getTraceId()),
 
   responses: {
@@ -51,7 +53,8 @@ export default new Action({
     ...problemResponses('invalid_parameter', 'plan_not_entitled', 'not_found', 'gone', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
-    'X-MapsHQ-Billable': { description: '`session`, `none` (part of a session already counted) or `request`' },
+    'X-MapsHQ-Billable': { description: '`session`, `none` (part of a session already counted, or a free keyless public request) or `request`' },
+    'X-MapsHQ-Access': { description: '`public` when answered under the free unauthenticated hourly allowance; absent on keyed requests' },
     'X-MapsHQ-Current-Id': { description: 'The id the feature has now, when the requested id is from an older release and the feature merged into another (#58)' },
     'X-MapsHQ-Storage': { description: '`permanent` when results may be stored indefinitely (`permanent=true`), else `temporary` (#144)' },
   },
@@ -59,6 +62,8 @@ export default new Action({
   async handle(request) {
     try {
       const token = parseSessionToken(request.get('session_token'))
+      const format = parseResponseFormat(request.get('format'))
+      const fieldMask = parseFieldMask(request.get('fields'))
       const { params: limits, countries } = config.mapshq
       const geo = parseGeoParams(name => (name === 'language' ? request.get(name) as string | null | undefined : undefined), {
         covered: countries,
@@ -73,8 +78,14 @@ export default new Action({
         maxInterpolationGapMeters: suggestConfig().maxInterpolationGapMeters,
         ...(geo.language ? { language: geo.language } : {}),
       })
-      const teamId = (request as { _maps?: { teamId?: number } })._maps?.teamId
-      const billing = permanent ? { unit: 'request' as const } : await retrieveCall(token, teamId)
+      const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId'> })._maps
+      const isPublic = !maps && Boolean((request as { _mapsPublic?: MapsPublicContext })._mapsPublic)
+      const teamId = maps?.teamId
+      const billing = isPublic
+        ? { unit: 'none' as const }
+        : permanent
+          ? { unit: 'request' as const }
+          : await retrieveCall(token, teamId)
       Object.assign(request, { _billable: billing.unit })
       let body = outcome.body
       if (permanent) {
@@ -90,12 +101,15 @@ export default new Action({
         'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
         'Cache-Control': outcome.degraded || permanent ? 'no-store' : 'private, max-age=300',
       })
+      if (isPublic)
+        headers.set('X-MapsHQ-Access', 'public')
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       if (outcome.currentId) headers.set('X-MapsHQ-Current-Id', outcome.currentId)
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
+      const finalBody = includes.size ? { ...body, results: withIncludes(body.results, includes) } : body
+      return new Response(serializeGeocodeEnvelope(finalBody, headers, format, fieldMask), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

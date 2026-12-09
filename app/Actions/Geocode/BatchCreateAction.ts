@@ -11,6 +11,7 @@ import { activeBatchCount, assertVerifiableRows, batchMaxRows, createBatchJob, n
 import { parseCountries } from '../../Search/params'
 import { parsePermanentFlag } from '../../Search/permanent'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 
 interface BatchRequest {
   _maps?: MapsKeyContext
@@ -189,14 +190,14 @@ export default new Action({
       })
 
       req._billableQuantity = rows.length
-      return new Response(JSON.stringify({ ...job, storage: permanent ? 'permanent' : 'temporary' }), {
+      return await commitIdempotentResponse(request, new Response(JSON.stringify({ ...job, storage: permanent ? 'permanent' : 'temporary' }), {
         status: 202,
         headers: {
           'Content-Type': 'application/json',
           'X-MapsHQ-Storage': permanent ? 'permanent' : 'temporary',
           'Cache-Control': 'no-store',
         },
-      })
+      }))
     }
     catch (error) {
       return problemResponse(error, getTraceId())

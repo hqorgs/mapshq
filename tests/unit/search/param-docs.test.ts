@@ -15,10 +15,10 @@ const GEO = ['proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types'
 // `validations`, so every parameter an action's parsers read is declared there.
 describe('documented /v1 parameters', () => {
   it('declares every parameter each geocode action reads', () => {
-    expect(Object.keys(validations(SuggestAction)).sort()).toEqual(['q', ...GEO, 'session_token', 'debug'].sort())
-    expect(Object.keys(validations(SearchAction)).sort()).toEqual(['q', ...GEO, 'include', 'debug'].sort())
-    expect(Object.keys(validations(ReverseAction)).sort()).toEqual(['lat', 'lng', 'radius', 'language', 'types', 'categories', 'limit', 'include'].sort())
-    expect(Object.keys(validations(RetrieveAction)).sort()).toEqual(['session_token', 'language', 'include'].sort())
+    expect(Object.keys(validations(SuggestAction)).sort()).toEqual(['q', ...GEO, 'session_token', 'debug', 'format', 'fields'].sort())
+    expect(Object.keys(validations(SearchAction)).sort()).toEqual(['q', ...GEO, 'include', 'debug', 'format', 'fields'].sort())
+    expect(Object.keys(validations(ReverseAction)).sort()).toEqual(['lat', 'lng', 'radius', 'language', 'types', 'categories', 'limit', 'include', 'format', 'fields'].sort())
+    expect(Object.keys(validations(RetrieveAction)).sort()).toEqual(['session_token', 'language', 'include', 'format', 'fields'].sort())
     expect(Object.keys(validations(CategoriesAction))).toEqual(['language'])
   })
 

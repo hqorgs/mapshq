@@ -9,6 +9,7 @@ import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 import { DEFAULT_REVERSE_CONFIG, reverse } from '../../Search/reverse'
 import { activeRelease, reverseDeps } from '../../Search/runtime'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { parseFieldMask, parseResponseFormat, serializeGeocodeEnvelope } from '../../Support/responseFormat'
 
 /**
  * `GET /v1/reverse` (#140, #56): address-level reverse geocoding from Tier 2
@@ -24,7 +25,7 @@ export default new Action({
   validations: {
     lat: { rule: schema.number().min(-90).max(90), message: 'lat must be a number from -90 to 90.', description: 'Latitude of the point to describe, in decimal degrees.', example: 48.8606 },
     lng: { rule: schema.number().min(-180).max(180), message: 'lng must be a number from -180 to 180.', description: 'Longitude of the point to describe, in decimal degrees.', example: 2.3376 },
-    ...documentedParams('radius', 'language', 'types', 'categories', 'limit', 'include'),
+    ...documentedParams('radius', 'language', 'types', 'categories', 'limit', 'include', 'format', 'fields'),
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
@@ -38,6 +39,8 @@ export default new Action({
   async handle(request) {
     try {
       const point = parsePoint(name => request.get(name) as string | null | undefined)
+      const format = parseResponseFormat(request.get('format'))
+      const fieldMask = parseFieldMask(request.get('fields'))
       const includes = parseInclude(request.get('include'))
       const { maxLimit, defaultLimit, maxCountries } = config.mapshq.params
       const reverseCfg = config.mapshq.reverse
@@ -81,7 +84,8 @@ export default new Action({
         headers.set('X-MapsHQ-Release', release.id)
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
+      const finalBody = includes.size ? { ...body, results: withIncludes(body.results, includes) } : body
+      return new Response(serializeGeocodeEnvelope(finalBody, headers, format, fieldMask), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

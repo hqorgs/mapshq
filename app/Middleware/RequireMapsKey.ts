@@ -4,6 +4,7 @@ import { clientAddress, getTraceId, Middleware, rateLimit } from '@stacksjs/rout
 import type { ApiErrorCode } from '../Support/ApiError'
 import { isEdgeReplay } from '../Edge/origin'
 import { ApiError, problemResponse } from '../Support/ApiError'
+import { isClientToken, verifyClientToken } from '../Support/clientTokens'
 import { attachMapsKey, buildMapsKeyContext } from '../Support/mapsKeyContext'
 
 export type { MapsKeyContext } from '../Support/mapsKeyContext'
@@ -96,6 +97,31 @@ function publicClientIp(request: Request): string {
     || 'unknown'
 }
 
+function originOf(request: Request): string | null {
+  const origin = request.headers.get('origin')
+  if (origin !== null) {
+    const normalized = origin.trim().toLowerCase()
+    return normalized && normalized !== 'null' ? normalized : null
+  }
+  const referer = request.headers.get('referer')
+  if (!referer)
+    return null
+  try {
+    return new URL(referer).origin.toLowerCase()
+  }
+  catch {
+    return null
+  }
+}
+
+function rawCredentialOf(request: Request, headerName: string, fromQuery: string | null): string | null {
+  const fromHeader = request.headers.get(headerName)?.trim()
+  if (fromHeader) return fromHeader
+  const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+  if (bearer) return bearer
+  return fromQuery?.trim() || null
+}
+
 export default new Middleware({
   name: 'RequireMapsKey',
   // Before throttle (2), so the limit is the key's own budget.
@@ -115,6 +141,27 @@ export default new Middleware({
     if (fromQuery?.startsWith(secretPrefix)) {
       await spendRefusal(request as unknown as Request)
       refuse('secret_key_in_url', 'Secret keys must be sent in the X-MapsHQ-Key header, never in a URL; rotate this key')
+    }
+
+    // Signed short-lived client token (`mapshq_tok_...`, minted via POST /v1/tokens).
+    const rawCred = rawCredentialOf(request as unknown as Request, header, fromQuery)
+    if (isClientToken(rawCred)) {
+      const tokenCheck = await verifyClientToken(rawCred!, { scopes, origin: originOf(request as unknown as Request) })
+      if (!tokenCheck.ok) {
+        if (KEYLESS.has(tokenCheck.reason) || tokenCheck.reason === 'suspended')
+          await spendRefusal(request as unknown as Request)
+        refuse(FAILURE_CODES[tokenCheck.reason], tokenCheck.message)
+      }
+      const accepted = await buildMapsKeyContext(tokenCheck.key, 'api')
+      if (!accepted.ok) {
+        if (accepted.refusal.reason === 'no_project') {
+          await spendRefusal(request as unknown as Request)
+          refuse('invalid_key', 'This token belongs to no project; create a new key')
+        }
+        refuse('team_suspended', accepted.refusal.detail)
+      }
+      attachMapsKey(request, accepted.context)
+      return
     }
     const usedQuery = Boolean(fromQuery && !request.headers.get(header))
     if (usedQuery) {

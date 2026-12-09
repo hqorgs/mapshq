@@ -180,6 +180,13 @@
     "/v1/retrieve/{id}": {
       "get": {
         "operationId": "retrieve",
+        "description": "Retrieve full feature details for a suggestion or search result id. Works with an API key, or keyless under the shared hourly per-IP public allowance.",
+        "security": [
+          {
+            "MapsHQKey": []
+          },
+          {}
+        ],
         "parameters": [
           {
             "name": "id",
@@ -263,6 +270,81 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/geocode/bulk": {
+      "post": {
+        "operationId": "bulkGeocode",
+        "summary": "Synchronous micro-batch forward and reverse geocoding (up to 50 items)",
+        "responses": {
+          "200": {
+            "description": "Per-item geocoding results and summary"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/verify/bulk": {
+      "post": {
+        "operationId": "bulkVerify",
+        "summary": "Synchronous micro-batch structured address verification (up to 50 items)",
+        "responses": {
+          "200": {
+            "description": "Per-item verification results, deliverability reports, and summary"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/tokens": {
+      "post": {
+        "operationId": "createClientToken",
+        "summary": "Mint a short-lived HMAC-signed client token from a secret API key",
+        "responses": {
+          "201": {
+            "description": "Signed client token with expiration and scopes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -5477,6 +5559,80 @@
         }
       }
     },
+    "apikey.rate_limited": {
+      "post": {
+        "summary": "An API key hit its per-second rate limit (debounced to at most once per minute per key).",
+        "description": "Sent to each of the team's active endpoints that subscribes to `apikey.rate_limited` or `*`. Answer 2xx within 10 seconds; anything else is retried with backoff for up to 8 attempts.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> with the endpoint's secret; two v1 values during a secret rotation"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The message id, for deduplication"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event type"
+          },
+          {
+            "in": "header",
+            "name": "X-Webhook-Attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The attempt number, from 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "apikey.rate_limited"
+                      },
+                      "data": {
+                        "$ref": "#/components/schemas/WebhookData_apikey_rate_limited"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received; not retried."
+          }
+        }
+      }
+    },
     "usage.threshold_reached": {
       "post": {
         "summary": "A billing meter crossed a usage notice threshold.",
@@ -6534,6 +6690,54 @@
               "publishable",
               "secret"
             ]
+          }
+        }
+      },
+      "WebhookData_apikey_rate_limited": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "team_id",
+          "project",
+          "key",
+          "name",
+          "kind",
+          "limit",
+          "window_seconds",
+          "retry_after"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          },
+          "team_id": {
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "publishable",
+              "secret"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "window_seconds": {
+            "type": "integer"
+          },
+          "retry_after": {
+            "type": "integer"
           }
         }
       },

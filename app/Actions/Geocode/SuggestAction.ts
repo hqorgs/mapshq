@@ -14,6 +14,7 @@ import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/Overla
 import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultCache'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { parseFieldMask, parseResponseFormat, serializeGeocodeEnvelope } from '../../Support/responseFormat'
 import { cityPointOf, countryOf } from '../../Search/Lookup/IpLookup'
 import { isEdgeReplay, markEdgeCacheable, replayResponse, replayResultCount } from '../../Edge/origin'
 import { noteDemoQuery } from '../../Analytics/demo-query'
@@ -45,7 +46,7 @@ export default new Action({
       description: 'The text typed so far. Empty or very short text answers `{ results: [] }` rather than an error.',
       example: '10 rue de rivoli',
     },
-    ...documentedParams('proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types', 'categories', 'limit', 'session_token', 'debug'),
+    ...documentedParams('proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types', 'categories', 'limit', 'session_token', 'debug', 'format', 'fields'),
   },
 
   validationResponse: errors => validationProblem(errors, getTraceId()),
@@ -102,6 +103,8 @@ export default new Action({
       if (types)
         params.types = types
 
+      const format = parseResponseFormat(request.get('format'))
+      const fieldMask = parseFieldMask(request.get('fields'))
       const token = parseSessionToken(request.get('session_token'))
       const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key' | 'demo'> })._maps
       const isPublic = !maps && Boolean((request as { _mapsPublic?: MapsPublicContext })._mapsPublic)
@@ -139,7 +142,8 @@ export default new Action({
       // The shared answer, the same for every caller the edge lets through, may be kept there (#62).
       // Keyless public answers stay out of shared CDN caches so the hourly per-IP limit is always enforced.
       const callerBiased = Boolean(localCountry) || String(request.get('proximity') ?? '').trim().toLowerCase() === 'ip'
-      markEdgeCacheable(headers, !isPublic && !outcome.degraded && !debug && !overlayHits.length && !callerBiased, outcome.release)
+      const customShape = format !== 'json' || fieldMask !== null
+      markEdgeCacheable(headers, !isPublic && !customShape && !outcome.degraded && !debug && !overlayHits.length && !callerBiased, outcome.release)
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)
@@ -151,7 +155,7 @@ export default new Action({
         headers.set('X-MapsHQ-Session', 'new') // the token's limit was reached, it was closed by a retrieve, or it went idle
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(body), { status: 200, headers })
+      return new Response(serializeGeocodeEnvelope(body, headers, format, fieldMask), { status: 200, headers })
     }
     catch (error) {
       // The router's id: the client's `X-Request-Id` when well-formed, else its own (#63).

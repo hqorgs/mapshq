@@ -1,8 +1,41 @@
 import type { SecurityConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
+import { dispatch } from '@stacksjs/events'
 import { ApiError, problemResponse } from '../app/Support/ApiError'
 import auth from './auth'
 import mapshq from './mapshq'
+
+/** Debounce `key:rate_limited` webhooks to at most once per minute per key. */
+const rateLimitWebhookLastBucket = new Map<number, number>()
+
+function emitKeyRateLimited(request: { _apiKey?: { id: number, uuid?: string | null, name?: string, kind?: string }, _maps?: { teamId: number, projectId: number, demo?: boolean } } | undefined, limit: number, retryAfter: number): void {
+  const key = request?._apiKey
+  const maps = request?._maps
+  if (!key || !maps || maps.demo)
+    return
+  const bucket = Math.floor(Date.now() / 60_000)
+  if (rateLimitWebhookLastBucket.get(key.id) === bucket)
+    return
+  if (rateLimitWebhookLastBucket.size >= 10_000)
+    rateLimitWebhookLastBucket.delete(rateLimitWebhookLastBucket.keys().next().value!)
+  rateLimitWebhookLastBucket.set(key.id, bucket)
+  try {
+    void Promise.resolve(dispatch('key:rate_limited', {
+      teamId: maps.teamId,
+      project: String(maps.projectId),
+      key: key.uuid ?? String(key.id),
+      name: key.name ?? '',
+      kind: key.kind ?? 'secret',
+      limit,
+      windowSeconds: 1,
+      retryAfter,
+      bucket,
+    })).catch(() => {})
+  }
+  catch {
+    // Never let webhook emission interfere with the 429 refusal response.
+  }
+}
 
 /**
  * Key scopes only a secret key can hold (app/Support/apiKeys.ts: every scope
@@ -121,7 +154,7 @@ export default {
         const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : plan
         return { max: Math.min(tighter, plan), per: 'second' as const }
       },
-      refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }, request?: { _mapsPublic?: { ip: string }, _requestId?: string }) => {
+      refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }, request?: { _apiKey?: { id: number, uuid?: string | null, name?: string, kind?: string }, _maps?: { teamId: number, projectId: number, demo?: boolean }, _mapsPublic?: { ip: string }, _requestId?: string }) => {
         if (request?._mapsPublic) {
           const signupUrl = mapshq.suggest.public.signupUrl
           const upgradeUrl = mapshq.quota.upgradeUrl
@@ -142,6 +175,7 @@ export default {
             },
           ), request._requestId)
         }
+        emitKeyRateLimited(request, limit, retryAfter)
         return problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
           retryAfter,
           headers: {

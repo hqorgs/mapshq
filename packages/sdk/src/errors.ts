@@ -9,6 +9,7 @@ export class MapsHQError extends Error {
   readonly detail: string
   readonly param?: string
   readonly requestId?: string
+  readonly signupUrl?: string
   readonly upgradeUrl?: string
   readonly resetAt?: string
   readonly retryAfter?: number
@@ -21,6 +22,7 @@ export class MapsHQError extends Error {
     this.detail = problem.detail || problem.title || ''
     this.param = problem.param
     this.requestId = problem.request_id
+    this.signupUrl = problem.signup_url
     this.upgradeUrl = problem.upgrade_url
     this.resetAt = problem.reset_at
     this.retryAfter = retryAfter

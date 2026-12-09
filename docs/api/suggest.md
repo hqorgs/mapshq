@@ -38,15 +38,23 @@ edge passes the request on. See [repeated queries](search.md#repeated-queries).
 
 ## Free unauthenticated access
 
-You can call `GET /v1/suggest` without an API key to try address typeahead right away. Unauthenticated
-callers get **60 requests per hour per IP address** (`config.mapshq.suggest.public.perHour`), tracked
-in the standard `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` headers.
+You can call `GET /v1/suggest` and `GET /v1/retrieve/{id}` without an API key to try address typeahead
+and place retrieval right away. Unauthenticated callers share **60 requests per hour per IP address**
+(`config.mapshq.suggest.public.perHour`), tracked in the standard `RateLimit-Limit`, `RateLimit-Remaining`,
+and `RateLimit-Reset` headers.
 
 - Responses carry `X-MapsHQ-Access: public` and `X-MapsHQ-Billable: none`.
-- Paid-only features (`types=poi`, `categories=`, `debug=1`, private overlays) are not available without a key.
-- Once the hourly allowance is spent, `/v1/suggest` answers `429 rate_limited` with `Retry-After`,
+- Paid-only features (`types=poi`, `categories=`, `permanent=true`, `debug=1`, private overlays) are not available without a key.
+- Once the hourly allowance is spent, `/v1/suggest` and `/v1/retrieve/{id}` answer `429 rate_limited` with `Retry-After`,
   `reset_at`, `signup_url` (`https://mapshq.org/register`), and `upgrade_url` (`https://mapshq.org/pricing`).
-- If you pass an API key, it is always verified strictly (an invalid or revoked key still returns `401 invalid_key`).
+- If you pass an API key (or a signed client token from `POST /v1/tokens`), it is always verified strictly.
+
+## Response shaping (`format` & `fields`)
+
+`GET /v1/suggest`, `GET /v1/search`, `GET /v1/reverse`, and `GET /v1/retrieve/{id}` support:
+
+- `format=geojson`: returns an RFC 7946 `FeatureCollection` with `Content-Type: application/geo+json`.
+- `fields=id,text,center,properties.postcode`: trims each result down to only the requested fields.
 
 ## `GET /v1/retrieve/{id}`
 

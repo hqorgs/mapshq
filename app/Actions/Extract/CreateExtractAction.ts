@@ -9,6 +9,7 @@ import { upgradeUrl } from '../../Billing/policy'
 import BuildExtractJob from '../../Jobs/BuildExtractJob'
 import Extract from '../../Models/Extract'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 import { estimateExtractSize, extractDownloadUrl, prebuiltRegionPath, REGION_EXTRACT_BBOXES } from '../../Tiles/extracts'
 
 function parseBbox(raw: unknown): Bbox {
@@ -195,7 +196,7 @@ export default new Action({
         }
       }
 
-      return new Response(JSON.stringify({
+      return await commitIdempotentResponse(request, new Response(JSON.stringify({
         id: row.publicId,
         status: 'queued',
         region: region ?? null,
@@ -211,7 +212,7 @@ export default new Action({
       }), {
         status: 202,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      })
+      }))
     }
     catch (error) {
       return problemResponse(error, getTraceId())

@@ -15,6 +15,7 @@ import { parseInclude, withIncludes } from '../../Search/Lookup/include'
 import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
 import { filterPermanentResults, storableSources } from '../../Search/permanent'
 import { invalidParameter, problemResponse, problemResponses, validationProblem } from '../../Support/ApiError'
+import { parseFieldMask, parseResponseFormat, serializeGeocodeEnvelope } from '../../Support/responseFormat'
 import { cityPointOf } from '../../Search/Lookup/IpLookup'
 import { isEdgeReplay, markEdgeCacheable, replayResponse, replayResultCount } from '../../Edge/origin'
 
@@ -40,7 +41,7 @@ export default new Action({
       description: 'The text typed so far. Empty or very short text answers `{ results: [] }` rather than an error.',
       example: '10 rue de rivoli',
     },
-    ...documentedParams('proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types', 'categories', 'limit', 'include', 'debug'),
+    ...documentedParams('proximity', 'lat', 'lng', 'bbox', 'countries', 'language', 'types', 'categories', 'limit', 'include', 'debug', 'format', 'fields'),
   },
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
@@ -81,6 +82,8 @@ export default new Action({
       const types = effectiveTypes(params.types, (request as { _maps?: Pick<MapsKeyContext, 'entitlements'> })._maps?.entitlements)
       if (types)
         params.types = types
+      const format = parseResponseFormat(request.get('format'))
+      const fieldMask = parseFieldMask(request.get('fields'))
       const includes = parseInclude(request.get('include'))
       const permanent = Boolean((request as { _permanent?: boolean })._permanent)
       const projectId = (request as { _maps?: { projectId?: number } })._maps?.projectId
@@ -124,12 +127,14 @@ export default new Action({
       })
       // The shared answer, the same for every caller the edge lets through, may be kept there (#62).
       const callerBiased = String(request.get('proximity') ?? '').trim().toLowerCase() === 'ip'
-      markEdgeCacheable(headers, !outcome.degraded && !debug && !permanent && !overlayHits.length && !callerBiased, outcome.release)
+      const customShape = format !== 'json' || fieldMask !== null
+      markEdgeCacheable(headers, !customShape && !outcome.degraded && !debug && !permanent && !overlayHits.length && !callerBiased, outcome.release)
       if (outcome.release) headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded) headers.set('X-MapsHQ-Degraded', '1')
       // For the request log (#102, app/Support/requestLog.ts).
       Object.assign(request, { _resultCount: body.results.length })
-      return new Response(JSON.stringify(includes.size ? { ...body, results: withIncludes(body.results, includes) } : body), { status: 200, headers })
+      const finalBody = includes.size ? { ...body, results: withIncludes(body.results, includes) } : body
+      return new Response(serializeGeocodeEnvelope(finalBody, headers, format, fieldMask), { status: 200, headers })
     }
     catch (error) {
       return problemResponse(error, getTraceId())

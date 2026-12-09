@@ -7,6 +7,7 @@ import { upgradeUrl } from '../../Billing/policy'
 import Dataset from '../../Models/Dataset'
 import DatasetFeature from '../../Models/DatasetFeature'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 
 function presentDataset(row: Record<string, unknown>) {
   return {
@@ -94,10 +95,10 @@ export default new Action({
           featureCount: 0,
           byteSize: 0,
         })
-        return new Response(JSON.stringify(presentDataset(created as unknown as Record<string, unknown>)), {
+        return await commitIdempotentResponse(request, new Response(JSON.stringify(presentDataset(created as unknown as Record<string, unknown>)), {
           status: 201,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        })
+        }))
       }
 
       // Project-isolated lookup for GET/PATCH/DELETE/EXPORT

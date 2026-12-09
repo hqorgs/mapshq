@@ -1,9 +1,15 @@
-import type { JsonRpcRequest } from '../../../packages/mcp/src/server'
+import type { EndpointMeter } from '../../Billing/meter'
 import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
+import type { BillableUnit } from '../../Search/Session'
+import type { JsonRpcRequest } from '../../../packages/mcp/src/server'
 import { Action } from '@stacksjs/actions/runtime'
+import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import { handleMcpRequest } from '../../../packages/mcp/src/server'
 import { createClient } from '../../../packages/sdk/src/index'
+import { hasFeature } from '../../Billing/entitlements'
+import { upgradeUrl } from '../../Billing/policy'
+import { asksForPois, poiEntitled } from '../../Search/poiAccess'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
 import ReverseAction from '../Geocode/ReverseAction'
 import SearchAction from '../Geocode/SearchAction'
@@ -16,10 +22,45 @@ import DirectionsAction from '../Routing/DirectionsAction'
 import ElevationAction from '../Routing/ElevationAction'
 import IsochroneAction from '../Routing/IsochroneAction'
 
+interface McpToolPolicy {
+  scope: string
+  secretOnly?: boolean
+  feature?: 'ipGeolocation'
+  meter: EndpointMeter
+}
+
+const TOOL_POLICIES: Record<string, McpToolPolicy> = {
+  geocode: { scope: 'geocode', meter: 'geocode_requests' },
+  reverse_geocode: { scope: 'geocode', meter: 'reverse_requests' },
+  suggest_addresses: { scope: 'geocode', meter: 'geocode_requests' },
+  verify_address: { scope: 'verify', secretOnly: true, meter: 'verify_requests' },
+  directions: { scope: 'routing', meter: 'directions' },
+  isochrone: { scope: 'routing', meter: 'isochrone_contours' },
+  elevation: { scope: 'routing', meter: 'elevation' },
+  lookup_timezone: { scope: 'geocode', meter: 'timezone_requests' },
+  lookup_boundaries: { scope: 'geocode', meter: 'boundary_requests' },
+  ip_geolocate: { scope: 'geocode', feature: 'ipGeolocation', meter: 'ip_requests' },
+}
+
+const NON_BILLABLE_RPC_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'ping',
+  'tools/list',
+  'resources/list',
+  'prompts/list',
+])
+
+function keyHasScope(maps: MapsKeyContext, scope: string): boolean {
+  return maps.key.scopes.includes('*') || maps.key.scopes.includes(scope)
+}
+
 /**
  * `POST /v1/mcp` (#189): hosted Streamable HTTP Model Context Protocol endpoint.
- * Authenticated via `mapsKey:geocode` and metered against the caller's key.
- * Dispatches tool calls directly to the native v1 Actions in-process.
+ * Authenticated via `mapsKey:geocode`, enforces per-tool scopes, plan
+ * entitlements (POIs, IP geolocation, permanent geocoding), and accurate
+ * per-endpoint metering; discovery RPC methods (`initialize`, `tools/list`,
+ * `ping`) are never billed.
  */
 export default new Action({
   name: 'McpAction',
@@ -28,12 +69,17 @@ export default new Action({
 
   responses: {
     200: { description: 'MCP JSON-RPC 2.0 response' },
-    ...problemResponses('missing_key', 'invalid_parameter', 'unprocessable', 'internal_error'),
+    ...problemResponses('missing_key', 'scope_not_allowed', 'plan_not_entitled', 'invalid_parameter', 'unprocessable', 'internal_error'),
   },
 
   async handle(request) {
     try {
-      const maps = (request as { _maps?: MapsKeyContext })._maps
+      const req = request as unknown as Request & {
+        _maps?: MapsKeyContext
+        _billable?: BillableUnit
+        _billableMeter?: EndpointMeter
+      }
+      const maps = req._maps
       if (!maps)
         throw new ApiError('missing_key', 'API key required')
 
@@ -47,6 +93,52 @@ export default new Action({
       catch (err) {
         if (err instanceof ApiError) throw err
         throw new ApiError('invalid_parameter', 'MCP request body must be valid JSON')
+      }
+
+      // Protocol handshake and tool discovery never consume billable quota.
+      if (NON_BILLABLE_RPC_METHODS.has(rpc.method)) {
+        req._billable = 'none'
+      }
+      else if (rpc.method === 'tools/call') {
+        const toolName = String(rpc.params?.name ?? '')
+        const toolArgs = (rpc.params?.arguments ?? {}) as Record<string, unknown>
+        const policy = TOOL_POLICIES[toolName]
+        if (policy) {
+          if (policy.secretOnly && maps.key.kind !== 'secret') {
+            req._billable = 'none'
+            throw new ApiError('scope_not_allowed', `The "${toolName}" MCP tool requires a secret API key with the "${policy.scope}" scope`)
+          }
+          if (!keyHasScope(maps, policy.scope)) {
+            req._billable = 'none'
+            throw new ApiError('scope_not_allowed', `API key lacks the "${policy.scope}" scope required by the "${toolName}" MCP tool`)
+          }
+          if (policy.feature && !hasFeature(maps.entitlements, policy.feature)) {
+            req._billable = 'none'
+            throw new ApiError('plan_not_entitled', `The ${maps.entitlements.plan} plan does not include ${policy.feature}; upgrade for access`, { upgradeUrl: upgradeUrl() })
+          }
+          if (toolArgs.permanent === true || toolArgs.permanent === 'true') {
+            if (!maps.entitlements.permanentGeocoding) {
+              req._billable = 'none'
+              throw new ApiError('plan_not_entitled', `The ${maps.entitlements.plan} plan does not include permanent geocoding; upgrade to store results indefinitely`, { upgradeUrl: upgradeUrl() })
+            }
+            req._billableMeter = 'geocode_permanent'
+          }
+          else {
+            req._billableMeter = policy.meter
+          }
+          if (config.mapshq.poi.enabled && asksForPois(toolArgs.types, toolArgs.categories) && !poiEntitled(maps.entitlements)) {
+            req._billable = 'none'
+            throw new ApiError('plan_not_entitled', `The ${maps.entitlements.plan} plan does not include points of interest; they are available on paid plans`, { upgradeUrl: upgradeUrl() })
+          }
+        }
+        else {
+          // Unknown tool returns JSON-RPC -32601 without billing.
+          req._billable = 'none'
+        }
+      }
+      else {
+        // Unknown JSON-RPC method returns -32601 without billing.
+        req._billable = 'none'
       }
 
       // In-process Fetch adapter routing SDK tool calls directly to the native v1 Actions
@@ -99,6 +191,10 @@ export default new Action({
       })
 
       const result = await handleMcpRequest(rpc, sdk)
+      // Failed JSON-RPC calls or tool errors are never billed.
+      if (result.error || (result.result && typeof result.result === 'object' && (result.result as { isError?: boolean }).isError))
+        req._billable = 'none'
+
       return new Response(JSON.stringify(result), {
         status: 200,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },

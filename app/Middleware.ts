@@ -61,5 +61,6 @@ export default defineMiddleware({
   'pois': 'EnsurePoiEntitlement',
   'enumeration': 'WatchEnumeration',
   'planFeature': 'RequirePlanFeature',
+  'idempotent': 'IdempotencyKey',
   // Add more middleware aliases here
 })

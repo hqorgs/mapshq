@@ -10,6 +10,7 @@ import { buildTilesetById } from '../../Jobs/BuildTilesetJob'
 import Dataset from '../../Models/Dataset'
 import Tileset from '../../Models/Tileset'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 
 function originUrl(): string {
   const raw = String(config.app.url || 'https://api.mapshq.org').replace(/\/$/, '')
@@ -117,10 +118,10 @@ export default new Action({
           })
           await buildTilesetById({ tilesetId: Number(existing.id) })
           const rebuilt = await Tileset.where('id', existing.id).first()
-          return new Response(JSON.stringify(presentTileset(rebuilt as unknown as Record<string, unknown>)), {
+          return await commitIdempotentResponse(request, new Response(JSON.stringify(presentTileset(rebuilt as unknown as Record<string, unknown>)), {
             status: 200,
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-          })
+          }))
         }
 
         const teamTilesets = await Tileset.where('team_id', maps.teamId).get()
@@ -150,10 +151,10 @@ export default new Action({
 
         await buildTilesetById({ tilesetId: Number(created.id) })
         const ready = await Tileset.where('id', created.id).first()
-        return new Response(JSON.stringify(presentTileset(ready as unknown as Record<string, unknown>)), {
+        return await commitIdempotentResponse(request, new Response(JSON.stringify(presentTileset(ready as unknown as Record<string, unknown>)), {
           status: 201,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        })
+        }))
       }
 
       const row = await Tileset.where('public_id', id).first()

@@ -11,8 +11,18 @@ export interface ProblemDetails {
   detail: string
   param?: string
   request_id?: string
+  signup_url?: string
   upgrade_url?: string
   reset_at?: string
+}
+
+export type ResponseFormat = 'json' | 'geojson'
+
+export interface DeliverabilityReport {
+  verdict: 'deliverable' | 'partial' | 'undeliverable'
+  corrected_fields: string[]
+  missing_components: string[]
+  unconfirmed_components: string[]
 }
 
 export interface Coordinates {
@@ -62,18 +72,155 @@ export interface SearchResponse {
 }
 
 export interface RetrieveResponse {
-  result: PlaceFeature
+  results?: PlaceFeature[]
+  result?: PlaceFeature
   attribution?: string
+  storage?: 'temporary' | 'permanent'
 }
 
 export interface VerifyResponse {
-  status: string
+  result?: Record<string, unknown> | null
+  deliverability?: DeliverabilityReport
+  storage?: 'temporary' | 'permanent'
+  status?: string
   deliverable?: boolean
   corrected?: boolean
   input?: Record<string, unknown>
   normalized?: PlaceFeature | null
   changes?: string[]
   attribution?: string
+}
+
+export interface BulkGeocodeItem {
+  q?: string
+  lat?: number
+  lng?: number
+  countries?: string[] | string
+  proximity?: Coordinates | string
+  bbox?: [number, number, number, number] | string
+  language?: string
+  limit?: number
+  radius?: number
+  types?: string[] | string
+  categories?: string[] | string
+}
+
+export interface BulkGeocodeResponse {
+  results: Array<{
+    index: number
+    mode: 'search' | 'reverse'
+    ok: boolean
+    results?: PlaceFeature[]
+    precision?: string
+    error?: { code: string, detail: string, param?: string }
+  }>
+  summary: { total: number, succeeded: number, failed: number }
+  attribution?: string
+  storage?: 'temporary' | 'permanent'
+}
+
+export interface BulkVerifyResponse {
+  results: Array<{
+    index: number
+    ok: boolean
+    result?: Record<string, unknown> | null
+    deliverability?: DeliverabilityReport
+    error?: { code: string, detail: string, param?: string }
+  }>
+  summary: { total: number, succeeded: number, failed: number, matched: number }
+  attribution?: string
+  storage?: 'temporary' | 'permanent'
+}
+
+export interface ClientTokenResponse {
+  token: string
+  expires_at: string
+  expires_in: number
+  scopes: string[]
+  origins?: string[]
+  subject?: string
+}
+
+export interface PostcodeResponse {
+  postcode: Record<string, unknown>
+  addresses?: { total: number, offset: number, limit: number, results: PlaceFeature[] }
+  attribution?: string
+}
+
+export interface TimezoneResponse {
+  timezone: string
+  utc_offset: string
+  utc_offset_seconds: number
+  dst: boolean
+  abbreviation?: string
+  nautical?: boolean
+  [key: string]: unknown
+}
+
+export interface BoundariesResponse {
+  boundaries: Array<Record<string, unknown>>
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface IpResponse {
+  ip: string
+  country_code?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  center?: Coordinates | null
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface DirectionsResponse {
+  routes: Array<{
+    distance: number
+    duration: number
+    geometry: unknown
+    steps?: Array<Record<string, unknown>>
+    summary?: string
+  }>
+  profile: 'driving' | 'walking' | 'cycling'
+  language?: string
+  geometries?: 'points' | 'polyline6' | 'geojson'
+  navigation_session?: { session_token: string, reroute_count: number, billed: boolean }
+  attribution?: string
+}
+
+export interface MatrixResponse {
+  durations?: Array<Array<number | null>>
+  distances?: Array<Array<number | null>>
+  profile: string
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface IsochroneResponse {
+  type: 'FeatureCollection'
+  features: Array<Record<string, unknown>>
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface MatchResponse {
+  matchings: Array<Record<string, unknown>>
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface OptimizeResponse {
+  trips?: Array<Record<string, unknown>>
+  waypoints?: Array<Record<string, unknown>>
+  attribution?: string
+  [key: string]: unknown
+}
+
+export interface ElevationResponse {
+  elevations: Array<{ lat: number, lng: number, elevation: number | null }>
+  attribution?: string
+  [key: string]: unknown
 }
 
 export interface BatchJobResponse {
@@ -96,6 +243,8 @@ export interface UsageResponse {
 export interface RequestOptions {
   signal?: AbortSignal
   headers?: Record<string, string>
+  /** Optional `Idempotency-Key` header for safe retries on mutating POST endpoints. */
+  idempotencyKey?: string
 }
 
 export interface SuggestParams {
@@ -108,6 +257,8 @@ export interface SuggestParams {
   types?: string[] | string
   categories?: string[] | string
   session_token?: string
+  format?: ResponseFormat
+  fields?: string[] | string
 }
 
 export interface SearchParams {
@@ -121,6 +272,8 @@ export interface SearchParams {
   /** Public categories from `categories()` (`coffee`, `pharmacy`); implies `types=poi`. */
   categories?: string[] | string
   permanent?: boolean
+  format?: ResponseFormat
+  fields?: string[] | string
 }
 
 export interface ReverseParams {
@@ -132,6 +285,8 @@ export interface ReverseParams {
   types?: string[] | string
   /** Public categories from `categories()`: only the nearest points of interest of those categories. */
   categories?: string[] | string
+  format?: ResponseFormat
+  fields?: string[] | string
 }
 
 /** One public point-of-interest category (`GET /v1/categories`). */
@@ -158,8 +313,12 @@ export interface VerifyParams {
 }
 
 export interface ClientOptions {
-  /** MapsHQ publishable (`mapshq_pk_...`) or secret (`mapshq_sk_...`) key. */
-  key: string
+  /**
+   * MapsHQ publishable (`mapshq_pk_...`), secret (`mapshq_sk_...`), or signed
+   * client token (`mapshq_tok_...`). Optional for keyless public access to
+   * `suggest()` and `retrieve()`.
+   */
+  key?: string
   /** Base API URL. Defaults to `https://api.mapshq.org`. */
   baseUrl?: string
   /** Custom Fetch API implementation (for tests or edge runtimes). */

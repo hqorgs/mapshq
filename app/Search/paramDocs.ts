@@ -79,10 +79,18 @@ function docs(): Record<string, ParamDoc> {
       description: `How far from the point to look for address points, in metres, from 1 to ${maxRadiusMeters}. Default ${defaultRadiusMeters}.`,
       example: '75',
     },
+    format: {
+      description: 'Response wire format: `json` (default MapsHQ envelope) or `geojson` (RFC 7946 FeatureCollection with `application/geo+json`).',
+      example: 'geojson',
+    },
+    fields: {
+      description: 'Comma-separated result fields to keep (`id,text,center,bbox,placeType,relevance,properties` or `properties.<name>`), trimming response payloads.',
+      example: 'id,text,center,properties.postcode',
+    },
   }
 }
 
-export type DocumentedParam = 'proximity' | 'lat' | 'lng' | 'bbox' | 'countries' | 'language' | 'types' | 'categories' | 'limit' | 'session_token' | 'include' | 'debug' | 'radius'
+export type DocumentedParam = 'proximity' | 'lat' | 'lng' | 'bbox' | 'countries' | 'language' | 'types' | 'categories' | 'limit' | 'session_token' | 'include' | 'debug' | 'radius' | 'format' | 'fields'
 
 /** `validations` entries for the named parameters: any text, with a description and an example. */
 export function documentedParams(...names: DocumentedParam[]): Record<string, { rule: ReturnType<typeof schema.string>, message: string, description: string, example?: string }> {

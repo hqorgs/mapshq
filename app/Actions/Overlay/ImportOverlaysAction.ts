@@ -3,6 +3,7 @@ import { getTraceId } from '@stacksjs/router'
 import { bulkImportOverlays, parseOverlayCsv, validateOverlayInput } from '../../Search/Overlay/OverlayLookup'
 import { resolveOverlayScope } from '../../Search/Overlay/scope'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
+import { commitIdempotentResponse } from '../../Support/idempotency'
 
 /** `POST /v1/overlays/import` and `POST /api/overlays/import` (#153): bulk import from CSV or JSON. */
 export default new Action({
@@ -61,10 +62,10 @@ export default new Action({
       }
 
       const summary = await bulkImportOverlays(scope, items)
-      return new Response(JSON.stringify(summary), {
+      return await commitIdempotentResponse(request, new Response(JSON.stringify(summary), {
         status: 200,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      })
+      }))
     }
     catch (error) {
       return problemResponse(error, getTraceId())

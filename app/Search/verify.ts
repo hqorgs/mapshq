@@ -41,6 +41,17 @@ import { matchUnit, normalizeUnit } from './tier2/UnitCodec'
 import { verifyKeyOf } from './tier2/verifyKey'
 
 export type VerifiedConfidence = 'rooftop' | 'interpolated' | 'street'
+export type DeliverabilityVerdict = 'deliverable' | 'partial' | 'undeliverable'
+
+export interface DeliverabilityReport {
+  verdict: DeliverabilityVerdict
+  /** Input fields whose value changed after standardization/correction. */
+  corrected_fields: string[]
+  /** Required delivery components absent from both input and verified result. */
+  missing_components: string[]
+  /** Components provided by the caller that could not be confirmed at rooftop precision. */
+  unconfirmed_components: string[]
+}
 
 export interface VerifyAddressInput {
   line: string
@@ -390,6 +401,53 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   if (candidates.length === 1)
     return answer(candidates[0]!)
   return answer(unique(candidates.filter(c => c.resolution.numberHit === 'interpolated')))
+}
+
+export function assessDeliverability(input: VerifyAddressInput, result: VerifiedAddress | null): DeliverabilityReport {
+  if (!result) {
+    const missing: string[] = []
+    if (!lineHouseNumber(input.line))
+      missing.push('house_number')
+    return {
+      verdict: 'undeliverable',
+      corrected_fields: [],
+      missing_components: missing,
+      unconfirmed_components: ['line', 'city', 'postalCode'],
+    }
+  }
+
+  const corrected: string[] = []
+  if (foldText(input.line) !== foldText(result.line))
+    corrected.push('line')
+  if (foldText(input.city) !== foldText(result.city))
+    corrected.push('city')
+  if (compactCode(input.postalCode) !== compactCode(result.postalCode))
+    corrected.push('postalCode')
+  if (input.region && result.region && foldText(input.region) !== foldText(result.region))
+    corrected.push('region')
+  if (input.unit && result.unit && foldText(input.unit) !== foldText(result.unit))
+    corrected.push('unit')
+
+  const missing: string[] = []
+  if (!lineHouseNumber(input.line) && !lineHouseNumber(result.line))
+    missing.push('house_number')
+
+  const unconfirmed: string[] = []
+  if (result.confidence === 'street' && lineHouseNumber(input.line))
+    unconfirmed.push('house_number')
+  if (input.unit && result.confidence !== 'rooftop')
+    unconfirmed.push('unit')
+
+  const verdict: DeliverabilityVerdict = result.confidence === 'rooftop' && missing.length === 0 && unconfirmed.length === 0
+    ? 'deliverable'
+    : 'partial'
+
+  return {
+    verdict,
+    corrected_fields: corrected,
+    missing_components: missing,
+    unconfirmed_components: unconfirmed,
+  }
 }
 
 /** Verify a structured postal address against the active search release. */

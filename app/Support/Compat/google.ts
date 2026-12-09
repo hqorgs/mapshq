@@ -18,6 +18,7 @@ export const GOOGLE_COMPAT_TABLE: readonly CompatEntry[] = [
   { parameter: 'language', status: 'supported', notes: 'Mapped directly to MapsHQ `language`' },
   { parameter: 'types', status: 'approximated', notes: 'address/geocode/establishment mapped to MapsHQ result types' },
   { parameter: 'place_id', status: 'supported', notes: 'Backed by MapsHQ stable feature id (`mhq:...`)' },
+  { parameter: 'address / latlng (Geocode API)', status: 'supported', notes: 'Mapped to MapsHQ `/v1/search` (forward) and `/v1/reverse` (reverse)' },
   { parameter: 'photos / reviews / opening_hours / rating / price_level', status: 'unsupported', notes: 'Absent; never fabricated' },
 ]
 
@@ -70,10 +71,25 @@ interface MapsHQResultLike {
   label?: string
   text?: string
   type?: string
+  placeType?: string
+  center?: { lat: number, lng: number }
   coordinates?: { lat: number, lng: number }
+  bbox?: [number, number, number, number]
   lat?: number
   lng?: number
+  properties?: Record<string, string | null | undefined>
   components?: Record<string, string | null | undefined>
+}
+
+function propsOf(feature: MapsHQResultLike): Record<string, string | null | undefined> {
+  return feature.properties ?? feature.components ?? {}
+}
+
+function pointOf(feature: MapsHQResultLike): { lat: number, lng: number } {
+  return {
+    lat: feature.center?.lat ?? feature.coordinates?.lat ?? feature.lat ?? 0,
+    lng: feature.center?.lng ?? feature.coordinates?.lng ?? feature.lng ?? 0,
+  }
 }
 
 function googleTypesFor(type?: string): string[] {
@@ -84,6 +100,35 @@ function googleTypesFor(type?: string): string[] {
     case 'poi': return ['point_of_interest', 'establishment']
     default: return ['locality', 'political', 'geocode']
   }
+}
+
+function googleLocationType(confidence?: string | null): string {
+  switch (confidence) {
+    case 'rooftop': return 'ROOFTOP'
+    case 'interpolated': return 'RANGE_INTERPOLATED'
+    case 'street': return 'GEOMETRIC_CENTER'
+    default: return 'APPROXIMATE'
+  }
+}
+
+function buildGoogleAddressComponents(c: Record<string, string | null | undefined>): Array<{ long_name: string, short_name: string, types: string[] }> {
+  const addressComponents: Array<{ long_name: string, short_name: string, types: string[] }> = []
+  const houseNumber = c.house_number ?? c.housenumber
+  if (houseNumber)
+    addressComponents.push({ long_name: houseNumber, short_name: houseNumber, types: ['street_number'] })
+  if (c.unit)
+    addressComponents.push({ long_name: c.unit, short_name: c.unit, types: ['subpremise'] })
+  if (c.street)
+    addressComponents.push({ long_name: c.street, short_name: c.street, types: ['route'] })
+  if (c.city)
+    addressComponents.push({ long_name: c.city, short_name: c.city, types: ['locality', 'political'] })
+  if (c.state)
+    addressComponents.push({ long_name: c.state, short_name: c.state_code ?? c.state, types: ['administrative_area_level_1', 'political'] })
+  if (c.postcode)
+    addressComponents.push({ long_name: c.postcode, short_name: c.postcode, types: ['postal_code'] })
+  if (c.country || c.country_code)
+    addressComponents.push({ long_name: c.country ?? c.country_code!.toUpperCase(), short_name: (c.country_code ?? c.country!).toUpperCase(), types: ['country', 'political'] })
+  return addressComponents
 }
 
 /** Convert MapsHQ `/v1/suggest` response into Google Places Autocomplete JSON. */
@@ -101,7 +146,7 @@ export function toGoogleAutocompleteResponse(native: { results?: MapsHQResultLik
         main_text: mainText,
         secondary_text: secondaryText,
       },
-      types: googleTypesFor(r.type),
+      types: googleTypesFor(r.placeType ?? r.type),
     }
   })
   return {
@@ -119,25 +164,8 @@ export function toGooglePlaceDetailsResponse(
   if (!feature) {
     return { status: 'NOT_FOUND', html_attributions: [] }
   }
-  const c = feature.components ?? {}
-  const addressComponents: Array<{ long_name: string, short_name: string, types: string[] }> = []
-  if (c.house_number)
-    addressComponents.push({ long_name: c.house_number, short_name: c.house_number, types: ['street_number'] })
-  if (c.unit)
-    addressComponents.push({ long_name: c.unit, short_name: c.unit, types: ['subpremise'] })
-  if (c.street)
-    addressComponents.push({ long_name: c.street, short_name: c.street, types: ['route'] })
-  if (c.city)
-    addressComponents.push({ long_name: c.city, short_name: c.city, types: ['locality', 'political'] })
-  if (c.state)
-    addressComponents.push({ long_name: c.state, short_name: c.state_code ?? c.state, types: ['administrative_area_level_1', 'political'] })
-  if (c.postcode)
-    addressComponents.push({ long_name: c.postcode, short_name: c.postcode, types: ['postal_code'] })
-  if (c.country || c.country_code)
-    addressComponents.push({ long_name: c.country ?? c.country_code!, short_name: (c.country_code ?? c.country!).toUpperCase(), types: ['country', 'political'] })
-
-  const lat = feature.coordinates?.lat ?? feature.lat ?? 0
-  const lng = feature.coordinates?.lng ?? feature.lng ?? 0
+  const c = propsOf(feature)
+  const { lat, lng } = pointOf(feature)
   const formattedAddress = String(feature.label ?? feature.text ?? '')
 
   return {
@@ -147,11 +175,76 @@ export function toGooglePlaceDetailsResponse(
       place_id: String(feature.id ?? ''),
       name: formattedAddress.split(',')[0]?.trim() ?? formattedAddress,
       formatted_address: formattedAddress,
-      address_components: addressComponents,
+      address_components: buildGoogleAddressComponents(c),
       geometry: {
         location: { lat, lng },
+        location_type: googleLocationType(c.confidence),
+        ...(feature.bbox && feature.bbox.length === 4
+          ? {
+              viewport: {
+                southwest: { lat: feature.bbox[1], lng: feature.bbox[0] },
+                northeast: { lat: feature.bbox[3], lng: feature.bbox[2] },
+              },
+            }
+          : {}),
       },
-      types: googleTypesFor(feature.type),
+      types: googleTypesFor(feature.placeType ?? feature.type),
     },
+  }
+}
+
+/** Translate Google Geocoding API query params (`address` or `latlng`) into MapsHQ params. */
+export function mapGoogleGeocodeParams(input: URLSearchParams): { mode: 'forward' | 'reverse', params: URLSearchParams } {
+  const out = new URLSearchParams()
+  const lang = input.get('language')
+  if (lang) out.set('language', lang)
+
+  const latlng = input.get('latlng')?.trim()
+  if (latlng) {
+    const parts = latlng.split(',').map(s => s.trim())
+    if (parts.length === 2) {
+      out.set('lat', parts[0]!)
+      out.set('lng', parts[1]!)
+    }
+    return { mode: 'reverse', params: out }
+  }
+
+  const address = input.get('address')?.trim() ?? ''
+  if (address) out.set('q', address)
+  const countries = parseGoogleComponentsCountries(input.get('components'))
+  if (countries.length > 0) out.set('countries', countries.join(','))
+  const region = input.get('region')?.trim()
+  if (!countries.length && region && /^[a-z]{2}$/i.test(region))
+    out.set('countries', region.toUpperCase())
+  return { mode: 'forward', params: out }
+}
+
+/** Convert MapsHQ `/v1/search` or `/v1/reverse` response into Google Geocoding API JSON. */
+export function toGoogleGeocodeResponse(native: { results?: MapsHQResultLike[], attribution?: string }): Record<string, unknown> {
+  const results = (native.results ?? []).map((feature) => {
+    const c = propsOf(feature)
+    const { lat, lng } = pointOf(feature)
+    return {
+      place_id: String(feature.id ?? ''),
+      formatted_address: String(feature.label ?? feature.text ?? ''),
+      address_components: buildGoogleAddressComponents(c),
+      geometry: {
+        location: { lat, lng },
+        location_type: googleLocationType(c.confidence),
+        ...(feature.bbox && feature.bbox.length === 4
+          ? {
+              viewport: {
+                southwest: { lat: feature.bbox[1], lng: feature.bbox[0] },
+                northeast: { lat: feature.bbox[3], lng: feature.bbox[2] },
+              },
+            }
+          : {}),
+      },
+      types: googleTypesFor(feature.placeType ?? feature.type),
+    }
+  })
+  return {
+    status: results.length > 0 ? 'OK' : 'ZERO_RESULTS',
+    results,
   }
 }

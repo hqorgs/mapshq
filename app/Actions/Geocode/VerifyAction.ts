@@ -5,7 +5,7 @@ import { parseCountries } from '../../Search/params'
 import { filterPermanentVerification, parsePermanentFlag, storableSources } from '../../Search/permanent'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { serverTiming } from '../../Search/suggest'
-import { verifyAddress } from '../../Search/verify'
+import { assessDeliverability, verifyAddress } from '../../Search/verify'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
 function parseStringField(raw: unknown, name: string, required: boolean, maxLen = 200): string | undefined {
@@ -106,25 +106,26 @@ export default new Action({
 
       const permanent = Boolean((request as { _permanent?: boolean })._permanent) || parsePermanentFlag(body.permanent)
       const deps = await suggestDeps()
-      const outcome = await verifyAddress(
-        {
-          line,
-          ...(unit ? { unit } : {}),
-          city,
-          postalCode,
-          ...(region ? { region } : {}),
-          ...(country ? { country } : {}),
-          ...(bbox ? { bbox } : {}),
-          ...(countries ? { countries } : {}),
-          ...(language ? { language } : {}),
-        },
-        deps,
-        suggestConfig(),
-      )
+      const verifyInput = {
+        line,
+        ...(unit ? { unit } : {}),
+        city,
+        postalCode,
+        ...(region ? { region } : {}),
+        ...(country ? { country } : {}),
+        ...(bbox ? { bbox } : {}),
+        ...(countries ? { countries } : {}),
+        ...(language ? { language } : {}),
+      }
+      const outcome = await verifyAddress(verifyInput, deps, suggestConfig())
 
-      const payload = permanent
+      const base = permanent
         ? { ...filterPermanentVerification(outcome.result, await storableSources(), deps.attribution), storage: 'permanent' as const }
         : { result: outcome.result, attribution: outcome.attribution, storage: 'temporary' as const }
+      const payload = {
+        ...base,
+        deliverability: assessDeliverability(verifyInput, base.result),
+      }
 
       const headers = new Headers({
         'Content-Type': 'application/json',

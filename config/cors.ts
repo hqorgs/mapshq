@@ -22,6 +22,7 @@ export default {
   ],
   exposedHeaders: [
     'X-Request-Id',
+    'Idempotency-Replayed',
     'Retry-After',
     'RateLimit-Limit',
     'RateLimit-Remaining',
