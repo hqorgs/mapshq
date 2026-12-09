@@ -109,6 +109,17 @@ Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plai
 - **Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`):** roll the secret key in Stripe with a 24-hour expiry on the old key, update `.env.production`, deploy, then expire the old key. Rotate the webhook signing secret after adding a replacement endpoint or rolling in Stripe.
 - **Dotenv private key (`DOTENV_PRIVATE_KEY_PRODUCTION`):** generate a fresh keypair (`npx dotenvx encrypt` with a new `.env.keys`), re-encrypt every secret in `.env.production`, update the `DOTENV_PRIVATE_KEY_PRODUCTION` GitHub Actions secret before pushing the re-encrypted `.env.production`, and delete the old private key once the deploy succeeds.
 
+### MapsHQ Studio desktop releases & rollback (#139)
+
+`.github/workflows/release-desktop.yml` builds, signs, notarizes, staples, and publishes MapsHQ Studio on `studio-v*` tags. Required GitHub Actions secrets:
+
+- `APPLE_SIGNING_CERTIFICATE_P12` and `APPLE_SIGNING_CERTIFICATE_PASSWORD` (Developer ID Application certificate)
+- `APPLE_SIGNING_IDENTITY` (e.g. `Developer ID Application: ...`)
+- `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` (Apple notarytool credentials)
+- `DESKTOP_UPDATE_SIGNING_KEY` (Ed25519 PEM private key matching `DESKTOP_UPDATE_PUBLIC_KEY` embedded in Studio and checked by `app/Support/desktopUpdateFeed.ts`)
+
+To roll back a bad desktop release, point `storage/desktop/updates.json` back to the previous signed release manifest (keeping its original Ed25519 signatures) and purge `/api/desktop/updates.json` on Cloudflare; clients refuse any unsigned or tampered manifest.
+
 ## The home page demo
 
 The home page shows an illustration until a demo key is configured, then a live search on the

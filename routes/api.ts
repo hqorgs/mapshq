@@ -295,3 +295,7 @@ route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () =>
   route.post('/', 'Actions/Device/RegisterDeviceAction')
   route.delete('/{id}', 'Actions/Device/RegisterDeviceAction')
 })
+
+// MapsHQ Studio signed update feed and download redirect (#139).
+route.get('/desktop/updates.json', 'Actions/Desktop/UpdateFeedAction')
+route.get('/desktop/download', 'Actions/Desktop/UpdateFeedAction')
