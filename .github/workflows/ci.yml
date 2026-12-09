@@ -62,6 +62,11 @@ jobs:
       - name: Check for plaintext secrets
         run: bun scripts/check-plaintext-secrets.ts .env.production
 
+      - name: Dependency audit
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: bun audit --audit-level=critical
+
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
