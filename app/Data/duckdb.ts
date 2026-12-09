@@ -8,7 +8,7 @@
  * rows arrive as JSON.
  */
 
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { path } from '@stacksjs/path'
 
@@ -36,18 +36,22 @@ export const DUCKDB_THREADS = Math.max(1, Math.min(4, availableParallelism()))
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
   mkdirSync(tmp, { recursive: true })
-  const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; SET s3_region=\'us-west-2\'; ' : ''
+  const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; CREATE OR REPLACE SECRET overture (TYPE s3, REGION \'us-west-2\'); ' : ''
   // json reads the NDJSON id maps Bun writes for the builders.
-  return `INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; SET threads=${DUCKDB_THREADS}; `
+  // Disable the progress bar before INSTALL/LOAD so DuckDB 2.x never emits ANSI sequences into stdout.
+  return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; SET threads=${DUCKDB_THREADS};`
 }
 
 function binary(): string {
-  return path.projectPath('pantry/.bin/duckdb')
+  const local = path.projectPath('pantry/.bin/duckdb')
+  if (existsSync(local))
+    return local
+  return Bun.which('duckdb') ?? local
 }
 
 /** Run statements; throws with DuckDB's message on failure. */
 export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Promise<void> {
-  const proc = Bun.spawn([binary(), '-c', prelude(options) + sql], { stdout: 'ignore', stderr: 'pipe' })
+  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude(options), '-cmd', '.output', '-c', sql], { stdout: 'ignore', stderr: 'pipe' })
   const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
   if (code !== 0)
     throw new Error(`duckdb exited ${code}: ${err.trim()}`)
@@ -55,8 +59,8 @@ export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Prom
 
 /** Stream the rows of one query. */
 export async function* duckdbRows<T>(sql: string, options: DuckDbOptions = {}): AsyncGenerator<T> {
-  // The prelude's SETs print nothing in jsonlines mode, so stdout is the query's rows only.
-  const proc = Bun.spawn([binary(), '-jsonlines', '-c', prelude(options) + sql], { stdout: 'pipe', stderr: 'pipe' })
+  // Run the prelude with `.output /dev/null` so `CREATE SECRET` never emits `{"Success":true}` before the query's rows.
+  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude(options), '-cmd', '.output', '-jsonlines', '-c', sql], { stdout: 'pipe', stderr: 'pipe' })
   const stderr = new Response(proc.stderr).text()
   const decoder = new TextDecoder()
   let rest = ''
