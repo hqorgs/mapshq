@@ -143,6 +143,11 @@ export const tsCloud: TsCloudConfig = {
               // caller. `/v1/suggest` gets its own edge policy in #62.
               bypassPaths: ['/api', '/v1', '/hq', '/dashboard', '/admin', '/login', '/register', '/logout', '/cli', '/billing', '/legal/accept'],
             },
+            // The shared HQ box accepts :443 from Cloudflare IPs only, so a
+            // direct TLS probe from CI or a laptop always times out and would
+            // flip every record to DNS-only. rpx holds the origin certificates
+            // on disk, which is the precondition for skipping the probe.
+            skipOriginProbe: true,
           },
         },
       },
