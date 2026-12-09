@@ -13,5 +13,13 @@ SELECT
   lon,
   coalesce(nullif(trim(populated_place), ''), nullif(trim(district_borough), ''), nullif(trim(county_unitary), '')) AS locality,
   nullif(trim(region), '') AS region
-FROM read_parquet({{input}})
+FROM (
+  -- Six Welsh districts carry the same name in both languages (`Powys - Powys`): one name.
+  SELECT * REPLACE (
+    CASE WHEN split_part(populated_place, ' - ', 1) = split_part(populated_place, ' - ', 2) THEN split_part(populated_place, ' - ', 1) ELSE populated_place END AS populated_place,
+    CASE WHEN split_part(district_borough, ' - ', 1) = split_part(district_borough, ' - ', 2) THEN split_part(district_borough, ' - ', 1) ELSE district_borough END AS district_borough,
+    CASE WHEN split_part(county_unitary, ' - ', 1) = split_part(county_unitary, ' - ', 2) THEN split_part(county_unitary, ' - ', 1) ELSE county_unitary END AS county_unitary
+  )
+  FROM read_parquet({{input}})
+)
 WHERE {{country}} = 'GB'

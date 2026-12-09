@@ -39,6 +39,8 @@ const SQUARE_ST17 = [
   // A Welsh road: NAME2 is the other language, and a name with a comma is quoted.
   road('osgb4000000040000001', 'Queen Street', 318700, 176400, { NAME1_LANG: 'eng', NAME2: 'Heol y Frenhines', NAME2_LANG: 'cym', POSTCODE_DISTRICT: 'CF10', POPULATED_PLACE: 'Cardiff', COUNTY_UNITARY: 'Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
   road('osgb4000000040000002', 'Bute Terrace, East', 318900, 176000, { POSTCODE_DISTRICT: 'CF10', COUNTY_UNITARY: 'Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
+  // A district OS names in both languages with one name: staged once.
+  road('osgb4000000040000003', 'Broad Street', 318950, 176050, { POSTCODE_DISTRICT: 'CF10', DISTRICT_BOROUGH: 'Powys - Powys', COUNTY_UNITARY: 'Powys - Powys', REGION: 'Wales', COUNTRY: 'Wales' }),
   // A unit postcode with no populated place: the locality falls back to the unitary authority.
   osRow({ ID: 'CF101AA', NAME1: 'CF10 1AA', TYPE: 'other', LOCAL_TYPE: 'Postcode', GEOMETRY_X: '318284', GEOMETRY_Y: '176230', COUNTY_UNITARY: 'Caerdydd - Cardiff', REGION: 'Wales', COUNTRY: 'Wales' }),
 ].join('\r\n')
@@ -99,7 +101,7 @@ describe('OS Open Names (#26)', () => {
     const rows = await Array.fromAsync(duckdbRows<{ id: string, name1: string, name2: string | null, postcode_district: string | null, populated_place: string | null, region: string, lat: number, lon: number }>(
       `SELECT id, name1, nullif(name2, '') AS name2, nullif(postcode_district, '') AS postcode_district, nullif(populated_place, '') AS populated_place, region, lat, lon FROM read_parquet(${quoteSql(out)}) ORDER BY id`,
     ))
-    expect(rows.map(r => r.name1)).toEqual(['Downing Street', 'Horse Guards Road', 'Queen Street', 'Bute Terrace, East'])
+    expect(rows.map(r => r.name1)).toEqual(['Downing Street', 'Horse Guards Road', 'Queen Street', 'Bute Terrace, East', 'Broad Street'])
     const downing = rows[0]!
     expect(downing.postcode_district).toBe('SW1A')
     expect(downing.populated_place).toBe('City of Westminster')
@@ -181,8 +183,8 @@ describe('OS Open Names (#26)', () => {
     const mapping = SOURCE_MAPPINGS['os-open-names']!
     // The prepared file from the first case is in place, so `prepare` returns it without fetching.
     const { report } = await stageCountry({ buildDir, mapping, country: 'GB', version: VERSION, sourceDir, blockedSlugs: [], knownSlugs: new Set(['os-open-names-gb']) })
-    expect(report.rowsStaged).toBe(4)
-    expect(report.sources).toEqual({ 'os-open-names-gb': 4 })
+    expect(report.rowsStaged).toBe(5)
+    expect(report.sources).toEqual({ 'os-open-names-gb': 5 })
     expect(report.schemaVersion).toBe(VERSION)
 
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(
@@ -192,6 +194,8 @@ describe('OS Open Names (#26)', () => {
     // No populated place: the locality falls back to the county or unitary authority.
     expect(rows[3]).toMatchObject({ street: 'Bute Terrace, East', locality: 'Cardiff', district: 'Cardiff' })
     expect(rows[2]).toMatchObject({ street: 'Queen Street', street_alt: 'Heol y Frenhines', locality: 'Cardiff', region: 'Wales' })
+    // `Powys - Powys` is one name; `Caerdydd - Cardiff` (two names) stays as OS writes it.
+    expect(rows[4]).toMatchObject({ street: 'Broad Street', locality: 'Powys', district: 'Powys' })
 
     // The unit postcodes are staged beside the rows, outside the files conflation reads.
     expect(report.postcodes).toMatchObject({ rowsBefore: 2, rowsStaged: 2, dropped: { blocked: 0, outside_country: 0, no_code: 0 } })

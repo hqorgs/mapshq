@@ -6,22 +6,30 @@ export function tokenize(text: string): string[] {
   return text.toLowerCase().split(/[\s\-/'.,]+/).filter(Boolean)
 }
 
-/** Levenshtein distance capped at `max + 1`. */
-function editDistance(a: string, b: string, max: number): number {
+/**
+ * Damerau-Levenshtein distance (optimal string alignment: two adjacent letters
+ * swapped are one edit, as Typesense counts typos), capped at `max + 1`.
+ */
+export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1
+  let before: number[] = []
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
     const cur = [i]
     let best = i
     for (let j = 1; j <= b.length; j++) {
-      const d = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+      let d = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        d = Math.min(d, before[j - 2]! + 1)
       cur[j] = d
       best = Math.min(best, d)
     }
+    // A swap from two rows back costs at least the row between: no later row comes back under.
     if (best > max) return max + 1
+    before = prev
     prev = cur
   }
-  return prev[b.length]!
+  return Math.min(prev[b.length]!, max + 1)
 }
 
 /** One typo is allowed from five characters (ADR: num_typos=1, min_len_1typo=5); numbers never get typos. */

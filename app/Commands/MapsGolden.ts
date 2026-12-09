@@ -3,7 +3,10 @@
 // variants) against the active release in this process, or against a running
 // API with --base-url, prints recall@1, recall@5 and median keystrokes per
 // country and class, and exits non-zero below the thresholds or the baseline.
-// --sample <n> first writes <n> clean rows for --country from the active release.
+// --sample <n> first writes <n> clean rows for --country from the active release;
+// --mode chooses what they are (app/Search/goldenSampler.ts): full addresses,
+// streets by name and locality (a street-level country such as Great Britain,
+// #26), unit postcodes, or streets and postcodes half each.
 // --pois runs tests/golden/poi.jsonl instead: well-known places with types=poi (#145).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,8 +15,7 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
-import type { GoldenSampleMode } from '../Search/goldenSampler'
-import { sampleGoldenRows } from '../Search/goldenSampler'
+import { GOLDEN_SAMPLE_MODES, sampleGoldenRows } from '../Search/goldenSampler'
 import { GOLDEN_BASELINE, GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
 import { readPointer } from '../Search/release'
 import { closeRuntime } from '../Search/runtime'
@@ -40,7 +42,9 @@ export default defineCommand((cli) => {
           if (!options.country) throw new Error('--sample needs --country')
           const pointer = readPointer()
           if (!pointer) throw new Error('no active release; run buddy maps:sample --load or buddy maps:load first')
-          const rows = sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed, mode: (options.mode ?? 'address') as GoldenSampleMode })
+          const mode = GOLDEN_SAMPLE_MODES.find(m => m === (options.mode ?? 'address'))
+          if (!mode) throw new Error(`--mode must be one of ${GOLDEN_SAMPLE_MODES.join(', ')}`)
+          const rows = sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed, mode })
           mkdirSync(GOLDEN_DIR, { recursive: true })
           const file = join(GOLDEN_DIR, `${options.country.toLowerCase()}.jsonl`)
           writeFileSync(file, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`)

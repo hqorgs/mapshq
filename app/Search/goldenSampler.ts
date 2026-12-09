@@ -1,29 +1,54 @@
 /**
- * Golden rows sampled from a real release (#59, #43, #26): clean addresses,
- * street-only rows (for street-level countries such as Great Britain), and
- * unit postcodes, each expecting its own stable feature id first.
+ * Golden rows sampled from a real release (#59, #43, #26): what people type,
+ * each expecting its own stable feature id first. `mode` chooses the rows:
+ *
+ * - `address` (default): one full clean address per street with house
+ *   numbers in Tier 2.
+ * - `street`: a street's name and locality, expecting the street (a
+ *   street-level country such as Great Britain, whose streets have no house
+ *   numbers). Only a street no other street of the country shares that name
+ *   and locality with: two clustered halves of one long road cannot both be
+ *   first.
+ * - `postcode`: unit postcodes in the Tier 2 store (#30), the code as written,
+ *   expecting the unit under the area document the release serves. Suggest
+ *   reads a unit postcode in every country when none is asked for, so these
+ *   rows never ask for theirs.
+ * - `street-and-postcode`: streets and unit postcodes, half each.
+ *
+ * A street or address row asks for its country (`countries`, as a form for
+ * one country does) only when the query alone would not be read as that
+ * country: without it, an English street in Great Britain is read with the
+ * default US profile, which no person in Great Britain is given (their
+ * `CF-IPCountry` chooses).
  *
  * Sampling is deterministic for a release and seed: candidates are ordered by
- * a seeded hash of their id and taken in that order, so the same release always
- * yields the same file and a rebuilt release with stable ids (#58) keeps most rows.
+ * a seeded hash and taken in that order, so the same release always yields
+ * the same file and a rebuilt release with stable ids (#58) keeps most rows.
+ * The release is streamed and only what sampling reads is kept: a country
+ * has millions of streets.
  */
 
 import type { GoldenRow } from './golden'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { encodeFeatureId } from './FeatureId'
+import { foldText } from './normalize'
+import { postcodeDisplay, readPostcode } from './postcodes'
+import { selectProfiles } from './Query/hypotheses'
+import { tokenize } from './Query/tokenize'
 import { readStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
-export type GoldenSampleMode = 'address' | 'street' | 'postcode' | 'street-and-postcode'
+export const GOLDEN_SAMPLE_MODES = ['address', 'street', 'postcode', 'street-and-postcode'] as const
+export type GoldenSampleMode = typeof GOLDEN_SAMPLE_MODES[number]
 
 export interface SampleOptions {
   country: string
   /** Rows wanted. */
   count: number
   seed?: number
-  /** What feature level to sample. Defaults to `'address'`. */
+  /** What to sample. Default `address`. */
   mode?: GoldenSampleMode
 }
 
@@ -34,88 +59,114 @@ function rank(text: string, seed: number): number {
   return h >>> 0
 }
 
-/** Compact uppercase postcode key matching Tier 2 postcode storage and feature ids. */
-function compactPostcode(code: string): string {
-  return code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+const seeded = <T>(items: T[], key: (item: T) => string, seed: number): T[] =>
+  items.map(item => ({ item, k: key(item), r: rank(key(item), seed) }))
+    .sort((a, b) => a.r - b.r || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0))
+    .map(x => x.item)
+
+/** What sampling needs of a street or postcode area: kept small. */
+interface SampledStreet { id: string, street: string, locality: string, addresses: number, key: string }
+interface Release { streets: SampledStreet[], names: Map<string, number>, areas: Map<string, string> }
+
+/** One streamed pass over the release's documents for `country`. */
+function readRelease(dir: string, country: string): Release {
+  const streets: SampledStreet[] = []
+  const names = new Map<string, number>()
+  const areas = new Map<string, string>()
+  for (const doc of readStreetDocuments(dir)) {
+    if (doc.country !== country)
+      continue
+    if (doc.kind === 'postcode') {
+      areas.set(doc.name.replace(/[^a-z0-9]/gi, '').toLowerCase(), doc.id)
+    }
+    else if ((doc.kind ?? 'street') === 'street' && doc.display?.street) {
+      const locality = doc.display.locality ?? ''
+      const key = `${foldText(doc.display.street)}|${foldText(locality)}`
+      names.set(key, (names.get(key) ?? 0) + 1)
+      streets.push({ id: doc.id, street: doc.display.street, locality, addresses: doc.addresses ?? 0, key })
+    }
+  }
+  return { streets, names, areas }
 }
 
-/** Clean street-level golden rows (works for `n_addr: 0` street-only sources like OS Open Names, #26). */
-export function sampleStreetGoldenRows(dir: string, options: Omit<SampleOptions, 'mode'>): GoldenRow[] {
-  const country = options.country.toUpperCase()
-  const seed = options.seed ?? 1
-  const streets = [...readStreetDocuments(dir)]
-    .filter(d => d.country === country && (d.kind === undefined || d.kind === 'street') && d.display?.street)
-    .sort((a, b) => rank(a.id, seed) - rank(b.id, seed) || a.id.localeCompare(b.id))
+/** The row as sampled, asking for its country when the query alone is read as another. */
+function inCountry(row: GoldenRow): GoldenRow {
+  const readsAs = selectProfiles(tokenize(row.q)).map(c => c.profile.code)
+  return readsAs.includes(row.country) ? row : { ...row, countries: [row.country] }
+}
 
+function storeFile(dir: string, country: string): string {
+  const file = join(dir, `addr-${country.toLowerCase()}.sqlite`)
+  if (!existsSync(file))
+    throw new Error(`no Tier 2 store for ${country} in ${dir}`)
+  return file
+}
+
+function addressRows(dir: string, country: string, release: Release, count: number, seed: number): GoldenRow[] {
+  const store = openStoreFile(storeFile(dir, country))
+  try {
+    const rows: GoldenRow[] = []
+    for (const doc of seeded(release.streets.filter(s => s.addresses > 0), s => s.id, seed)) {
+      if (rows.length >= count)
+        break
+      const hit = store.street.get(BigInt(doc.id)) as { hn: Uint8Array } | null
+      if (!hit)
+        continue
+      const entries = decodeStreet(hit.hn, store.sources).entries.filter(e => e.isAddress && !e.range && e.houseNumber)
+      if (!entries.length)
+        continue
+      const entry = entries[rank(`${doc.id}#`, seed) % entries.length]!
+      rows.push(inCountry({
+        q: `${entry.houseNumber} ${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
+        class: 'clean',
+        country,
+        expectId: encodeFeatureId({ kind: 'address', id: doc.id, number: entry.houseNumber }),
+      }))
+    }
+    return rows
+  }
+  finally {
+    store.close()
+  }
+}
+
+function streetRows(country: string, release: Release, count: number, seed: number): GoldenRow[] {
   const rows: GoldenRow[] = []
-  for (const doc of streets) {
-    if (rows.length >= options.count)
+  for (const doc of seeded(release.streets, s => s.id, seed)) {
+    if (rows.length >= count)
       break
-    const locality = doc.display?.locality ?? ''
-    const postcode = doc.display?.postcode ?? ''
-    const suffix = [locality, postcode].filter(Boolean).join(' ')
-    rows.push({
-      q: `${doc.display!.street}${suffix ? ` ${suffix}` : ''}`.toLowerCase(),
+    if (release.names.get(doc.key) !== 1)
+      continue
+    rows.push(inCountry({
+      q: `${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
       class: 'clean',
       country,
       expectId: encodeFeatureId({ kind: 'street', id: doc.id }),
-    })
+    }))
   }
   return rows
 }
 
-/** Clean unit-postcode golden rows sampled from Tier 2 `postcode` rows paired with Tier 1 postcode-area docs (#26). */
-export function samplePostcodeGoldenRows(dir: string, options: Omit<SampleOptions, 'mode'>): GoldenRow[] {
-  const country = options.country.toUpperCase()
-  const seed = options.seed ?? 1
-  const file = join(dir, `addr-${country.toLowerCase()}.sqlite`)
-  if (!existsSync(file))
-    throw new Error(`no Tier 2 store for ${country} in ${dir}`)
-
-  const areaByCode = new Map<string, string>()
-  for (const doc of readStreetDocuments(dir)) {
-    if (doc.country !== country || doc.kind !== 'postcode')
-      continue
-    const codes = [...(doc.postcodes ?? []), doc.display?.postcode ?? '', doc.name]
-    for (const c of codes) {
-      const compact = compactPostcode(c)
-      if (compact && !areaByCode.has(compact))
-        areaByCode.set(compact, doc.id)
-    }
-  }
-
-  const store = openStoreFile(file)
+function postcodeRows(dir: string, country: string, release: Release, count: number, seed: number): GoldenRow[] {
+  const store = openStoreFile(storeFile(dir, country))
   try {
     if (!store.postcode)
       return []
-    const allUnits = (store.db.query('SELECT code FROM postcode').all() as Array<{ code: string }>)
-      .map(r => String(r.code))
-      .sort((a, b) => rank(a, seed) - rank(b, seed) || a.localeCompare(b))
-
+    const codes = (store.db.query('SELECT code FROM postcode').all() as Array<{ code: string }>).map(r => String(r.code))
     const rows: GoldenRow[] = []
-    for (const rawCode of allUnits) {
-      if (rows.length >= options.count)
+    for (const code of seeded(codes, c => c, seed)) {
+      if (rows.length >= count)
         break
-      const compact = compactPostcode(rawCode)
-      // Match longest prefix in Tier 1 postcode areas (e.g. SW1A for SW1A2AA, EH2 for EH24YZ).
-      let areaId: string | undefined
-      for (let len = compact.length; len >= 2; len--) {
-        const hit = areaByCode.get(compact.slice(0, len))
-        if (hit) {
-          areaId = hit
-          break
-        }
-      }
-      if (!areaId)
+      const input = readPostcode(country, code)
+      // Only a unit under an area this release serves: the unit's id names it.
+      const area = input?.unit ? release.areas.get(input.area) : undefined
+      if (!input || !area)
         continue
-      const spaced = (country === 'GB' || country === 'CA' || country === 'IE') && compact.length >= 5
-        ? `${compact.slice(0, -3)} ${compact.slice(-3)}`
-        : compact
       rows.push({
-        q: spaced.toLowerCase(),
+        q: postcodeDisplay(country, input.code).toLowerCase(),
         class: 'clean',
         country,
-        expectId: encodeFeatureId({ kind: 'postcode', id: areaId, postcode: compact }),
+        expectId: encodeFeatureId({ kind: 'postcode', id: area, postcode: input.code.toUpperCase() }),
       })
     }
     return rows
@@ -127,51 +178,19 @@ export function samplePostcodeGoldenRows(dir: string, options: Omit<SampleOption
 
 /** `count` clean golden rows for `country` from the release in `dir`. */
 export function sampleGoldenRows(dir: string, options: SampleOptions): GoldenRow[] {
-  const mode = options.mode ?? 'address'
-  if (mode === 'street')
-    return sampleStreetGoldenRows(dir, options)
-  if (mode === 'postcode')
-    return samplePostcodeGoldenRows(dir, options)
-  if (mode === 'street-and-postcode') {
-    const streetTarget = Math.ceil(options.count / 2)
-    const postcodeTarget = options.count - streetTarget
-    const streets = sampleStreetGoldenRows(dir, { ...options, count: streetTarget })
-    const postcodes = postcodeTarget > 0 ? samplePostcodeGoldenRows(dir, { ...options, count: postcodeTarget }) : []
-    return [...streets, ...postcodes]
-  }
-
   const country = options.country.toUpperCase()
   const seed = options.seed ?? 1
-  const file = join(dir, `addr-${country.toLowerCase()}.sqlite`)
-  if (!existsSync(file))
-    throw new Error(`no Tier 2 store for ${country} in ${dir}`)
-  const store = openStoreFile(file)
-  try {
-    const streets = [...readStreetDocuments(dir)]
-      .filter(d => d.country === country && (d.addresses ?? 0) > 0 && d.display?.street)
-      .sort((a, b) => rank(a.id, seed) - rank(b.id, seed) || a.id.localeCompare(b.id))
-    const rows: GoldenRow[] = []
-    for (const doc of streets) {
-      if (rows.length >= options.count)
-        break
-      const hit = store.street.get(BigInt(doc.id)) as { hn: Uint8Array } | null
-      if (!hit)
-        continue
-      const entries = decodeStreet(hit.hn, store.sources).entries.filter(e => e.isAddress && !e.range && e.houseNumber)
-      if (!entries.length)
-        continue
-      const entry = entries[rank(`${doc.id}#`, seed) % entries.length]!
-      const locality = doc.display?.locality ?? ''
-      rows.push({
-        q: `${entry.houseNumber} ${doc.display!.street}${locality ? ` ${locality}` : ''}`.toLowerCase(),
-        class: 'clean',
-        country,
-        expectId: encodeFeatureId({ kind: 'address', id: doc.id, number: entry.houseNumber }),
-      })
-    }
-    return rows
-  }
-  finally {
-    store.close()
-  }
+  const mode = options.mode ?? 'address'
+  if (!GOLDEN_SAMPLE_MODES.includes(mode))
+    throw new Error(`unknown golden sample mode ${mode}`)
+  storeFile(dir, country)
+  const release = readRelease(dir, country)
+  if (mode === 'address')
+    return addressRows(dir, country, release, options.count, seed)
+  if (mode === 'street')
+    return streetRows(country, release, options.count, seed)
+  if (mode === 'postcode')
+    return postcodeRows(dir, country, release, options.count, seed)
+  const streets = streetRows(country, release, Math.ceil(options.count / 2), seed)
+  return [...streets, ...postcodeRows(dir, country, release, options.count - streets.length, seed)]
 }

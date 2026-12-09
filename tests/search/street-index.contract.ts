@@ -50,6 +50,9 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
     it('allows one typo from five characters, never on short tokens or numbers', async () => {
       expect(ids((await index.search([{ text: 'downimg st', prefix: false }]))[0])).toEqual(['6'])
       expect((await index.search([{ text: 'rue de rivili', prefix: false }]))[0].map(h => h.typos)).toEqual([1])
+      // Two adjacent letters swapped are one typo (Typesense counts Damerau-Levenshtein distance).
+      expect((await index.search([{ text: 'downign st', prefix: false }]))[0].map(h => [h.document.id, h.typos])).toEqual([['6', 1]])
+      expect((await index.search([{ text: 'dwonign st', prefix: false }]))[0]).toEqual([])
       expect((await index.search([{ text: 'downing sx', prefix: false }]))[0]).toEqual([])
       expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
     })

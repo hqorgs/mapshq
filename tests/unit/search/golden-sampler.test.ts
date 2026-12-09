@@ -8,7 +8,9 @@ import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { sampleGoldenRows } from '../../../app/Search/goldenSampler'
 import { loadRelease } from '../../../app/Search/release'
 import { buildAddressStore } from '../../../app/Search/tier2/build'
+import { openStoreFile } from '../../../app/Search/tier2/reader'
 import { fromDegrees } from '../../../app/Search/tier2/codec'
+import { postcodeId } from '../../../app/Data/Postcodes'
 import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
 
 const dir = mkdtempSync(join(tmpdir(), 'mapshq-golden-'))
@@ -23,6 +25,25 @@ beforeAll(async () => {
     d_region: d.display?.region ?? '', d_postcode: d.display?.postcode ?? '', source: 'sample',
   }))
   writeFileSync(join(dir, 'streets-sample.jsonl'), `${lines.join('\n')}\n`)
+  // Great Britain at street level (#26): two streets without house numbers,
+  // one name shared by two clustered halves, and unit postcodes under one area.
+  const gbStreet = (id: string, name: string, display: string, locality: string, lat: number) => JSON.stringify({
+    id, name, name_alt: [], locality: [locality.toLowerCase()], region: ['scotland'], postcodes: [], country: 'GB', location: [lat, -3.19], bbox: [-3.19, lat, -3.19, lat],
+    importance: 10, n_addr: 0, d_street: display, d_locality: locality, d_region: 'Scotland', d_postcode: '', source: 'os-open-names',
+  })
+  writeFileSync(join(dir, 'streets-gb.jsonl'), `${[
+    gbStreet('5001', 'princes street', 'Princes Street', 'Edinburgh', 55.951),
+    gbStreet('5002', 'long road', 'Long Road', 'Leith', 55.97),
+    gbStreet('5003', 'long road', 'Long Road', 'Leith', 55.99),
+  ].join('\n')}\n`)
+  writeFileSync(join(dir, 'postcodes-gb.jsonl'), `${JSON.stringify({
+    id: postcodeId('GB', 'eh2'), kind: 'postcode', name: 'eh2', name_alt: [], locality: ['edinburgh'], region: ['scotland'], postcodes: ['eh2'], country: 'GB',
+    location: [55.953, -3.196], bbox: [-3.2, 55.95, -3.19, 55.956], importance: 30, n_addr: 0, d_street: 'EH2', d_locality: 'Edinburgh', d_region: 'Scotland', d_postcode: 'EH2', source: 'os-open-names',
+  })}\n`)
+  const unit = (code: string, lat: number) => ({ code, lat, lon: -3.196, addresses: 0, min_lon: -3.196, min_lat: lat, max_lon: -3.196, max_lat: lat, locality: 'Edinburgh', region: 'Scotland', source: 'os-open-names' })
+  // EH99 has no area document in the release, so its unit is never sampled.
+  await buildAddressStore([], { outDir: dir, shard: 'gb', postcodes: [unit('EH22AB', 55.952), unit('EH24AD', 55.954), unit('EH991SP', 55.952)] })
+
   for (const country of ['us', 'de']) {
     const streets = SAMPLE_STREETS.filter(s => s.country.toLowerCase() === country).map(s => ({
       id: BigInt(s.id),
@@ -40,6 +61,8 @@ describe('golden rows sampled from a release (#59)', () => {
       expect(row.class).toBe('clean')
       expect(decodeFeatureId(row.expectId!).kind).toBe('address')
       expect(row.q).toBe(row.q.toLowerCase())
+      // The default profile reads a US query as the US: no country needed.
+      expect(row.countries).toBeUndefined()
     }
     expect(sampleGoldenRows(dir, { country: 'US', count: 10 })).toEqual(rows)
     expect(sampleGoldenRows(dir, { country: 'US', count: 1 }).length).toBe(1)
@@ -51,6 +74,40 @@ describe('golden rows sampled from a release (#59)', () => {
     for (const row of sampleGoldenRows(dir, { country: 'DE', count: 5 })) {
       const { body } = await suggest({ q: row.q, params: { limit: 5 } }, { index, store: null, attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 2000 })
       expect(body.results[0]!.text.toLowerCase()).toContain('hauptstraße')
+    }
+  })
+
+  it('samples a street-level country by street and unit postcode (#26)', async () => {
+    const rows = sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })
+    // Every street with a name and locality of its own, numbers or not; Long Road is two documents with one name and locality: neither can be first, so neither is sampled.
+    expect(rows.filter(r => decodeFeatureId(r.expectId!).kind === 'street').map(r => r.q).sort()).toEqual(['downing street london', 'princes street edinburgh'])
+    // EH99 has no area document in the release: left out.
+    expect(rows.filter(r => decodeFeatureId(r.expectId!).kind === 'postcode').map(r => r.q).sort()).toEqual(['eh2 2ab', 'eh2 4ad'])
+    expect(sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })).toEqual(rows)
+    // An English street query alone is read as the US, so the row asks for Great Britain; a unit postcode never needs to.
+    expect(rows.map(r => [r.q, r.countries])).toEqual(expect.arrayContaining([['princes street edinburgh', ['GB']], ['eh2 2ab', undefined]]))
+    expect(sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street' })).toHaveLength(2)
+    expect(sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'postcode' })).toHaveLength(1)
+    // The GB store holds no house numbers (Downing Street's fixture numbers are not in it): no address rows.
+    expect(sampleGoldenRows(dir, { country: 'GB', count: 10 })).toEqual([])
+    expect(() => sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'units' as never })).toThrow(/unknown golden sample mode/)
+
+    // Each row is answered with its expected id first.
+    const index = new MemoryStreetIndex()
+    await loadRelease(index, 'golden-gb', dir)
+    const gb = openStoreFile(join(dir, 'addr-gb.sqlite'))
+    try {
+      const store = {
+        lookupStreets: async () => ({ status: 'ok' as const, release: 'golden-gb', streets: [] }),
+        lookupPostcode: async (code: string, country: string) => ({ status: 'ok' as const, release: 'golden-gb', hit: country === 'GB' && gb.postcode!.get(code) ? { code, country, shard: 'gb', row: gb.postcode!.get(code) as Record<string, unknown> } : null }),
+      }
+      for (const row of rows) {
+        const { body } = await suggest({ q: row.q, params: { limit: 5, ...(row.countries ? { countries: row.countries } : {}) } }, { index, store, attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 2000 })
+        expect([row.q, body.results[0]?.id]).toEqual([row.q, row.expectId])
+      }
+    }
+    finally {
+      gb.close()
     }
   })
 
