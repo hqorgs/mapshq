@@ -1,0 +1,143 @@
+<script client>
+import type { QuickGeocodePrefs } from '../functions/native/session'
+import {
+  createStudioApi,
+  createStudioSession,
+  DEFAULT_QUICK_GEOCODE_PREFS,
+  getStudioCraft,
+  loadQuickGeocodePrefs,
+  nativeInputText,
+  saveQuickGeocodePrefs,
+  signOutStudio,
+  studioBaseUrl,
+} from '../functions/native/session'
+
+const session = createStudioSession()
+const api = createStudioApi(session)
+
+const accountEmail = state('')
+const baseUrl = state(studioBaseUrl())
+const hotkey = state(DEFAULT_QUICK_GEOCODE_PREFS.hotkey)
+const copyFormat = state<QuickGeocodePrefs['copyFormat']>(DEFAULT_QUICK_GEOCODE_PREFS.copyFormat)
+const countryBias = state(DEFAULT_QUICK_GEOCODE_PREFS.countryBias)
+const launchAtLogin = state(DEFAULT_QUICK_GEOCODE_PREFS.launchAtLogin)
+const notice = state('')
+
+const apiHostLabel = derived(() => `API host: ${baseUrl()}`)
+
+const copyFormatOptions = [
+  { label: 'Formatted address', value: 'address' },
+  { label: 'Coordinates (lat,lng)', value: 'latlng' },
+  { label: 'GeoJSON feature', value: 'json' },
+]
+
+onMount(async () => {
+  const existing = await session.get()
+  accountEmail.set(existing?.email || 'Signed out')
+  baseUrl.set(studioBaseUrl())
+  const prefs = await loadQuickGeocodePrefs()
+  hotkey.set(prefs.hotkey)
+  copyFormat.set(prefs.copyFormat)
+  countryBias.set(prefs.countryBias)
+  launchAtLogin.set(prefs.launchAtLogin)
+})
+
+function setCopyFormat(v: string): void {
+  if (v === 'address' || v === 'latlng' || v === 'json')
+    copyFormat.set(v)
+}
+
+async function handleSavePrefs(): Promise<void> {
+  const next: QuickGeocodePrefs = {
+    hotkey: hotkey().trim() || DEFAULT_QUICK_GEOCODE_PREFS.hotkey,
+    copyFormat: copyFormat(),
+    countryBias: countryBias().trim().toUpperCase(),
+    launchAtLogin: launchAtLogin(),
+  }
+  await saveQuickGeocodePrefs(next)
+
+  const craft = getStudioCraft()
+  if (craft?.desktop?.shortcuts) {
+    try {
+      await craft.desktop.shortcuts.unregister('summon-quick-geocode')
+      await craft.desktop.shortcuts.register('summon-quick-geocode', next.hotkey)
+      notice.set(`Saved preferences. Hotkey active: ${next.hotkey}`)
+    }
+    catch (err) {
+      notice.set(err instanceof Error ? err.message : 'Preferences saved, but hotkey could not be registered.')
+    }
+  }
+  else {
+    notice.set('Preferences saved.')
+  }
+}
+
+async function handleSignOut(): Promise<void> {
+  await signOutStudio(session, api)
+  getStudioCraft()?.navigation.replace('SignIn')
+}
+</script>
+
+<div data-native="ScrollView" class="flex flex-1 p-6">
+  <div data-native="View" class="gap-6 max-w-[560px]">
+    <span data-native="Text" testID="settings-title" class="font-bold text-2xl">Settings</span>
+
+    <div data-native="View" class="gap-2">
+      <span data-native="Text" class="font-semibold text-base">Account</span>
+      <span data-native="Text" testID="settings-email" class="text-sm" :text="accountEmail()"></span>
+      <span data-native="Text" testID="settings-api-url" class="text-xs opacity-75" :text="apiHostLabel()"></span>
+      <button data-native="Button" type="button" testID="settings-signout" @press="handleSignOut()">Sign Out</button>
+    </div>
+
+    <div data-native="View" class="gap-3">
+      <span data-native="Text" class="font-semibold text-base">Quick Geocode</span>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Global hotkey</span>
+        <input
+          data-native="TextInput"
+          testID="settings-hotkey"
+          :value="hotkey()"
+          placeholder="cmd+shift+space"
+          @input="hotkey.set(nativeInputText($event))"
+        />
+      </div>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Default copy format</span>
+        <div
+          data-native="Picker"
+          testID="settings-copy-format"
+          :items="copyFormatOptions"
+          :selectedValue="copyFormat()"
+          @change="setCopyFormat($event)"
+        ></div>
+      </div>
+
+      <div data-native="View" class="gap-1">
+        <span data-native="Text" class="font-medium text-xs">Default country bias (ISO-2, comma-separated)</span>
+        <input
+          data-native="TextInput"
+          testID="settings-country-bias"
+          :value="countryBias()"
+          placeholder="US,GB,DE"
+          @input="countryBias.set(nativeInputText($event))"
+        />
+      </div>
+
+      <div data-native="View" class="flex flex-row items-center justify-between">
+        <span data-native="Text" class="text-sm">Launch at login</span>
+        <div
+          data-native="Switch"
+          role="switch"
+          testID="settings-launch-login"
+          :value="launchAtLogin()"
+          @change="launchAtLogin.set($event)"
+        ></div>
+      </div>
+
+      <button data-native="Button" type="button" testID="settings-save" @press="handleSavePrefs()">Save Preferences</button>
+      <span data-native="Text" :if="notice()" testID="settings-notice" class="text-xs" :text="notice()"></span>
+    </div>
+  </div>
+</div>

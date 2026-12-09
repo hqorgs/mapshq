@@ -102,6 +102,7 @@ declare global {
   const Dataset: typeof import('../../../app/Models/Dataset')['default']
   const DatasetFeature: typeof import('../../../app/Models/DatasetFeature')['default']
   const DedicatedInstance: typeof import('../../../app/Models/DedicatedInstance')['default']
+  const Device: typeof import('../../../app/Models/Device')['default']
   const Export: typeof import('../../../app/Models/Export')['default']
   const Extract: typeof import('../../../app/Models/Extract')['default']
   const GeocodeBatch: typeof import('../../../app/Models/GeocodeBatch')['default']

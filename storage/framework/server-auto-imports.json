@@ -75,6 +75,7 @@
     "DeliveryStop": true,
     "Deployment": true,
     "DetectEnumerationJob": true,
+    "Device": true,
     "DigitalDelivery": true,
     "Discount": true,
     "DispatchAbandonedCartRecoveryJob": true,

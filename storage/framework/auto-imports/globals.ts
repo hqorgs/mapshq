@@ -14,6 +14,21 @@ declare global {
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset
   const count: typeof autoImports.count
+  const signInStudio: typeof autoImports.signInStudio
+  const signOutStudio: typeof autoImports.signOutStudio
+  const loadQuickGeocodePrefs: typeof autoImports.loadQuickGeocodePrefs
+  const saveQuickGeocodePrefs: typeof autoImports.saveQuickGeocodePrefs
+  const getStudioCraft: typeof autoImports.getStudioCraft
+  const createStudioSession: typeof autoImports.createStudioSession
+  const studioBaseUrl: typeof autoImports.studioBaseUrl
+  const createStudioApi: typeof autoImports.createStudioApi
+  const nativeInputText: typeof autoImports.nativeInputText
+  const DEFAULT_QUICK_GEOCODE_PREFS: typeof autoImports.DEFAULT_QUICK_GEOCODE_PREFS
+  const isNativeScreen: typeof autoImports.isNativeScreen
+  const keychainSession: typeof autoImports.keychainSession
+  const nativeApi: typeof autoImports.nativeApi
+  const NativeApiError: typeof autoImports.NativeApiError
+  const nativeCraft: typeof autoImports.nativeCraft
   const reportBrowserError: typeof autoImports.reportBrowserError
 }
 

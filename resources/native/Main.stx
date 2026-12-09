@@ -1,0 +1,134 @@
+<script client>
+import { createStudioApi, createStudioSession, getStudioCraft, signOutStudio } from '../functions/native/session'
+
+type Section = 'Overview' | 'Keys' | 'Playground' | 'Settings'
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+const activeSection = state<Section>('Overview')
+const accountEmail = state('')
+const checking = state(true)
+const statusMessage = state('')
+
+const sections: Array<{ id: Section, label: string, description: string }> = [
+  { id: 'Overview', label: 'Overview', description: 'Current-period usage, quotas, and endpoint breakdown.' },
+  { id: 'Keys', label: 'Keys', description: 'Manage publishable and secret API keys.' },
+  { id: 'Playground', label: 'Playground', description: 'Live address autocomplete, native map, and ranking inspector.' },
+  { id: 'Settings', label: 'Settings', description: 'Account details, API host, and Quick Geocode preferences.' },
+]
+
+const activeDescription = derived(() => sections.find(s => s.id === activeSection())?.description || '')
+
+function selectSection(section: Section): void {
+  activeSection.set(section)
+  statusMessage.set('')
+}
+
+function openSectionScreen(section: Section): void {
+  activeSection.set(section)
+  if (section === 'Settings')
+    getStudioCraft()?.navigation.push('Settings')
+}
+
+async function handleSignOut(): Promise<void> {
+  await signOutStudio(session, api)
+  getStudioCraft()?.navigation.replace('SignIn')
+}
+
+onMount(async () => {
+  const craft = getStudioCraft()
+  const existing = await session.get()
+  if (!existing?.token) {
+    checking.set(false)
+    craft?.navigation.replace('SignIn')
+    return
+  }
+
+  accountEmail.set(existing.email || '')
+  checking.set(false)
+
+  await craft?.desktop?.setMenus([
+    {
+      label: 'MapsHQ Studio',
+      items: [
+        { id: 'about', label: 'About MapsHQ Studio' },
+        { separator: true },
+        { id: 'settings', label: 'Settings...', shortcut: 'cmd+,' },
+        { id: 'sign-out', label: 'Sign Out', shortcut: 'cmd+shift+l' },
+        { separator: true },
+        { id: 'quit', label: 'Quit MapsHQ Studio', shortcut: 'cmd+q' },
+      ],
+    },
+    {
+      label: 'Navigate',
+      items: [
+        { id: 'nav-overview', label: 'Overview', shortcut: 'cmd+1' },
+        { id: 'nav-keys', label: 'Keys', shortcut: 'cmd+2' },
+        { id: 'nav-playground', label: 'Playground', shortcut: 'cmd+3' },
+      ],
+    },
+  ])
+
+  const stopCommand = craft?.desktop?.onCommand((id: string) => {
+    if (id === 'about')
+      void craft.dialog?.alert({ title: 'MapsHQ Studio', message: `Version ${craft.app.version || '0.1.0'}` })
+    else if (id === 'settings')
+      openSectionScreen('Settings')
+    else if (id === 'sign-out')
+      void handleSignOut()
+    else if (id === 'quit')
+      void craft.desktop?.closeWindow()
+    else if (id === 'nav-overview')
+      selectSection('Overview')
+    else if (id === 'nav-keys')
+      selectSection('Keys')
+    else if (id === 'nav-playground')
+      selectSection('Playground')
+  })
+
+  onDestroy(() => {
+    stopCommand?.()
+  })
+})
+</script>
+
+<div data-native="SplitView" class="flex flex-1 flex-row">
+  <aside data-native="Sidebar" testID="studio-sidebar" class="gap-2 p-4 w-[220px]">
+    <div data-native="View" class="gap-2">
+      <span data-native="Text" testID="studio-brand" class="font-bold text-lg">MapsHQ Studio</span>
+      <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs opacity-75" :text="accountEmail()"></span>
+
+      <div data-native="View" class="gap-1 mt-3">
+        <button
+          data-native="Button"
+          type="button"
+          :for="item in sections"
+          :key="item.id"
+          :testID="'nav-' + item.id.toLowerCase()"
+          :text="item.label"
+          @press="openSectionScreen(item.id)"
+        ></button>
+      </div>
+
+      <div data-native="View" class="pt-4">
+        <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
+      </div>
+    </div>
+  </aside>
+
+  <div data-native="View" class="flex flex-1 gap-4 p-6">
+    <div data-native="ActivityIndicator" :if="checking()" testID="studio-loading" :animating="true"></div>
+
+    <div data-native="View" :if="!checking()" class="flex flex-1 gap-3">
+      <span data-native="Text" testID="studio-active-heading" class="font-bold text-2xl" :text="activeSection()"></span>
+      <span data-native="Text" testID="studio-active-desc" class="text-sm opacity-75" :text="activeDescription()"></span>
+      <span data-native="Text" :if="statusMessage()" testID="studio-status" class="text-sm" :text="statusMessage()"></span>
+    </div>
+  </div>
+</div>

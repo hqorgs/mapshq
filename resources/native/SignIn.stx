@@ -1,0 +1,94 @@
+<script client>
+import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio } from '../functions/native/session'
+
+const session = createStudioSession()
+const api = createStudioApi(session)
+
+const email = state('')
+const password = state('')
+const submitting = state(false)
+const errorMessage = state('')
+
+async function handleSignIn(): Promise<void> {
+  if (!email().trim() || !password()) {
+    errorMessage.set('Enter your MapsHQ email and password.')
+    return
+  }
+  submitting.set(true)
+  errorMessage.set('')
+  try {
+    await signInStudio(email(), password(), session, api)
+    getStudioCraft()?.navigation.replace('Main')
+  }
+  catch (err) {
+    if (err instanceof NativeApiError && err.status === 401)
+      errorMessage.set('Invalid email or password.')
+    else if (err instanceof NativeApiError && err.status === 429)
+      errorMessage.set('Too many sign-in attempts. Please wait a moment and try again.')
+    else
+      errorMessage.set(err instanceof Error ? err.message : 'Unable to sign in.')
+  }
+  finally {
+    submitting.set(false)
+  }
+}
+
+function openWebSignup(): void {
+  const craft = getStudioCraft()
+  const base = String(craft?.app?.url || 'https://mapshq.org').replace(/\/+$/, '')
+  void craft?.linking?.openURL(`${base}/register`)
+}
+</script>
+
+<div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8">
+  <div data-native="View" class="gap-4 max-w-[380px] w-full">
+    <span data-native="Text" testID="signin-title" class="font-bold text-2xl">MapsHQ Studio</span>
+    <span data-native="Text" class="text-sm opacity-75">Sign in with your MapsHQ account. Your session is stored securely in macOS Keychain.</span>
+
+    <div data-native="View" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Email</span>
+      <input
+        data-native="TextInput"
+        testID="signin-email"
+        :value="email()"
+        placeholder="you@company.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        :autoCorrect="false"
+        @input="email.set(nativeInputText($event))"
+      />
+    </div>
+
+    <div data-native="View" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Password</span>
+      <input
+        data-native="TextInput"
+        testID="signin-password"
+        :value="password()"
+        placeholder="Password"
+        :secureTextEntry="true"
+        returnKeyType="go"
+        @input="password.set(nativeInputText($event))"
+        @submit="handleSignIn()"
+      />
+    </div>
+
+    <span data-native="Text" :if="errorMessage()" testID="signin-error" class="text-red-600 text-sm" :text="errorMessage()"></span>
+
+    <button
+      data-native="Button"
+      type="button"
+      testID="signin-submit"
+      :disabled="submitting()"
+      :text="submitting() ? 'Signing in...' : 'Sign in'"
+      @press="handleSignIn()"
+    >Sign in</button>
+
+    <a
+      data-native="Link"
+      testID="signin-signup-link"
+      href="https://mapshq.org/register"
+      @press="openWebSignup()"
+    >Create a MapsHQ account on the web</a>
+  </div>
+</div>

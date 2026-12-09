@@ -1,0 +1,138 @@
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { compileNativeBundle } from '@stacksjs/stx/native'
+import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
+import desktopConfig from '../../config/desktop'
+
+const ROOT = join(import.meta.dir, '..', '..')
+
+let bundleCode = ''
+let bundleIssues: Array<{ level?: string, message: string }> = []
+
+beforeAll(async () => {
+  const result = await compileNativeBundle({
+    screens: {
+      Main: join(ROOT, 'resources/native/Main.stx'),
+      SignIn: join(ROOT, 'resources/native/SignIn.stx'),
+      Settings: join(ROOT, 'resources/native/Settings.stx'),
+    },
+    initialScreen: 'Main',
+  })
+  bundleCode = result.code
+  bundleIssues = result.diagnostics.filter((d: { level?: string, message: string }) =>
+    d.level === 'error' || (d.message !== 'dropped-subtree: style' && d.message !== 'dropped-subtree: script'),
+  )
+}, 30_000)
+
+afterEach(unmountAllNativeScreens)
+
+function testNativeBridge(keychain: Record<string, string>, storage: Record<string, unknown> = {}) {
+  return (module: string, method: string, args: unknown[]) => {
+    if (module === 'SecureStorage' && method === 'get')
+      return keychain[String(args[0])] ?? null
+    if (module === 'Storage' && method === 'get')
+      return storage[String(args[0])] ?? null
+    return undefined
+  }
+}
+
+describe('MapsHQ Studio native shell (#132)', () => {
+  it('declares macos nativeScreens in config/desktop.ts, compiles cleanly, and imports session helpers from @stacksjs/stx/native/session', () => {
+    expect(desktopConfig.macos?.appName).toBe('MapsHQ Studio')
+    expect(desktopConfig.macos?.nativeScreensDir).toBe('resources/native')
+    expect(desktopConfig.macos?.nativeScreens).toContain('Main')
+    expect(desktopConfig.macos?.nativeScreens).toContain('SignIn')
+    expect(desktopConfig.macos?.nativeScreens).toContain('Settings')
+    expect(bundleIssues).toEqual([])
+
+    const wrapper = readFileSync(join(ROOT, 'resources/functions/native/session.ts'), 'utf8')
+    expect(wrapper).toContain("from '@stacksjs/stx/native/session'")
+    expect(wrapper).toContain('keychainSession')
+    expect(wrapper).toContain('nativeApi')
+  })
+
+  it('redirects Main to SignIn when no Keychain session exists', async () => {
+    const app = mountNativeScreen(bundleCode, 'Main', {
+      platform: 'macos',
+      secureStorage: {},
+      appURL: 'https://mapshq.org',
+    })
+    await app.waitFor(() => app.replaced.includes('SignIn'), 'redirect to SignIn')
+    expect(app.replaced).toContain('SignIn')
+  }, 30_000)
+
+  it('signs in through /login, persists to Keychain across restarts, and clears on sign-out', async () => {
+    const sharedKeychain: Record<string, string> = {}
+
+    const signIn = mountNativeScreen(bundleCode, 'SignIn', {
+      platform: 'macos',
+      secureStorage: sharedKeychain,
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      api: (path, init) => {
+        if (path === '/login' && init.method === 'POST') {
+          const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
+          if (body.email === 'dev@mapshq.test' && body.password === 'secret123')
+            return { token: 'tok-studio-1', user: { email: 'dev@mapshq.test', name: 'Dev User' } }
+          return status(401, { error: 'Unauthorized' })
+        }
+        return status(404)
+      },
+    })
+    await signIn.settle()
+
+    signIn.type(signIn.byTestID('signin-email')!, 'dev@mapshq.test')
+    signIn.type(signIn.byTestID('signin-password')!, 'secret123')
+    signIn.press(signIn.byTestID('signin-submit')!)
+
+    await signIn.waitFor(() => signIn.replaced.includes('Main'), 'navigate to Main after sign-in')
+    const persistedKeychain = { ...signIn.secureStorage }
+    expect(Object.keys(persistedKeychain).some(k => persistedKeychain[k]?.includes('tok-studio-1'))).toBe(true)
+    signIn.unmount()
+
+    // Simulated restart: mount Main with the persisted Keychain
+    const menusSet: unknown[] = []
+    const main = mountNativeScreen(bundleCode, 'Main', {
+      platform: 'macos',
+      secureStorage: persistedKeychain,
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      native: testNativeBridge(persistedKeychain),
+      craft: {
+        desktop: {
+          setMenus: async (menus: unknown) => { menusSet.push(menus); return true },
+          onCommand: () => () => {},
+          closeWindow: async () => {},
+        },
+      },
+      api: (path, init) => {
+        if (path === '/logout' && init.method === 'POST')
+          return { ok: true }
+        return status(404)
+      },
+    })
+    await main.waitFor(() => main.byTestID('studio-account') !== undefined, 'Main renders signed-in account')
+    expect(main.mutationErrors).toEqual([])
+    expect(main.replaced).toEqual([])
+    expect(main.texts()).toContain('dev@mapshq.test')
+    expect(menusSet.length).toBeGreaterThan(0)
+
+    // Sign out clears Keychain and returns to SignIn
+    main.press(main.byTestID('studio-signout')!)
+    await main.waitFor(() => main.replaced.includes('SignIn'), 'navigate to SignIn after sign-out')
+    expect(Object.values(main.secureStorage).some(v => v.includes('tok-studio-1'))).toBe(false)
+  }, 30_000)
+
+  it('displays signed-in email and API host on Settings', async () => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-2', email: 'ops@mapshq.org' }) }
+    const settings = mountNativeScreen(bundleCode, 'Settings', {
+      platform: 'macos',
+      appURL: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: testNativeBridge(keychain),
+    })
+    await settings.waitFor(() => settings.texts().includes('ops@mapshq.org'), 'Settings loads account email')
+    expect(settings.texts().some(t => t.includes('https://mapshq.org'))).toBe(true)
+  }, 30_000)
+})
