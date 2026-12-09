@@ -246,6 +246,18 @@ describe('locales (#130)', () => {
     expect(german).toContain(de.get('common.english_only')!)
     const english = await render('legal/sla.stx', 'en')
     expect(english).not.toContain(en.get('common.english_only')!)
+
+    // Framework auth pages render in German via stacksjs/stacks#3661 auth.* translations (#71, #130).
+    for (const [view, titleKey] of [
+      ['login.stx', 'auth.login.title'],
+      ['register.stx', 'auth.register.title'],
+      ['forgot-password.stx', 'auth.forgotPassword.title'],
+      ['password/reset/[token].stx', 'auth.resetPassword.title'],
+    ] as const) {
+      const rendered = await render(view, 'de')
+      expect(rendered).toContain(de.get(titleKey)!)
+      expect(rendered).not.toContain(de.get('common.english_only')!)
+    }
   }, 60_000)
 
   it('still renders the pricing page in English at the default locale', async () => {

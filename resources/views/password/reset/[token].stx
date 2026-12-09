@@ -11,11 +11,9 @@ import { translator } from '~/app/Support/i18n'
 const tr = await translator()
 const pageTitle = tr.t('auth.pages.reset_password_title')
 const noindex = true
-// Auth containers read locales/*.yml `auth.*` once stacksjs/stacks@af4a4db914 (#3661) is released.
-const englishOnly = true
 </script>
 
 @extends('default')
 @section('content')
-<ResetPasswordDashboard />
+<ResetPasswordDashboard locale="{{ tr.locale }}" />
 @endsection

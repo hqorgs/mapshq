@@ -16,13 +16,11 @@ const pageDescription = tr.t('auth.pages.login_description')
 const canonicalPath = '/login'
 const noindex = true
 const passkeys = config.auth?.passkeys?.enabled ? 'true' : ''
-// Auth containers read locales/*.yml `auth.*` once stacksjs/stacks@af4a4db914 (#3661) is released.
-const englishOnly = true
 </script>
 
 @extends('default')
 @section('content')
-<LoginDashboard passkeys="{{ passkeys }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
+<LoginDashboard locale="{{ tr.locale }}" passkeys="{{ passkeys }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
   <template #social>
     <SocialSignIn />
   </template>
