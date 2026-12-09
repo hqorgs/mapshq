@@ -29,7 +29,7 @@ To try it at a desk, pass `simulate: true`: `TurnByTurn` then drives along the r
 
 Directions requests that share a `session_token` are one navigation session. The first opens it and counts once against the `navigation` meter, billed as a session. Every later request with the same token is free, however many times the driver is rerouted. The session ends 30 minutes after its last request, and the token's next request opens a new one. A request without a token is billed as one directions request.
 
-`TurnByTurn` makes a token for each trip when it previews the routes, and sends it with every reroute until `stop()`. This needs a ts-maps release later than 0.5.21; earlier releases send no token, so each reroute counts as a request.
+`TurnByTurn` makes a token for each trip when it previews the routes, and sends it with every reroute until `stop()` (requires `ts-maps` 0.5.22 or newer; earlier releases send no token, so each reroute counts as a request).
 
 The answer says how it was counted:
 
