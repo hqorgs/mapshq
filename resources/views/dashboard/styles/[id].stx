@@ -11,6 +11,7 @@ const navActive = '/dashboard/styles'
 
 <script client>
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { DEFAULT_STYLE_PALETTE } from '~/resources/data/style-palette'
 
 interface StyleVersionSummary {
   version: number
@@ -41,10 +42,10 @@ const style = state<StyleDetail | null>(null)
 
 const name = state('')
 const visibility = state<'private' | 'public'>('private')
-const bgColor = state('#f5f3ee')
-const waterColor = state('#a9d3f5')
-const landColor = state('#d4ebc4')
-const roadColor = state('#ffffff')
+const bgColor = state<string>(DEFAULT_STYLE_PALETTE.background)
+const waterColor = state<string>(DEFAULT_STYLE_PALETTE.water)
+const landColor = state<string>(DEFAULT_STYLE_PALETTE.land)
+const roadColor = state<string>(DEFAULT_STYLE_PALETTE.road)
 const rawJson = state('{}')
 
 async function load() {
