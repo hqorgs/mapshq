@@ -92,12 +92,29 @@ onDestroy(() => {
   min-height: 460px;
   border: 1px solid var(--mhq-color-line);
   border-radius: var(--mhq-radius-panel);
-  background: #0b1026;
+  /* Until the map arrives: a faint grid under a glow of the accent, in the
+     page's colours, so the space reads as a map about to appear. */
+  background:
+    radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--mhq-color-accent-solid) 20%, transparent), transparent 62%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--mhq-color-fg) 6%, transparent) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--mhq-color-fg) 6%, transparent) 0 1px, transparent 1px 48px),
+    var(--mhq-color-content);
   box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--mhq-color-accent-solid) 55%, transparent);
   isolation: isolate;
 }
 
-.showcase-map { position: absolute; inset: 0; }
+.showcase-map {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s cubic-bezier(0.33, 0, 0.2, 1);
+}
+
+.showcase.is-ready .showcase-map { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-map { transition: none; }
+}
 
 .showcase-progress {
   position: absolute;

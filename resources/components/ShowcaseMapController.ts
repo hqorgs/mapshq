@@ -163,10 +163,46 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
       const c = map.getCenter()
       map.setView([c.lat, c.lng + SPIN_DEG_PER_SEC * dt], map.getZoom(), { animate: false })
     }
-    frame = requestAnimationFrame(spin)
+    frame = onScreen && !document.hidden ? requestAnimationFrame(spin) : 0
+  }
+  function resumeSpin(): void {
+    if (map && !frame && onScreen && !document.hidden) {
+      lastFrame = 0
+      frame = requestAnimationFrame(spin)
+    }
   }
 
-  void options.load.map().then((maps) => {
+  // ts-maps, the tiles and the GPU work wait until the map is about to be
+  // seen: below the fold on a phone, a visitor who never scrolls to it pays
+  // nothing for it. Off screen, or in a background tab, the globe stops
+  // turning rather than drawing frames nobody sees.
+  let onScreen = typeof IntersectionObserver === 'undefined'
+  let started = false
+  const start = (): void => {
+    if (started || destroyed)
+      return
+    started = true
+    void options.load.map().then(build)
+  }
+  if (typeof IntersectionObserver === 'undefined') {
+    start()
+  }
+  else {
+    const seen = new IntersectionObserver((entries) => {
+      onScreen = entries.some(entry => entry.isIntersecting)
+      if (onScreen) {
+        start()
+        resumeSpin()
+      }
+    }, { rootMargin: '300px 0px' })
+    seen.observe(el.map)
+    cleanups.push(() => seen.disconnect())
+  }
+  const onVisibility = (): void => resumeSpin()
+  document.addEventListener('visibilitychange', onVisibility)
+  cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility))
+
+  function build(maps: MapModule): void {
     if (destroyed)
       return
     const scene = scenes[index]!
@@ -205,6 +241,11 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
     } as ConstructorParameters<MapModule['Map']>[1])
     maps.control.navigation().addTo(map)
     atmosphere()
+    // Faded in once its style is in, rather than tiles popping in one by one.
+    const ready = (): void => el.map.parentElement?.classList.add('is-ready')
+    map.once('style.load', ready)
+    const readyTimer = setTimeout(ready, 1500)
+    cleanups.push(() => clearTimeout(readyTimer))
     const stopTheme = options.onThemeChange?.(() => {
       map?.setTheme(dark() ? 'dark' : 'light')
       map?.setStyle(basemap())
@@ -213,8 +254,8 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
     if (stopTheme)
       cleanups.push(stopTheme)
     scheduleNext()
-    frame = requestAnimationFrame(spin)
-  })
+    resumeSpin()
+  }
 
   return {
     go,

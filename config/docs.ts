@@ -92,14 +92,30 @@ const sidebar = [
 const config: BunPressOptions = {
   verbose: false,
   title: 'MapsHQ Documentation',
-  description: 'Address autocomplete, geocoding and maps for North America and Europe.',
+  description: 'Maps, search and routing for North America and Europe: tiles, geocoding, directions and location data.',
   docsDir: './docs',
   outDir: './dist/docs',
   darkMode: 'auto',
 
   // The same cookie-free AnalyticsHQ tag the app's pages carry (#103), so the
-  // docs are their own section in the funnel. Empty without a site id.
-  head: getAnalyticsHead(analytics).map(([tag, attributes]) => [tag, attributes]),
+  // docs are their own section in the funnel. Empty without a site id. The
+  // site's icons, so a docs tab looks like the rest of MapsHQ.
+  head: [
+    ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
+    ['link', { rel: 'icon', href: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#0d7377' }],
+    ...getAnalyticsHead(analytics).map(([tag, attributes]) => [tag, attributes] as [string, Record<string, string>]),
+  ],
+
+  // Geist, the site's own face, served by the app rather than a font CDN.
+  fonts: {
+    preconnect: false,
+    faces: [
+      `@font-face { font-family: 'Geist'; src: url('/assets/fonts/geist/geist-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }`,
+      `@font-face { font-family: 'Geist Mono'; src: url('/assets/fonts/geist/geist-mono-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }`,
+    ],
+  },
 
   // The status page sits in the docs header as well as the site footer (#106).
   nav: [
@@ -115,7 +131,7 @@ const config: BunPressOptions = {
   markdown: {
     title: 'MapsHQ Documentation',
     meta: {
-      description: 'Address autocomplete, geocoding and maps for North America and Europe.',
+      description: 'Maps, search and routing for North America and Europe: tiles, geocoding, directions and location data.',
       author: 'MapsHQ',
     },
     syntaxHighlightTheme: 'github-dark',
@@ -126,6 +142,22 @@ const config: BunPressOptions = {
     },
     sidebar: { '/': sidebar },
     themeConfig: {
+      logo: '/images/brand/mapshq-mark.svg',
+      // The site's accent (resources/assets/styles/tokens.css): teal, lighter
+      // on dark so links keep their contrast.
+      colors: {
+        primary: '#0d7377',
+      },
+      fonts: {
+        heading: `'Geist', ui-sans-serif, system-ui, sans-serif`,
+        body: `'Geist', ui-sans-serif, system-ui, sans-serif`,
+        mono: `'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace`,
+      },
+      css: [
+        ':root { --bp-c-brand-soft: rgba(13, 115, 119, 0.12); --bp-button-brand-bg: #0d7377; --bp-button-brand-hover-bg: #0a5e61; --bp-button-brand-active-bg: #0a4f52; --bp-button-brand-text: #ffffff; }',
+        'html.dark { --bp-c-brand-1: #5fd4ca; --bp-c-brand-2: #3fbfb4; --bp-c-brand-3: #3fbfb4; --bp-c-brand-soft: rgba(63, 191, 180, 0.16); --bp-button-brand-bg: #3fbfb4; --bp-button-brand-hover-bg: #5fd4ca; --bp-button-brand-active-bg: #8ae4dc; --bp-button-brand-text: #05211f; }',
+        '.BPNavBarTitle-logo { width: 28px; height: 28px; margin-right: 10px; }',
+      ].join('\n'),
       editLink: {
         pattern: 'https://github.com/hqorgs/mapshq/edit/main/docs/:path',
         text: 'Edit this page on GitHub',

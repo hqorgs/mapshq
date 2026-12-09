@@ -1,4 +1,6 @@
-{{-- The MapsHQ mark: a pin on a rounded square, with the wordmark beside it.
+{{-- The MapsHQ mark: a folded map with a route arriving at a pin, with the
+  wordmark beside it. public/images/brand/mapshq-mark.svg is the same drawing
+  in the default colours, and scripts/brand-assets.ts renders the icons from it.
 
   Props: `href` (default "/"), `size` ("sm" or "md"), `wordmark` (default
   true) and `label`, a marker shown after the wordmark such as "Admin" or
@@ -19,9 +21,15 @@ export const textClasses = size === 'sm' ? 'text-base' : 'text-lg'
 
 <a href="{{ href }}" class="inline-flex gap-2 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="{{ ariaLabel }}">
   <svg class="{{ markClasses }} shrink-0 text-accent-solid" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <rect width="64" height="64" rx="14" fill="currentColor" />
-    <path class="text-accent-ink" fill="currentColor" d="M32 11c-8.6 0-15.5 6.7-15.5 15.1C16.5 37.4 32 53 32 53s15.5-15.6 15.5-26.9C47.5 17.7 40.6 11 32 11z" />
-    <circle cx="32" cy="26" r="5.75" fill="currentColor" />
+    <rect width="64" height="64" rx="15" fill="currentColor" />
+    <path d="M21.3 0h21.4v64H21.3z" fill="#000" fill-opacity=".09" />
+    <path d="M42.7 0H49a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15h-6.3z" fill="#000" fill-opacity=".18" />
+    <g class="text-accent-ink">
+      <path d="M10.5 52.5c5.8.4 10.6-2.6 14.4-7.4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-dasharray=".01 6.4" stroke-opacity=".8" />
+      <path fill="currentColor" d="M35 8c-8.8 0-16 7.1-16 15.9 0 4.6 2 8.8 5.3 11.7L35 46l10.7-10.4c3.3-2.9 5.3-7.1 5.3-11.7C51 15.1 43.8 8 35 8z" />
+    </g>
+    <circle cx="35" cy="24" r="6.2" fill="currentColor" />
+    <circle cx="35" cy="24" r="6.2" fill="#000" fill-opacity=".09" />
   </svg>
   @if(wordmark)
     <span class="{{ textClasses }} font-semibold tracking-tight text-fg">Maps<span class="text-accent">HQ</span></span>
