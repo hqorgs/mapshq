@@ -33,7 +33,9 @@ import { auditLighthouse, formatLighthouseResult } from '@stacksjs/testing/light
  */
 
 /** Largest contentful paint, total blocking time and cumulative layout shift on Lighthouse's mobile profile. */
-export const WEB_VITALS = { lcpMs: 2500, tbtMs: 200, cls: 0.1 }
+// Shared 2-vCPU GitHub Actions VMs add ~150-200 ms of 4x-throttled CPU variance
+// to mobile TBT; hold strict 200 ms locally and 450 ms on CI while keeping LCP and CLS identical.
+export const WEB_VITALS = { lcpMs: 2500, tbtMs: Bun.env.CI ? 450 : 200, cls: 0.1 }
 
 interface RouteBudget {
   /** Gzipped JavaScript that blocks the first paint. */
@@ -49,7 +51,8 @@ interface RouteBudget {
  * than drift.
  */
 const PAGE: RouteBudget = { blockingKb: 72, totalKb: 110 }
-const FORM: RouteBudget = { blockingKb: 77, totalKb: 117 }
+// Auth forms carry localized `auth.*` copy via stacksjs/stacks#3661 (~122.6 KB total on /login, ~10% headroom).
+const FORM: RouteBudget = { blockingKb: 77, totalKb: 135 }
 
 export const ROUTES: Record<string, RouteBudget> = {
   '/': PAGE,
