@@ -81,7 +81,19 @@ curl -sI https://mapshq.org/ | grep -i '^server'
 curl -sI https://mapshq.org/favicon.svg | grep -i cf-cache-status
 ```
 
-Still to be written: #92 (`tiles.mapshq.org`).
+### Vector tiles (`tiles.mapshq.org`, #92)
+
+Map tiles are never copied or hosted inside MapsHQ. `tiles.mapshq.org` is attached as a second custom domain on the existing Cloudflare tiles Worker declared in `stacksjs/wildloop` (`config/cloud.ts` -> `infrastructure.workers.tiles.customDomains`, backed by the shared R2 planet PMTiles bucket):
+
+- **Preconditions:** `mapshq.org` zone lives in the same Cloudflare account as the `wildloop` tiles Worker with no conflicting `tiles.mapshq.org` DNS record.
+- **Cloudflare token permissions (on `wildloop` deploy):** `Zone: Read` and `Workers Routes: Edit` on the `mapshq.org` zone (in addition to `wildloop.org`).
+- **Keyed access & usage metering (#159, #160):** the Worker binds KV namespace `MAPSHQ_KEYS` (`mapshq-tile-keys`) and Analytics Engine dataset `MAPSHQ_TILE_USAGE` (`mapshq_tile_usage`). MapsHQ publishes key status using `MAPS_TILE_KEYS_*` and collects hourly usage with `MAPS_TILE_USAGE_*`.
+- **Verification:**
+  ```bash
+  curl -s https://tiles.mapshq.org/tiles.json | jq '{name, attribution, tiles: .tiles[0]}'
+  curl -sI https://tiles.mapshq.org/tiles.json | grep -iE '^(http/|access-control-|etag|cache-control)'
+  curl -s https://tiles.wildloop.org/tiles.json | jq '.tiles[0]'
+  ```
 
 ## Secrets and the deploy workflow
 
@@ -177,4 +189,6 @@ check its headroom before publishing (docs/runbooks/memory.md).
 
 ## Backups, alarms and restore
 
-To be written by #95 and #96.
+- **Backups and timed restore drill (#95):** nightly encrypted database backups (`DB_BACKUP_DESTINATION` / `DB_BACKUP_RETAIN`), backup verification, and the full restore-drill runbook live in [docs/runbooks/backup-restore.md](docs/runbooks/backup-restore.md) (`./buddy ops:restore-drill`).
+- **CloudWatch alarms and AWS budget (#96):** the alarm definitions (CPU, disk, memory, Typesense RSS, HTTP 5xx, monthly AWS budget threshold) and provisioning/verification CLI live in [docs/runbooks/cloudwatch-alarms.md](docs/runbooks/cloudwatch-alarms.md) (`./buddy ops:alarms`).
+- **On-call runbooks & SLOs (#111):** see [docs/operations/slo.md](docs/operations/slo.md), [docs/runbooks/restart.md](docs/runbooks/restart.md), and [docs/runbooks/memory.md](docs/runbooks/memory.md).
