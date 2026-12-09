@@ -1,0 +1,165 @@
+/**
+ * Benchmark B4 (#7): Typesense refresh swap cycles, RSS reclamation after
+ * dropping superseded collections, and cold-start / crash-restart durations.
+ *
+ * Acceptance gates from #7:
+ *  - Peak RSS across 10 consecutive swap cycles stays below 13 GB on a 16 GiB box
+ *  - Settled RSS 5 minutes after dropping the old collection stays <= 1.15x baseline
+ *  - Clean cold-start and `kill -9` crash-restart durations are recorded in minutes
+ */
+
+export const B4_MODES = ['whole', 'sharded'] as const
+export type B4Mode = typeof B4_MODES[number]
+
+export const B4_LIMITS = {
+  maxPeakGb: 13,
+  maxRetentionRatio: 1.15,
+} as const
+
+export interface B4CycleSample {
+  cycle: number
+  mode: B4Mode
+  shards: number
+  beforeBytes: number
+  peakBytes: number
+  afterDropBytes: number
+  settledBytes: number
+  durationMs: number
+}
+
+export interface B4RestartSample {
+  kind: 'clean' | 'crash'
+  durationMs: number
+  readyAfterMinutes: number
+}
+
+export interface B4Verdict {
+  passed: boolean
+  baselineBytes: number
+  maxPeakBytes: number
+  maxSettledRatio: number
+  reasons: string[]
+}
+
+export interface B4Driver {
+  readMemoryBytes: () => Promise<number>
+  createAndImport: (collection: string, shardIndex: number) => Promise<void>
+  swapAlias: (alias: string, collection: string) => Promise<void>
+  dropCollection: (collection: string) => Promise<void>
+  waitSettle?: () => Promise<void>
+}
+
+/** Runs `cycles` consecutive swap-and-drop cycles in whole-collection or per-shard mode. */
+export async function runRefreshCycles(options: {
+  driver: B4Driver
+  mode: B4Mode
+  shards: number
+  cycles: number
+  aliasPrefix?: string
+}): Promise<B4CycleSample[]> {
+  const shardCount = options.mode === 'whole' ? 1 : Math.max(1, options.shards)
+  const prefix = options.aliasPrefix ?? 'bench_b4'
+  const active = new Map<number, string>()
+  const samples: B4CycleSample[] = []
+
+  // Seed initial active collection(s) before cycle 1 so every cycle performs a true swap.
+  for (let s = 0; s < shardCount; s++) {
+    const col = `${prefix}_s${s}_c0`
+    await options.driver.createAndImport(col, s)
+    await options.driver.swapAlias(`${prefix}_s${s}`, col)
+    active.set(s, col)
+  }
+
+  for (let cycle = 1; cycle <= options.cycles; cycle++) {
+    const started = performance.now()
+    const beforeBytes = await options.driver.readMemoryBytes()
+    let peakBytes = beforeBytes
+
+    for (let s = 0; s < shardCount; s++) {
+      const nextCol = `${prefix}_s${s}_c${cycle}`
+      const prevCol = active.get(s)
+      await options.driver.createAndImport(nextCol, s)
+      peakBytes = Math.max(peakBytes, await options.driver.readMemoryBytes())
+      await options.driver.swapAlias(`${prefix}_s${s}`, nextCol)
+      if (prevCol)
+        await options.driver.dropCollection(prevCol)
+      active.set(s, nextCol)
+    }
+
+    const afterDropBytes = await options.driver.readMemoryBytes()
+    if (options.driver.waitSettle)
+      await options.driver.waitSettle()
+    const settledBytes = await options.driver.readMemoryBytes()
+
+    samples.push({
+      cycle,
+      mode: options.mode,
+      shards: shardCount,
+      beforeBytes,
+      peakBytes,
+      afterDropBytes,
+      settledBytes,
+      durationMs: Math.round(performance.now() - started),
+    })
+  }
+
+  return samples
+}
+
+/** Evaluates B4 cycle samples against the peak-memory and post-drop retention gates. */
+export function judgeB4(
+  samples: readonly B4CycleSample[],
+  limits: { maxPeakGb?: number, maxRetentionRatio?: number } = {},
+): B4Verdict {
+  const maxPeakBytesLimit = (limits.maxPeakGb ?? B4_LIMITS.maxPeakGb) * 1_000_000_000
+  const maxRetentionRatio = limits.maxRetentionRatio ?? B4_LIMITS.maxRetentionRatio
+  if (!samples.length)
+    return { passed: false, baselineBytes: 0, maxPeakBytes: 0, maxSettledRatio: 0, reasons: ['no cycles recorded'] }
+
+  const baselineBytes = samples[0]!.beforeBytes
+  let maxPeakBytes = 0
+  let maxSettledRatio = 0
+  const reasons: string[] = []
+
+  for (const s of samples) {
+    maxPeakBytes = Math.max(maxPeakBytes, s.peakBytes)
+    const ratio = baselineBytes > 0 ? s.settledBytes / baselineBytes : 1
+    maxSettledRatio = Math.max(maxSettledRatio, ratio)
+  }
+
+  if (maxPeakBytes >= maxPeakBytesLimit)
+    reasons.push(`peak RSS ${(maxPeakBytes / 1e9).toFixed(2)} GB >= ${(maxPeakBytesLimit / 1e9).toFixed(2)} GB ceiling`)
+  if (maxSettledRatio > maxRetentionRatio)
+    reasons.push(`post-drop settled RSS ratio ${maxSettledRatio.toFixed(3)}x > ${maxRetentionRatio.toFixed(2)}x baseline`)
+
+  return {
+    passed: reasons.length === 0,
+    baselineBytes,
+    maxPeakBytes,
+    maxSettledRatio: Number(maxSettledRatio.toFixed(4)),
+    reasons,
+  }
+}
+
+/** Formats B4 cycles and restart timings as Markdown for `docs/benchmarks/b4.md`. */
+export function formatB4Markdown(samples: readonly B4CycleSample[], verdict: B4Verdict, restarts: readonly B4RestartSample[] = []): string {
+  const mb = (b: number): string => `${(b / 1_000_000).toFixed(1)}`
+  const lines = [
+    '| Cycle | Mode | Shards | Before (MB) | Peak (MB) | After drop (MB) | Settled (MB) | Ratio | Duration (ms) |',
+    '|---:|---|---:|---:|---:|---:|---:|---:|---:|',
+  ]
+  for (const s of samples) {
+    const ratio = verdict.baselineBytes > 0 ? (s.settledBytes / verdict.baselineBytes).toFixed(3) : '1.000'
+    lines.push(`| ${s.cycle} | ${s.mode} | ${s.shards} | ${mb(s.beforeBytes)} | ${mb(s.peakBytes)} | ${mb(s.afterDropBytes)} | ${mb(s.settledBytes)} | ${ratio}x | ${s.durationMs} |`)
+  }
+  lines.push('')
+  lines.push(`Verdict: **${verdict.passed ? 'PASS' : 'FAIL'}** (peak ${(verdict.maxPeakBytes / 1e9).toFixed(2)} GB, max post-drop ${verdict.maxSettledRatio.toFixed(3)}x baseline)`)
+  if (restarts.length) {
+    lines.push('')
+    lines.push('| Restart kind | Duration (ms) | Ready after (min) |')
+    lines.push('|---|---:|---:|')
+    for (const r of restarts)
+      lines.push(`| ${r.kind} | ${r.durationMs} | ${r.readyAfterMinutes.toFixed(2)} |`)
+  }
+  return lines.join('\n')
+}
