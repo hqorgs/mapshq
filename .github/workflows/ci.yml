@@ -105,6 +105,9 @@ jobs:
         # template expressions against the same app types.
         run: bun run typecheck:views
 
+      - name: Check OpenAPI specification
+        run: bun buddy generate:openapi-spec --check
+
   test:
     name: Test
     needs: [lint, typecheck]

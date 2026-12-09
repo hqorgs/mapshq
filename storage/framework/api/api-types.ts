@@ -1,7 +1,53 @@
 /** Generated from OpenAPI. Do not edit; run buddy generate:openapi. */
 
 export interface paths {
+  "/.well-known/jwks.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/.well-known/oauth-authorization-server": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/.well-known/openid-configuration": {
     get: {
     parameters: {
       query?: never
@@ -142,6 +188,8 @@ export interface paths {
     requestBody: { content: { "application/json": { "question": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -165,6 +213,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -188,10 +238,907 @@ export interface paths {
     requestBody: { content: { "application/json": { "text": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/account/notifications": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/abuse": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/abuse/keys/{key}/reinstate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/abuse/keys/{key}/unthrottle": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/attention": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/builds": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/builds/{build}/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "build": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/builds/{build}/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "build": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/builds/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/corrections": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/corrections/{id}/review": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/coverage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/grants": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/grants/{grant}/revoke": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "grant": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/keys/{key}/revoke": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/suspend": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/trial": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/unsuspend": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/customers/{id}/usage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/dogfood": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/flags": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/flags/{flag}/rollout": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "flag": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/flags/{flag}/rollout/clear": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "flag": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/flags/{flag}/teams/{id}": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "flag": string; "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/flags/{flag}/teams/{id}/reset": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "flag": string; "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/instances": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/instances/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/release": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/release/rollback": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/sources": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/sources/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/admin/tile-health": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -209,6 +1156,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -232,29 +1181,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/analytics/commerce": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -278,6 +1206,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -301,6 +1231,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -324,6 +1256,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -347,6 +1281,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -370,6 +1306,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -393,29 +1331,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/analytics/sales": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -439,6 +1356,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -451,7 +1370,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/cart": {
+  "/api/audit-log": {
     get: {
     parameters: {
       query?: never
@@ -462,6 +1381,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -474,7 +1395,544 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/cart/add": {
+  "/api/audit-log/actors": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/audit-log/export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/auth/impersonation/status": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/auth/impersonation/stop": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/batches": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/batches/{id}/results": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/account": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/address/suggest": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/checkout": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "plan": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/details": {
+    get?: never
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/invoices": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/invoices/upcoming": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/plan": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "plan": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/plan/preview": {
+    get: {
+    parameters: {
+      query: { "plan": string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/portal": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/sla": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/billing/spend-cap/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/changelog/feed.xml": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/cli/connect": {
     get?: never
     put?: never
     post: {
@@ -497,7 +1955,78 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/cart/discount": {
+  "/api/cli/connect/{code}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/cli/connect/{code}/approve": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/cli/connect/{code}/describe": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/client-errors": {
     get?: never
     put?: never
     post: {
@@ -518,2303 +2047,6 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
-    trace?: never
-  }
-  "/api/cart/update": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/checkout/contact": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: { content: { "application/json": { "email": string } } }
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/checkout/place": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/checkout/shipping": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: { content: { "application/json": { "shipping_name": string; "shipping_address": string; "shipping_city": string; "shipping_state": string; "shipping_zip": string } } }
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/coupons": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/coupons/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/couriers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/couriers/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/customers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/customers/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/dashboard": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/delivery-routes": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/delivery-routes/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/digital-deliveries": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/digital-deliveries/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/gift-cards": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/gift-cards/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/gift-cards/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/gift-cards/{id}/balance": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/license-keys": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/license-keys/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/orders": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/orders/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/orders/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/payment-stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/payment-trends": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/payments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/payments/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/pos": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/print-devices": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/print-devices/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/product-categories": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/product-manufacturers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/product-manufacturers/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/products/reviews": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/products/reviews/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/products/units": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/products/units/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/products/variants": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/products/variants/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/products/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/products/{productId}/variants": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "productId": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/receipts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/receipts/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/shipping-methods": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/shipping-methods/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/shipping-rates": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/shipping-rates/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/shipping-zones": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/shipping-zones/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/tax-rates": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/tax-rates/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/waitlist/products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/products/analytics": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/products/quantity-distribution": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/products/status": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/products/time-series": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/products/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/commerce/waitlist/restaurants": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/restaurants/dashboard": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/commerce/waitlist/restaurants/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     trace?: never
   }
   "/api/contact": {
@@ -2840,6 +2072,131 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/coverage-qa.schema.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/coverage.geojson": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/coverage.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/coverage.schema.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/coverage/{country}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "country": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/dashboard/activity": {
     get: {
     parameters: {
@@ -2851,6 +2208,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2874,29 +2233,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/analytics/sales": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2920,6 +2258,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2955,101 +2295,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/dashboard/authors": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/authors/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/billing": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   "/api/dashboard/blog": {
     get: {
     parameters: {
@@ -3061,6 +2306,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3076,6 +2323,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3087,36 +2336,10 @@ export interface paths {
     trace?: never
   }
   "/api/dashboard/blog/{slug}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "slug": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    get?: never
     put?: never
     post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "slug": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    delete?: never
     options?: never
     head?: never
     patch: {
@@ -3129,6 +2352,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3146,6 +2371,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3161,6 +2388,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3184,70 +2413,13 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/categories": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/categories/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     options?: never
     head?: never
     patch?: never
@@ -3264,6 +2436,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3287,6 +2461,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3310,6 +2486,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3333,6 +2511,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3356,2354 +2536,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/comments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/comments/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/categories": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/categories/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/coupons": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/coupons/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/coupons/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/couriers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/couriers/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/customer-choices": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/customers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/customers/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/customers/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/delivery": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/delivery-routes": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/delivery-routes/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/digital-deliveries": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/digital-deliveries/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/discounts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/discounts/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/gift-cards": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/gift-cards/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/gift-cards/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/license-key-options": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/license-keys": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/license-keys/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/manufacturers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/manufacturers/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/orders": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/orders/customers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/orders/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/orders/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/payments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/payments/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/payments/{id}/refund": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/pos": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/pos/checkout": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/pos/products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/print-devices": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/print-devices/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/print-logs": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/print-logs/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/print-logs/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/product-choices": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/products/export": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/products/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/reviews": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/reviews/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-methods": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-methods/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-rates": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-rates/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-zones": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/shipping-zones/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/taxes": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/taxes/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/taxes/{id}/default": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/units": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/units/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/units/{id}/default": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/upsells": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/upsells/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/variants": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/variants/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/waitlist-products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/waitlist-products/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/commerce/waitlist-restaurants": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/commerce/waitlist-restaurants/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/content/overview": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5727,6 +2561,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5750,6 +2586,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5773,6 +2611,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5796,6 +2636,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5819,6 +2661,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5834,6 +2678,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5855,6 +2701,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5878,6 +2726,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5903,6 +2753,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5924,6 +2776,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5949,6 +2803,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5972,6 +2828,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5993,6 +2851,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6007,6 +2867,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6029,6 +2891,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6052,6 +2916,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6075,6 +2941,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6098,6 +2966,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6121,6 +2991,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6144,6 +3016,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6167,6 +3041,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6190,6 +3066,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6206,6 +3084,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6226,6 +3106,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6249,6 +3131,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6263,6 +3147,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6287,6 +3173,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6310,6 +3198,8 @@ export interface paths {
     requestBody: { content: { "application/json": { "to": string; "subject": string; "body": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6331,6 +3221,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6356,6 +3248,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6377,6 +3271,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6391,6 +3287,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6413,25 +3311,14 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -6449,6 +3336,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6465,6 +3354,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6481,6 +3372,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6500,6 +3393,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6523,6 +3418,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6545,6 +3442,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6569,33 +3468,12 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/files/tags": {
-    get?: never
-    put: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -6615,6 +3493,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6637,6 +3517,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6659,29 +3541,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/home": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6705,6 +3566,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6728,6 +3591,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6751,6 +3616,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6774,6 +3641,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6797,6 +3666,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6822,6 +3693,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6843,6 +3716,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6858,6 +3733,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6881,6 +3758,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6902,6 +3781,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6918,6 +3799,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6934,6 +3817,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6953,6 +3838,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6976,6 +3863,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -6997,6 +3886,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7013,6 +3904,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7029,6 +3922,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7048,29 +3943,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/kanban/cards/{id}/comments": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7094,6 +3968,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7117,6 +3993,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7140,6 +4018,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7164,6 +4044,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7180,42 +4062,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/kanban/comments/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7235,6 +4083,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7259,6 +4109,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7275,6 +4127,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7292,6 +4146,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7315,6 +4171,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7330,6 +4188,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7351,6 +4211,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7374,6 +4236,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7389,6 +4253,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7410,6 +4276,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7433,6 +4301,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7456,6 +4326,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7470,6 +4342,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7492,6 +4366,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7517,52 +4393,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/marketing/abandoned-carts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/marketing/abandoned-carts/campaign": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7584,6 +4416,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7599,6 +4433,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7623,6 +4459,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7639,6 +4477,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7658,6 +4498,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7681,6 +4523,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7704,6 +4548,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7725,6 +4571,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7740,6 +4588,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7764,6 +4614,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7780,6 +4632,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7797,6 +4651,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7812,6 +4668,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7836,6 +4694,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7852,6 +4712,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7869,6 +4731,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7894,6 +4758,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7915,6 +4781,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7930,10 +4798,37 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/models/{slug}/export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "slug": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -7951,6 +4846,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -7976,6 +4873,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8000,6 +4899,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8016,6 +4917,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8033,6 +4936,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8062,207 +4967,12 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/group": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/ignore": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/resolve": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/timeline": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/unresolve": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/monitoring/errors/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
     trace?: never
   }
   "/api/dashboard/notification-deliveries": {
@@ -8276,6 +4986,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8299,6 +5011,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8322,6 +5036,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8347,6 +5063,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8368,6 +5086,33 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/operations/audit/application": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8391,6 +5136,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8416,6 +5163,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8437,6 +5186,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8466,6 +5217,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8483,6 +5236,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8508,6 +5263,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8531,6 +5288,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8552,6 +5311,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8577,6 +5338,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8600,6 +5363,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8627,6 +5392,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8646,6 +5413,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8669,6 +5438,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8692,6 +5463,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8715,6 +5488,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8738,6 +5513,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8759,6 +5536,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8788,6 +5567,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8807,6 +5588,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -8815,163 +5598,6 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
-    trace?: never
-  }
-  "/api/dashboard/pages": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/pages/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/dashboard/posts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/posts/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     trace?: never
   }
   "/api/dashboard/queries": {
@@ -8985,6 +5611,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9008,12 +5636,344 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/batches/{id}/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/dlq": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/dlq/{id}/retry": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/failed": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/failed/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/metrics": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/pause": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/quarantine": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/quarantine/{jobName}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "jobName": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/queue/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -9033,6 +5993,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9054,6 +6016,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9077,6 +6041,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9100,6 +6066,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9115,6 +6083,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9139,6 +6109,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9159,6 +6131,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9174,6 +6148,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9198,6 +6174,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9218,6 +6196,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9233,6 +6213,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9254,6 +6236,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9277,6 +6261,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9292,6 +6278,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9313,6 +6301,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9336,6 +6326,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9359,6 +6351,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9384,6 +6378,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9407,6 +6403,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9431,6 +6429,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9453,6 +6453,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9476,6 +6478,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9497,6 +6501,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9520,29 +6526,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/search": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9566,6 +6551,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9589,6 +6576,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9615,6 +6604,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9637,6 +6628,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9658,6 +6651,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9681,6 +6676,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9704,6 +6701,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9727,6 +6726,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": { [key: string]: unknown } } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
       "503": { content: never }
@@ -9742,6 +6743,8 @@ export interface paths {
     requestBody: { content: { "application/json": { "order": Record<string, unknown>; "scope": string } } }
     responses: {
       "200": { content: { "application/json": { [key: string]: unknown } } }
+      "401": { content: never }
+      "403": { content: never }
       "409": { content: never }
       "422": { content: never }
       "500": { content: never }
@@ -9766,6 +6769,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9789,6 +6794,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9801,44 +6808,8 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/dashboard/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/tags": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+  "/api/dashboard/source/commands/run": {
+    get?: never
     put?: never
     post: {
     parameters: {
@@ -9850,34 +6821,13 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/dashboard/tags/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     options?: never
     head?: never
     patch?: never
@@ -9896,6 +6846,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9920,6 +6872,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9942,6 +6896,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9966,6 +6922,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9982,6 +6940,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -9999,6 +6959,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10024,10 +6986,217 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/deliveries/{id}/redeliver": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/endpoints": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/endpoints/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/dashboard/webhooks/endpoints/{id}/deliveries": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/endpoints/{id}/rotate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/endpoints/{id}/test": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/dashboard/webhooks/events": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -10045,6 +7214,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10068,6 +7239,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10091,6 +7264,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10114,6 +7289,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10121,6 +7298,117 @@ export interface paths {
     put?: never
     post?: never
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/desktop/download": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/desktop/updates.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/devices/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/devices/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     options?: never
     head?: never
     patch?: never
@@ -10208,41 +7496,69 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/feedback/{token}": {
-    get?: never
-    put?: never
-    post: {
+  "/api/health/backup": {
+    get: {
     parameters: {
       query?: never
       header?: never
-      path: { "token": string }
+      path?: never
       cookie?: never
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "200": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
+      "503": { content: never }
     }
   }
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/api/forms/{uuid}": {
+  "/api/health/data": {
     get: {
     parameters: {
       query?: never
       header?: never
-      path: { "uuid": string }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+      "503": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/health/search/eu": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
       cookie?: never
     }
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
@@ -10254,54 +7570,59 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/forms/{uuid}/submissions": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "uuid": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/forms/{uuid}/uploads": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "uuid": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/hello": {
+  "/api/health/search/na": {
     get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/health/tiles": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+      "503": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/internal/replica/invalidate": {
+    get?: never
+    put?: never
+    post: {
     parameters: {
       query?: never
       header?: never
@@ -10315,8 +7636,56 @@ export interface paths {
       "500": { content: never }
     }
   }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/legal/terms/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/legal/terms/accept": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "version": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -10334,6 +7703,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10357,6 +7728,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10380,6 +7753,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10392,77 +7767,14 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/monitoring/errors": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/monitoring/errors/group": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/monitoring/errors/ignore": {
+  "/api/newsletter/webhooks/{provider}": {
     get?: never
     put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
+    post: {
     parameters: {
       query?: never
       header?: never
-      path?: never
+      path: { "provider": string }
       cookie?: never
     }
     requestBody?: never
@@ -10472,117 +7784,6 @@ export interface paths {
       "500": { content: never }
     }
   }
-    trace?: never
-  }
-  "/api/monitoring/errors/resolve": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/monitoring/errors/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/monitoring/errors/timeline": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/monitoring/errors/unresolve": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/api/monitoring/errors/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -10600,6 +7801,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10623,6 +7826,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10646,6 +7851,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10669,6 +7876,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10681,8 +7890,24 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/orders/offers/accept": {
-    get?: never
+  "/api/overlays/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
     put?: never
     post: {
     parameters: {
@@ -10694,6 +7919,262 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/overlays/import": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/overlays/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "204": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    trace?: never
+  }
+  "/api/playground/retrieve/{id}": {
+    get: {
+    parameters: {
+      query?: { "session_token"?: string; "language"?: string; "include"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "410": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/playground/reverse": {
+    get: {
+    parameters: {
+      query?: { "lat"?: number; "lng"?: number; "radius"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/playground/search": {
+    get: {
+    parameters: {
+      query?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "debug"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/playground/suggest": {
+    get: {
+    parameters: {
+      query?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "session_token"?: string; "debug"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/playground/verify": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/projects/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "name": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10704,19 +8185,186 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/orders/offers/decline": {
+  "/api/projects/{project}": {
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string }
+      cookie?: never
+    }
+    requestBody?: { content: { "application/json": { "name"?: string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/projects/{project}/archive": {
     get?: never
     put?: never
     post: {
     parameters: {
       query?: never
       header?: never
-      path?: never
+      path: { "project": string }
       cookie?: never
     }
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/projects/{project}/keys": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string }
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "name": string; "kind": "publishable" | "secret" } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/projects/{project}/keys/{key}": {
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string; "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/projects/{project}/keys/{key}/revoke": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string; "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/projects/{project}/keys/{key}/rotate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string; "key": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/projects/{project}/restore": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "project": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10738,6 +8386,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10761,6 +8411,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10786,6 +8438,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10807,6 +8461,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10830,6 +8486,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10853,6 +8511,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10876,6 +8536,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10899,35 +8561,14 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/reviews/submit": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     delete?: never
     options?: never
     head?: never
@@ -10945,6 +8586,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10968,6 +8611,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -10982,10 +8627,426 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/check": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/connections": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/connections/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/{id}/acs": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/{id}/metadata.xml": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/{id}/oidc/callback": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/sso/{id}/verify-domain": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/status": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/styles/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/styles/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/styles/{id}/publish": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/styles/{id}/restore": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/support/identity": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
     post?: never
     delete?: never
     options?: never
@@ -11016,6 +9077,56 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/team-invitations": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }> } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team-invitations/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/team-invitations/{token}/accept": {
     get?: never
     put?: never
@@ -11029,7 +9140,815 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team-members": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }> } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team-members/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team/export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/team/security": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/team/settings": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/teams": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }> } } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/teams/{id}/invitations": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/invitations/{invitationId}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "invitationId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/invitations/{invitationId}/resend": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "invitationId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/leave": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/members/{memberId}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "memberId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "memberId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/teams/{id}/people": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/switch": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/teams/{id}/transfer-ownership": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/usage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/usage/keys": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/usage/requests": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/users": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }> } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/users/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/usage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/events": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/{endpoint}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    trace?: never
+  }
+  "/api/webhooks/{endpoint}/deliveries": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/{endpoint}/deliveries/{delivery}/redeliver": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string; "delivery": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/{endpoint}/rotate-secret": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/webhooks/{endpoint}/test": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "endpoint": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
@@ -11050,6 +9969,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11119,6 +10039,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11134,6 +10055,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11161,6 +10083,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11180,6 +10103,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11203,6 +10127,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11224,6 +10149,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11249,6 +10175,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11270,6 +10197,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11328,6 +10256,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/auth/passkeys/confirmation/options": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/auth/passkeys/registration": {
     get?: never
     put?: never
@@ -11341,6 +10293,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11364,6 +10317,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11388,13 +10342,28 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     options?: never
     head?: never
-    patch?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/auth/refresh": {
@@ -11433,6 +10402,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11454,6 +10424,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11480,6 +10451,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -11489,7 +10461,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/cms/authors": {
+  "/compat/google/maps/api/geocode/json": {
     get: {
     parameters: {
       query?: never
@@ -11500,262 +10472,9 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/cms/authors/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/categories": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/cms/categories/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/comments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/cms/comments/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/dashboard": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
@@ -11767,7 +10486,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/cms/files": {
+  "/compat/google/maps/api/place/autocomplete/json": {
     get: {
     parameters: {
       query?: never
@@ -11778,7 +10497,9 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
@@ -11790,7 +10511,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/cms/pages": {
+  "/compat/google/maps/api/place/details/json": {
     get: {
     parameters: {
       query?: never
@@ -11801,176 +10522,46 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
     put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    post?: never
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/cms/pages/{id}": {
-    get?: never
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/posts": {
+  "/compat/mapbox/directions/v5/mapbox/{profile}/{coordinates}": {
     get: {
     parameters: {
       query?: never
       header?: never
-      path?: never
+      path: { "profile": string; "coordinates": string }
       cookie?: never
     }
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
     put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    post?: never
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/cms/posts/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/posts/{id}/views": {
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    trace?: never
-  }
-  "/cms/tags": {
+  "/compat/mapbox/search/searchbox/v1/forward": {
     get: {
     parameters: {
       query?: never
@@ -11981,32 +10572,21 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
     put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    post?: never
     delete?: never
     options?: never
     head?: never
     patch?: never
     trace?: never
   }
-  "/cms/tags/{id}": {
+  "/compat/mapbox/search/searchbox/v1/retrieve/{id}": {
     get: {
     parameters: {
       query?: never
@@ -12017,42 +10597,68 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
-    delete: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
+    delete?: never
     options?: never
     head?: never
-    patch: {
+    patch?: never
+    trace?: never
+  }
+  "/compat/mapbox/search/searchbox/v1/reverse": {
+    get: {
     parameters: {
       query?: never
       header?: never
-      path: { "id": string }
+      path?: never
       cookie?: never
     }
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/compat/mapbox/search/searchbox/v1/suggest": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   "/dashboard/activity": {
@@ -12066,6 +10672,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12089,397 +10697,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/authors": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/categories": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/comments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/pages": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/posts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/cms/tags": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/coupons": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/customers": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/delivery": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/discounts": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/gift-cards": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/orders": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/payments": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/products": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/reviews": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/taxes": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/commerce/upsells": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12503,29 +10722,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/home": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12549,6 +10747,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12572,150 +10772,14 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/dashboard/stats": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/delivery/pings": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/delivery/routes/{id}/start": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/delivery/stops/{id}/complete": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/delivery/stops/{id}/fail": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/delivery/stops/{id}/start": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
     delete?: never
     options?: never
     head?: never
@@ -12733,6 +10797,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12748,6 +10814,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12769,6 +10837,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12792,6 +10862,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12817,6 +10889,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12838,6 +10912,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12861,6 +10937,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12875,6 +10953,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12897,6 +10977,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12922,6 +11004,54 @@ export interface paths {
     requestBody: { content: { "application/json": { "password": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/email/change/{token}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "token": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/email/verification-notification": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12945,6 +11075,7 @@ export interface paths {
     requestBody: { content: { "application/json": { "code": string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12989,6 +11120,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13014,6 +11146,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13035,6 +11168,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13058,6 +11193,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13081,6 +11218,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13104,6 +11243,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13127,6 +11268,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13150,6 +11293,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13173,6 +11318,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13196,12 +11343,66 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/integrations/shopify/install": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/integrations/shopify/uninstall": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -13219,6 +11420,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13242,6 +11445,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13267,6 +11472,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13288,6 +11495,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13303,6 +11512,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13324,6 +11535,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13347,6 +11560,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13370,6 +11585,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13393,6 +11610,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13408,6 +11627,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13429,6 +11650,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13452,6 +11675,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13475,6 +11700,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13498,6 +11725,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13521,6 +11750,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13592,6 +11823,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13615,6 +11847,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13636,6 +11869,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13645,7 +11879,21 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
-    patch?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
     trace?: never
   }
   "/me/data-export": {
@@ -13659,6 +11907,175 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/email": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/password": {
+    get?: never
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "current_password": string; "password": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/sessions": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/sessions/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/social-accounts": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/social-accounts/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/me/teams": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13682,6 +12099,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13705,6 +12124,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13728,6 +12149,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13766,6 +12189,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13927,29 +12351,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/payments/checkout/{id}": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13973,29 +12375,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/payments/create-payment-intent/{id}": {
-    get?: never
-    put?: never
-    post: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14017,6 +12398,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14042,6 +12424,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14063,6 +12446,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14089,6 +12473,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14109,6 +12494,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14132,52 +12518,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/payments/fetch-product/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
-      "422": { content: never }
-      "500": { content: never }
-    }
-  }
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/payments/fetch-transaction-history/{id}": {
-    get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: { "id": string }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14201,6 +12542,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14226,6 +12568,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14247,6 +12590,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14272,6 +12616,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14295,6 +12640,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14322,6 +12668,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14340,6 +12687,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14364,6 +12712,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14387,6 +12736,337 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/batches/{id}/cancel": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/dlq": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/dlq/{id}/retry": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/failed": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/failed/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/metrics": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/pause": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/quarantine": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/quarantine/{jobName}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "jobName": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/queue/resume": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14410,6 +13090,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14431,6 +13113,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14454,6 +13138,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14477,6 +13163,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14500,6 +13188,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14523,6 +13213,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14546,6 +13238,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14571,6 +13264,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14615,6 +13309,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14638,6 +13334,8 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14673,7 +13371,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/sitemap.xml": {
+  "/two-factor": {
     get: {
     parameters: {
       query?: never
@@ -14684,12 +13382,2392 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
   }
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/two-factor/recovery-codes": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: { content: { "application/json": { "code": string } } }
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts/usage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    trace?: never
+  }
+  "/v1/accounts/{id}/keys": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts/{id}/keys/{keyId}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "keyId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts/{id}/suspend": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/accounts/{id}/unsuspend": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/attribution": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/autocomplete.js": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/autocomplete/{version}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "version": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/batch": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "202": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/batch/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "204": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/batch/{id}/results": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/boundaries": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/boundaries/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/boundaries/{id}/geojson": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/categories": {
+    get: {
+    parameters: {
+      query?: { "language"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/datasets": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/datasets/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    trace?: never
+  }
+  "/v1/datasets/{id}/export": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/datasets/{id}/features": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/datasets/{id}/features/{featureId}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "featureId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "featureId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "featureId": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/datasets/{id}/import": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/directions": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/elevation": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/exports": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/exports/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/exports/{id}/download": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/extracts": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "201": { content: never }
+      "202": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/extracts/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/extracts/{id}/download": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/feedback": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/fonts/{fontstack}/{range}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "fontstack": string; "range": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/geocode/bulk": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/geofences": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/geofences/evaluate": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/geofences/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    trace?: never
+  }
+  "/v1/geofences/{id}/states": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/ip": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/ip/{address}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "address": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/isochrone": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/match": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/matrix": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/mcp": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/openapi.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/optimize": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/overlays/": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/overlays/import": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/overlays/{id}": {
+    get?: never
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "204": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    trace?: never
+  }
+  "/v1/postcodes/{country}/{code}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "country": string; "code": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/retrieve/{id}": {
+    get: {
+    parameters: {
+      query?: { "session_token"?: string; "language"?: string; "include"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "410": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/reverse": {
+    get: {
+    parameters: {
+      query?: { "lat"?: number; "lng"?: number; "radius"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/search": {
+    get: {
+    parameters: {
+      query?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "debug"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/sprites/{version}/{file}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "version": string; "file": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/static/{style}/{position}/{size}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "style": string; "position": string; "size": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/styles": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/styles/{owner}/{spec}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "owner": string; "spec": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/styles/{spec}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "spec": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/suggest": {
+    get: {
+    parameters: {
+      query?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "session_token"?: string; "debug"?: string; "format"?: string; "fields"?: string }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": { "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> } } }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/terrain.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tilequery/{coordinates}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "coordinates": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tiles.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "304": { content: never }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tilesets": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tilesets/{id}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "201": { content: never }
+      "204": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tilesets/{id}/tiles.json": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "204": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tilesets/{id}/v{version}/{z}/{x}/{y}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "version": string; "z": string; "x": string; "y": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "204": { content: never }
+      "401": { content: never }
+      "404": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "409": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/timezone": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/tokens": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "201": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/usage": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/verify": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/v1/verify/bulk": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "400": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "401": { content: never }
+      "403": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "422": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "429": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "conflict" | "gone" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
     delete?: never
     options?: never
     head?: never
@@ -14719,6 +15797,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/verify-email/{id}/{token}": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: { "id": string; "token": string }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/verify-registration": {
     get?: never
     put?: never
@@ -14732,6 +15833,7 @@ export interface paths {
     requestBody?: never
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
+      "401": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14884,9 +15986,15 @@ export interface paths {
 
 export interface components {
   schemas: {
-
+    "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
   }
   requestSchemas: {
-
+    "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
   }
 }

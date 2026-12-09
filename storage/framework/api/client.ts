@@ -1,6 +1,6 @@
 /* eslint-disable */
 /**
- * Stacks API client, generated from OpenAPI.
+ * MapsHQ API client, generated from OpenAPI.
  * Do not edit; run buddy generate:openapi.
  * No imports or dependencies.
  */
@@ -161,10 +161,16 @@ async function request<T>(config: ClientConfig, method: string, route: string, i
 
 export interface components {
   schemas: {
-
+    "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
   }
   requestSchemas: {
-
+    "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
+    "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
   }
 }
 
@@ -172,10 +178,24 @@ export function createClient(config: ClientConfig) {
   return {
     config,
   /**
+   * GET /.well-known/jwks.json
+   */
+  getWellKnownJwksJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/.well-known/jwks.json", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /.well-known/oauth-authorization-server
    */
   getWellKnownOauthAuthorizationServer(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/.well-known/oauth-authorization-server", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /.well-known/openid-configuration
+   */
+  getWellKnownOpenidConfiguration(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/.well-known/openid-configuration", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -235,6 +255,265 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/account/notifications
+   */
+  getAccountNotifications(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/account/notifications", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /api/account/notifications
+   */
+  putAccountNotifications(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/api/account/notifications", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/abuse
+   */
+  getAdminAbuse(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/abuse", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/abuse/keys/{key}/reinstate
+   */
+  postAdminAbuseKeysKeyReinstate(input: { "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/abuse/keys/{key}/reinstate", input ?? {}, [{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/abuse/keys/{key}/unthrottle
+   */
+  postAdminAbuseKeysKeyUnthrottle(input: { "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/abuse/keys/{key}/unthrottle", input ?? {}, [{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/attention
+   */
+  getAdminAttention(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/attention", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/builds
+   */
+  getAdminBuilds(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/builds", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/admin/builds
+   */
+  postAdminBuilds(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/builds", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/builds/{build}/cancel
+   */
+  postAdminBuildsBuildCancel(input: { "build": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/builds/{build}/cancel", input ?? {}, [{"name":"build","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/builds/{build}/resume
+   */
+  postAdminBuildsBuildResume(input: { "build": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/builds/{build}/resume", input ?? {}, [{"name":"build","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/builds/{id}
+   */
+  getAdminBuildsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/builds/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/admin/corrections
+   */
+  getAdminCorrections(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/corrections", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/corrections/{id}/review
+   */
+  postAdminCorrectionsIdReview(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/corrections/{id}/review", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/coverage
+   */
+  getAdminCoverage(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/coverage", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/admin/customers
+   */
+  getAdminCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/customers", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/customers/{id}
+   */
+  getAdminCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/grants
+   */
+  postAdminCustomersIdGrants(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/grants", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/grants/{grant}/revoke
+   */
+  postAdminCustomersIdGrantsGrantRevoke(input: { "id": string; "grant": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/grants/{grant}/revoke", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"grant","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/keys/{key}/revoke
+   */
+  postAdminCustomersIdKeysKeyRevoke(input: { "id": string; "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/keys/{key}/revoke", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/suspend
+   */
+  postAdminCustomersIdSuspend(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/suspend", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/trial
+   */
+  postAdminCustomersIdTrial(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/trial", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/customers/{id}/unsuspend
+   */
+  postAdminCustomersIdUnsuspend(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/customers/{id}/unsuspend", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/customers/{id}/usage
+   */
+  getAdminCustomersIdUsage(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/customers/{id}/usage", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/dogfood
+   */
+  getAdminDogfood(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/dogfood", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/flags
+   */
+  getAdminFlags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/flags", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/flags/{flag}/rollout
+   */
+  postAdminFlagsFlagRollout(input: { "flag": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/flags/{flag}/rollout", input ?? {}, [{"name":"flag","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/flags/{flag}/rollout/clear
+   */
+  postAdminFlagsFlagRolloutClear(input: { "flag": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/flags/{flag}/rollout/clear", input ?? {}, [{"name":"flag","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/flags/{flag}/teams/{id}
+   */
+  postAdminFlagsFlagTeamsId(input: { "flag": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/flags/{flag}/teams/{id}", input ?? {}, [{"name":"flag","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/flags/{flag}/teams/{id}/reset
+   */
+  postAdminFlagsFlagTeamsIdReset(input: { "flag": string; "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/flags/{flag}/teams/{id}/reset", input ?? {}, [{"name":"flag","in":"path","required":true},{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/instances
+   */
+  getAdminInstances(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/instances", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/admin/instances
+   */
+  postAdminInstances(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/instances", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/admin/instances/{id}
+   */
+  deleteAdminInstancesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/admin/instances/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/release
+   */
+  getAdminRelease(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/release", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/admin/release/rollback
+   */
+  postAdminReleaseRollback(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/admin/release/rollback", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/admin/sources
+   */
+  getAdminSources(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/sources", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/admin/sources/{id}
+   */
+  getAdminSourcesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/admin/sources/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/admin/tile-health
+   */
+  getAdminTileHealth(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/admin/tile-health", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/analytics/blog
    */
   getAnalyticsBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -246,13 +525,6 @@ export function createClient(config: ClientConfig) {
    */
   getAnalyticsBrowsers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/analytics/browsers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/analytics/commerce
-   */
-  getAnalyticsCommerce(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/analytics/commerce", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -298,13 +570,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/analytics/sales
-   */
-  getAnalyticsSales(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/analytics/sales", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/analytics/web
    */
   getAnalyticsWeb(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -312,927 +577,199 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/cart
+   * GET /api/audit-log
    */
-  getCart(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/cart", {}, [], null, "application/json", [], options)
+  getAuditLog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/audit-log", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/cart/add
+   * GET /api/audit-log/actors
    */
-  postCartAdd(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/cart/add", {}, [], null, "application/json", [], options)
+  getAuditLogActors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/audit-log/actors", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/cart/discount
+   * GET /api/audit-log/export
    */
-  postCartDiscount(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/cart/discount", {}, [], null, "application/json", [], options)
+  getAuditLogExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/audit-log/export", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/cart/update
+   * GET /api/auth/impersonation/status
    */
-  postCartUpdate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/cart/update", {}, [], null, "application/json", [], options)
+  getAuthImpersonationStatus(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/auth/impersonation/status", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/checkout/contact
+   * POST /api/auth/impersonation/stop
    */
-  postCheckoutContact(input: { body: { "email": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/checkout/contact", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  postAuthImpersonationStop(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/auth/impersonation/stop", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/checkout/place
+   * GET /api/batches
    */
-  postCheckoutPlace(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/checkout/place", {}, [], null, "application/json", [], options)
+  getBatches(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/batches", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/checkout/shipping
+   * GET /api/batches/{id}/results
    */
-  postCheckoutShipping(input: { body: { "shipping_name": string; "shipping_address": string; "shipping_city": string; "shipping_state": string; "shipping_zip": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/checkout/shipping", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  getBatchesIdResults(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/batches/{id}/results", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/coupons
+   * GET /api/billing/
    */
-  getCommerceCoupons(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/coupons", {}, [], null, "application/json", [], options)
+  getBilling(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/commerce/coupons
+   * GET /api/billing/account
    */
-  postCommerceCoupons(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/coupons", {}, [], null, "application/json", [], options)
+  getBillingAccount(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/account", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/coupons/{id}
+   * GET /api/billing/address/suggest
    */
-  getCommerceCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getBillingAddressSuggest(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/address/suggest", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * DELETE /api/commerce/coupons/{id}
+   * POST /api/billing/cancel
    */
-  deleteCommerceCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postBillingCancel(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/billing/cancel", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * PATCH /api/commerce/coupons/{id}
+   * POST /api/billing/checkout
    */
-  patchCommerceCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postBillingCheckout(input: { body: { "plan": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/billing/checkout", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/couriers
+   * PUT /api/billing/details
    */
-  getCommerceCouriers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/couriers", {}, [], null, "application/json", [], options)
+  putBillingDetails(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/api/billing/details", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/commerce/couriers
+   * GET /api/billing/invoices
    */
-  postCommerceCouriers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/couriers", {}, [], null, "application/json", [], options)
+  getBillingInvoices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/invoices", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/couriers/{id}
+   * GET /api/billing/invoices/upcoming
    */
-  getCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getBillingInvoicesUpcoming(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/invoices/upcoming", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * DELETE /api/commerce/couriers/{id}
+   * POST /api/billing/plan
    */
-  deleteCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postBillingPlan(input: { body: { "plan": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/billing/plan", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
-   * PATCH /api/commerce/couriers/{id}
+   * GET /api/billing/plan/preview
    */
-  patchCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getBillingPlanPreview(input: { "plan": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/plan/preview", input ?? {}, [{"name":"plan","in":"query","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/customers
+   * POST /api/billing/portal
    */
-  getCommerceCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/customers", {}, [], null, "application/json", [], options)
+  postBillingPortal(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/billing/portal", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/commerce/customers
+   * POST /api/billing/resume
    */
-  postCommerceCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/customers", {}, [], null, "application/json", [], options)
+  postBillingResume(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/billing/resume", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/customers/{id}
+   * GET /api/billing/sla
    */
-  getCommerceCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getBillingSla(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/sla", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * DELETE /api/commerce/customers/{id}
+   * GET /api/billing/spend-cap/
    */
-  deleteCommerceCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getBillingSpendCap(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/billing/spend-cap/", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * PATCH /api/commerce/customers/{id}
+   * PATCH /api/billing/spend-cap/
    */
-  patchCommerceCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  patchBillingSpendCap(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/billing/spend-cap/", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/dashboard
+   * GET /api/changelog/feed.xml
    */
-  getCommerceDashboard(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/dashboard", {}, [], null, "application/json", [], options)
+  getChangelogFeedXml(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/changelog/feed.xml", {}, [], null, "application/problem+json", [], options)
   },
 
   /**
-   * GET /api/commerce/delivery-routes
+   * POST /api/cli/connect
    */
-  getCommerceDeliveryRoutes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/delivery-routes", {}, [], null, "application/json", [], options)
+  postCliConnect(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/cli/connect", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/commerce/delivery-routes
+   * GET /api/cli/connect/{code}
    */
-  postCommerceDeliveryRoutes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/delivery-routes", {}, [], null, "application/json", [], options)
+  getCliConnectCode(input: { "code": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/cli/connect/{code}", input ?? {}, [{"name":"code","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/commerce/delivery-routes/{id}
+   * POST /api/cli/connect/{code}/approve
    */
-  getCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postCliConnectCodeApprove(input: { "code": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/cli/connect/{code}/approve", input ?? {}, [{"name":"code","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * DELETE /api/commerce/delivery-routes/{id}
+   * GET /api/cli/connect/{code}/describe
    */
-  deleteCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getCliConnectCodeDescribe(input: { "code": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/cli/connect/{code}/describe", input ?? {}, [{"name":"code","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * PATCH /api/commerce/delivery-routes/{id}
+   * POST /api/client-errors
    */
-  patchCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/digital-deliveries
-   */
-  getCommerceDigitalDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/digital-deliveries", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/digital-deliveries
-   */
-  postCommerceDigitalDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/digital-deliveries", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/digital-deliveries/{id}
-   */
-  getCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/digital-deliveries/{id}
-   */
-  deleteCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/digital-deliveries/{id}
-   */
-  patchCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/gift-cards
-   */
-  getCommerceGiftCards(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/gift-cards", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/gift-cards
-   */
-  postCommerceGiftCards(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/gift-cards", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/gift-cards/stats
-   */
-  getCommerceGiftCardsStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/gift-cards/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/gift-cards/{id}
-   */
-  getCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/gift-cards/{id}
-   */
-  deleteCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/gift-cards/{id}
-   */
-  patchCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/gift-cards/{id}/balance
-   */
-  patchCommerceGiftCardsIdBalance(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/gift-cards/{id}/balance", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/license-keys
-   */
-  getCommerceLicenseKeys(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/license-keys", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/license-keys
-   */
-  postCommerceLicenseKeys(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/license-keys", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/license-keys/{id}
-   */
-  getCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/license-keys/{id}
-   */
-  deleteCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/license-keys/{id}
-   */
-  patchCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/orders
-   */
-  getCommerceOrders(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/orders", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/orders
-   */
-  postCommerceOrders(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/orders", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/orders/export
-   */
-  getCommerceOrdersExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/orders/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/orders/{id}
-   */
-  getCommerceOrdersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/orders/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/orders/{id}
-   */
-  deleteCommerceOrdersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/orders/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/orders/{id}
-   */
-  patchCommerceOrdersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/orders/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/payment-stats
-   */
-  getCommercePaymentStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/payment-stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/payment-trends
-   */
-  getCommercePaymentTrends(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/payment-trends", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/payments
-   */
-  getCommercePayments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/payments
-   */
-  postCommercePayments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/payments/{id}
-   */
-  getCommercePaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/payments/{id}
-   */
-  deleteCommercePaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/payments/{id}
-   */
-  patchCommercePaymentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/payments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/pos
-   */
-  getCommercePos(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/pos", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/print-devices
-   */
-  getCommercePrintDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/print-devices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/print-devices
-   */
-  postCommercePrintDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/print-devices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/print-devices/{id}
-   */
-  getCommercePrintDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/print-devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/print-devices/{id}
-   */
-  deleteCommercePrintDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/print-devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/print-devices/{id}
-   */
-  patchCommercePrintDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/print-devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/product-categories
-   */
-  getCommerceProductCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/product-categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/product-categories
-   */
-  postCommerceProductCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/product-categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/product-manufacturers
-   */
-  getCommerceProductManufacturers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/product-manufacturers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/product-manufacturers
-   */
-  postCommerceProductManufacturers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/product-manufacturers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/product-manufacturers/{id}
-   */
-  getCommerceProductManufacturersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/product-manufacturers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/product-manufacturers/{id}
-   */
-  deleteCommerceProductManufacturersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/product-manufacturers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/product-manufacturers/{id}
-   */
-  patchCommerceProductManufacturersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/product-manufacturers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products
-   */
-  getCommerceProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/products
-   */
-  postCommerceProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/reviews
-   */
-  getCommerceProductsReviews(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/reviews", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/products/reviews
-   */
-  postCommerceProductsReviews(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/products/reviews", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/reviews/{id}
-   */
-  getCommerceProductsReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/products/reviews/{id}
-   */
-  deleteCommerceProductsReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/products/reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/products/reviews/{id}
-   */
-  patchCommerceProductsReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/products/reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/units
-   */
-  getCommerceProductsUnits(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/units", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/products/units
-   */
-  postCommerceProductsUnits(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/products/units", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/units/{id}
-   */
-  getCommerceProductsUnitsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/units/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/products/units/{id}
-   */
-  deleteCommerceProductsUnitsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/products/units/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/products/units/{id}
-   */
-  patchCommerceProductsUnitsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/products/units/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/variants
-   */
-  getCommerceProductsVariants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/variants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/products/variants
-   */
-  postCommerceProductsVariants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/products/variants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/variants/{id}
-   */
-  getCommerceProductsVariantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/variants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/products/variants/{id}
-   */
-  deleteCommerceProductsVariantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/products/variants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/products/variants/{id}
-   */
-  patchCommerceProductsVariantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/products/variants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/{id}
-   */
-  getCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/products/{id}
-   */
-  deleteCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/products/{id}
-   */
-  patchCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/products/{productId}/variants
-   */
-  getCommerceProductsProductIdVariants(input: { "productId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/products/{productId}/variants", input ?? {}, [{"name":"productId","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/receipts
-   */
-  getCommerceReceipts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/receipts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/receipts
-   */
-  postCommerceReceipts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/receipts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/receipts/{id}
-   */
-  getCommerceReceiptsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/receipts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/receipts/{id}
-   */
-  deleteCommerceReceiptsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/receipts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/receipts/{id}
-   */
-  patchCommerceReceiptsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/receipts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-methods
-   */
-  getCommerceShippingMethods(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-methods", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/shipping-methods
-   */
-  postCommerceShippingMethods(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/shipping-methods", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-methods/{id}
-   */
-  getCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/shipping-methods/{id}
-   */
-  deleteCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/shipping-methods/{id}
-   */
-  patchCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-rates
-   */
-  getCommerceShippingRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/shipping-rates
-   */
-  postCommerceShippingRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/shipping-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-rates/{id}
-   */
-  getCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/shipping-rates/{id}
-   */
-  deleteCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/shipping-rates/{id}
-   */
-  patchCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-zones
-   */
-  getCommerceShippingZones(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-zones", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/shipping-zones
-   */
-  postCommerceShippingZones(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/shipping-zones", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/shipping-zones/{id}
-   */
-  getCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/shipping-zones/{id}
-   */
-  deleteCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/shipping-zones/{id}
-   */
-  patchCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/tax-rates
-   */
-  getCommerceTaxRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/tax-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/tax-rates
-   */
-  postCommerceTaxRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/tax-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/tax-rates/{id}
-   */
-  getCommerceTaxRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/tax-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/tax-rates/{id}
-   */
-  deleteCommerceTaxRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/tax-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/tax-rates/{id}
-   */
-  patchCommerceTaxRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/tax-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products
-   */
-  getCommerceWaitlistProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/waitlist/products
-   */
-  postCommerceWaitlistProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/waitlist/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products/analytics
-   */
-  getCommerceWaitlistProductsAnalytics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products/analytics", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products/quantity-distribution
-   */
-  getCommerceWaitlistProductsQuantityDistribution(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products/quantity-distribution", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products/status
-   */
-  getCommerceWaitlistProductsStatus(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products/status", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products/time-series
-   */
-  getCommerceWaitlistProductsTimeSeries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products/time-series", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/products/{id}
-   */
-  getCommerceWaitlistProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/waitlist/products/{id}
-   */
-  deleteCommerceWaitlistProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/waitlist/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/waitlist/products/{id}
-   */
-  patchCommerceWaitlistProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/waitlist/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/restaurants
-   */
-  getCommerceWaitlistRestaurants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/restaurants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/commerce/waitlist/restaurants
-   */
-  postCommerceWaitlistRestaurants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/commerce/waitlist/restaurants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/restaurants/dashboard
-   */
-  getCommerceWaitlistRestaurantsDashboard(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/restaurants/dashboard", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/commerce/waitlist/restaurants/{id}
-   */
-  getCommerceWaitlistRestaurantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/commerce/waitlist/restaurants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/commerce/waitlist/restaurants/{id}
-   */
-  deleteCommerceWaitlistRestaurantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/commerce/waitlist/restaurants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/commerce/waitlist/restaurants/{id}
-   */
-  patchCommerceWaitlistRestaurantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/commerce/waitlist/restaurants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postClientErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/client-errors", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -1240,6 +777,41 @@ export function createClient(config: ClientConfig) {
    */
   contactSend(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/contact", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/coverage-qa.schema.json
+   */
+  getCoverageQaSchemaJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/coverage-qa.schema.json", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/coverage.geojson
+   */
+  getCoverageGeojson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/coverage.geojson", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/coverage.json
+   */
+  getCoverageJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/coverage.json", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/coverage.schema.json
+   */
+  getCoverageSchemaJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/coverage.schema.json", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/coverage/{country}
+   */
+  getCoverageCountry(input: { "country": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/coverage/{country}", input ?? {}, [{"name":"country","in":"path","required":true}], null, "application/problem+json", [], options)
   },
 
   /**
@@ -1257,13 +829,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/analytics/sales
-   */
-  getDashboardAnalyticsSales(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/analytics/sales", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/analytics/web
    */
   getDashboardAnalyticsWeb(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1278,41 +843,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/authors
-   */
-  getDashboardAuthors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/authors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/authors
-   */
-  postDashboardAuthors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/authors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/authors/{id}
-   */
-  deleteDashboardAuthorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/authors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/authors/{id}
-   */
-  patchDashboardAuthorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/authors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/billing
-   */
-  getDashboardBilling(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/billing", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/blog
    */
   getDashboardBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1324,20 +854,6 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/blog", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/blog/{slug}
-   */
-  getDashboardBlogSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/blog/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/blog/{slug}
-   */
-  deleteDashboardBlogSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/blog/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1366,27 +882,6 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardBuddyChatClear(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/buddy/chat/clear", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/categories
-   */
-  getDashboardCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/categories
-   */
-  postDashboardCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/categories/{id}
-   */
-  deleteDashboardCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1422,888 +917,6 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardCloud(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/cloud", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/comments
-   */
-  getDashboardComments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/comments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/comments/{id}
-   */
-  deleteDashboardCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/comments/{id}
-   */
-  patchDashboardCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/categories
-   */
-  getDashboardCommerceCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/categories
-   */
-  postDashboardCommerceCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/categories/{id}
-   */
-  deleteDashboardCommerceCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/categories/{id}
-   */
-  patchDashboardCommerceCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/coupons
-   */
-  getDashboardCommerceCoupons(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/coupons", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/coupons
-   */
-  postDashboardCommerceCoupons(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/coupons", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/coupons/export
-   */
-  getDashboardCommerceCouponsExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/coupons/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/coupons/{id}
-   */
-  deleteDashboardCommerceCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/coupons/{id}
-   */
-  patchDashboardCommerceCouponsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/coupons/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/couriers
-   */
-  getDashboardCommerceCouriers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/couriers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/couriers
-   */
-  postDashboardCommerceCouriers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/couriers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/couriers/{id}
-   */
-  getDashboardCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/couriers/{id}
-   */
-  deleteDashboardCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/couriers/{id}
-   */
-  patchDashboardCommerceCouriersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/couriers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/customer-choices
-   */
-  getDashboardCommerceCustomerChoices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/customer-choices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/customers
-   */
-  getDashboardCommerceCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/customers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/customers
-   */
-  postDashboardCommerceCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/customers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/customers/export
-   */
-  getDashboardCommerceCustomersExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/customers/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/customers/{id}
-   */
-  deleteDashboardCommerceCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/customers/{id}
-   */
-  patchDashboardCommerceCustomersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/customers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/delivery
-   */
-  getDashboardCommerceDelivery(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/delivery", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/delivery-routes
-   */
-  getDashboardCommerceDeliveryRoutes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/delivery-routes", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/delivery-routes
-   */
-  postDashboardCommerceDeliveryRoutes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/delivery-routes", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/delivery-routes/{id}
-   */
-  getDashboardCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/delivery-routes/{id}
-   */
-  deleteDashboardCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/delivery-routes/{id}
-   */
-  patchDashboardCommerceDeliveryRoutesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/delivery-routes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/digital-deliveries
-   */
-  getDashboardCommerceDigitalDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/digital-deliveries", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/digital-deliveries
-   */
-  postDashboardCommerceDigitalDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/digital-deliveries", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/digital-deliveries/{id}
-   */
-  getDashboardCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/digital-deliveries/{id}
-   */
-  deleteDashboardCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/digital-deliveries/{id}
-   */
-  patchDashboardCommerceDigitalDeliveriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/digital-deliveries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/discounts
-   */
-  getDashboardCommerceDiscounts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/discounts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/discounts
-   */
-  postDashboardCommerceDiscounts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/discounts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/discounts/{id}
-   */
-  deleteDashboardCommerceDiscountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/discounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/discounts/{id}
-   */
-  patchDashboardCommerceDiscountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/discounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/gift-cards
-   */
-  getDashboardCommerceGiftCards(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/gift-cards", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/gift-cards
-   */
-  postDashboardCommerceGiftCards(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/gift-cards", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/gift-cards/export
-   */
-  getDashboardCommerceGiftCardsExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/gift-cards/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/gift-cards/{id}
-   */
-  deleteDashboardCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/gift-cards/{id}
-   */
-  patchDashboardCommerceGiftCardsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/gift-cards/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/license-key-options
-   */
-  getDashboardCommerceLicenseKeyOptions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/license-key-options", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/license-keys
-   */
-  getDashboardCommerceLicenseKeys(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/license-keys", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/license-keys
-   */
-  postDashboardCommerceLicenseKeys(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/license-keys", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/license-keys/{id}
-   */
-  getDashboardCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/license-keys/{id}
-   */
-  deleteDashboardCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/license-keys/{id}
-   */
-  patchDashboardCommerceLicenseKeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/license-keys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/manufacturers
-   */
-  getDashboardCommerceManufacturers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/manufacturers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/manufacturers
-   */
-  postDashboardCommerceManufacturers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/manufacturers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/manufacturers/{id}
-   */
-  deleteDashboardCommerceManufacturersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/manufacturers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/manufacturers/{id}
-   */
-  patchDashboardCommerceManufacturersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/manufacturers/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/orders
-   */
-  getDashboardCommerceOrders(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/orders", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/orders
-   */
-  postDashboardCommerceOrders(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/orders", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/orders/customers
-   */
-  getDashboardCommerceOrdersCustomers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/orders/customers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/orders/export
-   */
-  getDashboardCommerceOrdersExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/orders/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/orders/{id}
-   */
-  deleteDashboardCommerceOrdersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/orders/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/orders/{id}
-   */
-  patchDashboardCommerceOrdersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/orders/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/payments
-   */
-  getDashboardCommercePayments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/payments/export
-   */
-  getDashboardCommercePaymentsExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/payments/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/payments/{id}/refund
-   */
-  postDashboardCommercePaymentsIdRefund(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/payments/{id}/refund", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/pos
-   */
-  getDashboardCommercePos(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/pos", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/pos/checkout
-   */
-  postDashboardCommercePosCheckout(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/pos/checkout", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/pos/products
-   */
-  getDashboardCommercePosProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/pos/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/print-devices
-   */
-  getDashboardCommercePrintDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/print-devices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/print-devices
-   */
-  postDashboardCommercePrintDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/print-devices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/print-devices/{id}
-   */
-  deleteDashboardCommercePrintDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/print-devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/print-devices/{id}
-   */
-  patchDashboardCommercePrintDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/print-devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/print-logs
-   */
-  getDashboardCommercePrintLogs(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/print-logs", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/print-logs/export
-   */
-  getDashboardCommercePrintLogsExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/print-logs/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/print-logs/{id}
-   */
-  deleteDashboardCommercePrintLogsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/print-logs/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/product-choices
-   */
-  getDashboardCommerceProductChoices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/product-choices", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/products
-   */
-  getDashboardCommerceProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/products
-   */
-  postDashboardCommerceProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/products/export
-   */
-  getDashboardCommerceProductsExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/products/export", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/products/{id}
-   */
-  getDashboardCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/products/{id}
-   */
-  deleteDashboardCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/products/{id}
-   */
-  patchDashboardCommerceProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/reviews
-   */
-  getDashboardCommerceReviews(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/reviews", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/reviews/{id}
-   */
-  deleteDashboardCommerceReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/reviews/{id}
-   */
-  patchDashboardCommerceReviewsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/reviews/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-methods
-   */
-  getDashboardCommerceShippingMethods(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-methods", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/shipping-methods
-   */
-  postDashboardCommerceShippingMethods(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/shipping-methods", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-methods/{id}
-   */
-  getDashboardCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/shipping-methods/{id}
-   */
-  deleteDashboardCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/shipping-methods/{id}
-   */
-  patchDashboardCommerceShippingMethodsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/shipping-methods/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-rates
-   */
-  getDashboardCommerceShippingRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/shipping-rates
-   */
-  postDashboardCommerceShippingRates(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/shipping-rates", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-rates/{id}
-   */
-  getDashboardCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/shipping-rates/{id}
-   */
-  deleteDashboardCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/shipping-rates/{id}
-   */
-  patchDashboardCommerceShippingRatesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/shipping-rates/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-zones
-   */
-  getDashboardCommerceShippingZones(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-zones", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/shipping-zones
-   */
-  postDashboardCommerceShippingZones(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/shipping-zones", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/shipping-zones/{id}
-   */
-  getDashboardCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/shipping-zones/{id}
-   */
-  deleteDashboardCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/shipping-zones/{id}
-   */
-  patchDashboardCommerceShippingZonesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/shipping-zones/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/stats
-   */
-  getDashboardCommerceStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/taxes
-   */
-  getDashboardCommerceTaxes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/taxes", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/taxes
-   */
-  postDashboardCommerceTaxes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/taxes", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/taxes/{id}
-   */
-  deleteDashboardCommerceTaxesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/taxes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/taxes/{id}
-   */
-  patchDashboardCommerceTaxesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/taxes/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/taxes/{id}/default
-   */
-  patchDashboardCommerceTaxesIdDefault(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/taxes/{id}/default", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/units
-   */
-  getDashboardCommerceUnits(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/units", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/units
-   */
-  postDashboardCommerceUnits(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/units", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/units/{id}
-   */
-  deleteDashboardCommerceUnitsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/units/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/units/{id}
-   */
-  patchDashboardCommerceUnitsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/units/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/units/{id}/default
-   */
-  patchDashboardCommerceUnitsIdDefault(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/units/{id}/default", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/upsells
-   */
-  getDashboardCommerceUpsells(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/upsells", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/upsells
-   */
-  postDashboardCommerceUpsells(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/upsells", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/upsells/{id}
-   */
-  getDashboardCommerceUpsellsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/upsells/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/upsells/{id}
-   */
-  deleteDashboardCommerceUpsellsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/upsells/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/upsells/{id}
-   */
-  patchDashboardCommerceUpsellsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/upsells/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/variants
-   */
-  getDashboardCommerceVariants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/variants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/variants
-   */
-  postDashboardCommerceVariants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/variants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/variants/{id}
-   */
-  deleteDashboardCommerceVariantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/variants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/variants/{id}
-   */
-  patchDashboardCommerceVariantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/variants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/waitlist-products
-   */
-  getDashboardCommerceWaitlistProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/waitlist-products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/waitlist-products
-   */
-  postDashboardCommerceWaitlistProducts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/waitlist-products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/waitlist-products/{id}
-   */
-  deleteDashboardCommerceWaitlistProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/waitlist-products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/waitlist-products/{id}
-   */
-  patchDashboardCommerceWaitlistProductsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/waitlist-products/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/commerce/waitlist-restaurants
-   */
-  getDashboardCommerceWaitlistRestaurants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/commerce/waitlist-restaurants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/commerce/waitlist-restaurants
-   */
-  postDashboardCommerceWaitlistRestaurants(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/commerce/waitlist-restaurants", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/commerce/waitlist-restaurants/{id}
-   */
-  deleteDashboardCommerceWaitlistRestaurantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/commerce/waitlist-restaurants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/commerce/waitlist-restaurants/{id}
-   */
-  patchDashboardCommerceWaitlistRestaurantsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/commerce/waitlist-restaurants/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/content/overview
-   */
-  getDashboardContentOverview(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/content/overview", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -2538,13 +1151,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/dashboard/event-metrics
-   */
-  postDashboardEventMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/event-metrics", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/files
    */
   getDashboardFiles(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2594,13 +1200,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * PUT /api/dashboard/files/tags
-   */
-  putDashboardFilesTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PUT", "/api/dashboard/files/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * POST /api/dashboard/files/uploads
    */
   postDashboardFilesUploads(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2619,13 +1218,6 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardHealth(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/health", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/home
-   */
-  getDashboardHome(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/home", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -2755,13 +1347,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/dashboard/kanban/cards/{id}/comments
-   */
-  postDashboardKanbanCardsIdComments(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/kanban/cards/{id}/comments", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * POST /api/dashboard/kanban/cards/{id}/labels
    */
   postDashboardKanbanCardsIdLabels(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2794,20 +1379,6 @@ export function createClient(config: ClientConfig) {
    */
   patchDashboardKanbanColumnsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PATCH", "/api/dashboard/kanban/columns/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/kanban/comments/{id}
-   */
-  deleteDashboardKanbanCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/kanban/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/kanban/comments/{id}
-   */
-  patchDashboardKanbanCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/kanban/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -2913,20 +1484,6 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardMarkdown(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/markdown", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/marketing/abandoned-carts
-   */
-  getDashboardMarketingAbandonedCarts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/marketing/abandoned-carts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/marketing/abandoned-carts/campaign
-   */
-  postDashboardMarketingAbandonedCartsCampaign(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/marketing/abandoned-carts/campaign", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -3063,6 +1620,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/models/{slug}/export
+   */
+  getDashboardModelsSlugExport(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/models/{slug}/export", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/models/{slug}/options
    */
   getDashboardModelsSlugOptions(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3105,69 +1669,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/monitoring/errors
-   */
-  getDashboardMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/monitoring/errors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/monitoring/errors
-   */
-  deleteDashboardMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/monitoring/errors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/monitoring/errors/group
-   */
-  getDashboardMonitoringErrorsGroup(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/monitoring/errors/group", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/monitoring/errors/ignore
-   */
-  patchDashboardMonitoringErrorsIgnore(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/monitoring/errors/ignore", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/monitoring/errors/resolve
-   */
-  patchDashboardMonitoringErrorsResolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/monitoring/errors/resolve", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/monitoring/errors/stats
-   */
-  getDashboardMonitoringErrorsStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/monitoring/errors/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/monitoring/errors/timeline
-   */
-  getDashboardMonitoringErrorsTimeline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/monitoring/errors/timeline", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/monitoring/errors/unresolve
-   */
-  patchDashboardMonitoringErrorsUnresolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/monitoring/errors/unresolve", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/monitoring/errors/{id}
-   */
-  getDashboardMonitoringErrorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/monitoring/errors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/notification-deliveries
    */
   getDashboardNotificationDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3200,6 +1701,13 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardOperationsAudit(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/operations/audit", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/operations/audit/application
+   */
+  getDashboardOperationsAuditApplication(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/operations/audit/application", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -3336,69 +1844,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/pages
-   */
-  getDashboardPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/pages", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/pages
-   */
-  postDashboardPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/pages", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/pages/{id}
-   */
-  deleteDashboardPagesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/pages/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/pages/{id}
-   */
-  patchDashboardPagesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/pages/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/posts
-   */
-  getDashboardPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/posts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/posts
-   */
-  postDashboardPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/posts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/posts/{id}
-   */
-  getDashboardPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/posts/{id}
-   */
-  deleteDashboardPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/posts/{id}
-   */
-  patchDashboardPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/queries
    */
   getDashboardQueries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3410,6 +1855,104 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardQueriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/queries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/batches
+   */
+  getDashboardQueueBatches(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/batches", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/batches/{id}
+   */
+  getDashboardQueueBatchesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/batches/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/batches/{id}/cancel
+   */
+  postDashboardQueueBatchesIdCancel(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/batches/{id}/cancel", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/dlq
+   */
+  getDashboardQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/dlq
+   */
+  deleteDashboardQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/dlq/{id}/retry
+   */
+  postDashboardQueueDlqIdRetry(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/dlq/{id}/retry", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/failed
+   */
+  deleteDashboardQueueFailed(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/failed", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/failed/{id}
+   */
+  deleteDashboardQueueFailedId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/failed/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/metrics
+   */
+  getDashboardQueueMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/metrics", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/pause
+   */
+  postDashboardQueuePause(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/pause", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/queue/quarantine
+   */
+  getDashboardQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/quarantine
+   */
+  postDashboardQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/queue/quarantine/{jobName}
+   */
+  deleteDashboardQueueQuarantineJobName(input: { "jobName": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/queue/quarantine/{jobName}", input ?? {}, [{"name":"jobName","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/queue/resume
+   */
+  postDashboardQueueResume(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/queue/resume", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -3581,13 +2124,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/search
-   */
-  getDashboardSearch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/search", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/search-engine
    */
   getDashboardSearchEngine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3665,31 +2201,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/stats
+   * POST /api/dashboard/source/commands/run
    */
-  getDashboardStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/tags
-   */
-  getDashboardTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/tags
-   */
-  postDashboardTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/tags/{id}
-   */
-  deleteDashboardTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  postDashboardSourceCommandsRun(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/source/commands/run", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -3742,6 +2257,69 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/dashboard/webhooks/deliveries/{id}/redeliver
+   */
+  postDashboardWebhooksDeliveriesIdRedeliver(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/webhooks/deliveries/{id}/redeliver", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/webhooks/endpoints
+   */
+  getDashboardWebhooksEndpoints(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/webhooks/endpoints", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/webhooks/endpoints
+   */
+  postDashboardWebhooksEndpoints(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/webhooks/endpoints", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/webhooks/endpoints/{id}
+   */
+  deleteDashboardWebhooksEndpointsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/webhooks/endpoints/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/webhooks/endpoints/{id}
+   */
+  patchDashboardWebhooksEndpointsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/webhooks/endpoints/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/webhooks/endpoints/{id}/deliveries
+   */
+  getDashboardWebhooksEndpointsIdDeliveries(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/webhooks/endpoints/{id}/deliveries", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/webhooks/endpoints/{id}/rotate
+   */
+  postDashboardWebhooksEndpointsIdRotate(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/webhooks/endpoints/{id}/rotate", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/webhooks/endpoints/{id}/test
+   */
+  postDashboardWebhooksEndpointsIdTest(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/webhooks/endpoints/{id}/test", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/webhooks/events
+   */
+  getDashboardWebhooksEvents(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/webhooks/events", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/data/activity
    */
   getDataActivity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3767,6 +2345,41 @@ export function createClient(config: ClientConfig) {
    */
   getDataUsers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/data/users", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/desktop/download
+   */
+  getDesktopDownload(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/desktop/download", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/desktop/updates.json
+   */
+  getDesktopUpdatesJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/desktop/updates.json", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/devices/
+   */
+  getDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/devices/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/devices/
+   */
+  postDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/devices/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/devices/{id}
+   */
+  deleteDevicesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/devices/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -3798,38 +2411,59 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * feedback.store
+   * GET /api/health/backup
    */
-  feedbackStore(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/feedback/{token}", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
+  getHealthBackup(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/health/backup", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/forms/{uuid}
+   * GET /api/health/data
    */
-  getFormsUuid(input: { "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/forms/{uuid}", input ?? {}, [{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  getHealthData(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/health/data", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/forms/{uuid}/submissions
+   * GET /api/health/search/eu
    */
-  postFormsUuidSubmissions(input: { "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/forms/{uuid}/submissions", input ?? {}, [{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  getHealthSearchEu(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/health/search/eu", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /api/forms/{uuid}/uploads
+   * GET /api/health/search/na
    */
-  postFormsUuidUploads(input: { "uuid": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/forms/{uuid}/uploads", input ?? {}, [{"name":"uuid","in":"path","required":true}], null, "application/json", [], options)
+  getHealthSearchNa(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/health/search/na", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /api/hello
+   * GET /api/health/tiles
    */
-  getHello(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/hello", {}, [], null, "application/json", [], options)
+  getHealthTiles(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/health/tiles", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/internal/replica/invalidate
+   */
+  postInternalReplicaInvalidate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/internal/replica/invalidate", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/legal/terms/
+   */
+  getLegalTerms(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/legal/terms/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/legal/terms/accept
+   */
+  postLegalTermsAccept(input: { body: { "version": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/legal/terms/accept", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -3854,66 +2488,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/monitoring/errors
+   * newsletter.webhooks
    */
-  getMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/monitoring/errors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/monitoring/errors
-   */
-  deleteMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/monitoring/errors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/monitoring/errors/group
-   */
-  getMonitoringErrorsGroup(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/monitoring/errors/group", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/monitoring/errors/ignore
-   */
-  patchMonitoringErrorsIgnore(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/monitoring/errors/ignore", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/monitoring/errors/resolve
-   */
-  patchMonitoringErrorsResolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/monitoring/errors/resolve", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/monitoring/errors/stats
-   */
-  getMonitoringErrorsStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/monitoring/errors/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/monitoring/errors/timeline
-   */
-  getMonitoringErrorsTimeline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/monitoring/errors/timeline", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/monitoring/errors/unresolve
-   */
-  patchMonitoringErrorsUnresolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/monitoring/errors/unresolve", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/monitoring/errors/{id}
-   */
-  getMonitoringErrorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/monitoring/errors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  newsletterWebhooks(input: { "provider": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/newsletter/webhooks/{provider}", input ?? {}, [{"name":"provider","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -3945,17 +2523,143 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/orders/offers/accept
+   * GET /api/overlays/
    */
-  postOrdersOffersAccept(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/orders/offers/accept", {}, [], null, "application/json", [], options)
+  getOverlays(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/overlays/", {}, [], null, "application/problem+json", [], options)
   },
 
   /**
-   * POST /api/orders/offers/decline
+   * POST /api/overlays/
    */
-  postOrdersOffersDecline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/orders/offers/decline", {}, [], null, "application/json", [], options)
+  postOverlays(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/api/overlays/", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/overlays/import
+   */
+  postOverlaysImport(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/overlays/import", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /api/overlays/{id}
+   */
+  deleteOverlaysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "DELETE", "/api/overlays/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * PATCH /api/overlays/{id}
+   */
+  patchOverlaysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PATCH", "/api/overlays/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/playground/retrieve/{id}
+   */
+  getPlaygroundRetrieveId(input: { "id": string; "session_token"?: string; "language"?: string; "include"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/api/playground/retrieve/{id}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"session_token","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/playground/reverse
+   */
+  getPlaygroundReverse(input?: { "lat"?: number; "lng"?: number; "radius"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/api/playground/reverse", input ?? {}, [{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"radius","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/playground/search
+   */
+  getPlaygroundSearch(input?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "debug"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/api/playground/search", input ?? {}, [{"name":"q","in":"query","required":false},{"name":"proximity","in":"query","required":false},{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"bbox","in":"query","required":false},{"name":"countries","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"debug","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/playground/suggest
+   */
+  getPlaygroundSuggest(input?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "session_token"?: string; "debug"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/api/playground/suggest", input ?? {}, [{"name":"q","in":"query","required":false},{"name":"proximity","in":"query","required":false},{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"bbox","in":"query","required":false},{"name":"countries","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"session_token","in":"query","required":false},{"name":"debug","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/playground/verify
+   */
+  postPlaygroundVerify(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/playground/verify", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/projects/
+   */
+  getProjects(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/projects/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/
+   */
+  postProjects(input: { body: { "name": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/projects/{project}
+   */
+  patchProjectsProject(input: { "project": string; body?: { "name"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/projects/{project}", input ?? {}, [{"name":"project","in":"path","required":true}], {"required":false,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/{project}/archive
+   */
+  postProjectsProjectArchive(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/{project}/archive", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/projects/{project}/keys
+   */
+  getProjectsProjectKeys(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/projects/{project}/keys", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/{project}/keys
+   */
+  postProjectsProjectKeys(input: { "project": string; body: { "name": string; "kind": "publishable" | "secret" } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/{project}/keys", input ?? {}, [{"name":"project","in":"path","required":true}], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/projects/{project}/keys/{key}
+   */
+  patchProjectsProjectKeysKey(input: { "project": string; "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/projects/{project}/keys/{key}", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/{project}/keys/{key}/revoke
+   */
+  postProjectsProjectKeysKeyRevoke(input: { "project": string; "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/{project}/keys/{key}/revoke", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/{project}/keys/{key}/rotate
+   */
+  postProjectsProjectKeysKeyRotate(input: { "project": string; "key": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/{project}/keys/{key}/rotate", input ?? {}, [{"name":"project","in":"path","required":true},{"name":"key","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/projects/{project}/restore
+   */
+  postProjectsProjectRestore(input: { "project": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/projects/{project}/restore", input ?? {}, [{"name":"project","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4015,13 +2719,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/reviews/submit
-   */
-  postReviewsSubmit(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/reviews/submit", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/serverless
    */
   getServerless(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4043,6 +2740,125 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/sso/check
+   */
+  getSsoCheck(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/sso/check", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/sso/connections
+   */
+  getSsoConnections(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/sso/connections", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/sso/connections
+   */
+  postSsoConnections(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/sso/connections", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /api/sso/connections/{id}
+   */
+  deleteSsoConnectionsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/api/sso/connections/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/sso/{id}/acs
+   */
+  postSsoIdAcs(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/sso/{id}/acs", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/sso/{id}/metadata.xml
+   */
+  getSsoIdMetadataXml(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/sso/{id}/metadata.xml", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/sso/{id}/oidc/callback
+   */
+  postSsoIdOidcCallback(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/sso/{id}/oidc/callback", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /api/sso/{id}/verify-domain
+   */
+  postSsoIdVerifyDomain(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/api/sso/{id}/verify-domain", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /api/status
+   */
+  getStatus(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/status", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/styles/
+   */
+  getStyles(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/styles/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/styles/
+   */
+  postStyles(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/styles/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/styles/{id}
+   */
+  deleteStylesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/styles/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/styles/{id}
+   */
+  patchStylesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/styles/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/styles/{id}/publish
+   */
+  postStylesIdPublish(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/styles/{id}/publish", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/styles/{id}/restore
+   */
+  postStylesIdRestore(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/styles/{id}/restore", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/support/identity
+   */
+  getSupportIdentity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/support/identity", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team
+   */
+  getTeam(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/team", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/team-invitation-links/{token}
    */
   getTeamInvitationLinksToken(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4050,10 +2866,276 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/team-invitations
+   */
+  getTeamInvitations(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }> }>> {
+    return request(config, "GET", "/api/team-invitations", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team-invitations/{id}
+   */
+  getTeamInvitationsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "GET", "/api/team-invitations/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/team-invitations/{token}/accept
    */
   postTeamInvitationsTokenAccept(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/team-invitations/{token}/accept", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team-members
+   */
+  getTeamMembers(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }> }>> {
+    return request(config, "GET", "/api/team-members", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team-members/{id}
+   */
+  getTeamMembersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "GET", "/api/team-members/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team/export
+   */
+  getTeamExport(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/team/export", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team/security
+   */
+  getTeamSecurity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/team/security", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/team/security
+   */
+  patchTeamSecurity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/team/security", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/team/settings
+   */
+  getTeamSettings(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/team/settings", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/team/settings
+   */
+  patchTeamSettings(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/team/settings", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/teams
+   */
+  getTeams(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }> }>> {
+    return request(config, "GET", "/api/teams", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/teams/{id}
+   */
+  getTeamsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "GET", "/api/teams/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/teams/{id}
+   */
+  deleteTeamsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "DELETE", "/api/teams/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/teams/{id}
+   */
+  patchTeamsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "PATCH", "/api/teams/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams/{id}/invitations
+   */
+  postTeamsIdInvitations(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams/{id}/invitations", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/teams/{id}/invitations/{invitationId}
+   */
+  deleteTeamsIdInvitationsInvitationId(input: { "id": string; "invitationId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/teams/{id}/invitations/{invitationId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"invitationId","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams/{id}/invitations/{invitationId}/resend
+   */
+  postTeamsIdInvitationsInvitationIdResend(input: { "id": string; "invitationId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams/{id}/invitations/{invitationId}/resend", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"invitationId","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams/{id}/leave
+   */
+  postTeamsIdLeave(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams/{id}/leave", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/teams/{id}/members/{memberId}
+   */
+  deleteTeamsIdMembersMemberId(input: { "id": string; "memberId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/teams/{id}/members/{memberId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"memberId","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/teams/{id}/members/{memberId}
+   */
+  patchTeamsIdMembersMemberId(input: { "id": string; "memberId": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/teams/{id}/members/{memberId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"memberId","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/teams/{id}/people
+   */
+  getTeamsIdPeople(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/teams/{id}/people", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams/{id}/switch
+   */
+  postTeamsIdSwitch(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams/{id}/switch", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams/{id}/transfer-ownership
+   */
+  postTeamsIdTransferOwnership(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/teams/{id}/transfer-ownership", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/usage
+   */
+  getUsage(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/usage", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/usage/keys
+   */
+  getUsageKeys(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/usage/keys", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/usage/requests
+   */
+  getUsageRequests(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/usage/requests", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/users
+   */
+  getUsers(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }> }>> {
+    return request(config, "GET", "/api/users", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/users
+   */
+  postUsers(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "POST", "/api/users", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/users/{id}
+   */
+  getUsersId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "GET", "/api/users/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/v1/usage
+   */
+  getV1Usage(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/v1/usage", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/webhooks/
+   */
+  getWebhooks(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/webhooks/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/webhooks/
+   */
+  postWebhooks(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/webhooks/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/webhooks/events
+   */
+  getWebhooksEvents(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/webhooks/events", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/webhooks/{endpoint}
+   */
+  deleteWebhooksEndpoint(input: { "endpoint": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/webhooks/{endpoint}", input ?? {}, [{"name":"endpoint","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/webhooks/{endpoint}
+   */
+  patchWebhooksEndpoint(input: { "endpoint": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/webhooks/{endpoint}", input ?? {}, [{"name":"endpoint","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/webhooks/{endpoint}/deliveries
+   */
+  getWebhooksEndpointDeliveries(input: { "endpoint": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/webhooks/{endpoint}/deliveries", input ?? {}, [{"name":"endpoint","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/webhooks/{endpoint}/deliveries/{delivery}/redeliver
+   */
+  postWebhooksEndpointDeliveriesDeliveryRedeliver(input: { "endpoint": string; "delivery": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/webhooks/{endpoint}/deliveries/{delivery}/redeliver", input ?? {}, [{"name":"endpoint","in":"path","required":true},{"name":"delivery","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/webhooks/{endpoint}/rotate-secret
+   */
+  postWebhooksEndpointRotateSecret(input: { "endpoint": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/webhooks/{endpoint}/rotate-secret", input ?? {}, [{"name":"endpoint","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/webhooks/{endpoint}/test
+   */
+  postWebhooksEndpointTest(input: { "endpoint": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/webhooks/{endpoint}/test", input ?? {}, [{"name":"endpoint","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4148,6 +3230,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /auth/passkeys/confirmation/options
+   */
+  postAuthPasskeysConfirmationOptions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/auth/passkeys/confirmation/options", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /auth/passkeys/registration
    */
   postAuthPasskeysRegistration(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4166,6 +3255,13 @@ export function createClient(config: ClientConfig) {
    */
   deleteAuthPasskeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "DELETE", "/auth/passkeys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /auth/passkeys/{id}
+   */
+  patchAuthPasskeysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/auth/passkeys/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4197,227 +3293,59 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /cms/authors
+   * GET /compat/google/maps/api/geocode/json
    */
-  getCmsAuthors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/authors", {}, [], null, "application/json", [], options)
+  getCompatGoogleMapsApiGeocodeJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/google/maps/api/geocode/json", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * POST /cms/authors
+   * GET /compat/google/maps/api/place/autocomplete/json
    */
-  postCmsAuthors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/authors", {}, [], null, "application/json", [], options)
+  getCompatGoogleMapsApiPlaceAutocompleteJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/google/maps/api/place/autocomplete/json", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /cms/authors/{id}
+   * GET /compat/google/maps/api/place/details/json
    */
-  getCmsAuthorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/authors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getCompatGoogleMapsApiPlaceDetailsJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/google/maps/api/place/details/json", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * DELETE /cms/authors/{id}
+   * GET /compat/mapbox/directions/v5/mapbox/{profile}/{coordinates}
    */
-  deleteCmsAuthorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/authors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getCompatMapboxDirectionsV5MapboxProfileCoordinates(input: { "profile": string; "coordinates": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/mapbox/directions/v5/mapbox/{profile}/{coordinates}", input ?? {}, [{"name":"profile","in":"path","required":true},{"name":"coordinates","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * PATCH /cms/authors/{id}
+   * GET /compat/mapbox/search/searchbox/v1/forward
    */
-  patchCmsAuthorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/authors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getCompatMapboxSearchSearchboxV1Forward(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/mapbox/search/searchbox/v1/forward", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /cms/categories
+   * GET /compat/mapbox/search/searchbox/v1/retrieve/{id}
    */
-  getCmsCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/categories", {}, [], null, "application/json", [], options)
+  getCompatMapboxSearchSearchboxV1RetrieveId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/mapbox/search/searchbox/v1/retrieve/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
-   * POST /cms/categories
+   * GET /compat/mapbox/search/searchbox/v1/reverse
    */
-  postCmsCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/categories", {}, [], null, "application/json", [], options)
+  getCompatMapboxSearchSearchboxV1Reverse(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/mapbox/search/searchbox/v1/reverse", {}, [], null, "application/json", [], options)
   },
 
   /**
-   * GET /cms/categories/{id}
+   * GET /compat/mapbox/search/searchbox/v1/suggest
    */
-  getCmsCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /cms/categories/{id}
-   */
-  deleteCmsCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/categories/{id}
-   */
-  patchCmsCategoriesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/categories/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/comments
-   */
-  getCmsComments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/comments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /cms/comments
-   */
-  postCmsComments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/comments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/comments/{id}
-   */
-  getCmsCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /cms/comments/{id}
-   */
-  deleteCmsCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/comments/{id}
-   */
-  patchCmsCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/dashboard
-   */
-  getCmsDashboard(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/dashboard", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/files
-   */
-  getCmsFiles(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/files", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/pages
-   */
-  getCmsPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/pages", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /cms/pages
-   */
-  postCmsPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/pages", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /cms/pages/{id}
-   */
-  deleteCmsPagesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/pages/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/pages/{id}
-   */
-  patchCmsPagesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/pages/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/posts
-   */
-  getCmsPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/posts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /cms/posts
-   */
-  postCmsPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/posts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/posts/{id}
-   */
-  getCmsPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /cms/posts/{id}
-   */
-  deleteCmsPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/posts/{id}
-   */
-  patchCmsPostsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/posts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/posts/{id}/views
-   */
-  patchCmsPostsIdViews(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/posts/{id}/views", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/tags
-   */
-  getCmsTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /cms/tags
-   */
-  postCmsTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/cms/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /cms/tags/{id}
-   */
-  getCmsTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/cms/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /cms/tags/{id}
-   */
-  deleteCmsTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/cms/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /cms/tags/{id}
-   */
-  patchCmsTagsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/cms/tags/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  getCompatMapboxSearchSearchboxV1Suggest(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/compat/mapbox/search/searchbox/v1/suggest", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4435,136 +3363,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /dashboard/cms/authors
-   */
-  getDashboardCmsAuthors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/authors", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/cms/categories
-   */
-  getDashboardCmsCategories(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/categories", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/cms/comments
-   */
-  getDashboardCmsComments(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/comments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/cms/pages
-   */
-  getDashboardCmsPages(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/pages", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/cms/posts
-   */
-  getDashboardCmsPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/posts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/cms/tags
-   */
-  getDashboardCmsTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/cms/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/coupons
-   */
-  getDashboardCommerceCoupons2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/coupons", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/customers
-   */
-  getDashboardCommerceCustomers2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/customers", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/delivery
-   */
-  getDashboardCommerceDelivery2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/delivery", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/discounts
-   */
-  getDashboardCommerceDiscounts2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/discounts", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/gift-cards
-   */
-  getDashboardCommerceGiftCards2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/gift-cards", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/orders
-   */
-  getDashboardCommerceOrders2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/orders", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/payments
-   */
-  getDashboardCommercePayments2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/payments", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/products
-   */
-  getDashboardCommerceProducts2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/products", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/reviews
-   */
-  getDashboardCommerceReviews2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/reviews", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/taxes
-   */
-  getDashboardCommerceTaxes2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/taxes", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/commerce/upsells
-   */
-  getDashboardCommerceUpsells2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/commerce/upsells", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /dashboard/health
    */
   getDashboardHealth2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/dashboard/health", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/home
-   */
-  getDashboardHome2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/home", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4579,48 +3381,6 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardSettings(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/dashboard/settings", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/stats
-   */
-  getDashboardStats2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /delivery/pings
-   */
-  postDeliveryPings(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/delivery/pings", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /delivery/routes/{id}/start
-   */
-  postDeliveryRoutesIdStart(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/delivery/routes/{id}/start", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /delivery/stops/{id}/complete
-   */
-  postDeliveryStopsIdComplete(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/delivery/stops/{id}/complete", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /delivery/stops/{id}/fail
-   */
-  postDeliveryStopsIdFail(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/delivery/stops/{id}/fail", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /delivery/stops/{id}/start
-   */
-  postDeliveryStopsIdStart(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/delivery/stops/{id}/start", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4691,6 +3451,20 @@ export function createClient(config: ClientConfig) {
    */
   postDisableTwoFactor(input: { body: { "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/disable-two-factor", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * email.change
+   */
+  emailChange(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/email/change/{token}", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * email.resend
+   */
+  emailResend(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/email/verification-notification", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4775,6 +3549,20 @@ export function createClient(config: ClientConfig) {
    */
   getInfrastructureServers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/infrastructure/servers", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /integrations/shopify/install
+   */
+  postIntegrationsShopifyInstall(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/integrations/shopify/install", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /integrations/shopify/uninstall
+   */
+  postIntegrationsShopifyUninstall(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/integrations/shopify/uninstall", {}, [], null, "application/problem+json", [], options)
   },
 
   /**
@@ -4918,10 +3706,66 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * PATCH /me
+   */
+  patchMe(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/me", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /me/data-export
    */
   getMeDataExport(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/me/data-export", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /me/email
+   */
+  postMeEmail(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/me/email", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PUT /me/password
+   */
+  putMePassword(input: { body: { "current_password": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PUT", "/me/password", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/sessions
+   */
+  getMeSessions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/sessions", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/sessions/{id}
+   */
+  deleteMeSessionsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/sessions/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/social-accounts
+   */
+  getMeSocialAccounts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/social-accounts", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /me/social-accounts/{id}
+   */
+  deleteMeSocialAccountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/me/social-accounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /me/teams
+   */
+  getMeTeams(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/me/teams", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -5009,24 +3853,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /payments/checkout/{id}
-   */
-  postPaymentsCheckoutId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/payments/checkout/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * POST /payments/create-invoice-subscription/{id}
    */
   postPaymentsCreateInvoiceSubscriptionId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/payments/create-invoice-subscription/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /payments/create-payment-intent/{id}
-   */
-  postPaymentsCreatePaymentIntentId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/payments/create-payment-intent/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5069,20 +3899,6 @@ export function createClient(config: ClientConfig) {
    */
   getPaymentsFetchCustomerId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/payments/fetch-customer/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /payments/fetch-product/{id}
-   */
-  getPaymentsFetchProductId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/payments/fetch-product/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /payments/fetch-transaction-history/{id}
-   */
-  getPaymentsFetchTransactionHistoryId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/payments/fetch-transaction-history/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -5146,6 +3962,104 @@ export function createClient(config: ClientConfig) {
    */
   postPaymentsUserDefaultPaymentMethodId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/payments/user-default-payment-method/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/batches
+   */
+  getQueueBatches(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/batches", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/batches/{id}
+   */
+  getQueueBatchesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/batches/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/batches/{id}/cancel
+   */
+  postQueueBatchesIdCancel(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/batches/{id}/cancel", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/dlq
+   */
+  getQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/dlq
+   */
+  deleteQueueDlq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/dlq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/dlq/{id}/retry
+   */
+  postQueueDlqIdRetry(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/dlq/{id}/retry", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/failed
+   */
+  deleteQueueFailed(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/failed", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/failed/{id}
+   */
+  deleteQueueFailedId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/failed/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/metrics
+   */
+  getQueueMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/metrics", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/pause
+   */
+  postQueuePause(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/pause", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /queue/quarantine
+   */
+  getQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/quarantine
+   */
+  postQueueQuarantine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/quarantine", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /queue/quarantine/{jobName}
+   */
+  deleteQueueQuarantineJobName(input: { "jobName": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/queue/quarantine/{jobName}", input ?? {}, [{"name":"jobName","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /queue/resume
+   */
+  postQueueResume(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/queue/resume", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -5233,10 +4147,647 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /sitemap.xml
+   * GET /two-factor
    */
-  getSitemapXml(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/sitemap.xml", {}, [], null, "application/json", [], options)
+  getTwoFactor(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/two-factor", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /two-factor/recovery-codes
+   */
+  postTwoFactorRecoveryCodes(input: { body: { "code": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/two-factor/recovery-codes", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * GET /v1/
+   */
+  getV1(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/accounts
+   */
+  getV1Accounts(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/accounts", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/accounts
+   */
+  postV1Accounts(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/accounts", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/accounts/usage
+   */
+  getV1AccountsUsage(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/accounts/usage", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/accounts/{id}
+   */
+  deleteV1AccountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/accounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * PATCH /v1/accounts/{id}
+   */
+  patchV1AccountsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PATCH", "/v1/accounts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/accounts/{id}/keys
+   */
+  getV1AccountsIdKeys(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/accounts/{id}/keys", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/accounts/{id}/keys
+   */
+  postV1AccountsIdKeys(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/accounts/{id}/keys", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/accounts/{id}/keys/{keyId}
+   */
+  deleteV1AccountsIdKeysKeyId(input: { "id": string; "keyId": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/accounts/{id}/keys/{keyId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"keyId","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/accounts/{id}/suspend
+   */
+  postV1AccountsIdSuspend(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/accounts/{id}/suspend", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/accounts/{id}/unsuspend
+   */
+  postV1AccountsIdUnsuspend(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/accounts/{id}/unsuspend", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/attribution
+   */
+  getV1Attribution(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/attribution", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/autocomplete.js
+   */
+  getV1AutocompleteJs(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/autocomplete.js", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/autocomplete/{version}
+   */
+  getV1AutocompleteVersion(input: { "version": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/autocomplete/{version}", input ?? {}, [{"name":"version","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/batch
+   */
+  postV1Batch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/v1/batch", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/batch/{id}
+   */
+  getV1BatchId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/batch/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/batch/{id}
+   */
+  deleteV1BatchId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "DELETE", "/v1/batch/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/batch/{id}/results
+   */
+  getV1BatchIdResults(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/batch/{id}/results", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/boundaries
+   */
+  getV1Boundaries(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/boundaries", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/boundaries/{id}
+   */
+  getV1BoundariesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/boundaries/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/boundaries/{id}/geojson
+   */
+  getV1BoundariesIdGeojson(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/boundaries/{id}/geojson", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/categories
+   */
+  getV1Categories(input?: { "language"?: string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/categories", input ?? {}, [{"name":"language","in":"query","required":false}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/datasets
+   */
+  getV1Datasets(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/datasets", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/datasets
+   */
+  postV1Datasets(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/datasets", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/datasets/{id}
+   */
+  getV1DatasetsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/datasets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/datasets/{id}
+   */
+  deleteV1DatasetsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/datasets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * PATCH /v1/datasets/{id}
+   */
+  patchV1DatasetsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PATCH", "/v1/datasets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/datasets/{id}/export
+   */
+  getV1DatasetsIdExport(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/datasets/{id}/export", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/datasets/{id}/features
+   */
+  getV1DatasetsIdFeatures(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/datasets/{id}/features", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/datasets/{id}/features
+   */
+  postV1DatasetsIdFeatures(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/datasets/{id}/features", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/datasets/{id}/features/{featureId}
+   */
+  getV1DatasetsIdFeaturesFeatureId(input: { "id": string; "featureId": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/datasets/{id}/features/{featureId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"featureId","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * PUT /v1/datasets/{id}/features/{featureId}
+   */
+  putV1DatasetsIdFeaturesFeatureId(input: { "id": string; "featureId": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PUT", "/v1/datasets/{id}/features/{featureId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"featureId","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/datasets/{id}/features/{featureId}
+   */
+  deleteV1DatasetsIdFeaturesFeatureId(input: { "id": string; "featureId": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/datasets/{id}/features/{featureId}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"featureId","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/datasets/{id}/import
+   */
+  postV1DatasetsIdImport(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/datasets/{id}/import", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/directions
+   */
+  getV1Directions(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/directions", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/directions
+   */
+  postV1Directions(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/directions", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/elevation
+   */
+  getV1Elevation(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/elevation", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/elevation
+   */
+  postV1Elevation(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/elevation", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/exports
+   */
+  postV1Exports(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/exports", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/exports/{id}
+   */
+  getV1ExportsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/exports/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/exports/{id}/download
+   */
+  getV1ExportsIdDownload(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/exports/{id}/download", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/extracts
+   */
+  postV1Extracts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/v1/extracts", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/extracts/{id}
+   */
+  getV1ExtractsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/extracts/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/extracts/{id}/download
+   */
+  getV1ExtractsIdDownload(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/extracts/{id}/download", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/feedback
+   */
+  postV1Feedback(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/v1/feedback", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/fonts/{fontstack}/{range}
+   */
+  getV1FontsFontstackRange(input: { "fontstack": string; "range": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/fonts/{fontstack}/{range}", input ?? {}, [{"name":"fontstack","in":"path","required":true},{"name":"range","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/geocode/bulk
+   */
+  postV1GeocodeBulk(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/geocode/bulk", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/geofences
+   */
+  getV1Geofences(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/geofences", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/geofences
+   */
+  postV1Geofences(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/geofences", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/geofences/evaluate
+   */
+  postV1GeofencesEvaluate(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/geofences/evaluate", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/geofences/{id}
+   */
+  getV1GeofencesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/geofences/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/geofences/{id}
+   */
+  deleteV1GeofencesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/geofences/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * PATCH /v1/geofences/{id}
+   */
+  patchV1GeofencesId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PATCH", "/v1/geofences/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/geofences/{id}/states
+   */
+  getV1GeofencesIdStates(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/geofences/{id}/states", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/ip
+   */
+  getV1Ip(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/ip", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/ip/{address}
+   */
+  getV1IpAddress(input: { "address": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/ip/{address}", input ?? {}, [{"name":"address","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/isochrone
+   */
+  getV1Isochrone(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/isochrone", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/match
+   */
+  postV1Match(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/match", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/matrix
+   */
+  postV1Matrix(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/matrix", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/mcp
+   */
+  postV1Mcp(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/mcp", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/openapi.json
+   */
+  getV1OpenapiJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/openapi.json", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/optimize
+   */
+  postV1Optimize(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/optimize", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/overlays/
+   */
+  getV1Overlays(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/overlays/", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/overlays/
+   */
+  postV1Overlays(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/v1/overlays/", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/overlays/import
+   */
+  postV1OverlaysImport(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/overlays/import", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/overlays/{id}
+   */
+  deleteV1OverlaysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "DELETE", "/v1/overlays/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * PATCH /v1/overlays/{id}
+   */
+  patchV1OverlaysId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "PATCH", "/v1/overlays/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/postcodes/{country}/{code}
+   */
+  getV1PostcodesCountryCode(input: { "country": string; "code": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/postcodes/{country}/{code}", input ?? {}, [{"name":"country","in":"path","required":true},{"name":"code","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/retrieve/{id}
+   */
+  getV1RetrieveId(input: { "id": string; "session_token"?: string; "language"?: string; "include"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/v1/retrieve/{id}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"session_token","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/reverse
+   */
+  getV1Reverse(input?: { "lat"?: number; "lng"?: number; "radius"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/v1/reverse", input ?? {}, [{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"radius","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/search
+   */
+  getV1Search(input?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "include"?: string; "debug"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/v1/search", input ?? {}, [{"name":"q","in":"query","required":false},{"name":"proximity","in":"query","required":false},{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"bbox","in":"query","required":false},{"name":"countries","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"include","in":"query","required":false},{"name":"debug","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/sprites/{version}/{file}
+   */
+  getV1SpritesVersionFile(input: { "version": string; "file": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/sprites/{version}/{file}", input ?? {}, [{"name":"version","in":"path","required":true},{"name":"file","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/static/{style}/{position}/{size}
+   */
+  getV1StaticStylePositionSize(input: { "style": string; "position": string; "size": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/static/{style}/{position}/{size}", input ?? {}, [{"name":"style","in":"path","required":true},{"name":"position","in":"path","required":true},{"name":"size","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/styles
+   */
+  getV1Styles(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/styles", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/styles/{owner}/{spec}
+   */
+  getV1StylesOwnerSpec(input: { "owner": string; "spec": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/styles/{owner}/{spec}", input ?? {}, [{"name":"owner","in":"path","required":true},{"name":"spec","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/styles/{spec}
+   */
+  getV1StylesSpec(input: { "spec": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/styles/{spec}", input ?? {}, [{"name":"spec","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/suggest
+   */
+  getV1Suggest(input?: { "q"?: string; "proximity"?: string; "lat"?: string; "lng"?: string; "bbox"?: string; "countries"?: string; "language"?: string; "types"?: string; "categories"?: string; "limit"?: string; "session_token"?: string; "debug"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {
+    return request(config, "GET", "/v1/suggest", input ?? {}, [{"name":"q","in":"query","required":false},{"name":"proximity","in":"query","required":false},{"name":"lat","in":"query","required":false},{"name":"lng","in":"query","required":false},{"name":"bbox","in":"query","required":false},{"name":"countries","in":"query","required":false},{"name":"language","in":"query","required":false},{"name":"types","in":"query","required":false},{"name":"categories","in":"query","required":false},{"name":"limit","in":"query","required":false},{"name":"session_token","in":"query","required":false},{"name":"debug","in":"query","required":false},{"name":"format","in":"query","required":false},{"name":"fields","in":"query","required":false}], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/terrain.json
+   */
+  getV1TerrainJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/terrain.json", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/tilequery/{coordinates}
+   */
+  getV1TilequeryCoordinates(input: { "coordinates": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/tilequery/{coordinates}", input ?? {}, [{"name":"coordinates","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/tiles.json
+   */
+  getV1TilesJson(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/tiles.json", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/tilesets
+   */
+  postV1Tilesets(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/tilesets", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/tilesets/{id}
+   */
+  getV1TilesetsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/tilesets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * DELETE /v1/tilesets/{id}
+   */
+  deleteV1TilesetsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "DELETE", "/v1/tilesets/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/tilesets/{id}/tiles.json
+   */
+  getV1TilesetsIdTilesJson(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/tilesets/{id}/tiles.json", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/tilesets/{id}/v{version}/{z}/{x}/{y}
+   */
+  getV1TilesetsIdVVersionZXY(input: { "id": string; "version": string; "z": string; "x": string; "y": string }, options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/tilesets/{id}/v{version}/{z}/{x}/{y}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"version","in":"path","required":true},{"name":"z","in":"path","required":true},{"name":"x","in":"path","required":true},{"name":"y","in":"path","required":true}], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/timezone
+   */
+  getV1Timezone(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/timezone", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/tokens
+   */
+  postV1Tokens(options?: RequestOptions): Promise<ApiResult<Record<string, unknown> | null>> {
+    return request(config, "POST", "/v1/tokens", {}, [], null, "application/json, application/problem+json", [], options)
+  },
+
+  /**
+   * GET /v1/usage
+   */
+  getV1Usage2(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/v1/usage", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/verify
+   */
+  postV1Verify(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/verify", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
+   * POST /v1/verify/bulk
+   */
+  postV1VerifyBulk(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "POST", "/v1/verify/bulk", {}, [], null, "application/problem+json", [], options)
   },
 
   /**
@@ -5244,6 +4795,13 @@ export function createClient(config: ClientConfig) {
    */
   postVerifyAuthentication(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/verify-authentication", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * email.verify
+   */
+  emailVerify(input: { "id": string; "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/verify-email/{id}/{token}", input ?? {}, [{"name":"id","in":"path","required":true},{"name":"token","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**

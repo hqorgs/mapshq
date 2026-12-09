@@ -77,6 +77,14 @@ export default {
     // also read `access_token`. The playground runs on the signed-in session,
     // which its `auth` middleware already documents.
     openapi: {
+      info: {
+        title: 'MapsHQ API',
+        version: '1.0.0',
+        description: 'Address autocomplete, forward & reverse geocoding, verification, batch geocoding, vector tiles, and routing across North America and Europe.',
+      },
+      servers: [
+        { url: 'https://api.mapshq.org', description: 'Production API' },
+      ],
       securitySchemes: {
         mapsHqKey: {
           type: 'apiKey',
