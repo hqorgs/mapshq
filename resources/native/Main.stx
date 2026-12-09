@@ -92,8 +92,14 @@ onMount(async () => {
       selectSection('Playground')
   })
 
+  const stopShortcut = craft?.desktop?.onGlobalShortcut?.((ev: { id: string }) => {
+    if (ev.id === 'summon-quick-geocode')
+      void craft.desktop?.statusItem?.show('quick-geocode')
+  })
+
   onDestroy(() => {
     stopCommand?.()
+    stopShortcut?.()
   })
 })
 </script>

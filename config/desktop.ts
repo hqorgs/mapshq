@@ -17,10 +17,31 @@ export default {
     version: '0.1.0',
     url: apiUrl,
     nativeScreensDir: 'resources/native',
-    nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings'],
+    nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings', 'QuickGeocode'],
     initialScreen: 'Main',
     maps: true,
     shareStorage: { auth_token: 'auth.token' },
+    statusItems: [
+      {
+        id: 'quick-geocode',
+        icon: 'mappin.and.ellipse',
+        tooltip: 'MapsHQ Quick Geocode',
+        popover: {
+          screen: 'QuickGeocode',
+          width: 340,
+          height: 380,
+        },
+        menu: [
+          { id: 'open-studio', label: 'Open MapsHQ Studio' },
+          { id: 'settings', label: 'Settings...', shortcut: 'cmd+,' },
+          { separator: true },
+          { id: 'quit', label: 'Quit MapsHQ Studio', shortcut: 'cmd+q' },
+        ],
+      },
+    ],
+    globalShortcuts: [
+      { id: 'summon-quick-geocode', accelerator: 'cmd+shift+space' },
+    ],
     window: {
       width: 1180,
       height: 760,

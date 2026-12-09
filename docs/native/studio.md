@@ -34,5 +34,9 @@ Output lands in `storage/framework/desktop/macos/`.
 ## Screens
 
 - `resources/native/SignIn.stx` — Keychain sign-in against `/login`
-- `resources/native/Main.stx` — Sidebar shell, navigation, and native app menus
+- `resources/native/Main.stx` — Sidebar shell, navigation, global shortcut listener, and native app menus
+- `resources/native/Overview.stx` — Current-period usage stats and native SVG charts (`/api/usage`)
+- `resources/native/Keys.stx` — Selectable API key table, create-key modal with one-time copy, rotate, and revoke
+- `resources/native/Playground.stx` — Live address autocomplete popover, native vector map, ranking inspector, and copy-as-curl
+- `resources/native/QuickGeocode.stx` — Menu-bar status item popover summoned by a configurable global hotkey (`cmd+shift+space`)
 - `resources/native/Settings.stx` — Account summary, API base URL, sign-out, and Quick Geocode preferences
