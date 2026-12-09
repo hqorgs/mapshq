@@ -222,9 +222,13 @@ describe('locales (#130)', () => {
     })
     expect(silent).toEqual([])
 
-    const german = await render('security.stx', 'de')
+    const securityDe = await render('security.stx', 'de')
+    expect(securityDe).toContain(de.get('security.page_title')!)
+    expect(securityDe).not.toContain(de.get('common.english_only')!)
+
+    const german = await render('legal/sla.stx', 'de')
     expect(german).toContain(de.get('common.english_only')!)
-    const english = await render('security.stx', 'en')
+    const english = await render('legal/sla.stx', 'en')
     expect(english).not.toContain(en.get('common.english_only')!)
   }, 60_000)
 
