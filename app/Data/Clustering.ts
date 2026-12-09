@@ -190,7 +190,7 @@ SELECT
   list(DISTINCT a.postcode) FILTER (WHERE a.postcode IS NOT NULL) AS postcodes,
   list(DISTINCT a.street_alt) FILTER (WHERE a.street_alt IS NOT NULL) AS street_alts,
   count(a.number) AS n_addr,
-  avg(a.lat) AS lat, avg(a.lon) AS lon,
+  round(avg(a.lat), 7) AS lat, round(avg(a.lon), 7) AS lon,
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
   max(loc.n) AS locality_addresses,
   -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
