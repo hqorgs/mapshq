@@ -35,6 +35,7 @@ export const actions = {
   'Actions/Admin/LiveReleaseAction': '../../../app/Actions/Admin/LiveReleaseAction.ts',
   'Actions/Admin/ResumeBuildAction': '../../../app/Actions/Admin/ResumeBuildAction.ts',
   'Actions/Admin/ReviewCorrectionAction': '../../../app/Actions/Admin/ReviewCorrectionAction.ts',
+  'Actions/Admin/RollbackReleaseAction': '../../../app/Actions/Admin/RollbackReleaseAction.ts',
   'Actions/Admin/ShowBuildAction': '../../../app/Actions/Admin/ShowBuildAction.ts',
   'Actions/Admin/ShowSourceAction': '../../../app/Actions/Admin/ShowSourceAction.ts',
   'Actions/Admin/StartBuildAction': '../../../app/Actions/Admin/StartBuildAction.ts',

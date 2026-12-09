@@ -229,6 +229,7 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.get('/sources/{id}', 'Actions/Admin/ShowSourceAction')
   route.get('/coverage', 'Actions/Admin/AdminCoverageAction')
   route.get('/release', 'Actions/Admin/LiveReleaseAction')
+  route.post('/release/rollback', 'Actions/Admin/RollbackReleaseAction')
   // Address corrections moderation queue (#152).
   route.get('/corrections', 'Actions/Admin/ListCorrectionsAction')
   route.post('/corrections/{id}/review', 'Actions/Admin/ReviewCorrectionAction')

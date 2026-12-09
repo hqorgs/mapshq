@@ -5,8 +5,10 @@
  * costs (the last finished build's duration at the builder's hourly rate) and
  * is refused while another build holds the builder. Staff only.
  */
-import { buildEstimate } from '~/app/Admin/builds'
-import { listBuilds } from '~/app/Admin/pipeline'
+import { hostname } from 'node:os'
+import { buildEstimate, buildLogHqUrl } from '~/app/Admin/builds'
+import { listBuilds, liveRelease } from '~/app/Admin/pipeline'
+import { readPointer } from '~/app/Search/release'
 import { badge } from '~/resources/data/admin'
 
 definePageMeta({ middleware: ['auth', 'can:access-admin'] })
@@ -14,6 +16,10 @@ definePageMeta({ middleware: ['auth', 'can:access-admin'] })
 const pageTitle = 'Builds'
 const navActive = '/admin/builds'
 const builds = (await listBuilds(100)).map(b => ({ ...b, badge: badge(b.status), href: `/admin/builds/${b.id}` }))
+const live = await liveRelease()
+const pointer = readPointer()
+const boxHost = hostname()
+const logHqUrl = buildLogHqUrl(live.release)
 const estimate = buildEstimate()
 const costText = estimate.estimatedUsd !== null
   ? `About ${estimate.basedOn!.hours} hours of builder time, roughly $${estimate.estimatedUsd.toFixed(2)}, going by build ${estimate.basedOn!.release}.`
@@ -43,9 +49,13 @@ async function act(event: SubmitEvent): Promise<void> {
     status.set('Network error; nothing was started.')
     return
   }
-  const data = await res.json().catch(() => ({})) as { buildId?: number, message?: string, error?: string }
+  const data = await res.json().catch(() => ({})) as { buildId?: number, release?: string, message?: string, error?: string }
   if (res.ok && data.buildId) {
     location.href = `/admin/builds/${data.buildId}`
+    return
+  }
+  if (res.ok && data.release) {
+    location.reload()
     return
   }
   status.set(data.message || data.error || `Refused (${res.status}).`)
@@ -57,6 +67,26 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
 @extends('admin')
 @section('content')
 <PageHeader eyebrow="Operations" title="Index builds" description="The 100 most recent builds, newest first. Scheduled refreshes start themselves (#42); a build can also be started here or with buddy maps:build." />
+
+<Section id="live" title="Live release" width="prose">
+  <div class="flex flex-col gap-3 p-4 border border-line rounded-panel" data-admin="live-release">
+    @if(live.release)
+      <p class="text-fg text-sm">Box <span class="font-mono">{{ boxHost }}</span> is serving <span class="font-mono">{{ live.release }}</span>@if(live.activatedAt) (swapped {{ live.activatedAt }})@endif.</p>
+    @else
+      <p class="text-fg-muted text-sm">Box <span class="font-mono">{{ boxHost }}</span> has no active release pointer yet.</p>
+    @endif
+    @if(logHqUrl)
+      <p class="text-sm"><a href="{{ logHqUrl }}" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover" data-admin="loghq-link">Inspect build and serving logs in LogHQ</a></p>
+    @endif
+    @if(pointer?.previous)
+      <form data-action="/api/admin/release/rollback" data-confirm="Roll back live release {{ live.release }} to {{ pointer.previous.release }}?" class="flex flex-col gap-2 pt-3 border-line border-t" data-admin="rollback-form">
+        <p class="text-fg-muted text-xs">Previous release available for rollback: <span class="font-mono">{{ pointer.previous.release }}</span></p>
+        <label class="text-sm">Rollback reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Roll back to {{ pointer.previous.release }}</button>
+      </form>
+    @endif
+  </div>
+</Section>
 
 <Section id="start" title="Start a build" width="prose">
   @if(estimate.busy)

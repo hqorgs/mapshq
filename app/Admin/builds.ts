@@ -20,6 +20,8 @@ import { reportBuild, SUCCEEDED } from '../Data/BuildReport'
 import { BuildRefused, parseCountries } from '../Data/Orchestration'
 import { blockingBuild } from '../Data/Refresh'
 import IndexBuild from '../Models/IndexBuild'
+import { rollbackRelease } from '../Search/publish'
+import { readPointer } from '../Search/release'
 import { requireReason, recordSupport } from './support'
 
 type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
@@ -142,4 +144,36 @@ export async function cancelAdminBuild(staff: Staff, id: number, rawReason: unkn
   await recordSupport(staff, 'build_cancelled', null, `Cancelled build ${build.release}`, reason, { was: status }, { type: 'IndexBuild', id })
   await reportBuild(id)
   return { buildId: id }
+}
+
+/** LogHQ URL filtered to MapsHQ's channel and an optional release id (#126, #102). */
+export function buildLogHqUrl(release?: string | null): string | null {
+  const base = config.services?.loghq?.url?.replace(/\/$/, '')
+  if (!base)
+    return null
+  const params = new URLSearchParams({ channel: 'mapshq' })
+  if (release)
+    params.set('q', release)
+  return `${base}/logs?${params.toString()}`
+}
+
+/**
+ * Rolls back the live release pointer on this host through the #41 swap path
+ * and records an audited staff action (#126).
+ */
+export async function rollbackAdminRelease(staff: Staff, rawReason: unknown): Promise<{ release: string, previous: string | null, confirmed: boolean }> {
+  const reason = requireReason(rawReason)
+  const before = readPointer()
+  if (!before?.previous)
+    throw new HttpError(409, 'No previous release is recorded on the release pointer to roll back to.')
+  const result = await rollbackRelease({ confirm: false })
+  await recordSupport(
+    staff,
+    'release_rolled_back',
+    null,
+    `Rolled back live release from ${before.release} to ${result.release}`,
+    reason,
+    { from: before.release, to: result.release },
+  )
+  return { release: result.release, previous: result.previous, confirmed: result.confirmed }
 }

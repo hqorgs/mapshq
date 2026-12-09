@@ -319,4 +319,17 @@ describe('admin: builds, sources and coverage (#126)', () => {
     expect((await page('admin/builds/index.stx')).html).toContain('data-trigger="refresh"')
     await gated.delete()
   })
+
+  it('guards live release rollback and links build logs to LogHQ (#126)', async () => {
+    expect((await http.post('/api/admin/release/rollback', { body: { reason: 'test' } })).status).toBe(401)
+    expect((await actingAs(customer).post('/api/admin/release/rollback', { reason: 'test' })).status).toBe(403)
+    expect((await actingAs(staff).post('/api/admin/release/rollback', {})).status).toBe(422)
+    // Current test pointer has no previous release, so rollback refuses cleanly with 409.
+    expect((await actingAs(staff).post('/api/admin/release/rollback', { reason: 'verify rollback check' })).status).toBe(409)
+
+    const { html } = await page('admin/builds/index.stx')
+    expect(html).toContain('data-admin="live-release"')
+    expect(html).toContain('data-admin="loghq-link"')
+    expect(html).toContain('channel=mapshq')
+  })
 })
