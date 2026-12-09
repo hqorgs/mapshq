@@ -726,3 +726,9 @@ auth:
     closeUncopiedTitle: 'Ohne Kopieren schließen?'
     closeUncopiedDescription: 'Dieses persönliche Zugriffstoken wird nach dem Schließen dieses Dialogs nicht erneut angezeigt.'
     closeAnyway: 'Trotzdem schließen'
+
+api_reference:
+  page_title: 'API-Referenz'
+  page_description: 'Interaktive OpenAPI-3.1-Referenz für MapsHQ v1: Adress-Autovervollständigung, Geokodierung, Verifizierung, Batch, Vektorkacheln und Routing.'
+  eyebrow: 'OpenAPI-3.1-Referenz'
+  heading: 'MapsHQ API-Referenz'

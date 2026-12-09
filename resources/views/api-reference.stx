@@ -10,12 +10,15 @@
  * panel that calls the API with the user's publishable key or `MAPS_DEMO_KEY`.
  */
 import { loadPublicV1OpenApi, TRY_IT_PRESETS } from '~/app/Support/v1OpenApi'
+import { translator } from '~/app/Support/i18n'
 import mapshq from '~/config/mapshq'
 
+const tr = await translator()
 const navActive = '/api-reference'
-const pageTitle = 'API Reference'
-const pageDescription = 'Interactive OpenAPI 3.1 reference for MapsHQ v1: address autocomplete, geocoding, verification, batch, vector tiles and routing.'
+const pageTitle = tr.t('api_reference.page_title')
+const pageDescription = tr.t('api_reference.page_description')
 const canonicalPath = '/api-reference'
+const englishOnly = true
 
 const apiUrl = String(mapshq.demo.apiUrl || 'https://api.mapshq.org').replace(/\/+$/, '')
 const v1Spec = loadPublicV1OpenApi()
@@ -121,8 +124,8 @@ async function runTryIt() {
 <section class="mx-auto px-4 py-10 sm:px-6 max-w-6xl" aria-labelledby="api-ref-title">
   <div class="flex flex-wrap gap-6 items-start justify-between pb-8 border-b border-line">
     <div class="max-w-3xl">
-      <p class="font-medium text-accent text-sm">OpenAPI 3.1 Reference</p>
-      <h1 id="api-ref-title" class="mt-2 font-semibold text-3xl text-fg tracking-tight sm:text-4xl">MapsHQ API Reference</h1>
+      <p class="font-medium text-accent text-sm">{{ tr.t('api_reference.eyebrow') }}</p>
+      <h1 id="api-ref-title" class="mt-2 font-semibold text-3xl text-fg tracking-tight sm:text-4xl">{{ tr.t('api_reference.heading') }}</h1>
       <p class="mt-3 text-base text-fg-muted">
         Generated directly from MapsHQ route definitions and action validations ({{ endpointCount }} endpoints under <code>/v1</code>).
         Authenticate requests with a publishable or secret key in the <code>X-MapsHQ-Key</code> header.

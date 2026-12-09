@@ -726,3 +726,9 @@ auth:
     closeUncopiedTitle: 'Close without copying token?'
     closeUncopiedDescription: 'This personal access token will not be shown again once you close this dialog.'
     closeAnyway: 'Close anyway'
+
+api_reference:
+  page_title: 'API Reference'
+  page_description: 'Interactive OpenAPI 3.1 reference for MapsHQ v1: address autocomplete, geocoding, verification, batch, vector tiles and routing.'
+  eyebrow: 'OpenAPI 3.1 Reference'
+  heading: 'MapsHQ API Reference'

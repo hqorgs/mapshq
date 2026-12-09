@@ -42,7 +42,7 @@ export const footerGroups: NavGroup[] = [
     key: 'nav.groups.developers',
     links: [
       { label: 'Docs', key: 'nav.docs', href: '/docs' },
-      { label: 'API reference', key: 'nav.api_reference', href: '/docs/api' },
+      { label: 'API reference', key: 'nav.api_reference', href: '/api-reference' },
       { label: 'Data sources', key: 'nav.data_sources', href: '/attributions' },
     ],
   },
