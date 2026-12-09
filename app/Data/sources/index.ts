@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { OPENADDRESSES_BATCH_BASE, OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
 import { prepareUsNad, US_NAD_INPUT_COLUMNS, US_NAD_VERSION_KEY, usNadReleaseUrl } from './us-nad'
@@ -175,6 +176,20 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[US_NAD_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('USDOT NAD input has no release in its metadata; stage the file prepareUsNad writes')
+      return version
+    },
+  },
+  openaddresses: {
+    name: 'openaddresses',
+    providers: ['openaddresses'],
+    input: version => `${OPENADDRESSES_BATCH_BASE}/collections?release=${encodeURIComponent(version)}`,
+    s3: false,
+    inputColumns: OPENADDRESSES_INPUT_COLUMNS,
+    sourceSlugs: openAddressesRulesForCountry,
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[OPENADDRESSES_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('OpenAddresses input has no release in its metadata; stage the file prepareOpenAddresses writes')
       return version
     },
   },
