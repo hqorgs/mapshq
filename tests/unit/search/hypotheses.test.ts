@@ -187,6 +187,20 @@ describe('ambiguity rules', () => {
     }
   })
 
+  it('adds a GB reading when uncontextualized US directionals would otherwise hide non-US English streets (#51)', () => {
+    const hypotheses = buildHypotheses('east road finchley')
+    expect(hypotheses.map(h => [h.country, h.reason, h.search.text])).toEqual([
+      ['US', 'primary', 'e rd finchley'],
+      ['GB', 'other-profile', 'east rd finchley'],
+    ])
+    // Explicit US context stays strictly on US.
+    expect(buildHypotheses('east road finchley', { countries: ['US'] }).map(h => [h.country, h.search.text])).toEqual([
+      ['US', 'e rd finchley'],
+    ])
+    // Without directionals or UK postcodes, GB collapses into US with no extra search.
+    expect(buildHypotheses('baker road finchley')).toHaveLength(1)
+  })
+
   it('returns nothing for an empty query', () => {
     expect(buildHypotheses('')).toEqual([])
     expect(buildHypotheses('  , ')).toEqual([])

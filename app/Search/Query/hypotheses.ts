@@ -380,5 +380,21 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
     const other = classify(query, secondary.profile)
     add(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context))
   }
+  else if (
+    out.length < MAX_HYPOTHESES
+    && primary!.profile.code === DEFAULT_COUNTRY
+    && (primary!.source === 'default' || primary!.source === 'language')
+  ) {
+    // Without explicit country, proximity, or IP context, US-specific word
+    // contractions (e.g. `east` → `e`) can miss non-North-American English
+    // streets indexed without directional shortening (`east rd` in GB, #51).
+    // Adding a GB reading when it differs stays within MAX_HYPOTHESES and
+    // collapses away via `sameHypothesis` whenever both profiles agree.
+    const gb = profileFor('GB')
+    if (gb) {
+      const other = classify(query, gb)
+      add(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context))
+    }
+  }
   return out
 }
