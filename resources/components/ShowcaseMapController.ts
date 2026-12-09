@@ -176,32 +176,18 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
       theme: dark() ? 'dark' : 'light',
       ...(options.tiles ? { baseUrl: options.tiles } : {}),
     })
-    // The halo round the globe and the space behind it. Zoomed in, the light
-    // style has no fog: over pale buildings it reads as a white-out.
-    let atmosphereKey = ''
+    // The halo round the globe, the space behind it and the sky over a
+    // tilted city, in the page's colours.
     const atmosphere = (): void => {
       if (!map)
         return
-      const far = map.getZoom() < 6
-      const key = `${dark() ? 'dark' : 'light'}:${far ? 'far' : 'near'}`
-      if (key === atmosphereKey)
-        return
-      atmosphereKey = key
-      const setSky = map.setSky.bind(map) as (sky: unknown) => unknown
-      const setFog = map.setFog.bind(map) as (fog: unknown) => unknown
       if (dark()) {
-        setSky({ 'sky-color': '#0b1026', 'horizon-color': '#4a5d9a' })
-        setFog(far
-          ? { 'color': '#2a3a6e', 'space-color': '#070b1c', 'horizon-blend': 0.14 }
-          : { 'color': '#1a2340', 'space-color': '#070b1c', 'horizon-blend': 0.03 })
-      }
-      else if (far) {
-        setSky({ 'sky-color': '#9cc8f5', 'horizon-color': '#e8f1fb' })
-        setFog({ 'color': '#ffffff', 'space-color': '#dbe7f3', 'horizon-blend': 0.16 })
+        map.setSky({ 'sky-color': '#0b1026', 'horizon-color': '#4a5d9a' })
+        map.setFog({ 'color': '#2a3a6e', 'space-color': '#070b1c', 'horizon-blend': 0.14 })
       }
       else {
-        setSky(null)
-        setFog(null)
+        map.setSky({ 'sky-color': '#9cc8f5', 'horizon-color': '#e8f1fb' })
+        map.setFog({ 'color': '#ffffff', 'space-color': '#dbe7f3', 'horizon-blend': 0.16 })
       }
     }
     map = new maps.Map(el.map, {
@@ -219,12 +205,9 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
     } as ConstructorParameters<MapModule['Map']>[1])
     maps.control.navigation().addTo(map)
     atmosphere()
-    map.on('zoomend', atmosphere)
-    map.on('moveend', atmosphere)
     const stopTheme = options.onThemeChange?.(() => {
       map?.setTheme(dark() ? 'dark' : 'light')
       map?.setStyle(basemap())
-      atmosphereKey = ''
       atmosphere()
     })
     if (stopTheme)

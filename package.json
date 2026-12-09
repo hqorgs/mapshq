@@ -84,7 +84,7 @@
     "@stacksjs/components": "0.2.1024",
     "better-dx": "^0.2.44",
     "bun-plugin-stx": "0.2.1024",
-    "ts-maps": "^0.5.22"
+    "ts-maps": "^0.5.23"
   },
   "overrides": {
     "ts-images": "0.2.35",
