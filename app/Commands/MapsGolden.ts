@@ -12,6 +12,7 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
+import type { GoldenSampleMode } from '../Search/goldenSampler'
 import { sampleGoldenRows } from '../Search/goldenSampler'
 import { GOLDEN_BASELINE, GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
 import { readPointer } from '../Search/release'
@@ -20,7 +21,7 @@ import { closeRuntime } from '../Search/runtime'
 const POI_FILE = join(GOLDEN_DIR, 'poi.jsonl')
 const POI_BASELINE = join(GOLDEN_DIR, 'poi-baseline.json')
 
-interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, seed?: string, pois?: boolean }
+interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, mode?: string, seed?: string, pois?: boolean }
 
 export default defineCommand((cli) => {
   cli
@@ -29,6 +30,7 @@ export default defineCommand((cli) => {
     .option('--base-url <url>', 'Query a running API instead of this process')
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
+    .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode', { default: 'address' })
     .option('--seed <n>', 'Seed for sampling and typo variants', { default: '1' })
     .option('--pois', 'Run the points-of-interest rows (tests/golden/poi.jsonl) instead of the address rows')
     .action(async (options: Options) => {
@@ -38,7 +40,7 @@ export default defineCommand((cli) => {
           if (!options.country) throw new Error('--sample needs --country')
           const pointer = readPointer()
           if (!pointer) throw new Error('no active release; run buddy maps:sample --load or buddy maps:load first')
-          const rows = sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed })
+          const rows = sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed, mode: (options.mode ?? 'address') as GoldenSampleMode })
           mkdirSync(GOLDEN_DIR, { recursive: true })
           const file = join(GOLDEN_DIR, `${options.country.toLowerCase()}.jsonl`)
           writeFileSync(file, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`)

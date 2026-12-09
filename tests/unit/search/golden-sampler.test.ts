@@ -57,4 +57,109 @@ describe('golden rows sampled from a release (#59)', () => {
   it('refuses a country with no Tier 2 store in the release', () => {
     expect(() => sampleGoldenRows(dir, { country: 'FR', count: 1 })).toThrow(/no Tier 2 store for FR/)
   })
+
+  it('samples street-only and unit-postcode golden rows for Great Britain (#26)', async () => {
+    const gbDir = mkdtempSync(join(tmpdir(), 'mapshq-golden-gb-'))
+    try {
+      const gbStreets = [
+        JSON.stringify({
+          id: '9001',
+          kind: 'street',
+          name: 'downing street',
+          name_alt: [],
+          locality: ['city of westminster', 'london'],
+          region: ['london'],
+          postcodes: ['sw1a'],
+          country: 'GB',
+          location: [51.5034, -0.1276],
+          bbox: [-0.1276, 51.5034, -0.1276, 51.5034],
+          importance: 500_000,
+          n_addr: 0,
+          d_street: 'Downing Street',
+          d_locality: 'City of Westminster',
+          d_region: 'London',
+          d_postcode: 'SW1A',
+          source: 'os-open-names-gb',
+        }),
+        JSON.stringify({
+          id: '9002',
+          kind: 'street',
+          name: 'baker street',
+          name_alt: [],
+          locality: ['city of westminster', 'london'],
+          region: ['london'],
+          postcodes: ['nw1'],
+          country: 'GB',
+          location: [51.5237, -0.1585],
+          bbox: [-0.1585, 51.5237, -0.1585, 51.5237],
+          importance: 500_000,
+          n_addr: 0,
+          d_street: 'Baker Street',
+          d_locality: 'City of Westminster',
+          d_region: 'London',
+          d_postcode: 'NW1',
+          source: 'os-open-names-gb',
+        }),
+      ]
+      const gbPostcodeAreas = [
+        JSON.stringify({
+          id: '9101',
+          kind: 'postcode',
+          name: 'sw1a',
+          name_alt: [],
+          locality: ['city of westminster'],
+          region: ['london'],
+          postcodes: ['sw1a'],
+          country: 'GB',
+          location: [51.5034, -0.1276],
+          bbox: [-0.1276, 51.5034, -0.1276, 51.5034],
+          importance: 400_000,
+          n_addr: 0,
+          d_street: 'SW1A',
+          d_locality: 'City of Westminster',
+          d_region: 'London',
+          d_postcode: 'SW1A',
+          source: 'os-open-names-gb',
+        }),
+      ]
+      writeFileSync(join(gbDir, 'streets-gb.jsonl'), `${gbStreets.join('\n')}\n`)
+      writeFileSync(join(gbDir, 'postcodes-gb.jsonl'), `${gbPostcodeAreas.join('\n')}\n`)
+      await buildAddressStore([], {
+        outDir: gbDir,
+        shard: 'gb',
+        verify: true,
+        postcodes: [
+          {
+            code: 'SW1A2AA',
+            lat: 51.5034,
+            lon: -0.1276,
+            addresses: 0,
+            min_lon: -0.1276,
+            min_lat: 51.5034,
+            max_lon: -0.1276,
+            max_lat: 51.5034,
+            locality: 'City of Westminster',
+            region: 'London',
+            source: 'os-open-names-gb',
+            streets: [],
+          },
+        ],
+      })
+
+      const streets = sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'street' })
+      expect(streets).toHaveLength(2)
+      expect(streets.every(r => decodeFeatureId(r.expectId!).kind === 'street')).toBe(true)
+
+      const postcodes = sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'postcode' })
+      expect(postcodes).toHaveLength(1)
+      expect(postcodes[0]).toMatchObject({ q: 'sw1a 2aa', country: 'GB', expectId: 'mhq:postcode:9101:SW1A2AA' })
+
+      const mixed = sampleGoldenRows(gbDir, { country: 'GB', count: 2, mode: 'street-and-postcode' })
+      expect(mixed).toHaveLength(2)
+      expect(mixed.map(r => decodeFeatureId(r.expectId!).kind).sort()).toEqual(['postcode', 'street'])
+    }
+    finally {
+      rmSync(gbDir, { recursive: true, force: true })
+    }
+  })
 })
