@@ -5,7 +5,7 @@
  * onto MapsHQ.
  */
 
-import { db } from '@stacksjs/database'
+import { requestStatsReport } from '../Billing/request-stats'
 import Project from '../Models/Project'
 import Team from '../Models/Team'
 import { isInternalAccount } from '../Support/features'
@@ -21,7 +21,7 @@ export interface DogfoodTeamRow {
 }
 
 /** Returns all teams flagged `internal-account` with their projects and 30-day request stats. */
-export async function listDogfoodAccounts(): Promise<DogfoodTeamRow[]> {
+export async function listDogfoodAccounts(now: Date = new Date()): Promise<DogfoodTeamRow[]> {
   const allTeams = await Team.all()
   const internalTeams: Array<{ id: number, name: string }> = []
   for (const team of allTeams) {
@@ -32,7 +32,10 @@ export async function listDogfoodAccounts(): Promise<DogfoodTeamRow[]> {
   if (!internalTeams.length)
     return []
 
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const start = new Date(end.getTime() - 29 * 86_400_000)
+  const from = start.toISOString().slice(0, 10)
+  const to = end.toISOString().slice(0, 10)
   const rows: DogfoodTeamRow[] = []
 
   for (const team of internalTeams) {
@@ -40,38 +43,16 @@ export async function listDogfoodAccounts(): Promise<DogfoodTeamRow[]> {
       .filter((p: any) => !p.archivedAt && !p.archived_at)
       .map((p: any) => ({ id: Number(p.id), uuid: String(p.uuid), name: String(p.name) }))
 
-    let requests30d = 0
-    let errors5xx30d = 0
-    let weightedMs = 0
-    let weightedCount = 0
-
-    try {
-      const stats = await db.selectFrom('request_stats')
-        .select(['requests', 'status_5xx', 'latency_p50_ms'])
-        .where('team_id', '=', team.id)
-        .where('day', '>=', since)
-        .execute() as Array<{ requests?: number, status_5xx?: number, latency_p50_ms?: number | null }>
-
-      for (const s of stats) {
-        const reqs = Number(s.requests ?? 0)
-        requests30d += reqs
-        errors5xx30d += Number(s.status_5xx ?? 0)
-        if (s.latency_p50_ms !== null && s.latency_p50_ms !== undefined && reqs > 0) {
-          weightedMs += Number(s.latency_p50_ms) * reqs
-          weightedCount += reqs
-        }
-      }
-    }
-    catch {}
+    const stats = await requestStatsReport(team.id, { from, to })
 
     rows.push({
       teamId: team.id,
       teamName: team.name,
       projects,
-      requests30d,
-      errors5xx30d,
-      errorRate: requests30d > 0 ? Number((errors5xx30d / requests30d).toFixed(4)) : 0,
-      medianLatencyMs: weightedCount > 0 ? Math.round((weightedMs / weightedCount) * 10) / 10 : null,
+      requests30d: stats.total,
+      errors5xx30d: stats.serverErrors,
+      errorRate: stats.total > 0 ? Number((stats.serverErrors / stats.total).toFixed(4)) : 0,
+      medianLatencyMs: stats.medianMs,
     })
   }
 
