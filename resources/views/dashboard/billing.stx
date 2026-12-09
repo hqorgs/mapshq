@@ -542,6 +542,13 @@ load().then(startRequestedPlan)
         <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Not now</button>
       </div>
     </div>
+    <p class="mt-4 text-fg-muted text-xs" data-billing="legal-links">
+      Subscriptions and overages are governed by the
+      <a href="/legal/terms" class="text-link underline underline-offset-4 hover:text-link-hover">Terms of Service</a>,
+      <a href="/legal/privacy" class="text-link underline underline-offset-4 hover:text-link-hover">Privacy Policy</a>,
+      <a href="/legal/dpa" class="text-link underline underline-offset-4 hover:text-link-hover">Data Processing Addendum</a>, and
+      <a href="/legal/acceptable-use" class="text-link underline underline-offset-4 hover:text-link-hover">Acceptable Use Policy</a>.
+    </p>
   </Section>
 
   <Section title="Payment method" description="The card Stripe charges. Cards are added and changed in Stripe's secure billing portal.">

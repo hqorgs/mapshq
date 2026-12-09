@@ -120,4 +120,23 @@ describe('signing up agrees to the terms (#87)', () => {
     const user = await User.where('email', 'ticked@signup.test').first()
     expect((await actingAs(user).post('/api/projects', { name: 'Day One' })).status).toBe(201)
   })
+
+  it('links to terms, privacy, DPA, and acceptable use from billing checkout, signup, and site footer', async () => {
+    const billingSource = await Bun.file('resources/views/dashboard/billing.stx').text()
+    expect(billingSource).toContain('/legal/terms')
+    expect(billingSource).toContain('/legal/privacy')
+    expect(billingSource).toContain('/legal/dpa')
+    expect(billingSource).toContain('/legal/acceptable-use')
+
+    const registerSource = await Bun.file('resources/views/register.stx').text()
+    expect(registerSource).toContain('terms-url')
+    expect(registerSource).toContain('privacy-url')
+
+    const { footerGroups } = await import('../../../resources/data/navigation')
+    const footerHrefs = footerGroups.flatMap(g => g.links.map(l => l.href))
+    expect(footerHrefs).toContain('/legal/terms')
+    expect(footerHrefs).toContain('/legal/privacy')
+    expect(footerHrefs).toContain('/legal/dpa')
+    expect(footerHrefs).toContain('/legal/acceptable-use')
+  })
 })
