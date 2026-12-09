@@ -17,7 +17,7 @@ export default {
     version: '0.1.0',
     url: apiUrl,
     nativeScreensDir: 'resources/native',
-    nativeScreens: ['Main', 'SignIn', 'Settings'],
+    nativeScreens: ['Main', 'SignIn', 'Overview', 'Settings'],
     initialScreen: 'Main',
     shareStorage: { auth_token: 'auth.token' },
     window: {

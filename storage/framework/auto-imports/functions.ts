@@ -5,6 +5,8 @@ export { signInStudio, signOutStudio, loadQuickGeocodePrefs, saveQuickGeocodePre
 export type { StudioSession, QuickGeocodePrefs, SignInResult } from '../../../resources/functions/native/session'
 export { reportBrowserError } from '../../../resources/functions/reportError'
 export type { ReportBrowserErrorContext } from '../../../resources/functions/reportError'
+export { formatPlanLabel, shapeUsageOverview, buildLinePath, buildEndpointBars } from '../../../resources/functions/usage/series'
+export type { UsagePeriodOption, UsageMeterInput, DailyUsageInput, UsageReportInput, DailySeriesPoint, EndpointBarItem, ShapedUsageOverview, SvgBarRect } from '../../../resources/functions/usage/series'
 export { fetchWebAnalytics, fetchSalesAnalytics, fetchCampaignAnalytics, fetchEventAnalytics, recordAnalyticsEvent, useAnalytics } from '@stacksjs/defaults/functions/analytics.ts'
 export type { AnalyticsOverview, TrafficDataPoint, AnalyticsMetricPoint, PageData, ReferrerData, DeviceData, BrowserData, CountryData, AnalyticsRange, AnalyticsScope, WebAnalyticsResponse, SalesAnalyticsResponse, CampaignAnalyticsResponse, EventAnalyticsResponse, RecordAnalyticsEventInput } from '@stacksjs/defaults/functions/analytics.ts'
 export { resolveApiBaseUrl } from '@stacksjs/defaults/functions/api-url.ts'

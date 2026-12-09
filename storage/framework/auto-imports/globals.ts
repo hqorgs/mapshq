@@ -30,6 +30,10 @@ declare global {
   const NativeApiError: typeof autoImports.NativeApiError
   const nativeCraft: typeof autoImports.nativeCraft
   const reportBrowserError: typeof autoImports.reportBrowserError
+  const formatPlanLabel: typeof autoImports.formatPlanLabel
+  const shapeUsageOverview: typeof autoImports.shapeUsageOverview
+  const buildLinePath: typeof autoImports.buildLinePath
+  const buildEndpointBars: typeof autoImports.buildEndpointBars
 }
 
 export {}

@@ -1,0 +1,164 @@
+<script client>
+import type { ShapedUsageOverview, SvgBarRect, UsagePeriodOption, UsageReportInput } from '../functions/usage/series'
+import { createStudioApi, createStudioSession, getStudioCraft } from '../functions/native/session'
+import { buildEndpointBars, buildLinePath, shapeUsageOverview } from '../functions/usage/series'
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+const period = state<UsagePeriodOption>('this_period')
+const statusView = state<'loading' | 'ready' | 'empty' | 'error'>('loading')
+const errorText = state('')
+const overview = state<ShapedUsageOverview>(shapeUsageOverview({}))
+const requestsPath = state('')
+const sessionsPath = state('')
+const endpointRects = state<SvgBarRect[]>([])
+
+const periodOptions = [
+  { label: 'This period', value: 'this_period' },
+  { label: 'Last period', value: 'last_period' },
+  { label: 'Last 30 days', value: 'last_30_days' },
+]
+
+const requestsStat = derived(() => overview().requests.toLocaleString())
+const sessionsStat = derived(() => overview().sessions.toLocaleString())
+const quotaStat = derived(() => `${overview().quotaPercent}%`)
+const planStat = derived(() => overview().planName)
+
+async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> {
+  statusView.set('loading')
+  errorText.set('')
+  try {
+    const data = await api.get<UsageReportInput>('/api/usage', {
+      query: { daily: 1, period: selected },
+    })
+    const shaped = shapeUsageOverview(data)
+    overview.set(shaped)
+    if (shaped.isEmpty) {
+      requestsPath.set('')
+      sessionsPath.set('')
+      endpointRects.set([])
+      statusView.set('empty')
+      return
+    }
+    requestsPath.set(buildLinePath(shaped.daily.map(d => d.requests)))
+    sessionsPath.set(buildLinePath(shaped.daily.map(d => d.sessions)))
+    endpointRects.set(buildEndpointBars(shaped.endpoints))
+    statusView.set('ready')
+  }
+  catch (err) {
+    errorText.set(err instanceof Error ? err.message : 'Unable to load usage data.')
+    statusView.set('error')
+  }
+}
+
+function changePeriod(next: unknown): void {
+  const val = typeof next === 'string'
+    ? next
+    : String((next as { value?: unknown })?.value ?? 'this_period')
+  if (val === 'this_period' || val === 'last_period' || val === 'last_30_days') {
+    period.set(val)
+    void loadUsage(val)
+  }
+}
+
+onMount(() => {
+  void loadUsage(period())
+  const craft = getStudioCraft()
+  const stopLifecycle = craft?.lifecycle?.onStateChange((nextState: string) => {
+    if (nextState === 'active')
+      void loadUsage(period())
+  })
+  onDestroy(() => {
+    stopLifecycle?.()
+  })
+})
+</script>
+
+<div data-native="ScrollView" class="flex flex-1 p-6">
+  <div data-native="View" class="gap-6">
+    <div data-native="View" class="flex flex-row gap-4 items-center justify-between">
+      <span data-native="Text" testID="overview-title" class="font-bold text-2xl">Overview</span>
+      <div data-native="View" class="flex flex-row gap-3 items-center">
+        <div
+          data-native="Picker"
+          testID="overview-period"
+          :items="periodOptions"
+          :selectedValue="period()"
+          @change="changePeriod($event)"
+        ></div>
+        <button data-native="Button" type="button" testID="overview-refresh" @press="loadUsage(period())">Refresh</button>
+      </div>
+    </div>
+
+    <div data-native="ActivityIndicator" :if="statusView() === 'loading'" testID="overview-loading" :animating="true"></div>
+
+    <div data-native="View" :if="statusView() === 'error'" testID="overview-error" class="gap-2 p-4">
+      <span data-native="Text" class="font-semibold text-red-600">Could not load usage</span>
+      <span data-native="Text" testID="overview-error-message" class="text-sm" :text="errorText()"></span>
+      <button data-native="Button" type="button" testID="overview-retry" @press="loadUsage(period())">Try again</button>
+    </div>
+
+    <div data-native="View" :if="statusView() === 'empty'" testID="overview-empty" class="gap-2 p-6">
+      <span data-native="Text" class="font-semibold text-lg">No usage recorded yet</span>
+      <span data-native="Text" class="text-sm opacity-75">Make your first request with a MapsHQ API key to see period totals and charts here.</span>
+    </div>
+
+    <div data-native="View" :if="statusView() === 'ready'" testID="overview-ready" class="gap-6">
+      <div data-native="View" class="flex flex-row gap-4">
+        <div data-native="View" class="flex-1 gap-1 p-4">
+          <span data-native="Text" class="text-xs opacity-75">Requests</span>
+          <span data-native="Text" testID="stat-requests" class="font-bold text-2xl" :text="requestsStat()"></span>
+        </div>
+        <div data-native="View" class="flex-1 gap-1 p-4">
+          <span data-native="Text" class="text-xs opacity-75">Sessions</span>
+          <span data-native="Text" testID="stat-sessions" class="font-bold text-2xl" :text="sessionsStat()"></span>
+        </div>
+        <div data-native="View" class="flex-1 gap-1 p-4">
+          <span data-native="Text" class="text-xs opacity-75">Quota used</span>
+          <span data-native="Text" testID="stat-quota" class="font-bold text-2xl" :text="quotaStat()"></span>
+        </div>
+        <div data-native="View" class="flex-1 gap-1 p-4">
+          <span data-native="Text" class="text-xs opacity-75">Plan</span>
+          <span data-native="Text" testID="stat-plan" class="font-bold text-2xl" :text="planStat()"></span>
+        </div>
+      </div>
+
+      <div data-native="View" class="gap-2">
+        <span data-native="Text" class="font-semibold text-base">Daily requests &amp; sessions</span>
+        <svg testID="overview-timeseries-chart" viewBox="0 0 480 140" width="480" height="140">
+          <line x1="12" y1="128" x2="468" y2="128" stroke="#94a3b8" stroke-width="1" />
+          <path testID="series-requests" :if="requestsPath()" :d="requestsPath()" fill="none" stroke="#2563eb" stroke-width="2" />
+          <path testID="series-sessions" :if="sessionsPath()" :d="sessionsPath()" fill="none" stroke="#10b981" stroke-width="2" />
+        </svg>
+      </div>
+
+      <div data-native="View" class="gap-2">
+        <span data-native="Text" class="font-semibold text-base">Per-endpoint breakdown</span>
+        <svg testID="overview-endpoint-chart" viewBox="0 0 480 140" width="480" height="140">
+          <line x1="12" y1="128" x2="468" y2="128" stroke="#94a3b8" stroke-width="1" />
+          <rect
+            :for="bar in endpointRects()"
+            :key="bar.key"
+            :x="bar.x"
+            :y="bar.y"
+            :width="bar.width"
+            :height="bar.height"
+            fill="#2563eb"
+          />
+        </svg>
+        <div data-native="View" class="flex flex-row gap-4">
+          <div data-native="View" :for="ep in overview().endpoints" :key="ep.key" class="flex-1 gap-1">
+            <span data-native="Text" class="text-xs opacity-75" :text="ep.label"></span>
+            <span data-native="Text" class="font-semibold text-sm" :text="ep.count.toLocaleString()"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -32,8 +32,8 @@ function selectSection(section: Section): void {
 
 function openSectionScreen(section: Section): void {
   activeSection.set(section)
-  if (section === 'Settings')
-    getStudioCraft()?.navigation.push('Settings')
+  if (section === 'Overview' || section === 'Settings')
+    getStudioCraft()?.navigation.push(section)
 }
 
 async function handleSignOut(): Promise<void> {
