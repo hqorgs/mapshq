@@ -255,6 +255,7 @@
     "UsageEvent": true,
     "UsageNotice": true,
     "User": true,
+    "VerifyBackupJob": true,
     "WaitlistProduct": true,
     "WaitlistRestaurant": true,
     "Websocket": true,

@@ -211,6 +211,7 @@ route.get('/status', 'Actions/Status/GetStatusAction').middleware('throttle:60,1
 // probes report as separate series.
 route.get('/health/data', 'Actions/Health/DataHealthAction').middleware('throttle:60,1').monitor({ expect: [200] })
 route.get('/health/tiles', 'Actions/Health/TileHealthAction').middleware('throttle:60,1').monitor({ expect: [200] })
+route.get('/health/backup', 'Actions/Health/BackupHealthAction').middleware('throttle:60,1').monitor({ expect: [200] })
 for (const region of monitoringRegions())
   route.get(`/health/search/${region}`, async () => healthResponse(await searchProbe(region))).middleware('throttle:60,1').monitor({ expect: [200] })
 

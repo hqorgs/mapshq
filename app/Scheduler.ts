@@ -89,6 +89,9 @@ export default function (): void {
   // competitor facts fall due, then weekly until lastVerified moves forward.
   schedule.job('RemindCompareReviewJob').dailyAt('09:00')
 
+  // Daily throwaway-database restore check of the latest backup dump (#95).
+  schedule.job('VerifyBackupJob').dailyAt('06:00')
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 
