@@ -104,6 +104,7 @@ export const adminGroups: NavGroup[] = [
       { label: 'Builds', href: '/admin/builds', icon: 'i-hugeicons-package' },
       { label: 'Data sources', href: '/admin/sources', icon: 'i-hugeicons-database-01' },
       { label: 'Coverage', href: '/admin/coverage', icon: 'i-hugeicons-maps' },
+      { label: 'Dogfood', href: '/admin/dogfood', icon: 'i-hugeicons-test-tube-01' },
       { label: 'Tiles & instances', href: '/admin/tiles', icon: 'i-hugeicons-server-stack-01' },
       { label: 'Corrections', href: '/admin/corrections', icon: 'i-hugeicons-edit-02' },
     ],

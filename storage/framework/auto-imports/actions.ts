@@ -24,6 +24,7 @@ export const actions = {
   'Actions/Admin/Customers/SuspendCustomerAction': '../../../app/Actions/Admin/Customers/SuspendCustomerAction.ts',
   'Actions/Admin/Customers/UnsuspendCustomerAction': '../../../app/Actions/Admin/Customers/UnsuspendCustomerAction.ts',
   'Actions/Admin/DedicatedInstancesAction': '../../../app/Actions/Admin/DedicatedInstancesAction.ts',
+  'Actions/Admin/DogfoodAction': '../../../app/Actions/Admin/DogfoodAction.ts',
   'Actions/Admin/Flags/ClearRolloutAction': '../../../app/Actions/Admin/Flags/ClearRolloutAction.ts',
   'Actions/Admin/Flags/DecideTeamFlagAction': '../../../app/Actions/Admin/Flags/DecideTeamFlagAction.ts',
   'Actions/Admin/Flags/ListFlagsAction': '../../../app/Actions/Admin/Flags/ListFlagsAction.ts',

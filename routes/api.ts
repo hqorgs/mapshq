@@ -256,6 +256,7 @@ route.group({ prefix: '/admin', middleware: ['auth', 'can:access-admin'] }, () =
   route.post('/abuse/keys/{key}/unthrottle', 'Actions/Admin/Abuse/LiftThrottleAction')
   // Dedicated customer instances (#198) and tile freshness checks (#170).
   route.get('/tile-health', 'Actions/Admin/TileHealthAction')
+  route.get('/dogfood', 'Actions/Admin/DogfoodAction')
   route.get('/instances', 'Actions/Admin/DedicatedInstancesAction')
   route.post('/instances', 'Actions/Admin/DedicatedInstancesAction')
   route.delete('/instances/{id}', 'Actions/Admin/DedicatedInstancesAction')

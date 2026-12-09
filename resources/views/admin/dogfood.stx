@@ -1,0 +1,51 @@
+<script server>
+/**
+ * Dogfood tracking (#113): every internal Stacks / HQ app flagged with
+ * `internal-account`, its projects, and 30-day metered volume and 5xx rate.
+ * Staff only.
+ */
+import { listDogfoodAccounts } from '~/app/Admin/dogfood'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Dogfood apps'
+const navActive = '/admin/dogfood'
+const accounts = await listDogfoodAccounts()
+</script>
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Dogfood apps" description="Internal Stacks and HQ applications using MapsHQ via the internal-account flag (#113). Metered as usual and excluded from revenue." />
+
+<Section id="dogfood-accounts" title="Internal accounts">
+  @if(accounts.length === 0)
+    <p class="text-fg-muted text-sm" data-admin="dogfood-empty">No teams carry the <span class="font-mono">internal-account</span> flag yet. Enable it under Feature flags to track an internal app here.</p>
+  @else
+    <div class="overflow-x-auto bg-panel border border-line rounded-panel" data-admin="dogfood-table">
+      <table class="w-full text-sm">
+        <thead class="text-fg-muted text-left text-xs">
+          <tr class="border-b border-line">
+            <th scope="col" class="px-4 py-3 font-medium">Team</th>
+            <th scope="col" class="px-4 py-3 font-medium">Projects</th>
+            <th scope="col" class="px-4 py-3 font-medium text-right">Requests (30d)</th>
+            <th scope="col" class="px-4 py-3 font-medium text-right">5xx rate</th>
+            <th scope="col" class="px-4 py-3 font-medium text-right">Median latency</th>
+          </tr>
+        </thead>
+        <tbody class="divide-line divide-y">
+          @foreach(accounts as account)
+            <tr>
+              <td class="px-4 py-3 font-medium text-fg">
+                <a href="/admin/customers/{{ account.teamId }}" class="underline underline-offset-4 hover:text-link-hover">{{ account.teamName }}</a>
+              </td>
+              <td class="px-4 py-3 text-fg-muted">{{ account.projects.map(p => p.name).join(', ') || 'None' }}</td>
+              <td class="px-4 py-3 tabular-nums text-fg text-right">{{ account.requests30d.toLocaleString('en-US') }}</td>
+              <td class="px-4 py-3 tabular-nums text-fg text-right">{{ (account.errorRate * 100).toFixed(2) }}%</td>
+              <td class="px-4 py-3 tabular-nums text-fg-muted text-right">{{ account.medianLatencyMs !== null ? `${account.medianLatencyMs} ms` : 'n/a' }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  @endif
+</Section>
+@endsection
