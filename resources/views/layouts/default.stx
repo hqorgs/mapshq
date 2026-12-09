@@ -32,7 +32,7 @@ const tr = await translator()
     <SiteHeader :active="typeof navActive !== 'undefined' ? navActive : ''" />
     <main id="main" tabindex="-1" class="flex-1 w-full">
       @if(typeof englishOnly !== 'undefined' && englishOnly && tr.locale !== 'en')
-      <p class="mx-auto mt-6 px-4 sm:px-6 max-w-6xl text-fg-muted text-sm" data-english-only>{{ tr.t('common.english_only') }}</p>
+      <p class="mt-6 mx-auto px-4 sm:px-6 max-w-6xl text-fg-muted text-sm" data-english-only>{{ tr.t('common.english_only') }}</p>
       <div lang="en">
         @yield('content')
       </div>
