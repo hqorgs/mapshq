@@ -2350,9 +2350,9 @@
         "M145"
       ],
       "b0": {
-        "addresses": 30000000,
-        "streetKeys": 1301741,
-        "estimated": true
+        "addresses": 0,
+        "streetKeys": 880067,
+        "estimated": false
       },
       "licences": [
         "CC-BY-4.0",

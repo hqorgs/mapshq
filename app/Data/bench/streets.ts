@@ -16,13 +16,26 @@ export const LAUNCH_COUNTRIES = [
   'IT', 'LI', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'PT', 'RS', 'SI', 'SK',
 ] as const
 
+/** A gap country's Tier 1 street documents as its own source built them: already split, so never scaled. */
+export interface GapMeasurement {
+  documents: number
+  /** Address points behind them (0 for a street-only source). */
+  addresses: number
+  basis: string
+}
+
 /**
- * Launch countries or regions Overture does not carry. Their rows in the
- * report are estimates from address counts and the measured addresses per
- * street, never measurements.
+ * Launch countries or regions Overture does not carry. A row is an estimate
+ * from an address count and the measured addresses per street until its own
+ * source has been built (#25, #26, #27); then it is that build's measurement.
  */
-export const OVERTURE_GAPS: Array<{ name: string, addresses: number, source: string }> = [
-  { name: 'United Kingdom', addresses: 30_000_000, source: 'about 30M postal delivery points (Royal Mail PAF scale)' },
+export const OVERTURE_GAPS: Array<{ name: string, addresses: number, source: string, measured?: GapMeasurement }> = [
+  {
+    name: 'United Kingdom',
+    addresses: 30_000_000,
+    source: 'about 30M postal delivery points (Royal Mail PAF scale)',
+    measured: { documents: 880_067, addresses: 0, basis: 'OS Open Names 2026-10 (#26): 884,116 named roads, 880,067 street documents after conflation and clustering; Great Britain only, no house-level addresses' },
+  },
   { name: 'Ireland', addresses: 2_200_000, source: 'about 2.2M residential and commercial addresses (Eircode scale)' },
   { name: 'Sweden', addresses: 4_500_000, source: 'about 4.5M addresses' },
   { name: 'Hungary', addresses: 4_500_000, source: 'about 4.5M addresses' },
@@ -107,8 +120,13 @@ export function renderReport(input: { release: string, counts: CountryCount[], s
   const perStreet = measured.addresses / measured.keys
   const lower = split.keys_coarse / split.keys
   const upper = split.keys_fine / split.keys
-  const gapKeys = OVERTURE_GAPS.reduce((s, g) => s + g.addresses / perStreet, 0)
+  const estimated = OVERTURE_GAPS.filter(g => !g.measured)
+  const built = OVERTURE_GAPS.filter(g => g.measured)
+  const gapKeys = estimated.reduce((s, g) => s + g.addresses / perStreet, 0)
+  const gapDocuments = built.reduce((s, g) => s + g.measured!.documents, 0)
   const raw = measured.keys + gapKeys
+  const low = raw * lower + gapDocuments
+  const high = raw * upper + gapDocuments
   const lines = [
     '# Benchmark B0: street documents for North America and Europe',
     '',
@@ -118,8 +136,9 @@ export function renderReport(input: { release: string, counts: CountryCount[], s
     '',
     `- Measured street keys (provisional fold): **${fmt(measured.keys)}** from ${fmt(measured.addresses)} addresses in ${counts.length} countries, ${perStreet.toFixed(1)} addresses per key.`,
     `- Estimated keys for countries Overture lacks: **${fmt(gapKeys)}** (estimates, see below).`,
+    ...(built.length ? [`- Street documents built from the gap countries' own sources: **${fmt(gapDocuments)}** (${built.map(g => g.name).join(', ')}; measured, not scaled by the split factor).`] : []),
     `- 1.5 km split factor, measured on ${split.country}: between **${lower.toFixed(3)}** (6 km cells) and **${upper.toFixed(3)}** (1.5 km cells).`,
-    `- Tier 1 street documents: **${fmt(raw * lower)} to ${fmt(raw * upper)}**, against the gate of 35,000,000: **${raw * upper <= 35e6 ? 'PASS' : raw * lower <= 35e6 ? 'PASS at the lower bound only, recheck with #34' : 'FAIL, reopen #3'}**.`,
+    `- Tier 1 street documents: **${fmt(low)} to ${fmt(high)}**, against the gate of 35,000,000: **${high <= 35e6 ? 'PASS' : low <= 35e6 ? 'PASS at the lower bound only, recheck with #34' : 'FAIL, reopen #3'}**.`,
     '',
     'Distinct counts are exact (`count(DISTINCT ...)`). DuckDB\'s `approx_count_distinct` was tried first and was off by up to 15% on these keys, so it is not used.',
     '',
@@ -136,7 +155,17 @@ export function renderReport(input: { release: string, counts: CountryCount[], s
     '',
     '| Country or region | Addresses (estimate) | Street keys (estimate) | Basis |',
     '|---|---:|---:|---|',
-    ...OVERTURE_GAPS.map(g => `| ${g.name} | ${fmt(g.addresses)} | ${fmt(g.addresses / perStreet)} | ${g.source} |`),
+    ...estimated.map(g => `| ${g.name} | ${fmt(g.addresses)} | ${fmt(g.addresses / perStreet)} | ${g.source} |`),
+    ...(built.length
+      ? [
+          '',
+          '## Measured gap countries',
+          '',
+          '| Country or region | Addresses | Street documents | Basis |',
+          '|---|---:|---:|---|',
+          ...built.map(g => `| ${g.name} | ${fmt(g.measured!.addresses)} | ${fmt(g.measured!.documents)} | ${g.measured!.basis} |`),
+        ]
+      : []),
     '',
     '## Queries',
     '',
