@@ -1,0 +1,45 @@
+# stx address autocomplete (#120)
+
+Integrate MapsHQ into an stx template using stx signals (`state`, `@input`, `@click`) and a publishable key (`mhq_pk_*`).
+
+## Example template
+
+See the full runnable example at [`examples/stx/address-form.stx`](../../examples/stx/address-form.stx).
+
+```html
+<script client>
+import { MapsHQ } from '@mapshq/sdk'
+
+const client = new MapsHQ({ apiKey: 'mhq_pk_your_publishable_key' })
+const query = state('')
+const sessionToken = state(crypto.randomUUID())
+const suggestions = state<Array<{ id: string, text: string }>>([])
+
+async function onInput(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  query.set(value)
+  if (value.trim().length < 3) {
+    suggestions.set([])
+    return
+  }
+  const { results } = await client.suggest({ q: value, session_token: sessionToken() })
+  suggestions.set(results)
+}
+
+async function pick(id: string) {
+  const place = await client.retrieve(id, { session_token: sessionToken() })
+  sessionToken.set(crypto.randomUUID())
+  suggestions.set([])
+  query.set(place.text)
+}
+</script>
+```
+
+## Props & events
+
+| Name | Type | Description |
+|---|---|---|
+| `apiKey` | `string` | Publishable key (`mhq_pk_*`) restricted to your origin |
+| `countries` | `string[]` | Optional ISO-2 country filter |
+| `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
+| `pick(id)` | `Promise<void>` | Retrieves coordinates/components and starts a fresh session token |
