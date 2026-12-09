@@ -2,8 +2,10 @@
 @section('content')
 <script server>
 /**
- * The homepage (#115): what MapsHQ is, a documented request and response,
- * how the two search tiers work, coverage, plans and the developer surface.
+ * The homepage (#115): what MapsHQ is, a live map on its tiles, every family
+ * of endpoints it offers, the typeahead demo, a documented request and
+ * response, how the two search tiers work, coverage, plans and the developer
+ * surface.
  *
  * Every figure comes from resources/data/home.ts, which reads the plans of
  * ADR 0005, the coverage matrix of ADR 0003 and the result shape of ADR 0004.
@@ -17,6 +19,7 @@ import { organizationData, softwareApplicationData } from '~/app/Support/seo'
 import { translator } from '~/app/Support/i18n'
 import mapshq from '~/config/mapshq'
 import { coverageLevelsFor, coverageMap, coverageTotals, endpointsFor, homePlansFor, pipeline, sample, samples } from '~/resources/data/home'
+import { productFamiliesFor, showcaseScenesFor } from '~/resources/data/products'
 
 const tr = await translator()
 const navActive = ''
@@ -37,6 +40,10 @@ const demoKey = String(mapshq.demo.key ?? '')
 const demoCountries = JSON.stringify(mapshq.countries
   .map(code => ({ code, name: tr.country(code) }))
   .sort((a, b) => tr.compare(a.name, b.name)))
+// The platform, family by family, and the showcase map's tour (resources/data/products.ts).
+const productFamilies = productFamiliesFor(tr)
+const showcaseScenes = JSON.stringify(showcaseScenesFor(tr))
+const showcaseMessages = JSON.stringify(Object.fromEntries(['label', 'tour', 'play', 'pause'].map(name => [name, tr.t(`home.showcase.${name}`)])))
 const demoMessages = JSON.stringify(Object.fromEntries([
   'label', 'placeholder', 'country_label', 'all_countries', 'locate', 'locating', 'located', 'locate_failed',
   'hint', 'round_trip', 'no_results', 'error', 'rate_limited', 'map_label', 'result_label', 'confidence',
@@ -45,29 +52,82 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 </script>
 
 {{-- Hero --}}
-<section class="mx-auto pb-16 pt-14 px-4 sm:pb-20 sm:pt-20 sm:px-6 max-w-6xl" aria-labelledby="hero-title">
-  {{-- CommsHQ sends a new subscriber back here with ?subscribed=1 (#129). --}}
-  <p hidden role="status" class="mb-8 p-4 max-w-2xl text-fg bg-surface-raised border border-line rounded-panel" data-subscribed>{{ tr.t('home.hero.subscribed') }}</p>
-  <p class="font-medium text-accent text-sm home-rise">{{ tr.t('home.hero.eyebrow') }}</p>
-  <h1 id="hero-title" class="mt-3 max-w-4xl font-semibold text-4xl text-fg tracking-tight sm:text-5xl home-rise">{{ tr.t('home.hero.title') }}</h1>
+<section class="overflow-hidden relative" aria-labelledby="hero-title">
+  <div class="home-glow" aria-hidden="true"></div>
+  <div class="relative mx-auto pb-12 pt-14 px-4 sm:pb-16 sm:pt-20 sm:px-6 max-w-6xl text-center">
+    {{-- CommsHQ sends a new subscriber back here with ?subscribed=1 (#129). --}}
+    <p hidden role="status" class="mb-8 mx-auto p-4 max-w-2xl text-fg text-left bg-surface-raised border border-line rounded-panel" data-subscribed>{{ tr.t('home.hero.subscribed') }}</p>
+    <p class="inline-flex gap-2 items-center px-3 py-1 font-medium text-accent text-sm bg-accent-soft border border-line rounded-pill home-rise"><span class="size-4 i-hugeicons-maps" aria-hidden="true"></span>{{ tr.t('home.hero.eyebrow') }}</p>
+    <h1 id="hero-title" class="mt-5 mx-auto max-w-4xl font-semibold text-4xl text-fg tracking-tight sm:text-6xl home-rise home-title">{{ tr.t('home.hero.title') }}</h1>
+    <p class="mt-6 mx-auto max-w-3xl text-fg-muted text-lg sm:text-xl home-rise home-rise-2">{{ tr.t('home.hero.lead') }}</p>
+    <div class="flex flex-wrap gap-3 justify-center mt-9 home-rise home-rise-2">
+      <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
+      <a href="#platform" class="inline-flex items-center px-5 py-3 font-medium text-base text-fg hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">{{ tr.t('home.hero.explore') }}</a>
+      <a href="/docs" class="inline-flex items-center px-5 py-3 font-medium text-base text-fg hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">{{ tr.t('home.hero.read_docs') }}</a>
+    </div>
+  </div>
 
-  <div class="grid gap-10 items-start lg:gap-12 lg:grid-cols-12 mt-8 lg:mt-10">
-    <div class="lg:col-span-5 min-w-0 home-rise home-rise-2">
-      <p class="max-w-xl text-fg-muted text-lg">{{ tr.t('home.hero.lead') }}</p>
-      <div class="flex flex-wrap gap-3 mt-8">
-        <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
-        <a href="/docs" class="inline-flex items-center px-5 py-3 font-medium text-base text-fg hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">{{ tr.t('home.hero.read_docs') }}</a>
-      </div>
+  @if(demoKey)
+  {{-- The live map on the MapsHQ tiles: the platform, shown rather than said. --}}
+  <figure class="relative mx-auto pb-14 px-4 sm:pb-20 sm:px-6 max-w-6xl home-rise home-rise-3">
+    <ShowcaseMap api-key="{{ demoKey }}" tiles="{{ mapshq.tiles.baseUrl }}" scenes="{{ showcaseScenes }}" messages="{{ showcaseMessages }}" />
+    <figcaption class="mt-4 text-center text-fg-soft text-sm"><span class="inline-block mr-2 size-2 bg-success-solid rounded-pill align-middle home-live" aria-hidden="true"></span>{{ tr.t('home.showcase.caption') }}</figcaption>
+  </figure>
+  @endif
+</section>
+
+{{-- Status: said once, plainly, before anything is described. --}}
+<div class="bg-content border-line border-y">
+  <p class="flex gap-3 items-start mx-auto px-4 py-4 sm:px-6 max-w-6xl text-fg-muted text-sm">
+    <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-information-circle" aria-hidden="true"></span>
+    <span>{{ tr.t('home.status') }}</span>
+  </p>
+</div>
+
+{{-- The platform: every family of endpoints --}}
+<section id="platform" class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl scroll-mt-20" aria-labelledby="platform-title">
+  <p class="font-medium text-accent text-sm">{{ tr.t('home.products.eyebrow') }}</p>
+  <h2 id="platform-title" class="mt-3 max-w-2xl font-semibold text-3xl text-fg tracking-tight sm:text-4xl">{{ tr.t('home.products.title') }}</h2>
+  <p class="mt-4 max-w-2xl text-fg-muted text-lg">{{ tr.t('home.products.lead') }}</p>
+
+  <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mt-12">
+    @foreach(productFamilies as family)
+      <article class="flex flex-col p-6 bg-panel border border-line rounded-panel hover:border-accent transition-colors home-family" aria-labelledby="family-{{ family.id }}">
+        <span class="grid place-items-center size-11 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-6 {{ family.icon }}"></span></span>
+        <h3 id="family-{{ family.id }}" class="mt-5 font-semibold text-fg text-xl">{{ family.title }}</h3>
+        <p class="mt-2 text-fg-muted">{{ family.body }}</p>
+        <ul class="flex flex-col gap-1 -mx-2 mt-5">
+          @foreach(family.items as item)
+            <li>
+              <a href="{{ item.href }}" class="flex flex-col px-2 py-2 hover:bg-surface-hover rounded-control group">
+                <span class="flex gap-2 items-center justify-between font-medium text-fg text-sm">{{ item.name }}<span class="shrink-0 size-4 text-fg-subtle opacity-0 group-hover:opacity-100 transition-opacity i-hugeicons-arrow-right-02" aria-hidden="true"></span></span>
+                <span class="mt-0.5 font-mono text-fg-soft text-xs truncate">{{ item.request }}</span>
+              </a>
+            </li>
+          @endforeach
+        </ul>
+      </article>
+    @endforeach
+  </div>
+</section>
+
+{{-- Search: the typeahead, live --}}
+<section class="bg-content border-line border-y" aria-labelledby="search-title">
+  <div class="grid gap-10 items-start lg:gap-12 lg:grid-cols-12 mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl">
+    <div class="lg:col-span-5 min-w-0">
+      <p class="font-medium text-accent text-sm">{{ tr.t('home.search.eyebrow') }}</p>
+      <h2 id="search-title" class="mt-3 font-semibold text-3xl text-fg tracking-tight">{{ tr.t('home.search.title') }}</h2>
+      <p class="mt-4 text-fg-muted text-lg">{{ tr.t('home.search.lead') }}</p>
     </div>
 
     @if(demoKey)
-    <div class="lg:col-span-7 min-w-0 home-rise home-rise-3">
+    <div class="lg:col-span-7 min-w-0">
       <LiveDemo api-key="{{ demoKey }}" api-url="{{ mapshq.demo.apiUrl }}" tiles="{{ mapshq.tiles.baseUrl }}" countries="{{ demoCountries }}" messages="{{ demoMessages }}" />
     </div>
     @else
     {{-- Until a demo key is configured (config/mapshq.ts `demo`): an
       illustration of the widget a customer builds, not a live search. --}}
-    <figure class="lg:col-span-7 min-w-0 home-rise home-rise-3">
+    <figure class="lg:col-span-7 min-w-0">
       <div class="overflow-hidden bg-panel border border-line rounded-panel shadow-lg">
         <div class="flex gap-3 items-center px-4 py-4 border-b border-line">
           <span class="shrink-0 size-5 text-fg-soft i-hugeicons-search-01" aria-hidden="true"></span>
@@ -102,14 +162,6 @@ const demoMessages = JSON.stringify(Object.fromEntries([
     @endif
   </div>
 </section>
-
-{{-- Status: said once, plainly, before anything is described. --}}
-<div class="bg-content border-line border-y">
-  <p class="flex gap-3 items-start mx-auto px-4 py-4 sm:px-6 max-w-6xl text-fg-muted text-sm">
-    <span class="shrink-0 mt-px size-5 text-accent i-hugeicons-information-circle" aria-hidden="true"></span>
-    <span>{{ tr.t('home.status') }}</span>
-  </p>
-</div>
 
 {{-- The API: one request, one response --}}
 <section class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl" aria-labelledby="api-title">
@@ -345,17 +397,37 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 .home-swatch-street { opacity: 0.55; }
 .home-swatch-place { opacity: 0.25; }
 
+/* The hero's soft light, and the live dot under the map. */
+.home-glow {
+  position: absolute;
+  inset: -30% -10% auto;
+  height: 90%;
+  background:
+    radial-gradient(40% 50% at 25% 30%, color-mix(in srgb, var(--mhq-color-accent-solid) 22%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 78% 20%, color-mix(in srgb, var(--mhq-color-accent-solid) 14%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.home-title { text-wrap: balance; }
+
 /* The hero settles in once on load, and the caret blinks as a text field's does. */
 @media (prefers-reduced-motion: no-preference) {
   .home-rise { animation: home-rise 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   .home-rise-2 { animation-delay: 80ms; }
   .home-rise-3 { animation-delay: 160ms; }
   .home-caret { animation: home-caret 1.1s steps(1, end) infinite; }
+  .home-live { animation: home-live 2s infinite; }
+  .home-family { transition: border-color 0.2s, transform 0.2s; }
+  .home-family:hover { transform: translateY(-2px); }
 }
 
 @keyframes home-rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes home-live {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mhq-color-success-solid) 60%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 8px transparent; }
 }
 
 @keyframes home-caret {

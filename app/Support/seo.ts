@@ -71,7 +71,7 @@ export function softwareApplicationData(): Record<string, unknown> {
     'name': 'MapsHQ',
     'applicationCategory': 'DeveloperApplication',
     'operatingSystem': 'Any',
-    'description': 'Address autocomplete and geocoding API for North America and Europe, built on open address data.',
+    'description': 'Maps platform for North America and Europe: vector tiles and hosted styles, address autocomplete and geocoding, routing and location data, built on open data.',
     'url': siteUrl(),
     'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD', 'description': 'Free plan' },
   }

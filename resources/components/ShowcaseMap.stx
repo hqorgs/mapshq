@@ -1,0 +1,240 @@
+{{-- The homepage's showcase map: a live tour drawn by ts-maps from the
+  MapsHQ tiles with the demo key, through the globe, 3D buildings, tilequery,
+  the hosted styles and static maps.
+
+  Props: `apiKey`, the publishable demo key (config/mapshq.ts `demo`, which
+  has the `tiles` scope); `tiles`, the tile host; `scenes`, the tour as JSON
+  (resources/data/products.ts `showcaseScenesFor`), and `messages`, the
+  page's words for it (`home.showcase.*`) as JSON.
+
+  What it does in the browser is resources/components/ShowcaseMapController.ts.
+  ts-maps loads with an `import()` written here, so it is a file of its own
+  fetched after the page. The map's space is kept from the start, so nothing
+  moves when it arrives. --}}
+<script server>
+export const apiKey = $props.apiKey || ''
+export const tiles = $props.tiles || ''
+export const scenesJson = $props.scenes || '[]'
+export const messagesJson = $props.messages || '{}'
+const words = JSON.parse(messagesJson)
+export const label = words.label || 'A live map'
+export const tour = words.tour || 'Map tour'
+export const pause = words.pause || 'Pause the tour'
+</script>
+
+<script client>
+import type { ShowcaseMap } from './ShowcaseMapController'
+import { mountShowcaseMap } from './ShowcaseMapController'
+
+const root = useRef<HTMLElement>('root')
+const mapEl = useRef<HTMLDivElement>('mapEl')
+const card = useRef<HTMLElement>('card')
+const tabs = useRef<HTMLElement>('tabs')
+const progress = useRef<HTMLElement>('progress')
+const playButton = useRef<HTMLButtonElement>('playButton')
+// The basemap follows the page's colour mode (#130).
+const colorMode = useDark()
+let showcase: ShowcaseMap | null = null
+
+onMount(() => {
+  const host = root.value
+  if (!host || !mapEl.value || !card.value || !tabs.value || !progress.value || !playButton.value)
+    return
+  const words = JSON.parse(host.dataset.messages || '{}')
+  showcase = mountShowcaseMap({
+    map: mapEl.value,
+    card: card.value,
+    tabs: tabs.value,
+    progress: progress.value,
+    play: playButton.value,
+  }, {
+    apiKey: host.dataset.key || '',
+    tiles: host.dataset.tiles || undefined,
+    scenes: JSON.parse(host.dataset.scenes || '[]'),
+    words: { play: words.play || 'Play', pause: words.pause || 'Pause' },
+    isDark: () => colorMode.isDark,
+    onThemeChange: listener => colorMode.subscribe(listener),
+    // Written here so stx serves it as a file of its own, fetched after the page.
+    load: { map: () => import('ts-maps') },
+  })
+})
+
+onDestroy(() => {
+  showcase?.destroy()
+  showcase = null
+})
+</script>
+
+<div ref="root" data-key="{{ apiKey }}" data-tiles="{{ tiles }}" data-scenes="{{ scenesJson }}" data-messages="{{ messagesJson }}" class="showcase">
+  <div ref="mapEl" class="showcase-map" role="region" aria-label="{{ label }}"></div>
+  <div class="showcase-progress" aria-hidden="true"><div ref="progress"></div></div>
+  <div ref="card" class="showcase-card" aria-live="polite"></div>
+  <div class="showcase-bar" role="toolbar" aria-label="{{ tour }}">
+    <button ref="playButton" type="button" class="is-playing showcase-play" aria-label="{{ pause }}" title="{{ pause }}">
+      <span class="size-4 i-hugeicons-play showcase-icon-play" aria-hidden="true"></span>
+      <span class="size-4 i-hugeicons-pause showcase-icon-pause" aria-hidden="true"></span>
+    </button>
+    <span class="showcase-sep" aria-hidden="true"></span>
+    <div ref="tabs" class="showcase-tabs"></div>
+  </div>
+</div>
+
+<style>
+/*
+ * The showcase: the map full-bleed in a rounded frame, a glass card for the
+ * scene bottom left and the tour's switcher bottom centre. Colours are the
+ * design tokens (resources/assets/styles/tokens.css), so both modes follow.
+ */
+.showcase {
+  position: relative;
+  overflow: hidden;
+  height: min(72vh, 680px);
+  min-height: 460px;
+  border: 1px solid var(--mhq-color-line);
+  border-radius: var(--mhq-radius-panel);
+  background: #0b1026;
+  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--mhq-color-accent-solid) 55%, transparent);
+  isolation: isolate;
+}
+
+.showcase-map { position: absolute; inset: 0; }
+
+.showcase-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 801;
+  height: 3px;
+}
+
+.showcase-progress > div {
+  width: 0;
+  height: 100%;
+  background: var(--mhq-color-accent-solid);
+}
+
+.showcase-card,
+.showcase-bar {
+  position: absolute;
+  z-index: 800;
+  color: var(--mhq-color-fg);
+  background: color-mix(in srgb, var(--mhq-color-panel) 82%, transparent);
+  border: 1px solid var(--mhq-color-line);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+
+.showcase-card {
+  left: 20px;
+  bottom: 84px;
+  width: min(380px, calc(100% - 40px));
+  padding: 18px 20px 16px;
+  border-radius: var(--mhq-radius-panel);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  pointer-events: none;
+}
+
+.showcase-card.is-shown { opacity: 1; transform: none; }
+
+.showcase-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mhq-color-accent);
+}
+
+.showcase-title {
+  margin-top: 6px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.showcase-body {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--mhq-color-fg-muted);
+}
+
+.showcase-code {
+  margin-top: 12px;
+  padding: 9px 11px;
+  font: 0.75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--mhq-color-surface);
+  border-radius: var(--mhq-radius-control);
+}
+
+.showcase-bar {
+  left: 50%;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+.showcase-bar::-webkit-scrollbar { display: none; }
+
+.showcase-tabs { display: flex; gap: 2px; }
+
+.showcase-bar button {
+  flex-shrink: 0;
+  padding: 9px 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--mhq-color-fg-muted);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.showcase-bar button:hover { color: var(--mhq-color-fg); background: var(--mhq-color-surface-hover); }
+.showcase-bar button:focus-visible { outline: 2px solid var(--mhq-color-accent); outline-offset: 1px; }
+
+.showcase-tabs button.is-active {
+  color: var(--mhq-color-accent-ink);
+  background: var(--mhq-color-accent-solid);
+}
+
+.showcase-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+}
+
+.showcase-icon-pause { display: none; }
+.showcase-play.is-playing .showcase-icon-pause { display: block; }
+.showcase-play.is-playing .showcase-icon-play { display: none; }
+
+.showcase-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--mhq-color-line);
+}
+
+@media (max-width: 640px) {
+  .showcase { height: 72vh; min-height: 440px; }
+  .showcase-card { left: 12px; bottom: 104px; padding: 14px 16px 12px; }
+  .showcase-body { display: none; }
+  .showcase-title { font-size: 1rem; }
+  .showcase-bar { bottom: 48px; }
+  .showcase-bar button { padding: 8px 11px; font-size: 0.78rem; }
+}
+</style>
