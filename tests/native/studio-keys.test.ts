@@ -97,8 +97,7 @@ describe('MapsHQ Studio native API Keys screen (#134)', () => {
 
     const table = screen.byTestID('keys-table')!
     expect(table.type).toBe('FlatList')
-    // stx@0.2.1021 lowercases selectionMode until stacksjs/stx#2335 lands
-    expect(table.props.selectionMode ?? table.props.selectionmode).toBe('single')
+    expect(table.props.selectionMode).toBe('single')
     expect(Array.isArray(table.props.columns)).toBe(true)
     expect(table.props.columns.length).toBe(6)
     expect(screen.byTestID('keys-project-picker')).toBeDefined()

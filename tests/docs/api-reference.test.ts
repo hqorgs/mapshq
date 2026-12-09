@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { loadPublicV1OpenApi, TRY_IT_PRESETS } from '../../app/Support/v1OpenApi'
 
 const ROOT = join(import.meta.dir, '..', '..')
@@ -59,4 +60,22 @@ describe('generated /v1 API reference (#119)', () => {
     expect(TRY_IT_PRESETS.some(p => p.path === '/v1/reverse')).toBe(true)
     expect(TRY_IT_PRESETS.some(p => p.path === '/v1/openapi.json')).toBe(true)
   })
+
+  it('server-renders resources/views/api-reference.stx with all /v1 endpoints and zero secret keys in HTML', async () => {
+    const html = await renderTemplate(join(ROOT, 'resources/views/api-reference.stx'), {
+      options: await loadStxConfig(),
+      context: { params: {}, query: {}, __stx_strict_hydration: true },
+    })
+
+    expect(html).toContain('/v1/suggest')
+    expect(html).toContain('/v1/search')
+    expect(html).toContain('/v1/reverse')
+    expect(html).toContain('/v1/directions')
+    expect(html).toContain('/v1/tiles.json')
+    expect(html).toContain('GeocodingResult')
+    expect(html).toContain('X-MapsHQ-Key')
+    expect(html).toContain('data-api-try-it="1"')
+    expect(html).toContain('data-api-reference="1"')
+    expect(html).not.toMatch(/mapshq_sk_[a-zA-Z0-9_-]{8,}/)
+  }, 15_000)
 })
