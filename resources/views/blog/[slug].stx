@@ -5,18 +5,20 @@
  * structured data, `article:*` meta and its own social card.
  */
 import { articleHead, articleScript } from '@stacksjs/cms/article'
-import { formatPostDate, joinNames, loadPost, renderPostBody } from '@stacksjs/cms/blog'
+import { joinNames, loadPost, renderPostBody } from '@stacksjs/cms/blog'
 import { join } from 'node:path'
 import process from 'node:process'
+import { translator } from '~/app/Support/i18n'
 import { signupForm } from '~/app/Support/newsletter'
 import { articleData, postTags, socialImageFor } from '~/app/Support/seo'
 
+const tr = await translator()
 const post = loadPost(params.slug)
 if (!post)
   notFound()
 
 const canonicalPath = post ? `/blog/${post.slug}` : '/blog'
-const pageTitle = post?.title ?? 'Blog'
+const pageTitle = post?.title ?? tr.t('blog.title')
 const pageDescription = post?.description ?? ''
 const navActive = '/blog'
 const authors = post ? post.authors.map(a => a.name).filter(Boolean) : []
@@ -28,12 +30,18 @@ const article = post ? { publishedTime: post.date, ...(updated ? { modifiedTime:
 const pageImage = post?.image || socialImageFor(canonicalPath)
 const structuredData = post ? articleData({ title: post.title, description: post.description, path: canonicalPath, publishedTime: post.date, modifiedTime: updated, authors: authors.length ? authors : ['MapsHQ'], image: pageImage, tags }) : undefined
 const html = post ? renderPostBody(post.body, { publicDir: join(process.cwd(), 'public') }) : ''
-const day = post ? formatPostDate(post.date) : ''
+const day = post ? tr.date(post.date) : ''
 const byline = joinNames(authors)
+const minReadLabel = post ? tr.t('blog.min_read', { minutes: post.minutes }) : ''
+const bylineLabel = byline ? tr.t('blog.by_author', { byline }) : ''
+const blogLinkLabel = tr.t('blog.title')
+const subscribeHeading = tr.t('blog.subscribe_heading')
+const allPostsLabel = tr.t('blog.all_posts')
+const changelogLabel = tr.t('blog.changelog')
 const styles = articleHead()
 const script = articleScript()
 const signup = await signupForm()
-// Written in English only for now; on another locale the layout says so (#130).
+// Post prose is written in English; on another locale the layout says so (#130).
 const englishOnly = true
 </script>
 
@@ -42,19 +50,19 @@ const englishOnly = true
 @if(post)
 {!! styles !!}
 <article class="mx-auto px-4 py-10 sm:px-6 max-w-3xl" data-post="{{ post.slug }}">
-  <p class="mb-4 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Blog</a></p>
+  <p class="mb-4 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ blogLinkLabel }}</a></p>
   <header class="pb-6 border-b border-line">
     <h1 class="font-semibold text-3xl text-fg tracking-tight sm:text-4xl">{{ post.title }}</h1>
     @if(post.description)<p class="mt-3 text-fg-muted text-lg">{{ post.description }}</p>@endif
-    <p class="mt-4 text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ day }}</time> · {{ post.minutes }} min read@if(byline) · By {{ byline }}@endif</p>
+    <p class="mt-4 text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ day }}</time> · {{ minReadLabel }}@if(bylineLabel) · {{ bylineLabel }}@endif</p>
     @if(tags.length)
       <p class="flex flex-wrap gap-2 mt-3" data-post="tags">@foreach(tags as tag)<span class="px-2 py-0.5 text-fg-muted text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>@endforeach</p>
     @endif
   </header>
   <div class="mt-8"><Prose>{!! html !!}</Prose></div>
   <footer class="mt-12">
-    <SubscribeForm action="{{ signup?.submitUrl ?? '' }}" heading="Get new posts by email" />
-    <p class="mt-6 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">All posts</a> · <a href="/changelog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Changelog</a></p>
+    <SubscribeForm action="{{ signup?.submitUrl ?? '' }}" heading="{{ subscribeHeading }}" />
+    <p class="mt-6 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ allPostsLabel }}</a> · <a href="/changelog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ changelogLabel }}</a></p>
   </footer>
 </article>
 {!! script !!}

@@ -6,9 +6,12 @@
  * the token is single-use and expires after config/auth.ts
  * `passwordReset.expire` minutes.
  */
-const pageTitle = 'Choose a new password'
+import { translator } from '~/app/Support/i18n'
+
+const tr = await translator()
+const pageTitle = tr.t('auth.pages.reset_password_title')
 const noindex = true
-// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
+// Auth containers read locales/*.yml `auth.*` once stacksjs/stacks@af4a4db914 (#3661) is released.
 const englishOnly = true
 </script>
 
