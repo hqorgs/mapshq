@@ -1,12 +1,8 @@
 /**
  * MapsHQ Model Context Protocol (MCP) JSON-RPC 2.0 server (#189).
  *
- * Exposes four strictly-typed geocoding tools over both stdio (local agent use)
- * and hosted Streamable HTTP (`POST /v1/mcp`):
- *   - `geocode`
- *   - `reverse_geocode`
- *   - `verify_address`
- *   - `suggest_addresses`
+ * Exposes 13 strictly-typed geocoding, verification, bulk, routing, and lookup
+ * tools over both stdio (local agent use) and hosted Streamable HTTP (`POST /v1/mcp`).
  */
 
 import type { MapsHQClient } from '../../sdk/src/index'
@@ -35,7 +31,21 @@ export const MCP_TOOLS = [
       properties: {
         query: { type: 'string', description: 'Address or place query string' },
         countries: { type: 'array', items: { type: 'string' }, description: 'Optional ISO 3166-1 alpha-2 country codes' },
+        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (e.g. address, street, locality, poi)' },
+        categories: { type: 'array', items: { type: 'string' }, description: 'Optional POI category filter (e.g. coffee, pharmacy)' },
         limit: { type: 'integer', minimum: 1, maximum: 10 },
+        language: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'retrieve_place',
+    description: 'Fetch full structured coordinates, components, and metadata for a place ID returned by suggest_addresses or geocode.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string', description: 'Stable MapsHQ place identifier (e.g. mhq:adr:... or mhq:poi:...)' },
         language: { type: 'string' },
       },
     },
@@ -81,7 +91,65 @@ export const MCP_TOOLS = [
       properties: {
         prefix: { type: 'string', description: 'Partial address input' },
         countries: { type: 'array', items: { type: 'string' } },
+        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (e.g. address, street, locality, poi)' },
+        categories: { type: 'array', items: { type: 'string' }, description: 'Optional POI category filter (e.g. coffee, pharmacy)' },
         limit: { type: 'integer', minimum: 1, maximum: 10 },
+        language: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'bulk_geocode',
+    description: 'Synchronously forward- or reverse-geocode up to 50 queries or coordinates in a single call, returning results in input order.',
+    inputSchema: {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          description: 'Array of free-text query strings or { q?, lat?, lng?, countries?, limit?, types?, categories? } objects',
+          items: {
+            oneOf: [
+              { type: 'string' },
+              {
+                type: 'object',
+                properties: {
+                  q: { type: 'string' },
+                  lat: { type: 'number' },
+                  lng: { type: 'number' },
+                  countries: { type: 'array', items: { type: 'string' } },
+                  types: { type: 'array', items: { type: 'string' } },
+                  categories: { type: 'array', items: { type: 'string' } },
+                  limit: { type: 'integer', minimum: 1, maximum: 10 },
+                  language: { type: 'string' },
+                },
+              },
+            ],
+          },
+        },
+        countries: { type: 'array', items: { type: 'string' } },
+        language: { type: 'string' },
+        limit: { type: 'integer', minimum: 1, maximum: 10 },
+      },
+    },
+  },
+  {
+    name: 'bulk_verify',
+    description: 'Synchronously verify and normalize up to 50 structured postal addresses with deliverability verdicts in a single call.',
+    inputSchema: {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          description: 'Array of structured address objects (e.g. { line, city, postcode, country } or { street, house_number, city, country })',
+          items: { type: 'object' },
+        },
+        countries: { type: 'array', items: { type: 'string' } },
         language: { type: 'string' },
       },
     },
@@ -206,7 +274,16 @@ export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient
         data = await client.search({
           q: query,
           countries: Array.isArray(args.countries) ? args.countries.map(String) : undefined,
+          types: Array.isArray(args.types) ? args.types.map(String) : undefined,
+          categories: Array.isArray(args.categories) ? args.categories.map(String) : undefined,
           limit: typeof args.limit === 'number' ? args.limit : 5,
+          language: typeof args.language === 'string' ? args.language : undefined,
+        })
+      }
+      else if (name === 'retrieve_place') {
+        const placeId = String(args.id ?? '').trim()
+        if (!placeId) throw new Error('retrieve_place requires a non-empty id')
+        data = await client.retrieve(placeId, {
           language: typeof args.language === 'string' ? args.language : undefined,
         })
       }
@@ -242,7 +319,28 @@ export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient
         data = await client.suggest({
           q: prefix,
           countries: Array.isArray(args.countries) ? args.countries.map(String) : undefined,
+          types: Array.isArray(args.types) ? args.types.map(String) : undefined,
+          categories: Array.isArray(args.categories) ? args.categories.map(String) : undefined,
           limit: typeof args.limit === 'number' ? args.limit : 5,
+          language: typeof args.language === 'string' ? args.language : undefined,
+        })
+      }
+      else if (name === 'bulk_geocode') {
+        const items = Array.isArray(args.items) ? args.items : []
+        if (items.length === 0) throw new Error('bulk_geocode requires a non-empty items array')
+        data = await client.bulkGeocode({
+          items: items as Array<string | Record<string, unknown>>,
+          countries: Array.isArray(args.countries) ? args.countries.map(String) : undefined,
+          language: typeof args.language === 'string' ? args.language : undefined,
+          limit: typeof args.limit === 'number' ? args.limit : undefined,
+        })
+      }
+      else if (name === 'bulk_verify') {
+        const items = Array.isArray(args.items) ? args.items : []
+        if (items.length === 0) throw new Error('bulk_verify requires a non-empty items array')
+        data = await client.bulkVerify({
+          items: items as Array<Record<string, unknown>>,
+          countries: Array.isArray(args.countries) ? args.countries.map(String) : undefined,
           language: typeof args.language === 'string' ? args.language : undefined,
         })
       }

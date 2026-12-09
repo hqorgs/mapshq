@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:2f2c2231675b)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:dc3d1961248c)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -15,6 +15,49 @@
     }
   ],
   "item": [
+    {
+      "name": "GET /v1 — Public API v1 discovery index",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /v1/openapi.json — Public OpenAPI 3.1 JSON specification",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-MapsHQ-Key",
+            "value": "{{MAPSHQ_KEY}}"
+          }
+        ],
+        "url": {
+          "raw": "{{MAPSHQ_BASE_URL}}/v1/openapi.json",
+          "host": [
+            "{{MAPSHQ_BASE_URL}}"
+          ],
+          "path": [
+            "v1",
+            "openapi.json"
+          ]
+        }
+      }
+    },
     {
       "name": "GET /v1/suggest",
       "request": {

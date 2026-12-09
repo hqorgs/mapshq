@@ -114,7 +114,7 @@ export interface MapsHQClient {
   /** Synchronous micro-batch structured address verification (up to 50 items). */
   bulkVerify: (body: { items: Array<Record<string, unknown>>, countries?: string[] | string, language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BulkVerifyResponse>
   /** Mint a short-lived signed client token (`mapshq_tok_...`) from a secret API key. */
-  createToken: (body?: { scopes?: string[], ttl_seconds?: number, origins?: string[], subject?: string }, opts?: RequestOptions) => Promise<ClientTokenResponse>
+  createToken: (body?: { scopes?: string[], ttl_seconds?: number, origins?: string[], subject?: string, rate_per_second?: number }, opts?: RequestOptions) => Promise<ClientTokenResponse>
   batchCreate: (body: { rows: unknown[], mode?: 'search' | 'verify', countries?: string[], language?: string, permanent?: boolean }, opts?: RequestOptions) => Promise<BatchJobResponse>
   batchStatus: (id: string, opts?: RequestOptions) => Promise<BatchJobResponse>
   batchResults: (id: string, opts?: RequestOptions) => Promise<string>
@@ -320,7 +320,24 @@ export function createClient(options: ClientOptions = {}): MapsHQClient {
     },
 
     verify(params, opts) {
-      return request<VerifyResponse>('POST', '/v1/verify', params, opts)
+      const line = (params.line
+        ?? params.address
+        ?? [params.house_number, params.street].filter(Boolean).join(' ').trim())
+        || undefined
+      const postalCode = params.postalCode ?? params.postal_code ?? params.postcode
+      const region = params.region ?? params.state
+      const payload = {
+        ...(line !== undefined ? { line } : {}),
+        ...(params.unit !== undefined ? { unit: params.unit } : {}),
+        ...(params.city !== undefined ? { city: params.city } : {}),
+        ...(postalCode !== undefined ? { postalCode } : {}),
+        ...(region !== undefined ? { region } : {}),
+        ...(params.country ? { country: params.country } : {}),
+        ...(params.countries !== undefined ? { countries: params.countries } : {}),
+        ...(params.language !== undefined ? { language: params.language } : {}),
+        ...(params.permanent !== undefined ? { permanent: params.permanent } : {}),
+      }
+      return request<VerifyResponse>('POST', '/v1/verify', payload, opts)
     },
 
     bulkGeocode(body, opts) {

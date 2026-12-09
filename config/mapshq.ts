@@ -775,6 +775,8 @@ const mapshq = {
   bulk: {
     /** Maximum items accepted in one synchronous bulk call. */
     maxItems: 50,
+    /** Maximum concurrent item evaluations within a single synchronous bulk call. */
+    concurrency: 8,
     /** Maximum request body size in bytes for synchronous bulk calls. */
     maxBodyBytes: 256 * 1024,
   },

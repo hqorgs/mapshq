@@ -139,6 +139,7 @@ export interface ClientTokenResponse {
   scopes: string[]
   origins?: string[]
   subject?: string
+  rate_per_second?: number
 }
 
 export interface PostcodeResponse {
@@ -301,14 +302,20 @@ export interface CategoriesResponse {
 }
 
 export interface VerifyParams {
+  line?: string
   address?: string
   street?: string
   house_number?: string
   unit?: string
   city?: string
+  region?: string
   state?: string
+  postalCode?: string
+  postal_code?: string
   postcode?: string
-  country: string
+  country?: string
+  countries?: string[] | string
+  language?: string
   permanent?: boolean
 }
 

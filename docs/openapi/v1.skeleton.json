@@ -16,6 +16,38 @@
     }
   ],
   "paths": {
+    "/v1": {
+      "get": {
+        "operationId": "apiDiscovery",
+        "summary": "Public API v1 discovery index",
+        "description": "Unauthenticated discovery document pointing to the OpenAPI specification, keyless public endpoints, auth headers, and signup URL.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "MapsHQ v1 discovery metadata"
+          },
+          "304": {
+            "description": "Unchanged since ETag"
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "openApiSpec",
+        "summary": "Public OpenAPI 3.1 JSON specification",
+        "description": "Returns the OpenAPI 3.1 contract document for MapsHQ API v1 with ETag and public cache headers.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 specification"
+          },
+          "304": {
+            "description": "Unchanged since ETag"
+          }
+        }
+      }
+    },
     "/v1/suggest": {
       "get": {
         "operationId": "suggest",

@@ -33,6 +33,8 @@ export interface ClientTokenClaims {
   ori?: string[]
   /** Optional caller-chosen subject identifier (e.g. session or user id). */
   sub?: string
+  /** Optional per-subject requests-per-second cap (clamped to the team's plan limit). */
+  rps?: number
 }
 
 export interface MintClientTokenOptions {
@@ -40,6 +42,7 @@ export interface MintClientTokenOptions {
   ttlSeconds?: number
   origins?: string[]
   subject?: string
+  ratePerSecond?: number
 }
 
 export interface MintedClientToken {
@@ -49,6 +52,23 @@ export interface MintedClientToken {
   scopes: string[]
   origins?: string[]
   subject?: string
+  ratePerSecond?: number
+}
+
+const PARENT_CACHE_TTL_MS = 15_000
+const MAX_PARENT_CACHE = 10_000
+const parentKeyCache = new Map<number, { record: ApiKeyRecord | null, until: number }>()
+
+function isTestEnv(): boolean {
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.BUN_TEST)
+}
+
+/** Evict a cached parent key immediately after revoke/suspend/rotation. */
+export function invalidateClientTokenParent(keyId?: number): void {
+  if (keyId === undefined)
+    parentKeyCache.clear()
+  else
+    parentKeyCache.delete(keyId)
 }
 
 export type ClientTokenVerification =
@@ -150,6 +170,13 @@ export function mintClientToken(parentKey: ApiKeyRecord, options: MintClientToke
     subject = trimmed
   }
 
+  let ratePerSecond: number | undefined
+  if (options.ratePerSecond !== undefined) {
+    if (!Number.isInteger(options.ratePerSecond) || options.ratePerSecond < 1 || options.ratePerSecond > 1000)
+      throw invalidParameter('rate_per_second', 'rate_per_second must be an integer between 1 and 1000')
+    ratePerSecond = options.ratePerSecond
+  }
+
   const iat = Math.floor(nowMs / 1000)
   const exp = iat + rawTtl
   const claims: ClientTokenClaims = {
@@ -160,6 +187,7 @@ export function mintClientToken(parentKey: ApiKeyRecord, options: MintClientToke
     exp,
     ...(origins ? { ori: origins } : {}),
     ...(subject ? { sub: subject } : {}),
+    ...(ratePerSecond !== undefined ? { rps: ratePerSecond } : {}),
   }
 
   const encoded = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url')
@@ -171,13 +199,50 @@ export function mintClientToken(parentKey: ApiKeyRecord, options: MintClientToke
     scopes: requestedScopes,
     ...(origins ? { origins } : {}),
     ...(subject ? { subject } : {}),
+    ...(ratePerSecond !== undefined ? { ratePerSecond } : {}),
   }
+}
+
+async function loadParentKey(kid: number, useCache: boolean): Promise<ApiKeyRecord | null> {
+  const now = Date.now()
+  if (useCache) {
+    const hit = parentKeyCache.get(kid)
+    if (hit && hit.until > now)
+      return hit.record
+  }
+  const row = await db.selectFrom('api_keys').where('id', '=', kid).selectAll().executeTakeFirst() as Record<string, unknown> | undefined
+  const record: ApiKeyRecord | null = row
+    ? {
+        id: Number(row.id),
+        uuid: row.uuid == null ? null : String(row.uuid),
+        ownerType: String(row.owner_type),
+        ownerId: String(row.owner_id),
+        name: String(row.name),
+        kind: row.kind === 'publishable' ? 'publishable' : 'secret',
+        prefix: String(row.prefix ?? ''),
+        hint: String(row.hint ?? ''),
+        scopes: parseList(row.scopes),
+        allowedOrigins: parseList(row.allowed_origins),
+        allowedIps: parseList(row.allowed_ips),
+        expiresAt: parseDate(row.expires_at),
+        lastUsedAt: parseDate(row.last_used_at),
+        revokedAt: parseDate(row.revoked_at),
+        suspendedAt: parseDate(row.suspended_at),
+        createdAt: parseDate(row.created_at),
+      }
+    : null
+  if (useCache) {
+    if (parentKeyCache.size >= MAX_PARENT_CACHE)
+      parentKeyCache.delete(parentKeyCache.keys().next().value!)
+    parentKeyCache.set(kid, { record, until: now + PARENT_CACHE_TTL_MS })
+  }
+  return record
 }
 
 /** Verify a signed short-lived client token against its signature, expiry, origin, scopes, and live parent key. */
 export async function verifyClientToken(
   rawToken: string,
-  options: { scopes?: readonly string[], origin?: string | null, nowMs?: number } = {},
+  options: { scopes?: readonly string[], origin?: string | null, nowMs?: number, useCache?: boolean } = {},
 ): Promise<ClientTokenVerification> {
   const prefix = config.mapshq.tokens.prefix
   if (!rawToken.startsWith(prefix))
@@ -211,28 +276,10 @@ export async function verifyClientToken(
   if (claims.exp <= nowSec)
     return { ok: false, reason: 'expired', message: 'The client token has expired.' }
 
-  const row = await db.selectFrom('api_keys').where('id', '=', claims.kid).selectAll().executeTakeFirst() as Record<string, unknown> | undefined
-  if (!row)
+  const useCache = options.useCache ?? !isTestEnv()
+  const parent = await loadParentKey(claims.kid, useCache)
+  if (!parent)
     return { ok: false, reason: 'unknown', message: 'The parent API key for this token no longer exists.' }
-
-  const parent: ApiKeyRecord = {
-    id: Number(row.id),
-    uuid: row.uuid == null ? null : String(row.uuid),
-    ownerType: String(row.owner_type),
-    ownerId: String(row.owner_id),
-    name: String(row.name),
-    kind: row.kind === 'publishable' ? 'publishable' : 'secret',
-    prefix: String(row.prefix ?? ''),
-    hint: String(row.hint ?? ''),
-    scopes: parseList(row.scopes),
-    allowedOrigins: parseList(row.allowed_origins),
-    allowedIps: parseList(row.allowed_ips),
-    expiresAt: parseDate(row.expires_at),
-    lastUsedAt: parseDate(row.last_used_at),
-    revokedAt: parseDate(row.revoked_at),
-    suspendedAt: parseDate(row.suspended_at),
-    createdAt: parseDate(row.created_at),
-  }
 
   if (parent.revokedAt)
     return { ok: false, reason: 'revoked', message: 'The parent API key for this token has been revoked.' }

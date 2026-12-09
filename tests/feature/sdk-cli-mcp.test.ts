@@ -173,7 +173,7 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     expect(batchOut.rows).toBe(2)
   })
 
-  it('hosted MCP endpoint POST /v1/mcp (#189) rejects unauthenticated requests, lists 10 tools, executes geocode, and passes eval suite', async () => {
+  it('hosted MCP endpoint POST /v1/mcp (#189) rejects unauthenticated requests, lists 13 tools, executes geocode, and passes eval suite', async () => {
     const unauth = await http.post('/v1/mcp', {
       body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     })
@@ -186,6 +186,8 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     expect(listRes.status).toBe(200)
     const listed = await listRes.json() as { result: { tools: Array<{ name: string }> } }
     expect(listed.result.tools.map(t => t.name).sort()).toEqual([
+      'bulk_geocode',
+      'bulk_verify',
       'directions',
       'elevation',
       'geocode',
@@ -193,6 +195,7 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
       'isochrone',
       'lookup_boundaries',
       'lookup_timezone',
+      'retrieve_place',
       'reverse_geocode',
       'suggest_addresses',
       'verify_address',

@@ -4,6 +4,7 @@ import { dispatch } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { findTeamKey } from '../../Support/apiKeys'
 import { auditKey } from '../../Support/audit'
+import { invalidateClientTokenParent } from '../../Support/clientTokens'
 import { notifyReplicas } from '../../Support/replicaCache'
 
 /**
@@ -20,6 +21,7 @@ export default new Action({
     if (key.revokedAt)
       return response.json({ data: { id: key.uuid, revoked: true } })
     await revokeApiKey(key.id)
+    invalidateClientTokenParent(Number(key.id))
     void notifyReplicas({ keyIds: [Number(key.id)] })
     await auditKey('revoked', project, key)
     // Customer webhooks (#86) and the key managers' mail (#105) listen for this.

@@ -58,12 +58,14 @@ export default new Action({
 
       const ttlSeconds = body.ttl_seconds !== undefined ? Number(body.ttl_seconds) : undefined
       const subject = typeof body.subject === 'string' ? body.subject : undefined
+      const ratePerSecond = body.rate_per_second !== undefined ? Number(body.rate_per_second) : undefined
 
       const minted = mintClientToken(maps.key, {
         ...(scopes ? { scopes } : {}),
         ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
         ...(origins ? { origins } : {}),
         ...(subject !== undefined ? { subject } : {}),
+        ...(ratePerSecond !== undefined ? { ratePerSecond } : {}),
       })
 
       return new Response(JSON.stringify({
@@ -73,6 +75,7 @@ export default new Action({
         scopes: minted.scopes,
         ...(minted.origins ? { origins: minted.origins } : {}),
         ...(minted.subject ? { subject: minted.subject } : {}),
+        ...(minted.ratePerSecond !== undefined ? { rate_per_second: minted.ratePerSecond } : {}),
       }), {
         status: 201,
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },

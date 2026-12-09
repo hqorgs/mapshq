@@ -47,7 +47,7 @@ export const EDGE_PROXIMITY_STEP = 0.001
 const CALLER_PARAMS = new Set(['key', 'session_token'])
 
 /** Parameters whose presence alone sends the request to the origin. */
-const ORIGIN_ONLY_PARAMS = ['debug', 'permanent'] as const
+const ORIGIN_ONLY_PARAMS = ['debug', 'permanent', 'format', 'fields'] as const
 
 const DECIMAL = /^-?\d{1,3}(?:\.\d{1,12})?$/
 
@@ -57,6 +57,8 @@ export type EdgePassReason =
   | 'repeated_param'
   | 'debug'
   | 'permanent'
+  | 'format'
+  | 'fields'
   | 'proximity_ip'
   | 'empty_query'
   | 'long_query'

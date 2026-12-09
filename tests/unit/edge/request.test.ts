@@ -39,6 +39,8 @@ describe('planEdgeRequest (#62)', () => {
     expect(plan('/v1/reverse?lat=1&lng=2')).toEqual({ cacheable: false, reason: 'path' })
     expect(plan('/v1/suggest?q=main&debug=1')).toEqual({ cacheable: false, reason: 'debug' })
     expect(plan('/v1/search?q=main&permanent=true')).toEqual({ cacheable: false, reason: 'permanent' })
+    expect(plan('/v1/search?q=main&format=geojson')).toEqual({ cacheable: false, reason: 'format' })
+    expect(plan('/v1/suggest?q=main&fields=id,text')).toEqual({ cacheable: false, reason: 'fields' })
     expect(plan('/v1/suggest?q=main&proximity=IP')).toEqual({ cacheable: false, reason: 'proximity_ip' })
     expect(plan('/v1/suggest?q=main&limit=1&limit=2')).toEqual({ cacheable: false, reason: 'repeated_param' })
     expect(plan('/v1/suggest?q=%20%20')).toEqual({ cacheable: false, reason: 'empty_query' })

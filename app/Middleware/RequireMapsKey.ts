@@ -160,6 +160,14 @@ export default new Middleware({
         }
         refuse('team_suspended', accepted.refusal.detail)
       }
+      if (tokenCheck.claims.sub || tokenCheck.claims.rps) {
+        Object.assign(request, {
+          _mapsToken: {
+            ...(tokenCheck.claims.sub ? { subject: tokenCheck.claims.sub } : {}),
+            ...(tokenCheck.claims.rps !== undefined ? { ratePerSecond: tokenCheck.claims.rps } : {}),
+          },
+        })
+      }
       attachMapsKey(request, accepted.context)
       return
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Fixed MCP tool evaluation harness (#189): verifies tool discovery, schema
- * compliance, dispatch accuracy across all 10 MapsHQ MCP tools, and graceful
+ * compliance, dispatch accuracy across all 13 MapsHQ MCP tools, and graceful
  * error handling for invalid inputs.
  */
 
@@ -17,10 +17,13 @@ export interface McpEvalCase {
 }
 
 export const MCP_EVAL_CASES: McpEvalCase[] = [
-  { name: 'geocode Berlin landmark', tool: 'geocode', args: { query: 'Brandenburg Gate, Berlin', countries: ['DE'] }, expectedPath: '/v1/search' },
+  { name: 'geocode Berlin landmark', tool: 'geocode', args: { query: 'Brandenburg Gate, Berlin', countries: ['DE'], types: ['poi'] }, expectedPath: '/v1/search' },
+  { name: 'retrieve place by ID', tool: 'retrieve_place', args: { id: 'mhq:adr:12345', language: 'en' }, expectedPath: '/v1/retrieve/mhq%3Aadr%3A12345' },
   { name: 'reverse geocode point', tool: 'reverse_geocode', args: { lat: 52.5163, lng: 13.3777 }, expectedPath: '/v1/reverse' },
   { name: 'verify postal address', tool: 'verify_address', args: { street: 'Unter den Linden', house_number: '1', city: 'Berlin', postcode: '10117', country: 'DE' }, expectedPath: '/v1/verify' },
-  { name: 'suggest partial prefix', tool: 'suggest_addresses', args: { prefix: 'Unter den', countries: ['DE'] }, expectedPath: '/v1/suggest' },
+  { name: 'suggest partial prefix', tool: 'suggest_addresses', args: { prefix: 'Unter den', countries: ['DE'], categories: ['coffee'] }, expectedPath: '/v1/suggest' },
+  { name: 'bulk geocode batch', tool: 'bulk_geocode', args: { items: ['Brandenburg Gate, Berlin', { lat: 52.52, lng: 13.405 }], countries: ['DE'] }, expectedPath: '/v1/geocode/bulk' },
+  { name: 'bulk verify batch', tool: 'bulk_verify', args: { items: [{ street: 'Unter den Linden', house_number: '1', city: 'Berlin', postcode: '10117', country: 'DE' }] }, expectedPath: '/v1/verify/bulk' },
   { name: 'driving directions', tool: 'directions', args: { waypoints: [{ lat: 52.52, lng: 13.405 }, { lat: 52.5163, lng: 13.3777 }], profile: 'driving' }, expectedPath: '/v1/directions' },
   { name: '10-min cycling isochrone', tool: 'isochrone', args: { lat: 52.52, lng: 13.405, contours: [10], profile: 'cycling' }, expectedPath: '/v1/isochrone' },
   { name: 'point elevation lookup', tool: 'elevation', args: { points: [{ lat: 52.52, lng: 13.405 }] }, expectedPath: '/v1/elevation' },
@@ -28,6 +31,9 @@ export const MCP_EVAL_CASES: McpEvalCase[] = [
   { name: 'boundaries at Berlin', tool: 'lookup_boundaries', args: { lat: 52.52, lng: 13.405, levels: ['country', 'region'] }, expectedPath: '/v1/boundaries' },
   { name: 'IP geolocation', tool: 'ip_geolocate', args: { address: '8.8.8.8' }, expectedPath: '/v1/ip/8.8.8.8' },
   { name: 'rejects empty geocode query', tool: 'geocode', args: { query: '   ' }, expectError: true, expectedPath: '' },
+  { name: 'rejects empty retrieve_place id', tool: 'retrieve_place', args: { id: '  ' }, expectError: true, expectedPath: '' },
+  { name: 'rejects empty bulk_geocode items', tool: 'bulk_geocode', args: { items: [] }, expectError: true, expectedPath: '' },
+  { name: 'rejects empty bulk_verify items', tool: 'bulk_verify', args: { items: [] }, expectError: true, expectedPath: '' },
   { name: 'rejects single waypoint directions', tool: 'directions', args: { waypoints: [{ lat: 52.52, lng: 13.405 }] }, expectError: true, expectedPath: '' },
 ]
 

@@ -152,16 +152,17 @@ export default new Action({
       const storable = permanent ? await storableSources() : null
       const { params: limits, countries: covered, reverse: reverseCfg } = config.mapshq
 
-      const results: BulkGeocodeItemOutcome[] = []
+      const items = body.items
+      const results = Array.from<BulkGeocodeItemOutcome>({ length: items.length })
       let succeeded = 0
       let attribution = deps.attribution([])
 
-      for (let i = 0; i < body.items.length; i++) {
-        const raw = body.items[i]
+      const processItem = async (i: number): Promise<void> => {
+        const raw = items[i]
         const item = typeof raw === 'string' ? { q: raw } : (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null)
         if (!item) {
-          results.push({ index: i, mode: 'search', ok: false, error: { code: 'invalid_parameter', detail: 'Item must be a string or JSON object', param: `items[${i}]` } })
-          continue
+          results[i] = { index: i, mode: 'search', ok: false, error: { code: 'invalid_parameter', detail: 'Item must be a string or JSON object', param: `items[${i}]` } }
+          return
         }
 
         const isReverse = item.lat !== undefined && item.lng !== undefined && item.q === undefined
@@ -201,7 +202,7 @@ export default new Action({
               ? filterPermanentResults(revOut.results, storable, deps.attribution).results
               : revOut.results
             if (revOut.attribution) attribution = revOut.attribution
-            results.push({ index: i, mode: 'reverse', ok: true, precision: revOut.precision, results: itemResults })
+            results[i] = { index: i, mode: 'reverse', ok: true, precision: revOut.precision, results: itemResults }
             succeeded++
           }
           else {
@@ -232,20 +233,29 @@ export default new Action({
               ? filterPermanentResults(outcome.body.results, storable, deps.attribution)
               : outcome.body
             if (filtered.attribution) attribution = filtered.attribution
-            results.push({ index: i, mode: 'search', ok: true, results: filtered.results })
+            results[i] = { index: i, mode: 'search', ok: true, results: filtered.results }
             succeeded++
           }
         }
         catch (err) {
           const apiErr = toApiError(err)
-          results.push({
+          results[i] = {
             index: i,
             mode: isReverse ? 'reverse' : 'search',
             ok: false,
             error: { code: apiErr.code, detail: apiErr.message, ...(apiErr.param ? { param: apiErr.param } : {}) },
-          })
+          }
         }
       }
+
+      const concurrency = Math.max(1, Math.min(items.length, config.mapshq.bulk.concurrency || 8))
+      let cursor = 0
+      await Promise.all(Array.from({ length: concurrency }, async () => {
+        while (cursor < items.length) {
+          const next = cursor++
+          await processItem(next)
+        }
+      }))
 
       req._billableQuantity = succeeded
       const payload = {

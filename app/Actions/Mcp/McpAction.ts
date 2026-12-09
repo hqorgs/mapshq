@@ -11,6 +11,9 @@ import { hasFeature } from '../../Billing/entitlements'
 import { upgradeUrl } from '../../Billing/policy'
 import { asksForPois, poiEntitled } from '../../Search/poiAccess'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
+import BulkGeocodeAction from '../Geocode/BulkGeocodeAction'
+import BulkVerifyAction from '../Geocode/BulkVerifyAction'
+import RetrieveAction from '../Geocode/RetrieveAction'
 import ReverseAction from '../Geocode/ReverseAction'
 import SearchAction from '../Geocode/SearchAction'
 import SuggestAction from '../Geocode/SuggestAction'
@@ -31,9 +34,12 @@ interface McpToolPolicy {
 
 const TOOL_POLICIES: Record<string, McpToolPolicy> = {
   geocode: { scope: 'geocode', meter: 'geocode_requests' },
+  retrieve_place: { scope: 'geocode', meter: 'geocode_requests' },
   reverse_geocode: { scope: 'geocode', meter: 'reverse_requests' },
   suggest_addresses: { scope: 'geocode', meter: 'geocode_requests' },
+  bulk_geocode: { scope: 'geocode', meter: 'geocode_requests' },
   verify_address: { scope: 'verify', secretOnly: true, meter: 'verify_requests' },
+  bulk_verify: { scope: 'verify', secretOnly: true, meter: 'verify_requests' },
   directions: { scope: 'routing', meter: 'directions' },
   isochrone: { scope: 'routing', meter: 'isochrone_contours' },
   elevation: { scope: 'routing', meter: 'elevation' },
@@ -78,6 +84,7 @@ export default new Action({
         _maps?: MapsKeyContext
         _billable?: BillableUnit
         _billableMeter?: EndpointMeter
+        _billableQuantity?: number
       }
       const maps = req._maps
       if (!maps)
@@ -126,7 +133,14 @@ export default new Action({
           else {
             req._billableMeter = policy.meter
           }
-          if (config.mapshq.poi.enabled && asksForPois(toolArgs.types, toolArgs.categories) && !poiEntitled(maps.entitlements)) {
+          const requestsPoi = asksForPois(toolArgs.types, toolArgs.categories)
+            || (toolName === 'retrieve_place' && String(toolArgs.id ?? '').trim().startsWith('mhq:poi:'))
+            || (toolName === 'bulk_geocode' && Array.isArray(toolArgs.items) && toolArgs.items.some((item) => {
+              if (!item || typeof item !== 'object') return false
+              const rec = item as Record<string, unknown>
+              return asksForPois(rec.types, rec.categories)
+            }))
+          if (config.mapshq.poi.enabled && requestsPoi && !poiEntitled(maps.entitlements)) {
             req._billable = 'none'
             throw new ApiError('plan_not_entitled', `The ${maps.entitlements.plan} plan does not include points of interest; they are available on paid plans`, { upgradeUrl: upgradeUrl() })
           }
@@ -147,6 +161,8 @@ export default new Action({
         const url = new URL(urlStr)
         const syntheticReq = new Request(url.toString(), init) as Request & {
           _maps?: MapsKeyContext
+          _billable?: BillableUnit
+          _billableQuantity?: number
           get: (k: string) => string | null
           getParam: (k: string) => string | undefined
         }
@@ -154,28 +170,44 @@ export default new Action({
         syntheticReq.get = (k: string) => url.searchParams.get(k)
         syntheticReq.getParam = () => undefined
 
+        const forwardBilling = (res: Response): Response => {
+          if (syntheticReq._billable === 'none') req._billable = 'none'
+          if (typeof syntheticReq._billableQuantity === 'number')
+            req._billableQuantity = syntheticReq._billableQuantity
+          return res
+        }
+
         if (url.pathname === '/v1/search')
-          return await SearchAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await SearchAction.handle(syntheticReq as never) as Response)
+        if (url.pathname.startsWith('/v1/retrieve/')) {
+          const placeId = decodeURIComponent(url.pathname.slice('/v1/retrieve/'.length))
+          syntheticReq.getParam = (k: string) => (k === 'id' ? placeId : undefined)
+          return forwardBilling(await RetrieveAction.handle(syntheticReq as never) as Response)
+        }
         if (url.pathname === '/v1/reverse')
-          return await ReverseAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await ReverseAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/suggest')
-          return await SuggestAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await SuggestAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/verify')
-          return await VerifyAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await VerifyAction.handle(syntheticReq as never) as Response)
+        if (url.pathname === '/v1/geocode/bulk')
+          return forwardBilling(await BulkGeocodeAction.handle(syntheticReq as never) as Response)
+        if (url.pathname === '/v1/verify/bulk')
+          return forwardBilling(await BulkVerifyAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/directions')
-          return await DirectionsAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await DirectionsAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/isochrone')
-          return await IsochroneAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await IsochroneAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/elevation')
-          return await ElevationAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await ElevationAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/timezone')
-          return await TimezoneAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await TimezoneAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/boundaries')
-          return await BoundariesAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await BoundariesAction.handle(syntheticReq as never) as Response)
         if (url.pathname === '/v1/ip' || url.pathname.startsWith('/v1/ip/')) {
           const ipAddr = url.pathname.startsWith('/v1/ip/') ? decodeURIComponent(url.pathname.slice('/v1/ip/'.length)) : undefined
           syntheticReq.getParam = (k: string) => (k === 'address' ? ipAddr : undefined)
-          return await IpAction.handle(syntheticReq as never) as Response
+          return forwardBilling(await IpAction.handle(syntheticReq as never) as Response)
         }
         return new Response(JSON.stringify({ code: 'not_found', detail: `Unsupported MCP subroute ${url.pathname}` }), {
           status: 404,

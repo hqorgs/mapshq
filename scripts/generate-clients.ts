@@ -32,12 +32,22 @@ from typing import Any, Dict, List, Optional
 
 
 class MapsHQError(Exception):
-    def __init__(self, status: int, code: str, detail: str, param: Optional[str] = None):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        detail: str,
+        param: Optional[str] = None,
+        signup_url: Optional[str] = None,
+        upgrade_url: Optional[str] = None,
+    ):
         super().__init__(detail or f"MapsHQ API error ({status})")
         self.status = status
         self.code = code
         self.detail = detail
         self.param = param
+        self.signup_url = signup_url
+        self.upgrade_url = upgrade_url
 
 
 class MapsHQSession:
@@ -55,19 +65,30 @@ class MapsHQSession:
 
 
 class MapsHQClient:
-    def __init__(self, key: str, base_url: str = "https://api.mapshq.org", timeout: float = 10.0):
-        self.key = key
+    def __init__(self, key: Optional[str] = None, base_url: str = "https://api.mapshq.org", timeout: float = 10.0):
+        self.key = (key or "").strip() or None
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
-    def _request(self, method: str, path: str, params: Optional[Dict[str, Any]] = None, body: Any = None) -> Dict[str, Any]:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        params: Optional[Dict[str, Any]] = None,
+        body: Any = None,
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
         query = ""
         if params:
             clean = {k: (",".join(v) if isinstance(v, list) else v) for k, v in params.items() if v is not None}
             if clean:
                 query = "?" + urllib.parse.urlencode(clean)
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"X-MapsHQ-Key": self.key, "Accept": "application/json"}
+        headers = {"Accept": "application/json"}
+        if self.key:
+            headers["X-MapsHQ-Key"] = self.key
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         if data is not None:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(f"{self.base_url}{path}{query}", data=data, headers=headers, method=method)
@@ -80,25 +101,121 @@ class MapsHQClient:
                 payload = json.loads(e.read().decode("utf-8"))
             except Exception:
                 pass
-            raise MapsHQError(e.code, payload.get("code", "api_error"), payload.get("detail", str(e)), payload.get("param")) from e
+            raise MapsHQError(
+                e.code,
+                payload.get("code", "api_error"),
+                payload.get("detail", str(e)),
+                payload.get("param"),
+                payload.get("signup_url"),
+                payload.get("upgrade_url"),
+            ) from e
 
     def session(self, token: Optional[str] = None) -> MapsHQSession:
         return MapsHQSession(self, token)
 
-    def suggest(self, q: str, countries: Optional[List[str]] = None, limit: Optional[int] = None, session_token: Optional[str] = None) -> Dict[str, Any]:
-        return self._request("GET", "/v1/suggest", {"q": q, "countries": countries, "limit": limit, "session_token": session_token})
+    def suggest(
+        self,
+        q: str,
+        countries: Optional[List[str]] = None,
+        limit: Optional[int] = None,
+        session_token: Optional[str] = None,
+        format: Optional[str] = None,
+        fields: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/v1/suggest",
+            {"q": q, "countries": countries, "limit": limit, "session_token": session_token, "format": format, "fields": fields},
+        )
 
-    def retrieve(self, feature_id: str, session_token: Optional[str] = None) -> Dict[str, Any]:
-        return self._request("GET", f"/v1/retrieve/{urllib.parse.quote(feature_id, safe='')}", {"session_token": session_token})
+    def retrieve(
+        self,
+        feature_id: str,
+        session_token: Optional[str] = None,
+        format: Optional[str] = None,
+        fields: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/v1/retrieve/{urllib.parse.quote(feature_id, safe='')}",
+            {"session_token": session_token, "format": format, "fields": fields},
+        )
 
-    def search(self, q: str, countries: Optional[List[str]] = None, limit: Optional[int] = None) -> Dict[str, Any]:
-        return self._request("GET", "/v1/search", {"q": q, "countries": countries, "limit": limit})
+    def search(
+        self,
+        q: str,
+        countries: Optional[List[str]] = None,
+        limit: Optional[int] = None,
+        format: Optional[str] = None,
+        fields: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        return self._request("GET", "/v1/search", {"q": q, "countries": countries, "limit": limit, "format": format, "fields": fields})
 
-    def reverse(self, lat: float, lng: float, radius: Optional[int] = None) -> Dict[str, Any]:
-        return self._request("GET", "/v1/reverse", {"lat": lat, "lng": lng, "radius": radius})
+    def reverse(
+        self,
+        lat: float,
+        lng: float,
+        radius: Optional[int] = None,
+        format: Optional[str] = None,
+        fields: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        return self._request("GET", "/v1/reverse", {"lat": lat, "lng": lng, "radius": radius, "format": format, "fields": fields})
 
     def verify(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return self._request("POST", "/v1/verify", body=payload)
+
+    def bulk_geocode(
+        self,
+        items: List[Any],
+        countries: Optional[List[str]] = None,
+        language: Optional[str] = None,
+        limit: Optional[int] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"items": items}
+        if countries is not None:
+            body["countries"] = countries
+        if language is not None:
+            body["language"] = language
+        if limit is not None:
+            body["limit"] = limit
+        return self._request("POST", "/v1/geocode/bulk", body=body, idempotency_key=idempotency_key)
+
+    def bulk_verify(
+        self,
+        items: List[Dict[str, Any]],
+        countries: Optional[List[str]] = None,
+        language: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"items": items}
+        if countries is not None:
+            body["countries"] = countries
+        if language is not None:
+            body["language"] = language
+        return self._request("POST", "/v1/verify/bulk", body=body, idempotency_key=idempotency_key)
+
+    def create_token(
+        self,
+        scopes: Optional[List[str]] = None,
+        ttl_seconds: Optional[int] = None,
+        origins: Optional[List[str]] = None,
+        subject: Optional[str] = None,
+        rate_per_second: Optional[int] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {}
+        if scopes is not None:
+            body["scopes"] = scopes
+        if ttl_seconds is not None:
+            body["ttl_seconds"] = ttl_seconds
+        if origins is not None:
+            body["origins"] = origins
+        if subject is not None:
+            body["subject"] = subject
+        if rate_per_second is not None:
+            body["rate_per_second"] = rate_per_second
+        return self._request("POST", "/v1/tokens", body=body, idempotency_key=idempotency_key)
 
     def directions(self, waypoints: List[Dict[str, float]], profile: str = "driving", alternatives: bool = False) -> Dict[str, Any]:
         return self._request("POST", "/v1/directions", body={"waypoints": waypoints, "profile": profile, "alternatives": alternatives})
@@ -138,10 +255,12 @@ import (
 )
 
 type ProblemError struct {
-\tStatus int    \`json:"status"\`
-\tCode   string \`json:"code"\`
-\tDetail string \`json:"detail"\`
-\tParam  string \`json:"param,omitempty"\`
+\tStatus     int    \`json:"status"\`
+\tCode       string \`json:"code"\`
+\tDetail     string \`json:"detail"\`
+\tParam      string \`json:"param,omitempty"\`
+\tSignupURL  string \`json:"signup_url,omitempty"\`
+\tUpgradeURL string \`json:"upgrade_url,omitempty"\`
 }
 
 func (e *ProblemError) Error() string {
@@ -155,10 +274,14 @@ type Client struct {
 }
 
 func NewClient(key string) *Client {
-\treturn &Client{Key: key, BaseURL: "https://api.mapshq.org", HTTPClient: http.DefaultClient}
+\treturn &Client{Key: strings.TrimSpace(key), BaseURL: "https://api.mapshq.org", HTTPClient: http.DefaultClient}
 }
 
-func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, out any) error {
+func NewPublicClient() *Client {
+\treturn NewClient("")
+}
+
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, idempotencyKey string, out any) error {
 \tu := strings.TrimRight(c.BaseURL, "/") + path
 \tif len(q) > 0 {
 \t\tu += "?" + q.Encode()
@@ -177,7 +300,12 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 \tif err != nil {
 \t\treturn err
 \t}
-\treq.Header.Set("X-MapsHQ-Key", c.Key)
+\tif c.Key != "" {
+\t\treq.Header.Set("X-MapsHQ-Key", c.Key)
+\t}
+\tif idempotencyKey != "" {
+\t\treq.Header.Set("Idempotency-Key", idempotencyKey)
+\t}
 \treq.Header.Set("Accept", "application/json")
 \tif body != nil {
 \t\treq.Header.Set("Content-Type", "application/json")
@@ -201,44 +329,78 @@ func (c *Client) Suggest(ctx context.Context, query, sessionToken string) (map[s
 \t\tq.Set("session_token", sessionToken)
 \t}
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodGet, "/v1/suggest", q, nil, &out)
+\terr := c.do(ctx, http.MethodGet, "/v1/suggest", q, nil, "", &out)
+\treturn out, err
+}
+
+func (c *Client) Retrieve(ctx context.Context, featureID, sessionToken string) (map[string]any, error) {
+\tq := url.Values{}
+\tif sessionToken != "" {
+\t\tq.Set("session_token", sessionToken)
+\t}
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodGet, "/v1/retrieve/"+url.PathEscape(featureID), q, nil, "", &out)
 \treturn out, err
 }
 
 func (c *Client) Search(ctx context.Context, query string) (map[string]any, error) {
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodGet, "/v1/search", url.Values{"q": {query}}, nil, &out)
+\terr := c.do(ctx, http.MethodGet, "/v1/search", url.Values{"q": {query}}, nil, "", &out)
 \treturn out, err
 }
 
 func (c *Client) Reverse(ctx context.Context, lat, lng float64) (map[string]any, error) {
 \tq := url.Values{"lat": {fmt.Sprintf("%f", lat)}, "lng": {fmt.Sprintf("%f", lng)}}
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodGet, "/v1/reverse", q, nil, &out)
+\terr := c.do(ctx, http.MethodGet, "/v1/reverse", q, nil, "", &out)
+\treturn out, err
+}
+
+func (c *Client) Verify(ctx context.Context, payload map[string]any) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/verify", nil, payload, "", &out)
+\treturn out, err
+}
+
+func (c *Client) BulkGeocode(ctx context.Context, payload map[string]any, idempotencyKey string) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/geocode/bulk", nil, payload, idempotencyKey, &out)
+\treturn out, err
+}
+
+func (c *Client) BulkVerify(ctx context.Context, payload map[string]any, idempotencyKey string) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/verify/bulk", nil, payload, idempotencyKey, &out)
+\treturn out, err
+}
+
+func (c *Client) CreateToken(ctx context.Context, payload map[string]any, idempotencyKey string) (map[string]any, error) {
+\tvar out map[string]any
+\terr := c.do(ctx, http.MethodPost, "/v1/tokens", nil, payload, idempotencyKey, &out)
 \treturn out, err
 }
 
 func (c *Client) Directions(ctx context.Context, payload map[string]any) (map[string]any, error) {
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodPost, "/v1/directions", nil, payload, &out)
+\terr := c.do(ctx, http.MethodPost, "/v1/directions", nil, payload, "", &out)
 \treturn out, err
 }
 
 func (c *Client) Elevation(ctx context.Context, payload map[string]any) (map[string]any, error) {
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodPost, "/v1/elevation", nil, payload, &out)
+\terr := c.do(ctx, http.MethodPost, "/v1/elevation", nil, payload, "", &out)
 \treturn out, err
 }
 
 func (c *Client) ListDatasets(ctx context.Context) (map[string]any, error) {
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodGet, "/v1/datasets", nil, nil, &out)
+\terr := c.do(ctx, http.MethodGet, "/v1/datasets", nil, nil, "", &out)
 \treturn out, err
 }
 
 func (c *Client) EvaluateGeofences(ctx context.Context, subject string, lat, lng float64) (map[string]any, error) {
 \tvar out map[string]any
-\terr := c.do(ctx, http.MethodPost, "/v1/geofences/evaluate", nil, map[string]any{"subject": subject, "lat": lat, "lng": lng}, &out)
+\terr := c.do(ctx, http.MethodPost, "/v1/geofences/evaluate", nil, map[string]any{"subject": subject, "lat": lat, "lng": lng}, "", &out)
 \treturn out, err
 }
 `,
@@ -252,23 +414,35 @@ declare(strict_types=1);
 namespace MapsHQ;
 
 class ApiException extends \\RuntimeException {
-    public function __construct(public readonly int $status, public readonly string $errorCode, string $detail) {
+    public function __construct(
+        public readonly int $status,
+        public readonly string $errorCode,
+        string $detail,
+        public readonly ?string $signupUrl = null,
+        public readonly ?string $upgradeUrl = null,
+    ) {
         parent::__construct($detail, $status);
     }
 }
 
 class Client {
     public function __construct(
-        private readonly string $apiKey,
+        private readonly ?string $apiKey = null,
         private readonly string $baseUrl = 'https://api.mapshq.org',
     ) {}
 
-    public function request(string $method, string $path, array $query = [], ?array $body = null): array {
+    public function request(string $method, string $path, array $query = [], ?array $body = null, ?string $idempotencyKey = null): array {
         $url = rtrim($this->baseUrl, '/') . $path;
         if ($query !== []) {
             $url .= '?' . http_build_query(array_filter($query, static fn($v) => $v !== null));
         }
-        $headers = ["X-MapsHQ-Key: {$this->apiKey}", 'Accept: application/json'];
+        $headers = ['Accept: application/json'];
+        if ($this->apiKey !== null && trim($this->apiKey) !== '') {
+            $headers[] = "X-MapsHQ-Key: {$this->apiKey}";
+        }
+        if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
+            $headers[] = "Idempotency-Key: {$idempotencyKey}";
+        }
         $opts = ['http' => ['method' => $method, 'ignore_errors' => true, 'header' => implode("\\r\\n", $headers)]];
         if ($body !== null) {
             $opts['http']['header'] .= "\\r\\nContent-Type: application/json";
@@ -281,21 +455,47 @@ class Client {
         }
         $data = $raw ? json_decode($raw, true, 512, JSON_THROW_ON_ERROR) : [];
         if ($status >= 400) {
-            throw new ApiException($status, (string) ($data['code'] ?? 'api_error'), (string) ($data['detail'] ?? 'Request failed'));
+            throw new ApiException(
+                $status,
+                (string) ($data['code'] ?? 'api_error'),
+                (string) ($data['detail'] ?? 'Request failed'),
+                isset($data['signup_url']) ? (string) $data['signup_url'] : null,
+                isset($data['upgrade_url']) ? (string) $data['upgrade_url'] : null,
+            );
         }
         return $data;
     }
 
-    public function suggest(string $q, ?string $sessionToken = null): array {
-        return $this->request('GET', '/v1/suggest', ['q' => $q, 'session_token' => $sessionToken]);
+    public function suggest(string $q, ?string $sessionToken = null, ?string $format = null, ?array $fields = null): array {
+        return $this->request('GET', '/v1/suggest', ['q' => $q, 'session_token' => $sessionToken, 'format' => $format, 'fields' => $fields ? implode(',', $fields) : null]);
     }
 
-    public function search(string $q, ?array $countries = null): array {
-        return $this->request('GET', '/v1/search', ['q' => $q, 'countries' => $countries ? implode(',', $countries) : null]);
+    public function retrieve(string $id, ?string $sessionToken = null, ?string $format = null, ?array $fields = null): array {
+        return $this->request('GET', '/v1/retrieve/' . rawurlencode($id), ['session_token' => $sessionToken, 'format' => $format, 'fields' => $fields ? implode(',', $fields) : null]);
     }
 
-    public function reverse(float $lat, float $lng): array {
-        return $this->request('GET', '/v1/reverse', ['lat' => $lat, 'lng' => $lng]);
+    public function search(string $q, ?array $countries = null, ?string $format = null, ?array $fields = null): array {
+        return $this->request('GET', '/v1/search', ['q' => $q, 'countries' => $countries ? implode(',', $countries) : null, 'format' => $format, 'fields' => $fields ? implode(',', $fields) : null]);
+    }
+
+    public function reverse(float $lat, float $lng, ?string $format = null, ?array $fields = null): array {
+        return $this->request('GET', '/v1/reverse', ['lat' => $lat, 'lng' => $lng, 'format' => $format, 'fields' => $fields ? implode(',', $fields) : null]);
+    }
+
+    public function verify(array $payload): array {
+        return $this->request('POST', '/v1/verify', [], $payload);
+    }
+
+    public function bulkGeocode(array $payload, ?string $idempotencyKey = null): array {
+        return $this->request('POST', '/v1/geocode/bulk', [], $payload, $idempotencyKey);
+    }
+
+    public function bulkVerify(array $payload, ?string $idempotencyKey = null): array {
+        return $this->request('POST', '/v1/verify/bulk', [], $payload, $idempotencyKey);
+    }
+
+    public function createToken(array $payload = [], ?string $idempotencyKey = null): array {
+        return $this->request('POST', '/v1/tokens', [], $payload, $idempotencyKey);
     }
 
     public function directions(array $payload): array {
@@ -326,28 +526,31 @@ require "uri"
 
 module MapsHQ
   class Error < StandardError
-    attr_reader :status, :code, :detail
-    def initialize(status, code, detail)
+    attr_reader :status, :code, :detail, :signup_url, :upgrade_url
+    def initialize(status, code, detail, signup_url: nil, upgrade_url: nil)
       super(detail || "MapsHQ API error (\#{status})")
       @status = status
       @code = code
       @detail = detail
+      @signup_url = signup_url
+      @upgrade_url = upgrade_url
     end
   end
 
   class Client
-    def initialize(key:, base_url: "https://api.mapshq.org")
-      @key = key
+    def initialize(key: nil, base_url: "https://api.mapshq.org")
+      @key = key && !key.strip.empty? ? key.strip : nil
       @base_url = base_url.chomp("/")
     end
 
-    def request(method, path, params: {}, body: nil)
+    def request(method, path, params: {}, body: nil, idempotency_key: nil)
       uri = URI("\#{@base_url}\#{path}")
       clean = params.reject { |_, v| v.nil? }
       uri.query = URI.encode_www_form(clean) unless clean.empty?
       req_class = { "GET" => Net::HTTP::Get, "POST" => Net::HTTP::Post, "DELETE" => Net::HTTP::Delete }.fetch(method)
       req = req_class.new(uri)
-      req["X-MapsHQ-Key"] = @key
+      req["X-MapsHQ-Key"] = @key if @key
+      req["Idempotency-Key"] = idempotency_key if idempotency_key && !idempotency_key.empty?
       req["Accept"] = "application/json"
       if body
         req["Content-Type"] = "application/json"
@@ -355,20 +558,61 @@ module MapsHQ
       end
       res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https") { |http| http.request(req) }
       data = res.body && !res.body.empty? ? JSON.parse(res.body) : {}
-      raise Error.new(res.code.to_i, data["code"] || "api_error", data["detail"] || res.message) if res.code.to_i >= 400
+      if res.code.to_i >= 400
+        raise Error.new(
+          res.code.to_i,
+          data["code"] || "api_error",
+          data["detail"] || res.message,
+          signup_url: data["signup_url"],
+          upgrade_url: data["upgrade_url"],
+        )
+      end
       data
     end
 
-    def suggest(q:, session_token: nil)
-      request("GET", "/v1/suggest", params: { q: q, session_token: session_token })
+    def suggest(q:, session_token: nil, format: nil, fields: nil)
+      request("GET", "/v1/suggest", params: { q: q, session_token: session_token, format: format, fields: fields&.join(",") })
     end
 
-    def search(q:, countries: nil)
-      request("GET", "/v1/search", params: { q: q, countries: countries&.join(",") })
+    def retrieve(id:, session_token: nil, format: nil, fields: nil)
+      request("GET", "/v1/retrieve/\#{URI.encode_www_form_component(id)}", params: { session_token: session_token, format: format, fields: fields&.join(",") })
     end
 
-    def reverse(lat:, lng:)
-      request("GET", "/v1/reverse", params: { lat: lat, lng: lng })
+    def search(q:, countries: nil, format: nil, fields: nil)
+      request("GET", "/v1/search", params: { q: q, countries: countries&.join(","), format: format, fields: fields&.join(",") })
+    end
+
+    def reverse(lat:, lng:, format: nil, fields: nil)
+      request("GET", "/v1/reverse", params: { lat: lat, lng: lng, format: format, fields: fields&.join(",") })
+    end
+
+    def verify(payload)
+      request("POST", "/v1/verify", body: payload)
+    end
+
+    def bulk_geocode(items:, countries: nil, language: nil, limit: nil, idempotency_key: nil)
+      payload = { items: items }
+      payload[:countries] = countries unless countries.nil?
+      payload[:language] = language unless language.nil?
+      payload[:limit] = limit unless limit.nil?
+      request("POST", "/v1/geocode/bulk", body: payload, idempotency_key: idempotency_key)
+    end
+
+    def bulk_verify(items:, countries: nil, language: nil, idempotency_key: nil)
+      payload = { items: items }
+      payload[:countries] = countries unless countries.nil?
+      payload[:language] = language unless language.nil?
+      request("POST", "/v1/verify/bulk", body: payload, idempotency_key: idempotency_key)
+    end
+
+    def create_token(scopes: nil, ttl_seconds: nil, origins: nil, subject: nil, rate_per_second: nil, idempotency_key: nil)
+      payload = {}
+      payload[:scopes] = scopes unless scopes.nil?
+      payload[:ttl_seconds] = ttl_seconds unless ttl_seconds.nil?
+      payload[:origins] = origins unless origins.nil?
+      payload[:subject] = subject unless subject.nil?
+      payload[:rate_per_second] = rate_per_second unless rate_per_second.nil?
+      request("POST", "/v1/tokens", body: payload, idempotency_key: idempotency_key)
     end
 
     def directions(payload)

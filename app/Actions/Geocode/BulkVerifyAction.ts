@@ -126,16 +126,17 @@ export default new Action({
       const cfg = suggestConfig()
       const storable = permanent ? await storableSources() : null
 
-      const results: BulkVerifyItemOutcome[] = []
+      const items = body.items
+      const results = Array.from<BulkVerifyItemOutcome>({ length: items.length })
       let succeeded = 0
       let matched = 0
       let attribution = deps.attribution([])
 
-      for (let i = 0; i < body.items.length; i++) {
-        const raw = body.items[i]
+      const processItem = async (i: number): Promise<void> => {
+        const raw = items[i]
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-          results.push({ index: i, ok: false, error: { code: 'unprocessable', detail: 'Item must be a JSON object', param: `items[${i}]` } })
-          continue
+          results[i] = { index: i, ok: false, error: { code: 'unprocessable', detail: 'Item must be a JSON object', param: `items[${i}]` } }
+          return
         }
         const item = raw as Record<string, unknown>
         try {
@@ -174,18 +175,27 @@ export default new Action({
             : outcome.result
           if (outcome.attribution) attribution = outcome.attribution
           if (finalResult) matched++
-          results.push({ index: i, ok: true, result: finalResult, deliverability: assessDeliverability(verifyInput, finalResult) })
+          results[i] = { index: i, ok: true, result: finalResult, deliverability: assessDeliverability(verifyInput, finalResult) }
           succeeded++
         }
         catch (err) {
           const apiErr = toApiError(err)
-          results.push({
+          results[i] = {
             index: i,
             ok: false,
             error: { code: apiErr.code, detail: apiErr.message, ...(apiErr.param ? { param: apiErr.param } : {}) },
-          })
+          }
         }
       }
+
+      const concurrency = Math.max(1, Math.min(items.length, config.mapshq.bulk.concurrency || 8))
+      let cursor = 0
+      await Promise.all(Array.from({ length: concurrency }, async () => {
+        while (cursor < items.length) {
+          const next = cursor++
+          await processItem(next)
+        }
+      }))
 
       req._billableQuantity = succeeded
       const payload = {

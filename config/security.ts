@@ -135,10 +135,12 @@ export default {
       // get a small per-IP hourly free allowance and prompt sign-up when spent.
       // The home page's demo key (#115) is every visitor's, so each visitor
       // (by address) gets `mapshq.demo.perSecond` of it.
-      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, headers?: Headers }) => {
+      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number }, headers?: Headers }) => {
         const ip = request._mapsPublic?.ip ?? request.headers?.get?.('cf-connecting-ip')?.trim() ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
         if (request._apiKey?.id && request._maps?.demo)
           return `demo:${request._apiKey.id}:${ip}`
+        if (request._apiKey?.id && request._mapsToken && (request._mapsToken.subject || request._mapsToken.ratePerSecond))
+          return `tok:${request._apiKey.id}:${request._mapsToken.subject ?? 'default'}${request._maps?.throttled ? ':throttled' : ''}`
         if (request._apiKey?.id)
           return `key:${request._apiKey.id}${request._maps?.throttled ? ':throttled' : ''}`
         if (request._mapsPublic)
@@ -147,11 +149,12 @@ export default {
       },
       // Without a verified key, either the route opted into keyless public access
       // (`_mapsPublic`) or the key middleware has already refused the request.
-      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string } }) => {
+      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number } }) => {
         if (request._mapsPublic)
           return { max: mapshq.suggest.public.perHour, per: 'hour' as const }
         const plan = request._maps?.entitlements.ratePerSecond ?? 30
-        const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : plan
+        const tokenCap = request._mapsToken?.ratePerSecond ?? plan
+        const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : Math.min(tokenCap, plan)
         return { max: Math.min(tighter, plan), per: 'second' as const }
       },
       refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }, request?: { _apiKey?: { id: number, uuid?: string | null, name?: string, kind?: string }, _maps?: { teamId: number, projectId: number, demo?: boolean }, _mapsPublic?: { ip: string }, _requestId?: string }) => {
