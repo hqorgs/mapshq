@@ -1,0 +1,243 @@
+@extends('default')
+@section('content')
+<script server>
+/**
+ * Generated `/v1` API reference (#119).
+ *
+ * Built directly from `storage/framework/api/openapi.json` (produced from
+ * routes and action validations by `buddy generate:openapi-spec`) using
+ * `@stacksjs/components`' `<ApiReference>` component, plus a live `Try it`
+ * panel that calls the API with the user's publishable key or `MAPS_DEMO_KEY`.
+ */
+import { loadPublicV1OpenApi, TRY_IT_PRESETS } from '~/app/Support/v1OpenApi'
+import mapshq from '~/config/mapshq'
+
+const navActive = '/api-reference'
+const pageTitle = 'API Reference'
+const pageDescription = 'Interactive OpenAPI 3.1 reference for MapsHQ v1: address autocomplete, geocoding, verification, batch, vector tiles and routing.'
+const canonicalPath = '/api-reference'
+
+const apiUrl = String(mapshq.demo.apiUrl || 'https://api.mapshq.org').replace(/\/+$/, '')
+const v1Spec = loadPublicV1OpenApi()
+const endpointCount = Object.keys(v1Spec.paths).length
+const specUrl = `${apiUrl}/v1/openapi.json`
+
+// Never allow a secret key (`mapshq_sk_*`) into page source (#119).
+const rawDemoKey = String(mapshq.demo.key ?? '')
+const safeDemoKey = rawDemoKey.startsWith('mapshq_sk_') ? '' : rawDemoKey
+const presetsJson = JSON.stringify(TRY_IT_PRESETS)
+</script>
+
+<script client>
+interface TryItPresetItem {
+  id: string
+  method: string
+  path: string
+  label: string
+  defaultQuery: string
+  hint: string
+}
+
+const apiBase = '{{ apiUrl }}'
+const defaultDemoKey = '{{ safeDemoKey }}'
+const presets: TryItPresetItem[] = JSON.parse('{{ presetsJson }}')
+
+const selectedVersion = state('v1')
+const selectedPresetId = state(presets[0]?.id || 'suggest')
+const queryInput = state(presets[0]?.defaultQuery || '')
+const apiKeyInput = state('')
+const running = state(false)
+const responseStatus = state(0)
+const responseMs = state(0)
+const rateLimitInfo = state('')
+const responseBody = state('')
+const responseError = state('')
+
+const activePreset = derived(() => presets.find((p: TryItPresetItem) => p.id === selectedPresetId()) || presets[0])
+const usingDemoKey = derived(() => !apiKeyInput().trim() && Boolean(defaultDemoKey))
+const hasSecretKeyWarning = derived(() => apiKeyInput().trim().startsWith('mapshq_sk_'))
+
+function choosePreset(id: string) {
+  selectedPresetId.set(id)
+  const found = presets.find((p: TryItPresetItem) => p.id === id)
+  if (found)
+    queryInput.set(found.defaultQuery)
+  responseBody.set('')
+  responseError.set('')
+  responseStatus.set(0)
+  rateLimitInfo.set('')
+}
+
+async function runTryIt() {
+  responseError.set('')
+  responseBody.set('')
+  rateLimitInfo.set('')
+
+  const trimmedKey = apiKeyInput().trim()
+  if (trimmedKey.startsWith('mapshq_sk_')) {
+    responseError.set('Secret keys (mapshq_sk_*) must only be used server-side. Enter a publishable key (mapshq_pk_*) or leave blank to use the demo key.')
+    return
+  }
+
+  const preset = activePreset()
+  if (!preset) return
+
+  const keyToUse = trimmedKey || defaultDemoKey
+  const q = queryInput().trim().replace(/^\?/, '')
+  const url = `${apiBase}${preset.path}${q ? `?${q}` : ''}`
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (keyToUse && preset.path !== '/v1/openapi.json')
+    headers['X-MapsHQ-Key'] = keyToUse
+
+  running.set(true)
+  const started = Date.now()
+  try {
+    const res = await fetch(url, { method: preset.method, headers })
+    responseStatus.set(res.status)
+    responseMs.set(Date.now() - started)
+
+    const limit = res.headers.get('x-ratelimit-limit')
+    const remaining = res.headers.get('x-ratelimit-remaining')
+    if (limit && remaining)
+      rateLimitInfo.set(`${remaining} / ${limit} remaining`)
+
+    const text = await res.text()
+    try {
+      responseBody.set(JSON.stringify(JSON.parse(text), null, 2))
+    }
+    catch {
+      responseBody.set(text)
+    }
+  }
+  catch (err) {
+    responseError.set(err instanceof Error ? err.message : 'Request failed')
+  }
+  finally {
+    running.set(false)
+  }
+}
+</script>
+
+<section class="mx-auto px-4 py-10 sm:px-6 max-w-6xl" aria-labelledby="api-ref-title">
+  <div class="flex flex-wrap gap-6 items-start justify-between pb-8 border-b border-line">
+    <div class="max-w-3xl">
+      <p class="font-medium text-accent text-sm">OpenAPI 3.1 Reference</p>
+      <h1 id="api-ref-title" class="mt-2 font-semibold text-3xl text-fg tracking-tight sm:text-4xl">MapsHQ API Reference</h1>
+      <p class="mt-3 text-base text-fg-muted">
+        Generated directly from MapsHQ route definitions and action validations ({{ endpointCount }} endpoints under <code>/v1</code>).
+        Authenticate requests with a publishable or secret key in the <code>X-MapsHQ-Key</code> header.
+      </p>
+      <div class="flex flex-wrap gap-4 items-center mt-4 text-sm">
+        <a href="{{ specUrl }}" class="font-medium text-link underline underline-offset-4 hover:text-link-hover" rel="noopener">Raw OpenAPI 3.1 JSON</a>
+        <a href="#schema-GeocodingResult" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Shared GeocodingResult schema</a>
+        <a href="/docs/concepts/keys" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Publishable vs secret keys</a>
+        <a href="/docs/api/errors" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Error codes &amp; problem+json</a>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2 items-start sm:items-end">
+      <label for="api-version-select" class="font-medium text-fg-muted text-xs tracking-wider uppercase">API Version</label>
+      <select
+        id="api-version-select"
+        aria-label="API version"
+        class="px-3 py-2 text-fg text-sm bg-panel border border-line-strong rounded-control"
+        :value="selectedVersion()"
+        @change="selectedVersion.set($event.target.value)"
+      >
+        <option value="v1">v1 (current · OpenAPI 3.1)</option>
+      </select>
+      <p class="text-fg-muted text-xs">Base URL: <code>{{ apiUrl }}</code></p>
+    </div>
+  </div>
+
+  {{-- Interactive Try it panel (#119) --}}
+  <section class="mt-8 p-6 bg-panel border border-line rounded-panel" aria-labelledby="try-it-title" data-api-try-it="1">
+    <div class="flex flex-wrap gap-4 items-center justify-between">
+      <div>
+        <h2 id="try-it-title" class="font-semibold text-fg text-lg">Try it live</h2>
+        <p class="mt-1 text-fg-muted text-sm">
+          Send a live request against <code>{{ apiUrl }}</code> using your publishable key (<code>mapshq_pk_*</code>) or the shared demo key when signed out.
+        </p>
+      </div>
+      <a href="/dashboard/keys" class="px-3 py-1.5 font-medium text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Manage API keys</a>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-12 mt-5">
+      <div class="md:col-span-4">
+        <label for="try-endpoint" class="block mb-1.5 font-medium text-fg text-xs">Endpoint</label>
+        <select
+          id="try-endpoint"
+          class="px-3 py-2 w-full text-fg text-sm bg-page border border-line-strong rounded-control"
+          :value="selectedPresetId()"
+          @change="choosePreset($event.target.value)"
+        >
+          @foreach(TRY_IT_PRESETS as preset)
+            <option value="{{ preset.id }}">{{ preset.label }}</option>
+          @endforeach
+        </select>
+      </div>
+
+      <div class="md:col-span-4">
+        <label for="try-query" class="block mb-1.5 font-medium text-fg text-xs">Query parameters</label>
+        <input
+          id="try-query"
+          type="text"
+          class="px-3 py-2 w-full font-mono text-fg text-sm bg-page border border-line-strong rounded-control"
+          placeholder="q=Unter den Linden 1&country=DE"
+          :value="queryInput()"
+          @input="queryInput.set($event.target.value)"
+        />
+      </div>
+
+      <div class="md:col-span-4">
+        <label for="try-key" class="block mb-1.5 font-medium text-fg text-xs">
+          X-MapsHQ-Key <span class="font-normal text-fg-muted">(publishable key or demo)</span>
+        </label>
+        <input
+          id="try-key"
+          type="text"
+          autocomplete="off"
+          class="px-3 py-2 w-full font-mono text-fg text-sm bg-page border border-line-strong rounded-control"
+          placeholder="mapshq_pk_... (leave blank for demo key)"
+          :value="apiKeyInput()"
+          @input="apiKeyInput.set($event.target.value)"
+        />
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-3 items-center mt-4">
+      <button
+        type="button"
+        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
+        :disabled="running() || hasSecretKeyWarning()"
+        @click="runTryIt()"
+      >
+        <span :if="running()">Sending...</span>
+        <span :if="!running()">Send request</span>
+      </button>
+
+      <span class="text-fg-muted text-xs" :if="usingDemoKey()">Using the site demo publishable key.</span>
+      <span class="text-fg-muted text-xs" :if="!usingDemoKey() && !apiKeyInput().trim()">Enter a publishable key or pick <code>/v1/openapi.json</code>.</span>
+      <span class="text-danger text-xs" role="alert" :if="hasSecretKeyWarning()">Secret keys (<code>mapshq_sk_*</code>) cannot be used in the browser.</span>
+    </div>
+
+    <div class="mt-4" :if="responseError()">
+      <p class="p-3 text-danger text-sm bg-page border border-danger rounded-control" role="alert">{{ responseError() }}</p>
+    </div>
+
+    <div class="mt-4" :if="responseStatus() > 0">
+      <div class="flex flex-wrap gap-4 items-center mb-2 text-fg-muted text-xs">
+        <span>Status: <strong class="text-fg">{{ responseStatus() }}</strong></span>
+        <span>Latency: <strong class="text-fg">{{ responseMs() }} ms</strong></span>
+        <span :if="rateLimitInfo()">Rate limit: <strong class="text-fg">{{ rateLimitInfo() }}</strong></span>
+      </div>
+      <pre class="overflow-x-auto p-4 max-h-96 font-mono text-fg text-xs bg-page border border-line rounded-control"><code>{{ responseBody() }}</code></pre>
+    </div>
+  </section>
+
+  {{-- Generated OpenAPI 3.1 reference via @stacksjs/components <ApiReference> --}}
+  <div class="mt-10" data-api-reference="1">
+    <ApiReference :spec="v1Spec" :baseUrl="apiUrl" />
+  </div>
+</section>
+@endsection
