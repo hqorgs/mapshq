@@ -36,6 +36,7 @@ interface InheritedContext {
       <div class="flex overflow-y-auto flex-1 flex-col gap-6 p-4">
         <TeamSwitcher :team="typeof shell !== 'undefined' ? shell.team : ''" :teams="typeof shell !== 'undefined' ? shell.teams : []" />
         <AppSidebar area="dashboard" :active="typeof navActive !== 'undefined' ? navActive : ''" />
+        <SupportWidget />
       </div>
     </aside>
     <div class="flex flex-col lg:pl-64 min-h-screen">

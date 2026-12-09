@@ -1,0 +1,22 @@
+{{-- HQ.support help launcher (#108): zero third-party script weight on initial
+  paint. Opens the signed HQ.support inbox or falls back to support@mapshq.org
+  when HQ.support is not connected. --}}
+<script server>
+import { config } from '@stacksjs/config'
+
+const support = config.services?.supporthq
+const supportUrl = support?.url || 'https://hq.support'
+const supportEnabled = Boolean(support?.enabled && support?.key)
+const supportHref = supportEnabled ? supportUrl : 'mailto:support@mapshq.org'
+</script>
+<div class="mt-auto pt-4 border-line border-t" data-support-widget>
+  <a
+    href="{{ supportHref }}"
+    @if(supportEnabled)target="_blank" rel="noopener"@endif
+    class="flex gap-2 items-center px-3 py-2 text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control transition-colors"
+  >
+    <span class="shrink-0 h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
+    <span>Contact support</span>
+  </a>
+  <p class="mt-1 px-3 text-fg-soft text-xs">Mon–Fri, 09:00–18:00 UTC · reply within 1 business day</p>
+</div>

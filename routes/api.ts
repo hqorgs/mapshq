@@ -283,3 +283,6 @@ route.group({ prefix: '/sso', middleware: ['auth', 'team', 'terms'] }, () => {
 
 // Browser error reporting intake (#101): filters noise, scrubs secrets, forwards to BugHQ via report().
 route.post('/client-errors', 'Actions/ClientErrorReportAction').maxBodySize(16 * 1024).skipCsrf()
+
+// HQ.support signed customer identity (#108).
+route.get('/support/identity', 'Actions/Support/SignIdentityAction').middleware(['auth', 'team', 'terms'])
