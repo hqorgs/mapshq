@@ -119,9 +119,13 @@ describe('per-route limits on /v1 (#66)', () => {
     for (const [method, path] of [['post', '/v1/suggest'], ['put', '/v1/search'], ['delete', '/v1/reverse'], ['patch', '/v1/retrieve/mhq:address:1001:1600']] as const) {
       const res = await http[method](path, { headers, body: {} })
       expect({ method, path, status: res.status }).toEqual({ method, path, status: 405 })
-      const body = await res.json() as { allowed?: string[] }
-      expect(body.allowed).toContain('GET')
-      expect(body.allowed).not.toContain('POST')
+      expect(res.headers.get('content-type')).toContain('application/problem+json')
+      const allowed = (res.headers.get('allow') ?? '').split(',').map(v => v.trim()).filter(Boolean)
+      expect(allowed).toContain('GET')
+      expect(allowed).not.toContain('POST')
+      const body = await res.json() as { code?: string, status?: number }
+      expect(body.code).toBe('method_not_allowed')
+      expect(body.status).toBe(405)
     }
   })
 
@@ -134,7 +138,12 @@ describe('per-route limits on /v1 (#66)', () => {
   it('verify takes only POST', async () => {
     const res = await http.get('/v1/verify', { headers })
     expect(res.status).toBe(405)
-    expect((await res.json() as { allowed: string[] }).allowed).toEqual(['POST'])
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    const allowed = (res.headers.get('allow') ?? '').split(',').map(v => v.trim()).filter(Boolean)
+    expect(allowed).toEqual(['POST'])
+    const body = await res.json() as { code?: string, status?: number }
+    expect(body.code).toBe('method_not_allowed')
+    expect(body.status).toBe(405)
   })
 
   it('a verify body over the cap is refused with 413 before the action runs', async () => {
