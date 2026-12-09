@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
 import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
@@ -55,5 +56,15 @@ describe('load test (#61)', () => {
     expect(report.requests).toBe(10)
     expect(report.stages.tier1!.p50).toBe(1)
     expect(report.cache).toEqual({ hits: 8, misses: 2, hitRate: 0.8 })
+  })
+
+  it('formats a LatencyBudgetExceeded notification with violations and stage timings', () => {
+    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: i + 1, status: 200, stages: { tier1: 12, tier2: 4 } }))
+    const report = summarize(samples, 50, 2000)
+    const failures = budgetFailures(report, { p50: 20, p95: 60 })
+    const payload = latencyBudgetExceeded({ baseUrl: 'https://api.mapshq.org', profile: '50', budget: { p50: 20, p95: 60 }, report, failures })
+    expect(payload.subject).toContain('MapsHQ latency budget exceeded')
+    expect(payload.body).toContain('p50 50.0 ms >= 20 ms')
+    expect(payload.body).toContain('tier1: p50 12.0 ms')
   })
 })

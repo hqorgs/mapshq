@@ -6,7 +6,10 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
+import { config } from '@stacksjs/config'
+import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
+import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
 import { budgetFailures, prefixStreams, runLoad } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 
@@ -20,7 +23,7 @@ export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: 
 /** The latency budget of ADR 0001: p50 under 20 ms, p95 under 60 ms. */
 export const LATENCY_BUDGET = { p50: 20, p95: 60 }
 
-interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string }
+interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string, notify?: boolean }
 
 export default defineCommand((cli) => {
   cli
@@ -31,6 +34,7 @@ export default defineCommand((cli) => {
     .option('--duration <s>', 'Override the profile duration, in seconds')
     .option('--key <key>', 'X-MapsHQ-Key to send (an internal, non-billable key)')
     .option('--country <code>', 'Only this country\'s golden addresses')
+    .option('--notify', 'Send LatencyBudgetExceeded alert when the budget fails')
     .option('--json', 'Print the report as JSON')
     .action(async (options: Options) => {
       try {
@@ -73,6 +77,15 @@ export default defineCommand((cli) => {
           if (report.cache.hits + report.cache.misses)
             log.info(`  result cache: ${(report.cache.hitRate * 100).toFixed(1)}% hits (${report.cache.hits} of ${report.cache.hits + report.cache.misses}); MAPS_RESULT_CACHE_ENTRIES=0 on the server measures the pipeline alone`)
           for (const f of failures) log.error(f)
+        }
+        if (failures.length && options.notify) {
+          const payload = latencyBudgetExceeded({ baseUrl: options.baseUrl, profile: options.profile, budget: LATENCY_BUDGET, report, failures })
+          const recipient = config.mapshq.refresh.reportEmail
+          const channels: Array<'email' | 'chat'> = []
+          if (recipient) channels.push('email')
+          if (configuredChatDriver()) channels.push('chat')
+          if (channels.length)
+            await notify({ ...(recipient ? { email: recipient } : {}) }, payload, channels, { ignorePreferences: true }).catch(e => log.warn(`Failed to send latency alert: ${e instanceof Error ? e.message : String(e)}`))
         }
         process.exitCode = failures.length ? ExitCode.FatalError : ExitCode.Success
       }

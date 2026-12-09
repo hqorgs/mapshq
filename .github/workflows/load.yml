@@ -1,0 +1,77 @@
+name: Load test & latency budget
+
+on:
+  schedule:
+    # Nightly latency budget check (04:00 UTC) and weekly Sunday during-import check (05:00 UTC).
+    - cron: '0 4 * * *'
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load profile (smoke, 20, 50, 100)
+        type: choice
+        options: [smoke, '20', '50', '100']
+        default: '50'
+      during_import:
+        description: Run weekly during-import latency check
+        type: boolean
+        default: false
+
+concurrency:
+  group: loadtest-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Local smoke loadtest
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run loadtest unit & budget checks
+        run: bun test tests/unit/search/loadtest.test.ts tests/unit/bench-latency.test.ts
+
+  nightly:
+    name: Nightly latency budget
+    if: ${{ vars.LOADTEST_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run latency budget check
+        env:
+          LOADTEST_BASE_URL: ${{ vars.LOADTEST_BASE_URL }}
+          LOADTEST_API_KEY: ${{ secrets.LOADTEST_API_KEY }}
+          MAPS_REFRESH_REPORT_EMAIL: ${{ vars.MAPS_REFRESH_REPORT_EMAIL }}
+        run: |
+          PROFILE="${{ inputs.profile || '50' }}"
+          bun buddy maps:loadtest \
+            --base-url "$LOADTEST_BASE_URL" \
+            --profile "$PROFILE" \
+            --key "$LOADTEST_API_KEY" \
+            --notify
