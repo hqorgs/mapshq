@@ -92,6 +92,9 @@ export default function (): void {
   // Daily throwaway-database restore check of the latest backup dump (#95).
   schedule.job('VerifyBackupJob').dailyAt('06:00')
 
+  // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
+  schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
+
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
 

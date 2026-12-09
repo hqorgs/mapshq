@@ -47,6 +47,7 @@
     "ChangelogEntry": true,
     "CheckSourceReleasesJob": true,
     "CheckTileFreshnessJob": true,
+    "CheckTypesenseMemoryJob": true,
     "CircuitBreaker": true,
     "ClusterStreetsJob": true,
     "CollectTileUsageJob": true,

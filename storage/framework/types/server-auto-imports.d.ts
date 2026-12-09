@@ -257,6 +257,7 @@ declare global {
   const BuildTimezoneIndexJob: typeof import('../../../app/Jobs/BuildTimezoneIndexJob')['default']
   const CheckSourceReleasesJob: typeof import('../../../app/Jobs/CheckSourceReleasesJob')['default']
   const CheckTileFreshnessJob: typeof import('../../../app/Jobs/CheckTileFreshnessJob')['default']
+  const CheckTypesenseMemoryJob: typeof import('../../../app/Jobs/CheckTypesenseMemoryJob')['default']
   const ClusterStreetsJob: typeof import('../../../app/Jobs/ClusterStreetsJob')['default']
   const CollectTileUsageJob: typeof import('../../../app/Jobs/CollectTileUsageJob')['default']
   const ComputeSlaJob: typeof import('../../../app/Jobs/ComputeSlaJob')['default']
