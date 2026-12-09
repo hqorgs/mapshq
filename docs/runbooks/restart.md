@@ -49,9 +49,14 @@ systemctl status typesense
 journalctl -u typesense --since '30 min ago' | tail -50
 ```
 
-**Typesense rebuilds its whole index in memory every time it starts.** While it loads, it answers
-nothing and `/v1/suggest` and `/v1/search` answer 503 `unavailable`. Degraded mode (ADR 0002, #9),
-which would answer from disk meanwhile, is not built yet. So:
+**Typesense rebuilds its whole index in memory every time it starts.** While it loads,
+`/api/health/ready` reports `search-engine` failing so load balancers can route around a
+warming box, and **degraded mode** (ADR 0002, #9) serves `/v1/suggest` and `/v1/search`
+from the active release's on-disk `prefix-<release>.sqlite` FTS5 index (prefix and exact
+token matching plus Tier 2 house-number resolution, no typo tolerance) with
+`X-MapsHQ-Degraded: 1` and `Cache-Control: no-store`. If the release has no `prefix-*.sqlite`
+artifact, `/v1/suggest` and `/v1/search` answer 503 `unavailable` until Typesense finishes
+loading. So:
 
 - **Loading** (the journal shows it reading collections; memory climbing): wait. Do not restart
   it; that starts the load over. The time has not been measured on the production index yet

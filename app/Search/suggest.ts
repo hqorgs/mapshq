@@ -69,6 +69,8 @@ export const DEFAULT_SUGGEST_CONFIG: SuggestConfig = {
 
 export interface SuggestDeps {
   index: StreetIndex
+  /** On-disk degraded prefix index (ADR 0002, #9), queried when Tier 1 is unavailable or warming up. */
+  degradedIndex?: StreetIndex | null
   /** The Tier 2 store; absent or unavailable means street-level results. */
   store?: {
     lookupStreets: (ids: ReadonlyArray<StreetRef>) => Promise<StreetLookup>
@@ -131,6 +133,26 @@ export function kindsFor(types: GeoParams['types'], config: Pick<SuggestConfig, 
   return [...kinds]
 }
 
+async function searchTier1(
+  deps: SuggestDeps,
+  searches: StreetHypothesis[],
+  options: { signal: AbortSignal, cutoffMs: number, explain?: boolean },
+): Promise<{ hitLists: StreetHit[][], degraded: boolean }> {
+  try {
+    const hitLists = await deps.index.search(searches, options)
+    return { hitLists, degraded: false }
+  }
+  catch (error) {
+    if (deps.degradedIndex) {
+      const hitLists = await deps.degradedIndex.search(searches, options.explain ? { explain: true } : {})
+      return { hitLists, degraded: true }
+    }
+    if (options.signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
+      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
+    throw error
+  }
+}
+
 function inBbox(hit: Pick<StreetHit, 'document'>, bbox: NonNullable<GeoParams['bbox']>): boolean {
   const [w, s, e, n] = bbox
   const { lat, lng } = hit.document.location
@@ -177,6 +199,19 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
       }
       catch (error) {
+        if (deps.degradedIndex && !(error instanceof ApiError)) {
+          try {
+            const record = await findPostcode(reading, { ...deps, index: deps.degradedIndex })
+            if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
+            unitsDegraded = true
+            continue
+          }
+          catch (fallbackError) {
+            if (!(fallbackError instanceof ApiError) || fallbackError.code !== 'unavailable') throw fallbackError
+            unitsDegraded = true
+            continue
+          }
+        }
         if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
         unitsDegraded = true
       }
@@ -185,8 +220,16 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // A whole area code (`EH2`), answered from its Tier 1 document and shown first like a unit (#26).
   if (wantsPostcode && units.length === 0 && !params.types?.every(t => t === 'postcode')) {
     for (const reading of areaPostcodeReadings(q, params.countries)) {
-      const record = await findPostcode(reading, deps)
-      if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
+      try {
+        const record = await findPostcode(reading, deps)
+        if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
+      }
+      catch (error) {
+        if (!deps.degradedIndex) throw error
+        const record = await findPostcode(reading, { ...deps, index: deps.degradedIndex })
+        if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
+        unitsDegraded = true
+      }
     }
   }
   if (params.types?.every(t => t === 'postcode'))
@@ -230,7 +273,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     }
     const signal = AbortSignal.timeout(Math.max(1, config.deadlineMs - (now() - start)))
-    const [poiHits] = await deps.index.search([{
+    const { hitLists: [poiHits], degraded: categoryDegraded } = await searchTier1(deps, [{
       text: '',
       kinds: ['poi'],
       categories: [detectedCategory.id],
@@ -259,7 +302,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       { bbox: !!request.complete, ...(params.language ? { language: params.language } : {}) },
     )
     lap('format')
-    return { body: formatted, timings, degraded: false, ...(deps.release ? { release: deps.release } : {}) }
+    return { body: formatted, timings, degraded: categoryDegraded, ...(deps.release ? { release: deps.release } : {}) }
   }
 
   // 1. Parse into at most two readings.
@@ -288,18 +331,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...(params.bbox ? { bbox: params.bbox } : {}),
   }))
 
-  // 2. Tier 1, within what is left of the deadline.
+  // 2. Tier 1, within what is left of the deadline (falling back to on-disk prefix index in degraded mode, #9).
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
   const signal = AbortSignal.timeout(remaining())
-  let hitLists: StreetHit[][]
-  try {
-    hitLists = await deps.index.search(searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-  }
-  catch (error) {
-    if (signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
-      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
-    throw error
-  }
+  const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+  let hitLists = tier1Result.hitLists
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
   lap('tier1')
@@ -458,7 +494,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
   lap('format')
 
-  return { body, timings, degraded: degraded || unitsDegraded, ...(release ? { release } : {}) }
+  return { body, timings, degraded: tier1Result.degraded || degraded || unitsDegraded, ...(release ? { release } : {}) }
 }
 
 interface PostcodeSuggestState {
@@ -494,16 +530,12 @@ async function suggestPostcodes(q: string, request: SuggestRequest, deps: Sugges
     ...(params.bbox ? { bbox: params.bbox } : {}),
   }))
   let hits: StreetHit[] = []
+  let tier1Degraded = false
   if (searches.length) {
     const signal = AbortSignal.timeout(state.remaining())
-    try {
-      hits = (await deps.index.search(searches, { signal, cutoffMs: state.remaining() })).flat()
-    }
-    catch (error) {
-      if (signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
-        throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
-      throw error
-    }
+    const res = await searchTier1(deps, searches, { signal, cutoffMs: state.remaining() })
+    hits = res.hitLists.flat()
+    tier1Degraded = res.degraded
   }
   state.lap('tier1')
   // An exact area first, then by text match, then the larger area, then nearer.
@@ -523,7 +555,7 @@ async function suggestPostcodes(q: string, request: SuggestRequest, deps: Sugges
   ].slice(0, params.limit)
   const body = formatResults(candidates, deps.attribution([...new Set(candidates.map(c => c.source))]), { bbox: false, ...(params.language ? { language: params.language } : {}) })
   state.lap('format')
-  return { body, timings: state.timings, degraded: state.degraded, ...(deps.release ? { release: deps.release } : {}) }
+  return { body, timings: state.timings, degraded: state.degraded || tier1Degraded, ...(deps.release ? { release: deps.release } : {}) }
 }
 
 /**

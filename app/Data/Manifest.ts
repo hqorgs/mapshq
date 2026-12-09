@@ -141,6 +141,8 @@ export function classifyReleaseFile(name: string): { kind: ManifestFileKind, sha
   m = /^addr-([a-z0-9][a-z0-9-]*)\.manifest\.json$/.exec(name)
   if (m)
     return { kind: 'addr_manifest', shard: m[1]! }
+  if (name === 'prefix.sqlite' || /^prefix-[\w.-]+\.sqlite$/.test(name))
+    return { kind: 'prefix', shard: 'all' }
   const fixed: Record<string, ManifestFileKind> = {
     'timezones.sqlite': 'timezones',
     'boundaries.sqlite': 'boundaries',

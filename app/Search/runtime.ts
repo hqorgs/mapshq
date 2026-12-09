@@ -20,6 +20,7 @@ import { creditLine, groupByCountry, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { forgetResults } from './ResultCache'
+import { findPrefixIndexPath, SqlitePrefixStreetIndex } from './SqlitePrefixStreetIndex'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import type { ReleasePointer } from './release'
 import type { StreetIndex } from './StreetIndex'
@@ -40,6 +41,8 @@ export interface ActiveRelease {
 
 let store: Promise<Store | null> | undefined
 let storeFailedAt = 0
+let degradedPrefix: SqlitePrefixStreetIndex | null | undefined
+let degradedPrefixOverride: StreetIndex | null | undefined
 let release: ActiveRelease | null | undefined
 let tier1: Promise<void> | undefined
 let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefined
@@ -85,6 +88,36 @@ export function addressStore(): Promise<Store | null> {
     return opened
   })
   return store
+}
+
+function openDegradedPrefix(dir = storePath(), releaseId?: string): SqlitePrefixStreetIndex | null {
+  const file = findPrefixIndexPath(dir, releaseId)
+  if (!file)
+    return null
+  try {
+    return SqlitePrefixStreetIndex.open(file, releaseId ?? 'unknown')
+  }
+  catch (error) {
+    log.warn(`[search] could not open degraded prefix index at ${file}`, error)
+    return null
+  }
+}
+
+/** The on-disk SQLite FTS5 prefix index for ADR 0002 degraded mode (#9), or null when not present. */
+export function degradedPrefixIndex(): StreetIndex | null {
+  if (degradedPrefixOverride !== undefined)
+    return degradedPrefixOverride
+  if (degradedPrefix === undefined) {
+    const pointer = readPointer()
+    degradedPrefix = openDegradedPrefix(pointer?.dir ?? config.mapshq.store.path, pointer?.release)
+  }
+  return degradedPrefix
+}
+
+/** Install a degraded prefix index (or null to disable it), used by tests and swaps. */
+export function setDegradedPrefixIndex(next: StreetIndex | null | undefined): void {
+  forgetResults()
+  degradedPrefixOverride = next
 }
 
 /** Serve a different Tier 2 store, and the release it holds, from now on (the release swap, #41). */
@@ -175,15 +208,18 @@ async function swapIfMoved(): Promise<void> {
     }
     const { workers, mmapBytes, timeoutMs } = config.mapshq.store
     const nextStore = await AddressStore.open({ path: pointer.dir, workers, mmapBytes, timeoutMs })
+    const nextPrefix = openDegradedPrefix(pointer.dir, pointer.release)
     const nextRelease = readActiveRelease(pointer)
 
     // The switch: one synchronous step.
     const replaced = store
+    const replacedPrefix = degradedPrefix
     const was = release?.id ?? null
     pinned = index.pin(pointer.release)
     forgetResults()
     store = Promise.resolve(nextStore)
     storeFailedAt = 0
+    degradedPrefix = nextPrefix
     release = nextRelease
     tier1 = Promise.resolve()
     followed = key
@@ -194,6 +230,7 @@ async function swapIfMoved(): Promise<void> {
     log.info(`[search] now serving release ${pointer.release}${was ? ` (was ${was})` : ''}`)
     const timer = setTimeout(() => {
       void replaced?.then(old => old && 'close' in old && typeof old.close === 'function' ? old.close() : undefined).catch(() => {})
+      replacedPrefix?.close()
     }, Math.max(0, config.mapshq.release.drainMs))
     ;(timer as { unref?: () => void }).unref?.()
   }
@@ -282,8 +319,10 @@ export async function suggestDeps(): Promise<SuggestDeps> {
   await followPointer()
   const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
   const current = activeRelease()
+  const degradedIndex = degradedPrefixIndex()
   return {
     index: servingIndex(),
+    ...(degradedIndex ? { degradedIndex } : {}),
     store,
     ...(current?.id ? { release: current.id } : {}),
     attribution: sources => creditLine(sources, credits, current?.dates),
@@ -312,15 +351,19 @@ export function suggestConfig(): SuggestConfig {
  */
 export async function closeRuntime(): Promise<void> {
   const open = await store
+  const openPrefix = degradedPrefix
   forgetResults()
   store = undefined
   storeFailedAt = 0
+  degradedPrefix = undefined
+  degradedPrefixOverride = undefined
   release = undefined
   tier1 = undefined
   pinned = undefined
   followed = undefined
   followCheckedAt = 0
   failedKey = undefined
+  openPrefix?.close()
   if (open && 'close' in open && typeof open.close === 'function')
     await open.close()
 }

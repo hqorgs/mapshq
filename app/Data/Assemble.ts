@@ -29,7 +29,8 @@ import { buildPois } from '../Jobs/BuildPoisJob'
 import { tier2Dir } from '../Jobs/BuildCountryJob'
 import BuildArtifact from '../Models/BuildArtifact'
 import { buildRedirects } from '../Search/idStability'
-import { releaseDir, writeReleaseInfo } from '../Search/release'
+import { releaseDir, streamStreetDocuments, writeReleaseInfo } from '../Search/release'
+import { buildPrefixIndex, prefixIndexFileName } from '../Search/SqlitePrefixStreetIndex'
 import { manifestFileName, storeFileName } from '../Search/tier2/build'
 import { fetchRelease } from './Artifacts'
 import { buildBoundaryIndex } from './Boundaries'
@@ -44,7 +45,7 @@ import { SOURCE_MAPPINGS } from './sources'
 import { buildTimezoneIndex } from './Timezones'
 
 /** Release-wide parts an operator may leave out of a release (`maps:build --without`). */
-export const OPTIONAL_PARTS = ['places', 'pois', 'timezones', 'boundaries', 'shapes'] as const
+export const OPTIONAL_PARTS = ['places', 'pois', 'prefix', 'timezones', 'boundaries', 'shapes'] as const
 export type OptionalPart = typeof OPTIONAL_PARTS[number]
 
 export interface AssembleOptions {
@@ -175,6 +176,13 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   }
 
   writeReleaseInfo(out, { release, builtAt: new Date().toISOString(), sources: dates })
+
+  // Degraded-mode SQLite FTS5 prefix index (ADR 0002, #9), built from the assembled Tier 1 shards.
+  if (!without.has('prefix')) {
+    await progress(85, 'degraded prefix index')
+    const prefix = await buildPrefixIndex(join(out, prefixIndexFileName(release)), streamStreetDocuments(out), release)
+    parts.push(`${prefix.imported.toLocaleString()} degraded-prefix docs`)
+  }
 
   // Ids of the previous release this one no longer serves (#58), once every Tier 1 file is in place.
   await progress(90, 'id redirects')
