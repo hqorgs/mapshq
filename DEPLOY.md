@@ -83,9 +83,9 @@ curl -sI https://mapshq.org/favicon.svg | grep -i cf-cache-status
 
 ### Vector tiles (`tiles.mapshq.org`, #92)
 
-Map tiles are never copied or hosted inside MapsHQ. `tiles.mapshq.org` is attached as a second custom domain on the existing Cloudflare tiles Worker declared in `stacksjs/wildloop` (`config/cloud.ts` -> `infrastructure.workers.tiles.customDomains`, backed by the shared R2 planet PMTiles bucket):
+Map tiles are never copied or hosted inside MapsHQ. `tiles.mapshq.org` is served alongside `tiles.wildloop.org` by the `mapshq-tiles` Cloudflare Worker declared in `stacksjs/wildloop` (`config/cloud.ts` -> `infrastructure.workers.tiles`, backed by the shared `wildloop-tiles` R2 planet PMTiles bucket):
 
-- **Preconditions:** `mapshq.org` zone lives in the same Cloudflare account as the `wildloop` tiles Worker with no conflicting `tiles.mapshq.org` DNS record.
+- **Preconditions:** `mapshq.org` zone lives in the same Cloudflare account as the `mapshq-tiles` Worker with no conflicting `tiles.mapshq.org` DNS record, and Workers Analytics Engine is enabled on that Cloudflare account.
 - **Cloudflare token permissions (on `wildloop` deploy):** `Zone: Read` and `Workers Routes: Edit` on the `mapshq.org` zone (in addition to `wildloop.org`).
 - **Keyed access & usage metering (#159, #160):** the Worker binds KV namespace `MAPSHQ_KEYS` (`mapshq-tile-keys`) and Analytics Engine dataset `MAPSHQ_TILE_USAGE` (`mapshq_tile_usage`). MapsHQ publishes key status using `MAPS_TILE_KEYS_*` and collects hourly usage with `MAPS_TILE_USAGE_*`.
 - **Verification:**

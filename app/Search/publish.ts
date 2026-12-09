@@ -81,7 +81,7 @@ async function verifiedRelease(release: string, dir: string): Promise<ReleaseMan
     if (!config.mapshq.artifacts.bucket)
       throw new PublishError(`${dir} has no ${MANIFEST_FILE} and no artifacts bucket is configured to fetch it from`)
     log.info(`[publish] fetching release ${release} from the bucket`)
-    await fetchRelease(release, dir, [...TIER1_KINDS, 'addr', 'addr_manifest', 'redirects', 'info', 'timezones', 'boundaries', 'shapes'])
+    await fetchRelease(release, dir, [...TIER1_KINDS, 'addr', 'addr_manifest', 'prefix', 'redirects', 'info', 'timezones', 'boundaries', 'shapes'])
   }
   const manifest = readManifest(dir)
   if (manifest.release !== release)
