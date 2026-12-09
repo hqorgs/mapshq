@@ -23,6 +23,9 @@ monthly plans; a yearly plan stops at its monthly allowance, like Free.
 - **Too fast:** `429 rate_limited`, with `Retry-After` in seconds. Back off and retry. In ts-maps
   this is a `MapsHQRateLimitError` with `retryAfter`, and a `GeocoderChain` uses its next provider
   until then.
+- **Keyless `/v1/suggest` hourly limit (60 requests/hour per IP):** `429 rate_limited`, with
+  `signup_url`, `upgrade_url`, `reset_at` and `Retry-After`. Sign up for a free API key to get
+  10,000 sessions/month.
 - **Allowance used up on Free:** `429 quota_exceeded`, with `upgrade_url`, `reset_at` and a
   `Retry-After` that counts down to the renewal.
 

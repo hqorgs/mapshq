@@ -18,8 +18,14 @@ import { route } from '@stacksjs/router'
  * can be asked without parameters tell StatusHQ to expect exactly that (#106).
  */
 
+// Public typeahead: works with an API key like every `/v1` route, or keyless
+// for a small hourly allowance per IP (`config.mapshq.suggest.public.perHour`)
+// that prompts sign-up on 429.
+route.group({ middleware: ['cors', 'mapsKey:geocode,optional', 'region', 'throttle:v1'] }, () => {
+  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['pois', 'meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [200] })
+})
+
 route.group({ middleware: ['cors', 'mapsKey:geocode', 'region', 'throttle:v1'] }, () => {
-  route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['pois', 'meter:geocode_requests,suggest', 'enumeration:suggest']).monitor({ expect: [401] })
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['permanent', 'pois', 'meter:geocode_requests', 'enumeration:search']).monitor({ expect: [401] })
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['pois', 'meter:reverse_requests', 'enumeration:reverse']).monitor({ expect: [401] })
   route.get('/attribution', 'Actions/Geocode/AttributionAction').monitor({ expect: [401] })

@@ -1,4 +1,4 @@
-import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
+import type { MapsKeyContext, MapsPublicContext } from '../../Middleware/RequireMapsKey'
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId } from '@stacksjs/router'
@@ -51,13 +51,14 @@ export default new Action({
   validationResponse: errors => validationProblem(errors, getTraceId()),
   responses: {
     200: { description: 'Suggestions: `{ results, attribution }` with ts-maps `GeocodingResult` items', schema: RESULT_ENVELOPE_SCHEMA },
-    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'unavailable', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'plan_not_entitled', 'rate_limited', 'unavailable', 'internal_error'),
   },
   responseHeaders: {
     'Server-Timing': { description: 'Duration of each pipeline stage (parse, tier1, tier2, rank, format), and `cache;desc=hit` or `cache;desc=miss` for the result cache (#60); a hit lists no stages' },
     'X-MapsHQ-Release': { description: 'The data release that answered' },
     'X-MapsHQ-Degraded': { description: '`1` when house numbers could not be resolved and results are street level' },
-    'X-MapsHQ-Billable': { description: '`session` (this call starts a billable session), `none` (part of one) or `request` (no session_token)' },
+    'X-MapsHQ-Billable': { description: '`session` (this call starts a billable session), `none` (part of one, or a free keyless public request) or `request` (no session_token)' },
+    'X-MapsHQ-Access': { description: '`public` when answered under the free unauthenticated hourly allowance; absent on keyed requests' },
     'X-MapsHQ-Session': { description: '`new` when a session_token with history started a new billable session' },
     'X-MapsHQ-Cache': { description: '`edge` when the edge cache answered (#62, ADR 0011), `miss` when it looked and forwarded; absent when the edge did not look (an uncacheable request, or no edge in front). An edge answer carries no `X-MapsHQ-Billable`, `X-MapsHQ-Session` or `X-HQ-Usage`: it is billed when the edge replays it' },
   },
@@ -103,6 +104,7 @@ export default new Action({
 
       const token = parseSessionToken(request.get('session_token'))
       const maps = (request as { _maps?: Pick<MapsKeyContext, 'teamId' | 'projectId' | 'key' | 'demo'> })._maps
+      const isPublic = !maps && Boolean((request as { _mapsPublic?: MapsPublicContext })._mapsPublic)
       // The ranking breakdown: the playground, or a key with the `debug` scope (app/Search/debug.ts).
       const debug = debugAllowed(request as never)
       // Repeats are answered from the in-process cache (#60); debug answers never are.
@@ -122,9 +124,12 @@ export default new Action({
         ? { ...outcome.body, results: mergeOverlayResults(outcome.body.results, overlayHits, params.limit) }
         : outcome.body
       // Counted once the answer is known: a failed request is never billed (#75).
-      const teamId = maps?.teamId
-      const billing = await suggestCall(token, teamId)
-      noteDemoQuery(maps, billing.unit)
+      // Keyless public requests spend their hourly IP budget in the limiter and are never billed.
+      const billing = isPublic
+        ? { unit: 'none' as const, restarted: false }
+        : await suggestCall(token, maps?.teamId)
+      if (!isPublic)
+        noteDemoQuery(maps, billing.unit)
       Object.assign(request, { _billable: billing.unit })
       const headers = new Headers({
         'Content-Type': 'application/json',
@@ -132,13 +137,16 @@ export default new Action({
         'Cache-Control': outcome.degraded || debug || overlayHits.length ? 'no-store' : 'private, max-age=60',
       })
       // The shared answer, the same for every caller the edge lets through, may be kept there (#62).
+      // Keyless public answers stay out of shared CDN caches so the hourly per-IP limit is always enforced.
       const callerBiased = Boolean(localCountry) || String(request.get('proximity') ?? '').trim().toLowerCase() === 'ip'
-      markEdgeCacheable(headers, !outcome.degraded && !debug && !overlayHits.length && !callerBiased, outcome.release)
+      markEdgeCacheable(headers, !isPublic && !outcome.degraded && !debug && !overlayHits.length && !callerBiased, outcome.release)
       if (outcome.release)
         headers.set('X-MapsHQ-Release', outcome.release)
       if (outcome.degraded)
         headers.set('X-MapsHQ-Degraded', '1') // ADR 0004
       headers.set('X-MapsHQ-Billable', billing.unit)
+      if (isPublic)
+        headers.set('X-MapsHQ-Access', 'public')
       if (billing.restarted)
         headers.set('X-MapsHQ-Session', 'new') // the token's limit was reached, it was closed by a retrieve, or it went idle
       // For the request log (#102, app/Support/requestLog.ts).

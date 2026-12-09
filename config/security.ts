@@ -98,32 +98,59 @@ export default {
     v1: {
       // A throttled key gets a budget of its own: the limit is cached per
       // limiter key, so the same key would keep its plan's limit until then.
-      // Keyless requests (e.g. bare OPTIONS) bucket per client IP rather than one shared global key.
+      // Keyless requests on optional-key routes (`_mapsPublic`, e.g. GET /v1/suggest)
+      // get a small per-IP hourly free allowance and prompt sign-up when spent.
       // The home page's demo key (#115) is every visitor's, so each visitor
       // (by address) gets `mapshq.demo.perSecond` of it.
-      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, headers?: Headers }) => {
-        const ip = request.headers?.get?.('cf-connecting-ip') ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, headers?: Headers }) => {
+        const ip = request._mapsPublic?.ip ?? request.headers?.get?.('cf-connecting-ip')?.trim() ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
         if (request._apiKey?.id && request._maps?.demo)
           return `demo:${request._apiKey.id}:${ip}`
         if (request._apiKey?.id)
           return `key:${request._apiKey.id}${request._maps?.throttled ? ':throttled' : ''}`
+        if (request._mapsPublic)
+          return `public:${ip}`
         return `ip:${ip}`
       },
-      // Without a verified key the key middleware has already refused the request.
-      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean } }) => {
+      // Without a verified key, either the route opted into keyless public access
+      // (`_mapsPublic`) or the key middleware has already refused the request.
+      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string } }) => {
+        if (request._mapsPublic)
+          return { max: mapshq.suggest.public.perHour, per: 'hour' as const }
         const plan = request._maps?.entitlements.ratePerSecond ?? 30
         const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : plan
         return { max: Math.min(tighter, plan), per: 'second' as const }
       },
-      refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }) =>
-        problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
+      refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }, request?: { _mapsPublic?: { ip: string }, _requestId?: string }) => {
+        if (request?._mapsPublic) {
+          const signupUrl = mapshq.suggest.public.signupUrl
+          const upgradeUrl = mapshq.quota.upgradeUrl
+          const resetAt = new Date(Date.now() + Math.max(1, retryAfter) * 1000)
+          return problemResponse(new ApiError(
+            'rate_limited',
+            `Free unauthenticated limit of ${limit} requests per hour reached. Sign up at ${signupUrl} for a free API key (10,000 sessions/month) or view plans at ${upgradeUrl}.`,
+            {
+              retryAfter,
+              signupUrl,
+              upgradeUrl,
+              resetAt,
+              headers: {
+                'RateLimit-Limit': String(limit),
+                'RateLimit-Remaining': '0',
+                'RateLimit-Reset': String(Math.max(1, Math.ceil(retryAfter))),
+              },
+            },
+          ), request._requestId)
+        }
+        return problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
           retryAfter,
           headers: {
             'RateLimit-Limit': String(limit),
             'RateLimit-Remaining': '0',
             'RateLimit-Reset': String(Math.max(1, Math.ceil(retryAfter))),
           },
-        })),
+        }), request?._requestId)
+      },
     },
   },
 

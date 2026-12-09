@@ -761,6 +761,17 @@ const envSchema = defineEnv({
     default: 50,
   },
 
+  // Keyless public access to GET /v1/suggest (config/mapshq.ts `suggest.public`).
+  MAPS_PUBLIC_SUGGEST_ENABLED: {
+    validation: schema.boolean(),
+    default: true,
+  },
+
+  MAPS_PUBLIC_SUGGEST_PER_HOUR: {
+    validation: schema.number(),
+    default: 60,
+  },
+
   // Server-time budget of the search health checks StatusHQ polls (#107, config/mapshq.ts `monitoring`).
   MAPS_MONITORING_BUDGET_MS: {
     validation: schema.number(),

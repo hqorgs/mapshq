@@ -46,7 +46,9 @@ export type ApiErrorCode = keyof typeof API_ERRORS
 export interface ApiErrorOptions {
   /** The request parameter at fault, for `invalid_parameter`. */
   param?: string
-  /** For `quota_exceeded` and `plan_not_entitled`: where to upgrade. */
+  /** For keyless public limits and entitlements: where to sign up for an API key. */
+  signupUrl?: string
+  /** For `quota_exceeded`, `plan_not_entitled`, and public limits: where to upgrade. */
   upgradeUrl?: string
   /** Seconds until a retry may succeed (`Retry-After`), for 429 and 503. */
   retryAfter?: number
@@ -60,6 +62,7 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode
   readonly status: number
   readonly param?: string
+  readonly signupUrl?: string
   readonly upgradeUrl?: string
   readonly retryAfter?: number
   readonly resetAt?: Date
@@ -71,6 +74,7 @@ export class ApiError extends Error {
     this.code = code
     this.status = API_ERRORS[code].status
     if (options.param) this.param = options.param
+    if (options.signupUrl) this.signupUrl = options.signupUrl
     if (options.upgradeUrl) this.upgradeUrl = options.upgradeUrl
     if (options.retryAfter !== undefined) this.retryAfter = options.retryAfter
     if (options.resetAt) this.resetAt = options.resetAt
@@ -100,6 +104,7 @@ export interface ProblemBody {
   detail: string
   request_id?: string
   param?: string
+  signup_url?: string
   upgrade_url?: string
   /** ISO 8601: when a spent allowance renews. */
   reset_at?: string
@@ -116,6 +121,7 @@ export function problemBody(error: ApiError, requestId?: string): ProblemBody {
     detail: error.message,
     ...(requestId ? { request_id: requestId } : {}),
     ...(error.param ? { param: error.param } : {}),
+    ...(error.signupUrl ? { signup_url: error.signupUrl } : {}),
     ...(error.upgradeUrl ? { upgrade_url: error.upgradeUrl } : {}),
     ...(error.resetAt ? { reset_at: error.resetAt.toISOString() } : {}),
     ...(error.status >= 500 && config.mapshq?.statusUrl ? { status_url: config.mapshq.statusUrl } : {}),
@@ -155,6 +161,7 @@ export const PROBLEM_SCHEMA: Record<string, unknown> = {
     detail: { type: 'string' },
     request_id: { type: 'string' },
     param: { type: 'string' },
+    signup_url: { type: 'string', format: 'uri' },
     upgrade_url: { type: 'string', format: 'uri' },
     reset_at: { type: 'string', format: 'date-time' },
     status_url: { type: 'string', format: 'uri' },

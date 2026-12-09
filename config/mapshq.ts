@@ -212,6 +212,17 @@ const mapshq = {
     /** Streets probed in Tier 2 per reading that carries a house number (ADR 0001 / B5). */
     probeStreets: 5,
     /**
+     * Keyless public access to `GET /v1/suggest`: unauthenticated callers get a
+     * small hourly per-IP allowance to try address typeahead before signing up
+     * for an API key. Once spent, the endpoint answers 429 `rate_limited` with
+     * `signup_url` and `upgrade_url`.
+     */
+    public: {
+      enabled: env.MAPS_PUBLIC_SUGGEST_ENABLED ?? true,
+      perHour: env.MAPS_PUBLIC_SUGGEST_PER_HOUR ?? 60,
+      signupUrl: 'https://mapshq.org/register',
+    },
+    /**
      * The in-process result cache for `/v1/suggest` and `/v1/search` (#60,
      * `app/Search/ResultCache.ts`): answers keyed on the normalized query, its
      * parameters and the release, so a prefix many people type reaches the

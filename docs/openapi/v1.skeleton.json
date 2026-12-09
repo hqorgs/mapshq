@@ -19,6 +19,13 @@
     "/v1/suggest": {
       "get": {
         "operationId": "suggest",
+        "description": "Typeahead address and street suggestions. Works with an API key, or keyless for a limited hourly allowance per IP (60 requests/hour by default; 429 rate_limited includes signup_url and upgrade_url).",
+        "security": [
+          {
+            "MapsHQKey": []
+          },
+          {}
+        ],
         "parameters": [
           {
             "name": "q",
@@ -6410,7 +6417,12 @@
           "reset_at": {
             "type": "string",
             "format": "date-time",
-            "description": "For quota_exceeded: when the monthly allowance renews."
+            "description": "When the allowance or hourly public rate-limit window renews."
+          },
+          "signup_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where to create an account and obtain an API key when a keyless public limit or paid feature gate is hit."
           },
           "upgrade_url": {
             "type": "string",

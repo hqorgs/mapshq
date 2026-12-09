@@ -2,10 +2,17 @@ import { verifyApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { clientAddress, getTraceId, Middleware, rateLimit } from '@stacksjs/router'
 import type { ApiErrorCode } from '../Support/ApiError'
+import { isEdgeReplay } from '../Edge/origin'
 import { ApiError, problemResponse } from '../Support/ApiError'
 import { attachMapsKey, buildMapsKeyContext } from '../Support/mapsKeyContext'
 
 export type { MapsKeyContext } from '../Support/mapsKeyContext'
+
+/** Context attached when an optional-key `/v1` route accepts a keyless public request. */
+export interface MapsPublicContext {
+  /** Resolved client address used to bucket the hourly free allowance. */
+  ip: string
+}
 
 const FAILURE_CODES = {
   missing: 'missing_key',
@@ -65,19 +72,28 @@ function refuse(code: ApiErrorCode, detail: string): never {
  * A secret key sent by a browser is refused too (`secret_key_in_browser`).
  * Preflight requests pass, so browsers can ask first.
  */
-/** Memoize static middleware scope strings (`mapsKey:geocode`, etc.) to avoid per-request splits. */
-const parsedScopes = new Map<string, string[]>()
-const EMPTY_SCOPES: string[] = []
-function parseScopes(raw: unknown): string[] {
+/** Memoize static middleware scope strings (`mapsKey:geocode`, `mapsKey:geocode,optional`, etc.) to avoid per-request splits. */
+const parsedParams = new Map<string, { scopes: string[], optional: boolean }>()
+const EMPTY_PARAMS = { scopes: [] as string[], optional: false }
+function parseMapsKeyParam(raw: unknown): { scopes: string[], optional: boolean } {
   if (typeof raw !== 'string' || !raw)
-    return EMPTY_SCOPES
-  let scopes = parsedScopes.get(raw)
-  if (!scopes) {
-    scopes = raw.split(',').map(s => s.trim()).filter(Boolean)
-    if (parsedScopes.size < 64)
-      parsedScopes.set(raw, scopes)
+    return EMPTY_PARAMS
+  let parsed = parsedParams.get(raw)
+  if (!parsed) {
+    const parts = raw.split(',').map(s => s.trim()).filter(Boolean)
+    const optional = parts.includes('optional')
+    parsed = { scopes: parts.filter(s => s !== 'optional'), optional }
+    if (parsedParams.size < 64)
+      parsedParams.set(raw, parsed)
   }
-  return scopes
+  return parsed
+}
+
+function publicClientIp(request: Request): string {
+  return request.headers.get('cf-connecting-ip')?.trim()
+    || clientAddress(request)
+    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || 'unknown'
 }
 
 export default new Middleware({
@@ -89,7 +105,7 @@ export default new Middleware({
     if (request.method === 'OPTIONS')
       return
     const raw = (request as { _middlewareParams?: Record<string, unknown> })._middlewareParams?.mapsKey
-    const scopes = parseScopes(raw)
+    const { scopes, optional } = parseMapsKeyParam(raw)
     const header = config.auth.apiKeys?.header ?? 'X-MapsHQ-Key'
     const secretPrefix = config.auth.apiKeys?.prefixes?.secret ?? 'mapshq_sk_'
 
@@ -109,6 +125,13 @@ export default new Middleware({
 
     const verification = await verifyApiKey(candidate, { scopes })
     if (!verification.ok) {
+      // Optional-key routes (e.g. GET /v1/suggest) serve a small free hourly allowance
+      // per IP when no key was sent. Any supplied key (invalid, revoked, wrong scope, etc.)
+      // and any edge replay still go through normal refusal.
+      if (optional && verification.reason === 'missing' && config.mapshq.suggest.public.enabled && !isEdgeReplay(request as unknown as Request)) {
+        Object.assign(request, { _mapsPublic: { ip: publicClientIp(request as unknown as Request) } satisfies MapsPublicContext })
+        return
+      }
       if (KEYLESS.has(verification.reason) || verification.reason === 'suspended')
         await spendRefusal(request as unknown as Request)
       refuse(FAILURE_CODES[verification.reason], verification.message)

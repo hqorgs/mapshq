@@ -31,6 +31,7 @@ export default {
     'X-MapsHQ-Cache',
     'X-MapsHQ-Degraded',
     'X-MapsHQ-Billable',
+    'X-MapsHQ-Access',
     'X-MapsHQ-Session',
     'X-MapsHQ-Current-Id',
     'X-MapsHQ-Precision',

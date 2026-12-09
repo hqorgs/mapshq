@@ -26,7 +26,7 @@ for people and may change.
 | 410 | `gone` | A removed feature's id within its grace period, or an address whose street merged into one without its number (#58) |
 | 422 | `unprocessable` | Verify or batch input that parses but cannot be used; `GET /v1/ip` when the caller's address cannot be determined |
 | 422 | `reserved_address` | `GET /v1/ip`: the address is not on the public internet (private, loopback, documentation, multicast…); `detail` names the block. Not metered |
-| 429 | `rate_limited` | Too many requests; `Retry-After` says when to retry |
+| 429 | `rate_limited` | Too many requests; `Retry-After` says when to retry. On keyless `GET /v1/suggest`, also includes `signup_url`, `upgrade_url` and `reset_at` |
 | 429 | `quota_exceeded` | Free-plan hard cap; `upgrade_url` says where to upgrade, `reset_at` when the allowance renews, and `Retry-After` counts down to it |
 | 500 | `internal_error` | An unexpected failure; the body carries no detail, quote `request_id` to support |
 | 503 | `unavailable` | No index release is loaded (or, for `GET /v1/ip`, no IP database is installed); `Retry-After` is set |

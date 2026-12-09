@@ -1,6 +1,6 @@
 import { config } from '@stacksjs/config'
 import { getTraceId, Middleware } from '@stacksjs/router'
-import type { MapsKeyContext } from './RequireMapsKey'
+import type { MapsKeyContext, MapsPublicContext } from './RequireMapsKey'
 import { upgradeUrl } from '../Billing/policy'
 import { asksForPois, poiEntitled, retrievesPoi } from '../Search/poiAccess'
 import { ApiError, problemResponse } from '../Support/ApiError'
@@ -10,6 +10,7 @@ interface PoiRequest {
   method?: string
   get?: (name: string) => unknown
   _maps?: MapsKeyContext
+  _mapsPublic?: MapsPublicContext
   _parsedSearchParams?: URLSearchParams
 }
 
@@ -36,9 +37,18 @@ export default new Middleware({
     if (!asksForPois(param('types'), param('categories')) && !retrievesPoi(req.url))
       return
     const context = req._maps
-    // RequireMapsKey runs first on every /v1 route; without its context there is no team to check.
-    if (!context)
+    if (!context) {
+      if (req._mapsPublic) {
+        const signupUrl = config.mapshq.suggest.public.signupUrl
+        throw problemResponse(new ApiError(
+          'plan_not_entitled',
+          `Points of interest require a paid plan; sign up at ${signupUrl} or view plans at ${upgradeUrl()}`,
+          { signupUrl, upgradeUrl: upgradeUrl() },
+        ), getTraceId())
+      }
+      // RequireMapsKey runs first on every /v1 route; without its context there is no team to check.
       throw problemResponse(new ApiError('internal_error', 'The request could not be completed'), getTraceId())
+    }
     if (!poiEntitled(context.entitlements))
       throw problemResponse(new ApiError('plan_not_entitled', `The ${context.entitlements.plan} plan does not include points of interest; they are available on paid plans`, { upgradeUrl: upgradeUrl() }), getTraceId())
   },

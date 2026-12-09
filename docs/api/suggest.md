@@ -24,7 +24,8 @@ Response headers:
 
 | Header | |
 |---|---|
-| `X-MapsHQ-Billable` | `session` (this call started a billable session), `none` (part of one already counted) or `request` (no `session_token`) |
+| `X-MapsHQ-Billable` | `session` (this call started a billable session), `none` (part of one already counted, or a free keyless public request) or `request` (no `session_token`) |
+| `X-MapsHQ-Access` | `public` when served under the free unauthenticated hourly allowance; absent on keyed requests |
 | `X-MapsHQ-Session` | `new` when a token with history started a new session (past 50 suggests, or idle for 120 seconds) |
 | `X-MapsHQ-Degraded` | `1` when house numbers couldn't be looked up in time and results are at street level |
 | `X-MapsHQ-Release` | The data release that answered |
@@ -34,6 +35,18 @@ Response headers:
 An answer from the edge (`X-MapsHQ-Cache: edge`) has no `X-MapsHQ-Billable`, `X-MapsHQ-Session`,
 `X-HQ-Usage` or `Server-Timing`: it's billed a moment later, exactly as a miss would be, when the
 edge passes the request on. See [repeated queries](search.md#repeated-queries).
+
+## Free unauthenticated access
+
+You can call `GET /v1/suggest` without an API key to try address typeahead right away. Unauthenticated
+callers get **60 requests per hour per IP address** (`config.mapshq.suggest.public.perHour`), tracked
+in the standard `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` headers.
+
+- Responses carry `X-MapsHQ-Access: public` and `X-MapsHQ-Billable: none`.
+- Paid-only features (`types=poi`, `categories=`, `debug=1`, private overlays) are not available without a key.
+- Once the hourly allowance is spent, `/v1/suggest` answers `429 rate_limited` with `Retry-After`,
+  `reset_at`, `signup_url` (`https://mapshq.org/register`), and `upgrade_url` (`https://mapshq.org/pricing`).
+- If you pass an API key, it is always verified strictly (an invalid or revoked key still returns `401 invalid_key`).
 
 ## `GET /v1/retrieve/{id}`
 

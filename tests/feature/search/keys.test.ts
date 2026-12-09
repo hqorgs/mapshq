@@ -16,6 +16,8 @@ const keys: Record<string, string> = {}
 
 const suggest = (headers: Record<string, string> = {}, query: Record<string, string> = {}) =>
   http.get('/v1/suggest', { query: { q: 'pennsy', ...query }, headers })
+const search = (headers: Record<string, string> = {}, query: Record<string, string> = {}) =>
+  http.get('/v1/search', { query: { q: 'pennsy', ...query }, headers })
 
 async function problem(res: Awaited<ReturnType<typeof suggest>>, status: number, code: string): Promise<void> {
   expect(res.status).toBe(status)
@@ -47,8 +49,8 @@ describe('API keys on /v1 (#74)', () => {
     expect((await suggest({ 'X-MapsHQ-Key': keys.secret! })).status).toBe(200)
   })
 
-  it('refuses a missing key (401 missing_key) and an unknown or revoked one (401 invalid_key)', async () => {
-    await problem(await suggest(), 401, 'missing_key')
+  it('refuses a missing key (401 missing_key) on keyed routes and an unknown or revoked one (401 invalid_key)', async () => {
+    await problem(await search(), 401, 'missing_key')
     await problem(await suggest({ 'X-MapsHQ-Key': 'mapshq_sk_nope' }), 401, 'invalid_key')
     await problem(await suggest({ 'X-MapsHQ-Key': keys.revoked! }), 401, 'invalid_key')
   })
@@ -113,7 +115,7 @@ describe('API keys on /v1 (#74)', () => {
     resetRateLimiters()
     try {
       const from = (address: string, extra: Record<string, string> = {}) => ({ 'X-Forwarded-For': address, ...extra })
-      await problem(await suggest(from('198.51.100.7')), 401, 'missing_key')
+      await problem(await search(from('198.51.100.7')), 401, 'missing_key')
       await problem(await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': 'mapshq_sk_guess1' })), 401, 'invalid_key')
       await problem(await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': keys.revoked! })), 401, 'invalid_key')
       const limited = await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': 'mapshq_sk_guess2' }))
@@ -123,7 +125,7 @@ describe('API keys on /v1 (#74)', () => {
       // A working key from the same address spends its own budget, not this one.
       expect((await suggest(from('198.51.100.7', { 'X-MapsHQ-Key': keys.secret! }))).status).toBe(200)
       // Another address has a budget of its own.
-      await problem(await suggest(from('198.51.100.8')), 401, 'missing_key')
+      await problem(await search(from('198.51.100.8')), 401, 'missing_key')
     }
     finally {
       keysConfig.refusedPerMinute = before

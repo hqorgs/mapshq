@@ -13,12 +13,15 @@ describe('API error model (#63)', () => {
     })
   }
 
-  it('names the parameter, the upgrade URL and Retry-After when given', async () => {
+  it('names the parameter, signup URL, upgrade URL and Retry-After when given', async () => {
     const bad = await problemResponse(new ApiError('invalid_parameter', 'limit must be 1 to 10', { param: 'limit' })).json() as Record<string, unknown>
     expect(bad.param).toBe('limit')
-    const quota = problemResponse(new ApiError('quota_exceeded', undefined, { upgradeUrl: 'https://mapshq.org/pricing', retryAfter: 3600 }))
+    const quota = problemResponse(new ApiError('quota_exceeded', undefined, { signupUrl: 'https://mapshq.org/register', upgradeUrl: 'https://mapshq.org/pricing', retryAfter: 3600 }))
     expect(quota.headers.get('retry-after')).toBe('3600')
-    expect((await quota.json() as Record<string, unknown>).upgrade_url).toBe('https://mapshq.org/pricing')
+    expect(await quota.json() as Record<string, unknown>).toMatchObject({
+      signup_url: 'https://mapshq.org/register',
+      upgrade_url: 'https://mapshq.org/pricing',
+    })
   })
 
   it('maps engine unavailability to 503 and hides everything else', async () => {
