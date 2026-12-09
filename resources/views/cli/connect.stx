@@ -6,10 +6,20 @@
  * project's keys on its next poll. Loading the page creates nothing: only the
  * button does.
  */
-const pageTitle = 'Connect an app'
+import { translator } from '~/app/Support/i18n'
+
+const tr = await translator()
+const pageTitle = tr.t('cli_connect.title')
 const noindex = true
-// The connect page an HQ CLI opens is in English only for now; on another locale the layout says so (#130).
-const englishOnly = true
+const copy = {
+  missingCode: tr.t('cli_connect.error_missing_code'),
+  approveFailed: tr.t('cli_connect.error_approve_failed'),
+  genericError: tr.t('cli_connect.error_generic'),
+  approveBusy: tr.t('cli_connect.approve_busy'),
+  approveIdle: tr.t('cli_connect.approve_idle'),
+}
+
+defineClientPayload({ copy })
 </script>
 
 <script client>
@@ -78,7 +88,7 @@ async function approve(event: Event): Promise<void> {
     return
   const typed = confirm().trim()
   if (!typed) {
-    error.set('Enter the confirmation code your terminal is showing.')
+    error.set(copy.missingCode)
     return
   }
   busy.set(true)
@@ -96,14 +106,14 @@ async function approve(event: Event): Promise<void> {
       return
     }
     if (!res.ok) {
-      error.set(data.error || 'Could not approve the connection.')
+      error.set(data.error || copy.approveFailed)
       return
     }
     connected.set(data.project?.name || appName())
     status.set('connected')
   }
   catch {
-    error.set('Something went wrong. Please try again.')
+    error.set(copy.genericError)
   }
   finally {
     busy.set(false)
@@ -117,60 +127,60 @@ describe()
 @section('content')
 <div class="flex items-center justify-center px-6 py-12 min-h-[80dvh]">
   <div class="max-w-md w-full">
-    <p :if="status() === 'loading'" class="text-center text-fg-muted text-sm">Checking the connection request…</p>
+    <p :if="status() === 'loading'" class="text-center text-fg-muted text-sm">{{ tr.t('cli_connect.checking') }}</p>
 
     <div :if="status() === 'signed-out'" class="text-center">
-      <h1 class="font-semibold text-fg text-xl tracking-tight">Sign in to connect your app</h1>
-      <p class="mt-2 text-fg-muted text-sm">Your terminal is waiting for you to approve this connection. Sign in and you will come straight back here to enter the confirmation code it is showing.</p>
+      <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.signed_out_heading') }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.signed_out_body') }}</p>
       <div class="flex flex-col gap-3 mt-6">
-        <a :href="signInHref" class="block py-2.5 w-full font-semibold text-accent-ink text-center text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Sign in</a>
-        <a :href="registerHref" class="block py-2.5 w-full text-center text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Create an account</a>
+        <a :href="signInHref" class="block py-2.5 w-full font-semibold text-accent-ink text-center text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{{ tr.t('cli_connect.sign_in') }}</a>
+        <a :href="registerHref" class="block py-2.5 w-full text-center text-fg text-sm hover:bg-surface-hover border border-border rounded-control">{{ tr.t('cli_connect.create_account') }}</a>
       </div>
     </div>
 
     <div :if="status() === 'invalid'" class="text-center">
-      <h1 class="font-semibold text-fg text-xl tracking-tight">This link is no longer valid</h1>
-      <p class="mt-2 text-fg-muted text-sm">A connection request lasts ten minutes and can be approved once. Run <code>buddy hq:connect mapshq</code> again to get a new one.</p>
+      <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.invalid_heading') }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.invalid_before_cmd') }} <code>buddy hq:connect mapshq</code> {{ tr.t('cli_connect.invalid_after_cmd') }}</p>
     </div>
 
     <div :if="status() === 'unverified'" class="text-center">
-      <h1 class="font-semibold text-fg text-xl tracking-tight">Verify your email to connect {{ appName() }}</h1>
-      <p class="mt-2 text-fg-muted text-sm">Connecting an app issues API keys, which need a verified email address. Open the link we sent when you signed up, then reload this page. The request in your terminal lasts ten minutes.</p>
-      <a href="/email/verify" class="inline-block mt-6 text-link text-sm underline underline-offset-4 hover:text-link-hover">Send the link again</a>
+      <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.unverified_heading_prefix') }} {{ appName() }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.unverified_body') }}</p>
+      <a href="/email/verify" class="inline-block mt-6 text-link text-sm underline underline-offset-4 hover:text-link-hover">{{ tr.t('cli_connect.resend_link') }}</a>
     </div>
 
     <div :if="status() === 'no-team'" class="text-center">
-      <h1 class="font-semibold text-fg text-xl tracking-tight">No team can take this app</h1>
-      <p class="mt-2 text-fg-muted text-sm">Connecting an app creates a project and API keys, which a team's owners, admins and members can do. Ask an owner of your team to approve it, or create a team in the dashboard.</p>
+      <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.no_team_heading') }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.no_team_body') }}</p>
     </div>
 
     <div :if="status() === 'connected'" class="text-center" role="status">
-      <h1 class="font-semibold text-fg text-xl tracking-tight">Connected</h1>
-      <p class="mt-2 text-fg-muted text-sm">{{ connected() }} is connected to MapsHQ. You can close this tab and return to your terminal, which now has the keys.</p>
+      <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.connected_heading') }}</h1>
+      <p class="mt-2 text-fg-muted text-sm">{{ connected() }} {{ tr.t('cli_connect.connected_after_name') }}</p>
     </div>
 
     <div :if="status() === 'ready'">
       <div class="mb-6 text-center">
-        <h1 class="font-semibold text-fg text-xl tracking-tight">Connect {{ appName() }} to MapsHQ?</h1>
-        <p class="mt-2 text-fg-muted text-sm">The terminal that asked receives a secret API key for geocoding and a key that reads usage. Usage counts toward the team's plan.</p>
+        <h1 class="font-semibold text-fg text-xl tracking-tight">{{ tr.t('cli_connect.ready_heading_prefix') }} {{ appName() }} {{ tr.t('cli_connect.ready_heading_suffix') }}</h1>
+        <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.ready_body') }}</p>
       </div>
       <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
       <form @submit="approve">
         <div :if="teams().length > 1" class="mb-4">
-          <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">Team</label>
+          <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">{{ tr.t('cli_connect.team_label') }}</label>
           <select id="connect-team" name="team" :model="team" class="px-3.5 py-2.5 w-full text-fg text-sm bg-surface border border-border rounded-control">
             <option :for="t in teams()" :value="String(t.id)">{{ t.name }}</option>
           </select>
         </div>
         <p class="mb-4 text-fg-muted text-sm">
-          <span :if="chosen()?.project">This reuses the project <strong>{{ chosen()?.project?.name }}</strong> in {{ chosen()?.name }}, and gives it two new keys.</span>
-          <span :if="chosen() && !chosen()?.project">This creates a project called <strong>{{ appName() }}</strong> in {{ chosen()?.name }}.</span>
+          <span :if="chosen()?.project">{{ tr.t('cli_connect.reuse_before_project') }} <strong>{{ chosen()?.project?.name }}</strong> {{ tr.t('cli_connect.reuse_in_team') }} {{ chosen()?.name }}{{ tr.t('cli_connect.reuse_after_team') }}</span>
+          <span :if="chosen() && !chosen()?.project">{{ tr.t('cli_connect.create_before_project') }} <strong>{{ appName() }}</strong> {{ tr.t('cli_connect.create_in_team') }} {{ chosen()?.name }}.</span>
         </p>
-        <label for="connect-confirm" class="block mb-1.5 font-medium text-fg-muted text-xs">Confirmation code from your terminal</label>
+        <label for="connect-confirm" class="block mb-1.5 font-medium text-fg-muted text-xs">{{ tr.t('cli_connect.confirm_label') }}</label>
         <input id="connect-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-DEF" :model="confirm" class="mb-4 px-3.5 py-2.5 w-full font-mono text-center text-fg text-sm tracking-[0.2em] uppercase bg-surface border border-border rounded-control" aria-describedby="connect-confirm-help">
-        <button type="submit" :disabled="busy()" class="py-2.5 w-full font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? 'Connecting…' : 'Approve connection' }}</button>
+        <button type="submit" :disabled="busy()" class="py-2.5 w-full font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? copy.approveBusy : copy.approveIdle }}</button>
       </form>
-      <p id="connect-confirm-help" class="mt-4 text-center text-fg-muted text-xs">The command you ran printed this code. If you did not just run a connect command yourself, or you were sent this link, close this page.</p>
+      <p id="connect-confirm-help" class="mt-4 text-center text-fg-muted text-xs">{{ tr.t('cli_connect.confirm_help') }}</p>
     </div>
   </div>
 </div>

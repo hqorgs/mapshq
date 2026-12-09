@@ -10,13 +10,22 @@
  * (`POST /email/verification-notification`, three a minute). API keys, app
  * connections and plan changes wait for a verified address.
  */
-const pageTitle = 'Verify your email'
+import { translator } from '~/app/Support/i18n'
+
+const tr = await translator()
+const pageTitle = tr.t('verify_email.title')
 const noindex = true
 const outcome = typeof query !== 'undefined' && query && typeof query.verified === 'string' ? query.verified : ''
+const copy = {
+  rateLimited: tr.t('verify_email.error_rate_limited'),
+  sendFailed: tr.t('verify_email.error_send_failed'),
+  networkError: tr.t('verify_email.error_network'),
+  sentPrefix: tr.t('verify_email.notice_sent_prefix'),
+  sentTo: tr.t('verify_email.notice_sent_to'),
+  sentSuffix: tr.t('verify_email.notice_sent_suffix'),
+}
 
-defineClientPayload({ outcome })
-// The framework's auth screens write English only until stacksjs/stacks#3661; on another locale the layout says so (#130).
-const englishOnly = true
+defineClientPayload({ outcome, copy })
 </script>
 
 <script client>
@@ -66,18 +75,18 @@ async function resend(): Promise<void> {
       return
     }
     if (res.status === 429) {
-      error.set('A link was sent moments ago. Wait a minute before asking for another.')
+      error.set(copy.rateLimited)
       return
     }
     if (!res.ok) {
-      error.set(String(data?.message || data?.error || 'The link could not be sent. Please try again.'))
+      error.set(String(data?.message || data?.error || copy.sendFailed))
       return
     }
     status.set('pending')
-    notice.set(`We sent a new link${email() ? ` to ${email()}` : ''}. It works for a day.`)
+    notice.set(`${copy.sentPrefix}${email() ? `${copy.sentTo}${email()}` : ''}${copy.sentSuffix}`)
   }
   catch {
-    error.set('Network error. Please try again.')
+    error.set(copy.networkError)
   }
   finally {
     busy.set(false)
@@ -91,34 +100,34 @@ load()
 @section('content')
 <div class="flex items-center justify-center px-6 py-16 min-h-[70dvh]">
   <div class="max-w-md w-full text-center" :data-verify-status="status()">
-    <p :if="status() === 'loading'" class="text-fg-muted text-sm">Checking your email address…</p>
+    <p :if="status() === 'loading'" class="text-fg-muted text-sm">{{ tr.t('verify_email.checking') }}</p>
 
     <div :if="status() === 'verified'">
-      <h1 class="font-semibold text-2xl text-fg tracking-tight">Your email is verified</h1>
-      <p class="mt-3 text-fg-muted text-sm">You can now create API keys and connect apps.</p>
-      <a href="/dashboard/keys" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create your first key</a>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('verify_email.verified_heading') }}</h1>
+      <p class="mt-3 text-fg-muted text-sm">{{ tr.t('verify_email.verified_body') }}</p>
+      <a href="/dashboard/keys" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">{{ tr.t('verify_email.verified_cta') }}</a>
     </div>
 
     <div :if="status() === 'pending'">
-      <h1 class="font-semibold text-2xl text-fg tracking-tight">Check your inbox</h1>
-      <p class="mt-3 text-fg-muted text-sm">We sent a link to <strong :if="email()" class="text-fg">{{ email() }}</strong><span :if="!email()">your email address</span> when you signed up. Open it to verify the address; API keys wait for it.</p>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('verify_email.pending_heading') }}</h1>
+      <p class="mt-3 text-fg-muted text-sm">{{ tr.t('verify_email.pending_before_email') }} <strong :if="email()" class="text-fg">{{ email() }}</strong><span :if="!email()">{{ tr.t('verify_email.pending_fallback_email') }}</span> {{ tr.t('verify_email.pending_after_email') }}</p>
     </div>
 
     <div :if="status() === 'invalid'">
-      <h1 class="font-semibold text-2xl text-fg tracking-tight">This link does not work</h1>
-      <p class="mt-3 text-fg-muted text-sm">It may have expired after a day, been used already, or been replaced by a newer one. Ask for a new link below.</p>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('verify_email.invalid_heading') }}</h1>
+      <p class="mt-3 text-fg-muted text-sm">{{ tr.t('verify_email.invalid_body') }}</p>
     </div>
 
     <div :if="status() === 'signed-out'">
-      <h1 class="font-semibold text-2xl text-fg tracking-tight">Sign in to verify your email</h1>
-      <p class="mt-3 text-fg-muted text-sm">Sign in and come back here to see whether your address is verified, or to get a new link.</p>
-      <a href="/login?next=%2Femail%2Fverify" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Sign in</a>
+      <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('verify_email.signed_out_heading') }}</h1>
+      <p class="mt-3 text-fg-muted text-sm">{{ tr.t('verify_email.signed_out_body') }}</p>
+      <a href="/login?next=%2Femail%2Fverify" class="inline-block mt-6 px-4 py-2.5 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">{{ tr.t('verify_email.sign_in') }}</a>
     </div>
 
     <div :if="status() === 'pending' || (status() === 'invalid' && email())" class="mt-6">
       <div :if="notice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ notice() }}</div>
       <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
-      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-verify="resend">Send a new link</button>
+      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-verify="resend">{{ tr.t('verify_email.resend_button') }}</button>
     </div>
   </div>
 </div>

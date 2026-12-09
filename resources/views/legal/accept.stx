@@ -6,17 +6,24 @@
  */
 import { sameSitePath } from '@stacksjs/defaults/app/Actions/form-return'
 import { currentTermsVersion } from '~/app/Legal/terms'
+import { translator } from '~/app/Support/i18n'
 
-const pageTitle = 'Accept the updated terms'
+const tr = await translator()
+const pageTitle = tr.t('legal_accept.title')
 const noindex = true
 const version = currentTermsVersion()
 const requested = typeof query !== 'undefined' && query && typeof query.return === 'string' ? query.return : ''
 // Only a path on this site (never //host or /\host); AcceptTermsAction checks it again.
 const returnPath = sameSitePath(requested) ?? '/dashboard/billing'
+const copy = {
+  mustAgree: tr.t('legal_accept.error_must_agree'),
+  saveFailed: tr.t('legal_accept.error_save_failed'),
+  networkError: tr.t('legal_accept.error_network'),
+  submitBusy: tr.t('legal_accept.submit_busy'),
+  submitIdle: tr.t('legal_accept.submit_idle'),
+}
 
-defineClientPayload({ version, returnPath })
-// Written in English only for now; on another locale the layout says so (#130).
-const englishOnly = true
+defineClientPayload({ version, returnPath, copy })
 </script>
 
 <script client>
@@ -31,7 +38,7 @@ async function accept(event: Event): Promise<void> {
   if (busy())
     return
   if (!agreed()) {
-    error.set('Please confirm that you have read and accept the terms of service.')
+    error.set(copy.mustAgree)
     return
   }
   busy.set(true)
@@ -49,14 +56,14 @@ async function accept(event: Event): Promise<void> {
       return
     }
     if (!res.ok) {
-      error.set(String(data?.message || data?.error || 'Could not record terms acceptance.'))
+      error.set(String(data?.message || data?.error || copy.saveFailed))
       return
     }
     const separator = returnPath.includes('?') ? '&' : '?'
     navigate(`${returnPath}${separator}terms=accepted`)
   }
   catch {
-    error.set('Network error. Please try again.')
+    error.set(copy.networkError)
   }
   finally {
     busy.set(false)
@@ -67,21 +74,21 @@ async function accept(event: Event): Promise<void> {
 @extends('default')
 @section('content')
 <div class="mx-auto px-4 py-16 sm:px-6 max-w-xl">
-  <h1 class="font-semibold text-2xl text-fg tracking-tight">Our terms have changed</h1>
-  <p class="mt-3 text-fg-muted">To keep using the MapsHQ dashboard, someone on your team needs to accept version <strong class="text-fg">{{ version }}</strong> of the terms of service. Your API keys keep working in the meantime.</p>
+  <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('legal_accept.heading') }}</h1>
+  <p class="mt-3 text-fg-muted">{{ tr.t('legal_accept.body_before_version') }} <strong class="text-fg">{{ version }}</strong> {{ tr.t('legal_accept.body_after_version') }}</p>
   <ul class="flex flex-col gap-1 mt-6 text-sm">
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/terms">Terms of service</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/acceptable-use">Acceptable use policy</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/privacy">Privacy policy</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/dpa">Data processing addendum</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/terms">{{ tr.t('legal_accept.link_terms') }}</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/acceptable-use">{{ tr.t('legal_accept.link_aup') }}</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/privacy">{{ tr.t('legal_accept.link_privacy') }}</a></li>
+    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/dpa">{{ tr.t('legal_accept.link_dpa') }}</a></li>
   </ul>
   <form @submit="accept" class="flex flex-col gap-4 mt-8 p-6 bg-panel border border-line rounded-panel">
     <div :if="error()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
     <label class="flex gap-3 items-start text-fg text-sm">
       <input type="checkbox" name="agree" required :checked="agreed()" @change="agreed.set(($event.target as HTMLInputElement).checked)" class="mt-0.5 size-4">
-      <span>I have read the terms of service and accept them for my team.</span>
+      <span>{{ tr.t('legal_accept.agree_label') }}</span>
     </label>
-    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? 'Saving...' : 'Accept and continue' }}</button>
+    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? copy.submitBusy : copy.submitIdle }}</button>
   </form>
 </div>
 @endsection

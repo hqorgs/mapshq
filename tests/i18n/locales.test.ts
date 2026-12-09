@@ -232,6 +232,9 @@ describe('locales (#130)', () => {
       ['attributions.stx', 'attributions', 'attributions.heading'],
       ['changelog.stx', 'changelog', 'changelog.heading'],
       ['blog.stx', 'blog', 'blog.heading'],
+      ['email/verify.stx', 'verify_email', 'verify_email.verified_heading'],
+      ['cli/connect.stx', 'cli_connect', 'cli_connect.signed_out_heading'],
+      ['legal/accept.stx', 'legal_accept', 'legal_accept.heading'],
     ] as const) {
       const rendered = await render(view, 'de')
       expect(rendered).toContain(de.get(headingKey)!)
