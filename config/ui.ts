@@ -42,7 +42,13 @@ export default {
   // the page paints from its server-rendered HTML and run in document order
   // once it is parsed, with each run of component setups in one file. The
   // public pages paint in under a second, and the dashboard loads less.
-  deferScripts: true,
+  //
+  // Off until stacks releases the view-context fix (stacksjs/stacks c00582d275):
+  // until then `requestContext.auth()` reads a guest on every page, so the
+  // profile page cannot open on the signed-in person and its largest paint
+  // waits on `GET /me`, which deferred scripts start later (2.5-2.6 s against a
+  // 2.5 s bar). Turn it back on with that upgrade.
+  deferScripts: false,
 
   // Components, layouts and partials directories.
   //
