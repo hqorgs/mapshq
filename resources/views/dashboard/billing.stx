@@ -10,8 +10,14 @@
  * the page says so. Stripe's checkout and portal return here
  * (`config/mapshq.ts` `billing.returnPath`), with `?checkout=success` or
  * `?checkout=cancelled` after a checkout.
+ *
+ * The first `/api/billing` answer is asked for while the page renders
+ * (app/Billing/page-gate.ts), so a member the API turns away gets the reason
+ * in the HTML rather than after the scripts and a round trip, and the browser
+ * starts from the plan instead of asking for it again.
  */
 import { BILLING_METER_LABELS } from '~/app/Billing/labels'
+import { billingGate } from '~/app/Billing/page-gate'
 import { plans } from '~/resources/data/billing'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
@@ -21,7 +27,16 @@ const navActive = '/dashboard/billing'
 
 const meterLabels = { ...BILLING_METER_LABELS }
 
-defineClientPayload({ plans, meterLabels })
+const gate = await billingGate(__stxServeContext?.request)
+// Read from the 403 body as the browser's `load()` reads it below.
+const refusal = gate?.status === 403
+  ? {
+      message: String(gate.data.error || gate.data.message || 'You cannot manage this team\'s billing.'),
+      acceptUrl: gate.data.code === 'terms_not_accepted' ? String(gate.data.accept_url || '/legal/accept') : '',
+    }
+  : null
+
+defineClientPayload({ plans, meterLabels, gate, refusal })
 </script>
 
 <script client>
@@ -54,10 +69,10 @@ interface PlanPreview {
   amount_due: number
 }
 
-// loading | ready | forbidden | error
-const view = state('loading')
+// loading | ready | forbidden | error. A refusal the server already had starts the page on it.
+const view = state(refusal ? 'forbidden' : 'loading')
 const pageError = state('')
-const forbidden = state({ message: '', acceptUrl: '' })
+const forbidden = state(refusal ?? { message: '', acceptUrl: '' })
 const status = state<BillingStatus>({ plan: 'free', status: 'active', price: null, ends_at: null, pending_change: null, prices: [] })
 const account = state<BillingAccount>({ current_period_end: null, cancel_at_period_end: false, trial_end: null, payment_method: null, past_due: null, details: null })
 const usage = state<Pick<UsageReportBody, 'meters' | 'period'>>({ meters: [], period: { key: '', start: '', end: '' } })
@@ -198,10 +213,13 @@ async function startRequestedPlan(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  // Fetch all four read-only billing resources in parallel to avoid a serial
-  // two-round-trip waterfall delaying the page's largest contentful paint.
+  if (refusal)
+    return
+  // The rest of the page's reads go out with the first, so a member who may
+  // manage billing waits one round trip, not two. The first is the server's
+  // answer when it had one.
   const [first, acct, use, next] = await Promise.all([
-    call('/api/billing'),
+    gate ?? call('/api/billing'),
     call('/api/billing/account'),
     call('/api/usage'),
     call('/api/billing/invoices/upcoming'),
@@ -454,10 +472,11 @@ load().then(startRequestedPlan)
 
 <p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
 <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
-<div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-billing="forbidden">
-  <p>{{ forbidden().message }}</p>
-  <p :if="!forbidden().acceptUrl" class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
-  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/billing`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+{{-- Rendered by the server when it already has the refusal (x-no-cloak keeps it painted before the scripts run), else revealed by load(). --}}
+<div :show="view() === 'forbidden'" @if(refusal)x-no-cloak@endif class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-billing="forbidden">
+  <p :text="forbidden().message">@if(refusal){{ refusal.message }}@endif</p>
+  <p :show="!forbidden().acceptUrl" @if(refusal && !refusal.acceptUrl)x-no-cloak@endif class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
+  <a :show="forbidden().acceptUrl" @if(refusal && refusal.acceptUrl)x-no-cloak href="{{ refusal.acceptUrl }}?return=/dashboard/billing"@endif :href="`${forbidden().acceptUrl}?return=/dashboard/billing`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col">

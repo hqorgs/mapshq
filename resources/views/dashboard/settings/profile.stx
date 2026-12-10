@@ -20,6 +20,11 @@
  * `GET /me/data-export` downloads the person's own personal data (the
  * framework's GDPR access export, #112); the team's data is on the team
  * settings page.
+ *
+ * The page opens on the signed-in person the server already knows
+ * (`requestContext.auth()`, filled in by the auth middleware's lookup), so their
+ * name and address are in the HTML instead of waiting for the scripts and a
+ * `GET /me` round trip (#130).
  */
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@stacksjs/defaults/app/password-policy'
 
@@ -30,19 +35,24 @@ const navActive = '/dashboard/settings'
 
 const lengthRule = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH }
 
-defineClientPayload({ lengthRule })
+// A standalone render (a test, a build) has no request, and no requestContext.
+const user = typeof requestContext === 'undefined' ? null : requestContext.auth().user
+const me = user ? { name: String(user.name ?? ''), email: String(user.email ?? '') } : null
+const meEmail = me?.email ?? ''
+
+defineClientPayload({ lengthRule, me })
 </script>
 
 <script client>
 import type { SettingsRequest } from '../../../components/SettingsApi'
 import { fieldError, responseMessage, sendSettingsRequest, settingsApi } from '../../../components/SettingsApi'
 
-// loading | ready | error
-const view = state('loading')
+// loading | ready | error. The person the server rendered starts the page ready.
+const view = state(me ? 'ready' : 'loading')
 const pageError = state('')
-const profile = state({ name: '', email: '' })
+const profile = state(me ?? { name: '', email: '' })
 
-const nameValue = state('')
+const nameValue = state(me?.name ?? '')
 const nameError = state('')
 const nameNotice = state('')
 
@@ -88,6 +98,8 @@ function moment(value: string): string {
 }
 
 async function load(): Promise<void> {
+  if (me)
+    return
   const { status, data } = await send(settingsApi.me())
   if (status !== 200) {
     pageError.set(responseMessage(data, 'Your profile could not be loaded.'))
@@ -188,7 +200,8 @@ load()
   <p :if="view() === 'loading'" class="text-fg-muted text-sm">Loading...</p>
   <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
 
-  <div :if="view() === 'ready'" class="flex flex-col gap-8">
+  {{-- Painted from the server's copy of the signed-in person when it has one (x-no-cloak), else revealed by load(). --}}
+  <div :show="view() === 'ready'" @if(me)x-no-cloak@endif class="flex flex-col gap-8" data-profile="account">
     <section class="p-6 bg-panel border border-line rounded-panel" data-profile="name" aria-labelledby="profile-name-title">
       <h2 id="profile-name-title" class="font-semibold text-base text-fg">Name</h2>
       <p class="mt-1 text-fg-muted text-sm">How you appear to your teams, in the audit log and in emails we send you.</p>
@@ -205,7 +218,7 @@ load()
 
     <section class="p-6 bg-panel border border-line rounded-panel" data-profile="email" aria-labelledby="profile-email-title">
       <h2 id="profile-email-title" class="font-semibold text-base text-fg">Email address</h2>
-      <p class="mt-1 text-fg text-sm">You sign in with <strong>{{ profile().email }}</strong>, and it is where we send password resets and team emails.</p>
+      <p class="mt-1 text-fg text-sm">You sign in with <strong :text="profile().email">{{ meEmail }}</strong>, and it is where we send password resets and team emails.</p>
       <div :if="emailSent().email" role="status" class="mt-4 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-profile="email-sent">
         <p>We sent a confirmation link to <strong>{{ emailSent().email }}</strong>{{ emailSent().expiresAt ? `. It works until ${moment(emailSent().expiresAt)}` : '' }}.</p>
         <p class="mt-1 text-fg-muted">Your address changes only when you open that link. Until then you keep signing in with {{ profile().email }}. Once it changes, we email {{ profile().email }} to let you know.</p>
