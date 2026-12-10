@@ -291,7 +291,7 @@ export async function submitCorrection(
   if (sameRecent.length >= dupThreshold) {
     // Flag existing matching rows for moderator review and throttle this key.
     await db.updateTable('corrections')
-      .set({ flagged_abuse: 1, updated_at: now.toISOString() } as never)
+      .set({ flagged_abuse: true, updated_at: now.toISOString() } as never)
       .where('api_key_id', '=', ctx.apiKeyId)
       .where('fingerprint', '=', fp)
       .execute()
@@ -341,7 +341,7 @@ export async function submitCorrection(
     note: input.note ?? null,
     contact_email: input.contact_email ?? null,
     fingerprint: fp,
-    flagged_abuse: sameRecent.length + 1 >= dupThreshold ? 1 : 0,
+    flagged_abuse: sameRecent.length + 1 >= dupThreshold,
     created_at: stamp,
     updated_at: stamp,
   } as never).execute()
@@ -365,7 +365,7 @@ export async function listCorrections(filters: {
   if (filters.kind && (CORRECTION_KINDS as readonly string[]).includes(filters.kind))
     query = query.where('kind', '=', filters.kind)
   if (filters.flagged)
-    query = query.where('flagged_abuse', '=', 1)
+    query = query.where('flagged_abuse', '=', true)
   const limit = Math.min(200, Math.max(1, filters.limit ?? 100))
   const rows = await query.orderBy('id', 'desc').limit(limit).execute() as CorrectionRow[]
   return rows.map(toCorrectionView)

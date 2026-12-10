@@ -10,6 +10,7 @@ import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
+import { dbJson } from '../Support/dbValues'
 
 export interface BuildPlacesPayload {
   /** Upper-case ISO codes. */
@@ -75,7 +76,8 @@ export async function recordPlaceCoverage(indexBuildId: number, counts: Record<s
     const existing = CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
     if (existing) {
       const level = coverageLevel({ addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
-      const sources = new Set<string>(JSON.parse(String(existing.sources ?? '[]')) as string[])
+      const stored = dbJson(existing.sources)
+      const sources = new Set<string>(Array.isArray(stored) ? stored.map(String) : [])
       sources.add(`geonames-${country.toLowerCase()}`)
       await existing.update({ places, level, sources: JSON.stringify([...sources]) })
     }

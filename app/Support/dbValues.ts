@@ -15,23 +15,16 @@
  * uncovered. Read such columns through these helpers, never by hand.
  */
 
-const ZONED = /[zZ]|[+-]\d{2}:?\d{2}$/
+import { parseSqlDateTime } from '@stacksjs/database'
 
 /**
  * A stored timestamp as a `Date`, or null when there is none or it is not a
- * time. A bare `YYYY-MM-DD HH:MM:SS` is UTC, which is how the framework writes
- * it; a value with a zone keeps its zone.
+ * time. Stacks' own reader: a bare `YYYY-MM-DD HH:MM:SS` is UTC, which is how
+ * the framework writes it, a value with a zone keeps its zone, and a `Date`
+ * (PostgreSQL) passes through.
  */
 export function dbDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '')
-    return null
-  if (value instanceof Date)
-    return Number.isNaN(value.getTime()) ? null : value
-  const text = String(value).trim()
-  if (!text)
-    return null
-  const date = new Date(ZONED.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isNaN(date.getTime()) ? null : date
+  return parseSqlDateTime(value)
 }
 
 /** A stored timestamp as ISO 8601 UTC, or null. */

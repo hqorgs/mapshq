@@ -21,6 +21,7 @@ import CountryCoverage from '../Models/CountryCoverage'
 import { validateSchema } from '../Support/jsonSchema'
 import { coverageLevel } from './level'
 import { roundTripCountry, roundTripProblem, sampleRoundTrips } from './roundTrip'
+import { dbJson } from '../Support/dbValues'
 
 export const COVERAGE_QA_FILE = 'coverage.json'
 export const COVERAGE_QA_VERSION = 1
@@ -137,12 +138,12 @@ export async function coverageHistory(buildId: number, countries: readonly strin
     .where('country_coverages.index_build_id', '<', buildId)
     .where('country_coverages.round_trip', 'is not', null)
     .orderBy('index_builds.id', 'desc')
-    .execute() as Array<{ country: string, roundTrip: string, addressPoints: number | string, release: string }>
+    .execute() as Array<{ country: string, roundTrip: unknown, addressPoints: number | string, release: string }>
   const out: Record<string, TrendPoint[]> = {}
   for (const row of rows) {
     const list = out[row.country] ??= []
     if (list.length >= limit) continue
-    const rt = JSON.parse(row.roundTrip) as Partial<CountryRoundTrip>
+    const rt = (dbJson(row.roundTrip) ?? {}) as Partial<CountryRoundTrip>
     const full = rt.variants?.full
     if (full)
       list.push({ release: row.release, top1: full.top1, top5: full.top5, addressPoints: Number(row.addressPoints) })
