@@ -177,6 +177,14 @@ interface TeamExtras {
  */
 const extrasOf = new WeakMap<object, Promise<TeamExtras>>()
 
+/** The pricing key of the team's subscription, for a paid plan with overage; null otherwise. */
+async function subscriptionPricingKey(granted: Awaited<ReturnType<typeof entitlements>>): Promise<string | null> {
+  if (granted.subscriptionId === null || Object.keys(granted.plan?.overage ?? {}).length === 0)
+    return null
+  const row = await db.selectFrom('subscriptions').select(['plan']).where('id', '=', granted.subscriptionId).executeTakeFirst() as { plan: string | null } | undefined
+  return row?.plan ?? null
+}
+
 async function teamExtras(granted: Awaited<ReturnType<typeof entitlements>>, teamId: number): Promise<TeamExtras> {
   const kept = extrasOf.get(granted)
   if (kept) {
@@ -187,13 +195,11 @@ async function teamExtras(granted: Awaited<ReturnType<typeof entitlements>>, tea
   const read = (async (): Promise<TeamExtras> => {
     const at = new Date()
     const [subAccount, pricingKey, grants] = await Promise.all([
-      db.selectFrom('teams')
+      (async () => await db.selectFrom('teams')
         .select(['parent_team_id', 'subaccount_quota', 'subaccount_rate_per_second'])
         .where('id', '=', teamId)
-        .executeTakeFirst() as Promise<TeamExtras['subAccount']>,
-      granted.subscriptionId !== null && Object.keys(granted.plan?.overage ?? {}).length > 0
-        ? (db.selectFrom('subscriptions').select(['plan']).where('id', '=', granted.subscriptionId).executeTakeFirst() as Promise<{ plan: string | null } | undefined>).then(row => row?.plan ?? null)
-        : null,
+        .executeTakeFirst() as TeamExtras['subAccount'])(),
+      subscriptionPricingKey(granted),
       grantsOf(teamId, at),
     ])
     return { subAccount, pricingKey, grants: grants.units, until: grants.until }
