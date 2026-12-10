@@ -23,6 +23,7 @@ export const pause = words.pause || 'Pause the tour'
 </script>
 
 <script client>
+import 'ts-maps/styles.css'
 import type { ShowcaseMap } from './ShowcaseMapController'
 import { mountShowcaseMap } from './ShowcaseMapController'
 
@@ -132,7 +133,7 @@ onDestroy(() => {
 .showcase-card,
 .showcase-bar {
   position: absolute;
-  z-index: 800;
+  z-index: 1001;
   color: var(--mhq-color-fg);
   background: color-mix(in srgb, var(--mhq-color-panel) 82%, transparent);
   border: 1px solid var(--mhq-color-line);

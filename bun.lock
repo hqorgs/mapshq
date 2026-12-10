@@ -459,7 +459,7 @@
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "https://registry.pantry.dev/npm/ts-jpeg/-/ts-jpeg-0.3.6.tgz", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 
-    "ts-maps": ["ts-maps@0.7.1", "", {}, "sha512-1Tv94pg3dKQUzpN73h7BOZqfLrJWi5Rk4zGRFZGkoU8x5y1caegFxC/j+VgdimC6qtXqRTXJg9sjeECftSauzA=="],
+    "ts-maps": ["ts-maps@0.7.3", "", {}, "sha512-+7n+vgCuo39jxWa5GLsf8BsC0IRD2C4hVquEu+xYNQZhfiHxUAwNB2PZYIM1HEpLjT7uvoYwjnfOcT6dMZk/Cg=="],
 
     "ts-medium-editor": ["ts-medium-editor@0.2.3", "https://registry.pantry.dev/npm/ts-medium-editor/-/ts-medium-editor-0.2.3.tgz", {}, "sha512-UyytkTUfLvRoP3aZkQU/jiMSZlpLTdnl0gHy4CzHKXKoKBsGHCQNA0ZZxbRG7QQbhiHPihneJQMYUuHWmeXqfA=="],
 

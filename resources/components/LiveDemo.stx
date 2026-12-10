@@ -32,6 +32,7 @@ export const caption = words.caption || ''
 </script>
 
 <script client>
+import 'ts-maps/styles.css'
 import 'ts-maps/autocomplete.css'
 import type { LiveDemo } from './LiveDemoController'
 import { mountLiveDemo } from './LiveDemoController'
