@@ -399,7 +399,7 @@
 
     "bun-plugin-stx": ["bun-plugin-stx@0.2.1025", "https://registry.pantry.dev/npm/bun-plugin-stx/-/bun-plugin-stx-0.2.1025.tgz", { "dependencies": { "@stacksjs/stx": "0.2.1025", "stx-router": "0.2.1025" }, "bin": { "serve": "./dist/serve.js", "stx-serve": "./dist/serve.js" } }, "sha512-oV6YrNLxb91QxuvcgBjsm9wxEaphmFHy0X9EF60/6sDol6uoXRJbJi6VMwKx6z28QjFwBcBNmYeR2qzP/y57kw=="],
 
-    "bun-query-builder": ["bun-query-builder@0.6.11", "", { "dependencies": { "@stacksjs/clapp": "^0.2.16", "@stacksjs/ts-faker": "^0.1.8", "@stacksjs/ts-validation": "^0.5.6", "bunfig": "^0.15.21", "dynamodb-tooling": "^0.3.6" }, "bin": { "qb": "./dist/bin/cli.js", "qbx": "./dist/bin/cli.js", "query-builder": "./dist/bin/cli.js" } }, "sha512-JgVdedmMGhSGN0Lm4I0m2PJOcyF3E73FQFnG4kI6Cxdaynu28fyIrBdZG/rJcCFCtkgdpcAddFXVyoBDUsLrpg=="],
+    "bun-query-builder": ["bun-query-builder@0.6.11", "https://registry.pantry.dev/npm/bun-query-builder/-/bun-query-builder-0.6.11.tgz", { "dependencies": { "@stacksjs/clapp": "^0.2.16", "@stacksjs/ts-faker": "^0.1.8", "@stacksjs/ts-validation": "^0.5.6", "bunfig": "^0.15.21", "dynamodb-tooling": "^0.3.6" }, "bin": { "qb": "./dist/bin/cli.js", "qbx": "./dist/bin/cli.js", "query-builder": "./dist/bin/cli.js" } }, "sha512-JgVdedmMGhSGN0Lm4I0m2PJOcyF3E73FQFnG4kI6Cxdaynu28fyIrBdZG/rJcCFCtkgdpcAddFXVyoBDUsLrpg=="],
 
     "bun-types": ["bun-types@1.4.5", "https://registry.pantry.dev/npm/bun-types/-/bun-types-1.4.5.tgz", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
@@ -459,7 +459,7 @@
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "https://registry.pantry.dev/npm/ts-jpeg/-/ts-jpeg-0.3.6.tgz", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 
-    "ts-maps": ["ts-maps@0.6.0", "https://registry.pantry.dev/npm/ts-maps/-/ts-maps-0.6.0.tgz", {}, "sha512-9Aiyr8QcgGFhbnBNQi9MUtUB8dzEE7JibPlu5NnTL7NAKPQQUlorbd9xsOmex9KWz4fHeHjo6gg41ToFkUeBpg=="],
+    "ts-maps": ["ts-maps@0.7.1", "", {}, "sha512-1Tv94pg3dKQUzpN73h7BOZqfLrJWi5Rk4zGRFZGkoU8x5y1caegFxC/j+VgdimC6qtXqRTXJg9sjeECftSauzA=="],
 
     "ts-medium-editor": ["ts-medium-editor@0.2.3", "https://registry.pantry.dev/npm/ts-medium-editor/-/ts-medium-editor-0.2.3.tgz", {}, "sha512-UyytkTUfLvRoP3aZkQU/jiMSZlpLTdnl0gHy4CzHKXKoKBsGHCQNA0ZZxbRG7QQbhiHPihneJQMYUuHWmeXqfA=="],
 
