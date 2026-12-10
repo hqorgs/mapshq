@@ -2,6 +2,7 @@ import type { MapsKeyContext } from '../../Middleware/RequireMapsKey'
 import { createApiKey, listApiKeys, revokeApiKey } from '@stacksjs/auth'
 import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database'
+import { invalidateEntitlements } from '@stacksjs/payments'
 import { getTraceId } from '@stacksjs/router'
 import { upgradeUrl } from '../../Billing/policy'
 import Project from '../../Models/Project'
@@ -113,6 +114,7 @@ export default new Action({
           subaccount_quota: quota,
           subaccount_rate_per_second: rps,
         } as never).where('id', '=', Number(subTeam.id)).execute()
+        invalidateEntitlements({ type: 'team', id: Number(subTeam.id) })
 
         const project = await Project.create({
           team_id: subTeam.id,
@@ -167,6 +169,8 @@ export default new Action({
         }
         if (Object.keys(updates).length > 0) {
           await db.updateTable('teams').set(updates as never).where('id', '=', Number(sub.id)).execute()
+          // `entitlementsFor` keeps a sub-account's limits as long as its entitlements.
+          invalidateEntitlements({ type: 'team', id: Number(sub.id) })
         }
         const fresh = await Team.where('id', sub.id).first()
         return new Response(JSON.stringify({

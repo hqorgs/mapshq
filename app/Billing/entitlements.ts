@@ -123,22 +123,31 @@ function required(limits: Record<string, number | null>, plan: string, name: str
 
 /**
  * The units a team's quota grants add to each meter right now (#127): grants
- * not revoked whose expiry is still ahead. Read on every call, like the rest
- * of the entitlements, so a grant applies on the next request and lapses on
- * its date without a job.
+ * not revoked whose expiry is still ahead. `entitlementsFor` keeps the answer
+ * as long as the team's entitlements, at most a minute, so a grant lapses on
+ * its date without a job; granting or revoking one invalidates them.
  */
 export async function activeGrants(teamId: number, at: Date = new Date()): Promise<Record<BillingMeter, number>> {
+  return (await grantsOf(teamId, at)).units
+}
+
+/** `activeGrants`, and when the first grant it counted lapses (Infinity with none). */
+async function grantsOf(teamId: number, at: Date): Promise<{ units: Record<BillingMeter, number>, until: number }> {
   const rows = await db.selectFrom('quota_grants')
     .select(['meter', 'amount', 'expires_at'])
     .where('team_id', '=', teamId)
     .whereNull('revoked_at')
     .execute() as Array<{ meter: string, amount: number | string, expires_at: unknown }>
-  const out: Record<BillingMeter, number> = { sessions: 0, requests: 0, geocode_permanent: 0 }
+  const units: Record<BillingMeter, number> = { sessions: 0, requests: 0, geocode_permanent: 0 }
+  let until = Number.POSITIVE_INFINITY
   for (const row of rows) {
-    if ((row.meter === 'sessions' || row.meter === 'requests' || row.meter === 'geocode_permanent') && grantTime(row.expires_at) > at.getTime())
-      out[row.meter] += Number(row.amount)
+    const expires = grantTime(row.expires_at)
+    if ((row.meter === 'sessions' || row.meter === 'requests' || row.meter === 'geocode_permanent') && expires > at.getTime()) {
+      units[row.meter] += Number(row.amount)
+      until = Math.min(until, expires)
+    }
   }
-  return out
+  return { units, until }
 }
 
 /** A grant's stored expiry in ms (SQLite text or a PostgreSQL `Date`); 0 when unreadable, so it counts as lapsed. */
@@ -147,19 +156,65 @@ function grantTime(value: unknown): number {
   return Number.isNaN(t) ? 0 : t
 }
 
+interface TeamExtras {
+  subAccount: { parent_team_id?: number | null, subaccount_quota?: number | null, subaccount_rate_per_second?: number | null } | undefined
+  /** The subscription's pricing key, read only for a paid plan with overage. */
+  pricingKey: string | null
+  grants: Record<BillingMeter, number>
+  /** When the first counted grant lapses, so a grant still ends on its date. */
+  until: number
+}
+
+/**
+ * What `entitlementsFor` reads beside the framework's entitlements, kept for
+ * as long as the framework keeps the team's entitlements: keyed by that
+ * object, so its 60-second lifetime and `invalidateEntitlements()` clear this
+ * too, and never past the first grant's expiry. Read on every call, these
+ * were three queries on every `/v1` request, which put the key middleware over
+ * its 1 ms budget (#74) on PostgreSQL. Granting or revoking quota and changing
+ * a sub-account's limits invalidate the team's entitlements, so this process
+ * sees it at once and others within the minute, as with a plan change.
+ */
+const extrasOf = new WeakMap<object, Promise<TeamExtras>>()
+
+async function teamExtras(granted: Awaited<ReturnType<typeof entitlements>>, teamId: number): Promise<TeamExtras> {
+  const kept = extrasOf.get(granted)
+  if (kept) {
+    const extras = await kept.catch(() => null)
+    if (extras && extras.until > Date.now())
+      return extras
+  }
+  const read = (async (): Promise<TeamExtras> => {
+    const at = new Date()
+    const [subAccount, pricingKey, grants] = await Promise.all([
+      db.selectFrom('teams')
+        .select(['parent_team_id', 'subaccount_quota', 'subaccount_rate_per_second'])
+        .where('id', '=', teamId)
+        .executeTakeFirst() as Promise<TeamExtras['subAccount']>,
+      granted.subscriptionId !== null && Object.keys(granted.plan?.overage ?? {}).length > 0
+        ? (db.selectFrom('subscriptions').select(['plan']).where('id', '=', granted.subscriptionId).executeTakeFirst() as Promise<{ plan: string | null } | undefined>).then(row => row?.plan ?? null)
+        : null,
+      grantsOf(teamId, at),
+    ])
+    return { subAccount, pricingKey, grants: grants.units, until: grants.until }
+  })()
+  extrasOf.set(granted, read)
+  // A failed read is not kept: the next call tries again.
+  read.catch(() => extrasOf.delete(granted))
+  return await read
+}
+
 /** The entitlements of a team, typed. A team with no subscription is on Free. */
 export async function entitlementsFor(team: { id: number | string } | number | string): Promise<MapsEntitlements> {
   const id = typeof team === 'object' ? team.id : team
   const numericId = Number(id)
 
+  const granted = await entitlements({ type: 'team', id })
+  const extras = Number.isFinite(numericId) ? await teamExtras(granted, numericId) : undefined
+
   // Reseller & platform sub-accounts (#203): inherit parent team's plan ceiling
   // and enforce the sub-account's assigned monthly quota & rate-per-second cap.
-  const subRow = Number.isFinite(numericId)
-    ? await db.selectFrom('teams')
-        .select(['parent_team_id', 'subaccount_quota', 'subaccount_rate_per_second'])
-        .where('id', '=', numericId)
-        .executeTakeFirst() as { parent_team_id?: number | null, subaccount_quota?: number | null, subaccount_rate_per_second?: number | null } | undefined
-    : undefined
+  const subRow = extras?.subAccount
 
   if (subRow?.parent_team_id && Number(subRow.parent_team_id) !== numericId) {
     const parentEnt = await entitlementsFor(Number(subRow.parent_team_id))
@@ -183,7 +238,6 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     }
   }
 
-  const granted = await entitlements({ type: 'team', id })
   if (!granted.plan || !granted.planKey)
     throw new PlanConfigError('config/saas.ts has no plan marked free, so a team without a subscription has no plan.')
   const plan = granted.planKey as PlanKey
@@ -193,13 +247,13 @@ export async function entitlementsFor(team: { id: number | string } | number | s
     // Stripe only attaches metered overage prices to monthly subscriptions;
     // yearly plans enforce a hard monthly allowance cap instead of granting
     // unlimited unbilled overage.
-    const row = await db.selectFrom('subscriptions').select(['plan']).where('id', '=', granted.subscriptionId).executeTakeFirst() as { plan: string | null } | undefined
-    const pricingKey = row?.plan ?? null
+    const pricingKey = extras?.pricingKey ?? null
     const entry = pricingKey ? findPlan(pricingKey)?.pricing?.find(p => p.key === pricingKey) : undefined
     if (entry?.interval === 'year')
       hasOverage = false
   }
-  const [extra, internal] = await Promise.all([activeGrants(Number(id)), isInternalAccount(Number(id))])
+  const extra = extras?.grants ?? await activeGrants(numericId)
+  const internal = await isInternalAccount(numericId)
   const withGrant = (meter: BillingMeter): number | null => internal || limits[meter] === null ? null : required(limits, plan, meter) + extra[meter]
   return {
     plan,

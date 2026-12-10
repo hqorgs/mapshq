@@ -21,7 +21,7 @@ import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
 import { dispatch } from '@stacksjs/events'
 import { logActivity } from '@stacksjs/orm'
-import { manageSubscription } from '@stacksjs/payments'
+import { invalidateEntitlements, manageSubscription } from '@stacksjs/payments'
 import type { BillingMeter } from '../Billing/entitlements'
 import { clearUsageCache } from '../Billing/usage'
 import QuotaGrant from '../Models/QuotaGrant'
@@ -106,6 +106,8 @@ export async function grantQuota(staff: Staff, teamId: number, input: GrantInput
   const expiresAt = futureDate(input.expiresAt, MAX_GRANT_DAYS, 'A grant', now)
 
   const grant = await QuotaGrant.forceCreate({ teamId, meter, amount, reason, grantedBy: staff.id, expiresAt: expiresAt.toISOString() }) as { id: number }
+  // `entitlementsFor` keeps a team's grants as long as its entitlements.
+  invalidateEntitlements({ type: 'team', id: teamId })
   clearUsageCache()
   await recordSupport(staff, 'quota_granted', teamId, `Granted ${amount.toLocaleString('en-US')} extra ${meter} until ${expiresAt.toISOString().slice(0, 10)}`, reason, { grant: Number(grant.id), meter, amount, expiresAt: expiresAt.toISOString() })
   return { id: Number(grant.id), meter, amount, expiresAt: expiresAt.toISOString() }
@@ -120,6 +122,7 @@ export async function revokeGrant(staff: Staff, teamId: number, grantId: number,
   if (grant.revoked_at)
     return
   await QuotaGrant.forceUpdate(grantId, { revokedAt: now.toISOString(), revokedBy: staff.id })
+  invalidateEntitlements({ type: 'team', id: teamId })
   clearUsageCache()
   await recordSupport(staff, 'quota_revoked', teamId, `Ended the grant of ${Number(grant.amount).toLocaleString('en-US')} ${grant.meter} early`, reason, { grant: grantId })
 }
