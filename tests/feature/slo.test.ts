@@ -27,7 +27,7 @@ async function seedWindows(from: string, to: string, options: { notReady?: strin
   const starts = windowStarts(from, to, settings.windowMinutes)
   for (let i = 0; i < starts.length; i += 400) {
     const slice = starts.slice(i, i + 400)
-    await db.insertInto('slo_checks').values(slice.map(w => ({ window_start: w, ready: options.notReady?.includes(w) ? 0 : 1, failing: '', queue_wait_minutes: 0, firing: '' })) as never).execute()
+    await db.insertInto('slo_checks').values(slice.map(w => ({ window_start: w, ready: !options.notReady?.includes(w), failing: '', queue_wait_minutes: 0, firing: '' })) as never).execute()
     if (options.count) {
       await db.insertInto('request_windows').values(slice.map(w => ({
         window_start: w,

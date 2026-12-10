@@ -57,12 +57,17 @@ export async function requireTeam(teamId: number): Promise<{ id: number, name: s
   return { id: Number(team.id), name: team.name }
 }
 
-/** File a `support.*` audit entry about a team (or, given a subject, about something else staff manage). */
-export async function recordSupport(staff: Staff, type: string, teamId: number | null, description: string, reason: string, properties: Record<string, unknown> = {}, subject?: { type: string, id: number | string }): Promise<void> {
+/**
+ * File a `support.*` audit entry about a team, or, given a subject, about
+ * another row staff manage. `null` files it about no row: a flag rollout has
+ * no id, and `activities.subject_id` is an integer, so a flag's name there was
+ * refused on PostgreSQL and the entry dropped. Its properties name what it was about.
+ */
+export async function recordSupport(staff: Staff, type: string, teamId: number | null, description: string, reason: string, properties: Record<string, unknown> = {}, subject?: { type: string, id: number } | null): Promise<void> {
   await logActivity({
     type: `support.${type}`,
     description,
-    subject: subject ?? { type: 'Team', id: teamId },
+    subject: subject === null ? undefined : subject ?? { type: 'Team', id: teamId },
     teamId: null,
     // The request's user is filed as the actor too; `staff` keeps it when there is no request (a console command).
     properties: { reason, staff: staff.id, ...properties },

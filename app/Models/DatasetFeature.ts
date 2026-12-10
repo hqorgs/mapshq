@@ -41,19 +41,24 @@ export default defineModel({
       default: '{}',
       validation: { rule: schema.string().min(2) },
     },
+    // Coordinates are doubles: `number()` is an integer column on PostgreSQL, which rounded every one to a whole degree.
     minLng: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.number().min(-180).max(180) },
     },
     minLat: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.number().min(-90).max(90) },
     },
     maxLng: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.number().min(-180).max(180) },
     },
     maxLat: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.number().min(-90).max(90) },
     },

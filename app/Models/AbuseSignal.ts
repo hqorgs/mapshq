@@ -40,7 +40,8 @@ export default defineModel({
     windowStart: { required: true, fillable: false, validation: { rule: schema.string().max(32) }, factory: () => '2026-12-04T10:00:00.000Z' },
     requests: { required: true, fillable: false, default: 0, validation: { rule: schema.number().min(0) }, factory: () => 500 },
     /** 0 to 1. */
-    score: { required: true, fillable: false, default: 0, validation: { rule: schema.float().min(0).max(1) }, factory: () => 0.8 },
+    // A double: `float()` alone is `real` on PostgreSQL, four bytes, so 0.93 read back as 0.9300000071525574.
+    score: { type: 'double', required: true, fillable: false, default: 0, validation: { rule: schema.float().min(0).max(1) }, factory: () => 0.8 },
     /** Each signal's value before weighting, and the window's counters: `{ signals: {...}, counts: {...} }`. */
     breakdown: { required: true, fillable: false, validation: { rule: schema.json() }, factory: () => JSON.stringify({ signals: {}, counts: {} }) },
     action: { required: true, fillable: false, validation: { rule: schema.enum([...ABUSE_ACTIONS]) }, factory: () => 'flagged' },

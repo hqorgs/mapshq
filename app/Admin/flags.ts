@@ -191,7 +191,7 @@ export async function setRollout(staff: Staff, rawFlag: string, input: RolloutIn
   }
   clearUsageCache()
   const until = expiresAt ? ` until ${expiresAt.toISOString().slice(0, 10)}` : ''
-  await recordSupport(staff, 'flag_rollout', null, `Rolled ${flag.name} out to ${percentage}% of accounts${until}`, reason, { flag: flag.name, percentage, expiresAt: iso(expiresAt) }, { type: 'FeatureFlag', id: flag.name })
+  await recordSupport(staff, 'flag_rollout', null, `Rolled ${flag.name} out to ${percentage}% of accounts${until}`, reason, { flag: flag.name, percentage, expiresAt: iso(expiresAt) }, null)
   return { percentage, expiresAt: iso(expiresAt) }
 }
 
@@ -203,7 +203,7 @@ export async function clearRollout(staff: Staff, rawFlag: string, rawReason: unk
     throw new HttpError(409, `${flag.name} has no rollout running.`)
   await Feature.clearRollout(flag.name)
   clearUsageCache()
-  await recordSupport(staff, 'flag_rollout_cleared', null, `Stopped the rollout of ${flag.name}`, reason, { flag: flag.name }, { type: 'FeatureFlag', id: flag.name })
+  await recordSupport(staff, 'flag_rollout_cleared', null, `Stopped the rollout of ${flag.name}`, reason, { flag: flag.name }, null)
 }
 
 /** Recent flag changes, newest first: rollouts and team decisions alike. */

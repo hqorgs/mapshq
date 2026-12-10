@@ -42,7 +42,8 @@ export default defineModel({
     region: { required: false, fillable: true, validation: { rule: schema.string().max(120) }, factory: () => null },
     postcode: { required: false, fillable: true, validation: { rule: schema.string().max(32) }, factory: () => null },
     country: { required: true, fillable: true, default: 'US', validation: { rule: schema.string().min(2).max(2) }, factory: () => 'US' },
-    lat: { required: true, fillable: true, validation: { rule: schema.number().min(-90).max(90) }, factory: () => 38.8977 },
-    lng: { required: true, fillable: true, validation: { rule: schema.number().min(-180).max(180) }, factory: () => -77.0365 },
+    // Coordinates are doubles: `number()` is an integer column on PostgreSQL, which rounded every one to a whole degree.
+    lat: { type: 'double', required: true, fillable: true, validation: { rule: schema.number().min(-90).max(90) }, factory: () => 38.8977 },
+    lng: { type: 'double', required: true, fillable: true, validation: { rule: schema.number().min(-180).max(180) }, factory: () => -77.0365 },
   },
 } as const)

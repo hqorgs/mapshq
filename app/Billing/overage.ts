@@ -42,6 +42,7 @@ import { teamCustomer } from './invoices'
 import { BILLING_METER_OF } from './meter'
 import { planOverage } from './policy'
 import { BILLING_METERS } from './usage'
+import { dbTime } from '../Support/dbValues'
 
 const DAY_MS = 86_400_000
 /** Stripe accepts meter events up to 35 days old; a day older than this is no longer reported. */
@@ -103,7 +104,8 @@ async function recentlyEndedBillable(teamId: number, oldestDay: string): Promise
   const pricing = plan.pricing?.find(p => p.key === row.plan)
   if ((pricing?.interval ?? 'month') !== 'month')
     return null
-  const endedDay = String(row.ends_at).slice(0, 10)
+  // `dbTime`, not `String()`: PostgreSQL hands back a Date, whose string is "Fri Dec 04 2026 …".
+  const endedDay = dbTime(row.ends_at)!.slice(0, 10)
   if (endedDay < oldestDay)
     return null
   const limits = plan.limits as Record<string, number | null> | undefined

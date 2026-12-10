@@ -131,7 +131,9 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
 
     // The member who checked out is the row's payer.
     const row = await db.selectFrom('subscriptions').selectAll().where('provider_id', '=', subscription.id).executeTakeFirst() as Record<string, any>
-    expect(row).toMatchObject({ user_id: owner.id, owner_type: 'team', owner_id: String(team.id) })
+    // `user_id` is a bigint, which PostgreSQL hands back as a string.
+    expect(Number(row.user_id)).toBe(owner.id)
+    expect(row).toMatchObject({ owner_type: 'team', owner_id: String(team.id) })
 
     await deliver('customer.subscription.created', subscription)
     expect(await db.selectFrom('subscriptions').selectAll().where('owner_id', '=', String(team.id)).execute()).toHaveLength(1)

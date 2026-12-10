@@ -50,7 +50,9 @@ function keyPrefixes(): string[] {
 /**
  * A `LIKE` pattern that finds `text` anywhere. The query builder has no
  * `ESCAPE` clause, so `_` and `%` typed by staff stay wildcards: a search that
- * finds a little more, never less.
+ * finds a little more, never less. Searches use `whereLike`, which ignores
+ * case on every database: PostgreSQL's own `LIKE` does not, so "acme geo"
+ * found no "Acme Geo" there.
  */
 function contains(text: string): string {
   return `%${text}%`
@@ -154,7 +156,7 @@ async function projectHits(q: string): Promise<CustomerHit[]> {
 async function memberHits(q: string): Promise<CustomerHit[]> {
   if (q.length < 3)
     return []
-  const users = await db.selectFrom('users').select(['id', 'email']).where('email', 'like', contains(q.toLowerCase())).limit(SEARCH_LIMIT).execute() as Array<{ id: number, email: string }>
+  const users = await db.selectFrom('users').select(['id', 'email']).whereLike('email', contains(q)).limit(SEARCH_LIMIT).execute() as Array<{ id: number, email: string }>
   if (users.length === 0)
     return []
   const emailOf = new Map(users.map(u => [Number(u.id), u.email]))
@@ -168,7 +170,7 @@ async function memberHits(q: string): Promise<CustomerHit[]> {
 
 async function teamHits(q: string): Promise<CustomerHit[]> {
   let query = db.selectFrom('teams').select(['id', 'uuid', 'name'])
-  query = UUID.test(q) ? query.where('uuid', '=', q) : /^\d+$/.test(q) ? query.where('id', '=', Number(q)) : query.where('name', 'like', contains(q))
+  query = UUID.test(q) ? query.where('uuid', '=', q) : /^\d+$/.test(q) ? query.where('id', '=', Number(q)) : query.whereLike('name', contains(q))
   const rows = await query.orderBy('name').limit(SEARCH_LIMIT).execute() as TeamRow[]
   return rows.map(r => ({ teamId: Number(r.id), uuid: r.uuid, name: r.name, matched: 'team' as const, detail: r.name }))
 }

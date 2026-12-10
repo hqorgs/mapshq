@@ -30,11 +30,15 @@ export default defineModel({
       fillable: true,
       validation: { rule: schema.string().min(2).max(32) },
     },
+    // Doubles: `float()` alone is `real` on PostgreSQL, four bytes, which
+    // cannot hold 99.95 exactly and would shift the credit boundaries.
     targetAvailability: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.float().min(0).max(100) },
     },
     measuredAvailability: {
+      type: 'double',
       fillable: true,
       validation: { rule: schema.float().min(0).max(100) },
     },

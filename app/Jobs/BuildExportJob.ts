@@ -6,6 +6,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import Export from '../Models/Export'
 import { getBatchJob } from '../Search/batch'
+import { dbTime } from '../Support/dbValues'
 
 export interface BuildExportPayload {
   exportId: number
@@ -96,12 +97,12 @@ export async function buildExportById(payload: BuildExportPayload): Promise<{ pu
         .select(['id', 'plan', 'provider_status', 'created_at'])
         .where('owner_type', '=', 'team')
         .where('owner_id', '=', String(row.teamId))
-        .execute() as Array<{ id: number, plan: string | null, provider_status: string, created_at: string }>
+        .execute() as Array<{ id: number, plan: string | null, provider_status: string, created_at: unknown }>
       await writeRows(['subscription_id', 'plan', 'status', 'created_at'], subs.map(s => ({
         subscription_id: Number(s.id),
         plan: s.plan ?? 'free',
         status: s.provider_status,
-        created_at: String(s.created_at),
+        created_at: dbTime(s.created_at),
       })))
     }
     else if (row.type === 'batch_results') {

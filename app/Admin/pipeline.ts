@@ -232,7 +232,7 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
   const [sources, artifacts, artifactRows, current, baseline] = await Promise.all([
     sourceReleasesOf([id]),
     artifactTotals([id]),
-    db.selectFrom('build_artifacts').select(['kind', 'shard', 'path', 'bytes', 'rows', 'sha256', 'content_hash']).where('index_build_id', '=', id).orderBy('kind').orderBy('shard').execute(),
+    db.selectFrom('build_artifacts').select(['kind', 'shard', 'path', 'bytes', 'rows', 'sha256', 'content_hash']).where('index_build_id', '=', id).execute() as Promise<Array<{ kind: string, shard: string, path: string, bytes: unknown, rows: unknown, sha256: string, content_hash: string | null }>>,
     coverageOf(id),
     baselineFor(row),
   ])
@@ -247,7 +247,9 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
   return {
     ...summarize(row, sources, artifacts, readPointer()?.release ?? null, now),
     steps: parseSteps(row.steps),
-    artifactRows: artifactRows.map(a => ({ kind: a.kind, shard: a.shard, path: a.path, bytes: num(a.bytes), rows: num(a.rows), sha256: a.sha256, contentHash: a.content_hash ?? null })),
+    // Sorted here, not in SQL: `kind` is an enum on PostgreSQL, which orders
+    // by declaration rather than by name, so the two databases listed them differently.
+    artifactRows: artifactRows.sort((x, y) => x.kind.localeCompare(y.kind) || String(x.shard).localeCompare(String(y.shard))).map(a => ({ kind: a.kind, shard: a.shard, path: a.path, bytes: num(a.bytes), rows: num(a.rows), sha256: a.sha256, contentHash: a.content_hash ?? null })),
     coverage: compareCoverage(current, previous),
     comparedWith: baseline,
     idStability: dbJson(row.id_stability) ?? null,

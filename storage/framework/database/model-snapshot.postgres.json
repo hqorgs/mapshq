@@ -49,7 +49,7 @@
           },
           {
             "name": "score",
-            "type": "float",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -192,7 +192,7 @@
           },
           {
             "name": "min_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -200,7 +200,7 @@
           },
           {
             "name": "min_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -208,7 +208,7 @@
           },
           {
             "name": "max_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -216,7 +216,7 @@
           },
           {
             "name": "max_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -583,7 +583,7 @@
           },
           {
             "name": "current_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -591,7 +591,7 @@
           },
           {
             "name": "current_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -599,7 +599,7 @@
           },
           {
             "name": "proposed_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -607,7 +607,7 @@
           },
           {
             "name": "proposed_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -1108,7 +1108,7 @@
           },
           {
             "name": "min_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -1116,7 +1116,7 @@
           },
           {
             "name": "min_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -1124,7 +1124,7 @@
           },
           {
             "name": "max_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -1132,7 +1132,7 @@
           },
           {
             "name": "max_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2422,7 +2422,7 @@
           },
           {
             "name": "min_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2430,7 +2430,7 @@
           },
           {
             "name": "min_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2438,7 +2438,7 @@
           },
           {
             "name": "max_lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2446,7 +2446,7 @@
           },
           {
             "name": "max_lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -2978,7 +2978,7 @@
           },
           {
             "name": "lat",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -2986,7 +2986,7 @@
           },
           {
             "name": "lng",
-            "type": "integer",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -3700,7 +3700,7 @@
           },
           {
             "name": "target_availability",
-            "type": "float",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -3708,7 +3708,7 @@
           },
           {
             "name": "measured_availability",
-            "type": "float",
+            "type": "double",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": true,
@@ -6108,10 +6108,475 @@
             "type": "unique"
           }
         ]
+      },
+      {
+        "table": "errors",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 255
+          },
+          {
+            "name": "message",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "stack",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "status",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "resolution",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "unresolved",
+            "enumValues": [
+              "unresolved",
+              "resolved",
+              "ignored"
+            ],
+            "enumTypeName": "errors_resolution_type"
+          },
+          {
+            "name": "additional_info",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "errors_created_at_index",
+            "columns": [
+              "created_at"
+            ],
+            "type": "index"
+          }
+        ]
+      },
+      {
+        "table": "magic_link_tokens",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 255
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": true,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "expires_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "consumed_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "redirect_to",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "site_id",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "references": {
+              "table": "users",
+              "column": "id"
+            }
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "magic_link_tokens_token_unique",
+            "columns": [
+              "token"
+            ],
+            "type": "unique"
+          }
+        ]
+      },
+      {
+        "table": "payment_webhook_events",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "provider",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "event_id",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 512
+          },
+          {
+            "name": "processed_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "payment_webhook_events_provider_event_unique",
+            "columns": [
+              "provider",
+              "event_id"
+            ],
+            "type": "unique"
+          }
+        ]
+      },
+      {
+        "table": "social_accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "provider",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 50
+          },
+          {
+            "name": "provider_user_id",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 255
+          },
+          {
+            "name": "provider_email",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 255
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "references": {
+              "table": "users",
+              "column": "id"
+            }
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "social_accounts_provider_provider_user_id_unique",
+            "columns": [
+              "provider",
+              "provider_user_id"
+            ],
+            "type": "unique"
+          },
+          {
+            "name": "social_accounts_user_id_index",
+            "columns": [
+              "user_id"
+            ],
+            "type": "index"
+          }
+        ]
+      },
+      {
+        "table": "gdpr_requests",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "type",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "enumValues": [
+              "access",
+              "erasure",
+              "retention"
+            ],
+            "enumTypeName": "gdpr_requests_type_type"
+          },
+          {
+            "name": "subject_id",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "actor",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 120
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "completed",
+            "enumValues": [
+              "completed",
+              "failed"
+            ],
+            "enumTypeName": "gdpr_requests_status_type"
+          },
+          {
+            "name": "summary",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "uuid",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": true,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "gdpr_requests_subject_lookup",
+            "columns": [
+              "subject_id",
+              "type",
+              "occurred_at"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "gdpr_requests_uuid_unique",
+            "columns": [
+              "uuid"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "9c880a3338f41f905280f71566f1ab865fed13f4a12468645d5593a711491742",
+  "hash": "42aeb9648814b8b384dcb945ce54293c4c203d937e3de71c9d91f14212b692ce",
   "dialect": "postgres",
-  "updatedAt": "2026-12-10T00:58:50.318Z"
+  "updatedAt": "2026-12-10T03:54:57.510Z"
 }

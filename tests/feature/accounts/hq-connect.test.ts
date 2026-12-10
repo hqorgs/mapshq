@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { db } from '@stacksjs/database'
+import { db, getDatabaseDialect } from '@stacksjs/database'
 import { sqlConnectCodeStore } from '@stacksjs/hq/service'
 import { hqServiceContract } from '@stacksjs/hq/testing'
 import { invalidateEntitlements } from '@stacksjs/payments'
@@ -50,7 +50,7 @@ hqServiceContract('mapshq', async () => {
   return {
     adapter: createMapshqAdapter({
       projects: sqlProjectStore,
-      codes: sqlConnectCodeStore(db, { dialect: 'sqlite' }),
+      codes: sqlConnectCodeStore(db, { dialect: getDatabaseDialect() as 'sqlite' | 'mysql' | 'postgres' }),
       origin: () => 'https://mapshq.test',
       usage: teamId => hqMeterReadings(teamId),
     }),

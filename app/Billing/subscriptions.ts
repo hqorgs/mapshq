@@ -35,6 +35,7 @@ import Team from '../Models/Team'
 import { auditBilling } from '../Support/audit'
 import { roleCan } from '../Support/team-permissions'
 import { entitlementsFor } from './entitlements'
+import { dbTime } from '../Support/dbValues'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 
@@ -141,7 +142,7 @@ export async function teamSubscription(teamId: number): Promise<TeamSubscription
     plan: granted.plan,
     status: String(row.provider_status),
     payerId: row.user_id ? Number(row.user_id) : null,
-    endsAt: row.ends_at ? String(row.ends_at) : null,
+    endsAt: dbTime(row.ends_at),
   }
 }
 

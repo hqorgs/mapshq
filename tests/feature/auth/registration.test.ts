@@ -139,7 +139,7 @@ describe('signing up (#71)', () => {
     const [project] = await Project.where('team_id', teamId).get()
     const created = await actingAs(user).post(`/api/projects/${project.uuid}/keys`, { name: 'Server', kind: 'secret' })
     expect(created.status).toBe(403)
-    expect(await db.selectFrom('api_keys').selectAll().where('owner_id', '=', Number(project.id)).execute()).toHaveLength(0)
+    expect(await db.selectFrom('api_keys').selectAll().where('owner_id', '=', String(project.id)).execute()).toHaveLength(0)
   })
 
   it('verifies the address from the mailed link, lands on the verify page, and then issues keys', async () => {

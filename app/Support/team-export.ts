@@ -12,7 +12,7 @@
  */
 
 import { config } from '@stacksjs/config'
-import { db } from '@stacksjs/database'
+import { db, getDatabaseDialect } from '@stacksjs/database'
 
 /** Columns never exported: credentials, and hashes of them. */
 export const SECRET_COLUMN = /(?:^|_)(?:secret|password|key_hash|client_secret|previous_secret|sealed_grant|remember_token)(?:_|$)/
@@ -22,12 +22,19 @@ export const TEAM_EXPORT_VERSION = 1
 
 type Row = Record<string, unknown>
 
-/** A row as exported: no secret columns, JSON text columns parsed. */
-export function exportRow(row: Row): Row {
+/**
+ * A row as exported: no secret columns, JSON text columns parsed, and the
+ * `integers` (the table's bigint columns) as numbers.
+ */
+export function exportRow(row: Row, integers: ReadonlySet<string> = NO_COLUMNS): Row {
   const out: Row = {}
   for (const [column, value] of Object.entries(row)) {
     if (SECRET_COLUMN.test(column))
       continue
+    if (typeof value === 'string' && integers.has(column) && Number.isSafeInteger(Number(value))) {
+      out[column] = Number(value)
+      continue
+    }
     if (typeof value === 'string' && /^[[{]/.test(value)) {
       try {
         out[column] = JSON.parse(value)
@@ -40,6 +47,38 @@ export function exportRow(row: Row): Row {
   return out
 }
 
+const NO_COLUMNS: ReadonlySet<string> = new Set()
+let bigintColumnsRead: Promise<Map<string, Set<string>>> | undefined
+
+/**
+ * Each table's bigint columns, on PostgreSQL: its driver hands their values
+ * back as strings ("1") where SQLite gives numbers, and every id is a bigint
+ * there. Without this the export said `"id": "1"` or `"id": 1` depending on
+ * the database. Read once; the schema changes only with a deploy.
+ */
+async function bigintColumns(): Promise<Map<string, Set<string>>> {
+  bigintColumnsRead ??= (async () => {
+    const out = new Map<string, Set<string>>()
+    if (getDatabaseDialect() !== 'postgres')
+      return out
+    const found = await db.selectFrom('information_schema.columns' as never)
+      .select(['table_name', 'column_name'] as never)
+      .where('table_schema' as never, '=', 'public' as never)
+      .where('data_type' as never, '=', 'bigint' as never)
+      .execute() as Array<{ table_name: string, column_name: string }>
+    for (const { table_name: table, column_name: column } of found)
+      out.set(table, (out.get(table) ?? new Set()).add(column))
+    return out
+  })()
+  return await bigintColumnsRead
+}
+
+/** Rows of `table` as exported. */
+async function exported(table: string, found: Row[]): Promise<Row[]> {
+  const integers = (await bigintColumns()).get(table) ?? NO_COLUMNS
+  return found.map(row => exportRow(row, integers))
+}
+
 async function rows(table: string, column: string, value: unknown | unknown[], order = 'id'): Promise<Row[]> {
   const query = db.selectFrom(table as never).selectAll()
   const filtered = Array.isArray(value)
@@ -47,8 +86,7 @@ async function rows(table: string, column: string, value: unknown | unknown[], o
     : query.where(column as never, '=', value as never)
   if (!filtered)
     return []
-  const found = await filtered.orderBy(order as never).execute() as Row[]
-  return found.map(exportRow)
+  return await exported(table, await filtered.orderBy(order as never).execute() as Row[])
 }
 
 export interface TeamExport {
@@ -94,10 +132,10 @@ export async function teamExport(teamId: number, now: Date = new Date()): Promis
 
   const projectRows = await rows('projects', 'team_id', teamId)
   const projectIds = projectRows.map(p => Number(p.id))
-  const keys = await db.selectFrom('api_keys').selectAll().where('owner_type', '=', 'Project').where('owner_id', 'in', projectIds.length ? projectIds.map(String) : ['']).orderBy('id').execute() as Row[]
-  const projects = projectRows.map(project => ({ ...project, keys: keys.filter(k => Number(k.owner_id) === Number(project.id)).map(exportRow) }))
+  const keys = await exported('api_keys', await db.selectFrom('api_keys').selectAll().where('owner_type', '=', 'Project').where('owner_id', 'in', projectIds.length ? projectIds.map(String) : ['']).orderBy('id').execute() as Row[])
+  const projects = projectRows.map(project => ({ ...project, keys: keys.filter(k => Number(k.owner_id) === Number(project.id)) }))
 
-  const endpoints = await db.selectFrom('outbound_webhook_endpoints').selectAll().where('owner_type', '=', 'team').where('owner_id', '=', String(teamId)).orderBy('id').execute() as Row[]
+  const endpoints = await exported('outbound_webhook_endpoints', await db.selectFrom('outbound_webhook_endpoints').selectAll().where('owner_type', '=', 'team').where('owner_id', '=', String(teamId)).orderBy('id').execute() as Row[])
   const endpointIds = endpoints.map(e => e.id)
 
   const datasets = await rows('datasets', 'team_id', teamId)
@@ -109,8 +147,8 @@ export async function teamExport(teamId: number, now: Date = new Date()): Promis
     format: TEAM_EXPORT_FORMAT,
     version: TEAM_EXPORT_VERSION,
     generatedAt: now.toISOString(),
-    team: exportRow(team),
-    members,
+    team: (await exported('teams', [team]))[0]!,
+    members: members.map(member => ({ ...member, user_id: Number(member.user_id) })),
     invitations: await rows('team_invitations', 'team_id', teamId),
     projects,
     usage: {
@@ -120,12 +158,12 @@ export async function teamExport(teamId: number, now: Date = new Date()): Promis
       notices: await rows('usage_notices', 'team_id', teamId),
     },
     billing: {
-      subscriptions: (await db.selectFrom('subscriptions').selectAll().where('owner_type', '=', 'team').where('owner_id', '=', String(teamId)).orderBy('id').execute() as Row[]).map(exportRow),
+      subscriptions: await exported('subscriptions', await db.selectFrom('subscriptions').selectAll().where('owner_type', '=', 'team').where('owner_id', '=', String(teamId)).orderBy('id').execute() as Row[]),
       quotaGrants: await rows('quota_grants', 'team_id', teamId),
       slaPeriods: await rows('sla_periods', 'team_id', teamId),
     },
     webhooks: {
-      endpoints: endpoints.map(exportRow),
+      endpoints,
       deliveries: await rows('outbound_webhook_deliveries', 'endpoint_id', endpointIds),
     },
     auditLog: await rows('activities', 'team_id', teamId),
