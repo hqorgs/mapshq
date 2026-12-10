@@ -60,7 +60,7 @@ const menuOpen = state(false)
                     </a>
                     <ul class="flex flex-col gap-0.5 mt-3">
                       @foreach(family.features as feature)
-                        <li><a href="/features/{{ feature.slug }}" class="flex gap-2 items-center -mx-2 px-2 py-1.5 text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control"><span class="shrink-0 size-4 text-fg-subtle {{ feature.icon }}" aria-hidden="true"></span><span class="truncate">{{ feature.name }}</span></a></li>
+                        <li><a href="/features/{{ feature.slug }}" class="site-features-link">{{ feature.name }}</a></li>
                       @endforeach
                     </ul>
                   </div>
@@ -153,6 +153,24 @@ const menuOpen = state(false)
   pointer-events: auto;
   transition-delay: 0.06s, 0.06s, 0s;
 }
+/*
+ * The menu is on every page, so its 27 links carry one short class rather
+ * than a list of utilities, and no icon each: an icon is an inline SVG in the
+ * page's CSS, and 27 of them would add some 45 KB to every page.
+ */
+.site-features-link {
+  display: block;
+  margin: 0 -0.5rem;
+  padding: 0.375rem 0.5rem;
+  overflow: hidden;
+  color: var(--mhq-color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: var(--mhq-radius-control);
+}
+.site-features-link:hover { color: var(--mhq-color-fg); background: var(--mhq-color-surface-hover); }
 .site-features-panel { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.35), 0 10px 30px -20px color-mix(in srgb, var(--mhq-color-accent-solid) 45%, transparent); }
 .site-features-chevron { transition: transform 0.2s ease; }
 .site-features:hover .site-features-chevron,
