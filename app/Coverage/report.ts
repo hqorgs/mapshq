@@ -173,7 +173,7 @@ function presentSource(slug: string, credit: SourceCredit | undefined, matrixSou
   return {
     slug,
     name,
-    tier: matrixSource?.tier ?? 'address',
+    tier: matrixSource?.tier ?? (slug.startsWith('geonames-') ? 'place' : 'address'),
     license: credit?.licenseSpdx ?? credit?.licenseName ?? matrixSource?.licenseSpdx ?? matrixSource?.licenseName ?? null,
     licenseUrl: credit?.licenseUrl ?? matrixSource?.licenseUrl ?? null,
     credit: fillCredit(credit?.attributionText || matrixSource?.attributionText || name, dates?.get(slug)),
@@ -265,7 +265,16 @@ async function buildCoverageReport(): Promise<CoverageReport> {
 
 export interface CoverageMapFeature {
   type: 'Feature'
-  properties: { code: string, name: string, level: ReportLevel }
+  properties: {
+    code: string
+    name: string
+    level: ReportLevel
+    addressPoints: number
+    streets: number
+    places: number
+    postcodes: number
+    expectedLevel: string | null
+  }
   geometry: ShapeGeometry
 }
 
@@ -319,8 +328,22 @@ export async function coverageMap(): Promise<CoverageMap | null> {
   const features: CoverageMapFeature[] = []
   for (const feature of outlines.features) {
     const country = byCode.get(feature.properties.code)
-    if (country)
-      features.push({ type: 'Feature', properties: { code: country.code, name: country.name, level: country.level }, geometry: feature.geometry })
+    if (country) {
+      features.push({
+        type: 'Feature',
+        properties: {
+          code: country.code,
+          name: country.name,
+          level: country.level,
+          addressPoints: country.addressPoints,
+          streets: country.streets,
+          places: country.places,
+          postcodes: country.postcodes,
+          expectedLevel: country.expectedLevel,
+        },
+        geometry: feature.geometry,
+      })
+    }
   }
   return { type: 'FeatureCollection', release: report.release, source: outlines.source, credit: NATURAL_EARTH_CREDIT, features }
 }

@@ -8,6 +8,7 @@
 import { coverageReport, hasCoverageOutlines } from '~/app/Coverage/report'
 import { config } from '@stacksjs/config'
 import { translator } from '~/app/Support/i18n'
+import roadmapData from '~/database/data/coverage-roadmap.json'
 import { count as countOf, groupName as groupOf, LEVEL_ORDER, levelInfo, levelRank } from '~/resources/data/coverage'
 
 const tr = await translator()
@@ -19,9 +20,12 @@ const navActive = '/coverage'
 const report = await coverageReport()
 const hasOutlines = hasCoverageOutlines()
 const tilesUrl = config.mapshq.tiles.baseUrl
+const demoKey = String(config.mapshq.demo.key ?? '')
 const count = (n: number) => countOf(n, tr)
 const day = (iso: string | null | undefined) => tr.date(iso)
 const legend = LEVEL_ORDER.map(level => ({ level, ...levelInfo(level, tr) }))
+const levelLabelsJson = JSON.stringify(Object.fromEntries(legend.map(item => [item.level, item.label])))
+
 // Country names in the page's language; the report's own name is English.
 const rows = report.countries.map(c => ({
   ...c,
@@ -33,11 +37,57 @@ const rows = report.countries.map(c => ({
   sourceNames: c.sources.map(s => s.name).join(', ') || '—',
 }))
   .sort((a, b) => tr.compare(a.name, b.name))
+
+const coveredCount = rows.filter(r => r.level !== 'not_covered').length
+const rooftopCount = rows.filter(r => r.level === 'rooftop').length
+const placeCount = rows.filter(r => r.level === 'place').length
+
 const totals = LEVEL_ORDER.map(level => ({ level, label: levelInfo(level, tr).label, n: rows.filter(r => r.level === level).length }))
   .filter(t => t.n > 0)
   .map(t => ({ ...t, countries: tr.t(t.n === 1 ? 'coverage.country_count_one' : 'coverage.country_count_other', { count: tr.count(t.n) }) }))
-// Plain statements of the weak spots: every country short of address points, with its first gap.
-const weak = rows.filter(r => r.level !== 'rooftop').map(r => ({ name: r.name, href: r.href, label: r.info.label, gap: r.knownGaps[0] ?? '' }))
+
+const platformCards = [
+  {
+    badge: tr.t('coverage.platform.worldwide'),
+    title: tr.t('coverage.platform.tiles_title'),
+    body: tr.t('coverage.platform.tiles_body'),
+  },
+  {
+    badge: tr.t('coverage.platform.worldwide'),
+    title: tr.t('coverage.platform.static_title'),
+    body: tr.t('coverage.platform.static_body'),
+  },
+  {
+    badge: tr.t('coverage.platform.worldwide'),
+    title: tr.t('coverage.platform.lookup_title'),
+    body: tr.t('coverage.platform.lookup_body'),
+  },
+  {
+    badge: tr.t(coveredCount === 1 ? 'coverage.country_count_one' : 'coverage.country_count_other', { count: tr.count(coveredCount) }),
+    title: tr.t('coverage.platform.search_title'),
+    body: tr.t('coverage.platform.search_body', {
+      covered: tr.count(coveredCount),
+      rooftop: tr.count(rooftopCount),
+      places: tr.count(placeCount),
+    }),
+  },
+]
+
+const roadmapRows = (roadmapData.planned ?? []).map(item => ({
+  code: item.code,
+  name: tr.country(item.code),
+  addresses: count(item.addresses),
+  streetKeys: count(item.streetKeys),
+  licence: item.licence,
+}))
+const roadmapTotalAddresses = tr.count((roadmapData.planned ?? []).reduce((sum, item) => sum + item.addresses, 0))
+const roadmapDescription = tr.t('coverage.roadmap.description', { total: roadmapTotalAddresses })
+
+// Plain statements of the weak spots: launch countries (or any country with an explicit gap) short of address points.
+const weak = rows
+  .filter(r => r.level !== 'rooftop' && (r.group !== 'other' || r.knownGaps.length > 0))
+  .map(r => ({ name: r.name, href: r.href, label: r.info.label, gap: r.knownGaps[0] ?? '' }))
+
 const groupName = (g: string) => groupOf(g, tr)
 const refreshed = day(report.refreshedAt)
 const releaseName = report.release ?? tr.t('coverage.none_yet')
@@ -76,9 +126,21 @@ function escape(text: string): string {
     <p class="p-4 text-fg bg-surface border border-line rounded-panel" data-coverage="no-release">{{ tr.t('coverage.no_release') }}</p>
   @endif
 
+  <Section id="platform" :title="tr.t('coverage.platform.title')" :description="tr.t('coverage.platform.description')">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-coverage="platform">
+      @foreach(platformCards as card)
+        <div class="p-4 bg-panel border border-line rounded-panel">
+          <span class="inline-block px-2 py-0.5 font-medium text-accent text-xs bg-accent-soft rounded-pill">{{ card.badge }}</span>
+          <h3 class="mt-2.5 font-semibold text-fg text-sm">{{ card.title }}</h3>
+          <p class="mt-1.5 text-fg-muted text-xs leading-relaxed">{{ card.body }}</p>
+        </div>
+      @endforeach
+    </div>
+  </Section>
+
   <Section id="map" :title="tr.t('coverage.map.title')" :description="tr.t('coverage.map.description')">
     @if(hasOutlines)
-      <CoverageMap client="visible" tiles="{{ tilesUrl }}" src="/api/coverage.geojson" label="{{ tr.t('coverage.map.label') }}" />
+      <CoverageMap client="visible" tiles="{{ tilesUrl }}" api-key="{{ demoKey }}" src="/api/coverage.geojson" labels="{{ levelLabelsJson }}" label="{{ tr.t('coverage.map.label') }}" />
     @endif
     <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm" aria-label="{{ tr.t('coverage.map.legend') }}" data-coverage="legend">
       @foreach(legend as item)
@@ -92,6 +154,22 @@ function escape(text: string): string {
   </Section>
 
   <Section id="countries" :title="tr.t('coverage.table.title')" :description="tr.t('coverage.table.description')">
+    <div class="flex flex-wrap gap-3 items-center justify-between mb-4" data-coverage="filters">
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-filter="all" aria-pressed="true" class="px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid rounded-pill">{{ tr.t('coverage.filters.all') }} ({{ rows.length }})</button>
+        <button type="button" data-filter="covered" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg text-xs bg-surface border border-line rounded-pill">{{ tr.t('coverage.filters.covered') }} ({{ coveredCount }})</button>
+        <button type="button" data-filter="rooftop" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg text-xs bg-surface border border-line rounded-pill">{{ tr.t('coverage.filters.rooftop') }} ({{ rooftopCount }})</button>
+        <button type="button" data-filter="place" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg text-xs bg-surface border border-line rounded-pill">{{ tr.t('coverage.filters.place') }} ({{ placeCount }})</button>
+      </div>
+      <input
+        type="search"
+        data-coverage-search
+        placeholder="{{ tr.t('coverage.filters.search_placeholder') }}"
+        aria-label="{{ tr.t('coverage.filters.search_label') }}"
+        class="px-3 py-1.5 w-52 text-fg text-xs bg-surface border border-line rounded-control"
+      >
+    </div>
+
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm" data-coverage="table">
         <thead class="text-fg-muted border-b border-line">
@@ -100,6 +178,7 @@ function escape(text: string): string {
             <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="rank" class="hover:text-fg">{{ tr.t('coverage.table.level') }}</button></th>
             <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="addresses" data-numeric class="hover:text-fg">{{ tr.t('coverage.table.addresses') }}</button></th>
             <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="streets" data-numeric class="hover:text-fg">{{ tr.t('coverage.table.streets') }}</button></th>
+            <th scope="col" class="pr-4 py-2 font-medium text-right"><button type="button" data-sort="places" data-numeric class="hover:text-fg">{{ tr.t('coverage.table.places') }}</button></th>
             <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.table.sources') }}</th>
             <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.table.licence') }}</th>
             <th scope="col" class="pr-4 py-2 font-medium"><button type="button" data-sort="updated" class="hover:text-fg">{{ tr.t('coverage.table.updated') }}</button></th>
@@ -107,11 +186,12 @@ function escape(text: string): string {
         </thead>
         <tbody>
           @foreach(rows as row)
-            <tr class="border-b border-line align-top" data-country="{{ row.code }}" data-name="{{ row.name }}" data-rank="{{ row.rank }}" data-addresses="{{ row.addressPoints }}" data-streets="{{ row.streets }}" data-updated="{{ row.updatedAt ?? '' }}">
+            <tr class="border-b border-line align-top" data-country="{{ row.code }}" data-name="{{ row.name }}" data-level-key="{{ row.level }}" data-rank="{{ row.rank }}" data-addresses="{{ row.addressPoints }}" data-streets="{{ row.streets }}" data-places="{{ row.places }}" data-updated="{{ row.updatedAt ?? '' }}">
               <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="{{ row.href }}" class="underline-offset-4 hover:underline">{{ row.name }}</a> <span class="font-normal text-fg-muted">{{ groupName(row.group) }}</span></th>
               <td class="pr-4 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium {{ row.info.badge }}" data-level="{{ row.level }}">{{ row.info.label }}</span></td>
               <td class="pr-4 py-2 tabular-nums text-right">{{ count(row.addressPoints) }}</td>
               <td class="pr-4 py-2 tabular-nums text-right">{{ count(row.streets) }}</td>
+              <td class="pr-4 py-2 tabular-nums text-right">{{ count(row.places) }}</td>
               <td class="pr-4 py-2">{{ row.sourceNames }}</td>
               <td class="pr-4 py-2">{{ row.licenses }}</td>
               <td class="pr-4 py-2 whitespace-nowrap">{{ day(row.updatedAt) }}</td>
@@ -121,6 +201,35 @@ function escape(text: string): string {
       </table>
     </div>
   </Section>
+
+  @if(roadmapRows.length)
+    <Section id="roadmap" :title="tr.t('coverage.roadmap.title')" :description="roadmapDescription">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm" data-coverage="roadmap">
+          <thead class="text-fg-muted border-b border-line">
+            <tr>
+              <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.roadmap.country') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('coverage.roadmap.addresses') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('coverage.roadmap.streets') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.roadmap.licence') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.roadmap.status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach(roadmapRows as item)
+              <tr class="border-b border-line align-top">
+                <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ item.name }} <span class="font-mono font-normal text-fg-muted text-xs">{{ item.code }}</span></th>
+                <td class="pr-4 py-2 tabular-nums text-right">{{ item.addresses }}</td>
+                <td class="pr-4 py-2 tabular-nums text-right">{{ item.streetKeys }}</td>
+                <td class="pr-4 py-2 text-fg-muted">{{ item.licence }}</td>
+                <td class="pr-4 py-2"><span class="inline-block px-2 py-0.5 text-accent text-xs font-medium bg-accent-soft rounded-pill">{{ tr.t('coverage.roadmap.status_planned') }}</span></td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  @endif
 
   @if(weak.length)
     <Section id="gaps" :title="tr.t('coverage.weak.title')" :description="tr.t('coverage.weak.description')" width="prose">
@@ -143,18 +252,54 @@ function escape(text: string): string {
 </div>
 
 <script client>
-// Sort the table by a column; the server's order (by name) works without this.
+// Sort and filter the table; the server's alphabetical order works without JS.
 const table = document.querySelector<HTMLTableElement>('[data-coverage="table"]')
 const body = table?.querySelector('tbody')
-// Names sort in the page's language, as the server ordered them.
 const lang = document.documentElement.lang || 'en'
 if (table && body) {
   let current = 'name'
   let ascending = true
+  let activeFilter = 'all'
+  let queryText = ''
+
+  const applyFilter = () => {
+    const q = queryText.trim().toLowerCase()
+    for (const row of body.querySelectorAll<HTMLTableRowElement>('tr')) {
+      const level = row.dataset.levelKey ?? 'not_covered'
+      const matchesTab = activeFilter === 'all'
+        || (activeFilter === 'covered' && level !== 'not_covered')
+        || level === activeFilter
+      const matchesQuery = !q
+        || (row.dataset.name ?? '').toLowerCase().includes(q)
+        || (row.dataset.country ?? '').toLowerCase().includes(q)
+      row.hidden = !(matchesTab && matchesQuery)
+    }
+  }
+
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-coverage="filters"] button[data-filter]')) {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.filter ?? 'all'
+      for (const other of document.querySelectorAll<HTMLButtonElement>('[data-coverage="filters"] button[data-filter]')) {
+        const active = other === btn
+        other.setAttribute('aria-pressed', active ? 'true' : 'false')
+        other.className = active
+          ? 'px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid rounded-pill'
+          : 'px-3 py-1 font-medium text-fg-muted hover:text-fg text-xs bg-surface border border-line rounded-pill'
+      }
+      applyFilter()
+    })
+  }
+
+  const searchInput = document.querySelector<HTMLInputElement>('[data-coverage-search]')
+  searchInput?.addEventListener('input', () => {
+    queryText = searchInput.value
+    applyFilter()
+  })
+
   for (const button of table.querySelectorAll<HTMLButtonElement>('button[data-sort]')) {
     button.addEventListener('click', () => {
       const key = button.dataset.sort ?? 'name'
-      ascending = key === current ? !ascending : key !== 'addresses' && key !== 'streets' && key !== 'updated'
+      ascending = key === current ? !ascending : key !== 'addresses' && key !== 'streets' && key !== 'places' && key !== 'updated'
       current = key
       const numeric = button.hasAttribute('data-numeric') || key === 'rank'
       const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr')]
