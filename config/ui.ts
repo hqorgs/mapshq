@@ -35,6 +35,15 @@ export default {
   // the home page and the blog no longer fetch 69 KB before their first paint.
   lazyIslandRuntime: true,
 
+  // Every other page has eager components (the header, the drawer, the theme
+  // toggle), so the runtime, its setup and the router came as classic scripts
+  // in the head: 65 KB the browser fetched and ran before its first paint,
+  // which Lighthouse put at 1.5 s on a phone. Deferred, they download while
+  // the page paints from its server-rendered HTML and run in document order
+  // once it is parsed, with each run of component setups in one file. The
+  // public pages paint in under a second, and the dashboard loads less.
+  deferScripts: true,
+
   // Components, layouts and partials directories.
   //
   // These are resolved RELATIVE TO the explicit `resources` stx root.
