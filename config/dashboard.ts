@@ -20,6 +20,10 @@ import type { DashboardConfig } from '@stacksjs/types'
 export default {
   enabled: true,
 
+  // MapsHQ's sign-up is public (/register): anyone may create an account, so
+  // the sign-in page offers the link and a new database keeps its form.
+  selfRegistration: true,
+
   /**
    * Which roles may reach each of the framework's own dashboard route groups
    * (stacksjs/stacks#2883).
