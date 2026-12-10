@@ -11,7 +11,8 @@
 import type { GoldenRow, GoldenSearch } from '../Search/golden'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
-import { isoTime, liveRelease } from '../Admin/pipeline'
+import { liveRelease } from '../Admin/pipeline'
+import { dbTime } from '../Support/dbValues'
 import { rankOf } from '../Search/golden'
 import { localSearch } from '../Search/goldenSearch'
 
@@ -45,7 +46,7 @@ export async function dataFreshness(now: Date = new Date()): Promise<DataFreshne
   const row = live.release
     ? await db.selectFrom('index_builds').select(['id', 'status', 'finished_at']).where('release', '=', live.release).executeTakeFirst() as { id: number, status: string, finished_at: unknown } | undefined
     : undefined
-  const finishedAt = isoTime(row?.finished_at)
+  const finishedAt = dbTime(row?.finished_at)
   const builtAt = finishedAt ?? live.activatedAt
   const ageDays = builtAt ? Math.round((now.getTime() - Date.parse(builtAt)) / DAY_MS * 10) / 10 : null
 
@@ -167,7 +168,7 @@ export async function tileHealth(now: Date = new Date()): Promise<TileHealthRepo
   const maxAgeMinutes = Number(config.mapshq.monitoring.tileCheckMaxAgeMinutes)
   if (!row)
     return { ok: false, status: 'unchecked', checkedAt: null, planetDate: null, ageDays: null, buildStatus: null, reason: 'No tile check has run yet.' }
-  const checkedAt = isoTime(row.created_at)
+  const checkedAt = dbTime(row.created_at)
   const minutes = checkedAt ? (now.getTime() - Date.parse(checkedAt)) / 60_000 : Number.POSITIVE_INFINITY
   const common = { checkedAt, planetDate: row.planet_date ?? null, ageDays: row.age_days === null ? null : Number(row.age_days), buildStatus: row.build_status ?? null }
   if (minutes > maxAgeMinutes)

@@ -8,6 +8,7 @@
 import { config } from '@stacksjs/config'
 import { db, sqlDateTime } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
+import { dbTime } from '../Support/dbValues'
 
 export interface AuditEntry {
   id: number
@@ -66,14 +67,7 @@ function json(value: unknown): any {
 }
 
 function toIsoUtc(value: unknown): string {
-  if (value instanceof Date)
-    return value.toISOString()
-  const raw = String(value ?? '').trim()
-  if (!raw)
-    return new Date(0).toISOString()
-  const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`
-  const parsed = new Date(normalized)
-  return Number.isNaN(parsed.getTime()) ? new Date(0).toISOString() : parsed.toISOString()
+  return dbTime(value) ?? new Date(0).toISOString()
 }
 
 /**

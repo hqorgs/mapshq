@@ -299,7 +299,6 @@
               "info",
               "gate",
               "coverage",
-              "prefix",
               "manifest"
             ],
             "enumTypeName": "build_artifacts_kind_type"
@@ -6037,10 +6036,82 @@
             "type": "unique"
           }
         ]
+      },
+      {
+        "table": "email_suppressions",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 320
+          },
+          {
+            "name": "type",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "enumValues": [
+              "bounce",
+              "complaint",
+              "unsubscribe",
+              "manual"
+            ],
+            "enumTypeName": "email_suppressions_type_type"
+          },
+          {
+            "name": "reason",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "email_suppressions_email_type_unique",
+            "columns": [
+              "email",
+              "type"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "40f399c93b23417c136d395fb390263e86d7684552a9bb4353bc119d91824817",
+  "hash": "9c880a3338f41f905280f71566f1ab865fed13f4a12468645d5593a711491742",
   "dialect": "postgres",
-  "updatedAt": "2026-12-09T20:59:07.212Z"
+  "updatedAt": "2026-12-10T00:58:50.318Z"
 }

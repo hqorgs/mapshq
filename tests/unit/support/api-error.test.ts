@@ -1,6 +1,9 @@
+import type { LogRecord } from '@stacksjs/types'
 import { describe, expect, it } from 'bun:test'
+import { registerTransport } from '@stacksjs/logging'
+import { withTraceId } from '@stacksjs/router'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
-import { API_ERRORS, ApiError, problemResponse, problemResponses, toApiError, validationProblem } from '../../../app/Support/ApiError'
+import { API_ERRORS, ApiError, invalidParameter, problemResponse, problemResponses, toApiError, validationProblem } from '../../../app/Support/ApiError'
 
 describe('API error model (#63)', () => {
   for (const [code, { status, title }] of Object.entries(API_ERRORS)) {
@@ -56,5 +59,46 @@ describe('the OpenAPI skeleton matches the code', () => {
   it('lists exactly the error catalogue', async () => {
     const spec = await Bun.file(new URL('../../../docs/openapi/v1.skeleton.json', import.meta.url)).json() as { components: { schemas: { Problem: { properties: { code: { enum: string[] } } } } } }
     expect([...spec.components.schemas.Problem.properties.code.enum].sort()).toEqual(Object.keys(API_ERRORS).sort())
+  })
+})
+
+describe('an internal_error is logged with its cause and request id', () => {
+  async function captured(run: () => void): Promise<LogRecord[]> {
+    const records: LogRecord[] = []
+    const detach = registerTransport({ name: 'api-error-test', level: 'error', log: record => records.push(record) })
+    try {
+      run()
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    finally {
+      detach()
+    }
+    return records.filter(r => r.message.includes('[api] internal_error'))
+  }
+
+  it('reports an unexpected throw once, under the request id, and still hides it from the caller', async () => {
+    const boom = new TypeError('value.replace is not a function')
+    let body: Record<string, unknown> = {}
+    const records = await captured(() => {
+      withTraceId('req-cov-500', () => {
+        const res = problemResponse(toApiError(boom), 'req-cov-500')
+        void res.json().then((b) => { body = b as Record<string, unknown> })
+      })
+    })
+    expect(records).toHaveLength(1)
+    expect(records[0]!.level).toBe('error')
+    expect(records[0]!.message).toContain('req-cov-500')
+    expect(records[0]!.args).toContain(boom)
+    expect(body.code).toBe('internal_error')
+    expect(JSON.stringify(body)).not.toContain('value.replace')
+  })
+
+  it('reports an internal_error raised on purpose, and nothing for the catalogue\'s other refusals', async () => {
+    expect(await captured(() => { toApiError(new ApiError('internal_error', 'The request could not be completed')) })).toHaveLength(1)
+    expect(await captured(() => {
+      toApiError(new ApiError('not_found'))
+      toApiError(invalidParameter('limit', 'limit must be 1 to 10'))
+      toApiError(new IndexUnavailableError('no release'))
+    })).toHaveLength(0)
   })
 })

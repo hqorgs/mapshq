@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { isoTime } from '../../../app/Admin/pipeline'
+import { dbTime } from '../../../app/Support/dbValues'
 import { parseSlugs, roundTripSummary } from '../../../app/Coverage/report'
 
 /**
@@ -15,10 +15,10 @@ describe('coverage report rows from SQLite and Postgres (#128)', () => {
   const ROUND_TRIP = { sampled: 200, levelVerified: true, variants: { full: { top1: 180, top5: 196 } } }
 
   it('reads a build\'s finished_at as text (SQLite) or as a Date (Postgres)', () => {
-    expect(isoTime('2026-11-20 08:30:00')).toBe('2026-11-20T08:30:00.000Z')
-    expect(isoTime(new Date('2026-11-20T08:30:00Z'))).toBe('2026-11-20T08:30:00.000Z')
-    expect(isoTime(new Date(Number.NaN))).toBeNull()
-    expect(isoTime(null)).toBeNull()
+    expect(dbTime('2026-11-20 08:30:00')).toBe('2026-11-20T08:30:00.000Z')
+    expect(dbTime(new Date('2026-11-20T08:30:00Z'))).toBe('2026-11-20T08:30:00.000Z')
+    expect(dbTime(new Date(Number.NaN))).toBeNull()
+    expect(dbTime(null)).toBeNull()
   })
 
   it('reads a row\'s sources as JSON text (SQLite) or a decoded array (Postgres jsonb)', () => {

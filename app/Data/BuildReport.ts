@@ -14,6 +14,7 @@ import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import IndexBuild from '../Models/IndexBuild'
+import { dbJson, dbMs, dbTime } from '../Support/dbValues'
 import { siteUrl } from '../Support/seo'
 import { countryName } from './Gate'
 
@@ -22,9 +23,9 @@ type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
 /** A build whose release reached the bucket. */
 export const SUCCEEDED: readonly BuildStatus[] = ['uploaded', 'published']
 
-/** Whole minutes from a stored timestamp (ISO, or SQLite's UTC `YYYY-MM-DD HH:MM:SS`) to `to`. */
-export function minutesBetween(from: string, to: Date): number {
-  return Math.max(0, Math.round((to.getTime() - new Date(from.includes('T') ? from : `${from.replace(' ', 'T')}Z`).getTime()) / 60_000))
+/** Whole minutes from a stored timestamp (SQLite text or a PostgreSQL `Date`) to `to`. */
+export function minutesBetween(from: unknown, to: Date): number {
+  return Math.max(0, Math.round((to.getTime() - dbMs(from)) / 60_000))
 }
 
 export type BuildOutcome = 'published' | 'awaiting_approval' | 'gated_locally' | 'failed' | 'in_progress'
@@ -57,7 +58,7 @@ export interface BuildReport {
 
 /** The report of a build as it stands: what happened and what changed against the release before. */
 export function buildReport(build: Build, now = new Date()): BuildReport {
-  const gate = build.gate ? JSON.parse(String(build.gate)) as GateReport : null
+  const gate = (dbJson(build.gate) ?? null) as GateReport | null
   const status = String(build.status) as BuildStatus
   const outcome: BuildOutcome = status === 'failed'
     ? 'failed'
@@ -66,7 +67,7 @@ export function buildReport(build: Build, now = new Date()): BuildReport {
       : status === 'gating' && gate
         ? (String(build.trigger) === 'refresh' && config.mapshq.refresh.publish === 'approval' ? 'awaiting_approval' : 'gated_locally')
         : 'in_progress'
-  const startedAt = build.startedAt ? String(build.startedAt) : null
+  const startedAt = dbTime(build.startedAt)
   const durationMinutes = startedAt ? minutesBetween(startedAt, now) : null
   const rate = config.mapshq.refresh.builderHourlyCost
   const costUsd = durationMinutes !== null && rate > 0 ? Math.round(durationMinutes / 60 * rate * 100) / 100 : null

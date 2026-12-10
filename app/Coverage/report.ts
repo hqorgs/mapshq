@@ -29,7 +29,7 @@ import { COVERAGE_LEVELS } from '../Models/CountryCoverage'
 import type { SourceCredit, SourceDates } from '../Search/attribution'
 import { creditLine, fillCredit } from '../Search/attribution'
 import { NATURAL_EARTH_CREDIT, readCountryShapes } from '../Data/CountryShapes'
-import { isoTime } from '../Admin/pipeline'
+import { dbJson, dbTime } from '../Support/dbValues'
 import { readPointer } from '../Search/release'
 import { boundaryLookup } from '../Search/Lookup/BoundaryLookup'
 import { activeRelease, sourceCredits } from '../Search/runtime'
@@ -162,21 +162,9 @@ function countryName(code: string): string {
   }
 }
 
-/** A JSON column's value: SQLite returns the text, Postgres (`jsonb`) the decoded value. Undefined when the text is not JSON. */
-function jsonColumn(raw: unknown): unknown {
-  if (typeof raw !== 'string')
-    return raw
-  try {
-    return JSON.parse(raw) as unknown
-  }
-  catch {
-    return undefined
-  }
-}
-
 /** The source slugs a coverage row names. */
 export function parseSlugs(raw: unknown): string[] {
-  const value = jsonColumn(raw)
+  const value = dbJson(raw)
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
@@ -206,7 +194,7 @@ async function coverageRows(buildId: number): Promise<CoverageRow[]> {
 
 /** The public part of a stored round trip; null when there is none or the level is not covered. */
 export function roundTripSummary(raw: unknown): RoundTripSummary | null {
-  const rt = jsonColumn(raw) as Partial<CountryRoundTrip> | null | undefined
+  const rt = dbJson(raw) as Partial<CountryRoundTrip> | null | undefined
   if (!rt || typeof rt !== 'object') return null
   const full = rt.variants?.full
   if (!full || typeof rt.sampled !== 'number') return null
@@ -220,7 +208,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
   const rows = build ? await coverageRows(build.id) : []
   const byCountry = new Map(rows.map(row => [row.country.toUpperCase(), row]))
   const matrixSources = new Map(MATRIX.sources.map(s => [s.slug, s]))
-  const updatedAt = isoTime(build?.finished_at)
+  const updatedAt = dbTime(build?.finished_at)
   const boundaries = boundaryLookup()
 
   const codes = [...new Set([...MATRIX.countries.map(c => c.code), ...byCountry.keys()])]

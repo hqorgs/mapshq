@@ -14,6 +14,7 @@ import { db, mutationCount } from '@stacksjs/database'
 import { path } from '@stacksjs/path'
 import { setJobProgress } from '@stacksjs/queue'
 import IndexBuild from '../Models/IndexBuild'
+import { dbJson } from '../Support/dbValues'
 import { alreadyPassed, transition } from './BuildState'
 
 export type StepState = 'running' | 'done' | 'failed'
@@ -51,17 +52,10 @@ export function buildDir(release: string): string {
   return root.startsWith('/') ? join(root, release) : path.projectPath(join(root, release))
 }
 
+/** A build's `steps` column (text on SQLite, `jsonb` on PostgreSQL); `{}` when empty or unreadable. */
 export function parseSteps(raw: unknown): BuildSteps {
-  if (!raw) return {}
-  if (typeof raw === 'string') {
-    try {
-      return JSON.parse(raw) as BuildSteps
-    }
-    catch {
-      return {}
-    }
-  }
-  return raw as BuildSteps
+  const value = dbJson(raw)
+  return value && typeof value === 'object' ? value as BuildSteps : {}
 }
 
 export function loadBuild(id: number): Build {

@@ -24,7 +24,7 @@ import type { ActivityRow, SupportEntry } from './activity'
 import type { TeamFlag } from './flags'
 import { json, supportEntries, userNames } from './activity'
 import { teamFlags } from './flags'
-import { isoTime } from './pipeline'
+import { dbTime } from '../Support/dbValues'
 
 export type CustomerMatch = 'team' | 'member' | 'key' | 'project' | 'request'
 
@@ -250,16 +250,16 @@ export async function quotaGrants(teamId: number, at: Date = new Date()): Promis
   const rows = await db.selectFrom('quota_grants').selectAll().where('team_id', '=', teamId).orderBy('id', 'desc').execute() as Array<Record<string, any>>
   const names = await userNames(rows.map(r => Number(r.granted_by)))
   return rows.map((r) => {
-    const expiresAt = isoTime(r.expires_at)
+    const expiresAt = dbTime(r.expires_at)
     return {
       id: Number(r.id),
       meter: r.meter as BillingMeter,
       amount: Number(r.amount),
       reason: String(r.reason),
       grantedBy: { id: Number(r.granted_by), name: names.get(Number(r.granted_by)) ?? null },
-      createdAt: isoTime(r.created_at),
+      createdAt: dbTime(r.created_at),
       expiresAt,
-      revokedAt: isoTime(r.revoked_at),
+      revokedAt: dbTime(r.revoked_at),
       active: !r.revoked_at && expiresAt !== null && new Date(expiresAt).getTime() > at.getTime(),
     }
   })
@@ -318,9 +318,9 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
       id: Number(team.id),
       uuid: team.uuid ?? null,
       name: String(team.name),
-      createdAt: isoTime(team.created_at),
+      createdAt: dbTime(team.created_at),
       requireTwoFactor: Boolean(Number(team.require_two_factor ?? 0)),
-      termsAcceptedAt: isoTime(team.terms_accepted_at),
+      termsAcceptedAt: dbTime(team.terms_accepted_at),
       suspension: suspension ? { since: suspension.since.toISOString(), reason: suspension.reason } : null,
     },
     members: members.map((m) => {
@@ -331,7 +331,7 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
       plan: granted.plan,
       status: granted.status,
       subscription: subscription?.provider_id
-        ? { id: String(subscription.provider_id), pricingKey: subscription.plan ?? null, status: String(subscription.provider_status), trialEndsAt: isoTime(subscription.trial_ends_at), endsAt: isoTime(subscription.ends_at) }
+        ? { id: String(subscription.provider_id), pricingKey: subscription.plan ?? null, status: String(subscription.provider_status), trialEndsAt: dbTime(subscription.trial_ends_at), endsAt: dbTime(subscription.ends_at) }
         : null,
       allowance: granted.allowance,
       granted: granted.granted,
@@ -341,20 +341,20 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
     projects: projects.map(p => ({
       id: p.uuid,
       name: p.name,
-      archivedAt: isoTime(p.archived_at),
+      archivedAt: dbTime(p.archived_at),
       keys: keys.filter(k => Number(k.owner_id) === Number(p.id)).map(k => ({
         id: k.uuid ?? null,
         name: String(k.name),
         kind: String(k.kind),
         hint: String(k.hint ?? ''),
         scopes: json<string[]>(k.scopes, []),
-        lastUsedAt: isoTime(k.last_used_at),
-        expiresAt: isoTime(k.expires_at),
-        revokedAt: isoTime(k.revoked_at),
-        suspendedAt: isoTime(k.suspended_at),
+        lastUsedAt: dbTime(k.last_used_at),
+        expiresAt: dbTime(k.expires_at),
+        revokedAt: dbTime(k.revoked_at),
+        suspendedAt: dbTime(k.suspended_at),
       })),
     })),
-    abuse: abuse.map(a => ({ keyId: Number(a.api_key_id), windowStart: isoTime(a.window_start), requests: Number(a.requests), score: Number(a.score), action: a.action })),
+    abuse: abuse.map(a => ({ keyId: Number(a.api_key_id), windowStart: dbTime(a.window_start), requests: Number(a.requests), score: Number(a.score), action: a.action })),
     support,
     flags,
     internal: granted.internal,
@@ -470,7 +470,7 @@ export async function accountsNeedingAttention(now: Date = new Date()): Promise<
   return {
     overQuota: overQuota.map(o => ({ ...o, name: names.get(o.teamId)?.name ?? `Team ${o.teamId}` })).sort((a, b) => b.used / b.limit - a.used / a.limit),
     failedPayment: failing.map(f => ({ teamId: Number(f.owner_id), name: names.get(Number(f.owner_id))?.name ?? `Team ${f.owner_id}`, status: f.provider_status, subscription: String(f.provider_id) })),
-    suspended: suspendedRows.map(t => ({ teamId: Number(t.id), name: t.name, since: isoTime(t.suspended_at), reason: t.suspension_reason })),
+    suspended: suspendedRows.map(t => ({ teamId: Number(t.id), name: t.name, since: dbTime(t.suspended_at), reason: t.suspension_reason })),
   }
 }
 

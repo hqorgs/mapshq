@@ -192,6 +192,19 @@ export default {
      * production and 'allow' (typed confirmation) everywhere else.
      */
     migrateFresh: env.DB_MIGRATE_FRESH ?? (env.APP_ENV === 'production' || env.APP_ENV === 'prod' ? 'disabled' : 'allow'),
+
+    /**
+     * Migrations written by hand on purpose, each saying why at its top. Both
+     * tables have a key a model cannot declare (a composite key; a hash with no
+     * surrogate id), so no model can generate them; the index drop repairs a
+     * name an old query builder doubled. Listed here so `buddy migrate` stops
+     * flagging them, while any new hand-written file is still flagged.
+     */
+    allowHandWrittenMigrations: [
+      'create-usage_counters-table',
+      'create-hq-service-tables',
+      'drop-legacy-teams-name-unique-index',
+    ],
   },
 
   /**

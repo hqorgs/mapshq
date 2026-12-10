@@ -11,9 +11,15 @@
  * The request id comes from the framework (`request._requestId`, which
  * also accepts a well-formed client `X-Request-Id`), so the body's
  * `request_id` matches the response header and the log lines.
+ *
+ * An `internal_error` hides its cause from the caller, so `toApiError` hands
+ * the cause to the framework's `report()`: logged at error level with its
+ * stack, under the request id the body carries. Without it a 500 left nothing
+ * to find (the coverage API's in production did not).
  */
 
 import { config } from '@stacksjs/config'
+import { report } from '@stacksjs/logging'
 import { IndexUnavailableError } from '../Search/StreetIndex'
 
 export const API_ERRORS = {
@@ -89,13 +95,33 @@ export function invalidParameter(param: string, detail: string): ApiError {
   return new ApiError('invalid_parameter', detail, { param })
 }
 
+/** Errors already reported, so mapping one twice (a caller's, then problemResponse's) logs it once. */
+const reported = new WeakSet<object>()
+
+/** Log what an `internal_error` stands for: the unexpected throw, or an `internal_error` raised on purpose. */
+function reportInternal(cause: unknown): void {
+  if (typeof cause === 'object' && cause !== null) {
+    if (reported.has(cause))
+      return
+    reported.add(cause)
+  }
+  // status 500: a 4xx `HttpError` that reached here still became a 500, which is a fault of ours.
+  report(cause, { status: 500, label: '[api] internal_error' })
+}
+
 /** Map any thrown value into the catalogue, in one place. */
 export function toApiError(thrown: unknown): ApiError {
-  if (thrown instanceof ApiError)
+  if (thrown instanceof ApiError) {
+    if (thrown.code === 'internal_error')
+      reportInternal(thrown)
     return thrown
+  }
   if (thrown instanceof IndexUnavailableError)
     return new ApiError('unavailable', 'No search index release is loaded', { retryAfter: 30 })
-  return new ApiError('internal_error', 'The request could not be completed')
+  reportInternal(thrown)
+  const mapped = new ApiError('internal_error', 'The request could not be completed')
+  reported.add(mapped)
+  return mapped
 }
 
 export interface ProblemBody {

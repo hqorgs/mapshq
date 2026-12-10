@@ -22,6 +22,7 @@ import { blockingBuild } from '../Data/Refresh'
 import IndexBuild from '../Models/IndexBuild'
 import { rollbackRelease } from '../Search/publish'
 import { readPointer } from '../Search/release'
+import { dbMs } from '../Support/dbValues'
 import { requireReason, recordSupport } from './support'
 
 type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
@@ -36,10 +37,7 @@ export interface BuildEstimate {
   busy: { id: number, release: string, status: string } | null
 }
 
-const hoursBetween = (from: unknown, to: unknown): number => {
-  const ms = (v: unknown): number => Date.parse(String(v).includes('T') ? String(v) : `${String(v).replace(' ', 'T')}Z`)
-  return Math.max(0, (ms(to) - ms(from)) / 3_600_000)
-}
+const hoursBetween = (from: unknown, to: unknown): number => Math.max(0, (dbMs(to) - dbMs(from)) / 3_600_000)
 
 /** What starting or resuming a build would cost, and whether the builder is free. */
 export function buildEstimate(): BuildEstimate {

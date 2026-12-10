@@ -12,6 +12,7 @@
 
 import { db } from '@stacksjs/database'
 import { entitlements, findPlan } from '@stacksjs/payments'
+import { dbMs } from '../Support/dbValues'
 import { isInternalAccount } from '../Support/features'
 
 /** The plan keys customers see in `GET /v1/usage`. Part of the API: never renamed. */
@@ -131,7 +132,7 @@ export async function activeGrants(teamId: number, at: Date = new Date()): Promi
     .select(['meter', 'amount', 'expires_at'])
     .where('team_id', '=', teamId)
     .whereNull('revoked_at')
-    .execute() as Array<{ meter: string, amount: number | string, expires_at: string }>
+    .execute() as Array<{ meter: string, amount: number | string, expires_at: unknown }>
   const out: Record<BillingMeter, number> = { sessions: 0, requests: 0, geocode_permanent: 0 }
   for (const row of rows) {
     if ((row.meter === 'sessions' || row.meter === 'requests' || row.meter === 'geocode_permanent') && grantTime(row.expires_at) > at.getTime())
@@ -140,10 +141,9 @@ export async function activeGrants(teamId: number, at: Date = new Date()): Promi
   return out
 }
 
-/** A stored timestamp in ms; a bare `YYYY-MM-DD HH:MM:SS` is UTC. */
-function grantTime(value: string): number {
-  const text = String(value)
-  const t = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(' ', 'T')}Z`).getTime()
+/** A grant's stored expiry in ms (SQLite text or a PostgreSQL `Date`); 0 when unreadable, so it counts as lapsed. */
+function grantTime(value: unknown): number {
+  const t = dbMs(value)
   return Number.isNaN(t) ? 0 : t
 }
 

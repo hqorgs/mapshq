@@ -26,6 +26,7 @@ import { db } from '@stacksjs/database'
 import { isUniqueViolation } from '@stacksjs/orm'
 import { startBuild } from '../Commands/MapsBuild'
 import IndexBuild from '../Models/IndexBuild'
+import { dbTime } from '../Support/dbValues'
 import { siteUrl } from '../Support/seo'
 import { minutesBetween, sendToOps, SUCCEEDED } from './BuildReport'
 import { WORKING_STATUSES } from './BuildState'
@@ -163,7 +164,7 @@ export async function checkRefreshFreshness(options: { now?: Date, staleDays?: n
   const now = options.now ?? new Date()
   const staleDays = options.staleDays ?? config.mapshq.refresh.staleDays
   const last = IndexBuild.whereIn('status', [...SUCCEEDED]).whereNotNull('finished_at').orderBy('finished_at', 'desc').first()
-  const finishedAt = last?.finishedAt ? String(last.finishedAt) : null
+  const finishedAt = dbTime(last?.finishedAt)
   const ageDays = finishedAt ? minutesBetween(finishedAt, now) / (60 * 24) : null
   const stale = ageDays === null || ageDays > staleDays
   let alerted = false

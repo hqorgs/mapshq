@@ -15,6 +15,7 @@
 
 import { config } from '@stacksjs/config'
 import Team from '../Models/Team'
+import { dbDate } from './dbValues'
 import { queueEdgeKeyPublish } from '../Edge/queue'
 import { queueTileKeyPublish } from '../Tiles/keyStatus'
 
@@ -35,15 +36,6 @@ function ttlMs(): number {
   return (config.auth.apiKeys?.cacheTtlSeconds ?? 30) * 1000
 }
 
-function parseDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '')
-    return null
-  if (value instanceof Date)
-    return value
-  const text = String(value)
-  const date = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text)
-  return Number.isNaN(date.getTime()) ? null : date
-}
 
 /** Whether a team is suspended, and since when and why; null when it is not (or does not exist). */
 export async function teamSuspension(teamId: number): Promise<TeamSuspension | null> {
@@ -55,7 +47,7 @@ export async function teamSuspension(teamId: number): Promise<TeamSuspension | n
     return hit.value
   }
   const team = await Team.find(teamId) as { suspended_at?: unknown, suspendedAt?: unknown, suspension_reason?: unknown, suspensionReason?: unknown } | undefined
-  const since = parseDate(team?.suspended_at ?? team?.suspendedAt)
+  const since = dbDate(team?.suspended_at ?? team?.suspendedAt)
   const reason = String(team?.suspension_reason ?? team?.suspensionReason ?? '')
   const value = since ? { since, reason: reason || 'This account is suspended.' } : null
   cache.delete(teamId)

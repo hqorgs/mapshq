@@ -18,6 +18,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { ApiError, invalidParameter } from './ApiError'
 import { isKeyActive, PUBLISHABLE_SCOPES } from './apiKeys'
+import { dbDate } from './dbValues'
 
 export interface ClientTokenClaims {
   v: 1
@@ -98,13 +99,6 @@ function parseList(value: unknown): string[] {
   }
 }
 
-function parseDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '') return null
-  if (value instanceof Date) return value
-  const text = String(value)
-  const date = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text)
-  return Number.isNaN(date.getTime()) ? null : date
-}
 
 function validateTokenOrigin(origin: string): void {
   if (origin === '*' || origin === 'null')
@@ -224,11 +218,11 @@ async function loadParentKey(kid: number, useCache: boolean): Promise<ApiKeyReco
         scopes: parseList(row.scopes),
         allowedOrigins: parseList(row.allowed_origins),
         allowedIps: parseList(row.allowed_ips),
-        expiresAt: parseDate(row.expires_at),
-        lastUsedAt: parseDate(row.last_used_at),
-        revokedAt: parseDate(row.revoked_at),
-        suspendedAt: parseDate(row.suspended_at),
-        createdAt: parseDate(row.created_at),
+        expiresAt: dbDate(row.expires_at),
+        lastUsedAt: dbDate(row.last_used_at),
+        revokedAt: dbDate(row.revoked_at),
+        suspendedAt: dbDate(row.suspended_at),
+        createdAt: dbDate(row.created_at),
       }
     : null
   if (useCache) {

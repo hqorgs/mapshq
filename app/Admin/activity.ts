@@ -4,7 +4,7 @@
  */
 
 import { db } from '@stacksjs/database'
-import { isoTime } from './pipeline'
+import { dbTime } from '../Support/dbValues'
 
 export interface SupportEntry {
   id: number
@@ -51,7 +51,7 @@ export async function supportEntries(rows: ActivityRow[]): Promise<SupportEntry[
       reason: typeof properties.reason === 'string' ? properties.reason : null,
       actor: { id: r.user_id ? Number(r.user_id) : null, name: r.user_id ? names.get(Number(r.user_id)) ?? null : null },
       properties,
-      createdAt: isoTime(r.created_at),
+      createdAt: dbTime(r.created_at),
     }
   })
 }

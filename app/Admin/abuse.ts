@@ -30,7 +30,7 @@ import { clearThrottle, isKeyThrottledNow, markReviewed } from '../Security/abus
 import { json, supportEntries } from './activity'
 import { queueEdgeKeyPublish } from '../Edge/queue'
 import { queueTileKeyPublish } from '../Tiles/keyStatus'
-import { isoTime } from './pipeline'
+import { dbTime } from '../Support/dbValues'
 import { recordSupport, requireReason } from './support'
 
 export interface AbuseKeyRef {
@@ -85,13 +85,13 @@ function windowView(row: SignalRow): AbuseWindow {
   const signals = json<{ signals?: Record<string, number> }>(row.breakdown, {}).signals ?? {}
   return {
     id: Number(row.id),
-    windowStart: isoTime(row.window_start),
+    windowStart: dbTime(row.window_start),
     requests: Number(row.requests),
     score: Number(row.score),
     action: String(row.action),
     signals,
     reasons: abuseReasons(signals),
-    recordedAt: isoTime(row.created_at),
+    recordedAt: dbTime(row.created_at),
   }
 }
 
@@ -152,7 +152,7 @@ export async function abuseQueue(limit = 50): Promise<AbuseQueue> {
   return {
     suspended: suspendedRows.map((r) => {
       const signal = latest.get(Number(r.id))
-      return { ...refs.get(Number(r.id))!, suspendedAt: isoTime(r.suspended_at), latest: signal ? windowView(signal) : null }
+      return { ...refs.get(Number(r.id))!, suspendedAt: dbTime(r.suspended_at), latest: signal ? windowView(signal) : null }
     }),
     windows: signalRows.map(r => ({ ...windowView(r), key: refs.get(Number(r.api_key_id)) ?? null })),
     decisions: await supportEntries(decisionRows),

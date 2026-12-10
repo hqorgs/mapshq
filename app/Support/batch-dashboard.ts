@@ -6,6 +6,7 @@
 
 import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
+import { dbTime } from './dbValues'
 import { batchExpiresAt, batchNotifyOf, presentBatchJob } from '../Search/batch'
 import type { BatchJobRecord, BatchJobState, BatchMode, BatchNotify } from '../Search/batch'
 
@@ -43,8 +44,12 @@ export interface DashboardBatch {
 const iso = (value: unknown): string | null => {
   if (value === null || value === undefined || value === '')
     return null
-  const date = typeof value === 'number' || /^\d+$/.test(String(value)) ? new Date(Number(value)) : new Date(String(value))
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  // Epoch milliseconds for the job's own clock, otherwise a stored timestamp.
+  if (typeof value === 'number' || /^\d+$/.test(String(value))) {
+    const date = new Date(Number(value))
+    return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  }
+  return dbTime(value)
 }
 
 /** `project` (a project uuid of the team) narrows the list; `limit` 1-100, default 25. */

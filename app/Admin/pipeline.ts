@@ -12,7 +12,9 @@ import type { GateReport } from '../Data/Gate'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
+import { parseSteps } from '../Data/BuildProgress'
 import { readPointer } from '../Search/release'
+import { dbJson, dbTime } from '../Support/dbValues'
 import { activeRelease, followPointer } from '../Search/runtime'
 
 export interface SourceReleaseRef {
@@ -99,41 +101,6 @@ const LEVEL_RANK: Record<string, number> = COVERAGE_LEVEL_RANK
 
 const num = (v: unknown): number => Number(v ?? 0) || 0
 
-/**
- * A database timestamp as ISO 8601 UTC, or null. SQLite hands timestamps back
- * as text (`2026-11-20 08:30:00`, UTC); Postgres as a `Date`.
- */
-export function isoTime(value: unknown): string | null {
-  if (!value)
-    return null
-  if (value instanceof Date)
-    return Number.isNaN(value.getTime()) ? null : value.toISOString()
-  const text = String(value)
-  const date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
-}
-
-function parseSteps(raw: unknown): BuildSteps {
-  try {
-    const value = typeof raw === 'string' ? JSON.parse(raw) : raw
-    return value && typeof value === 'object' ? value as BuildSteps : {}
-  }
-  catch {
-    return {}
-  }
-}
-
-function parseJson(raw: unknown): unknown {
-  if (typeof raw !== 'string')
-    return raw ?? null
-  try {
-    return JSON.parse(raw)
-  }
-  catch {
-    return null
-  }
-}
-
 function duration(startedAt: string | null, finishedAt: string | null, now: number): number | null {
   if (!startedAt)
     return null
@@ -169,7 +136,7 @@ async function sourceReleasesOf(buildIds: number[]): Promise<Map<number, SourceR
     .execute() as Array<{ build: number, id: number, source: string, sourceName: string, version: string, rowCount: number | null, fetchedAt: string | null }>
   for (const row of rows) {
     const list = out.get(Number(row.build)) ?? []
-    list.push({ id: Number(row.id), source: row.source, sourceName: row.sourceName, version: row.version, rowCount: row.rowCount === null ? null : num(row.rowCount), fetchedAt: isoTime(row.fetchedAt) })
+    list.push({ id: Number(row.id), source: row.source, sourceName: row.sourceName, version: row.version, rowCount: row.rowCount === null ? null : num(row.rowCount), fetchedAt: dbTime(row.fetchedAt) })
     out.set(Number(row.build), list)
   }
   return out
@@ -190,14 +157,14 @@ async function artifactTotals(buildIds: number[]): Promise<Map<number, { count: 
 }
 
 function summarize(row: BuildRow, sources: Map<number, SourceReleaseRef[]>, artifacts: Map<number, { count: number, bytes: number }>, live: string | null, now: number): BuildSummary {
-  const startedAt = isoTime(row.started_at)
-  const finishedAt = isoTime(row.finished_at)
+  const startedAt = dbTime(row.started_at)
+  const finishedAt = dbTime(row.finished_at)
   return {
     id: Number(row.id),
     release: row.release,
     status: row.status,
     trigger: row.trigger ?? 'manual',
-    cancelledAt: isoTime(row.cancelled_at),
+    cancelledAt: dbTime(row.cancelled_at),
     startedAt,
     finishedAt,
     durationSeconds: duration(startedAt, finishedAt, now),
@@ -283,12 +250,12 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
     artifactRows: artifactRows.map(a => ({ kind: a.kind, shard: a.shard, path: a.path, bytes: num(a.bytes), rows: num(a.rows), sha256: a.sha256, contentHash: a.content_hash ?? null })),
     coverage: compareCoverage(current, previous),
     comparedWith: baseline,
-    idStability: parseJson(row.id_stability),
-    gate: parseJson(row.gate) as GateReport | null,
-    report: parseJson(row.report) as BuildReport | null,
+    idStability: dbJson(row.id_stability) ?? null,
+    gate: (dbJson(row.gate) ?? null) as GateReport | null,
+    report: (dbJson(row.report) ?? null) as BuildReport | null,
     actions: actions.map((a) => {
-      const props = (parseJson(a.properties) ?? {}) as { reason?: string, staff?: number }
-      return { type: a.type, description: a.description, reason: props.reason ?? null, by: props.staff ?? null, at: isoTime(a.created_at) }
+      const props = (dbJson(a.properties) ?? {}) as { reason?: string, staff?: number }
+      return { type: a.type, description: a.description, reason: props.reason ?? null, by: props.staff ?? null, at: dbTime(a.created_at) }
     }),
   }
 }
@@ -365,8 +332,8 @@ function presentSource(row: SourceRow, latest: ReleaseRow | undefined): SourceSu
     licenseUrl: row.license_url ?? null,
     credit: row.attribution_text ?? null,
     shareAlike: Boolean(row.share_alike),
-    latest: latest ? { version: latest.version, rowCount: latest.row_count === null ? null : num(latest.row_count), fetchedAt: isoTime(latest.fetched_at) } : null,
-    checkedAt: isoTime(latest?.fetched_at) ?? isoTime(row.updated_at),
+    latest: latest ? { version: latest.version, rowCount: latest.row_count === null ? null : num(latest.row_count), fetchedAt: dbTime(latest.fetched_at) } : null,
+    checkedAt: dbTime(latest?.fetched_at) ?? dbTime(row.updated_at),
   }
 }
 
@@ -410,7 +377,7 @@ export async function sourceDetail(id: number): Promise<SourceDetail | null> {
       id: Number(r.id),
       version: r.version,
       rowCount: r.row_count === null ? null : num(r.row_count),
-      fetchedAt: isoTime(r.fetched_at),
+      fetchedAt: dbTime(r.fetched_at),
       checksum: r.checksum ?? null,
       url: r.url ?? null,
       builds: used.filter(u => Number(u.releaseId) === Number(r.id)).map(u => ({ id: Number(u.id), release: u.release })),
