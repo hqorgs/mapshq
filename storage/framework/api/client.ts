@@ -1669,6 +1669,69 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/monitoring/errors
+   */
+  getDashboardMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/monitoring/errors", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/dashboard/monitoring/errors
+   */
+  deleteDashboardMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/dashboard/monitoring/errors", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/monitoring/errors/group
+   */
+  getDashboardMonitoringErrorsGroup(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/monitoring/errors/group", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/monitoring/errors/ignore
+   */
+  patchDashboardMonitoringErrorsIgnore(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/monitoring/errors/ignore", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/monitoring/errors/resolve
+   */
+  patchDashboardMonitoringErrorsResolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/monitoring/errors/resolve", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/monitoring/errors/stats
+   */
+  getDashboardMonitoringErrorsStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/monitoring/errors/stats", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/monitoring/errors/timeline
+   */
+  getDashboardMonitoringErrorsTimeline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/monitoring/errors/timeline", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/monitoring/errors/unresolve
+   */
+  patchDashboardMonitoringErrorsUnresolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/monitoring/errors/unresolve", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/monitoring/errors/{id}
+   */
+  getDashboardMonitoringErrorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/monitoring/errors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/notification-deliveries
    */
   getDashboardNotificationDeliveries(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2485,6 +2548,69 @@ export function createClient(config: ClientConfig) {
    */
   getMarketingSocialPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/marketing/social-posts", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/monitoring/errors
+   */
+  getMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/monitoring/errors", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/monitoring/errors
+   */
+  deleteMonitoringErrors(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/monitoring/errors", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/monitoring/errors/group
+   */
+  getMonitoringErrorsGroup(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/monitoring/errors/group", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/monitoring/errors/ignore
+   */
+  patchMonitoringErrorsIgnore(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/monitoring/errors/ignore", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/monitoring/errors/resolve
+   */
+  patchMonitoringErrorsResolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/monitoring/errors/resolve", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/monitoring/errors/stats
+   */
+  getMonitoringErrorsStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/monitoring/errors/stats", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/monitoring/errors/timeline
+   */
+  getMonitoringErrorsTimeline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/monitoring/errors/timeline", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/monitoring/errors/unresolve
+   */
+  patchMonitoringErrorsUnresolve(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/monitoring/errors/unresolve", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/monitoring/errors/{id}
+   */
+  getMonitoringErrorsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/monitoring/errors/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
