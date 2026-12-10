@@ -1760,6 +1760,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/onboarding/app
+   */
+  getDashboardOnboardingApp(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/onboarding/app", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/operations/audit
    */
   getDashboardOperationsAudit(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1904,6 +1911,20 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardOperationsSchedulerNameRun(input: { "name": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/operations/scheduler/{name}/run", input ?? {}, [{"name":"name","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/preferences
+   */
+  getDashboardPreferences(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/preferences", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * PATCH /api/dashboard/preferences
+   */
+  patchDashboardPreferences(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/dashboard/preferences", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -2236,6 +2257,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/dashboard/setup
+   */
+  postDashboardSetup(input: { body: { "name": string; "email": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/setup", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/setup/validate
+   */
+  postDashboardSetupValidate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/setup/validate", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/sidebar-order
    */
   getDashboardSidebarOrder(options?: RequestOptions): Promise<ApiResult<{ [key: string]: unknown }>> {
@@ -2548,6 +2583,13 @@ export function createClient(config: ClientConfig) {
    */
   getMarketingSocialPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/marketing/social-posts", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/me
+   */
+  deleteMe(input?: { body?: { "password"?: string; "code"?: string; "ceremony"?: string; "credential"?: Record<string, unknown> } }, options?: RequestOptions): Promise<ApiResult<{ "deleted": boolean }>> {
+    return request(config, "DELETE", "/api/me", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
