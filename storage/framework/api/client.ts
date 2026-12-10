@@ -3153,6 +3153,41 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/themes/
+   */
+  getThemes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/themes/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/themes/
+   */
+  postThemes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/themes/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/themes/{slug}
+   */
+  getThemesSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/themes/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * DELETE /api/themes/{slug}
+   */
+  deleteThemesSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "DELETE", "/api/themes/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/themes/{slug}/vote
+   */
+  postThemesSlugVote(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/themes/{slug}/vote", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/usage
    */
   getUsage(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
