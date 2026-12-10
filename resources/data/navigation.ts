@@ -20,6 +20,7 @@ export interface NavGroup {
 
 export const marketingLinks: NavLink[] = [
   { label: 'Docs', key: 'nav.docs', href: '/docs' },
+  { label: 'Themes', key: 'nav.themes', href: '/themes' },
   { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
   { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
   { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },
@@ -30,6 +31,7 @@ export const footerGroups: NavGroup[] = [
     label: 'Product',
     key: 'nav.groups.product',
     links: [
+      { label: 'Themes', key: 'nav.themes', href: '/themes' },
       { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
       { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
       { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },

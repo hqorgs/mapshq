@@ -1,0 +1,28 @@
+import { Action } from '@stacksjs/actions/runtime'
+import { authenticatedUser } from '@stacksjs/auth/middleware'
+import { getTraceId, response } from '@stacksjs/router'
+import { ApiError, problemResponse } from '../../Support/ApiError'
+import { findGalleryTheme } from '../../Themes/catalog'
+
+/** `GET /api/themes/{slug}`: fetch one built-in or community theme with its snippet. */
+export default new Action({
+  name: 'ShowThemeAction',
+  description: 'Show a single map theme by slug',
+  method: 'GET',
+
+  async handle(request) {
+    try {
+      const slug = String((request as any).params?.slug ?? '').trim().toLowerCase()
+      if (!slug)
+        throw new ApiError('not_found', 'Theme not found')
+      const user = await authenticatedUser(request as never).catch(() => null)
+      const theme = await findGalleryTheme(slug, user?.id ? Number(user.id) : null)
+      if (!theme)
+        throw new ApiError('not_found', `Theme "${slug}" not found`)
+      return response.json({ data: theme })
+    }
+    catch (error) {
+      return problemResponse(error, getTraceId())
+    }
+  },
+})

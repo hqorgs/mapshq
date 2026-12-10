@@ -301,5 +301,15 @@ route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () =>
 route.get('/desktop/updates.json', 'Actions/Desktop/UpdateFeedAction')
 route.get('/desktop/download', 'Actions/Desktop/UpdateFeedAction')
 
+// Public Theme Gallery: browse built-in, Snazzy Maps, and community themes,
+// submit custom palettes or Snazzy Maps JSON, and upvote favourite themes.
+route.group({ prefix: '/themes' }, () => {
+  route.get('/', 'Actions/Themes/ListThemesAction').middleware('throttle:120,1')
+  route.get('/{slug}', 'Actions/Themes/ShowThemeAction').middleware('throttle:120,1')
+  route.post('/', 'Actions/Themes/SubmitThemeAction').middleware(['auth']).rateLimit(10, 'hour')
+  route.post('/{slug}/vote', 'Actions/Themes/VoteThemeAction').middleware(['auth']).rateLimit(60, 'minute')
+  route.delete('/{slug}', 'Actions/Themes/DeleteThemeAction').middleware(['auth']).rateLimit(30, 'minute')
+})
+
 // Regional replica key/entitlement cache push invalidation (#99).
 route.post('/internal/replica/invalidate', 'Actions/Internal/ReplicaInvalidateAction').skipCsrf()
