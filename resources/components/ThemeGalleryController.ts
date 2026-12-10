@@ -20,9 +20,11 @@ export interface ClientGalleryTheme {
   sourceUrl: string | null
   votesCount: number
   voted: boolean
+  canEdit: boolean
   canDelete: boolean
   featured: boolean
   createdAt: string | null
+  updatedAt: string | null
   snippet: string
 }
 
@@ -42,9 +44,103 @@ export const PREVIEW_CITIES: PreviewCity[] = [
   { id: 'sf', label: 'San Francisco · Bay', center: [37.7944, -122.4014], zoom: 15.8, pitch: 56, bearing: -24 },
 ]
 
+export interface StudioDraft {
+  mode: 'create' | 'edit'
+  editingSlug: string | null
+  name: string
+  description: string
+  baseTheme: string
+  colorMode: 'light' | 'dark'
+  category: string
+  tags: string
+  sourceUrl: string
+  snazzyJson: string
+  palette: {
+    water: string
+    waterOutline: string
+    waterway: string
+    land: string
+    green: string
+    motorway: string
+    roadMajor: string
+    roadMinor: string
+    roadCasing: string
+    buildings: string
+    label: string
+    labelHalo: string
+  }
+}
+
+const STUDIO_DRAFT_KEY = 'mapshq.themeStudioDraft.v1'
+
+/** Normalize `#rgb`, `#rrggbb`, or bare `rrggbb` into lowercase `#rrggbb`, or return null if invalid. */
+export function normalizeHex(input: string): string | null {
+  const raw = input.trim().replace(/^#/, '')
+  if (/^[0-9a-f]{3}$/i.test(raw)) {
+    const [r, g, b] = raw.toLowerCase().split('')
+    return `#${r}${r}${g}${g}${b}${b}`
+  }
+  if (/^[0-9a-f]{6}$/i.test(raw))
+    return `#${raw.toLowerCase()}`
+  return null
+}
+
+/** Euclidean RGB distance between two hex colours (used for live water-vs-land contrast feedback). */
+export function hexDistance(a: string, b: string): number {
+  const ha = normalizeHex(a)
+  const hb = normalizeHex(b)
+  if (!ha || !hb)
+    return 0
+  const ar = Number.parseInt(ha.slice(1, 3), 16)
+  const ag = Number.parseInt(ha.slice(3, 5), 16)
+  const ab = Number.parseInt(ha.slice(5, 7), 16)
+  const br = Number.parseInt(hb.slice(1, 3), 16)
+  const bg = Number.parseInt(hb.slice(3, 5), 16)
+  const bb = Number.parseInt(hb.slice(5, 7), 16)
+  return Math.round(Math.hypot(ar - br, ag - bg, ab - bb))
+}
+
+export function buildThemeJson(item: ClientGalleryTheme): string {
+  return JSON.stringify({
+    id: item.slug,
+    name: item.name,
+    mode: item.mode,
+    extends: item.baseTheme,
+    palette: item.palette,
+  }, null, 2)
+}
+
+export function saveStudioDraft(draft: StudioDraft): void {
+  try {
+    sessionStorage.setItem(STUDIO_DRAFT_KEY, JSON.stringify(draft))
+  }
+  catch {}
+}
+
+export function loadStudioDraft(): StudioDraft | null {
+  try {
+    const raw = sessionStorage.getItem(STUDIO_DRAFT_KEY)
+    if (!raw)
+      return null
+    return JSON.parse(raw) as StudioDraft
+  }
+  catch {
+    return null
+  }
+}
+
+export function clearStudioDraft(): void {
+  try {
+    sessionStorage.removeItem(STUDIO_DRAFT_KEY)
+  }
+  catch {}
+}
+
 export interface ThemePreviewHost {
   applyTheme: (theme: ClientGalleryTheme | ThemeDefinition) => void
   flyToCity: (city: PreviewCity) => void
+  setTilt3D: (enabled: boolean) => void
+  resetView: () => void
   parseSnazzy: (json: string, base: 'light' | 'dark') => Partial<Palette> | null
   buildCustomTheme: (input: {
     id: string
@@ -71,6 +167,7 @@ export function mountThemePreview(
   let destroyed = false
   let pendingTheme: ClientGalleryTheme | ThemeDefinition = options.initialTheme
   let pendingCity: PreviewCity = PREVIEW_CITIES[0]!
+  let tilt3D = true
 
   const toThemeDef = (t: ClientGalleryTheme | ThemeDefinition): ThemeDefinition => {
     if ('palette' in t && 'id' in t && !('slug' in t))
@@ -99,22 +196,41 @@ export function mountThemePreview(
   void options.load.map().then((mod) => {
     if (destroyed)
       return
+    try {
+      sessionStorage.removeItem('mapshq.themesReloaded')
+    }
+    catch {}
     mapsMod = mod
     const city = pendingCity
     const def = toThemeDef(pendingTheme)
     map = new mod.Map(container, {
       center: city.center,
       zoom: city.zoom,
-      pitch: city.pitch,
-      bearing: city.bearing,
+      pitch: tilt3D ? city.pitch : 0,
+      bearing: tilt3D ? city.bearing : 0,
       minZoom: 2,
       maxZoom: 19,
       theme: def.mode,
       zoomControl: false,
       style: buildStyle(mod, pendingTheme),
     } as any)
-    mod.control.navigation().addTo(map)
+    mod.control.navigation({ position: 'bottomright' }).addTo(map)
     options.onReady?.()
+  }).catch((err: unknown) => {
+    if (destroyed)
+      return
+    const msg = err instanceof Error ? err.message : String(err)
+    // Cross-page STX soft navigations from pages without ts-maps in their head
+    // lazy-module registry throw #2332; reload once so the page's own head loads it.
+    if (msg.includes('is not registered on this page')) {
+      try {
+        if (!sessionStorage.getItem('mapshq.themesReloaded')) {
+          sessionStorage.setItem('mapshq.themesReloaded', '1')
+          window.location.replace(window.location.href)
+        }
+      }
+      catch {}
+    }
   })
 
   return {
@@ -130,7 +246,32 @@ export function mountThemePreview(
       pendingCity = city
       if (!map)
         return
-      map.flyTo(city.center, city.zoom, { pitch: city.pitch, bearing: city.bearing, duration: 1600 })
+      map.flyTo(city.center, city.zoom, {
+        pitch: tilt3D ? city.pitch : 0,
+        bearing: tilt3D ? city.bearing : 0,
+        duration: 1400,
+      })
+    },
+    setTilt3D(enabled) {
+      tilt3D = enabled
+      if (!map)
+        return
+      const center = map.getCenter()
+      const zoom = map.getZoom()
+      map.flyTo([center.lat, center.lng], zoom, {
+        pitch: enabled ? pendingCity.pitch : 0,
+        bearing: enabled ? pendingCity.bearing : 0,
+        duration: 600,
+      })
+    },
+    resetView() {
+      if (!map)
+        return
+      map.flyTo(pendingCity.center, pendingCity.zoom, {
+        pitch: tilt3D ? pendingCity.pitch : 0,
+        bearing: tilt3D ? pendingCity.bearing : 0,
+        duration: 800,
+      })
     },
     parseSnazzy(json, base) {
       if (!mapsMod)
@@ -164,13 +305,19 @@ export function mountThemePreview(
   }
 }
 
-export async function fetchThemes(params: {
+export interface GalleryViewer {
+  id: number
+  name: string
+}
+
+export async function fetchGalleryState(params: {
   mode?: string
   category?: string
   source?: string
+  mine?: boolean
   q?: string
   sort?: string
-} = {}): Promise<ClientGalleryTheme[]> {
+} = {}): Promise<{ themes: ClientGalleryTheme[], viewer: GalleryViewer | null }> {
   const qs = new URLSearchParams()
   if (params.mode && params.mode !== 'all')
     qs.set('mode', params.mode)
@@ -178,6 +325,8 @@ export async function fetchThemes(params: {
     qs.set('category', params.category)
   if (params.source && params.source !== 'all')
     qs.set('source', params.source)
+  if (params.mine)
+    qs.set('mine', '1')
   if (params.q?.trim())
     qs.set('q', params.q.trim())
   if (params.sort)
@@ -185,8 +334,23 @@ export async function fetchThemes(params: {
   const res = await fetch(`/api/themes${qs.size ? `?${qs.toString()}` : ''}`, { credentials: 'same-origin' })
   if (!res.ok)
     throw new Error(`Could not load themes (${res.status})`)
-  const body = await res.json() as { data?: ClientGalleryTheme[] }
-  return body.data ?? []
+  const body = await res.json() as { data?: ClientGalleryTheme[], viewer?: GalleryViewer | null }
+  return {
+    themes: body.data ?? [],
+    viewer: body.viewer ?? null,
+  }
+}
+
+export async function fetchThemes(params: {
+  mode?: string
+  category?: string
+  source?: string
+  mine?: boolean
+  q?: string
+  sort?: string
+} = {}): Promise<ClientGalleryTheme[]> {
+  const result = await fetchGalleryState(params)
+  return result.themes
 }
 
 export async function toggleThemeVote(slug: string): Promise<{ status: number, data?: { slug: string, voted: boolean, votesCount: number } }> {
@@ -199,7 +363,7 @@ export async function toggleThemeVote(slug: string): Promise<{ status: number, d
   return { status: res.status, data: body.data }
 }
 
-export async function submitCommunityTheme(payload: {
+export interface SaveThemePayload {
   name: string
   description: string
   mode: 'light' | 'dark'
@@ -209,9 +373,26 @@ export async function submitCommunityTheme(payload: {
   snazzyJson?: string
   tags?: string[]
   sourceUrl?: string
-}): Promise<{ status: number, data?: ClientGalleryTheme, error?: string }> {
+}
+
+export async function submitCommunityTheme(payload: SaveThemePayload): Promise<{ status: number, data?: ClientGalleryTheme, error?: string }> {
   const res = await fetch('/api/themes', {
     method: 'POST',
+    credentials: 'same-origin',
+    headers: withCsrfHeader({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+    body: JSON.stringify(payload),
+  })
+  const body = await res.json().catch(() => ({})) as { data?: ClientGalleryTheme, detail?: string, message?: string }
+  return {
+    status: res.status,
+    data: body.data,
+    error: body.detail || body.message,
+  }
+}
+
+export async function updateCommunityTheme(slug: string, payload: SaveThemePayload): Promise<{ status: number, data?: ClientGalleryTheme, error?: string }> {
+  const res = await fetch(`/api/themes/${encodeURIComponent(slug)}`, {
+    method: 'PATCH',
     credentials: 'same-origin',
     headers: withCsrfHeader({ 'Content-Type': 'application/json', Accept: 'application/json' }),
     body: JSON.stringify(payload),

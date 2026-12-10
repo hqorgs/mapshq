@@ -2,91 +2,222 @@
 @section('content')
 <script server>
 /**
- * Public Theme Gallery (`/themes`): browse every built-in, Snazzy Maps
- * classic, and community-submitted ts-maps theme with live interactive vector
- * map preview, one-click upvoting, and community theme / Snazzy JSON submission.
+ * Public Theme Gallery & Live Studio (`/themes`): browse, preview, deep-link,
+ * upvote, remix, submit, edit, and delete custom ts-maps & Snazzy Maps themes
+ * side-by-side with a live interactive 2D/3D vector map.
  */
+import { optionalRequestUser } from '@stacksjs/auth/middleware'
 import mapshq from '~/config/mapshq'
 import { listGalleryThemes } from '~/app/Themes/catalog'
 
-const pageTitle = 'Map Themes — Built-in, Snazzy Maps & Community'
-const pageDescription = 'Explore, preview, vote on, and submit custom ts-maps themes — including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
+const pageTitle = 'Map Themes — Built-in, Snazzy Maps & Community Studio'
+const pageDescription = 'Explore, preview, remix, vote on, and publish custom ts-maps themes — including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
 const navActive = '/themes'
 const canonicalPath = '/themes'
 const englishOnly = true
 
-const user = typeof requestContext === 'undefined' ? null : requestContext.auth().user
+const ctxUser = typeof requestContext === 'undefined' ? null : requestContext.auth().user
+const serveReq = typeof __stxServeContext === 'undefined' ? undefined : __stxServeContext?.request
+const user = ctxUser ?? (serveReq ? await optionalRequestUser(serveReq as never).catch(() => null) : null)
+const reqQuery = typeof requestContext === 'undefined' ? {} : requestContext.query()
 const signedIn = Boolean(user?.id)
 const demoKey = String(mapshq.demo.key ?? '')
+const tilesUrl = String(mapshq.tiles.baseUrl ?? '')
 const initialThemes = await listGalleryThemes({
   currentUserId: user?.id ? Number(user.id) : null,
   sort: 'votes',
 })
-const initialThemesJson = JSON.stringify(initialThemes)
+const requestedThemeSlug = String(reqQuery.theme ?? '').trim().toLowerCase()
+const requestedStudio = String(reqQuery.studio ?? '').trim().toLowerCase()
+const initialSelectedSlug = initialThemes.some(t => t.slug === requestedThemeSlug)
+  ? requestedThemeSlug
+  : (initialThemes[0]?.slug ?? 'dark')
 
 defineClientPayload({
   signedIn,
   demoKey,
+  tilesUrl,
   initialThemes,
+  initialSelectedSlug,
+  requestedStudio,
 })
 </script>
 
 <script client>
-import type { ClientGalleryTheme, ThemePreviewHost } from '../components/ThemeGalleryController'
+import 'ts-maps/styles.css'
+import type { ClientGalleryTheme, StudioDraft, ThemePreviewHost } from '../components/ThemeGalleryController'
 import {
+  buildThemeJson,
+  clearStudioDraft,
   deleteCommunityTheme,
-  fetchThemes,
+  fetchGalleryState,
+  hexDistance,
+  loadStudioDraft,
   mountThemePreview,
+  normalizeHex,
   PREVIEW_CITIES,
+  saveStudioDraft,
   submitCommunityTheme,
   toggleThemeVote,
+  updateCommunityTheme,
 } from '../components/ThemeGalleryController'
 
+type PaletteTokenKey = keyof StudioDraft['palette']
+
+const STUDIO_SECTIONS: Array<{
+  title: string
+  tokens: Array<{ key: PaletteTokenKey, label: string }>
+}> = [
+  {
+    title: 'Water & Nature',
+    tokens: [
+      { key: 'water', label: 'Water' },
+      { key: 'waterOutline', label: 'Shoreline' },
+      { key: 'waterway', label: 'Waterway' },
+      { key: 'land', label: 'Land' },
+      { key: 'green', label: 'Parks' },
+    ],
+  },
+  {
+    title: 'Roads',
+    tokens: [
+      { key: 'motorway', label: 'Motorway' },
+      { key: 'roadMajor', label: 'Major roads' },
+      { key: 'roadMinor', label: 'Minor roads' },
+      { key: 'roadCasing', label: 'Road casing' },
+    ],
+  },
+  {
+    title: 'Buildings & Labels',
+    tokens: [
+      { key: 'buildings', label: 'Buildings' },
+      { key: 'label', label: 'Labels' },
+      { key: 'labelHalo', label: 'Label halo' },
+    ],
+  },
+]
+
+const INSPECTOR_SWATCHES: Array<{ key: PaletteTokenKey, label: string }> = [
+  { key: 'water', label: 'Water' },
+  { key: 'waterOutline', label: 'Shoreline' },
+  { key: 'land', label: 'Land' },
+  { key: 'green', label: 'Parks' },
+  { key: 'roadMajor', label: 'Major roads' },
+  { key: 'roadMinor', label: 'Minor roads' },
+  { key: 'buildings', label: 'Buildings' },
+  { key: 'label', label: 'Labels' },
+]
+
+function emptyPalette(): StudioDraft['palette'] {
+  return {
+    water: '#16324d',
+    waterOutline: '#244d73',
+    waterway: '#1e4266',
+    land: '#171a21',
+    green: '#18251c',
+    motorway: '#4c5363',
+    roadMajor: '#3a3f4b',
+    roadMinor: '#282c35',
+    roadCasing: '#12151c',
+    buildings: '#1d212a',
+    label: '#c8ccd4',
+    labelHalo: '#12151c',
+  }
+}
+
+function paletteFromTheme(item: ClientGalleryTheme): StudioDraft['palette'] {
+  const p = item.palette
+  return {
+    water: normalizeHex(p.water) ?? '#16324d',
+    waterOutline: normalizeHex(p.waterOutline || p.water) ?? '#244d73',
+    waterway: normalizeHex(p.waterway || p.waterOutline || p.water) ?? '#1e4266',
+    land: normalizeHex(p.land) ?? '#171a21',
+    green: normalizeHex(p.green) ?? '#18251c',
+    motorway: normalizeHex(p.motorway || p.roadMajor) ?? '#4c5363',
+    roadMajor: normalizeHex(p.roadMajor) ?? '#3a3f4b',
+    roadMinor: normalizeHex(p.roadMinor) ?? '#282c35',
+    roadCasing: normalizeHex(p.roadCasing || p.land) ?? '#12151c',
+    buildings: normalizeHex(p.buildings) ?? '#1d212a',
+    label: normalizeHex(p.label) ?? '#c8ccd4',
+    labelHalo: normalizeHex(p.labelHalo || p.land) ?? '#12151c',
+  }
+}
+
 const mapEl = useRef<HTMLDivElement>('mapEl')
+const workspaceEl = useRef<HTMLDivElement>('workspaceEl')
+const isSignedIn = state<boolean>(Boolean(signedIn))
 const themes = state<ClientGalleryTheme[]>(initialThemes ?? [])
-const selectedSlug = state<string>(initialThemes?.[0]?.slug ?? 'dark')
+const selectedSlug = state<string>(initialSelectedSlug ?? initialThemes?.[0]?.slug ?? 'dark')
 const activeCity = state<string>(PREVIEW_CITIES[0]!.id)
+const tilt3D = state<boolean>(true)
 const filterTab = state<string>('all')
 const searchQuery = state<string>('')
 const sortBy = state<'votes' | 'newest' | 'name'>('votes')
 const mapReady = state<boolean>(false)
-const copiedSlug = state<string>('')
+const codeTab = state<'snippet' | 'json'>('snippet')
+const copiedKey = state<string>('')
 const notice = state<string>('')
 const errorMsg = state<string>('')
 const votingSlug = state<string>('')
+const confirmDeleteSlug = state<string>('')
+const deletingSlug = state<string>('')
 
-// Submit Theme modal state
-const modalOpen = state<boolean>(false)
-const submitting = state<boolean>(false)
-const submitError = state<string>('')
+// Live Split-Pane Theme Studio state (Create, Remix, or Edit)
+const studioOpen = state<boolean>(false)
+const studioMode = state<'create' | 'edit'>('create')
+const editingSlug = state<string | null>(null)
+const remixSourceName = state<string>('')
+const saving = state<boolean>(false)
+const studioError = state<string>('')
+const snazzyFeedback = state<string>('')
+const snazzyOpen = state<boolean>(false)
 const formName = state<string>('')
 const formDesc = state<string>('')
 const formBase = state<string>('dark')
-const formMode = state<'light' | 'dark'>('dark')
+const formColorMode = state<'light' | 'dark'>('dark')
 const formCategory = state<string>('community')
 const formTags = state<string>('')
+const formSourceUrl = state<string>('')
 const formSnazzy = state<string>('')
-const formWater = state<string>('#16324d')
-const formWaterOutline = state<string>('#244d73')
-const formLand = state<string>('#171a21')
-const formGreen = state<string>('#18251c')
-const formRoadMajor = state<string>('#3a3f4b')
-const formRoadMinor = state<string>('#282c35')
-const formBuildings = state<string>('#1d212a')
-const formLabel = state<string>('#c8ccd4')
+const paletteDraft = state<StudioDraft['palette']>(emptyPalette())
 
 let preview: ThemePreviewHost | null = null
+let previewTimer: ReturnType<typeof setTimeout> | null = null
 
 const selectedTheme = derived(() =>
   themes().find(t => t.slug === selectedSlug()) ?? themes()[0] ?? null,
 )
+
+const myThemesCount = derived(() =>
+  themes().filter(t => t.canEdit).length,
+)
+
+const builtinPresets = derived(() =>
+  themes().filter(t => t.source !== 'community'),
+)
+
+const activeWaterContrast = derived(() => {
+  if (studioOpen())
+    return hexDistance(paletteDraft().water, paletteDraft().land)
+  const current = selectedTheme()
+  return current ? hexDistance(current.palette.water, current.palette.land) : 40
+})
+
+const activeCodeText = derived(() => {
+  const current = selectedTheme()
+  if (!current)
+    return ''
+  return codeTab() === 'json' ? buildThemeJson(current) : current.snippet
+})
 
 const filteredThemes = derived(() => {
   const tab = filterTab()
   const q = searchQuery().trim().toLowerCase()
   const sort = sortBy()
   let list = themes().slice()
-  if (tab === 'snazzy')
+  if (tab === 'mine')
+    list = list.filter(t => t.canEdit)
+  else if (tab === 'snazzy')
     list = list.filter(t => t.source === 'snazzy')
   else if (tab === 'community')
     list = list.filter(t => t.source === 'community')
@@ -118,9 +249,32 @@ const filteredThemes = derived(() => {
   return list
 })
 
-function selectTheme(item: ClientGalleryTheme): void {
+function syncUrlSlug(slug: string): void {
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set('theme', slug)
+    url.searchParams.delete('studio')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`)
+  }
+  catch {}
+}
+
+function scrollToWorkspace(): void {
+  workspaceEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function selectTheme(item: ClientGalleryTheme, shouldScroll = false): void {
   selectedSlug.set(item.slug)
+  confirmDeleteSlug.set('')
+  if (studioOpen()) {
+    studioOpen.set(false)
+    studioError.set('')
+    snazzyFeedback.set('')
+  }
   preview?.applyTheme(item)
+  syncUrlSlug(item.slug)
+  if (shouldScroll)
+    scrollToWorkspace()
 }
 
 function selectCity(cityId: string): void {
@@ -131,23 +285,63 @@ function selectCity(cityId: string): void {
   preview?.flyToCity(city)
 }
 
-async function copySnippet(item: ClientGalleryTheme): Promise<void> {
+function toggleTilt3D(): void {
+  const next = !tilt3D()
+  tilt3D.set(next)
+  preview?.setTilt3D(next)
+}
+
+function resetMapView(): void {
+  preview?.resetView()
+}
+
+function flashCopied(key: string): void {
+  copiedKey.set(key)
+  setTimeout(() => {
+    if (copiedKey() === key)
+      copiedKey.set('')
+  }, 1800)
+}
+
+async function copyText(text: string, key: string, fallback: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(item.snippet)
-    copiedSlug.set(item.slug)
-    setTimeout(() => {
-      if (copiedSlug() === item.slug)
-        copiedSlug.set('')
-    }, 1800)
+    await navigator.clipboard.writeText(text)
+    flashCopied(key)
   }
   catch {
-    notice.set('Copy the snippet from the code box above.')
+    notice.set(fallback)
   }
 }
 
+async function copyActiveCode(): Promise<void> {
+  const current = selectedTheme()
+  if (!current)
+    return
+  await copyText(activeCodeText(), `code:${current.slug}`, 'Copy the code from the box above.')
+}
+
+async function copyShareLink(item: ClientGalleryTheme): Promise<void> {
+  const shareUrl = `${window.location.origin}/themes?theme=${encodeURIComponent(item.slug)}`
+  await copyText(shareUrl, `link:${item.slug}`, shareUrl)
+}
+
+async function copySwatchHex(key: PaletteTokenKey, hex: string): Promise<void> {
+  await copyText(hex, `swatch:${key}`, `Hex colour: ${hex}`)
+}
+
+function applyTagFilter(tag: string): void {
+  searchQuery.set(tag)
+  filterTab.set('all')
+}
+
+function clearFilters(): void {
+  searchQuery.set('')
+  filterTab.set('all')
+}
+
 async function handleVote(item: ClientGalleryTheme): Promise<void> {
-  if (!signedIn) {
-    navigate(`/login?next=${encodeURIComponent('/themes')}`)
+  if (!isSignedIn()) {
+    navigate(`/login?next=${encodeURIComponent(`/themes?theme=${item.slug}`)}`)
     return
   }
   if (votingSlug())
@@ -157,7 +351,7 @@ async function handleVote(item: ClientGalleryTheme): Promise<void> {
   try {
     const res = await toggleThemeVote(item.slug)
     if (res.status === 401) {
-      navigate(`/login?next=${encodeURIComponent('/themes')}`)
+      navigate(`/login?next=${encodeURIComponent(`/themes?theme=${item.slug}`)}`)
       return
     }
     if (res.status !== 200 || !res.data) {
@@ -172,156 +366,361 @@ async function handleVote(item: ClientGalleryTheme): Promise<void> {
   }
 }
 
-async function handleDelete(item: ClientGalleryTheme): Promise<void> {
-  if (!item.canDelete)
+async function handleConfirmDelete(item: ClientGalleryTheme): Promise<void> {
+  if (!item.canDelete || deletingSlug())
     return
-  const ok = await deleteCommunityTheme(item.slug)
-  if (ok) {
+  deletingSlug.set(item.slug)
+  errorMsg.set('')
+  try {
+    const ok = await deleteCommunityTheme(item.slug)
+    if (!ok) {
+      errorMsg.set(`Could not delete "${item.name}". Please try again.`)
+      return
+    }
     const next = themes().filter(t => t.slug !== item.slug)
     themes.set(next)
+    confirmDeleteSlug.set('')
     if (selectedSlug() === item.slug && next[0])
       selectTheme(next[0])
     notice.set(`Deleted "${item.name}".`)
   }
+  finally {
+    deletingSlug.set('')
+  }
 }
 
-function seedFormFromBase(slug: string): void {
-  formBase.set(slug)
-  const base = themes().find(t => t.slug === slug)
-  if (!base)
-    return
-  formMode.set(base.mode)
-  formWater.set(base.palette.water)
-  formWaterOutline.set(base.palette.waterOutline || base.palette.water)
-  formLand.set(base.palette.land)
-  formGreen.set(base.palette.green)
-  formRoadMajor.set(base.palette.roadMajor)
-  formRoadMinor.set(base.palette.roadMinor)
-  formBuildings.set(base.palette.buildings)
-  formLabel.set(base.palette.label)
-  livePreviewDraft()
+function scheduleLivePreview(): void {
+  if (previewTimer)
+    clearTimeout(previewTimer)
+  previewTimer = setTimeout(() => {
+    previewTimer = null
+    livePreviewDraft()
+  }, 55)
 }
 
 function livePreviewDraft(): void {
+  const p = paletteDraft()
   const draft = preview?.buildCustomTheme({
-    id: 'draft-preview',
+    id: editingSlug() || 'draft-preview',
     name: formName() || 'Draft preview',
     baseTheme: formBase(),
-    mode: formMode(),
+    mode: formColorMode(),
     palette: {
-      background: formLand(),
-      land: formLand(),
-      water: formWater(),
-      waterOutline: formWaterOutline(),
-      green: formGreen(),
-      roadMajor: formRoadMajor(),
-      roadMinor: formRoadMinor(),
-      buildings: formBuildings(),
-      label: formLabel(),
+      background: p.land,
+      land: p.land,
+      water: p.water,
+      waterOutline: p.waterOutline,
+      waterway: p.waterway,
+      green: p.green,
+      motorway: p.motorway,
+      roadMajor: p.roadMajor,
+      roadMinor: p.roadMinor,
+      roadCasing: p.roadCasing,
+      buildings: p.buildings,
+      label: p.label,
+      labelHalo: p.labelHalo,
     },
   })
   if (draft)
     preview?.applyTheme(draft)
 }
 
-function importSnazzyIntoForm(): void {
-  submitError.set('')
-  const raw = formSnazzy().trim()
-  if (!raw)
+function seedStudioFromBase(slug: string): void {
+  formBase.set(slug)
+  const base = themes().find(t => t.slug === slug)
+  if (!base)
     return
-  const parsed = preview?.parseSnazzy(raw, formMode())
-  if (!parsed || Object.keys(parsed).length === 0) {
-    submitError.set('Paste a valid Snazzy Maps JSON array (e.g. [{ "featureType": "water", "stylers": [{ "color": "#193341" }] }]).')
-    return
-  }
-  if (parsed.water)
-    formWater.set(parsed.water)
-  if (parsed.waterOutline)
-    formWaterOutline.set(parsed.waterOutline)
-  if (parsed.land)
-    formLand.set(parsed.land)
-  if (parsed.green)
-    formGreen.set(parsed.green)
-  if (parsed.roadMajor)
-    formRoadMajor.set(parsed.roadMajor)
-  if (parsed.roadMinor)
-    formRoadMinor.set(parsed.roadMinor)
-  if (parsed.buildings)
-    formBuildings.set(parsed.buildings)
-  if (parsed.label)
-    formLabel.set(parsed.label)
-  formCategory.set('snazzy')
+  formColorMode.set(base.mode)
+  paletteDraft.set(paletteFromTheme(base))
   livePreviewDraft()
 }
 
-function openSubmitModal(): void {
-  if (!signedIn) {
-    navigate(`/login?next=${encodeURIComponent('/themes')}`)
-    return
-  }
-  submitError.set('')
-  seedFormFromBase(selectedSlug() || 'dark')
-  modalOpen.set(true)
+function tokenColor(key: PaletteTokenKey): string {
+  return paletteDraft()[key] ?? '#000000'
 }
 
-function closeSubmitModal(): void {
-  modalOpen.set(false)
+function swatchColor(key: PaletteTokenKey): string {
+  const current = selectedTheme()
+  return current?.palette[key] ?? '#000000'
+}
+
+function updatePaletteToken(key: PaletteTokenKey, raw: string, immediate = false): void {
+  const hex = normalizeHex(raw)
+  if (!hex)
+    return
+  paletteDraft.set({ ...paletteDraft(), [key]: hex })
+  if (immediate)
+    livePreviewDraft()
+  else
+    scheduleLivePreview()
+}
+
+function onColorPickerInput(key: PaletteTokenKey, event: Event): void {
+  const value = (event.target as HTMLInputElement).value
+  updatePaletteToken(key, value, false)
+}
+
+function onHexInput(key: PaletteTokenKey, event: Event): void {
+  const value = (event.target as HTMLInputElement).value
+  const hex = normalizeHex(value)
+  if (hex)
+    updatePaletteToken(key, hex, true)
+}
+
+function buildCurrentDraft(): StudioDraft {
+  return {
+    mode: studioMode(),
+    editingSlug: editingSlug(),
+    name: formName(),
+    description: formDesc(),
+    baseTheme: formBase(),
+    colorMode: formColorMode(),
+    category: formCategory(),
+    tags: formTags(),
+    sourceUrl: formSourceUrl(),
+    snazzyJson: formSnazzy(),
+    palette: { ...paletteDraft() },
+  }
+}
+
+function applyDraftToStudio(draft: StudioDraft): void {
+  studioMode.set(draft.mode)
+  editingSlug.set(draft.editingSlug)
+  formName.set(draft.name)
+  formDesc.set(draft.description)
+  formBase.set(draft.baseTheme)
+  formColorMode.set(draft.colorMode)
+  formCategory.set(draft.category)
+  formTags.set(draft.tags)
+  formSourceUrl.set(draft.sourceUrl)
+  formSnazzy.set(draft.snazzyJson)
+  paletteDraft.set({ ...emptyPalette(), ...draft.palette })
+  snazzyOpen.set(Boolean(draft.snazzyJson.trim()))
+  studioError.set('')
+  snazzyFeedback.set('')
+  studioOpen.set(true)
+  livePreviewDraft()
+}
+
+function openCreateStudio(): void {
+  const base = selectedTheme()
+  const baseSlug = base && base.source !== 'community' ? base.slug : (base?.baseTheme || 'dark')
+  studioMode.set('create')
+  editingSlug.set(null)
+  remixSourceName.set('')
+  studioError.set('')
+  snazzyFeedback.set('')
+  snazzyOpen.set(false)
+  formName.set('')
+  formDesc.set('')
+  formCategory.set('community')
+  formTags.set('')
+  formSourceUrl.set('')
+  formSnazzy.set('')
+  seedStudioFromBase(baseSlug)
+  studioOpen.set(true)
+  scrollToWorkspace()
+}
+
+function openRemixStudio(item: ClientGalleryTheme): void {
+  const baseSlug = item.source !== 'community' ? item.slug : (item.baseTheme || item.mode)
+  selectedSlug.set(item.slug)
+  studioMode.set('create')
+  editingSlug.set(null)
+  remixSourceName.set(item.name)
+  studioError.set('')
+  snazzyFeedback.set('')
+  snazzyOpen.set(false)
+  formName.set(`${item.name} Remix`.slice(0, 80))
+  formDesc.set(item.description)
+  formBase.set(baseSlug)
+  formColorMode.set(item.mode)
+  formCategory.set(item.source === 'snazzy' ? 'snazzy' : 'community')
+  formTags.set(item.tags.filter(t => t !== item.mode).join(', '))
+  formSourceUrl.set(item.sourceUrl ?? '')
+  formSnazzy.set('')
+  paletteDraft.set(paletteFromTheme(item))
+  studioOpen.set(true)
+  livePreviewDraft()
+  scrollToWorkspace()
+}
+
+function openEditStudio(item: ClientGalleryTheme): void {
+  if (!item.canEdit)
+    return
+  selectedSlug.set(item.slug)
+  studioMode.set('edit')
+  editingSlug.set(item.slug)
+  remixSourceName.set('')
+  studioError.set('')
+  snazzyFeedback.set('')
+  snazzyOpen.set(false)
+  formName.set(item.name)
+  formDesc.set(item.description)
+  formBase.set(item.baseTheme || item.mode)
+  formColorMode.set(item.mode)
+  formCategory.set(item.category || 'community')
+  formTags.set(item.tags.filter(t => t !== item.mode).join(', '))
+  formSourceUrl.set(item.sourceUrl ?? '')
+  formSnazzy.set('')
+  paletteDraft.set(paletteFromTheme(item))
+  studioOpen.set(true)
+  livePreviewDraft()
+  scrollToWorkspace()
+}
+
+function resetStudioColors(): void {
+  snazzyFeedback.set('')
+  studioError.set('')
+  const slug = editingSlug()
+  if (studioMode() === 'edit' && slug) {
+    const original = themes().find(t => t.slug === slug)
+    if (original) {
+      formColorMode.set(original.mode)
+      paletteDraft.set(paletteFromTheme(original))
+      livePreviewDraft()
+      return
+    }
+  }
+  seedStudioFromBase(formBase())
+}
+
+function closeStudio(): void {
+  studioOpen.set(false)
+  studioError.set('')
+  snazzyFeedback.set('')
+  remixSourceName.set('')
   const current = selectedTheme()
   if (current)
     preview?.applyTheme(current)
 }
 
-async function handleSubmitTheme(event: Event): Promise<void> {
-  event.preventDefault()
-  if (submitting())
+function importSnazzyIntoStudio(): void {
+  studioError.set('')
+  snazzyFeedback.set('')
+  const raw = formSnazzy().trim()
+  if (!raw) {
+    studioError.set('Paste a Snazzy Maps JSON style array first.')
     return
-  submitError.set('')
+  }
+  const parsed = preview?.parseSnazzy(raw, formColorMode())
+  if (!parsed || Object.keys(parsed).length === 0) {
+    studioError.set('Could not read any colours. Paste a valid Snazzy Maps JSON array (e.g. [{ "featureType": "water", "stylers": [{ "color": "#193341" }] }]).')
+    return
+  }
+  const next = { ...paletteDraft() }
+  let applied = 0
+  const mapKeys: PaletteTokenKey[] = [
+    'water',
+    'waterOutline',
+    'waterway',
+    'land',
+    'green',
+    'motorway',
+    'roadMajor',
+    'roadMinor',
+    'roadCasing',
+    'buildings',
+    'label',
+    'labelHalo',
+  ]
+  for (const key of mapKeys) {
+    const val = parsed[key]
+    if (val) {
+      const hex = normalizeHex(val)
+      if (hex) {
+        next[key] = hex
+        applied += 1
+      }
+    }
+  }
+  paletteDraft.set(next)
+  if (formCategory() === 'community')
+    formCategory.set('snazzy')
+  snazzyFeedback.set(`Applied ${applied} colour token${applied === 1 ? '' : 's'} from Snazzy Maps JSON — preview updated live.`)
+  livePreviewDraft()
+}
+
+async function handleSaveTheme(event: Event): Promise<void> {
+  event.preventDefault()
+  if (saving())
+    return
+  studioError.set('')
+
   const name = formName().trim()
   if (name.length < 2) {
-    submitError.set('Please enter a theme name (at least 2 characters).')
+    studioError.set('Please enter a theme name (at least 2 characters).')
     return
   }
-  submitting.set(true)
+
+  if (!isSignedIn()) {
+    saveStudioDraft(buildCurrentDraft())
+    navigate(`/login?next=${encodeURIComponent('/themes?studio=draft')}`)
+    return
+  }
+
+  const p = paletteDraft()
+  const payload = {
+    name,
+    description: formDesc().trim(),
+    mode: formColorMode(),
+    category: formCategory(),
+    baseTheme: formBase(),
+    palette: {
+      background: p.land,
+      land: p.land,
+      water: p.water,
+      waterOutline: p.waterOutline,
+      waterway: p.waterway,
+      green: p.green,
+      motorway: p.motorway,
+      roadMajor: p.roadMajor,
+      roadMinor: p.roadMinor,
+      roadCasing: p.roadCasing,
+      buildings: p.buildings,
+      label: p.label,
+      labelHalo: p.labelHalo,
+    },
+    ...(formSnazzy().trim() ? { snazzyJson: formSnazzy().trim() } : {}),
+    tags: formTags().split(',').map(s => s.trim()).filter(Boolean),
+    sourceUrl: formSourceUrl().trim(),
+  }
+
+  saving.set(true)
   try {
-    const res = await submitCommunityTheme({
-      name,
-      description: formDesc().trim(),
-      mode: formMode(),
-      category: formCategory(),
-      baseTheme: formBase(),
-      palette: {
-        background: formLand(),
-        land: formLand(),
-        water: formWater(),
-        waterOutline: formWaterOutline(),
-        green: formGreen(),
-        roadMajor: formRoadMajor(),
-        roadMinor: formRoadMinor(),
-        buildings: formBuildings(),
-        label: formLabel(),
-      },
-      ...(formSnazzy().trim() ? { snazzyJson: formSnazzy().trim() } : {}),
-      tags: formTags().split(',').map(s => s.trim()).filter(Boolean),
-    })
+    const targetSlug = editingSlug()
+    const isEdit = studioMode() === 'edit' && Boolean(targetSlug)
+    const res = isEdit
+      ? await updateCommunityTheme(targetSlug!, payload)
+      : await submitCommunityTheme(payload)
+
     if (res.status === 401) {
-      navigate(`/login?next=${encodeURIComponent('/themes')}`)
+      saveStudioDraft(buildCurrentDraft())
+      navigate(`/login?next=${encodeURIComponent('/themes?studio=draft')}`)
       return
     }
-    if (res.status !== 201 || !res.data) {
-      submitError.set(res.error || 'Could not submit theme. Please check your colours and try again.')
+    if ((isEdit && res.status !== 200) || (!isEdit && res.status !== 201) || !res.data) {
+      studioError.set(res.error || 'Could not save theme. Please check your inputs and try again.')
       return
     }
-    themes.set([res.data, ...themes()])
-    modalOpen.set(false)
-    formName.set('')
-    formDesc.set('')
-    formTags.set('')
-    formSnazzy.set('')
-    selectTheme(res.data)
-    notice.set(`Published "${res.data.name}" to the gallery!`)
+
+    clearStudioDraft()
+    const saved = res.data
+    if (isEdit) {
+      themes.set(themes().map(t => t.slug === saved.slug ? saved : t))
+      notice.set(`Saved changes to "${saved.name}".`)
+    }
+    else {
+      themes.set([saved, ...themes()])
+      notice.set(`Published "${saved.name}" to the gallery!`)
+    }
+    studioOpen.set(false)
+    remixSourceName.set('')
+    editingSlug.set(null)
+    selectTheme(saved)
   }
   finally {
-    submitting.set(false)
+    saving.set(false)
   }
 }
 
@@ -330,117 +729,573 @@ onMount(() => {
   if (mapEl.value && initial) {
     preview = mountThemePreview(mapEl.value, {
       apiKey: demoKey || '',
+      tiles: tilesUrl || undefined,
       initialTheme: initial,
       load: { map: () => import('ts-maps') },
-      onReady: () => mapReady.set(true),
+      onReady: () => {
+        mapReady.set(true)
+        if (studioOpen())
+          livePreviewDraft()
+      },
     })
   }
-  // Refresh live vote counts after hydration.
-  void fetchThemes({ sort: sortBy() }).then((fresh) => {
-    if (fresh.length)
-      themes.set(fresh)
+
+  // Handle deep-link studio triggers (`?studio=new`, `?studio=draft`, `?studio=edit`)
+  const params = new URLSearchParams(window.location.search)
+  const studioParam = (params.get('studio') || requestedStudio || '').toLowerCase()
+  if (studioParam === 'draft') {
+    const savedDraft = loadStudioDraft()
+    if (savedDraft) {
+      applyDraftToStudio(savedDraft)
+      notice.set('Restored your theme draft — click Publish when ready.')
+    }
+  }
+  else if (studioParam === 'new') {
+    openCreateStudio()
+  }
+  else if (studioParam === 'edit') {
+    const current = selectedTheme()
+    if (current?.canEdit)
+      openEditStudio(current)
+  }
+
+  // Refresh live vote counts, viewer auth state, and ownership after hydration.
+  void fetchGalleryState({ sort: sortBy() }).then(({ themes: fresh, viewer }) => {
+    isSignedIn.set(Boolean(viewer))
+    if (!fresh.length)
+      return
+    themes.set(fresh)
+    if (studioParam === 'edit' && !studioOpen()) {
+      const target = fresh.find(t => t.slug === selectedSlug())
+      if (target?.canEdit)
+        openEditStudio(target)
+    }
   }).catch(() => {})
 })
 
 onDestroy(() => {
+  if (previewTimer)
+    clearTimeout(previewTimer)
   preview?.destroy()
   preview = null
 })
 </script>
 
-<section class="mx-auto py-10 px-4 sm:px-6 max-w-6xl">
+<section class="mx-auto py-8 px-4 sm:px-6 max-w-6xl">
+  {{-- Page header --}}
   <div class="flex flex-wrap gap-4 items-end justify-between">
     <div class="max-w-2xl">
-      <p class="font-semibold text-accent text-xs tracking-wider uppercase">ts-maps Theme Gallery</p>
+      <p class="font-semibold text-accent text-xs tracking-wider uppercase">ts-maps Theme Gallery &amp; Studio</p>
       <h1 class="mt-2 font-semibold text-3xl text-fg tracking-tight sm:text-4xl">Beautiful map themes, ready in one line</h1>
-      <p class="mt-3 text-fg-muted text-base">
-        Explore built-in presets, popular Snazzy Maps classics, and community creations — every theme tuned for crisp waterways, 3D buildings, and instant <code class="px-1.5 py-0.5 text-fg text-xs bg-surface rounded">styles.mapshq(&#123; theme &#125;)</code> use.
+      <p class="mt-2.5 text-fg-muted text-sm sm:text-base leading-relaxed">
+        Preview built-in presets, Snazzy Maps classics, and community palettes live — or open the split-screen Studio to remix, import Snazzy JSON, and publish your own.
       </p>
     </div>
-    <div class="flex gap-2 items-center">
+    <div class="flex flex-wrap gap-2 items-center">
+      <button
+        :if="isSignedIn() && myThemesCount() > 0"
+        type="button"
+        @click="filterTab.set('mine')"
+        class="inline-flex gap-1.5 items-center px-3.5 py-2.5 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+        data-theme-my-shortcut
+      >
+        My themes
+        <span class="px-1.5 py-0.5 font-mono text-[11px] text-accent bg-accent-soft rounded-pill">{{ myThemesCount() }}</span>
+      </button>
       <button
         type="button"
-        @click="openSubmitModal"
+        @click="studioOpen() ? closeStudio() : openCreateStudio()"
         class="inline-flex gap-2 items-center px-4 py-2.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
         data-theme-submit-open
       >
         <span class="size-4 i-hugeicons-add-01" aria-hidden="true"></span>
-        Submit a theme
+        {{ studioOpen() ? 'Close Studio' : 'Create theme' }}
       </button>
     </div>
   </div>
 
-  <p :if="notice()" role="status" class="mt-4 px-4 py-2.5 text-fg text-sm bg-surface border border-line rounded-control">{{ notice() }}</p>
+  <p :if="notice()" role="status" class="flex items-center justify-between gap-3 mt-4 px-4 py-2.5 text-fg text-sm bg-surface border border-line rounded-control">
+    <span>{{ notice() }}</span>
+    <button type="button" @click="notice.set('')" class="text-fg-muted hover:text-fg text-xs" aria-label="Dismiss notice">✕</button>
+  </p>
   <p :if="errorMsg()" role="alert" class="mt-4 px-4 py-2.5 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ errorMsg() }}</p>
 
-  {{-- Live interactive preview hero --}}
-  <div class="grid gap-5 mt-8 lg:grid-cols-12">
-    <div class="lg:col-span-8">
-      <div class="overflow-hidden relative h-[420px] sm:h-[460px] bg-content border border-line rounded-panel">
+  {{-- Split-pane Live Map + Inspector / Studio --}}
+  <div ref="workspaceEl" class="grid gap-5 items-start mt-7 scroll-mt-20 lg:grid-cols-12">
+    {{-- Live interactive vector map --}}
+    <div class="lg:col-span-7 lg:sticky lg:top-20">
+      <div class="overflow-hidden relative h-[420px] sm:h-[500px] lg:h-[600px] bg-content border border-line rounded-panel">
         <div ref="mapEl" class="absolute inset-0" role="region" aria-label="Live theme preview map"></div>
-        <div class="flex flex-wrap gap-1.5 left-3 top-3 absolute z-20 p-1 bg-panel/85 border border-line rounded-pill backdrop-blur">
+
+        {{-- Top-left city switcher --}}
+        <div class="flex flex-wrap gap-1 left-3 top-3 absolute z-20 p-1 max-w-[calc(100%-7.5rem)] bg-panel/90 border border-line rounded-pill backdrop-blur shadow-sm">
           @foreach(['london', 'manhattan', 'paris', 'sf'] as cityId)
             <button
               type="button"
               @click="selectCity('{{ cityId }}')"
-              class="px-3 py-1.5 font-medium text-xs rounded-pill transition-colors"
+              class="px-2.5 py-1 font-medium text-xs rounded-pill transition-colors"
               :class="activeCity() === '{{ cityId }}' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg hover:bg-surface-hover'"
             >{{ cityId === 'london' ? 'London · Thames' : cityId === 'manhattan' ? 'Manhattan' : cityId === 'paris' ? 'Paris · Seine' : 'San Francisco' }}</button>
           @endforeach
         </div>
+
+        {{-- Top-right 2D/3D + Reset camera pills --}}
+        <div class="flex gap-1 right-3 top-3 absolute z-20 p-1 bg-panel/90 border border-line rounded-pill backdrop-blur shadow-sm">
+          <button
+            type="button"
+            @click="toggleTilt3D"
+            class="px-2.5 py-1 font-semibold text-xs rounded-pill transition-colors"
+            :class="tilt3D() ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg hover:bg-surface-hover'"
+            :aria-pressed="tilt3D() ? 'true' : 'false'"
+            title="Toggle 3D tilt view"
+            data-theme-toggle-3d
+          >{{ tilt3D() ? '3D' : '2D' }}</button>
+          <button
+            type="button"
+            @click="resetMapView"
+            class="px-2.5 py-1 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover rounded-pill transition-colors"
+            title="Reset map camera"
+          >Reset</button>
+        </div>
+
+        {{-- Bottom-left live preview status badge --}}
+        <div class="flex gap-2 items-center left-3 bottom-3 absolute z-20 px-3 py-1.5 text-xs bg-panel/90 border border-line rounded-pill backdrop-blur shadow-sm">
+          <span
+            class="size-2 rounded-full"
+            :class="studioOpen() ? 'bg-accent-solid' : 'bg-emerald-500'"
+            aria-hidden="true"
+          ></span>
+          <span :if="studioOpen()" class="font-medium text-fg">
+            Live Studio · {{ studioMode() === 'edit' ? `Editing ${formName() || 'theme'}` : (formName() || 'Unsaved draft') }}
+          </span>
+          <span :if="!studioOpen() && selectedTheme()" class="font-medium text-fg">
+            {{ selectedTheme().name }} · {{ selectedTheme().mode }}
+          </span>
+        </div>
       </div>
     </div>
 
-    <div class="flex flex-col justify-between p-5 bg-panel border border-line rounded-panel lg:col-span-4" :if="selectedTheme()">
-      <div>
-        <div class="flex gap-2 items-center justify-between">
+    {{-- Right Column: Theme Inspector (View Mode) --}}
+    <div
+      :if="!studioOpen() && selectedTheme()"
+      class="flex flex-col gap-4 p-5 bg-panel border border-line rounded-panel lg:col-span-5"
+      data-theme-inspector
+    >
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <div class="flex flex-wrap gap-1.5 items-center">
           <span class="px-2.5 py-0.5 font-semibold text-accent text-xs uppercase bg-accent-soft rounded-pill">
             {{ selectedTheme().source === 'snazzy' ? 'Snazzy Maps' : selectedTheme().source === 'community' ? 'Community' : 'Built-in' }}
           </span>
+          <span class="px-2 py-0.5 font-medium text-fg-muted text-xs capitalize bg-surface border border-line rounded-pill">
+            {{ selectedTheme().mode }}
+          </span>
+          <span :if="selectedTheme().canEdit" class="px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300 text-xs bg-emerald-500/10 border border-emerald-500/30 rounded-pill">
+            Yours
+          </span>
+        </div>
+        <button
+          type="button"
+          @click="handleVote(selectedTheme())"
+          :disabled="votingSlug() === selectedTheme().slug"
+          class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs border rounded-pill transition-colors"
+          :class="selectedTheme().voted ? 'bg-accent-solid text-accent-ink border-transparent' : 'bg-surface text-fg border-line hover:bg-surface-hover'"
+          data-theme-vote-active
+        >
+          <span aria-hidden="true">▲</span>
+          <span>{{ selectedTheme().votesCount }}</span>
+        </button>
+      </div>
+
+      <div>
+        <h2 class="font-semibold text-fg text-xl leading-snug" data-theme-inspector-title>{{ selectedTheme().name }}</h2>
+        <p class="flex flex-wrap gap-x-2 gap-y-0.5 items-center mt-1 text-fg-muted text-xs">
+          <span>by {{ selectedTheme().authorName }}</span>
+          <span aria-hidden="true">·</span>
+          <span>base: <code class="font-mono text-fg">{{ selectedTheme().baseTheme }}</code></span>
+          <a
+            :if="selectedTheme().sourceUrl"
+            :href="selectedTheme().sourceUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-accent hover:underline"
+          >Source ↗</a>
+        </p>
+        <p :if="selectedTheme().description" class="mt-2.5 text-fg-muted text-sm leading-relaxed">{{ selectedTheme().description }}</p>
+
+        <div :if="selectedTheme().tags.length > 0" class="flex flex-wrap gap-1.5 mt-3">
           <button
+            :for="tag in selectedTheme().tags"
             type="button"
-            @click="handleVote(selectedTheme())"
-            :disabled="votingSlug() === selectedTheme().slug"
-            class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs border rounded-pill transition-colors"
-            :class="selectedTheme().voted ? 'bg-accent-solid text-accent-ink border-transparent' : 'bg-surface text-fg border-line hover:bg-surface-hover'"
-            data-theme-vote-active
+            @click="applyTagFilter(tag)"
+            class="px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg bg-surface hover:bg-surface-hover border border-line rounded-pill transition-colors"
+          >#{{ tag }}</button>
+        </div>
+      </div>
+
+      {{-- Interactive Palette Swatches (click any to copy hex) --}}
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-medium text-fg-muted text-xs">Palette tokens <span class="font-normal opacity-75">(click to copy hex)</span></span>
+          <span
+            class="font-medium text-[11px]"
+            :class="activeWaterContrast() >= 24 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
+          >{{ activeWaterContrast() >= 24 ? '✓ Crisp waterways' : 'Low water contrast' }}</span>
+        </div>
+        <div class="grid gap-1.5 grid-cols-2">
+          <button
+            :for="swatch in INSPECTOR_SWATCHES"
+            type="button"
+            @click="copySwatchHex(swatch.key, swatchColor(swatch.key))"
+            class="flex gap-2 items-center px-2.5 py-1.5 text-left bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
           >
-            <span aria-hidden="true">▲</span>
-            <span>{{ selectedTheme().votesCount }}</span>
+            <span
+              class="shrink-0 size-4 border border-line rounded-full"
+              :style="`background:${swatchColor(swatch.key)}`"
+              aria-hidden="true"
+            ></span>
+            <span class="min-w-0 flex-1 truncate text-fg text-xs">{{ swatch.label }}</span>
+            <span class="shrink-0 font-mono text-[11px] text-fg-muted">
+              {{ copiedKey() === `swatch:${swatch.key}` ? 'Copied!' : swatchColor(swatch.key) }}
+            </span>
           </button>
         </div>
-
-        <h2 class="mt-3 font-semibold text-fg text-xl">{{ selectedTheme().name }}</h2>
-        <p class="mt-1 text-fg-muted text-xs">by {{ selectedTheme().authorName }} · {{ selectedTheme().mode }} mode</p>
-        <p class="mt-3 text-fg-muted text-sm leading-relaxed">{{ selectedTheme().description }}</p>
-
-        <div class="flex gap-2 items-center mt-4" aria-label="Theme palette swatches">
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.water}`" title="Water"></span>
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.land}`" title="Land"></span>
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.green}`" title="Parks"></span>
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.roadMajor}`" title="Major roads"></span>
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.buildings}`" title="Buildings"></span>
-          <span class="size-7 border border-line rounded-full" :style="`background:${selectedTheme().palette.label}`" title="Labels"></span>
-        </div>
-
-        <pre class="overflow-x-auto mt-4 p-3 font-mono text-fg text-xs bg-surface border border-line rounded-control"><code>{{ selectedTheme().snippet }}</code></pre>
       </div>
 
-      <div class="flex gap-2 mt-4">
+      {{-- Code / JSON Tabs (wrapped cleanly, never clipped) --}}
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="flex gap-1 p-0.5 bg-surface border border-line rounded-control">
+            <button
+              type="button"
+              @click="codeTab.set('snippet')"
+              class="px-2.5 py-1 font-medium text-[11px] rounded transition-colors"
+              :class="codeTab() === 'snippet' ? 'bg-panel text-fg shadow-xs' : 'text-fg-muted hover:text-fg'"
+            >ts-maps</button>
+            <button
+              type="button"
+              @click="codeTab.set('json')"
+              class="px-2.5 py-1 font-medium text-[11px] rounded transition-colors"
+              :class="codeTab() === 'json' ? 'bg-panel text-fg shadow-xs' : 'text-fg-muted hover:text-fg'"
+            >Palette JSON</button>
+          </div>
+          <button
+            type="button"
+            @click="copyActiveCode"
+            class="font-medium text-accent text-xs hover:underline"
+            data-theme-copy-code
+          >{{ copiedKey() === `code:${selectedTheme().slug}` ? 'Copied!' : (codeTab() === 'json' ? 'Copy JSON' : 'Copy snippet') }}</button>
+        </div>
+        <pre class="overflow-y-auto max-h-44 p-3 font-mono text-fg text-xs leading-relaxed whitespace-pre-wrap break-words bg-surface border border-line rounded-control"><code>{{ activeCodeText() }}</code></pre>
+      </div>
+
+      {{-- Primary Actions: Remix + Share --}}
+      <div class="grid gap-2 grid-cols-2">
         <button
           type="button"
-          @click="copySnippet(selectedTheme())"
-          class="flex-1 px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+          @click="openRemixStudio(selectedTheme())"
+          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
+          data-theme-remix-btn
         >
-          {{ copiedSlug() === selectedTheme().slug ? 'Copied snippet!' : 'Copy ts-maps snippet' }}
+          Remix / Customize
         </button>
         <button
-          :if="selectedTheme().canDelete"
           type="button"
-          @click="handleDelete(selectedTheme())"
-          class="px-3 py-2 font-medium text-danger text-xs bg-danger-soft hover:opacity-90 border border-danger-line rounded-control"
-        >Delete</button>
+          @click="copyShareLink(selectedTheme())"
+          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+          data-theme-share-btn
+        >
+          {{ copiedKey() === `link:${selectedTheme().slug}` ? 'Link copied!' : 'Copy share link' }}
+        </button>
       </div>
+
+      {{-- Owner Edit & 2-Step Inline Delete Bar --}}
+      <div
+        :if="selectedTheme().canEdit || selectedTheme().canDelete"
+        class="pt-3 border-t border-line"
+      >
+        <div :if="confirmDeleteSlug() !== selectedTheme().slug" class="flex gap-2 items-center">
+          <button
+            :if="selectedTheme().canEdit"
+            type="button"
+            @click="openEditStudio(selectedTheme())"
+            class="flex-1 px-3 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+            data-theme-edit-btn
+          >Edit theme</button>
+          <button
+            :if="selectedTheme().canDelete"
+            type="button"
+            @click="confirmDeleteSlug.set(selectedTheme().slug)"
+            class="px-3 py-2 font-medium text-danger text-xs bg-danger-soft hover:opacity-90 border border-danger-line rounded-control transition-opacity"
+            data-theme-delete-btn
+          >Delete</button>
+        </div>
+
+        <div
+          :if="confirmDeleteSlug() === selectedTheme().slug"
+          class="flex flex-wrap gap-2 items-center justify-between p-2.5 bg-danger-soft border border-danger-line rounded-control"
+          data-theme-delete-confirm
+        >
+          <span class="font-medium text-danger-soft-ink text-xs">Delete "{{ selectedTheme().name }}"?</span>
+          <div class="flex gap-1.5">
+            <button
+              type="button"
+              @click="confirmDeleteSlug.set('')"
+              class="px-2.5 py-1 font-medium text-fg text-xs bg-panel border border-line rounded-control"
+            >Cancel</button>
+            <button
+              type="button"
+              @click="handleConfirmDelete(selectedTheme())"
+              :disabled="deletingSlug() === selectedTheme().slug"
+              class="px-2.5 py-1 font-medium text-white text-xs bg-red-600 hover:bg-red-700 rounded-control disabled:opacity-60"
+              data-theme-delete-confirm-btn
+            >{{ deletingSlug() === selectedTheme().slug ? 'Deleting...' : 'Confirm delete' }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{-- Right Column: Live Split-Pane Theme Studio (Create / Remix / Edit Mode) --}}
+    <div
+      :if="studioOpen()"
+      class="flex flex-col p-5 bg-panel border border-accent/60 rounded-panel shadow-sm lg:col-span-5"
+      data-theme-studio
+    >
+      <div class="flex gap-2 items-start justify-between pb-3 border-b border-line">
+        <div>
+          <span class="px-2 py-0.5 font-semibold text-accent text-[11px] uppercase bg-accent-soft rounded-pill">
+            {{ studioMode() === 'edit' ? 'Edit theme' : (remixSourceName() ? 'Remix theme' : 'New theme') }}
+          </span>
+          <h2 class="mt-1.5 font-semibold text-fg text-lg leading-snug" data-theme-studio-title>
+            {{ studioMode() === 'edit' ? `Editing "${formName() || 'theme'}"` : (remixSourceName() ? `Remix ${remixSourceName()}` : 'Theme Studio') }}
+          </h2>
+          <p class="mt-0.5 text-fg-muted text-xs">Every colour tweak previews live on the map beside you.</p>
+        </div>
+        <button
+          type="button"
+          @click="closeStudio"
+          class="px-2 py-1 text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+          aria-label="Close Studio"
+          data-theme-studio-close
+        >✕</button>
+      </div>
+
+      <p :if="!isSignedIn()" class="mt-3 px-3 py-2 text-fg-muted text-xs bg-surface border border-line rounded-control">
+        Preview freely right now — when you click <strong class="text-fg">Sign in to publish</strong>, we'll save your draft and bring you right back here.
+      </p>
+
+      <p :if="studioError()" role="alert" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ studioError() }}</p>
+      <p :if="snazzyFeedback()" role="status" class="mt-3 px-3 py-2 text-emerald-700 dark:text-emerald-300 text-xs bg-emerald-500/10 border border-emerald-500/30 rounded-control">{{ snazzyFeedback() }}</p>
+
+      <form @submit="handleSaveTheme" class="flex flex-col gap-3.5 mt-4">
+        {{-- Theme Name --}}
+        <div>
+          <label for="studio-name" class="block mb-1 font-medium text-fg-muted text-xs">Theme name</label>
+          <input
+            id="studio-name"
+            type="text"
+            required
+            minlength="2"
+            maxlength="80"
+            :model="formName"
+            placeholder="e.g. Kyoto Midnight"
+            class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control"
+            data-studio-name
+          >
+        </div>
+
+        {{-- Base Preset + Color Mode --}}
+        <div class="grid gap-2.5 grid-cols-12">
+          <div class="col-span-7">
+            <label for="studio-base" class="block mb-1 font-medium text-fg-muted text-xs">Base preset</label>
+            <select
+              id="studio-base"
+              :value="formBase()"
+              @change="seedStudioFromBase(($event.target as HTMLSelectElement).value)"
+              class="px-2.5 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
+              data-studio-base
+            >
+              <option :for="preset in builtinPresets()" :value="preset.slug">{{ preset.name }}</option>
+            </select>
+          </div>
+          <div class="col-span-5">
+            <span class="block mb-1 font-medium text-fg-muted text-xs">Mode</span>
+            <div class="grid grid-cols-2 gap-1 p-0.5 bg-surface border border-border rounded-control">
+              <button
+                type="button"
+                @click="formColorMode.set('dark'); livePreviewDraft()"
+                class="py-1.5 font-medium text-xs rounded transition-colors"
+                :class="formColorMode() === 'dark' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg'"
+              >Dark</button>
+              <button
+                type="button"
+                @click="formColorMode.set('light'); livePreviewDraft()"
+                class="py-1.5 font-medium text-xs rounded transition-colors"
+                :class="formColorMode() === 'light' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg'"
+              >Light</button>
+            </div>
+          </div>
+        </div>
+
+        {{-- Description --}}
+        <div>
+          <label for="studio-desc" class="block mb-1 font-medium text-fg-muted text-xs">Description</label>
+          <input
+            id="studio-desc"
+            type="text"
+            maxlength="400"
+            :model="formDesc"
+            placeholder="Short description of the mood and ideal use case"
+            class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control"
+            data-studio-desc
+          >
+        </div>
+
+        {{-- Live Waterway Contrast Meter --}}
+        <div
+          class="flex gap-2 items-center justify-between px-3 py-2 text-xs border rounded-control"
+          :class="activeWaterContrast() >= 24 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'"
+        >
+          <span class="font-medium">
+            {{ activeWaterContrast() >= 24 ? '✓ Crisp waterway contrast' : '⚠ Water is close to land' }}
+          </span>
+          <span class="font-mono text-[11px]">Δ {{ activeWaterContrast() }}</span>
+        </div>
+
+        {{-- Grouped Palette Controls (color picker + editable hex input) --}}
+        <div class="flex flex-col gap-3 max-h-[260px] overflow-y-auto pr-1">
+          <div :for="section in STUDIO_SECTIONS" class="flex flex-col gap-1.5">
+            <p class="font-semibold text-[11px] text-fg-muted tracking-wider uppercase">{{ section.title }}</p>
+            <div class="grid gap-1.5 grid-cols-2">
+              <div
+                :for="tok in section.tokens"
+                class="flex gap-1.5 items-center px-2 py-1.5 bg-surface border border-line rounded-control"
+              >
+                <input
+                  type="color"
+                  :value="tokenColor(tok.key)"
+                  @input="onColorPickerInput(tok.key, $event)"
+                  :aria-label="`${tok.label} colour picker`"
+                  class="shrink-0 size-6 p-0 bg-transparent border-0 rounded cursor-pointer"
+                  :data-studio-color="tok.key"
+                >
+                <div class="min-w-0 flex-1">
+                  <span class="block truncate text-[11px] text-fg-muted leading-none">{{ tok.label }}</span>
+                  <input
+                    type="text"
+                    maxlength="7"
+                    :value="tokenColor(tok.key)"
+                    @input="onHexInput(tok.key, $event)"
+                    @change="onHexInput(tok.key, $event)"
+                    :aria-label="`${tok.label} hex code`"
+                    class="mt-0.5 w-full font-mono text-fg text-xs bg-transparent border-0 p-0 focus:outline-none"
+                    :data-studio-hex="tok.key"
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {{-- Collapsible Snazzy Maps JSON Importer --}}
+        <div class="border border-line rounded-control bg-surface/60">
+          <button
+            type="button"
+            @click="snazzyOpen.set(!snazzyOpen())"
+            class="flex items-center justify-between w-full px-3 py-2 text-left font-medium text-fg text-xs hover:bg-surface-hover rounded-control transition-colors"
+            data-studio-snazzy-toggle
+          >
+            <span>Import Snazzy Maps JSON</span>
+            <span class="text-fg-muted">{{ snazzyOpen() ? '−' : '+' }}</span>
+          </button>
+          <div :if="snazzyOpen()" class="px-3 pb-3 flex flex-col gap-2">
+            <textarea
+              id="studio-snazzy"
+              rows="3"
+              :model="formSnazzy"
+              placeholder='[{"featureType":"water","elementType":"geometry","stylers":[{"color":"#193341"}]}]'
+              aria-label="Snazzy Maps JSON style array"
+              class="px-2.5 py-2 w-full font-mono text-fg text-xs bg-panel border border-border rounded-control"
+              data-studio-snazzy-input
+            ></textarea>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                @click="importSnazzyIntoStudio"
+                class="px-3 py-1.5 font-medium text-accent text-xs bg-accent-soft hover:opacity-90 rounded-control"
+                data-studio-snazzy-apply
+              >Apply Snazzy JSON to map</button>
+            </div>
+          </div>
+        </div>
+
+        {{-- Category + Tags + Source URL --}}
+        <div class="grid gap-2.5 grid-cols-2">
+          <div>
+            <label for="studio-category" class="block mb-1 font-medium text-fg-muted text-xs">Category</label>
+            <select
+              id="studio-category"
+              :model="formCategory"
+              class="px-2.5 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
+            >
+              <option value="community">Community</option>
+              <option value="snazzy">Snazzy Maps</option>
+              <option value="dark">Dark</option>
+              <option value="minimal">Minimal</option>
+              <option value="vibrant">Vibrant</option>
+              <option value="retro">Retro</option>
+              <option value="nature">Nature</option>
+            </select>
+          </div>
+          <div>
+            <label for="studio-tags" class="block mb-1 font-medium text-fg-muted text-xs">Tags</label>
+            <input
+              id="studio-tags"
+              type="text"
+              :model="formTags"
+              placeholder="minimal, twilight, neon"
+              class="px-2.5 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
+              data-studio-tags
+            >
+          </div>
+        </div>
+
+        <div>
+          <label for="studio-source-url" class="block mb-1 font-medium text-fg-muted text-xs">Inspiration / source URL <span class="font-normal opacity-75">(optional)</span></label>
+          <input
+            id="studio-source-url"
+            type="url"
+            maxlength="255"
+            :model="formSourceUrl"
+            placeholder="https://snazzymaps.com/style/..."
+            class="px-3 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
+            data-studio-source-url
+          >
+        </div>
+
+        {{-- Studio Action Footer --}}
+        <div class="flex flex-wrap gap-2 items-center justify-between pt-3 border-t border-line">
+          <button
+            type="button"
+            @click="resetStudioColors"
+            class="px-3 py-2 font-medium text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+          >Reset colours</button>
+          <div class="flex gap-2 items-center">
+            <button
+              type="button"
+              @click="closeStudio"
+              class="px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+            >Cancel</button>
+            <button
+              type="submit"
+              :disabled="saving()"
+              class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 transition-colors"
+              data-theme-studio-submit
+            >
+              {{ saving() ? (studioMode() === 'edit' ? 'Saving...' : 'Publishing...') : (!isSignedIn() ? 'Sign in to publish' : (studioMode() === 'edit' ? 'Save changes' : 'Publish theme')) }}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -464,16 +1319,31 @@ onDestroy(() => {
           :class="filterTab() === '{{ tab.id }}' ? 'bg-accent-solid text-accent-ink' : 'bg-surface text-fg-muted hover:text-fg'"
         >{{ tab.label }}</button>
       @endforeach
+      <button
+        :if="isSignedIn()"
+        type="button"
+        role="tab"
+        @click="filterTab.set('mine')"
+        :aria-selected="filterTab() === 'mine' ? 'true' : 'false'"
+        class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs rounded-pill transition-colors"
+        :class="filterTab() === 'mine' ? 'bg-accent-solid text-accent-ink' : 'bg-surface text-fg-muted hover:text-fg'"
+        data-theme-tab-mine
+      >
+        <span>My themes</span>
+        <span class="font-mono text-[10px] opacity-80">{{ myThemesCount() }}</span>
+      </button>
     </div>
 
     <div class="flex flex-wrap gap-2 items-center">
-      <input
-        type="search"
-        :model="searchQuery"
-        placeholder="Search themes..."
-        aria-label="Search themes"
-        class="px-3 py-1.5 w-48 text-fg text-xs bg-surface border border-border rounded-control"
-      >
+      <div class="relative">
+        <input
+          type="search"
+          :model="searchQuery"
+          placeholder="Search themes or tags..."
+          aria-label="Search themes"
+          class="px-3 py-1.5 w-52 text-fg text-xs bg-surface border border-border rounded-control"
+        >
+      </div>
       <select
         :model="sortBy"
         aria-label="Sort themes"
@@ -486,18 +1356,43 @@ onDestroy(() => {
     </div>
   </div>
 
+  {{-- Empty State --}}
+  <div
+    :if="filteredThemes().length === 0"
+    class="flex flex-col items-center justify-center gap-3 mt-8 py-12 px-6 text-center bg-panel border border-line rounded-panel"
+  >
+    <p class="font-medium text-fg text-base">
+      {{ filterTab() === 'mine' ? 'You haven\'t published a theme yet' : 'No themes match your current filters' }}
+    </p>
+    <p class="max-w-md text-fg-muted text-sm">
+      {{ filterTab() === 'mine' ? 'Open the live Theme Studio to remix any preset or import a Snazzy Maps JSON array.' : 'Try clearing your search query or switching categories.' }}
+    </p>
+    <button
+      :if="filterTab() === 'mine'"
+      type="button"
+      @click="openCreateStudio"
+      class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control"
+    >Create your first theme</button>
+    <button
+      :if="filterTab() !== 'mine'"
+      type="button"
+      @click="clearFilters"
+      class="px-4 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+    >Reset filters</button>
+  </div>
+
   {{-- Theme cards grid --}}
-  <div class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3" data-theme-grid>
+  <div :if="filteredThemes().length > 0" class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3" data-theme-grid>
     <article
       :for="item in filteredThemes()"
       class="flex flex-col justify-between p-4 bg-panel border rounded-panel transition-colors cursor-pointer"
       :class="selectedSlug() === item.slug ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong'"
-      @click="selectTheme(item)"
+      @click="selectTheme(item, true)"
       :data-theme-card="item.slug"
     >
       <div>
         {{-- Mini map colour strip preview --}}
-        <div class="overflow-hidden grid grid-cols-5 h-16 border border-line rounded-control" aria-hidden="true">
+        <div class="overflow-hidden relative grid grid-cols-5 h-16 border border-line rounded-control" aria-hidden="true">
           <div :style="`background:${item.palette.water}`"></div>
           <div :style="`background:${item.palette.land}`"></div>
           <div :style="`background:${item.palette.green}`"></div>
@@ -506,8 +1401,11 @@ onDestroy(() => {
         </div>
 
         <div class="flex gap-2 items-start justify-between mt-3">
-          <div>
-            <h3 class="font-semibold text-base text-fg leading-snug">{{ item.name }}</h3>
+          <div class="min-w-0">
+            <div class="flex gap-1.5 items-center">
+              <h3 class="truncate font-semibold text-base text-fg leading-snug">{{ item.name }}</h3>
+              <span :if="item.canEdit" class="shrink-0 px-1.5 py-0.5 font-medium text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 rounded-pill">Yours</span>
+            </div>
             <p class="mt-0.5 text-fg-muted text-xs">{{ item.authorName }} · {{ item.mode }}</p>
           </div>
           <button
@@ -530,110 +1428,24 @@ onDestroy(() => {
         <span class="px-2 py-0.5 font-medium text-[11px] text-fg-muted bg-surface rounded-pill">
           {{ item.source === 'snazzy' ? 'Snazzy Maps' : item.source === 'community' ? 'Community' : 'Built-in' }}
         </span>
-        <span class="font-medium text-accent text-xs">{{ selectedSlug() === item.slug ? 'Previewing' : 'Preview →' }}</span>
+        <div class="flex gap-2 items-center">
+          <button
+            :if="item.canEdit"
+            type="button"
+            @click.stop="openEditStudio(item)"
+            class="px-2 py-0.5 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+            :data-card-edit="item.slug"
+          >Edit</button>
+          <button
+            type="button"
+            @click.stop="openRemixStudio(item)"
+            class="px-2 py-0.5 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover rounded-control transition-colors"
+            :data-card-remix="item.slug"
+          >Remix</button>
+          <span class="font-medium text-accent text-xs">{{ selectedSlug() === item.slug ? 'Viewing' : 'View →' }}</span>
+        </div>
       </div>
     </article>
   </div>
 </section>
-
-{{-- Submit Community Theme / Snazzy Maps JSON Modal --}}
-<div
-  :if="modalOpen()"
-  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="submit-theme-title"
->
-  <div class="overflow-y-auto p-6 w-full max-w-xl max-h-[90vh] bg-panel border border-line rounded-panel shadow-2xl">
-    <div class="flex items-center justify-between">
-      <h2 id="submit-theme-title" class="font-semibold text-fg text-lg">Submit a map theme</h2>
-      <button type="button" @click="closeSubmitModal" class="px-2 py-1 text-fg-muted hover:text-fg text-sm rounded-control" aria-label="Close">✕</button>
-    </div>
-    <p class="mt-1 text-fg-muted text-xs">Customize any base palette below or paste a Snazzy Maps JSON style array — changes preview live on the map behind this dialog.</p>
-
-    <p :if="submitError()" role="alert" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ submitError() }}</p>
-
-    <form @submit="handleSubmitTheme" class="flex flex-col gap-4 mt-4">
-      <div class="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label for="theme-name" class="block mb-1 font-medium text-fg-muted text-xs">Theme name</label>
-          <input id="theme-name" type="text" required minlength="2" maxlength="80" :model="formName" placeholder="e.g. Kyoto Dusk" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-        </div>
-        <div>
-          <label for="theme-base" class="block mb-1 font-medium text-fg-muted text-xs">Base preset</label>
-          <select id="theme-base" :value="formBase()" @change="seedFormFromBase($event.target.value)" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-            <option value="midnight-commander">Midnight Commander (Snazzy)</option>
-            <option value="subtle-grayscale">Subtle Grayscale (Snazzy)</option>
-            <option value="nord">Nord</option>
-            <option value="retro">Retro Atlas (Snazzy)</option>
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label for="theme-desc" class="block mb-1 font-medium text-fg-muted text-xs">Description</label>
-        <input id="theme-desc" type="text" maxlength="400" :model="formDesc" placeholder="Short description of the mood and ideal use case" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-      </div>
-
-      {{-- Colour pickers --}}
-      <div class="grid gap-3 grid-cols-2 sm:grid-cols-4">
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Water
-          <input type="color" :model="formWater" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Shoreline
-          <input type="color" :model="formWaterOutline" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Land
-          <input type="color" :model="formLand" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Parks
-          <input type="color" :model="formGreen" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Major roads
-          <input type="color" :model="formRoadMajor" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Minor roads
-          <input type="color" :model="formRoadMinor" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Buildings
-          <input type="color" :model="formBuildings" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-        <label class="flex flex-col gap-1 text-fg-muted text-xs">
-          Labels
-          <input type="color" :model="formLabel" @input="livePreviewDraft" class="w-full h-9 bg-surface border border-border rounded-control cursor-pointer">
-        </label>
-      </div>
-
-      {{-- Optional Snazzy Maps JSON importer --}}
-      <div>
-        <div class="flex items-center justify-between mb-1">
-          <label for="theme-snazzy" class="font-medium text-fg-muted text-xs">Optional: Import Snazzy Maps JSON</label>
-          <button type="button" @click="importSnazzyIntoForm" class="font-medium text-accent text-xs hover:underline">Apply JSON to pickers</button>
-        </div>
-        <textarea id="theme-snazzy" rows="3" :model="formSnazzy" placeholder='[{"featureType":"water","elementType":"geometry","stylers":[{"color":"#193341"}]}]' class="px-3 py-2 w-full font-mono text-fg text-xs bg-surface border border-border rounded-control"></textarea>
-      </div>
-
-      <div>
-        <label for="theme-tags" class="block mb-1 font-medium text-fg-muted text-xs">Tags (comma separated)</label>
-        <input id="theme-tags" type="text" :model="formTags" placeholder="dark, minimal, neon" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-      </div>
-
-      <div class="flex gap-2 justify-end pt-2">
-        <button type="button" @click="closeSubmitModal" class="px-4 py-2 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-line rounded-control">Cancel</button>
-        <button type="submit" :disabled="submitting()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">
-          {{ submitting() ? 'Publishing...' : 'Publish theme' }}
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
 @endsection

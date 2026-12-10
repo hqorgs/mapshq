@@ -24,11 +24,26 @@ interface CustomStyleItem {
   url: string
 }
 
+interface CommunityThemeSummary {
+  slug: string
+  name: string
+  mode: 'light' | 'dark'
+  votesCount: number
+  palette: {
+    water: string
+    land: string
+    green: string
+    roadMajor: string
+    buildings: string
+  }
+}
+
 const loading = state(true)
 const busy = state(false)
 const error = state('')
 const notice = state('')
 const stylesList = state<CustomStyleItem[]>([])
+const communityThemes = state<CommunityThemeSummary[]>([])
 const used = state(0)
 const limit = state<number | null>(null)
 
@@ -109,8 +124,20 @@ async function removeStyle(id: number) {
   }
 }
 
+async function loadCommunityThemes() {
+  try {
+    const res = await fetch('/api/themes?mine=1', { credentials: 'same-origin' })
+    if (!res.ok)
+      return
+    const body = await res.json() as { data?: CommunityThemeSummary[] }
+    communityThemes.set(body.data || [])
+  }
+  catch {}
+}
+
 onMount(() => {
   void loadStyles()
+  void loadCommunityThemes()
 })
 </script>
 
@@ -179,6 +206,44 @@ onMount(() => {
         </div>
       </li>
     </ul>
+  </section>
+
+  <section class="p-5 bg-surface border border-line rounded-panel">
+    <div class="flex flex-wrap gap-3 items-center justify-between">
+      <div>
+        <h2 class="font-medium text-base text-fg">Community ts-maps themes</h2>
+        <p class="mt-0.5 text-fg-muted text-xs">Publish and edit shareable palette themes or Snazzy Maps imports in the live split-screen Theme Studio.</p>
+      </div>
+      <div class="flex gap-2 items-center">
+        <a href="/themes" data-no-router class="px-3 py-1.5 font-medium text-fg text-xs bg-field hover:bg-surface-hover border border-line rounded-control">Browse gallery</a>
+        <a href="/themes?studio=new" data-no-router class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create theme</a>
+      </div>
+    </div>
+
+    <ul :if="communityThemes().length > 0" class="divide-line divide-y mt-4 border-t border-line">
+      <li :for="t in communityThemes()" class="flex flex-wrap gap-3 items-center justify-between py-3">
+        <div class="flex gap-3 items-center">
+          <div class="overflow-hidden grid grid-cols-5 w-16 h-6 border border-line rounded-control" aria-hidden="true">
+            <div :style="`background:${t.palette.water}`"></div>
+            <div :style="`background:${t.palette.land}`"></div>
+            <div :style="`background:${t.palette.green}`"></div>
+            <div :style="`background:${t.palette.roadMajor}`"></div>
+            <div :style="`background:${t.palette.buildings}`"></div>
+          </div>
+          <div>
+            <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="font-medium text-fg text-sm hover:underline">{{ t.name }}</a>
+            <p class="text-fg-muted text-xs">{{ t.mode }} mode · ▲ {{ t.votesCount }}</p>
+          </div>
+        </div>
+        <div class="flex gap-2 items-center">
+          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">View</a>
+          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}&studio=edit`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">Edit in Studio</a>
+        </div>
+      </li>
+    </ul>
+    <p :if="communityThemes().length === 0" class="mt-3 text-fg-muted text-xs">
+      You haven't published any community themes yet. Use the Theme Studio to design or import from Snazzy Maps and share with the community.
+    </p>
   </section>
 </div>
 @endsection
