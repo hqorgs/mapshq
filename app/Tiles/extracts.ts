@@ -113,16 +113,24 @@ export interface CutExtractResult {
  */
 export async function cutPmtilesExtract(options: CutExtractOptions): Promise<CutExtractResult> {
   const source = sourceFromLocation(options.sourceLocation)
-  const archive = new PMTiles(source)
-  const header = await archive.getHeader()
-  const coords = tilesInBbox(options.bbox, options.minZoom, options.maxZoom)
+  let header: Awaited<ReturnType<PMTiles['getHeader']>>
   const tiles: Array<{ z: number, x: number, y: number, data: Uint8Array }> = []
 
-  for (const c of coords) {
-    const res = await archive.getTile(c.z, c.x, c.y)
-    if (res && res.data.byteLength > 0) {
-      tiles.push({ z: c.z, x: c.x, y: c.y, data: new Uint8Array(res.data) })
+  try {
+    const archive = new PMTiles(source)
+    header = await archive.getHeader()
+    const coords = tilesInBbox(options.bbox, options.minZoom, options.maxZoom)
+
+    for (const c of coords) {
+      const res = await archive.getTile(c.z, c.x, c.y)
+      if (res && res.data.byteLength > 0) {
+        tiles.push({ z: c.z, x: c.x, y: c.y, data: new Uint8Array(res.data) })
+      }
     }
+  }
+  finally {
+    if ('close' in source && typeof source.close === 'function')
+      await source.close()
   }
 
   if (tiles.length === 0)

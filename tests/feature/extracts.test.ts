@@ -144,18 +144,24 @@ describe('regional PMTiles extracts (#171)', () => {
     // Open the cut file with PMTiles and verify EVERY tile is byte-identical to planet!
     const updatedRow = await Extract.where('public_id', created.id).first()
     expect(updatedRow?.storagePath && existsSync(updatedRow.storagePath)).toBe(true)
-    const planetReader = new PMTiles(new FileSource(planetFile))
+    const planetSource = new FileSource(planetFile)
+    const planetReader = new PMTiles(planetSource)
     const extractBytes = new Uint8Array(readFileSync(updatedRow!.storagePath!))
     const extractReader = new PMTiles(new BytesSource(extractBytes))
     const meta = await extractReader.getMetadata() as Record<string, unknown>
     expect(String(meta.attribution)).toContain('OpenStreetMap')
     expect(meta.planet_date).toBe('2026-12-01')
 
-    for (const coord of [{ z: 0, x: 0, y: 0 }, { z: 1, x: 1, y: 0 }, { z: 2, x: 2, y: 1 }]) {
-      const expected = await planetReader.getTile(coord.z, coord.x, coord.y)
-      const actual = await extractReader.getTile(coord.z, coord.x, coord.y)
-      expect(actual).toBeDefined()
-      expect(Buffer.from(actual!.data)).toEqual(Buffer.from(expected!.data))
+    try {
+      for (const coord of [{ z: 0, x: 0, y: 0 }, { z: 1, x: 1, y: 0 }, { z: 2, x: 2, y: 1 }]) {
+        const expected = await planetReader.getTile(coord.z, coord.x, coord.y)
+        const actual = await extractReader.getTile(coord.z, coord.x, coord.y)
+        expect(actual).toBeDefined()
+        expect(Buffer.from(actual!.data)).toEqual(Buffer.from(expected!.data))
+      }
+    }
+    finally {
+      await planetSource.close()
     }
     // Outside-bbox tile (2, 0, 3) is NOT present in the Luxembourg extract
     const outside = await extractReader.getTile(2, 0, 3)
