@@ -11,7 +11,7 @@ import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
  * request the page made on the visitor's behalf.
  */
 
-interface Seen { path: string, cookie: string | null, accept: string | null }
+interface Seen { path: string, cookie: string | null, accept: string | null, dest: string | null }
 
 let answer: { status: number, body: unknown } = { status: 403, body: {} }
 const seen: Seen[] = []
@@ -23,7 +23,7 @@ beforeAll(() => {
     port: 0,
     hostname: '127.0.0.1',
     fetch(req) {
-      seen.push({ path: new URL(req.url).pathname, cookie: req.headers.get('cookie'), accept: req.headers.get('accept') })
+      seen.push({ path: new URL(req.url).pathname, cookie: req.headers.get('cookie'), accept: req.headers.get('accept'), dest: req.headers.get('sec-fetch-dest') })
       return Response.json(answer.body, { status: answer.status })
     },
   })
@@ -46,7 +46,8 @@ async function renderBilling(request?: Request): Promise<string> {
 }
 
 function pageRequest(): Request {
-  return new Request('http://mapshq.test/dashboard/billing', { headers: { cookie: 'stacks_session=abc%2Fdef; theme=dark', accept: 'text/html' } })
+  // As a browser tab sends it: a document navigation.
+  return new Request('http://mapshq.test/dashboard/billing', { headers: { 'cookie': 'stacks_session=abc%2Fdef; theme=dark', 'accept': 'text/html', 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate', 'upgrade-insecure-requests': '1' } })
 }
 
 /** The forbidden panel's markup, opening tag to its close. */
@@ -67,7 +68,8 @@ describe('billing page gate (#123, #130)', () => {
     answer = { status: 403, body: { error: 'Verify your email address to manage billing.' } }
     const panel = forbiddenPanel(await renderBilling(pageRequest()))
 
-    expect(seen).toEqual([{ path: '/api/billing', cookie: 'stacks_session=abc%2Fdef; theme=dark', accept: 'application/json' }])
+    // Sent as the page's fetch, not as the navigation it came from.
+    expect(seen).toEqual([{ path: '/api/billing', cookie: 'stacks_session=abc%2Fdef; theme=dark', accept: 'application/json', dest: 'empty' }])
     const open = openingTag(panel, 'data-billing="forbidden"')
     expect(open).toContain('x-no-cloak')
     expect(open).not.toMatch(/\sx-cloak(?=[\s>])/)

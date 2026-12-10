@@ -8,8 +8,8 @@
  * here, it is in the HTML the server sends.
  *
  * The request goes through `proxyToBackend`, the call the site's own `/api`
- * proxy makes, with the page request's headers, so it reaches the API exactly
- * as the browser's fetch would: the same session cookie, the same forwarded
+ * proxy makes, with the page request's headers as the page's own fetch would
+ * send them, so it reaches the API exactly as the browser's fetch would: the same session cookie, the same forwarded
  * address, and the API's middleware (verified email, two-factor, the team role,
  * accepted terms) deciding, not a copy of it here.
  */
@@ -35,7 +35,18 @@ export async function billingGate(page: Request | undefined, apiBase: string | n
   if (!page || !apiBase)
     return null
   const headers = new Headers(page.headers)
+  // The page request is a navigation; the call is the page's fetch. Its fetch
+  // metadata says so, or the API takes it for a document load (the router
+  // renders HTML for `Sec-Fetch-Dest: document`) and answers as it would a
+  // browser tab instead of with the JSON the page reads.
+  for (const name of [...headers.keys()]) {
+    if (name.startsWith('sec-fetch-') || name.startsWith('x-stx-') || name === 'upgrade-insecure-requests')
+      headers.delete(name)
+  }
   headers.set('accept', 'application/json')
+  headers.set('sec-fetch-dest', 'empty')
+  headers.set('sec-fetch-mode', 'cors')
+  headers.set('sec-fetch-site', 'same-origin')
   try {
     const res = await proxyToBackend(new Request(new URL('/api/billing', page.url), { headers }), apiBase, undefined, page, { timeoutMs: GATE_TIMEOUT_MS })
     if (res.status !== 200 && res.status !== 403)

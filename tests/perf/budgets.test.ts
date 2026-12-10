@@ -334,7 +334,8 @@ describe('performance budgets (#130)', () => {
   describe('the largest paint is in the HTML, signed in', () => {
     /** The page and every script it links, as one text to search. */
     async function served(route: string): Promise<{ html: string, scripts: string }> {
-      const res = await fetch(new URL(route, base), { redirect: 'manual', headers: { Accept: 'text/html', Cookie: await session() } })
+      // As a browser tab asks for it: a navigation, which a page's own calls must not pass on to the API.
+      const res = await fetch(new URL(route, base), { redirect: 'manual', headers: { 'Accept': 'text/html', 'Cookie': await session(), 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate' } })
       expect(res.status).toBe(200)
       const html = await res.text()
       const linked = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]!)
