@@ -132,6 +132,14 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: bun install --frozen-lockfile
 
+      # Keep the live marketing site, docs, and drop-in autocomplete bundle on
+      # the latest published ts-maps release without requiring a manual bump.
+      - name: Refresh ts-maps to latest
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          bun update ts-maps
+          bun scripts/build-dropin.ts
+
       # One social card per public page (#129), from config/images.ts. The
       # cards are not in git (public/social is ignored); the deploy ships the
       # working tree, so drawing them here is what puts them on the server.
