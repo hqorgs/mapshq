@@ -3181,6 +3181,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * PATCH /api/themes/{slug}
+   */
+  patchThemesSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "PATCH", "/api/themes/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/themes/{slug}/vote
    */
   postThemesSlugVote(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {

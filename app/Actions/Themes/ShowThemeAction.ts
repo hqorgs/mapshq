@@ -1,5 +1,5 @@
 import { Action } from '@stacksjs/actions/runtime'
-import { authenticatedUser } from '@stacksjs/auth/middleware'
+import { optionalRequestUser } from '@stacksjs/auth/middleware'
 import { getTraceId, response } from '@stacksjs/router'
 import { ApiError, problemResponse } from '../../Support/ApiError'
 import { findGalleryTheme } from '../../Themes/catalog'
@@ -15,7 +15,7 @@ export default new Action({
       const slug = String((request as any).params?.slug ?? '').trim().toLowerCase()
       if (!slug)
         throw new ApiError('not_found', 'Theme not found')
-      const user = await authenticatedUser(request as never).catch(() => null)
+      const user = await optionalRequestUser(request as never).catch(() => null)
       const theme = await findGalleryTheme(slug, user?.id ? Number(user.id) : null)
       if (!theme)
         throw new ApiError('not_found', `Theme "${slug}" not found`)

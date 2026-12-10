@@ -307,6 +307,7 @@ route.group({ prefix: '/themes' }, () => {
   route.get('/', 'Actions/Themes/ListThemesAction').middleware('throttle:120,1')
   route.get('/{slug}', 'Actions/Themes/ShowThemeAction').middleware('throttle:120,1')
   route.post('/', 'Actions/Themes/SubmitThemeAction').middleware(['auth']).rateLimit(10, 'hour')
+  route.patch('/{slug}', 'Actions/Themes/UpdateThemeAction').middleware(['auth']).rateLimit(30, 'minute')
   route.post('/{slug}/vote', 'Actions/Themes/VoteThemeAction').middleware(['auth']).rateLimit(60, 'minute')
   route.delete('/{slug}', 'Actions/Themes/DeleteThemeAction').middleware(['auth']).rateLimit(30, 'minute')
 })

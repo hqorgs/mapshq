@@ -1,4 +1,5 @@
 import type { BuiltinThemeId, Palette } from 'ts-maps'
+import type { GalleryCategory } from '../../Themes/catalog'
 import { Action } from '@stacksjs/actions/runtime'
 import { authenticatedUser } from '@stacksjs/auth/middleware'
 import { getTraceId, response } from '@stacksjs/router'
@@ -6,10 +7,14 @@ import { defineTheme, getTheme } from 'ts-maps'
 import MapTheme from '../../Models/MapTheme'
 import MapThemeVote from '../../Models/MapThemeVote'
 import { invalidParameter, problemResponse } from '../../Support/ApiError'
-import { findGalleryTheme, parseSnazzyRules, sanitizePaletteInput, slugifyTheme } from '../../Themes/catalog'
-
-type ThemeCategoryValue = 'default' | 'minimal' | 'dark' | 'vibrant' | 'retro' | 'nature' | 'snazzy' | 'community'
-const ALLOWED_CATEGORIES = new Set<ThemeCategoryValue>(['default', 'minimal', 'dark', 'vibrant', 'retro', 'nature', 'snazzy', 'community'])
+import {
+  ALLOWED_THEME_CATEGORIES,
+  findGalleryTheme,
+  normalizeThemeTags,
+  parseSnazzyRules,
+  sanitizePaletteInput,
+  slugifyTheme,
+} from '../../Themes/catalog'
 
 /** `POST /api/themes`: submit a custom or Snazzy-Maps-imported theme to the gallery. */
 export default new Action({
@@ -75,30 +80,20 @@ export default new Action({
         palette: mergedOverrides,
       })
 
-      const category: ThemeCategoryValue = typeof body.category === 'string' && ALLOWED_CATEGORIES.has(body.category as ThemeCategoryValue)
-        ? (body.category as ThemeCategoryValue)
+      const category: GalleryCategory = typeof body.category === 'string' && ALLOWED_THEME_CATEGORIES.has(body.category as GalleryCategory)
+        ? (body.category as GalleryCategory)
         : (body.snazzyJson ? 'snazzy' : 'community')
 
-      const rawTags = Array.isArray(body.tags)
-        ? body.tags
-        : typeof body.tags === 'string'
-          ? body.tags.split(',')
-          : []
-      const tags = [...new Set(
-        rawTags
-          .map(t => String(t).trim().toLowerCase().replace(/[^a-z0-9-]/g, ''))
-          .filter(t => t.length >= 2 && t.length <= 24),
-      )].slice(0, 5)
-      if (!tags.includes(resolved.mode))
-        tags.unshift(resolved.mode)
+      const tags = normalizeThemeTags(body.tags, resolved.mode)
 
       let sourceUrl: string | undefined
       if (typeof body.sourceUrl === 'string' && body.sourceUrl.trim()) {
         const candidate = body.sourceUrl.trim().slice(0, 255)
         try {
           const parsedUrl = new URL(candidate)
-          if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:')
-            sourceUrl = parsedUrl.toString()
+          if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:')
+            throw new Error('protocol')
+          sourceUrl = parsedUrl.toString()
         }
         catch {
           throw invalidParameter('sourceUrl', 'Source URL must be a valid http(s) URL')

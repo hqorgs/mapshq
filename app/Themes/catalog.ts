@@ -5,6 +5,7 @@ import MapThemeVote from '../Models/MapThemeVote'
 
 export type GalleryCategory = ThemeCategory | 'community'
 export type GallerySource = 'builtin' | 'snazzy' | 'community'
+export const ALLOWED_THEME_CATEGORIES = new Set<GalleryCategory>(['default', 'minimal', 'dark', 'vibrant', 'retro', 'nature', 'snazzy', 'community'])
 
 export interface GalleryTheme {
   id: string
@@ -22,9 +23,11 @@ export interface GalleryTheme {
   sourceUrl: string | null
   votesCount: number
   voted: boolean
+  canEdit: boolean
   canDelete: boolean
   featured: boolean
   createdAt: string | null
+  updatedAt: string | null
   snippet: string
 }
 
@@ -99,6 +102,23 @@ export function parseSnazzyRules(raw: unknown, base: 'light' | 'dark'): { palett
   return { palette: snazzyToPalette(rules as SnazzyStyleRule[], base) }
 }
 
+/** Normalize and deduplicate community theme tags. */
+export function normalizeThemeTags(raw: unknown, mode: 'light' | 'dark'): string[] {
+  const rawTags = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(',')
+      : []
+  const tags = [...new Set(
+    rawTags
+      .map(t => String(t).trim().toLowerCase().replace(/[^a-z0-9-]/g, ''))
+      .filter(t => t.length >= 2 && t.length <= 24),
+  )].slice(0, 5)
+  if (!tags.includes(mode))
+    tags.unshift(mode)
+  return tags
+}
+
 /** Build a copy-ready ts-maps usage snippet for any gallery theme. */
 export function themeSnippet(item: {
   slug: string
@@ -110,16 +130,25 @@ export function themeSnippet(item: {
   if (item.source !== 'community') {
     return `import { Map, styles } from 'ts-maps'\n\nnew Map('map', {\n  style: styles.mapshq({ key: 'YOUR_KEY', theme: '${item.slug}' }),\n})`
   }
-  const picks: Partial<Palette> = {
-    background: item.palette.background,
-    land: item.palette.land,
-    water: item.palette.water,
-    waterOutline: item.palette.waterOutline,
-    green: item.palette.green,
-    roadMajor: item.palette.roadMajor,
-    roadMinor: item.palette.roadMinor,
-    buildings: item.palette.buildings,
-    label: item.palette.label,
+  const base = getTheme(item.baseTheme)?.palette
+  const picks: Partial<Palette> = {}
+  for (const key of PALETTE_KEYS) {
+    const val = item.palette[key]
+    if (!val)
+      continue
+    if (!base || base[key]?.toLowerCase() !== val.toLowerCase())
+      picks[key] = val
+  }
+  if (Object.keys(picks).length === 0) {
+    picks.background = item.palette.background
+    picks.land = item.palette.land
+    picks.water = item.palette.water
+    picks.waterOutline = item.palette.waterOutline
+    picks.green = item.palette.green
+    picks.roadMajor = item.palette.roadMajor
+    picks.roadMinor = item.palette.roadMinor
+    picks.buildings = item.palette.buildings
+    picks.label = item.palette.label
   }
   return `import { Map, defineTheme, styles } from 'ts-maps'\n\nconst theme = defineTheme({\n  id: '${item.slug}',\n  name: '${item.name.replace(/'/g, '\\\'')}',\n  extends: '${item.baseTheme}',\n  palette: ${JSON.stringify(picks, null, 2).replace(/\n/g, '\n  ')},\n})\n\nnew Map('map', {\n  style: styles.mapshq({ key: 'YOUR_KEY', theme }),\n})`
 }
@@ -169,9 +198,11 @@ function builtinToGallery(def: ThemeDefinition, votesCount: number, voted: boole
     sourceUrl: source === 'snazzy' ? 'https://snazzymaps.com/' : null,
     votesCount,
     voted,
+    canEdit: false,
     canDelete: false,
     featured: def.id === 'dark' || def.id === 'light' || def.id === 'midnight-commander' || def.id === 'subtle-grayscale' || def.id === 'nord',
     createdAt: null,
+    updatedAt: null,
     snippet: '',
   }
   base.snippet = themeSnippet(base)
@@ -184,6 +215,7 @@ function rowToGallery(row: any, votesCount: number, voted: boolean, currentUserI
   const slug = String(row.slug)
   const name = String(row.name)
   const rowUserId = Number(row.userId ?? row.user_id ?? 0)
+  const rawSourceUrl = String(row.sourceUrl ?? row.source_url ?? '').trim()
   const item: GalleryTheme = {
     id: String(row.uuid ?? row.id),
     slug,
@@ -193,16 +225,18 @@ function rowToGallery(row: any, votesCount: number, voted: boolean, currentUserI
     category: (row.category || 'community') as GalleryCategory,
     source: 'community',
     authorName: String(row.authorName ?? row.author_name ?? 'Community'),
-    inspiration: row.sourceUrl || row.source_url ? 'Community submission' : null,
+    inspiration: rawSourceUrl ? 'Community submission' : null,
     baseTheme,
     palette,
     tags: parseTags(row.tags),
-    sourceUrl: (row.sourceUrl ?? row.source_url ?? null) as string | null,
+    sourceUrl: rawSourceUrl || null,
     votesCount,
     voted,
+    canEdit: currentUserId !== null && rowUserId === currentUserId,
     canDelete: currentUserId !== null && rowUserId === currentUserId,
     featured: Boolean(row.featured),
     createdAt: row.created_at ? String(row.created_at) : null,
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
     snippet: '',
   }
   item.snippet = themeSnippet(item)
@@ -214,6 +248,7 @@ export interface ListGalleryOptions {
   mode?: 'light' | 'dark'
   category?: string
   source?: string
+  mine?: boolean
   query?: string
   sort?: 'votes' | 'newest' | 'name'
 }
@@ -246,6 +281,8 @@ export async function listGalleryThemes(options: ListGalleryOptions = {}): Promi
   ]
 
   let filtered = items
+  if (options.mine)
+    filtered = filtered.filter(t => t.canEdit)
   if (options.mode === 'light' || options.mode === 'dark')
     filtered = filtered.filter(t => t.mode === options.mode)
   if (options.source && options.source !== 'all')
