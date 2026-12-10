@@ -32,8 +32,6 @@ import { minutesBetween, sendToOps, SUCCEEDED } from './BuildReport'
 import { WORKING_STATUSES } from './BuildState'
 import { BuildRefused } from './Orchestration'
 
-type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
-
 /** A build in one of these holds the refresh lock: it is queued, being built, or gated and waiting. */
 export const REFRESH_BLOCKING: readonly BuildStatus[] = ['queued', ...WORKING_STATUSES, 'gating']
 const RELEASE_ID = /^\d{4}-\d{2}-\d{2}\.\d+$/
@@ -86,8 +84,8 @@ export async function newestPinnedOverture(): Promise<string | null> {
   return versions.at(-1) ?? null
 }
 
-/** The build holding the refresh lock, if any. */
-export function blockingBuild(): Build | null {
+/** The build holding the refresh lock, if any: the record its query returns. */
+export function blockingBuild() {
   return IndexBuild.whereIn('status', [...REFRESH_BLOCKING]).orderBy('id', 'desc').first() ?? null
 }
 

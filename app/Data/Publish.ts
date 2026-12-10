@@ -72,7 +72,11 @@ export function releaseSources(dir: string): ManifestSource[] {
 }
 
 /** Writes the release's `manifest.json` from its files and the build's counts. */
-export async function writeReleaseManifest(build: Build, dir: string): Promise<ReleaseManifest> {
+/**
+ * Takes only what it reads, so any IndexBuild record will do: one from
+ * `loadBuild` and one from a query are typed differently by the ORM.
+ */
+export async function writeReleaseManifest(build: Pick<Build, 'id' | 'release'>, dir: string): Promise<ReleaseManifest> {
   const manifest = await buildManifest(dir, { release: String(build.release), countries: buildCounts(build.id as number), sources: releaseSources(dir) })
   writeManifest(dir, manifest)
   return manifest
