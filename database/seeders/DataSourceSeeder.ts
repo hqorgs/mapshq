@@ -49,7 +49,7 @@ export function loadCoverageMatrix(): CoverageMatrix {
 export const GLOBAL_GEONAMES_SOURCE = {
   slug: 'geonames-global',
   name: 'GeoNames (worldwide)',
-  country: 'GLOBAL',
+  country: 'ZZ',
   region: null as string | null,
   provider: 'geonames',
   tier: 'place',
@@ -75,7 +75,5 @@ export default class DataSourceSeeder extends Seeder {
       const { slug, ...values } = dataSourceRow(source)
       await DataSource.updateOrCreate({ slug: String(slug) }, values)
     }
-    const { slug: globalSlug, ...globalValues } = GLOBAL_GEONAMES_SOURCE
-    await DataSource.updateOrCreate({ slug: globalSlug }, { ...globalValues })
   }
 }
