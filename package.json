@@ -54,6 +54,8 @@
     "test:ui": "./buddy test:ui",
     "test:coverage": "./buddy test:coverage",
     "test:types": "./buddy test:types",
+    "bench": "./buddy bench:suite",
+    "bench:check": "./buddy bench:suite --check-budgets",
     "bud": "./buddy",
     "probe:integrations": "./buddy integrations:probe"
   },

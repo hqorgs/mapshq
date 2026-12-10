@@ -203,6 +203,9 @@ jobs:
       - name: Set Application Key
         run: bun buddy key:generate
 
+      - name: Hot-path benchmark budgets
+        run: bun test ./tests/perf/benchmarks.test.ts
+
       # tests/perf/budgets.test.ts migrates the suite's throwaway database and
       # starts the production site and API on it (NODE_ENV=production, minified
       # client code, no debug bar). It weighs every public route's JavaScript and,
