@@ -29,6 +29,7 @@ import { COVERAGE_LEVELS } from '../Models/CountryCoverage'
 import type { SourceCredit, SourceDates } from '../Search/attribution'
 import { creditLine, fillCredit } from '../Search/attribution'
 import { NATURAL_EARTH_CREDIT, readCountryShapes } from '../Data/CountryShapes'
+import { isoTime } from '../Admin/pipeline'
 import { readPointer } from '../Search/release'
 import { boundaryLookup } from '../Search/Lookup/BoundaryLookup'
 import { activeRelease, sourceCredits } from '../Search/runtime'
@@ -110,13 +111,15 @@ interface CoverageRow {
   places: number | string
   postcodes: number | string
   level: string
-  sources: string
-  round_trip: string | null
+  /** JSON text on SQLite; already decoded on Postgres, where the column is `jsonb`. */
+  sources: unknown
+  round_trip: unknown
 }
 
 interface BuildRow {
   id: number
-  finished_at: string | null
+  /** Text on SQLite, a `Date` on Postgres. */
+  finished_at: unknown
 }
 
 let cached: { key: string, at: number, value: Promise<CoverageReport> } | undefined
@@ -159,14 +162,22 @@ function countryName(code: string): string {
   }
 }
 
-function parseSlugs(raw: string | null | undefined): string[] {
+/** A JSON column's value: SQLite returns the text, Postgres (`jsonb`) the decoded value. Undefined when the text is not JSON. */
+function jsonColumn(raw: unknown): unknown {
+  if (typeof raw !== 'string')
+    return raw
   try {
-    const value = JSON.parse(raw ?? '[]') as unknown
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+    return JSON.parse(raw) as unknown
   }
   catch {
-    return []
+    return undefined
   }
+}
+
+/** The source slugs a coverage row names. */
+export function parseSlugs(raw: unknown): string[] {
+  const value = jsonColumn(raw)
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
 function presentSource(slug: string, credit: SourceCredit | undefined, matrixSource: CoverageSource | undefined, dates: ReadonlyMap<string, SourceDates> | undefined): ReportSource {
@@ -194,24 +205,12 @@ async function coverageRows(buildId: number): Promise<CoverageRow[]> {
 }
 
 /** The public part of a stored round trip; null when there is none or the level is not covered. */
-function roundTripSummary(raw: string | null | undefined): RoundTripSummary | null {
-  if (!raw) return null
-  try {
-    const rt = JSON.parse(raw) as Partial<CountryRoundTrip>
-    const full = rt.variants?.full
-    if (!full || typeof rt.sampled !== 'number') return null
-    return { sampled: rt.sampled, top1: full.top1, top5: full.top5, levelVerified: rt.levelVerified === true }
-  }
-  catch {
-    return null
-  }
-}
-
-function isoTimestamp(value: string | null | undefined): string | null {
-  if (!value)
-    return null
-  const date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(value) ? value : `${value.replace(' ', 'T')}Z`)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+export function roundTripSummary(raw: unknown): RoundTripSummary | null {
+  const rt = jsonColumn(raw) as Partial<CountryRoundTrip> | null | undefined
+  if (!rt || typeof rt !== 'object') return null
+  const full = rt.variants?.full
+  if (!full || typeof rt.sampled !== 'number') return null
+  return { sampled: rt.sampled, top1: full.top1, top5: full.top5, levelVerified: rt.levelVerified === true }
 }
 
 async function buildCoverageReport(): Promise<CoverageReport> {
@@ -221,7 +220,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
   const rows = build ? await coverageRows(build.id) : []
   const byCountry = new Map(rows.map(row => [row.country.toUpperCase(), row]))
   const matrixSources = new Map(MATRIX.sources.map(s => [s.slug, s]))
-  const updatedAt = isoTimestamp(build?.finished_at)
+  const updatedAt = isoTime(build?.finished_at)
   const boundaries = boundaryLookup()
 
   const codes = [...new Set([...MATRIX.countries.map(c => c.code), ...byCountry.keys()])]

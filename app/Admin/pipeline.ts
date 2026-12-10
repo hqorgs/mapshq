@@ -99,10 +99,15 @@ const LEVEL_RANK: Record<string, number> = COVERAGE_LEVEL_RANK
 
 const num = (v: unknown): number => Number(v ?? 0) || 0
 
-/** A database timestamp as ISO 8601 UTC, or null. */
+/**
+ * A database timestamp as ISO 8601 UTC, or null. SQLite hands timestamps back
+ * as text (`2026-11-20 08:30:00`, UTC); Postgres as a `Date`.
+ */
 export function isoTime(value: unknown): string | null {
   if (!value)
     return null
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? null : value.toISOString()
   const text = String(value)
   const date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
