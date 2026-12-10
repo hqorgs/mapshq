@@ -207,6 +207,8 @@ export const tsCloud: TsCloudConfig = {
         'bun install --frozen-lockfile',
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js queue:table',
+        'bun node_modules/@stacksjs/buddy/dist/cli.js seed --class DataSourceSeeder --skip-models || true',
+        'bun node_modules/@stacksjs/buddy/dist/cli.js maps:sample --preset global --release 2026-12-10-global --load --if-narrow || true',
       ],
       queues: [
         { connection: 'database', queue: 'default', processes: 1, timeout: 120, tries: 3, memory: 192 },

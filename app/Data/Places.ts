@@ -94,12 +94,15 @@ export interface PlacesResult {
   documents: StreetImportDocument[]
   /** Places kept per country. */
   counts: Record<string, number>
+  /** Approved DataSource slug used for each country's places. */
+  sourcesByCountry: Record<string, string>
 }
 
 /**
- * Place documents for `countries` from GeoNames tables. `sourceFor` names the
- * `DataSource` slug of a country's GeoNames source, or undefined when that
- * source may not be ingested (the country is then left out).
+ * Place documents for `countries` from GeoNames tables. Pass `['*']` to include
+ * every country in GeoNames whose `sourceFor` resolves to an approved source.
+ * `sourceFor` names the `DataSource` slug of a country's GeoNames source, or
+ * undefined when that source may not be ingested (the country is then left out).
  */
 export function placeDocuments(
   places: readonly GeoNamesPlace[],
@@ -109,11 +112,13 @@ export function placeDocuments(
   alternatesByLang?: ReadonlyMap<number, Record<string, string>>,
 ): PlacesResult {
   const wanted = new Set(countries.map(c => c.toUpperCase()))
+  const includeAll = wanted.has('*')
   const documents: StreetImportDocument[] = []
   const counts: Record<string, number> = {}
+  const sourcesByCountry: Record<string, string> = {}
   const seen = new Set<string>()
   for (const place of places) {
-    if (!wanted.has(place.country) || !/^PPL/.test(place.feature)) continue
+    if ((!includeAll && !wanted.has(place.country)) || !/^[A-Z]{2}$/.test(place.country) || !/^PPL/.test(place.feature)) continue
     const source = sourceFor(place.country)
     if (!source) continue
     const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, alternatesByLang?.get(place.id))
@@ -121,7 +126,8 @@ export function placeDocuments(
     seen.add(doc.id)
     documents.push(doc)
     counts[place.country] = (counts[place.country] ?? 0) + 1
+    sourcesByCountry[place.country] = source
   }
   documents.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0))
-  return { documents, counts }
+  return { documents, counts, sourcesByCountry }
 }

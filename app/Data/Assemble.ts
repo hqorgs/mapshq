@@ -134,14 +134,16 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
     }
   }
 
+  let placeCountries: string[] = []
   if (!without.has('places')) {
     await progress(30, 'places')
-    const places = await buildPlaces({ countries, outDir: join(work, 'places'), cacheDir: sourcesCache('geonames'), indexBuildId: buildId })
+    const places = await buildPlaces({ countries: ['*'], outDir: join(work, 'places'), cacheDir: sourcesCache('geonames'), indexBuildId: buildId })
     copyFileSync(places.file, join(out, 'places.jsonl.zst'))
     const downloaded = places.builtAt.slice(0, 10)
-    for (const code of Object.keys(places.counts))
-      dates[`geonames-${code.toLowerCase()}`] = { version: downloaded, downloaded }
-    parts.push(`${places.places.toLocaleString()} places`)
+    placeCountries = Object.keys(places.counts)
+    for (const slug of new Set(Object.values(places.sourcesByCountry)))
+      dates[slug] = { version: downloaded, downloaded }
+    parts.push(`${places.places.toLocaleString()} places across ${placeCountries.length} countries`)
   }
 
   if (!without.has('pois') && config.mapshq.poi.enabled) {
@@ -169,7 +171,7 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   if (!without.has('shapes')) {
     await progress(80, 'country outlines')
     const codes = (matrix as { countries: Array<{ code: string }> }).countries.map(c => c.code)
-    const shapes = await buildCountryShapes({ codes: [...codes, ...countries], outDir: out, cacheDir: sourcesCache('natural-earth') })
+    const shapes = await buildCountryShapes({ codes: [...codes, ...countries, ...placeCountries], outDir: out, cacheDir: sourcesCache('natural-earth') })
     if (shapes.missing.length)
       log.warn(`[assemble] no Natural Earth outline for ${shapes.missing.join(', ')}; the coverage map leaves them out`)
     parts.push(`${shapes.countries} country outlines`)

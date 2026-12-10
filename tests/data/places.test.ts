@@ -56,4 +56,21 @@ describe('places from GeoNames (#29)', () => {
     expect(doc.locality).toEqual(expect.arrayContaining(['st etienne', 'saint etienne']))
     expect(streetDocumentProblems(doc)).toEqual([])
   })
+
+  it('supports wildcard "*" countries with per-country and global GeoNames source fallback', () => {
+    const places = [
+      place({ id: 10, name: 'Paris', country: 'FR' }),
+      place({ id: 11, name: 'Tokyo', country: 'JP', lat: 35.6895, lng: 139.6917 }),
+      place({ id: 12, name: 'Sydney', country: 'AU', lat: -33.8688, lng: 151.2093 }),
+    ]
+    const { documents, counts, sourcesByCountry } = placeDocuments(
+      places,
+      new Map(),
+      ['*'],
+      c => (c === 'FR' ? 'geonames-fr' : 'geonames-global'),
+    )
+    expect(counts).toEqual({ FR: 1, JP: 1, AU: 1 })
+    expect(sourcesByCountry).toEqual({ FR: 'geonames-fr', JP: 'geonames-global', AU: 'geonames-global' })
+    expect(documents.find(d => d.country === 'JP')?.source).toBe('geonames-global')
+  })
 })

@@ -29,6 +29,7 @@ export interface PlacesReport {
   file: string
   places: number
   counts: Record<string, number>
+  sourcesByCountry: Record<string, string>
   sha256: string
   builtAt: string
 }
@@ -46,22 +47,28 @@ async function geonames(cacheDir: string, dataset: GeoNamesDataset) {
 export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesReport> {
   const dataset = payload.dataset ?? 'cities500'
   const tables = await geonames(payload.cacheDir, dataset)
-  const approved = new Set(DataSource.all()
+  const allSources = await DataSource.all()
+  const approved = new Set(allSources
     .filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string))
     .map(s => s.slug as string))
-  const { documents, counts } = placeDocuments(
+  const { documents, counts, sourcesByCountry } = placeDocuments(
     parseGeoNamesCities(tables.cities),
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
-    country => (approved.has(`geonames-${country.toLowerCase()}`) ? `geonames-${country.toLowerCase()}` : undefined),
+    (country) => {
+      const specific = `geonames-${country.toLowerCase()}`
+      if (approved.has(specific)) return specific
+      if (approved.has('geonames-global')) return 'geonames-global'
+      return undefined
+    },
   )
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
-  const report: PlacesReport = { dataset, file, places: documents.length, counts, sha256, builtAt: new Date().toISOString() }
+  const report: PlacesReport = { dataset, file, places: documents.length, counts, sourcesByCountry, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
   if (payload.indexBuildId !== undefined)
-    await recordPlaceCoverage(payload.indexBuildId, report.counts)
+    await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry)
   return report
 }
 
@@ -70,19 +77,24 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
  * country with addresses or streets keeps its level; one with only places
  * gets a row of its own at `place`, credited to its GeoNames source.
  */
-export async function recordPlaceCoverage(indexBuildId: number, counts: Record<string, number>): Promise<void> {
+export async function recordPlaceCoverage(
+  indexBuildId: number,
+  counts: Record<string, number>,
+  sourcesByCountry: Readonly<Record<string, string>> = {},
+): Promise<void> {
   for (const [code, places] of Object.entries(counts)) {
     const country = code.toUpperCase()
-    const existing = CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
+    const sourceSlug = sourcesByCountry[country] ?? `geonames-${country.toLowerCase()}`
+    const existing = await CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
     if (existing) {
       const level = coverageLevel({ addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
       const stored = dbJson(existing.sources)
       const sources = new Set<string>(Array.isArray(stored) ? stored.map(String) : [])
-      sources.add(`geonames-${country.toLowerCase()}`)
+      sources.add(sourceSlug)
       await existing.update({ places, level, sources: JSON.stringify([...sources]) })
     }
     else {
-      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel({ addressPoints: 0, streets: 0, places }), sources: JSON.stringify([`geonames-${country.toLowerCase()}`]) })
+      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel({ addressPoints: 0, streets: 0, places }), sources: JSON.stringify([sourceSlug]) })
     }
   }
 }

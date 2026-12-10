@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { DEFAULT_SAMPLE_BBOX, extractSql, parseBbox } from '../../app/Commands/MapsSample'
+import { DEFAULT_SAMPLE_BBOX, extractMultiSql, extractSql, GLOBAL_SAMPLE_AREAS, parseBbox } from '../../app/Commands/MapsSample'
 
 describe('maps:sample (#15)', () => {
   it('parses a bbox and refuses a malformed or inverted one', () => {
@@ -25,5 +25,14 @@ describe('maps:sample (#15)', () => {
 
   it('quotes the paths it is given', () => {
     expect(extractSql('it\'s/*', 'FR', DEFAULT_SAMPLE_BBOX, 'o')).toContain('read_parquet(\'it\'\'s/*\'')
+  })
+
+  it('builds a single-pass multi-country extraction query across all 27 approved Overture launch countries', () => {
+    expect(GLOBAL_SAMPLE_AREAS.length).toBe(27)
+    const sql = extractMultiSql('s3://bucket/release/x/*', GLOBAL_SAMPLE_AREAS, '/tmp/global.parquet')
+    expect(sql).toContain('(country = \'US\' AND bbox.xmin BETWEEN')
+    expect(sql).toContain('(country = \'FR\' AND bbox.xmin BETWEEN')
+    expect(sql).toContain('(country = \'DE\' AND bbox.xmin BETWEEN')
+    expect(sql).toContain('TO \'/tmp/global.parquet\'')
   })
 })

@@ -45,6 +45,23 @@ export function loadCoverageMatrix(): CoverageMatrix {
   return matrixJson as CoverageMatrix
 }
 
+/** Worldwide GeoNames gazetteer source (licence review S30, CC BY 4.0) for places outside the launch matrix. */
+export const GLOBAL_GEONAMES_SOURCE = {
+  slug: 'geonames-global',
+  name: 'GeoNames (worldwide)',
+  country: 'GLOBAL',
+  region: null as string | null,
+  provider: 'geonames',
+  tier: 'place',
+  licenseSpdx: 'CC-BY-4.0',
+  licenseName: 'Creative Commons Attribution 4.0 International',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  attributionText: 'GeoNames (geonames.org), CC BY 4.0',
+  shareAlike: false,
+  status: 'conditional',
+  notes: 'Licence review S30. Worldwide populated places (cities500) outside the launch matrix.',
+} as const
+
 export default class DataSourceSeeder extends Seeder {
   static override tags = ['deploy']
 
@@ -56,7 +73,9 @@ export default class DataSourceSeeder extends Seeder {
 
     for (const source of sources) {
       const { slug, ...values } = dataSourceRow(source)
-      await DataSource.updateOrCreate({ slug }, values)
+      await DataSource.updateOrCreate({ slug: String(slug) }, values)
     }
+    const { slug: globalSlug, ...globalValues } = GLOBAL_GEONAMES_SOURCE
+    await DataSource.updateOrCreate({ slug: globalSlug }, { ...globalValues })
   }
 }
