@@ -5,8 +5,8 @@
   `GET /api/coverage.geojson` (one feature per country with `code`, `name`
   and `level`). Colours come from resources/data/coverage.ts, as the legend's
   do. A country links to its coverage page. When the release has no outlines
-  (`src` answers 404) the map hides itself; the table below it carries the
-  same data. --}}
+  the page leaves it out, and should `src` still answer 404 it hides itself;
+  the table below it carries the same data. --}}
 <script server>
 import { LEVELS } from '~/resources/data/coverage'
 
@@ -19,7 +19,7 @@ export const colors = Object.fromEntries(Object.entries(LEVELS).map(([level, inf
 
 <script client>
 import 'ts-maps/styles.css'
-import { geoJSON, Map as MapView, styles } from 'ts-maps'
+import type { Map as MapView } from 'ts-maps'
 
 const mapEl = useRef<HTMLDivElement>('mapEl')
 // The basemap follows the page's colour mode (#130), and switches with it.
@@ -32,6 +32,10 @@ onMount(async () => {
   if (!container)
     return
   const palette = JSON.parse(container.dataset.colors || '{}') as Record<string, string>
+  // ts-maps arrives with an `import()` written here, so stx serves it as a
+  // file of its own, fetched beside the data rather than inside the page's
+  // modules.
+  const library = import('ts-maps')
   let data: { features?: Array<{ properties: { code: string, name: string, level: string } }> } | null = null
   try {
     const res = await fetch(container.dataset.src || '/api/coverage.geojson', { headers: { Accept: 'application/geo+json' } })
@@ -44,9 +48,12 @@ onMount(async () => {
     container.hidden = true
     return
   }
+  const { geoJSON, Map: MapClass, styles } = await library
+  if (!mapEl.value)
+    return
   const baseUrl = container.dataset.tiles || undefined
   const basemap = () => styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
-  map = new MapView(container, { center: [50, -35], zoom: 2, style: basemap() })
+  map = new MapClass(container, { center: [50, -35], zoom: 2, style: basemap() })
   stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
   const layer = geoJSON(data as never, {
     style: (feature: any) => ({

@@ -56,10 +56,9 @@ const menuOpen = state(false)
             type="button"
             data-lang="{{ language.code }}"
             lang="{{ language.code }}"
-            aria-label="{{ language.name }}"
             @if(language.current)aria-current="true"@endif
             class="px-2 py-2 font-medium text-xs uppercase rounded-control hover:bg-surface-hover hover:text-fg {{ language.current ? 'text-fg' : 'text-fg-muted' }}"
-          >{{ language.code }}</button>
+          >{{ language.code }}<span class="sr-only"> {{ language.name }}</span></button>
         @endforeach
       </div>
       <ThemeToggle variant="button" :label="tr.t('theme.label')" :themeLabel="tr.t('theme.current')" :lightLabel="tr.t('theme.light')" :darkLabel="tr.t('theme.dark')" :systemLabel="tr.t('theme.system')" />

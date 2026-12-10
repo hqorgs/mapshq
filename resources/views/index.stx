@@ -277,15 +277,12 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 
   <dl class="grid gap-8 md:grid-cols-3 mt-10">
     @foreach(coverageLevels as level)
-      <div class="flex gap-4">
-        <span class="home-swatch home-swatch-{{ level.level }} shrink-0 mt-1 size-4 rounded-control" aria-hidden="true"></span>
-        <div>
-          <dt class="font-semibold text-fg">{{ level.label }} <span class="font-normal text-fg-soft">{{ level.inCountries }}</span></dt>
-          <dd class="mt-1 text-fg-muted text-sm">{{ level.description }}</dd>
-          @if(level.level !== 'rooftop')
-            <dd class="mt-2 text-fg-soft text-sm">{{ level.names }}</dd>
-          @endif
-        </div>
+      <div class="relative pl-8">
+        <dt class="font-semibold text-fg"><span class="home-swatch home-swatch-{{ level.level }} absolute left-0 top-1 size-4 rounded-control" aria-hidden="true"></span>{{ level.label }} <span class="font-normal text-fg-soft">{{ level.inCountries }}</span></dt>
+        <dd class="mt-1 text-fg-muted text-sm">{{ level.description }}</dd>
+        @if(level.level !== 'rooftop')
+          <dd class="mt-2 text-fg-soft text-sm">{{ level.names }}</dd>
+        @endif
       </div>
     @endforeach
   </dl>

@@ -39,9 +39,9 @@ const noticeThresholds = tr.list(config.quota.noticeThresholds.map(n => tr.perce
 // Inline markup the translated sentences place with `{name}`.
 const escape = (text: string): string => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const code = (text: string): string => `<code class="font-mono">${escape(text)}</code>`
-const link = (href: string, key: string): string => `<a href="${href}" class="text-link hover:text-link-hover">${escape(tr.t(key))}</a>`
+const link = (href: string, key: string): string => `<a href="${href}" class="text-link underline underline-offset-2 hover:text-link-hover">${escape(tr.t(key))}</a>`
 const freeLimitHtml = tr.rich('pricing.free_limit.body', { allowance: escape(freeAllowance), status: code('429') })
-const noPlanHtml = tr.rich('pricing.calculator.none', { email: `<a href="mailto:${escape(supportEmail)}" class="text-link hover:text-link-hover">${escape(supportEmail)}</a>` })
+const noPlanHtml = tr.rich('pricing.calculator.none', { email: `<a href="mailto:${escape(supportEmail)}" class="text-link underline underline-offset-2 hover:text-link-hover">${escape(supportEmail)}</a>` })
 const permanentHtml = tr.rich('pricing.units.permanent_body', { param: code('permanent=true'), link: link('/docs/api/permanent', 'pricing.units.permanent_link') })
 const sourcesHtml = tr.rich('pricing.attribution.sources', { endpoint: code('GET /v1/attribution'), link: link('/attributions', 'pricing.attribution.link') })
 const rateLimitHtml = tr.rich('pricing.faq.rate_a', { status: code('429'), header: code('Retry-After') })

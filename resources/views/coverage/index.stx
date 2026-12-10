@@ -5,7 +5,7 @@
  * `GET /api/coverage.json` returns, so the page and the JSON cannot disagree
  * and a release swap shows here without a deploy.
  */
-import { coverageReport } from '~/app/Coverage/report'
+import { coverageReport, hasCoverageOutlines } from '~/app/Coverage/report'
 import { config } from '@stacksjs/config'
 import { translator } from '~/app/Support/i18n'
 import { count as countOf, groupName as groupOf, LEVEL_ORDER, levelInfo, levelRank } from '~/resources/data/coverage'
@@ -17,6 +17,7 @@ const canonicalPath = '/coverage'
 const navActive = '/coverage'
 
 const report = await coverageReport()
+const hasOutlines = hasCoverageOutlines()
 const tilesUrl = config.mapshq.tiles.baseUrl
 const count = (n: number) => countOf(n, tr)
 const day = (iso: string | null | undefined) => tr.date(iso)
@@ -76,7 +77,9 @@ function escape(text: string): string {
   @endif
 
   <Section id="map" :title="tr.t('coverage.map.title')" :description="tr.t('coverage.map.description')">
-    <CoverageMap client="visible" tiles="{{ tilesUrl }}" src="/api/coverage.geojson" label="{{ tr.t('coverage.map.label') }}" />
+    @if(hasOutlines)
+      <CoverageMap client="visible" tiles="{{ tilesUrl }}" src="/api/coverage.geojson" label="{{ tr.t('coverage.map.label') }}" />
+    @endif
     <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm" aria-label="{{ tr.t('coverage.map.legend') }}" data-coverage="legend">
       @foreach(legend as item)
         <li class="flex gap-2 items-center">

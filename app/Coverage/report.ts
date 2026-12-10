@@ -313,6 +313,15 @@ function releaseShapes(): CountryShapes | null {
   return shapes.value
 }
 
+/**
+ * Whether the live release has country outlines, so the coverage page draws
+ * its map only when there is one to draw rather than asking for data that
+ * would answer 404.
+ */
+export function hasCoverageOutlines(): boolean {
+  return releaseShapes() !== null
+}
+
 /** The map for the live release, or null when the release has no outlines. */
 export async function coverageMap(): Promise<CoverageMap | null> {
   const outlines = releaseShapes()

@@ -281,7 +281,6 @@ describe('public coverage (#128)', () => {
       expect(index).toContain('26.000.000')
       expect(index).toContain('Frankreich')
       expect(index).toContain('data-level="rooftop">Adresspunkte<')
-      expect(index).toContain('aria-label="Karte der Länder, gefärbt nach Abdeckungsstufe')
       for (const english of ['Data last refreshed', 'Address points', 'Known weak spots', 'Something wrong or missing?', 'none yet', 'Map of countries'])
         expect(index).not.toContain(english)
 
@@ -310,6 +309,8 @@ describe('public coverage (#128)', () => {
 
   it('serves the map only when the release has outlines, coloured by level', async () => {
     expect((await http.get('/api/coverage.geojson')).status).toBe(404)
+    // Without outlines the page leaves the map out rather than asking for a 404.
+    expect((await page('coverage/index.stx')).html).not.toContain('data-coverage="map"')
 
     const dir = join(scratch, 'cov-r1')
     mkdirSync(dir, { recursive: true })
@@ -334,6 +335,15 @@ describe('public coverage (#128)', () => {
     expect(map.credit).toBe('Made with Natural Earth')
     // Brazil has an outline but is not in the report, so it is not drawn.
     expect(map.features.map(f => [f.properties.code, f.properties.level])).toEqual([['FR', 'rooftop'], ['GB', 'not_covered']])
+    expect((await page('coverage/index.stx')).html).toContain('data-coverage="map"')
+    // The map's name is in the page's language.
+    installRequestContext(() => ({ locale: 'de', path: '/de/coverage' }))
+    try {
+      expect((await page('coverage/index.stx')).html).toContain('aria-label="Karte der Länder, gefärbt nach Abdeckungsstufe')
+    }
+    finally {
+      installRequestContext(() => ({ locale: 'en', path: '/coverage' }))
+    }
   })
 
   it('shows a new release after a swap, without a deploy or a cache flush', async () => {
