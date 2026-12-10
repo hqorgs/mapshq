@@ -16,6 +16,7 @@ const built = await Bun.build({
   naming: 'autocomplete@1.js',
   target: 'browser',
   minify: true,
+  banner: '/* eslint-disable */',
 })
 
 if (!built.success) {
