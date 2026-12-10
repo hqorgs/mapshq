@@ -325,6 +325,52 @@ describe('performance budgets (#130)', () => {
   })
 
   /*
+   * Pages whose largest paint used to wait for the API (#130): billing's refusal
+   * (the member here has not verified its email, so the API turns it away) and
+   * the profile's address. Each has to be in the HTML, painted before any script
+   * runs, and the page's setup has to start from the same state, or hydration
+   * hides it again until its own fetch answers and the paint counts from there.
+   */
+  describe('the largest paint is in the HTML, signed in', () => {
+    /** The page and every script it links, as one text to search. */
+    async function served(route: string): Promise<{ html: string, scripts: string }> {
+      const res = await fetch(new URL(route, base), { redirect: 'manual', headers: { Accept: 'text/html', Cookie: await session() } })
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      const linked = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]!)
+      const bodies = await Promise.all(linked.map(async src => await (await fetch(new URL(src, base))).text()))
+      return { html, scripts: [html, ...bodies].join('\n') }
+    }
+
+    function openingTag(html: string, marker: string): string {
+      const at = html.indexOf(marker)
+      if (at === -1)
+        return `(no ${marker})`
+      const start = html.lastIndexOf('<', at)
+      return html.slice(start, html.indexOf('>', at) + 1)
+    }
+
+    /** What the page's setup was handed for `name`, as the server-data bridge writes it. */
+    function bridged(scripts: string, name: string): string {
+      return scripts.match(new RegExp(`var ${name} = ([^\\n]{0,160})`))?.[1] ?? '(not bridged)'
+    }
+
+    it('/dashboard/billing', async () => {
+      const { html, scripts } = await served('/dashboard/billing')
+      const report = `panel ${openingTag(html, 'data-billing="forbidden"')}; refusal ${bridged(scripts, 'refusal')}; gate ${bridged(scripts, 'gate')}`
+      expect(report).toContain('x-no-cloak')
+      expect(report).toContain('refusal {')
+    }, 30_000)
+
+    it('/dashboard/settings/profile', async () => {
+      const { html, scripts } = await served('/dashboard/settings/profile')
+      const report = `panel ${openingTag(html, 'data-profile="account"')}; me ${bridged(scripts, 'me')}`
+      expect(report).toContain('x-no-cloak')
+      expect(report).toContain('me {')
+    }, 30_000)
+  })
+
+  /*
    * `PERF_PROFILE=/pricing,/dashboard` records a CPU profile of each named
    * route's load, as Lighthouse's mobile profile slows the CPU (four times),
    * beside the Lighthouse reports. A Lighthouse trace says how long a task ran
