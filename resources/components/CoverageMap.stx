@@ -69,10 +69,11 @@ onMount(async () => {
     theme: colorMode.isDark ? 'dark' : 'light',
   })
   map = new MapClass(container, {
-    center: [26, 10],
-    zoom: 1.8,
-    minZoom: 1,
+    center: [22, 10],
+    zoom: 2,
+    minZoom: 1.8,
     maxZoom: 8,
+    maxBounds: [[-75, -180], [83, 180]],
     zoomControl: false,
     theme: colorMode.isDark ? 'dark' : 'light',
     style: basemap(),
@@ -108,8 +109,8 @@ onMount(async () => {
     onEachFeature: (feature: any, shape: any) => {
       const props = feature.properties as FeatureProps
       shape.bindTooltip?.(tooltipFor(props), { sticky: true })
-      shape.on('mouseover', () => shape.setStyle?.(styleFor(props.level, true)))
-      shape.on('mouseout', () => shape.setStyle?.(styleFor(props.level, false)))
+      shape.on('pointerover', () => shape.setStyle?.(styleFor(props.level, true)))
+      shape.on('pointerout', () => shape.setStyle?.(styleFor(props.level, false)))
       shape.on('click', () => {
         window.location.href = `/coverage/${String(props.code).toLowerCase()}`
       })
@@ -117,7 +118,7 @@ onMount(async () => {
   }).addTo(map)
 
   if (data.features.length > 60) {
-    map.setView([22, 12], 1.6)
+    map.setView([20, 10], 2)
   }
   else {
     map.fitBounds(layer.getBounds(), { padding: [20, 20], maxZoom: 3 })
