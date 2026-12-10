@@ -13,6 +13,7 @@ const pageTitle = 'Map Themes — Built-in, Snazzy Maps & Community'
 const pageDescription = 'Explore, preview, vote on, and submit custom ts-maps themes — including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
 const navActive = '/themes'
 const canonicalPath = '/themes'
+const englishOnly = true
 
 const user = typeof requestContext === 'undefined' ? null : requestContext.auth().user
 const signedIn = Boolean(user?.id)
