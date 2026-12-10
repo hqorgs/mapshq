@@ -152,44 +152,69 @@ function lerp(a: LatLng, b: LatLng, t: number): LatLng {
 
 /** Cumulative arc lengths along `line`, in metres. */
 export function cumulativeLengths(line: readonly LatLng[]): number[] {
-  const cum = [0]
-  for (let i = 1; i < line.length; i++)
-    cum.push(cum[i - 1]! + haversineMeters(line[i - 1]!, line[i]!))
+  const len = line.length
+  const cum: number[] = Array.from({ length: len })
+  if (len === 0)
+    return cum
+  cum[0] = 0
+  for (let i = 1; i < len; i++)
+    cum[i] = cum[i - 1]! + haversineMeters(line[i - 1]!, line[i]!)
   return cum
 }
 
-/** Project `point` onto the nearest segment of `line`, returning distance along the polyline in metres. */
-export function projectOntoPolyline(point: LatLng, line: readonly LatLng[]): { distanceAlongMeters: number, totalLengthMeters: number, offsetMeters: number } {
-  const cum = cumulativeLengths(line)
-  const totalLengthMeters = cum[cum.length - 1] ?? 0
+/** Fast projection along a polyline using a precomputed `cum` arc-length table. */
+function projectAlongWithCum(point: LatLng, line: readonly LatLng[], cum: readonly number[]): { distanceAlongMeters: number, projLat: number, projLng: number } {
   const cosLat = Math.max(1e-6, Math.cos(point.lat * Math.PI / 180))
+  const px = point.lng * cosLat
+  const py = point.lat
   let bestDistSq = Number.POSITIVE_INFINITY
-  let bestAlong = 0
-  let bestOffset = Number.POSITIVE_INFINITY
+  let bestSeg = 0
+  let bestT = 0
+  let bestProjLat = line[0]?.lat ?? point.lat
+  let bestProjLng = line[0]?.lng ?? point.lng
 
   for (let i = 0; i < line.length - 1; i++) {
     const a = line[i]!
     const b = line[i + 1]!
     const ax = a.lng * cosLat
     const ay = a.lat
-    const bx = b.lng * cosLat
-    const by = b.lat
-    const px = point.lng * cosLat
-    const py = point.lat
-    const dx = bx - ax
-    const dy = by - ay
+    const dx = b.lng * cosLat - ax
+    const dy = b.lat - ay
     const lenSq = dx * dx + dy * dy
     const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq)) : 0
-    const proj = lerp(a, b, t)
-    const dSq = (proj.lat - point.lat) ** 2 + ((proj.lng - point.lng) * cosLat) ** 2
+    const projLat = ay + dy * t
+    const projX = ax + dx * t
+    const dLat = projLat - py
+    const dX = projX - px
+    const dSq = dLat * dLat + dX * dX
     if (dSq < bestDistSq) {
       bestDistSq = dSq
-      const segLen = cum[i + 1]! - cum[i]!
-      bestAlong = cum[i]! + segLen * t
-      bestOffset = haversineMeters(point, proj)
+      bestSeg = i
+      bestT = t
+      bestProjLat = projLat
+      bestProjLng = a.lng + (b.lng - a.lng) * t
     }
   }
-  return { distanceAlongMeters: bestAlong, totalLengthMeters, offsetMeters: bestOffset }
+  const segLen = cum[bestSeg + 1]! - cum[bestSeg]!
+  return {
+    distanceAlongMeters: cum[bestSeg]! + segLen * bestT,
+    projLat: bestProjLat,
+    projLng: bestProjLng,
+  }
+}
+
+/** Project `point` onto the nearest segment of `line`, returning distance along the polyline in metres. */
+export function projectOntoPolyline(point: LatLng, line: readonly LatLng[]): { distanceAlongMeters: number, totalLengthMeters: number, offsetMeters: number } {
+  const cum = cumulativeLengths(line)
+  const totalLengthMeters = cum[cum.length - 1] ?? 0
+  if (line.length < 2)
+    return { distanceAlongMeters: 0, totalLengthMeters, offsetMeters: Number.POSITIVE_INFINITY }
+  const p = projectAlongWithCum(point, line, cum)
+  return {
+    distanceAlongMeters: p.distanceAlongMeters,
+    totalLengthMeters,
+    offsetMeters: haversineMeters(point, { lat: p.projLat, lng: p.projLng }),
+  }
 }
 
 /** Offset `point` perpendicular to segment `a -> b` by `meters` (`+` right, `-` left). */
@@ -210,9 +235,7 @@ function offsetPerpendicular(point: LatLng, a: LatLng, b: LatLng, meters: number
   }
 }
 
-/** Sample a point at `distanceMeters` along `line`, with an optional signed perpendicular offset. */
-export function pointAtDistance(line: readonly LatLng[], distanceMeters: number, sideOffsetMeters = 0): LatLng {
-  const cum = cumulativeLengths(line)
+function pointAtDistanceWithCum(line: readonly LatLng[], cum: readonly number[], distanceMeters: number, sideOffsetMeters = 0): LatLng {
   const total = cum[cum.length - 1] ?? 0
   const target = Math.max(0, Math.min(total, distanceMeters))
   for (let i = 0; i < line.length - 1; i++) {
@@ -228,6 +251,11 @@ export function pointAtDistance(line: readonly LatLng[], distanceMeters: number,
   return line[0]!
 }
 
+/** Sample a point at `distanceMeters` along `line`, with an optional signed perpendicular offset. */
+export function pointAtDistance(line: readonly LatLng[], distanceMeters: number, sideOffsetMeters = 0): LatLng {
+  return pointAtDistanceWithCum(line, cumulativeLengths(line), distanceMeters, sideOffsetMeters)
+}
+
 /** Clamp `point` to stay inside `[west, south, east, north]`. */
 export function clampToBbox(point: LatLng, bbox: readonly [number, number, number, number]): LatLng {
   const [west, south, east, north] = bbox
@@ -241,24 +269,7 @@ export function clampToBbox(point: LatLng, bbox: readonly [number, number, numbe
 const entryPoint = (e: HouseNumberEntry): LatLng => ({ lat: toDegrees(e.latE6), lng: toDegrees(e.lngE6) })
 const sourcesOf = (...entries: HouseNumberEntry[]): string[] => [...new Set(entries.map(e => e.source).filter((s): s is string => !!s))]
 
-function placeBetween(
-  a: LatLng,
-  b: LatLng,
-  t: number,
-  geometry: readonly LatLng[] | null | undefined,
-  sideOffsetMeters: number,
-): { location: LatLng, usedGeometry: boolean } {
-  if (geometry && geometry.length >= 2) {
-    const pa = projectOntoPolyline(a, geometry)
-    const pb = projectOntoPolyline(b, geometry)
-    const along = pa.distanceAlongMeters + (pb.distanceAlongMeters - pa.distanceAlongMeters) * t
-    // Flip side sign when house numbers run backwards along the stored centreline direction.
-    const directedOffset = pb.distanceAlongMeters < pa.distanceAlongMeters ? -sideOffsetMeters : sideOffsetMeters
-    return {
-      location: pointAtDistance(geometry, along, directedOffset),
-      usedGeometry: true,
-    }
-  }
+function placeLinear(a: LatLng, b: LatLng, t: number, sideOffsetMeters: number): { location: LatLng, usedGeometry: boolean } {
   const base = lerp(a, b, t)
   return {
     location: sideOffsetMeters ? offsetPerpendicular(base, a, b, sideOffsetMeters) : base,
@@ -276,6 +287,8 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     return null
   const sideSign = input.side === 'right' ? 1 : input.side === 'left' ? -1 : 0
   const sideOffset = sideSign * (input.sideOffsetMeters ?? 8)
+  const hasGeom = Boolean(geometry && geometry.length >= 2)
+  let sharedCum: number[] | undefined
 
   // 1. Same-parity neighbours on both sides, within `maxGapMeters` and same locality.
   const crossLocality = Boolean(
@@ -293,12 +306,23 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
   ) {
     const a = entryPoint(below)
     const b = entryPoint(above)
-    const gap = geometry && geometry.length >= 2
-      ? Math.abs(projectOntoPolyline(b, geometry).distanceAlongMeters - projectOntoPolyline(a, geometry).distanceAlongMeters)
-      : haversineMeters(a, b)
+    let gap: number
+    let paAlong = 0
+    let pbAlong = 0
+    if (hasGeom) {
+      sharedCum ??= cumulativeLengths(geometry!)
+      paAlong = projectAlongWithCum(a, geometry!, sharedCum).distanceAlongMeters
+      pbAlong = projectAlongWithCum(b, geometry!, sharedCum).distanceAlongMeters
+      gap = Math.abs(pbAlong - paAlong)
+    }
+    else {
+      gap = haversineMeters(a, b)
+    }
     if (gap <= maxGapMeters) {
       const t = (number - below.number) / (above.number - below.number)
-      const placed = placeBetween(a, b, t, geometry, 0)
+      const placed = hasGeom
+        ? { location: pointAtDistanceWithCum(geometry!, sharedCum!, paAlong + (pbAlong - paAlong) * t, 0), usedGeometry: true }
+        : placeLinear(a, b, t, 0)
       const location = streetBbox ? clampToBbox(placed.location, streetBbox) : placed.location
       return {
         location,
@@ -317,12 +341,31 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     if (parityOk) {
       const a = entryPoint(range)
       const b = { lat: toDegrees(range.range.endLatE6), lng: toDegrees(range.range.endLngE6) }
-      const gap = geometry && geometry.length >= 2
-        ? Math.abs(projectOntoPolyline(b, geometry).distanceAlongMeters - projectOntoPolyline(a, geometry).distanceAlongMeters)
-        : haversineMeters(a, b)
+      let gap: number
+      let paAlong = 0
+      let pbAlong = 0
+      if (hasGeom) {
+        sharedCum ??= cumulativeLengths(geometry!)
+        paAlong = projectAlongWithCum(a, geometry!, sharedCum).distanceAlongMeters
+        pbAlong = projectAlongWithCum(b, geometry!, sharedCum).distanceAlongMeters
+        gap = Math.abs(pbAlong - paAlong)
+      }
+      else {
+        gap = haversineMeters(a, b)
+      }
       if (gap <= maxGapMeters) {
         const t = (number - range.number) / (range.range.end - range.number)
-        const placed = placeBetween(a, b, t, geometry, sideOffset)
+        const placed = hasGeom
+          ? {
+              location: pointAtDistanceWithCum(
+                geometry!,
+                sharedCum!,
+                paAlong + (pbAlong - paAlong) * t,
+                pbAlong < paAlong ? -sideOffset : sideOffset,
+              ),
+              usedGeometry: true,
+            }
+          : placeLinear(a, b, t, sideOffset)
         const location = streetBbox ? clampToBbox(placed.location, streetBbox) : placed.location
         return {
           location,

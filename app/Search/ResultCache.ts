@@ -99,8 +99,43 @@ export function cacheableQuery(q: string, params: GeoParams): CacheableQuery {
  * parameter added to `GeoParams` later is keyed without touching this.
  */
 export function resultCacheKey(endpoint: CachedEndpoint, query: CacheableQuery, release: string | undefined): string {
-  const params = Object.keys(query.params).sort().map(name => [name, (query.params as unknown as Record<string, unknown>)[name]])
-  return JSON.stringify([endpoint, release ?? '', query.q, params])
+  const rec = query.params as unknown as Record<string, unknown>
+  const keys = Object.keys(rec)
+  if (keys.length > 1) keys.sort()
+  const rel = release ?? ''
+  let out = `${endpoint}\0${rel.length}:${rel}\0${query.q.length}:${query.q}`
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]!
+    const v = rec[k]
+    if (v === undefined) continue
+    out += `\0${k}:`
+    const t = typeof v
+    if (t === 'number') {
+      out += `n${v}`
+    }
+    else if (t === 'string') {
+      out += `s${(v as string).length}:${v}`
+    }
+    else if (t === 'boolean') {
+      out += v ? 'b1' : 'b0'
+    }
+    else if (Array.isArray(v)) {
+      out += `a${v.length}:`
+      for (let j = 0; j < v.length; j++) {
+        const item = v[j]
+        if (typeof item === 'string') out += `${item.length}:${item},`
+        else out += `${String(item)},`
+      }
+    }
+    else if (k === 'proximity' && v !== null) {
+      const p = v as { lat: number, lng: number }
+      out += `p${p.lat},${p.lng}`
+    }
+    else {
+      out += `j${JSON.stringify(v)}`
+    }
+  }
+  return out
 }
 
 function settings(): ResultCacheConfig {

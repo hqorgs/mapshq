@@ -10,11 +10,18 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
-import { canonicalWords } from '../CountryProfile'
+import { canonicalSingleWord } from '../CountryProfile'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
 const LETTER = /^[a-z]$/
 const FRACTION = /^\d\/\d$/
+const PREFIX_POSTCODE = /^([a-z]{1,3})-(\d+)$/
+const POSTCODE_SEP = /[-/]/g
+const HAS_LETTER = /[a-z]/
+const ALNUM_NUMBER = /^(\d+)([a-z]{1,6})$/
+const COMPOUND_NUMBER = /^(\d+)([a-z]?[/-]\d+[a-z]?)$/
+const ORDINAL_TOKEN = /^\d+(?:st|nd|rd|th)$/
+const UNIT_VALUE = /\d|^[a-z]$/
 
 function sortCandidates(candidates: Candidate[]): Candidate[] {
   if (candidates.length > 1)
@@ -50,22 +57,30 @@ function merged(tokens: readonly Token[], text: string, candidates: Candidate[])
 
 /** Strip a declared country prefix (`l-1234`) and the separators of a postcode token. */
 function compactPostcodeToken(text: string, profile: CountryProfile): { compact: string, prefixed: boolean } {
-  const prefix = /^([a-z]{1,3})-(\d+)$/.exec(text)
-  if (prefix && profile.postcode.prefixes.includes(prefix[1]!))
-    return { compact: prefix[2]!, prefixed: true }
-  return { compact: text.replace(/[-/]/g, ''), prefixed: false }
+  if (text.includes('-')) {
+    const prefix = PREFIX_POSTCODE.exec(text)
+    if (prefix && profile.postcode.prefixes.includes(prefix[1]!))
+      return { compact: prefix[2]!, prefixed: true }
+    return { compact: text.replace(POSTCODE_SEP, ''), prefixed: false }
+  }
+  if (text.includes('/'))
+    return { compact: text.replace(POSTCODE_SEP, ''), prefixed: false }
+  return { compact: text, prefixed: false }
 }
 
 function postcodeCandidate(token: Token, profile: CountryProfile): Candidate | undefined {
+  // Plain word tokens cannot be postcodes (every postcode contains at least one digit).
+  if (token.shape === 'word')
+    return undefined
   const { compact, prefixed } = compactPostcodeToken(token.text, profile)
   const p = profile.postcode
   if (p.full.test(compact)) {
-    const lettered = /[a-z]/.test(compact)
+    const lettered = HAS_LETTER.test(compact)
     const confidence = prefixed || lettered ? 0.95 : compact.length >= 5 ? 0.8 : compact.length === 4 ? 0.6 : 0.5
     return { class: 'postcode', confidence, value: compact }
   }
   if (p.parts?.[0].test(compact))
-    return { class: 'postcode', confidence: /[a-z]/.test(compact) ? 0.6 : 0.3, value: compact }
+    return { class: 'postcode', confidence: HAS_LETTER.test(compact) ? 0.6 : 0.3, value: compact }
   if (token.partial && p.partial.test(compact))
     return { class: 'postcode', confidence: 0.3, value: compact }
   return undefined
@@ -74,52 +89,52 @@ function postcodeCandidate(token: Token, profile: CountryProfile): Candidate | u
 function numberCandidate(token: Token): Candidate | undefined {
   const { text, shape } = token
   if (shape === 'number') {
-    if (text.length > 1 && text.startsWith('0'))
+    if (text.length > 1 && text.charCodeAt(0) === 48 /* '0' */)
       return undefined
     const confidence = text.length <= 4 ? 0.9 : text.length === 5 ? 0.6 : 0.1
     return { class: 'number', confidence, houseNumber: { number: text, suffix: '' } }
   }
   if (shape === 'alnum') {
-    const lettered = /^(\d+)([a-z]{1,6})$/.exec(text)
-    if (lettered && !lettered[1]!.startsWith('0')) {
+    const lettered = ALNUM_NUMBER.exec(text)
+    if (lettered && lettered[1]!.charCodeAt(0) !== 48) {
       const ordinal = ORDINAL_SUFFIXES.has(lettered[2]!)
       return { class: 'number', confidence: ordinal ? 0.3 : 0.9, houseNumber: { number: lettered[1]!, suffix: lettered[2]! } }
     }
     return undefined
   }
   if (shape === 'compound') {
-    const joined = /^(\d+)([a-z]?[/-]\d+[a-z]?)$/.exec(text)
-    if (joined && !joined[1]!.startsWith('0'))
+    const joined = COMPOUND_NUMBER.exec(text)
+    if (joined && joined[1]!.charCodeAt(0) !== 48)
       return { class: 'number', confidence: FRACTION.test(text) ? 0.2 : 0.8, houseNumber: { number: joined[1]!, suffix: joined[2]! } }
   }
   return undefined
 }
 
-function wordCandidates(token: Token, profile: CountryProfile, others: Candidate[]): Candidate[] {
-  const out: Candidate[] = []
+function addWordCandidates(token: Token, profile: CountryProfile, out: Candidate[]): void {
+  let strongest = 0
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]!.confidence > strongest)
+      strongest = out[i]!.confidence
+  }
   if (token.shape === 'word') {
     const type = profile.streetTypes.get(token.text)
-    if (type !== undefined)
-      out.push({ class: 'streetType', confidence: token.partial ? 0.3 : 0.8, value: type })
+    if (type !== undefined) {
+      const conf = token.partial ? 0.3 : 0.8
+      out.push({ class: 'streetType', confidence: conf, value: type })
+      if (conf > strongest) strongest = conf
+    }
     const region = profile.regionCodes.get(token.text)
-    if (region !== undefined)
-      out.push({ class: 'regionCode', confidence: token.partial ? 0.2 : 0.5, value: region })
+    if (region !== undefined) {
+      const conf = token.partial ? 0.2 : 0.5
+      out.push({ class: 'regionCode', confidence: conf, value: region })
+      if (conf > strongest) strongest = conf
+    }
   }
   if (token.shape === 'word' || token.shape === 'alnum') {
-    let strongest = 0
-    for (let i = 0; i < others.length; i++) {
-      if (others[i]!.confidence > strongest)
-        strongest = others[i]!.confidence
-    }
-    for (let i = 0; i < out.length; i++) {
-      if (out[i]!.confidence > strongest)
-        strongest = out[i]!.confidence
-    }
-    const value = token.partial ? token.text : canonicalWords([token.text], profile).join(' ')
-    const ordinal = token.shape === 'alnum' && /^\d+(?:st|nd|rd|th)$/.test(token.text)
+    const value = token.partial ? token.text : canonicalSingleWord(token.text, profile)
+    const ordinal = token.shape === 'alnum' && ORDINAL_TOKEN.test(token.text)
     out.push({ class: 'word', confidence: ordinal ? 0.7 : strongest ? Math.max(0.2, 1 - strongest) : 0.9, value })
   }
-  return out
 }
 
 /** Candidates for one token on its own. */
@@ -133,11 +148,13 @@ function single(token: Token, profile: CountryProfile): Candidate[] {
   const number = numberCandidate(token)
   if (number)
     out.push(number)
-  if (token.shape === 'word' && profile.units.has(token.text))
-    out.push({ class: 'unit', confidence: token.partial ? 0.3 : 0.7, role: 'designator' })
-  if (token.shape === 'word' && profile.numberMarkers.has(token.text))
-    out.push({ class: 'number', confidence: 0.4, role: 'marker' })
-  out.push(...wordCandidates(token, profile, out))
+  if (token.shape === 'word') {
+    if (profile.units.has(token.text))
+      out.push({ class: 'unit', confidence: token.partial ? 0.3 : 0.7, role: 'designator' })
+    if (profile.numberMarkers.has(token.text))
+      out.push({ class: 'number', confidence: 0.4, role: 'marker' })
+  }
+  addWordCandidates(token, profile, out)
   return out
 }
 
@@ -209,48 +226,63 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
   for (let i = 0; i < out.length; i++) {
     const current = out[i]!
     const next = out[i + 1]
-    const postcode = current.candidates.find(c => c.class === 'postcode')
+    const cands = current.candidates
+    let postcode: Candidate | undefined
+    let designator: Candidate | undefined
+    let currentRegion: Candidate | undefined
+    let marker: Candidate | undefined
+    for (let ci = 0; ci < cands.length; ci++) {
+      const c = cands[ci]!
+      if (c.class === 'postcode' && !postcode) postcode = c
+      else if (c.class === 'unit' && c.role === 'designator' && !designator) designator = c
+      else if (c.class === 'regionCode' && !currentRegion) currentRegion = c
+      else if (c.class === 'number' && c.role === 'marker' && !marker) marker = c
+    }
     const startsSegment = current.segment > 0 && out[i - 1]?.segment !== current.segment
     if (postcode && profile.postcode.full.test(postcode.value ?? '') && (seenNumber || startsSegment)) {
       postcode.confidence = Math.max(postcode.confidence, 0.92)
-      current.candidates = sortCandidates(current.candidates)
+      sortCandidates(cands)
     }
-    const top = current.candidates[0]!
+    const top = cands[0]!
     if (top.class === 'number' && top.houseNumber)
       seenNumber = true
     // Trailing unit designator after a house number (`1600 Pennsylvania Ave apt` or `#`):
     // treat as a unit designator even while still being typed (partial) so suggest can list units (#147).
-    const trailingDesignator = current.candidates.find(c => c.class === 'unit' && c.role === 'designator')
-    if (trailingDesignator && seenNumber && !next && current.segment === out[i - 1]?.segment) {
-      trailingDesignator.confidence = Math.max(trailingDesignator.confidence, 0.85)
-      current.candidates = sortCandidates(current.candidates)
+    if (designator && seenNumber && !next && current.segment === out[i - 1]?.segment) {
+      designator.confidence = Math.max(designator.confidence, 0.85)
+      sortCandidates(cands)
     }
     if (!next)
       continue
     if (next.segment !== current.segment)
       continue
-    const designator = current.candidates.find(c => c.class === 'unit' && c.role === 'designator')
-    const nextIsFullPostcode = next.candidates.some(c => c.class === 'postcode' && profile.postcode.full.test(c.value ?? ''))
-    const currentRegion = current.candidates.find(c => c.class === 'regionCode')
+    const nextCands = next.candidates
+    let nextIsFullPostcode = false
+    let nextNumber: Candidate | undefined
+    for (let ni = 0; ni < nextCands.length; ni++) {
+      const nc = nextCands[ni]!
+      if (!nextIsFullPostcode && nc.class === 'postcode' && profile.postcode.full.test(nc.value ?? ''))
+        nextIsFullPostcode = true
+      if (!nextNumber && nc.class === 'number' && nc.houseNumber)
+        nextNumber = nc
+    }
     if (currentRegion && nextIsFullPostcode) {
       currentRegion.confidence = Math.max(currentRegion.confidence, 0.92)
-      current.candidates = sortCandidates(current.candidates)
+      sortCandidates(cands)
     }
-    if (designator && !(nextIsFullPostcode && currentRegion) && next.text.length <= 6 && /\d|^[a-z]$/.test(next.text)) {
+    if (designator && !(nextIsFullPostcode && currentRegion) && next.text.length <= 6 && UNIT_VALUE.test(next.text)) {
       designator.value = next.text
       designator.confidence = Math.max(designator.confidence, 0.85)
-      next.candidates.push({ class: 'unit', confidence: 0.95, value: next.text, role: 'value' })
-      next.candidates = sortCandidates(next.candidates)
-      current.candidates = sortCandidates(current.candidates)
+      nextCands.push({ class: 'unit', confidence: 0.95, value: next.text, role: 'value' })
+      sortCandidates(nextCands)
+      sortCandidates(cands)
       continue
     }
-    const marker = current.candidates.find(c => c.class === 'number' && c.role === 'marker')
-    const nextNumber = next.candidates.find(c => c.class === 'number' && c.houseNumber)
     if (marker && nextNumber) {
       marker.confidence = 0.85
       nextNumber.confidence = Math.max(nextNumber.confidence, 0.95)
-      next.candidates = sortCandidates(next.candidates)
-      current.candidates = sortCandidates(current.candidates)
+      sortCandidates(nextCands)
+      sortCandidates(cands)
     }
   }
 

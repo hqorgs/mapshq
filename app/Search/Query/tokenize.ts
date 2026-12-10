@@ -14,51 +14,80 @@ const ENDS_IN_SEPARATOR = /[\s,]$/u
 const WHITESPACE = /\s+/u
 
 function shapeOf(text: string): TokenShape {
-  if (/^\d+$/.test(text))
-    return 'number'
-  if (/^[a-z]+$/.test(text))
-    return 'word'
+  let hasDigit = false
+  let hasAlpha = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c >= 48 && c <= 57) hasDigit = true
+    else if (c >= 97 && c <= 122) hasAlpha = true
+    else return 'alnum'
+    if (hasDigit && hasAlpha) return 'alnum'
+  }
+  if (hasDigit) return 'number'
+  if (hasAlpha) return 'word'
   return 'alnum'
 }
 
 /** Fold a compound piece by piece so its separators survive. */
 function foldCompound(chunk: string): string {
-  return chunk.split(/([/-])/).map(part => (part === '/' || part === '-' ? part : foldText(part))).join('')
+  // Fast ASCII path for compounds (digits, ASCII letters, `/` and `-`).
+  let out = ''
+  for (let i = 0; i < chunk.length; i++) {
+    const c = chunk.charCodeAt(i)
+    if (c >= 65 && c <= 90) out += String.fromCharCode(c + 32)
+    else if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 45 || c === 47) out += chunk[i]!
+    else return chunk.split(/([/-])/).map(part => (part === '/' || part === '-' ? part : foldText(part))).join('')
+  }
+  return out
 }
 
 export function tokenize(raw: string): TokenizedQuery {
-  const endsWithSpace = ENDS_IN_SEPARATOR.test(raw)
+  const len = raw.length
+  const lastCode = len > 0 ? raw.charCodeAt(len - 1) : 0
+  const endsWithSpace = len > 0 && (
+    lastCode === 32 || lastCode === 44 || lastCode === 9 || lastCode === 10 || lastCode === 13
+    || (lastCode >= 0x80 && ENDS_IN_SEPARATOR.test(raw))
+  )
   const segments = raw.split(',')
   const tokens: Token[] = []
 
-  const push = (text: string, chunk: string, shape: TokenShape, segment: number): void => {
-    tokens.push({ text, raw: chunk, shape, segment, index: tokens.length, partial: false })
-  }
-
-  segments.forEach((segment, segmentIndex) => {
-    for (const piece of segment.split(WHITESPACE)) {
+  for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+    const segment = segments[segmentIndex]!
+    if (!segment) continue
+    const pieces = segment.split(WHITESPACE)
+    for (let pi = 0; pi < pieces.length; pi++) {
+      const piece = pieces[pi]!
       if (!piece)
         continue
       let chunk = piece
-      if (chunk.startsWith('#')) {
-        push('#', '#', 'sign', segmentIndex)
-        chunk = chunk.replace(/^#+/, '')
+      if (chunk.charCodeAt(0) === 35 /* '#' */) {
+        tokens.push({ text: '#', raw: '#', shape: 'sign', segment: segmentIndex, index: tokens.length, partial: false })
+        let h = 1
+        while (h < chunk.length && chunk.charCodeAt(h) === 35) h++
+        chunk = chunk.slice(h)
         if (!chunk)
           continue
       }
-      if (COMPOUND.test(chunk)) {
-        push(foldCompound(chunk), chunk, 'compound', segmentIndex)
+      if ((chunk.includes('-') || chunk.includes('/')) && COMPOUND.test(chunk)) {
+        tokens.push({ text: foldCompound(chunk), raw: chunk, shape: 'compound', segment: segmentIndex, index: tokens.length, partial: false })
         continue
       }
       const words = foldWords(chunk)
-      for (const word of words)
-        push(word, words.length === 1 ? chunk : word, shapeOf(word), segmentIndex)
+      if (words.length === 1) {
+        const word = words[0]!
+        tokens.push({ text: word, raw: chunk, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false })
+      }
+      else {
+        for (let wi = 0; wi < words.length; wi++) {
+          const word = words[wi]!
+          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false })
+        }
+      }
     }
-  })
+  }
 
-  const last = tokens.at(-1)
-  if (last && !endsWithSpace)
-    last.partial = true
+  if (tokens.length > 0 && !endsWithSpace)
+    tokens[tokens.length - 1]!.partial = true
 
   return { raw, tokens, segments: segments.length, endsWithSpace }
 }

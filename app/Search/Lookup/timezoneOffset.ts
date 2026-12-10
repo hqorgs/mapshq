@@ -28,6 +28,12 @@ const ABBREVIATION_LOCALES = ['en-US', 'en-GB', 'en-IE', 'en-AU', 'en-NZ', 'en-I
 
 const formats = new Map<string, Intl.DateTimeFormat>()
 const abbreviations = new Map<string, string>()
+const standardOffsets = new Map<string, number>()
+const offsetMinuteCache = new Map<string, ZoneOffset>()
+const MAX_OFFSET_CACHE_ENTRIES = 4096
+const OFFSET_RE = /^GMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?$/
+const NUMERIC_ZONE_RE = /^(?:GMT|UTC)[+-]/
+const UNIX_SECONDS_RE = /^-?\d{1,12}$/
 
 function format(timeZone: string, timeZoneName: 'longOffset' | 'short', locale = 'en-US'): Intl.DateTimeFormat {
   const key = `${locale}|${timeZoneName}|${timeZone}`
@@ -40,19 +46,39 @@ function format(timeZone: string, timeZoneName: 'longOffset' | 'short', locale =
 }
 
 function zoneName(formatter: Intl.DateTimeFormat, at: Date): string {
-  return formatter.formatToParts(at).find(part => part.type === 'timeZoneName')?.value ?? ''
+  const parts = formatter.formatToParts(at)
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (parts[i]!.type === 'timeZoneName')
+      return parts[i]!.value
+  }
+  return ''
 }
 
 /** `GMT`, `GMT+05:30` or `GMT-04:00` in seconds. */
 function offsetSeconds(timeZone: string, at: Date): number {
   const name = zoneName(format(timeZone, 'longOffset'), at)
-  const match = /^GMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(name)
+  const match = OFFSET_RE.exec(name)
   if (!match)
     throw new RangeError(`Unexpected offset ${JSON.stringify(name)} for ${timeZone}`)
   if (!match[1])
     return 0
   const seconds = Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)
   return match[1] === '-' ? -seconds : seconds
+}
+
+function standardOffsetForYear(timeZone: string, year: number): number {
+  const key = `${timeZone}|${year}`
+  let found = standardOffsets.get(key)
+  if (found === undefined) {
+    found = Math.min(
+      offsetSeconds(timeZone, new Date(Date.UTC(year, 0, 1))),
+      offsetSeconds(timeZone, new Date(Date.UTC(year, 6, 1))),
+    )
+    if (standardOffsets.size >= MAX_OFFSET_CACHE_ENTRIES)
+      standardOffsets.clear()
+    standardOffsets.set(key, found)
+  }
+  return found
 }
 
 /** Whether the runtime's tz database knows `timeZone`. */
@@ -78,9 +104,27 @@ export function knownTimeZone(timeZone: string): boolean {
  * Throws a RangeError when the runtime does not know the zone.
  */
 export function zoneOffset(timeZone: string, at: Date): ZoneOffset {
+  const ms = at.getTime()
+  const minuteBucket = Number.isFinite(ms) ? Math.floor(ms / 60_000) : Number.NaN
+  if (Number.isFinite(minuteBucket)) {
+    const cacheKey = `${timeZone}|${minuteBucket}`
+    const cached = offsetMinuteCache.get(cacheKey)
+    if (cached)
+      return cached
+    const utcOffsetSeconds = offsetSeconds(timeZone, at)
+    const standard = standardOffsetForYear(timeZone, at.getUTCFullYear())
+    const result: ZoneOffset = {
+      utcOffsetSeconds,
+      dst: utcOffsetSeconds > standard,
+      abbreviation: abbreviation(timeZone, at, utcOffsetSeconds),
+    }
+    if (offsetMinuteCache.size >= MAX_OFFSET_CACHE_ENTRIES)
+      offsetMinuteCache.clear()
+    offsetMinuteCache.set(cacheKey, result)
+    return result
+  }
   const utcOffsetSeconds = offsetSeconds(timeZone, at)
-  const year = at.getUTCFullYear()
-  const standard = Math.min(offsetSeconds(timeZone, new Date(Date.UTC(year, 0, 1))), offsetSeconds(timeZone, new Date(Date.UTC(year, 6, 1))))
+  const standard = standardOffsetForYear(timeZone, at.getUTCFullYear())
   return {
     utcOffsetSeconds,
     dst: utcOffsetSeconds > standard,
@@ -93,7 +137,15 @@ function abbreviation(timeZone: string, at: Date, offset: number): string {
   const key = `${timeZone}|${offset}`
   let found = abbreviations.get(key)
   if (found === undefined) {
-    found = ABBREVIATION_LOCALES.map(locale => zoneName(format(timeZone, 'short', locale), at)).find(name => name && !/^(?:GMT|UTC)[+-]/.test(name)) ?? numericAbbreviation(offset)
+    for (let i = 0; i < ABBREVIATION_LOCALES.length; i++) {
+      const name = zoneName(format(timeZone, 'short', ABBREVIATION_LOCALES[i]!), at)
+      if (name && !NUMERIC_ZONE_RE.test(name)) {
+        found = name
+        break
+      }
+    }
+    if (found === undefined)
+      found = numericAbbreviation(offset)
     abbreviations.set(key, found)
   }
   return found
@@ -111,11 +163,18 @@ export function numericAbbreviation(offset: number): string {
 
 const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})$/i
 
-/** Whether the fields name a real moment: `Date.parse` rolls 30 February over to 2 March. */
-function realDateTime(text: string): boolean {
-  const [, y, mo, d, h, mi, s] = ISO_DATE_TIME.exec(text)!.map(Number) as number[]
-  const day = new Date(Date.UTC(y!, mo! - 1, d!))
-  return day.getUTCFullYear() === y && day.getUTCMonth() === mo! - 1 && day.getUTCDate() === d && h! < 24 && mi! < 60 && (Number.isNaN(s) || s! < 60)
+/** Whether the matched ISO fields name a real moment: `Date.parse` rolls 30 February over to 2 March. */
+function realDateTimeMatch(match: RegExpExecArray): boolean {
+  const y = Number(match[1])
+  const mo = Number(match[2])
+  const d = Number(match[3])
+  const h = Number(match[4])
+  const mi = Number(match[5])
+  const s = match[6] !== undefined ? Number(match[6]) : Number.NaN
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h >= 24 || mi >= 60 || (!Number.isNaN(s) && s >= 60))
+    return false
+  const day = new Date(Date.UTC(y, mo - 1, d))
+  return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d
 }
 
 /** `at` may be at most this far from now, either way: 100 years. */
@@ -130,12 +189,16 @@ export function parseAt(raw: unknown, now: number = Date.now()): Date {
   if (!text)
     return new Date(now)
   let ms: number
-  if (/^-?\d{1,12}$/.test(text))
+  if (UNIX_SECONDS_RE.test(text)) {
     ms = Number(text) * 1000
-  else if (ISO_DATE_TIME.test(text) && realDateTime(text))
-    ms = Date.parse(text)
-  else
-    throw invalidParameter('at', 'at must be an ISO 8601 date-time with a zone, such as 2026-03-08T07:00:00Z, or Unix seconds')
+  }
+  else {
+    const match = ISO_DATE_TIME.exec(text)
+    if (match && realDateTimeMatch(match))
+      ms = Date.parse(text)
+    else
+      throw invalidParameter('at', 'at must be an ISO 8601 date-time with a zone, such as 2026-03-08T07:00:00Z, or Unix seconds')
+  }
   if (!Number.isFinite(ms) || Math.abs(ms - now) > MAX_DISTANCE_MS)
     throw invalidParameter('at', 'at must be a real moment within 100 years of now')
   return new Date(ms)

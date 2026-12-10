@@ -93,10 +93,33 @@ export const MAX_RANGE_SPAN = 10_000
  * verbatim (number 0, suffix marked), which round-trips just as exactly.
  */
 export function parseHouseNumber(raw: string): { number: number, suffix: string } {
-  const m = /^([1-9]\d{0,8}|0)(?!\d)(.*)$/s.exec(raw)
-  if (m && !m[2]!.startsWith(VERBATIM) && !(m[1] === '0' && m[2]))
-    return { number: Number(m[1]), suffix: m[2]! }
-  return { number: 0, suffix: VERBATIM + raw }
+  const len = raw.length
+  if (len === 0)
+    return { number: 0, suffix: VERBATIM }
+  const first = raw.charCodeAt(0)
+  if (first === 48 /* '0' */) {
+    if (len === 1)
+      return { number: 0, suffix: '' }
+    return { number: 0, suffix: VERBATIM + raw }
+  }
+  if (first < 49 || first > 57)
+    return { number: 0, suffix: VERBATIM + raw }
+  let num = first - 48
+  let i = 1
+  while (i < len) {
+    const c = raw.charCodeAt(i)
+    if (c < 48 || c > 57)
+      break
+    if (i === 9)
+      return { number: 0, suffix: VERBATIM + raw }
+    num = num * 10 + (c - 48)
+    i++
+  }
+  if (i === len)
+    return { number: num, suffix: '' }
+  if (raw.charCodeAt(i) === 0 /* VERBATIM */)
+    return { number: 0, suffix: VERBATIM + raw }
+  return { number: num, suffix: raw.slice(i) }
 }
 
 function renderHouseNumber(number: number, suffix: string): string {
@@ -130,9 +153,22 @@ class Writer {
   }
 
   varint(n: number): void {
+    if (n >= 0 && n < 0x80 && (n | 0) === n) {
+      if (this.length >= this.buf.length) this.ensure(1)
+      this.buf[this.length++] = n
+      return
+    }
     if (!Number.isSafeInteger(n) || n < 0)
       throw new Tier2FormatError(`varint out of range: ${n}`)
     this.ensure(8)
+    if (n <= 0xFFFF_FFFF) {
+      while (n >= 0x80) {
+        this.buf[this.length++] = (n & 0x7F) | 0x80
+        n >>>= 7
+      }
+      this.buf[this.length++] = n
+      return
+    }
     while (n >= 0x80) {
       this.buf[this.length++] = (n % 0x80) | 0x80
       n = Math.floor(n / 0x80)
@@ -170,16 +206,45 @@ class Reader {
   }
 
   varint(): number {
-    let result = 0
-    let mul = 1
-    for (let i = 0; i < 8; i++) {
-      const b = this.byte()
-      result += (b & 0x7F) * mul
-      if (b < 0x80)
-        return result
-      mul *= 0x80
+    const buf = this.buf
+    const len = buf.length
+    let pos = this.pos
+    if (pos >= len)
+      throw new Tier2FormatError('blob truncated')
+    const b0 = buf[pos++]!
+    if (b0 < 0x80) {
+      this.pos = pos
+      return b0
     }
-    throw new Tier2FormatError('varint too long')
+    if (pos < len) {
+      const b1 = buf[pos++]!
+      if (b1 < 0x80) {
+        this.pos = pos
+        return (b0 & 0x7F) | (b1 << 7)
+      }
+      if (pos < len) {
+        const b2 = buf[pos++]!
+        if (b2 < 0x80) {
+          this.pos = pos
+          return (b0 & 0x7F) | ((b1 & 0x7F) << 7) | (b2 << 14)
+        }
+        let result = (b0 & 0x7F) | ((b1 & 0x7F) << 7) | ((b2 & 0x7F) << 14)
+        let mul = 2_097_152 // 128^3
+        for (let i = 3; i < 8; i++) {
+          if (pos >= len)
+            throw new Tier2FormatError('blob truncated')
+          const b = buf[pos++]!
+          result += (b & 0x7F) * mul
+          if (b < 0x80) {
+            this.pos = pos
+            return result
+          }
+          mul *= 0x80
+        }
+        throw new Tier2FormatError('varint too long')
+      }
+    }
+    throw new Tier2FormatError('blob truncated')
   }
 
   /** A varint that counts items of at least `minBytes` each in the rest of the blob. */

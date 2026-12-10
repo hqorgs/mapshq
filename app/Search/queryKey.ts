@@ -14,11 +14,77 @@ const WHITESPACE = /\s+/gu
 
 /** `q` as the caches and the pipeline see it: trimmed, single-spaced and lower case. */
 export function normalizeQuery(q: string): string {
+  const len = q.length
+  if (len === 0) return ''
+  // Fast ASCII path: check if already trimmed, single-spaced, and lower-case.
+  let isAscii = true
+  let clean = true
+  let prevSpace = true
+  for (let i = 0; i < len; i++) {
+    const c = q.charCodeAt(i)
+    if (c >= 0x80) {
+      isAscii = false
+      break
+    }
+    if (c === 32) {
+      if (prevSpace) clean = false
+      prevSpace = true
+    }
+    else if (c >= 9 && c <= 13) {
+      clean = false
+      prevSpace = true
+    }
+    else {
+      if (c >= 65 && c <= 90) clean = false
+      prevSpace = false
+    }
+  }
+  if (isAscii) {
+    if (clean && !prevSpace) return q
+    let out = ''
+    let space = true
+    let runStart = -1
+    for (let i = 0; i < len; i++) {
+      const c = q.charCodeAt(i)
+      if (c === 32 || (c >= 9 && c <= 13)) {
+        if (runStart !== -1) {
+          out += q.slice(runStart, i)
+          runStart = -1
+        }
+        if (!space) {
+          out += ' '
+          space = true
+        }
+      }
+      else if (c >= 65 && c <= 90) {
+        if (runStart !== -1) {
+          out += q.slice(runStart, i)
+          runStart = -1
+        }
+        out += String.fromCharCode(c + 32)
+        space = false
+      }
+      else {
+        if (runStart === -1) runStart = i
+        space = false
+      }
+    }
+    if (runStart !== -1) out += q.slice(runStart, len)
+    return space && out.length > 0 ? out.slice(0, -1) : out
+  }
   return q.trim().replace(WHITESPACE, ' ').toLowerCase()
 }
 
 /** A coordinate rounded to `step` (a power of ten), without float noise (`0.30000000000000004`). */
 export function roundCoordinate(value: number, step: number): number {
+  if (step === 0.01) {
+    const n = Math.round(value / 0.01)
+    return n === 0 ? 0 : n / 100
+  }
+  if (step === 0.001) {
+    const n = Math.round(value / 0.001)
+    return n === 0 ? 0 : n / 1000
+  }
   const rounded = Number((Math.round(value / step) * step).toFixed(Math.round(-Math.log10(step))))
   // Never `-0`: it would print as "0" in one place and "-0" in another.
   return rounded === 0 ? 0 : rounded

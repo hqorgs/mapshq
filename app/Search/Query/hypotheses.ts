@@ -103,12 +103,18 @@ const LANGUAGE_ORDER: readonly Language[] = [...new Set(PROFILES.flatMap(p => p.
  * still being typed counts half.
  */
 export function queryLanguage(query: TokenizedQuery): Language | undefined {
-  const scores = new Map<Language, number>()
+  let scores: Map<Language, number> | undefined
   const add = (languages: readonly Language[], weight: number): void => {
-    for (const language of languages)
-      scores.set(language, (scores.get(language) ?? 0) + weight / languages.length)
+    if (!scores) scores = new Map<Language, number>()
+    const delta = weight / languages.length
+    for (let i = 0; i < languages.length; i++) {
+      const language = languages[i]!
+      scores.set(language, (scores.get(language) ?? 0) + delta)
+    }
   }
-  for (const token of query.tokens) {
+  const tokens = query.tokens
+  for (let ti = 0; ti < tokens.length; ti++) {
+    const token = tokens[ti]!
     if (token.shape !== 'word')
       continue
     const weight = token.partial ? 0.5 : 1
@@ -117,15 +123,21 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
       add(languages, weight)
       continue
     }
-    if (token.partial)
+    if (token.partial || token.text.length < MIN_COMPOUND_STEM + 2)
       continue
-    const compound = COMPOUND_LANGUAGES.find(([suffix]) => token.text.length - suffix.length >= MIN_COMPOUND_STEM && token.text.endsWith(suffix))
-    if (compound)
-      add(compound[1], weight)
+    for (let ci = 0; ci < COMPOUND_LANGUAGES.length; ci++) {
+      const entry = COMPOUND_LANGUAGES[ci]!
+      if (token.text.length - entry[0].length >= MIN_COMPOUND_STEM && token.text.endsWith(entry[0])) {
+        add(entry[1], weight)
+        break
+      }
+    }
   }
+  if (!scores) return undefined
   let best: Language | undefined
   let bestScore = 0
-  for (const language of LANGUAGE_ORDER) {
+  for (let i = 0; i < LANGUAGE_ORDER.length; i++) {
+    const language = LANGUAGE_ORDER[i]!
     const score = scores.get(language) ?? 0
     if (score > bestScore) {
       best = language
@@ -280,19 +292,21 @@ function hypothesisFrom(
   let regionCode: string | undefined
   let postcode: string | undefined
 
-  classified.tokens.forEach((token, i) => {
+  const tokens = classified.tokens
+  for (let i = 0; i < tokens.length; i++) {
     if (i === reading.houseNumber?.token)
-      return
+      continue
+    const token = tokens[i]!
     const best = token.candidates[0]!
     if (best.class === 'unit') {
       if (best.role === 'designator')
         unit = { designator: token.text, value: best.value ?? '' }
       else if (unit && !unit.value)
         unit.value = token.text
-      return
+      continue
     }
     if (best.class === 'number' && best.role === 'marker')
-      return
+      continue
     if (i === reading.postcode) {
       postcode = token.candidates.find(c => c.class === 'postcode')!.value!
       words.push(postcode)
@@ -308,7 +322,7 @@ function hypothesisFrom(
       words.push(token.text)
     }
     lastInText = token
-  })
+  }
 
   const search: StreetHypothesis = {
     text: words.join(' '),
@@ -317,9 +331,16 @@ function hypothesisFrom(
     // trailing word that matches nothing must not empty the suggestions (#59).
     dropTokens: true,
   }
-  const countries = (context.countries ?? []).map(c => c.toUpperCase()).filter(c => profileFor(c))
-  if (countries.length)
-    search.countries = countries
+  if (context.countries?.length) {
+    const countries: string[] = []
+    for (let i = 0; i < context.countries.length; i++) {
+      const code = context.countries[i]!.toUpperCase()
+      if (profileFor(code))
+        countries.push(code)
+    }
+    if (countries.length)
+      search.countries = countries
+  }
   if (context.proximity)
     search.proximity = context.proximity
   if (context.limit)

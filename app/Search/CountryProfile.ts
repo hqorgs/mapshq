@@ -148,11 +148,30 @@ function canonicalWord(word: string, profile: CountryProfile): string[] {
   const mapped = profile.streetTypes.get(word) ?? profile.words.get(word)
   if (mapped !== undefined)
     return [mapped]
-  for (const suffix of profile.compoundSuffixes) {
+  const suffixes = profile.compoundSuffixes
+  for (let i = 0; i < suffixes.length; i++) {
+    const suffix = suffixes[i]!
     if (word.length - suffix.length >= MIN_COMPOUND_STEM && word.endsWith(suffix))
       return [...canonicalWord(word.slice(0, -suffix.length), profile), profile.streetTypes.get(suffix)!]
   }
   return [word]
+}
+
+/**
+ * Single-word canonical form as a string, avoiding intermediate array allocations
+ * on the common case where the word is not a compound street name.
+ */
+export function canonicalSingleWord(word: string, profile: CountryProfile): string {
+  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word)
+  if (mapped !== undefined)
+    return mapped
+  const suffixes = profile.compoundSuffixes
+  for (let i = 0; i < suffixes.length; i++) {
+    const suffix = suffixes[i]!
+    if (word.length - suffix.length >= MIN_COMPOUND_STEM && word.endsWith(suffix))
+      return `${canonicalSingleWord(word.slice(0, -suffix.length), profile)} ${profile.streetTypes.get(suffix)!}`
+  }
+  return word
 }
 
 export interface CanonicalOptions {

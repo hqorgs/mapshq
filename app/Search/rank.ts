@@ -120,38 +120,71 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return []
 
   const w = ctx.weights ? { ...DEFAULT_RANK_WEIGHTS, ...ctx.weights } : DEFAULT_RANK_WEIGHTS
-  const tiers = w.buckets * 2
-  const logCeiling = Math.log1p(w.importanceCeiling)
+  const buckets = w.buckets
+  const maxBucket = buckets - 1
+  const invTiers = 1 / (buckets * 2)
+  const invLogCeiling = 1 / Math.log1p(w.importanceCeiling)
+  const invHalfMeters = 1 / (w.distanceHalfKm * 1000)
   const { hasNumber, hasProximity, debug } = ctx
-  const totalWeight = w.importance + (hasNumber ? w.number : 0) + (hasProximity ? w.distance : 0)
+  const wImportance = w.importance
+  const wNumber = hasNumber ? w.number : 0
+  const wDistance = hasProximity ? w.distance : 0
+  const totalWeight = wImportance + wNumber + wDistance
+  const invTotalWeight = totalWeight > 0 ? 1 / totalWeight : 0
+  const debugShares = debug ? blendShares(w, hasNumber, hasProximity) : undefined
   const best = new Map<string, RankedCandidate>()
 
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i]!
-    const bucket = Math.min(w.buckets - 1, Math.max(0, Math.floor(c.hit.textScore * w.buckets)))
-    const isPlace = c.hit.document.kind !== 'street'
+    const doc = c.hit.document
+    let bucket = Math.floor(c.hit.textScore * buckets)
+    if (bucket < 0) bucket = 0
+    else if (bucket > maxBucket) bucket = maxBucket
+    const isPlace = doc.kind !== 'street'
     const tier = bucket * 2 + (isPlace ? 0 : 1)
     const number = hasNumber && !isPlace ? NUMBER_SCORE[c.resolution?.numberHit ?? 'none'] : 0
     const d = c.hit.distanceMeters
-    const distance = hasProximity && d !== undefined ? 1 / (1 + d / 1000 / w.distanceHalfKm) : 0
-    const imp = Math.max(0, c.hit.document.importance)
-    const importance = Math.min(1, Math.log1p(imp) / logCeiling)
-    const weighted = w.importance * importance + (hasNumber ? w.number * number : 0) + (hasProximity ? w.distance * distance : 0)
-    const blend = totalWeight > 0 ? weighted / totalWeight : 0
+    const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
+    const imp = doc.importance > 0 ? doc.importance : 0
+    let importance = Math.log1p(imp) * invLogCeiling
+    if (importance > 1) importance = 1
+    const weighted = wImportance * importance + wNumber * number + wDistance * distance
+    const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
-    const relevance = (tier + Math.min(blend, 0.999999)) / tiers
+    const clampedBlend = blend < 0.999999 ? blend : 0.999999
+    const relevance = (tier + clampedBlend) * invTiers
     const id = candidateId(c)
     const prev = best.get(id)
     if (!prev || relevance > prev.relevance) {
-      best.set(
-        id,
-        debug
-          ? { ...c, id, relevance, parts: { bucket, tier, number, distance, importance, blend, shares: blendShares(w, hasNumber, hasProximity) } }
-          : { ...c, id, relevance },
-      )
+      const entry: RankedCandidate = { hit: c.hit, id, relevance }
+      if (c.resolution !== undefined) entry.resolution = c.resolution
+      if (c.unit !== undefined) entry.unit = c.unit
+      if (c.hypothesis !== undefined) entry.hypothesis = c.hypothesis
+      best.set(id, entry)
     }
   }
   const out = [...best.values()]
   out.sort((a, b) => b.relevance - a.relevance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  return out.length > limit ? out.slice(0, limit) : out
+  const sliced = out.length > limit ? out.slice(0, limit) : out
+  if (debug) {
+    for (let i = 0; i < sliced.length; i++) {
+      const entry = sliced[i]!
+      const doc = entry.hit.document
+      let bucket = Math.floor(entry.hit.textScore * buckets)
+      if (bucket < 0) bucket = 0
+      else if (bucket > maxBucket) bucket = maxBucket
+      const isPlace = doc.kind !== 'street'
+      const tier = bucket * 2 + (isPlace ? 0 : 1)
+      const number = hasNumber && !isPlace ? NUMBER_SCORE[entry.resolution?.numberHit ?? 'none'] : 0
+      const d = entry.hit.distanceMeters
+      const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
+      const imp = doc.importance > 0 ? doc.importance : 0
+      let importance = Math.log1p(imp) * invLogCeiling
+      if (importance > 1) importance = 1
+      const weighted = wImportance * importance + wNumber * number + wDistance * distance
+      const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
+      entry.parts = { bucket, tier, number, distance, importance, blend, shares: debugShares! }
+    }
+  }
+  return sliced
 }

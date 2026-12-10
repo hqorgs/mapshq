@@ -18,21 +18,82 @@ interface Shape {
   bbox: number[]
   /** Polygons of rings of `[lng, lat]`; the first ring is the outline, the rest are holes. */
   polygons: number[][][][]
+  /** Per-polygon `[west, south, east, north]` bboxes to skip distant islands. */
+  polyBboxes: Array<[number, number, number, number]>
   area: number
 }
 
 /** How far outside every outline a point may be and still snap to the nearest country, in degrees. */
 const SNAP_DEGREES = 0.5
 
+/** 10° × 10° spatial grid covering [-180..180] × [-90..90] = 36 × 18 cells. */
+const GRID_STEP = 10
+const GRID_COLS = 36
+const GRID_ROWS = 18
+
 function bboxArea(bbox: number[]): number {
   const [w = 0, s = 0, e = 0, n = 0] = bbox
   return (e - w) * (n - s)
 }
 
+function ringBbox(ring: number[][]): [number, number, number, number] {
+  let w = Infinity
+  let s = Infinity
+  let e = -Infinity
+  let n = -Infinity
+  for (let i = 0; i < ring.length; i++) {
+    const pt = ring[i]!
+    const x = pt[0]!
+    const y = pt[1]!
+    if (x < w) w = x
+    if (x > e) e = x
+    if (y < s) s = y
+    if (y > n) n = y
+  }
+  return [w, s, e, n]
+}
+
 // Smallest first, so an enclave or microstate wins over the country around it.
 const SHAPES: readonly Shape[] = shapes.countries
-  .map(shape => ({ ...shape, area: bboxArea(shape.bbox) }))
+  .map(shape => ({
+    ...shape,
+    polyBboxes: shape.polygons.map(poly => (poly[0] ? ringBbox(poly[0]) : [0, 0, 0, 0] as [number, number, number, number])),
+    area: bboxArea(shape.bbox),
+  }))
   .sort((a, b) => a.area - b.area)
+
+const EXACT_GRID: Shape[][] = Array.from({ length: GRID_COLS * GRID_ROWS }, () => [])
+const SNAP_GRID: Shape[][] = Array.from({ length: GRID_COLS * GRID_ROWS }, () => [])
+
+function cellCol(lng: number): number {
+  return Math.max(0, Math.min(GRID_COLS - 1, Math.floor((lng + 180) / GRID_STEP)))
+}
+
+function cellRow(lat: number): number {
+  return Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((lat + 90) / GRID_STEP)))
+}
+
+function populateGrid(grid: Shape[][], shape: Shape, padLng: number, padLat: number): void {
+  const w = (shape.bbox[0] ?? 0) - padLng
+  const s = (shape.bbox[1] ?? 0) - padLat
+  const e = (shape.bbox[2] ?? 0) + padLng
+  const n = (shape.bbox[3] ?? 0) + padLat
+  const c0 = cellCol(w)
+  const c1 = cellCol(e)
+  const r0 = cellRow(s)
+  const r1 = cellRow(n)
+  for (let r = r0; r <= r1; r++) {
+    const rowOff = r * GRID_COLS
+    for (let c = c0; c <= c1; c++)
+      grid[rowOff + c]!.push(shape)
+  }
+}
+
+for (let i = 0; i < SHAPES.length; i++) {
+  const shape = SHAPES[i]!
+  populateGrid(EXACT_GRID, shape, 0, 0)
+  populateGrid(SNAP_GRID, shape, SNAP_DEGREES * 2, SNAP_DEGREES)
+}
 
 function inRing(lng: number, lat: number, ring: number[][]): boolean {
   let inside = false
@@ -54,7 +115,11 @@ function inShape(lng: number, lat: number, shape: Shape): boolean {
   if (lng < (bbox[0] ?? 0) || lng > (bbox[2] ?? 0) || lat < (bbox[1] ?? 0) || lat > (bbox[3] ?? 0))
     return false
   const polygons = shape.polygons
+  const polyBboxes = shape.polyBboxes
   for (let p = 0; p < polygons.length; p++) {
+    const pb = polyBboxes[p]!
+    if (lng < pb[0] || lng > pb[2] || lat < pb[1] || lat > pb[3])
+      continue
     const poly = polygons[p]!
     const outline = poly[0]
     if (!outline || !inRing(lng, lat, outline))
@@ -114,16 +179,21 @@ export function countryAt(point: LatLng): string | null {
   const { lat, lng } = point
   if (!Number.isFinite(lat) || !Number.isFinite(lng))
     return null
-  for (let i = 0; i < SHAPES.length; i++) {
-    const shape = SHAPES[i]!
+  const cellIdx = cellRow(lat) * GRID_COLS + cellCol(lng)
+  const exactCandidates = EXACT_GRID[cellIdx]!
+  for (let i = 0; i < exactCandidates.length; i++) {
+    const shape = exactCandidates[i]!
     if (inShape(lng, lat, shape))
       return shape.code
   }
+  const snapCandidates = SNAP_GRID[cellIdx]!
+  if (snapCandidates.length === 0)
+    return null
   let nearest: string | null = null
   let nearestDistanceSq = SNAP_DEGREES * SNAP_DEGREES
   const scale = Math.cos((lat * Math.PI) / 180)
-  for (let i = 0; i < SHAPES.length; i++) {
-    const shape = SHAPES[i]!
+  for (let i = 0; i < snapCandidates.length; i++) {
+    const shape = snapCandidates[i]!
     const bbox = shape.bbox
     const w = bbox[0] ?? 0
     const s = bbox[1] ?? 0

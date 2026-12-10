@@ -146,6 +146,20 @@ const GREEK_PAIRS: Record<string, string> = {
 
 const MARKS = /\p{M}+/gu
 
+// Lookup table for ASCII 0..127: folded byte (a-z / 0-9), or 0 for any separator.
+const ASCII_FOLD = new Uint8Array(128)
+for (let c = 48; c <= 57; c++) ASCII_FOLD[c] = c // 0-9
+for (let c = 65; c <= 90; c++) ASCII_FOLD[c] = c + 32 // A-Z -> a-z
+for (let c = 97; c <= 122; c++) ASCII_FOLD[c] = c // a-z
+
+// Reusable flat byte buffer for single-allocation ASCII folding.
+let asciiBuf = Buffer.allocUnsafe(256)
+function ensureAsciiBuf(len: number): Buffer {
+  if (len > asciiBuf.length)
+    asciiBuf = Buffer.allocUnsafe(Math.max(len, asciiBuf.length * 2))
+  return asciiBuf
+}
+
 /**
  * Fold text for search: Unicode NFKD, strip combining marks, lower case,
  * transliterate the letters decomposition does not reach (including Serbian
@@ -159,17 +173,18 @@ export function foldText(input: string): string {
   if (len === 0)
     return ''
 
-  // Fast pure-ASCII path (no NFKD / regex): scans once to check if the string
-  // is already folded (`[a-z0-9]` with single internal spaces and no
-  // leading/trailing space), returning `input` directly with zero allocations.
-  // Falls back to the full Unicode path as soon as any code unit >= 0x80 is seen.
-  let isAscii = true
-  let alreadyFolded = true
+  // Fast single-pass pure-ASCII path:
+  // 1. Scan while the prefix is already folded (`[a-z0-9]` + single internal spaces).
+  //    If the entire string is clean, return `input` directly with zero allocations.
+  // 2. As soon as an uppercase letter or separator needs folding, copy the clean
+  //    prefix into `asciiBuf` and finish folding into flat bytes in one pass.
+  // 3. If any code unit >= 0x80 appears anywhere, fall back to the Unicode path.
   let prevSpace = true
+  let dirtyAt = -1
   for (let i = 0; i < len; i++) {
     const c = input.charCodeAt(i)
     if (c >= 0x80) {
-      isAscii = false
+      dirtyAt = -2
       break
     }
     if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
@@ -179,28 +194,44 @@ export function foldText(input: string): string {
       prevSpace = true
     }
     else {
-      alreadyFolded = false
+      dirtyAt = i
+      break
     }
   }
-  if (isAscii) {
-    if (alreadyFolded && !prevSpace)
+  if (dirtyAt === -1) {
+    if (!prevSpace)
       return input
-    let out = ''
-    let space = true
-    for (let i = 0; i < len; i++) {
-      let c = input.charCodeAt(i)
-      if (c >= 65 && c <= 90)
-        c += 32 // A-Z -> a-z
-      if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
-        out += String.fromCharCode(c)
+    // Only a trailing space after an already-folded prefix.
+    return input.slice(0, len - 1)
+  }
+  if (dirtyAt >= 0) {
+    const buf = ensureAsciiBuf(len)
+    let pos = dirtyAt
+    for (let j = 0; j < dirtyAt; j++)
+      buf[j] = input.charCodeAt(j)
+    let space = prevSpace
+    let isAscii = true
+    for (let i = dirtyAt; i < len; i++) {
+      const c = input.charCodeAt(i)
+      if (c >= 0x80) {
+        isAscii = false
+        break
+      }
+      const mapped = ASCII_FOLD[c]!
+      if (mapped !== 0) {
+        buf[pos++] = mapped
         space = false
       }
       else if (!space) {
-        out += ' '
+        buf[pos++] = 32
         space = true
       }
     }
-    return space ? out.slice(0, -1) : out
+    if (isAscii) {
+      if (space && pos > 0)
+        pos--
+      return pos === 0 ? '' : buf.toString('latin1', 0, pos)
+    }
   }
 
   const decomposed = input
@@ -209,43 +240,53 @@ export function foldText(input: string): string {
     .normalize('NFKD')
     .replace(MARKS, '')
 
-  let out = ''
+  const dLen = decomposed.length
+  const buf = ensureAsciiBuf(dLen * 2)
+  let pos = 0
   let space = true
-  const push = (piece: string): void => {
-    if (!piece)
-      return
-    out += piece
-    space = false
-  }
-  const separate = (): void => {
+
+  for (let i = 0; i < dLen; i++) {
+    const code = decomposed.charCodeAt(i)
+    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57)) {
+      buf[pos++] = code
+      space = false
+      continue
+    }
+    if (code >= 0x80) {
+      const ch = decomposed[i]!
+      // Greek vowel pairs (`ου`, `αυ`, `ευ`) only occur in the Greek block.
+      if (code >= 0x03B1 && code <= 0x03C9 && i + 1 < dLen) {
+        const pair = GREEK_PAIRS[ch + decomposed[i + 1]!]
+        if (pair) {
+          buf[pos++] = pair.charCodeAt(0)
+          buf[pos++] = pair.charCodeAt(1)
+          space = false
+          i++
+          continue
+        }
+      }
+      const mapped = code >= 0x0400
+        ? CYRILLIC[ch]
+        : code >= 0x0370
+          ? GREEK[ch]
+          : LETTERS[ch]
+      if (mapped !== undefined) {
+        for (let m = 0; m < mapped.length; m++) {
+          buf[pos++] = mapped.charCodeAt(m)
+          space = false
+        }
+        continue
+      }
+    }
     if (!space) {
-      out += ' '
+      buf[pos++] = 32
       space = true
     }
   }
 
-  for (let i = 0; i < decomposed.length; i++) {
-    const code = decomposed.charCodeAt(i)
-    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57)) {
-      push(decomposed[i]!)
-      continue
-    }
-    const ch = decomposed[i]!
-    const pair = GREEK_PAIRS[ch + (decomposed[i + 1] ?? '')]
-    if (pair) {
-      push(pair)
-      i++
-      continue
-    }
-    const mapped = LETTERS[ch] ?? CYRILLIC[ch] ?? GREEK[ch]
-    if (mapped !== undefined) {
-      push(mapped)
-      continue
-    }
-    separate()
-  }
-
-  return space ? out.slice(0, -1) : out
+  if (space && pos > 0)
+    pos--
+  return pos === 0 ? '' : buf.toString('latin1', 0, pos)
 }
 
 /** `foldText`, split into words. */

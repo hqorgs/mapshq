@@ -91,30 +91,52 @@ export function prepareTile(tile: DecodedTile): PreparedTile {
   const layers: PreparedLayer[] = []
   let bytes = 0
   for (const [name, layer] of Object.entries(tile.layers)) {
+    const len = layer.length
     const features: PreparedFeature[] = []
-    for (let i = 0; i < layer.length; i++) {
+    for (let i = 0; i < len; i++) {
       const feature = layer.feature(i)
       const geometry = GEOMETRY_OF[feature.type]
       if (!geometry)
         continue
-      const parts = feature.loadGeometry().filter(part => part.length > 0).map(flatten)
+      const rawParts = feature.loadGeometry()
+      const rawLen = rawParts.length
+      if (rawLen === 0)
+        continue
+      const parts: Int32Array[] = []
+      let minX = Infinity
+      let minY = Infinity
+      let maxX = -Infinity
+      let maxY = -Infinity
+      let partsBytes = 0
+      for (let p = 0; p < rawLen; p++) {
+        const ring = rawParts[p]!
+        const rLen = ring.length
+        if (rLen === 0)
+          continue
+        const flat = new Int32Array(rLen * 2)
+        for (let k = 0; k < rLen; k++) {
+          const pt = ring[k]!
+          const x = pt.x
+          const y = pt.y
+          flat[k * 2] = x
+          flat[k * 2 + 1] = y
+          if (x < minX) minX = x
+          if (y < minY) minY = y
+          if (x > maxX) maxX = x
+          if (y > maxY) maxY = y
+        }
+        parts.push(flat)
+        partsBytes += flat.byteLength + 48
+      }
       if (parts.length === 0)
         continue
-      features.push({ id: feature.id, geometry, properties: feature.properties, parts, box: boxOf(parts) })
-      bytes += FEATURE_OVERHEAD_BYTES + parts.reduce((n, part) => n + part.byteLength + 48, 0) + propertyBytes(feature.properties)
+      const props = feature.properties
+      features.push({ id: feature.id, geometry, properties: props, parts, box: [minX, minY, maxX, maxY] })
+      bytes += FEATURE_OVERHEAD_BYTES + partsBytes + propertyBytes(props)
     }
     layers.push({ name, extent: layer.extent, features })
   }
   return { layers, bytes }
-}
-
-function flatten(part: GridPoint[]): Int32Array {
-  const flat = new Int32Array(part.length * 2)
-  for (let i = 0; i < part.length; i++) {
-    flat[i * 2] = part[i]!.x
-    flat[i * 2 + 1] = part[i]!.y
-  }
-  return flat
 }
 
 function propertyBytes(properties: Record<string, unknown>): number {
@@ -124,28 +146,6 @@ function propertyBytes(properties: Record<string, unknown>): number {
     n += 16 + key.length * 2 + (typeof value === 'string' ? value.length * 2 : 8)
   }
   return n
-}
-
-function boxOf(parts: Int32Array[]): [number, number, number, number] {
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const part of parts) {
-    for (let i = 0; i < part.length; i += 2) {
-      const x = part[i]!
-      const y = part[i + 1]!
-      if (x < minX)
-        minX = x
-      if (y < minY)
-        minY = y
-      if (x > maxX)
-        maxX = x
-      if (y > maxY)
-        maxY = y
-    }
-  }
-  return [minX, minY, maxX, maxY]
 }
 
 /** A point's position on the Web Mercator square, both axes 0 to 1, `y` down. */
@@ -238,66 +238,89 @@ export interface QueriedTile {
   tile: PreparedTile
 }
 
-interface Hit {
+interface RawHit {
   key: string
   distance: number
-  feature: TilequeryFeature
   order: number
+  layerName: string
+  extent: number
+  n: number
+  tileX: number
+  tileY: number
+  nearestX: number
+  nearestY: number
+  feature: PreparedFeature
 }
 
 /** The features within `radius` of the point across the given tiles, nearest first. */
 export function queryTiles(lng: number, lat: number, tiles: readonly QueriedTile[], options: TilequeryOptions): TilequeryFeature[] {
+  if (options.limit <= 0)
+    return []
   const world = worldPosition(lng, lat)
   const perWorld = metresPerWorldUnit(lat)
   const layerFilter = options.layers ? new Set(options.layers) : undefined
   const geometryFilter = options.geometry ? new Set(options.geometry) : undefined
+  const dedupe = options.dedupe
+  const radius = options.radius
 
-  const hits: Hit[] = []
+  const hits: RawHit[] = []
   let order = 0
-  for (const { address, tile } of tiles) {
+  for (let t = 0; t < tiles.length; t++) {
+    const { address, tile } = tiles[t]!
     const n = 2 ** address.z
-    for (const layer of tile.layers) {
-      if (layerFilter && !layerFilter.has(layer.name))
+    const tileX = address.x
+    const tileY = address.y
+    const layers = tile.layers
+    for (let l = 0; l < layers.length; l++) {
+      const layer = layers[l]!
+      const layerName = layer.name
+      if (layerFilter && !layerFilter.has(layerName))
         continue
-      const scale = n * layer.extent
+      const extent = layer.extent
+      const scale = n * extent
       // The query point and radius in this tile's grid.
-      const px = (world.x * n - address.x) * layer.extent
-      const py = (world.y * n - address.y) * layer.extent
+      const px = (world.x * n - tileX) * extent
+      const py = (world.y * n - tileY) * extent
       const metresPerUnit = perWorld / scale
-      const reach = options.radius / metresPerUnit
+      const reach = radius / metresPerUnit
+      const reachSq = reach * reach
+      const features = layer.features
 
-      for (const feature of layer.features) {
+      for (let f = 0; f < features.length; f++) {
+        const feature = features[f]!
         if (geometryFilter && !geometryFilter.has(feature.geometry))
           continue
-        const [minX, minY, maxX, maxY] = feature.box
-        if (px < minX - reach || px > maxX + reach || py < minY - reach || py > maxY + reach)
+        const box = feature.box
+        if (px < box[0] - reach || px > box[2] + reach || py < box[1] - reach || py > box[3] + reach)
           continue
-        const nearest = nearestPoint(feature, px, py)
+        const nearest = nearestPointBounded(feature, px, py, reachSq)
         if (!nearest)
           continue
         const distance = nearest.distance * metresPerUnit
-        if (distance > options.radius)
+        if (distance > radius)
           continue
-        const coordinates = lngLatOf((address.x + nearest.x / layer.extent) / n, (address.y + nearest.y / layer.extent) / n)
         hits.push({
-          key: dedupeKey(layer.name, feature),
+          key: dedupe ? dedupeKey(layerName, feature) : '',
           distance,
           order: order++,
-          feature: {
-            type: 'Feature',
-            ...(feature.id !== undefined ? { id: feature.id } : {}),
-            geometry: { type: 'Point', coordinates },
-            properties: { ...feature.properties, tilequery: { distance: round(distance, 2), geometry: feature.geometry, layer: layer.name } },
-          },
+          layerName,
+          extent,
+          n,
+          tileX,
+          tileY,
+          nearestX: nearest.x,
+          nearestY: nearest.y,
+          feature,
         })
       }
     }
   }
 
   let results = hits
-  if (options.dedupe) {
-    const best = new Map<string, Hit>()
-    for (const hit of hits) {
+  if (dedupe && hits.length > 1) {
+    const best = new Map<string, RawHit>()
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i]!
       const kept = best.get(hit.key)
       if (!kept || hit.distance < kept.distance)
         best.set(hit.key, hit)
@@ -305,7 +328,20 @@ export function queryTiles(lng: number, lat: number, tiles: readonly QueriedTile
     results = [...best.values()]
   }
   results.sort((a, b) => a.distance - b.distance || a.order - b.order)
-  return results.slice(0, options.limit).map(hit => hit.feature)
+  const count = Math.min(results.length, options.limit)
+  const out: TilequeryFeature[] = Array.from({ length: count })
+  for (let i = 0; i < count; i++) {
+    const hit = results[i]!
+    const feat = hit.feature
+    const coordinates = lngLatOf((hit.tileX + hit.nearestX / hit.extent) / hit.n, (hit.tileY + hit.nearestY / hit.extent) / hit.n)
+    out[i] = {
+      type: 'Feature',
+      ...(feat.id !== undefined ? { id: feat.id } : {}),
+      geometry: { type: 'Point', coordinates },
+      properties: { ...feat.properties, tilequery: { distance: round(hit.distance, 2), geometry: feat.geometry, layer: hit.layerName } },
+    }
+  }
+  return out
 }
 
 /**
@@ -324,22 +360,40 @@ interface Nearest {
   distance: number
 }
 
-/** The point of a feature nearest (px, py), in grid units; for a polygon holding the point, the point itself. */
-export function nearestPoint(feature: Pick<PreparedFeature, 'geometry' | 'parts'>, px: number, py: number): Nearest | undefined {
-  if (feature.geometry === 'polygon' && insideRings(feature.parts, px, py))
+/** Squared-distance nearest point search; returns undefined when nothing lies within `maxDistSq`. */
+function nearestPointBounded(feature: Pick<PreparedFeature, 'geometry' | 'parts'>, px: number, py: number, maxDistSq: number): Nearest | undefined {
+  const geom = feature.geometry
+  const parts = feature.parts
+  if (geom === 'polygon' && insideRings(parts, px, py))
     return { x: px, y: py, distance: 0 }
 
-  let best: Nearest | undefined
-  for (const part of feature.parts) {
-    if (feature.geometry === 'point' || part.length === 2) {
-      for (let i = 0; i < part.length; i += 2) {
-        const d = Math.hypot(part[i]! - px, part[i + 1]! - py)
-        if (!best || d < best.distance)
-          best = { x: part[i]!, y: part[i + 1]!, distance: d }
+  let bestDistSq = maxDistSq
+  let bestX = 0
+  let bestY = 0
+  let found = false
+
+  for (let p = 0; p < parts.length; p++) {
+    const part = parts[p]!
+    const len = part.length
+    if (geom === 'point' || len === 2) {
+      for (let i = 0; i < len; i += 2) {
+        const vx = part[i]!
+        const vy = part[i + 1]!
+        const dx = vx - px
+        const dy = vy - py
+        const dSq = dx * dx + dy * dy
+        if (dSq < bestDistSq || (!found && dSq <= bestDistSq)) {
+          bestDistSq = dSq
+          bestX = vx
+          bestY = vy
+          found = true
+          if (dSq === 0)
+            return { x: vx, y: vy, distance: 0 }
+        }
       }
       continue
     }
-    for (let i = 2; i < part.length; i += 2) {
+    for (let i = 2; i < len; i += 2) {
       const ax = part[i - 2]!
       const ay = part[i - 1]!
       const dx = part[i]! - ax
@@ -348,12 +402,25 @@ export function nearestPoint(feature: Pick<PreparedFeature, 'geometry' | 'parts'
       const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length))
       const x = ax + t * dx
       const y = ay + t * dy
-      const distance = Math.hypot(x - px, y - py)
-      if (!best || distance < best.distance)
-        best = { x, y, distance }
+      const rx = x - px
+      const ry = y - py
+      const dSq = rx * rx + ry * ry
+      if (dSq < bestDistSq || (!found && dSq <= bestDistSq)) {
+        bestDistSq = dSq
+        bestX = x
+        bestY = y
+        found = true
+        if (dSq === 0)
+          return { x, y, distance: 0 }
+      }
     }
   }
-  return best
+  return found ? { x: bestX, y: bestY, distance: Math.sqrt(bestDistSq) } : undefined
+}
+
+/** The point of a feature nearest (px, py), in grid units; for a polygon holding the point, the point itself. */
+export function nearestPoint(feature: Pick<PreparedFeature, 'geometry' | 'parts'>, px: number, py: number): Nearest | undefined {
+  return nearestPointBounded(feature, px, py, Number.POSITIVE_INFINITY)
 }
 
 /**
