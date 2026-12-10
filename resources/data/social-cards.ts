@@ -9,14 +9,17 @@
  * gets its card on the next deploy without an edit here.
  */
 import type { SocialCardPageConfig } from '@stacksjs/types'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { loadPosts } from '@stacksjs/cms/blog'
 import matrix from '../../database/data/coverage-matrix.json'
+import { FEATURE_SLUGS } from './features'
 
 /** The pages every deploy draws a card for, before the generated ones. */
 const fixed: SocialCardPageConfig[] = [
-  { path: '/', eyebrow: 'Address autocomplete and geocoding', title: 'Find any address as it is typed.', subtitle: 'North America and Europe, on open address data, with a free plan.' },
+  { path: '/', eyebrow: 'Maps, search and routing API', title: 'Everything a map needs, from one API.', subtitle: 'Vector tiles, geocoding, routing and location data, built on open data, with a free plan.' },
+  { path: '/features', eyebrow: 'Features', title: 'Everything MapsHQ does', subtitle: 'Maps, search, routing and location data behind one API key.' },
   { path: '/coverage', eyebrow: 'Coverage', title: 'Where MapsHQ finds addresses', subtitle: 'Per country: data quality, sources and licences, from the live release.' },
   { path: '/attributions', eyebrow: 'Data sources', title: 'The open data behind MapsHQ', subtitle: 'Every source in the live release, its licence and its credit line.' },
   { path: '/compare/mapbox', eyebrow: 'Compare', title: 'MapsHQ vs Mapbox Search', subtitle: 'Session pricing at three volumes, features, coverage and terms.' },
@@ -30,7 +33,16 @@ const fixed: SocialCardPageConfig[] = [
   { path: '/legal/subprocessors', eyebrow: 'Legal', title: 'Subprocessors' },
 ]
 
-/** Every public page's card: the fixed pages, each launch country, each published post. */
+/** The English words of each feature page (locales/en.yml `feature_pages.items`). */
+function featureCards(root: string): SocialCardPageConfig[] {
+  const english = Bun.YAML.parse(readFileSync(join(root, 'locales/en.yml'), 'utf8')) as { feature_pages: { items: Record<string, { name: string, tagline: string }> } }
+  return FEATURE_SLUGS.map((slug): SocialCardPageConfig => {
+    const words = english.feature_pages.items[slug.replace(/-/g, '_')]!
+    return { path: `/features/${slug}`, eyebrow: 'Features', title: words.name, subtitle: words.tagline }
+  })
+}
+
+/** Every public page's card: the fixed pages, each feature, each launch country, each published post. */
 export function socialCardPages(root: string = process.cwd()): SocialCardPageConfig[] {
   const countries = matrix.countries.map((country): SocialCardPageConfig => ({
     path: `/coverage/${country.code.toLowerCase()}`,
@@ -44,5 +56,5 @@ export function socialCardPages(root: string = process.cwd()): SocialCardPageCon
     title: post.title,
     ...(post.description ? { subtitle: post.description } : {}),
   }))
-  return [...fixed, ...countries, ...posts]
+  return [...fixed, ...featureCards(root), ...countries, ...posts]
 }

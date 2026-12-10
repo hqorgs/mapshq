@@ -1,13 +1,17 @@
 {{-- The marketing and docs header (#114).
 
   Props: `label`, a marker shown beside the logo ("Docs"), and `active`, the
-  href of the current section so its link is marked. Under 768 px the links
-  move into a drawer behind the menu button.
+  href of the current section so its link is marked. Features opens a menu
+  of every feature (resources/data/features.ts) on hover or focus, drawn in
+  CSS alone. Under 1024 px the links move into a drawer behind the menu
+  button; links marked `wide` join the bar only from 1280 px, and until then
+  the menu button stays, so they are always one tap away.
 
   Text is in `locales/*.yml` (#130). The language picker is `#lang-picker`,
   which `buddy serve` wires from site.config.ts: each button goes to the same
   page in its locale. --}}
 <script server>
+import { featureFamiliesFor } from '~/resources/data/features'
 import { marketingLinks } from '~/resources/data/navigation'
 import { locales, translator } from '~/app/Support/i18n'
 import site from '~/site.config'
@@ -20,6 +24,8 @@ export const links = marketingLinks.map(link => ({
   text: link.key ? tr.t(link.key) : link.label,
   current: active !== '' && link.href === active,
 }))
+export const featuresCurrent = active === '/features'
+export const featureFamilies = featureFamiliesFor(tr)
 export const languages = locales.map(code => ({
   code,
   name: (site.i18n.labels as Record<string, string>)[code] ?? code,
@@ -31,17 +37,47 @@ export const languages = locales.map(code => ({
 const menuOpen = state(false)
 </script>
 
-<header class="sticky top-0 z-40 bg-page border-b border-line">
-  <div class="flex gap-4 items-center mx-auto px-4 sm:px-6 h-16 max-w-6xl">
+<header class="sticky top-0 z-40 bg-page border-b border-line site-header">
+  <div class="flex relative gap-2 items-center sm:gap-4 mx-auto px-4 sm:px-6 h-16 max-w-6xl">
     <Logo :label="label" />
 
-    <nav aria-label="{{ tr.t('header.main_nav') }}" class="hidden md:block ml-6">
+    <nav aria-label="{{ tr.t('header.main_nav') }}" class="hidden lg:block ml-4 xl:ml-6">
       <ul class="flex gap-1 items-center">
+        <li class="flex items-center h-16 site-features">
+          <a
+            href="/features"
+            class="inline-flex gap-1 items-center px-2.5 py-2 text-sm font-medium whitespace-nowrap rounded-control hover:bg-surface-hover hover:text-fg {{ featuresCurrent ? 'text-fg' : 'text-fg-muted' }}"
+            @if(featuresCurrent)aria-current="page"@endif
+          >{{ tr.t('nav.features') }}<span class="size-4 i-hugeicons-arrow-down-01 site-features-chevron" aria-hidden="true"></span></a>
+          <div id="site-features-menu" class="site-features-menu" role="region" aria-label="{{ tr.t('feature_pages.menu_label') }}">
+            <div class="overflow-hidden bg-panel border border-line rounded-panel site-features-panel">
+              <div class="grid gap-x-6 gap-y-6 grid-cols-3 p-6">
+                @foreach(featureFamilies as family)
+                  <div class="min-w-0">
+                    <a href="/features#{{ family.id }}" class="flex gap-2 items-center font-semibold text-fg text-sm hover:text-accent">
+                      <span class="grid place-items-center shrink-0 size-7 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-4 {{ family.icon }}"></span></span>
+                      {{ family.title }}
+                    </a>
+                    <ul class="flex flex-col gap-0.5 mt-3">
+                      @foreach(family.features as feature)
+                        <li><a href="/features/{{ feature.slug }}" class="flex gap-2 items-center -mx-2 px-2 py-1.5 text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control"><span class="shrink-0 size-4 text-fg-subtle {{ feature.icon }}" aria-hidden="true"></span><span class="truncate">{{ feature.name }}</span></a></li>
+                      @endforeach
+                    </ul>
+                  </div>
+                @endforeach
+              </div>
+              <div class="flex gap-4 items-center justify-between px-6 py-4 bg-surface border-line border-t">
+                <p class="text-fg-muted text-sm">{{ tr.t('feature_pages.menu_lead') }}</p>
+                <a href="/features" class="inline-flex gap-2 items-center shrink-0 font-medium text-link text-sm whitespace-nowrap hover:text-link-hover group">{{ tr.t('feature_pages.menu_all') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+              </div>
+            </div>
+          </div>
+        </li>
         @foreach(links as link)
-          <li>
+          <li class="{{ link.wide ? 'hidden xl:block' : '' }}">
             <a
               href="{{ link.href }}"
-              class="px-3 py-2 text-sm font-medium rounded-control hover:bg-surface-hover hover:text-fg {{ link.current ? 'text-fg' : 'text-fg-muted' }}"
+              class="px-2.5 py-2 text-sm font-medium whitespace-nowrap rounded-control hover:bg-surface-hover hover:text-fg {{ link.current ? 'text-fg' : 'text-fg-muted' }}"
               @if(link.current)aria-current="page"@endif
             >{{ link.text }}</a>
           </li>
@@ -49,7 +85,7 @@ const menuOpen = state(false)
       </ul>
     </nav>
 
-    <div class="flex gap-2 items-center ml-auto">
+    <div class="flex gap-1 items-center shrink-0 sm:gap-2 ml-auto">
       <div id="lang-picker" role="group" aria-label="{{ tr.t('header.language') }}" class="flex items-center">
         @foreach(languages as language)
           <button
@@ -62,11 +98,11 @@ const menuOpen = state(false)
         @endforeach
       </div>
       <ThemeToggle variant="button" :label="tr.t('theme.label')" :themeLabel="tr.t('theme.current')" :lightLabel="tr.t('theme.light')" :darkLabel="tr.t('theme.dark')" :systemLabel="tr.t('theme.system')" />
-      <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
-      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{{ tr.t('common.get_key') }}</a>
+      <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm whitespace-nowrap hover:text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
+      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors">{{ tr.t('common.get_key') }}</a>
       <button
         type="button"
-        class="inline-flex md:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control"
+        class="inline-flex xl:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control"
         aria-label="{{ tr.t('header.open_menu') }}"
         aria-controls="site-menu"
         :aria-expanded="menuOpen() ? 'true' : 'false'"
@@ -79,6 +115,7 @@ const menuOpen = state(false)
 
   <Drawer id="site-menu" :open="menuOpen()" @close="menuOpen.set(false)" position="left" size="sm" title="{{ tr.t('header.menu') }}" :closeLabel="tr.t('header.close_menu')">
     <nav aria-label="{{ tr.t('header.main_nav') }}" class="flex flex-col gap-1 p-4">
+      <a href="/features" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(featuresCurrent)aria-current="page"@endif>{{ tr.t('nav.features') }}</a>
       @foreach(links as link)
         <a href="{{ link.href }}" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(link.current)aria-current="page"@endif>{{ link.text }}</a>
       @endforeach
@@ -88,3 +125,50 @@ const menuOpen = state(false)
     </nav>
   </Drawer>
 </header>
+
+<style>
+/*
+ * The Features menu: open while the pointer is over the link or the panel,
+ * or while focus is inside either, so it works by mouse and keyboard with no
+ * script. It closes a moment after the pointer leaves, so crossing the gap
+ * between the link and the panel does not drop it.
+ */
+.site-features-menu {
+  position: absolute;
+  top: 100%;
+  left: 1rem;
+  right: 1rem;
+  padding-top: 0.5rem;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.2s;
+}
+.site-features:hover .site-features-menu,
+.site-features:focus-within .site-features-menu {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.06s, 0.06s, 0s;
+}
+.site-features-panel { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.35), 0 10px 30px -20px color-mix(in srgb, var(--mhq-color-accent-solid) 45%, transparent); }
+.site-features-chevron { transition: transform 0.2s ease; }
+.site-features:hover .site-features-chevron,
+.site-features:focus-within .site-features-chevron { transform: rotate(180deg); }
+@media (min-width: 640px) {
+  .site-features-menu { left: 1.5rem; right: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-features-menu, .site-features-chevron { transition: none; transform: none; }
+}
+/* A soft frosted bar once the page scrolls under it, where supported. */
+@supports (backdrop-filter: blur(1px)) {
+  .site-header {
+    background: color-mix(in srgb, var(--mhq-color-page) 82%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  }
+}
+</style>

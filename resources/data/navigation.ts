@@ -5,6 +5,8 @@
  */
 export interface NavLink {
   label: string
+  /** Shown in the header's bar only from 1280 px; narrower, it is behind the menu button. */
+  wide?: boolean
   /** Its `locales/*.yml` key, where the link is translated (#130). `label` is the English. */
   key?: string
   href: string
@@ -22,8 +24,8 @@ export const marketingLinks: NavLink[] = [
   { label: 'Docs', key: 'nav.docs', href: '/docs' },
   { label: 'Themes', key: 'nav.themes', href: '/themes' },
   { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
-  { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
-  { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },
+  { label: 'Coverage', key: 'nav.coverage', href: '/coverage', wide: true },
+  { label: 'Changelog', key: 'nav.changelog', href: '/changelog', wide: true },
 ]
 
 export const footerGroups: NavGroup[] = [
@@ -31,6 +33,7 @@ export const footerGroups: NavGroup[] = [
     label: 'Product',
     key: 'nav.groups.product',
     links: [
+      { label: 'Features', key: 'nav.features', href: '/features' },
       { label: 'Themes', key: 'nav.themes', href: '/themes' },
       { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
       { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },

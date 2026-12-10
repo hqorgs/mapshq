@@ -1,0 +1,86 @@
+@extends('default')
+@section('content')
+<script server>
+/**
+ * Every feature (/features): the platform family by family, each feature
+ * linking to its own page (resources/views/features/[feature].stx). The same
+ * list fills the header's Features menu (resources/components/SiteHeader.stx).
+ *
+ * The words are `feature_pages.*` and the families' `home.products.*` in
+ * locales/*.yml (#130).
+ */
+import { translator } from '~/app/Support/i18n'
+import { featureFamiliesFor } from '~/resources/data/features'
+
+const tr = await translator()
+const pageTitle = tr.t('feature_pages.index_title')
+const pageDescription = tr.t('feature_pages.index_description')
+const canonicalPath = '/features'
+const navActive = '/features'
+const families = featureFamiliesFor(tr)
+</script>
+
+<section class="overflow-hidden relative border-b border-line" aria-labelledby="features-title">
+  <div class="features-glow" aria-hidden="true"></div>
+  <div class="relative mx-auto pb-12 pt-14 px-4 sm:pb-16 sm:pt-20 sm:px-6 max-w-6xl">
+    <p class="inline-flex gap-2 items-center px-3 py-1 font-medium text-accent text-sm bg-accent-soft border border-line rounded-pill"><span class="size-4 i-hugeicons-sparkles" aria-hidden="true"></span>{{ tr.t('feature_pages.index_eyebrow') }}</p>
+    <h1 id="features-title" class="mt-5 max-w-3xl font-semibold text-4xl text-fg tracking-tight sm:text-5xl features-balance">{{ tr.t('feature_pages.index_heading') }}</h1>
+    <p class="mt-5 max-w-2xl text-fg-muted text-lg">{{ tr.t('feature_pages.index_lead') }}</p>
+    <nav class="flex flex-wrap gap-2 mt-8" aria-label="{{ tr.t('feature_pages.menu_label') }}">
+      @foreach(families as family)
+        <a href="#{{ family.id }}" class="inline-flex gap-2 items-center px-3 py-1.5 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line rounded-pill transition-colors"><span class="size-4 text-accent {{ family.icon }}" aria-hidden="true"></span>{{ family.title }}</a>
+      @endforeach
+    </nav>
+  </div>
+</section>
+
+<div class="mx-auto px-4 py-6 sm:px-6 sm:py-10 max-w-6xl">
+  @foreach(families as family)
+    <section id="{{ family.id }}" class="py-8 sm:py-10 scroll-mt-20" aria-labelledby="family-{{ family.id }}">
+      <div class="flex gap-4 items-start">
+        <span class="grid place-items-center shrink-0 size-11 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-6 {{ family.icon }}"></span></span>
+        <div class="min-w-0">
+          <h2 id="family-{{ family.id }}" class="font-semibold text-2xl text-fg tracking-tight">{{ family.title }}</h2>
+          <p class="mt-1 max-w-2xl text-fg-muted">{{ family.body }}</p>
+        </div>
+      </div>
+      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+        @foreach(family.features as feature)
+          <li class="flex">
+            <a href="/features/{{ feature.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent features-card group">
+              <span class="flex gap-3 items-center">
+                <span class="grid place-items-center shrink-0 size-9 text-accent bg-accent-soft rounded-control" aria-hidden="true"><span class="size-5 {{ feature.icon }}"></span></span>
+                <span class="font-semibold text-fg">{{ feature.name }}</span>
+                <span class="shrink-0 ml-auto size-4 text-fg-subtle group-hover:text-accent transition-colors i-hugeicons-arrow-right-02" aria-hidden="true"></span>
+              </span>
+              <span class="mt-3 text-fg-muted text-sm">{{ feature.tagline }}</span>
+            </a>
+          </li>
+        @endforeach
+      </ul>
+    </section>
+  @endforeach
+</div>
+
+<style>
+/* The heading's soft light, in the accent, as the homepage's. */
+.features-glow {
+  position: absolute;
+  inset: -40% -10% auto;
+  height: 100%;
+  background:
+    radial-gradient(40% 55% at 15% 35%, color-mix(in srgb, var(--mhq-color-accent-solid) 20%, transparent), transparent 70%),
+    radial-gradient(30% 45% at 85% 15%, color-mix(in srgb, var(--mhq-color-accent-solid) 12%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.features-balance { text-wrap: balance; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .features-card { transition: border-color 0.2s, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s; }
+  .features-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--mhq-color-accent-solid) 55%, transparent);
+  }
+}
+</style>
+@endsection

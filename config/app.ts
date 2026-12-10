@@ -1,6 +1,7 @@
 import type { AppConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 import matrix from '../database/data/coverage-matrix.json'
+import { FEATURE_SLUGS } from '../resources/data/features'
 
 /** `/coverage/<code>` for every launch country. */
 function coverageCountryPaths(): string[] {
@@ -45,9 +46,10 @@ export default {
   seo: {
     sitemap: {
       // The pages behind dynamic routes (#129): one per launch country, from
-      // the coverage matrix the country pages render. The blog's posts are
-      // added by Stacks from content/blog.
-      entries: () => coverageCountryPaths(),
+      // the coverage matrix the country pages render, and one per feature
+      // (resources/data/features.ts). The blog's posts are added by Stacks
+      // from content/blog.
+      entries: () => [...coverageCountryPaths(), ...FEATURE_SLUGS.map(slug => `/features/${slug}`)],
       exclude: ['/styleguide/'],
     },
     robots: {

@@ -1,7 +1,7 @@
 /**
  * The platform as the homepage lists it: every family of `/v1` endpoints in
  * routes/v1.ts, each item with the request that serves it and the docs page
- * that documents it. Terrain, satellite imagery and traffic are left out
+ * that documents it, linking to its feature page (resources/data/features.ts). Terrain, satellite imagery and traffic are left out
  * until their sources are decided (#166, #167, #179).
  *
  * The words are `home.products.*` in locales/*.yml, written out key by key so
@@ -32,11 +32,11 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.maps_title'),
       body: tr.t('home.products.maps_body'),
       items: [
-        { name: tr.t('home.products.maps_tiles'), request: 'GET /v1/tiles.json', href: '/docs/api/tiles' },
-        { name: tr.t('home.products.maps_styles'), request: 'GET /v1/styles/{style}', href: '/api-reference' },
-        { name: tr.t('home.products.maps_static'), request: 'GET /v1/static/{style}/{position}/{size}', href: '/api-reference' },
-        { name: tr.t('home.products.maps_tilequery'), request: 'GET /v1/tilequery/{lng},{lat}', href: '/docs/api/tilequery' },
-        { name: tr.t('home.products.maps_extracts'), request: 'POST /v1/extracts', href: '/docs/tiles/extracts' },
+        { name: tr.t('home.products.maps_tiles'), request: 'GET /v1/tiles.json', href: '/features/vector-tiles' },
+        { name: tr.t('home.products.maps_styles'), request: 'GET /v1/styles/{style}', href: '/features/map-styles' },
+        { name: tr.t('home.products.maps_static'), request: 'GET /v1/static/{style}/{position}/{size}', href: '/features/static-maps' },
+        { name: tr.t('home.products.maps_tilequery'), request: 'GET /v1/tilequery/{lng},{lat}', href: '/features/tilequery' },
+        { name: tr.t('home.products.maps_extracts'), request: 'POST /v1/extracts', href: '/features/offline-extracts' },
       ],
     },
     {
@@ -45,11 +45,11 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.search_title'),
       body: tr.t('home.products.search_body'),
       items: [
-        { name: tr.t('home.products.search_suggest'), request: 'GET /v1/suggest', href: '/docs/api/suggest' },
-        { name: tr.t('home.products.search_search'), request: 'GET /v1/search', href: '/docs/api/search' },
-        { name: tr.t('home.products.search_reverse'), request: 'GET /v1/reverse', href: '/docs/api/reverse' },
-        { name: tr.t('home.products.search_pois'), request: 'types=poi', href: '/docs/api/pois' },
-        { name: tr.t('home.products.search_postcodes'), request: 'GET /v1/postcodes/{country}/{code}', href: '/docs/api/postcodes' },
+        { name: tr.t('home.products.search_suggest'), request: 'GET /v1/suggest', href: '/features/autocomplete' },
+        { name: tr.t('home.products.search_search'), request: 'GET /v1/search', href: '/features/geocoding' },
+        { name: tr.t('home.products.search_reverse'), request: 'GET /v1/reverse', href: '/features/reverse-geocoding' },
+        { name: tr.t('home.products.search_pois'), request: 'types=poi', href: '/features/places' },
+        { name: tr.t('home.products.search_postcodes'), request: 'GET /v1/postcodes/{country}/{code}', href: '/features/postcodes' },
       ],
     },
     {
@@ -58,10 +58,10 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.addresses_title'),
       body: tr.t('home.products.addresses_body'),
       items: [
-        { name: tr.t('home.products.addresses_verify'), request: 'POST /v1/verify', href: '/docs/api/verify' },
-        { name: tr.t('home.products.addresses_batch'), request: 'POST /v1/batch', href: '/docs/api/batch' },
-        { name: tr.t('home.products.addresses_bulk'), request: 'POST /v1/geocode/bulk', href: '/docs/api/batch' },
-        { name: tr.t('home.products.addresses_overlays'), request: 'POST /v1/overlays', href: '/docs/api/overlays' },
+        { name: tr.t('home.products.addresses_verify'), request: 'POST /v1/verify', href: '/features/address-verification' },
+        { name: tr.t('home.products.addresses_batch'), request: 'POST /v1/batch', href: '/features/batch-geocoding' },
+        { name: tr.t('home.products.addresses_bulk'), request: 'POST /v1/geocode/bulk', href: '/features/batch-geocoding' },
+        { name: tr.t('home.products.addresses_overlays'), request: 'POST /v1/overlays', href: '/features/private-overlays' },
       ],
     },
     {
@@ -70,12 +70,12 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.routing_title'),
       body: tr.t('home.products.routing_body'),
       items: [
-        { name: tr.t('home.products.routing_directions'), request: 'GET /v1/directions', href: '/docs/api/routing' },
-        { name: tr.t('home.products.routing_matrix'), request: 'POST /v1/matrix', href: '/docs/api/routing' },
-        { name: tr.t('home.products.routing_isochrone'), request: 'GET /v1/isochrone', href: '/docs/api/routing' },
-        { name: tr.t('home.products.routing_match'), request: 'POST /v1/match', href: '/docs/api/routing' },
-        { name: tr.t('home.products.routing_optimize'), request: 'POST /v1/optimize', href: '/docs/api/routing' },
-        { name: tr.t('home.products.routing_elevation'), request: 'GET /v1/elevation', href: '/docs/api/routing' },
+        { name: tr.t('home.products.routing_directions'), request: 'GET /v1/directions', href: '/features/directions' },
+        { name: tr.t('home.products.routing_matrix'), request: 'POST /v1/matrix', href: '/features/matrix' },
+        { name: tr.t('home.products.routing_isochrone'), request: 'GET /v1/isochrone', href: '/features/isochrones' },
+        { name: tr.t('home.products.routing_match'), request: 'POST /v1/match', href: '/features/map-matching' },
+        { name: tr.t('home.products.routing_optimize'), request: 'POST /v1/optimize', href: '/features/route-optimization' },
+        { name: tr.t('home.products.routing_elevation'), request: 'GET /v1/elevation', href: '/features/elevation' },
       ],
     },
     {
@@ -84,10 +84,10 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.location_title'),
       body: tr.t('home.products.location_body'),
       items: [
-        { name: tr.t('home.products.location_boundaries'), request: 'GET /v1/boundaries', href: '/docs/api/boundaries' },
-        { name: tr.t('home.products.location_timezone'), request: 'GET /v1/timezone', href: '/docs/api/timezone' },
-        { name: tr.t('home.products.location_ip'), request: 'GET /v1/ip', href: '/docs/api/ip' },
-        { name: tr.t('home.products.location_geofences'), request: 'POST /v1/geofences/evaluate', href: '/docs/api/data-platform' },
+        { name: tr.t('home.products.location_boundaries'), request: 'GET /v1/boundaries', href: '/features/boundaries' },
+        { name: tr.t('home.products.location_timezone'), request: 'GET /v1/timezone', href: '/features/timezones' },
+        { name: tr.t('home.products.location_ip'), request: 'GET /v1/ip', href: '/features/ip-geolocation' },
+        { name: tr.t('home.products.location_geofences'), request: 'POST /v1/geofences/evaluate', href: '/features/geofencing' },
       ],
     },
     {
@@ -96,10 +96,10 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       title: tr.t('home.products.platform_title'),
       body: tr.t('home.products.platform_body'),
       items: [
-        { name: tr.t('home.products.platform_datasets'), request: 'POST /v1/datasets', href: '/docs/api/data-platform' },
-        { name: tr.t('home.products.platform_tilesets'), request: 'POST /v1/tilesets', href: '/docs/api/data-platform' },
-        { name: tr.t('home.products.platform_mcp'), request: 'POST /v1/mcp', href: '/docs/guides/mcp' },
-        { name: tr.t('home.products.platform_webhooks'), request: 'batch.completed, quota.exceeded, …', href: '/docs/api/webhooks' },
+        { name: tr.t('home.products.platform_datasets'), request: 'POST /v1/datasets', href: '/features/datasets' },
+        { name: tr.t('home.products.platform_tilesets'), request: 'POST /v1/tilesets', href: '/features/hosted-tilesets' },
+        { name: tr.t('home.products.platform_mcp'), request: 'POST /v1/mcp', href: '/features/mcp-server' },
+        { name: tr.t('home.products.platform_webhooks'), request: 'batch.completed, quota.exceeded, …', href: '/features/webhooks' },
       ],
     },
   ]

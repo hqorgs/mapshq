@@ -29,7 +29,7 @@ export const year = new Date().getFullYear()
         <ul class="flex flex-col gap-2 mt-3">
           @foreach(group.links as link)
             <li>
-              <a href="{{ link.href }}" class="text-fg-muted text-sm underline-offset-4 hover:text-fg hover:underline" @if(link.external)rel="noopener"@endif>{{ link.text }}</a>
+              <a href="{{ link.href }}" class="text-fg-muted text-sm underline-offset-4 hover:text-fg hover:underline site-footer-link" @if(link.external)rel="noopener"@endif>{{ link.text }}</a>
             </li>
           @endforeach
         </ul>
@@ -43,3 +43,8 @@ export const year = new Date().getFullYear()
     </div>
   </div>
 </footer>
+
+<style>
+/* Long compounds (German's Auftragsverarbeitungsvertrag) break by syllable rather than leave the column. */
+.site-footer-link { hyphens: auto; overflow-wrap: break-word; }
+</style>

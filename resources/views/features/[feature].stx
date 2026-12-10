@@ -1,0 +1,161 @@
+@extends('default')
+@section('content')
+<script server>
+/**
+ * One feature (/features/{slug}): what it does, the request that runs it,
+ * what you get, the docs that document it and the rest of its family. The
+ * features are resources/data/features.ts; an unknown slug is a 404.
+ *
+ * The words are `feature_pages.*` in locales/*.yml (#130); the request is
+ * code and stays as the docs write it.
+ */
+import { translator } from '~/app/Support/i18n'
+import { homePlansFor } from '~/resources/data/home'
+import { featureFamiliesFor } from '~/resources/data/features'
+
+const slug = String(params.feature ?? '')
+const tr = await translator()
+const families = featureFamiliesFor(tr)
+const family = families.find(f => f.features.some(feature => feature.slug === slug)) ?? null
+const feature = family?.features.find(f => f.slug === slug) ?? null
+if (!feature || !family)
+  notFound()
+
+const name = feature?.name ?? ''
+const pageTitle = name || tr.t('feature_pages.index_title')
+const pageDescription = feature ? tr.t('feature_pages.page_description', { name, tagline: feature.tagline }) : ''
+const canonicalPath = feature ? `/features/${feature.slug}` : '/features'
+const navActive = '/features'
+const related = family ? family.features.filter(f => f.slug !== slug) : []
+const relatedTitle = family ? tr.t('feature_pages.related', { family: family.title }) : ''
+const freePlan = homePlansFor(tr)[0]!
+const ctaBody = tr.t('home.cta.body', { sessions: freePlan.sessions, requests: freePlan.requests, price: freePlan.price })
+
+function escape(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** The request with its method marked, the rest escaped as written. */
+const requestHtml = (() => {
+  const source = feature?.request ?? ''
+  const [first = '', ...rest] = source.split('\n')
+  const match = /^(GET|POST|PUT|PATCH|DELETE) (\S+)$/.exec(first)
+  const head = match
+    ? `<span class="feature-method">${match[1]}</span> <span class="feature-url">${escape(match[2]!)}</span>`
+    : escape(first)
+  return [head, ...rest.map(escape)].join('\n')
+})()
+</script>
+
+@if(feature && family)
+<article aria-labelledby="feature-title">
+  <section class="overflow-hidden relative border-b border-line">
+    <div class="feature-glow" aria-hidden="true"></div>
+    <div class="grid relative gap-10 items-center lg:grid-cols-12 mx-auto pb-12 pt-10 px-4 sm:pb-16 sm:pt-14 sm:px-6 max-w-6xl">
+      <div class="lg:col-span-6 min-w-0">
+        <nav aria-label="{{ tr.t('feature_pages.breadcrumb') }}" class="text-sm">
+          <ol class="flex flex-wrap gap-2 items-center text-fg-muted">
+            <li><a href="/features" class="hover:text-fg">{{ tr.t('feature_pages.breadcrumb') }}</a></li>
+            <li aria-hidden="true" class="text-fg-subtle">/</li>
+            <li><a href="/features#{{ family.id }}" class="hover:text-fg">{{ family.title }}</a></li>
+          </ol>
+        </nav>
+        <div class="flex gap-4 items-center mt-6">
+          <span class="grid place-items-center shrink-0 size-12 text-accent-ink bg-accent-solid rounded-control feature-badge" aria-hidden="true"><span class="size-6 {{ feature.icon }}"></span></span>
+          <h1 id="feature-title" class="font-semibold text-3xl text-fg tracking-tight sm:text-5xl lg:text-4xl xl:text-5xl feature-balance">{{ name }}</h1>
+        </div>
+        <p class="mt-6 font-medium text-fg text-xl sm:text-2xl feature-balance">{{ feature.tagline }}</p>
+        <p class="mt-4 max-w-xl text-fg-muted text-lg">{{ feature.body }}</p>
+        <div class="flex flex-wrap gap-3 mt-8">
+          <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
+          <a href="{{ feature.docs }}" class="inline-flex gap-2 items-center px-5 py-3 font-medium text-base text-fg whitespace-nowrap hover:bg-surface-hover border border-line-strong rounded-control transition-colors active:translate-y-px">{{ tr.t('feature_pages.docs') }}<span class="size-4 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+        </div>
+      </div>
+
+      <figure class="overflow-hidden lg:col-span-6 min-w-0 bg-panel border border-line rounded-panel shadow-sm feature-code">
+        <figcaption class="flex gap-2 items-center px-5 py-3 font-medium text-fg-muted text-xs tracking-wide uppercase border-b border-line">
+          <span class="size-2 bg-accent-solid rounded-pill" aria-hidden="true"></span>{{ tr.t('feature_pages.request') }}
+        </figcaption>
+        <pre tabindex="0" class="overflow-x-auto px-5 py-5 break-words font-mono leading-6 text-fg text-sm whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"><code>{!! requestHtml !!}</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section class="mx-auto px-4 py-12 sm:px-6 sm:py-16 max-w-6xl" aria-labelledby="feature-points">
+    <h2 id="feature-points" class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('feature_pages.points') }}</h2>
+    <ul class="grid gap-4 md:grid-cols-3 mt-6">
+      @foreach(feature.points as point)
+        <li class="flex gap-3 p-5 bg-panel border border-line rounded-panel">
+          <span class="shrink-0 mt-0.5 size-5 text-accent i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>
+          <span class="text-fg">{{ point }}</span>
+        </li>
+      @endforeach
+    </ul>
+  </section>
+
+  @if(related.length)
+  <section class="bg-content border-line border-y" aria-labelledby="feature-related">
+    <div class="mx-auto px-4 py-12 sm:px-6 sm:py-16 max-w-6xl">
+      <div class="flex flex-wrap gap-4 items-end justify-between">
+        <h2 id="feature-related" class="font-semibold text-2xl text-fg tracking-tight">{{ relatedTitle }}</h2>
+        <a href="/features" class="inline-flex gap-2 items-center font-medium text-link text-sm hover:text-link-hover group">{{ tr.t('feature_pages.all') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+      </div>
+      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+        @foreach(related as item)
+          <li class="flex">
+            <a href="/features/{{ item.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent feature-card group">
+              <span class="flex gap-3 items-center">
+                <span class="grid place-items-center shrink-0 size-9 text-accent bg-accent-soft rounded-control" aria-hidden="true"><span class="size-5 {{ item.icon }}"></span></span>
+                <span class="font-semibold text-fg">{{ item.name }}</span>
+              </span>
+              <span class="mt-3 text-fg-muted text-sm">{{ item.tagline }}</span>
+            </a>
+          </li>
+        @endforeach
+      </ul>
+    </div>
+  </section>
+  @endif
+
+  <section class="mx-auto px-4 py-14 sm:px-6 sm:py-20 max-w-6xl" aria-labelledby="feature-cta">
+    <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between p-8 sm:p-10 bg-panel border border-line rounded-panel feature-cta">
+      <div class="min-w-0">
+        <h2 id="feature-cta" class="font-semibold text-2xl text-fg tracking-tight sm:text-3xl">{{ tr.t('home.cta.title') }}</h2>
+        <p class="mt-3 max-w-xl text-fg-muted text-lg">{{ ctaBody }}</p>
+      </div>
+      <a href="/register" class="inline-flex items-center self-start shrink-0 md:self-auto px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors active:translate-y-px">{{ tr.t('common.get_key') }}</a>
+    </div>
+  </section>
+</article>
+@endif
+
+<style>
+.feature-glow {
+  position: absolute;
+  inset: -40% -10% auto;
+  height: 110%;
+  background:
+    radial-gradient(38% 55% at 18% 40%, color-mix(in srgb, var(--mhq-color-accent-solid) 20%, transparent), transparent 70%),
+    radial-gradient(34% 50% at 82% 30%, color-mix(in srgb, var(--mhq-color-accent-solid) 14%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.feature-balance { text-wrap: balance; }
+.feature-badge { box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--mhq-color-accent-solid) 70%, transparent); }
+.feature-code { box-shadow: 0 30px 70px -40px color-mix(in srgb, var(--mhq-color-accent-solid) 60%, transparent); }
+.feature-method { color: var(--mhq-color-accent); font-weight: 600; }
+.feature-url { color: var(--mhq-color-fg); }
+.feature-cta {
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, var(--mhq-color-accent-solid) 14%, transparent), transparent 70%),
+    var(--mhq-color-panel);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feature-card { transition: border-color 0.2s, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s; }
+  .feature-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--mhq-color-accent-solid) 55%, transparent);
+  }
+}
+</style>
+@endsection
