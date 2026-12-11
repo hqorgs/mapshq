@@ -155,6 +155,11 @@ function single(token: Token, profile: CountryProfile): Candidate[] {
       out.push({ class: 'number', confidence: 0.4, role: 'marker' })
   }
   addWordCandidates(token, profile, out)
+  // Whatever nothing above recognises is still text to look for: a compound
+  // that is neither a house number nor this country's postcode (`05-07`,
+  // `D-54290` in a query outside Germany). Every token keeps a candidate.
+  if (!out.length)
+    out.push({ class: 'word', confidence: 0.9, value: token.text })
   return out
 }
 

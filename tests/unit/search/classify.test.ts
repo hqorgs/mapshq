@@ -167,6 +167,18 @@ describe('classifier purity', () => {
       expect(run(country, '12 main st, 10115 springfield')).toEqual(run(country, '12 main st, 10115 springfield'))
   })
 
+  it('gives every token a candidate, a compound nothing recognises included', () => {
+    // These classified to a token with no candidates, and classify threw on it:
+    // a query with a foreign prefixed postcode failed the release gate (and suggest).
+    for (const country of PROFILE_COUNTRIES) {
+      for (const q of ['05-07 rue', '0/1', 'ab-1234', 'D-54290 Trier', 'NY-12345', 'abc-123']) {
+        const { tokens } = classify(tokenize(q), profileFor(country)!)
+        for (const token of tokens)
+          expect(token.candidates.length, `${country} ${q}: ${token.text}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
   it('has no module-level mutable state and performs no I/O', async () => {
     for (const file of ['classify.ts', 'tokenize.ts']) {
       const source = await Bun.file(new URL(`../../../app/Search/Query/${file}`, import.meta.url)).text()
