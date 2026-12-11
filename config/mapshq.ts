@@ -589,6 +589,16 @@ const mapshq = {
      * one, once this is no longer it.
      */
     usNadVersion: env.MAPS_US_NAD_VERSION ?? '2026-09-30',
+    /**
+     * Each DuckDB process's memory, spill and threads (`8GB`, `200GB`, `16`).
+     * Empty keeps the small-host defaults in app/Data/duckdb.ts; the index
+     * builder (#38) sets them from the machine it runs on.
+     */
+    duckdb: {
+      memoryLimit: String(env.MAPS_DUCKDB_MEMORY_LIMIT ?? ''),
+      maxTemp: String(env.MAPS_DUCKDB_MAX_TEMP ?? ''),
+      threads: String(env.MAPS_DUCKDB_THREADS ?? ''),
+    },
     /** The commit the builder machine (#38) runs, recorded in each release's manifest; empty reads it from git. */
     commit: env.MAPS_BUILDER_COMMIT ?? '',
   },

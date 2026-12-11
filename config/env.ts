@@ -641,6 +641,21 @@ const envSchema = defineEnv({
     default: '2026-09-30',
   },
 
+  MAPS_DUCKDB_MEMORY_LIMIT: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  MAPS_DUCKDB_MAX_TEMP: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  MAPS_DUCKDB_THREADS: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // The cache store, which rate limits count in (#74, config/cache.ts):
   // Redis in production unless set: memory, redis, singlestore or sqlite.
   CACHE_DRIVER: {

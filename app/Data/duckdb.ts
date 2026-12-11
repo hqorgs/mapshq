@@ -10,6 +10,7 @@
 
 import { existsSync, mkdirSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
+import { config } from '@stacksjs/config'
 import { path } from '@stacksjs/path'
 
 export interface DuckDbOptions {
@@ -18,8 +19,8 @@ export interface DuckDbOptions {
 }
 
 /**
- * Cap on DuckDB's spill files. A query that would spill more fails instead
- * of filling the disk; the build machine's working set is sized for it.
+ * Cap on DuckDB's spill files by default. A query that would spill more fails
+ * instead of filling the disk.
  */
 export const DUCKDB_MAX_TEMP = '2GB'
 
@@ -32,6 +33,23 @@ export const DUCKDB_MAX_TEMP = '2GB'
 export const DUCKDB_MEMORY_LIMIT = totalmem() <= 9 * 1024 * 1024 * 1024 ? '1GB' : '2GB'
 /** Worker threads per DuckDB process; scaled to host CPUs (capped at 4) so 2-vCPU boxes hold half as many buffers. */
 export const DUCKDB_THREADS = Math.max(1, Math.min(4, availableParallelism()))
+
+/**
+ * The limits each DuckDB process runs with. The defaults above suit a small
+ * shared host; the index builder (#38) is a machine of its own, and a full
+ * build's large countries (millions of rows in a sort) do not fit 2 GB of
+ * memory and 2 GB of spill. It sets `config.mapshq.build.duckdb` from what the
+ * machine has (scripts/index-build.sh); empty settings keep the defaults.
+ */
+export function duckdbLimits(): { memoryLimit: string, maxTemp: string, threads: number } {
+  const set = config.mapshq?.build?.duckdb
+  const threads = Number(set?.threads)
+  return {
+    memoryLimit: set?.memoryLimit || DUCKDB_MEMORY_LIMIT,
+    maxTemp: set?.maxTemp || DUCKDB_MAX_TEMP,
+    threads: Number.isInteger(threads) && threads > 0 ? threads : DUCKDB_THREADS,
+  }
+}
 
 /**
  * The Overture bucket is public and read anonymously. A secret without a key
@@ -48,7 +66,8 @@ function prelude(options: DuckDbOptions): string {
   const s3 = options.s3 ? `INSTALL httpfs; LOAD httpfs; ${OVERTURE_SECRET} ` : ''
   // json reads the NDJSON id maps Bun writes for the builders.
   // Disable the progress bar before INSTALL/LOAD so DuckDB 2.x never emits ANSI sequences into stdout.
-  return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; SET threads=${DUCKDB_THREADS};`
+  const limits = duckdbLimits()
+  return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${limits.maxTemp}'; SET memory_limit='${limits.memoryLimit}'; SET threads=${limits.threads};`
 }
 
 function binary(): string {

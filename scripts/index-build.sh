@@ -50,7 +50,17 @@ bun install --frozen-lockfile
 
 step "environment"
 mkdir -p "$work/builds" "$work/releases" "$work/tmp"
+# DuckDB's limits from this machine, not the small-host defaults: 40% of RAM
+# per process (Bun and a second query share the rest), 40% of the work disk's
+# free space for spills, every CPU.
+mem_gb=$(awk '/MemTotal/ { printf "%d", $2 * 0.4 / 1048576 }' /proc/meminfo)
+spill_gb=$(df -Pk "$work" | awk 'NR == 2 { printf "%d", $4 * 0.4 / 1048576 }')
+cpus=$(nproc)
+echo "[index-build] DuckDB: ${mem_gb}GB memory, ${spill_gb}GB spill, ${cpus} threads"
 cat > .env <<EOF
+MAPS_DUCKDB_MEMORY_LIMIT=${mem_gb}GB
+MAPS_DUCKDB_MAX_TEMP=${spill_gb}GB
+MAPS_DUCKDB_THREADS=$cpus
 APP_ENV=local
 APP_URL=http://localhost
 QUEUE_DRIVER=sync
