@@ -185,12 +185,10 @@ export async function sampleRoundTrips(dir: string, options: SampleOptions): Pro
 
   const out = new Map<string, RoundTripSample[]>()
   for (const [country, kind] of kinds) {
-    const profile = profileFor(country)
-    if (!profile)
-      throw new Error(`${country} has no country profile, so its records cannot be written as people type them`)
     const docs = pools.get(country)!.sorted()
     const samples: RoundTripSample[] = []
     if (kind === 'address') {
+      const profile = typedProfile(country)
       const file = join(dir, `addr-${country.toLowerCase()}.sqlite`)
       if (!existsSync(file))
         throw new Error(`${country} is at an address level but the release has no addr-${country.toLowerCase()}.sqlite`)
@@ -216,8 +214,10 @@ export async function sampleRoundTrips(dir: string, options: SampleOptions): Pro
       }
     }
     else {
+      // Places and postcodes are queried by name; only streets need the profile.
+      const profile = kind === 'street' ? typedProfile(country) : undefined
       for (const doc of docs.slice(0, options.count)) {
-        const queries = kind === 'street'
+        const queries = profile
           ? variantsOf({ street: doc.display!.street, postcode: doc.display?.postcode, city: doc.display?.locality }, profile)
           : { full: kind === 'postcode' ? (doc.display?.postcode ?? doc.name) : (doc.display?.locality ?? doc.name) }
         if (queries.full)
@@ -227,6 +227,17 @@ export async function sampleRoundTrips(dir: string, options: SampleOptions): Pro
     out.set(country, samples)
   }
   return out
+}
+
+/**
+ * How people write a country's addresses and streets. A country known only by
+ * its places or postcodes needs none: those samples are queried by name.
+ */
+function typedProfile(country: string): CountryProfile {
+  const profile = profileFor(country)
+  if (!profile)
+    throw new Error(`${country} has no country profile, so its records cannot be written as people type them`)
+  return profile
 }
 
 /** Whether the found records resolve as the level says (address levels only). */

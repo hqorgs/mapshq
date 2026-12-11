@@ -86,6 +86,16 @@ describe('coverage round trip: sampling (#43)', () => {
     expect(['2001', '2002'].map(id => encodeFeatureId({ kind: 'street', id }))).toContain(samples[0]!.expectId)
     expect(samples[0]!.queries.full).not.toMatch(/\d+ (Hauptstraße|Kastanienallee)|(Hauptstraße|Kastanienallee) \d+,/)
   })
+
+  it('needs no country profile for a country known only by its places or postcodes', async () => {
+    // A release's places cover countries well beyond its address coverage; their
+    // samples are queried by name, so a missing profile must not fail the gate.
+    expect(profileFor('ZZ')).toBeUndefined()
+    const samples = await sampleRoundTrips(dir, { levels: { ZZ: 'place', DE: 'street' }, count: 1 })
+    expect(samples.get('ZZ')).toEqual([])
+    expect(samples.get('DE')).toHaveLength(1)
+    await expect(sampleRoundTrips(dir, { levels: { ZZ: 'street' }, count: 1 })).rejects.toThrow('ZZ has no country profile')
+  })
 })
 
 describe('coverage round trip: scores (#43)', () => {
