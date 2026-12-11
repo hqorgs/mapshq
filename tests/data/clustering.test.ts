@@ -38,11 +38,11 @@ const ROWS: Row[] = [
 
 const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
 
-async function prepare(dir: string): Promise<void> {
+async function prepare(dir: string, placement = 'unknown'): Promise<void> {
   const stage = join(dir, 'stage', 'country=FR')
   mkdirSync(stage, { recursive: true })
   const values = ROWS.map(([id, loc, pc, street, num, lat, lon]) =>
-    `('reg-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
+    `('reg-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
   await conflateCountry({ buildDir: dir, country: 'FR', sources: sourceTable([{ slug: 'reg-fr', provider: 'national' }]) })
 }
@@ -153,6 +153,16 @@ describe('street clustering (#34)', () => {
     const rows = await Array.fromAsync(duckdbRows<{ ids: number, rows: number }>(`SELECT count(DISTINCT street_id) AS ids, count(*) AS rows FROM '${tier2InputFile(join(root, 'a'), 'FR')}'`))
     expect(Number(rows[0]!.ids)).toBe(4)
     expect(Number(rows[0]!.rows)).toBe(9) // numbered points only
+  })
+
+  it('stores a staged range point, which has no span, as an approximate parcel placement', async () => {
+    // NAD's Linear Geocode: one number placed along the street. Tier 2 keeps
+    // `range` for entries with a span and rejects a spanless one.
+    const dir = join(root, 'range')
+    await prepare(dir, 'range')
+    await clusterCountry({ buildDir: dir, country: 'FR' })
+    const rows = await Array.fromAsync(duckdbRows<{ placement: string, n: number }>(`SELECT placement, count(*) AS n FROM '${tier2InputFile(dir, 'FR')}' GROUP BY 1`))
+    expect(rows.map(r => [r.placement, Number(r.n)])).toEqual([['parcel', 9]])
   })
 
   it('gives unchanged shards an identical content hash across runs', async () => {

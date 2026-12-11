@@ -236,7 +236,11 @@ export function tier2InputSql(conflated: string, cellmap: string, out: string, m
     c.postcode,
     CAST(round(c.lat * 1e6) AS INTEGER) AS lat_e6,
     CAST(round(c.lon * 1e6) AS INTEGER) AS lng_e6,
-    CASE WHEN c.placement = 'unknown' THEN 'rooftop' ELSE c.placement END AS placement,
+    -- Staging's vocabulary meets Tier 2's here. Tier 2 keeps range for an
+    -- entry with a span (range_end); a staged range row is one number placed
+    -- along a street (NAD's Linear Geocode) with no span, so it is stored as
+    -- parcel, Tier 2's approximate placement, answered as interpolated.
+    CASE c.placement WHEN 'unknown' THEN 'rooftop' WHEN 'range' THEN 'parcel' ELSE c.placement END AS placement,
     c.source_slug AS source,
     CAST(NULL AS INTEGER) AS range_end,
     CAST(NULL AS VARCHAR) AS range_parity,
