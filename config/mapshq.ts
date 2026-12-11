@@ -583,6 +583,12 @@ const mapshq = {
      * the newer one, once this is no longer it.
      */
     osOpenNamesVersion: env.MAPS_OS_OPEN_NAMES_VERSION ?? '2026-10',
+    /**
+     * The USDOT NAD compile (`YYYY-MM-DD`) US addresses are staged from (#23).
+     * USDOT serves only its latest compile, so a build fails, naming the newer
+     * one, once this is no longer it.
+     */
+    usNadVersion: env.MAPS_US_NAD_VERSION ?? '2026-09-30',
     /** The commit the builder machine (#38) runs, recorded in each release's manifest; empty reads it from git. */
     commit: env.MAPS_BUILDER_COMMIT ?? '',
   },

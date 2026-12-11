@@ -54,10 +54,31 @@ describe('zip entries (#157)', () => {
     await expect(text(zipEntryStream(file, findZipEntry(file, 'S.CSV')!))).rejects.toThrow(/inflated to 10 bytes/)
   })
 
-  it('refuses files that are not zips, and ZIP64 archives', () => {
+  it('refuses files that are not zips, and a ZIP64 marker with no ZIP64 record behind it', () => {
     expect(() => zipEntries(write('plain.txt', new TextEncoder().encode('not a zip at all, just text')))).toThrow(/not a zip/)
     const bytes = zipBytes([{ name: 'S.CSV', text: 'x' }])
     new DataView(bytes.buffer).setUint32(bytes.byteLength - 22 + 16, 0xFFFFFFFF, true)
-    expect(() => zipEntries(write('zip64.zip', bytes))).toThrow(/ZIP64/)
+    expect(() => zipEntries(write('zip64.zip', bytes))).toThrow(/ZIP64 end record locator/)
+  })
+
+  // USDOT's NAD archive is 8.5 GB of ZIP64 with a Deflate64 entry (#23).
+  it.skipIf(!Bun.which('zip'))('reads a ZIP64 archive', async () => {
+    const source = write('Z64.CSV', new TextEncoder().encode(big))
+    const file = join(dir, 'real64.zip')
+    expect(Bun.spawnSync(['zip', '-q', '-j', '-fz', file, source]).exitCode).toBe(0)
+    const entry = findZipEntry(file, 'Z64.CSV')!
+    expect(entry.size).toBe(new TextEncoder().encode(big).byteLength)
+    expect(await text(zipEntryStream(file, entry))).toBe(big)
+  })
+
+  it.skipIf(!Bun.which('7z') || !Bun.which('unzip'))('inflates a Deflate64 entry through unzip, still checking it', async () => {
+    const source = write('D64.CSV', new TextEncoder().encode(big))
+    const file = join(dir, 'deflate64.zip')
+    expect(Bun.spawnSync(['7z', 'a', '-tzip', '-mm=Deflate64', file, source]).exitCode).toBe(0)
+    const entry = findZipEntry(file, 'D64.CSV')!
+    expect(entry.method).toBe(9)
+    expect(await text(zipEntryStream(file, entry))).toBe(big)
+    // A directory that disagrees with the bytes fails, as for any other entry.
+    await expect(text(zipEntryStream(file, { ...entry, crc32: entry.crc32 ^ 1 }))).rejects.toThrow(/CRC-32/)
   })
 })

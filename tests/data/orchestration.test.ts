@@ -94,6 +94,21 @@ describe('orchestration helpers (#37)', () => {
     expect(buildableCountries(['FR', 'LU', 'PT', 'DE'])).toEqual(['FR', 'LU'])
   })
 
+  it('pins the US NAD at its configured compile instead of refusing the build (#23)', async () => {
+    const nad = await DataSource.create({ slug: 'nad-us', name: 'USDOT National Address Database', country: 'US', provider: 'nad', tier: 'address', status: 'conditional' })
+    try {
+      const { stages, releaseIds } = await pinSources(['US'], stagingVersions('2026-11-18.0'))
+      expect(stages.filter(s => s.country === 'US').map(s => s.mapping)).toContain('us-nad')
+      const release = releaseIds.map(id => SourceRelease.find(id)!).find(r => Number(r.dataSourceId) === nad.id)!
+      expect(release.version).toBe(config.mapshq.build.usNadVersion)
+      expect(release.url).toBe('https://data.transportation.gov/download/fc2s-wawr/application%2Fx-zip-compressed')
+    }
+    finally {
+      await db.deleteFrom('source_releases').where('data_source_id', '=', nad.id as number).execute()
+      await nad.delete()
+    }
+  })
+
   it('builds a country from a street source alone, pinned to its own release (#26)', async () => {
     const os = await DataSource.create({ slug: 'os-open-names-gb', name: 'OS Open Names', country: 'GB', provider: 'national', tier: 'street', status: 'conditional' })
     // Another national source in the same country is no street source of the OS mapping.
@@ -101,7 +116,7 @@ describe('orchestration helpers (#37)', () => {
     try {
       expect(buildableCountries(['GB', 'PT'])).toEqual(['GB'])
       const versions = stagingVersions('2026-11-18.0')
-      expect(versions).toEqual({ 'overture-addresses': '2026-11-18.0', 'os-open-names': config.mapshq.build.osOpenNamesVersion })
+      expect(versions).toEqual({ 'overture-addresses': '2026-11-18.0', 'os-open-names': config.mapshq.build.osOpenNamesVersion, 'us-nad': config.mapshq.build.usNadVersion })
       const { stages, releaseIds } = await pinSources(['GB'], versions)
       expect(stages.map(s => [s.country, s.mapping])).toEqual([['GB', 'os-open-names']])
       const release = SourceRelease.find(releaseIds[0]!)!

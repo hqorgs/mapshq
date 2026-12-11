@@ -9,8 +9,10 @@
  * as the bytes pass, so a damaged download fails instead of building a
  * truncated database.
  *
- * Stored (0) and deflated (8) entries are read; ZIP64 archives (entries over
- * 4 GiB) are refused with a clear error.
+ * Stored (0) and deflated (8) entries are read here; Deflate64 (9) entries,
+ * which USDOT's NAD archive uses and no Web stream decodes, are inflated by
+ * Info-ZIP's `unzip` (declared in config/deps.ts). ZIP64 archives, with
+ * entries and offsets past 4 GiB, are read too.
  */
 
 import { openSync, readSync, closeSync, fstatSync } from 'node:fs'
@@ -28,6 +30,9 @@ export interface ZipEntryInfo {
 }
 
 const EOCD_SIGNATURE = 0x06054B50
+const EOCD64_LOCATOR_SIGNATURE = 0x07064B50
+const EOCD64_SIGNATURE = 0x06064B50
+const ZIP64_EXTRA = 0x0001
 const CENTRAL_SIGNATURE = 0x02014B50
 const LOCAL_SIGNATURE = 0x04034B50
 
@@ -68,11 +73,21 @@ export function zipEntries(file: string): ZipEntryInfo[] {
     }
     if (eocd < 0)
       throw new Error(`zip: ${file} is not a zip archive`)
-    const count = view.getUint16(eocd + 10, true)
-    const directorySize = view.getUint32(eocd + 12, true)
-    const directoryOffset = view.getUint32(eocd + 16, true)
-    if (count === 0xFFFF || directoryOffset === 0xFFFFFFFF)
-      throw new Error(`zip: ${file} is a ZIP64 archive, which is not supported`)
+    let count = view.getUint16(eocd + 10, true)
+    let directorySize = view.getUint32(eocd + 12, true)
+    let directoryOffset = view.getUint32(eocd + 16, true)
+    if (count === 0xFFFF || directorySize === 0xFFFFFFFF || directoryOffset === 0xFFFFFFFF) {
+      // ZIP64: the real figures are in the ZIP64 end record, found through
+      // the locator just before the classic one.
+      if (eocd < 20 || view.getUint32(eocd - 20, true) !== EOCD64_LOCATOR_SIGNATURE)
+        throw new Error(`zip: ${file} has no ZIP64 end record locator`)
+      const record = new DataView(readAt(fd, Number(view.getBigUint64(eocd - 20 + 8, true)), 56).buffer)
+      if (record.getUint32(0, true) !== EOCD64_SIGNATURE)
+        throw new Error(`zip: ${file} has a damaged ZIP64 end record`)
+      count = Number(record.getBigUint64(32, true))
+      directorySize = Number(record.getBigUint64(40, true))
+      directoryOffset = Number(record.getBigUint64(48, true))
+    }
     const directory = readAt(fd, directoryOffset, directorySize)
     const dir = new DataView(directory.buffer)
     const entries: ZipEntryInfo[] = []
@@ -83,11 +98,27 @@ export function zipEntries(file: string): ZipEntryInfo[] {
       const nameLength = dir.getUint16(at + 28, true)
       const extraLength = dir.getUint16(at + 30, true)
       const commentLength = dir.getUint16(at + 32, true)
-      const compressedSize = dir.getUint32(at + 20, true)
-      const uncompressedSize = dir.getUint32(at + 24, true)
-      const headerOffset = dir.getUint32(at + 42, true)
-      if (compressedSize === 0xFFFFFFFF || uncompressedSize === 0xFFFFFFFF || headerOffset === 0xFFFFFFFF)
-        throw new Error(`zip: ${file} has ZIP64 entries, which are not supported`)
+      let compressedSize = dir.getUint32(at + 20, true)
+      let uncompressedSize = dir.getUint32(at + 24, true)
+      let headerOffset = dir.getUint32(at + 42, true)
+      if (compressedSize === 0xFFFFFFFF || uncompressedSize === 0xFFFFFFFF || headerOffset === 0xFFFFFFFF) {
+        // The ZIP64 extra field holds, in this order, each of these that is maxed out.
+        let extra = at + 46 + nameLength
+        const end = extra + extraLength
+        while (extra + 4 <= end && dir.getUint16(extra, true) !== ZIP64_EXTRA)
+          extra += 4 + dir.getUint16(extra + 2, true)
+        if (extra + 4 > end)
+          throw new Error(`zip: ${file} has an entry past 4 GiB without its ZIP64 sizes`)
+        let field = extra + 4
+        const next = (): number => {
+          const value = Number(dir.getBigUint64(field, true))
+          field += 8
+          return value
+        }
+        if (uncompressedSize === 0xFFFFFFFF) uncompressedSize = next()
+        if (compressedSize === 0xFFFFFFFF) compressedSize = next()
+        if (headerOffset === 0xFFFFFFFF) headerOffset = next()
+      }
       entries.push({
         name: new TextDecoder().decode(directory.subarray(at + 46, at + 46 + nameLength)),
         method: dir.getUint16(at + 10, true),
@@ -129,14 +160,16 @@ export function zipEntryStream(file: string, entry: ZipEntryInfo): ReadableStrea
   if (local.getUint32(0, true) !== LOCAL_SIGNATURE)
     throw new Error(`zip: ${file} has no local header for ${entry.name}`)
   const dataStart = entry.headerOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true)
-  const raw = Bun.file(file).slice(dataStart, dataStart + entry.compressedSize).stream()
+  const raw = (): ReadableStream<Uint8Array> => Bun.file(file).slice(dataStart, dataStart + entry.compressedSize).stream()
   let body: ReadableStream<Uint8Array>
   if (entry.method === 8)
-    body = raw.pipeThrough(new DecompressionStream('deflate-raw') as unknown as TransformStream<Uint8Array, Uint8Array>)
+    body = raw().pipeThrough(new DecompressionStream('deflate-raw') as unknown as TransformStream<Uint8Array, Uint8Array>)
   else if (entry.method === 0)
-    body = raw
+    body = raw()
+  else if (entry.method === 9)
+    body = unzipEntry(file, entry.name)
   else
-    throw new Error(`zip: ${entry.name} uses compression method ${entry.method}; only stored and deflated entries are read`)
+    throw new Error(`zip: ${entry.name} uses compression method ${entry.method}; only stored, deflated and Deflate64 entries are read`)
 
   let crc = 0
   let length = 0
@@ -151,6 +184,30 @@ export function zipEntryStream(file: string, entry: ZipEntryInfo): ReadableStrea
         throw new Error(`zip: ${entry.name} inflated to ${length} bytes, the archive says ${entry.size}`)
       if ((crc >>> 0) !== (entry.crc32 >>> 0))
         throw new Error(`zip: ${entry.name} fails its CRC-32 check; the archive is damaged`)
+    },
+  }))
+}
+
+/**
+ * A Deflate64 entry, inflated by Info-ZIP's `unzip -p`. Its name is a pattern
+ * to unzip, so wildcard characters are bracketed to match only themselves.
+ * The caller's CRC-32 and length checks still apply to what it writes.
+ */
+function unzipEntry(file: string, name: string): ReadableStream<Uint8Array> {
+  const pattern = name.replace(/[[\]*?\\]/g, c => `[${c}]`)
+  let child: ReturnType<typeof Bun.spawn>
+  try {
+    child = Bun.spawn(['unzip', '-p', '-qq', file, pattern], { stdout: 'pipe', stderr: 'pipe' })
+  }
+  catch (error) {
+    throw new Error(`zip: ${name} is compressed with Deflate64, which needs Info-ZIP's unzip on PATH (config/deps.ts): ${(error as Error).message}`)
+  }
+  const stdout = child.stdout as ReadableStream<Uint8Array>
+  return stdout.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    async flush() {
+      const code = await child.exited
+      if (code !== 0)
+        throw new Error(`zip: unzip could not inflate ${name} (exit ${code}): ${(await new Response(child.stderr as ReadableStream).text()).trim()}`)
     },
   }))
 }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbRows } from '../../app/Data/duckdb'
 import { mappingForSource, SOURCE_MAPPINGS } from '../../app/Data/sources'
-import { analyzeUsStateCoverage, prepareUsNad, rankUsStateShortfalls, US_NAD_COLUMNS, US_NAD_FILE, usNadReleaseUrl } from '../../app/Data/sources/us-nad'
+import { analyzeUsStateCoverage, prepareUsNad, rankUsStateShortfalls, US_NAD_COLUMNS, US_NAD_DOWNLOAD_URL, US_NAD_FILE, US_NAD_METADATA_URL, usNadCompileDate, usNadReleaseUrl } from '../../app/Data/sources/us-nad'
 import { quoteSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { zipBytes } from '../fixtures/ip'
 
@@ -103,20 +103,35 @@ describe('USDOT NAD direct ingest (#23)', () => {
 
   it('registers the us-nad mapping for nad-us', () => {
     expect(mappingForSource({ slug: 'nad-us', provider: 'nad' })?.name).toBe('us-nad')
-    expect(usNadReleaseUrl('17')).toContain('NAD_r17_TXT.zip')
+    expect(usNadReleaseUrl('2026-09-30')).toBe(US_NAD_DOWNLOAD_URL)
+  })
+
+  it('reads the compile date from the dataset description', () => {
+    expect(usNadCompileDate('The Address Points from National Address Database dataset was compiled on September 30, 2026 by the US Department of Transportation.')).toBe('2026-09-30')
+    expect(usNadCompileDate('compiled on March 1, 2027')).toBe('2027-03-01')
+    expect(usNadCompileDate('no date here')).toBeNull()
+  })
+
+  it('refuses to stage a compile the dataset no longer holds', async () => {
+    const metadata = (async (url: string) => url === US_NAD_METADATA_URL
+      ? Response.json({ description: 'was compiled on December 31, 2026 by the US Department of Transportation' })
+      : new Response('unexpected download', { status: 500 })) as unknown as typeof fetch
+    await expect(prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'stale'), fetch: metadata })).rejects.toThrow('now holds the 2026-12-31 compile, not 2026-09-30; set MAPS_US_NAD_VERSION=2026-12-31')
   })
 
   it('prepares a NAD zip archive to Parquet and stages placement and retired lifecycle columns', async () => {
-    const srcDir = join(root, 'src', '17')
+    const srcDir = join(root, 'src', '2026-09-30')
     const zip = zipBytes([{ name: 'NAD_r17.txt', text: SAMPLE_NAD_CSV }])
-    const mockFetch = (async () => new Response(zip)) as unknown as typeof fetch
+    const mockFetch = (async (url: string) => url === US_NAD_METADATA_URL
+      ? Response.json({ description: 'The Address Points from National Address Database dataset was compiled on September 30, 2026 by the US Department of Transportation.' })
+      : new Response(zip)) as unknown as typeof fetch
 
-    const parquetPath = await prepareUsNad({ version: '17', dir: srcDir, fetch: mockFetch })
+    const parquetPath = await prepareUsNad({ version: '2026-09-30', dir: srcDir, fetch: mockFetch })
     expect(parquetPath).toBe(join(srcDir, US_NAD_FILE))
     expect(readdirSync(srcDir)).toEqual([US_NAD_FILE])
 
     // Rerunning does not re-download.
-    const rerun = await prepareUsNad({ version: '17', dir: srcDir, fetch: (() => { throw new Error('should not fetch') }) as unknown as typeof fetch })
+    const rerun = await prepareUsNad({ version: '2026-09-30', dir: srcDir, fetch: (() => { throw new Error('should not fetch') }) as unknown as typeof fetch })
     expect(rerun).toBe(parquetPath)
 
     const buildDir = join(root, 'build')
@@ -125,7 +140,7 @@ describe('USDOT NAD direct ingest (#23)', () => {
       country: 'US',
       mapping: SOURCE_MAPPINGS['us-nad']!,
       input: parquetPath,
-      version: '17',
+      version: '2026-09-30',
       knownSlugs: new Set(['nad-us']),
       blockedSlugs: [],
     })

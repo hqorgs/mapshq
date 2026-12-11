@@ -13,7 +13,16 @@ import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from '../duckdb'
 import { findZipEntry, zipEntryStream } from '../ZipEntry'
 
-export const US_NAD_RELEASES_BASE = 'https://data.transportation.gov/download/nad'
+/**
+ * USDOT publishes the NAD as one dataset, "National Address Database (NAD)
+ * Text File", whose single file each quarterly compile replaces: there is no
+ * archive of earlier releases to fetch by number. A release is therefore
+ * named by its compile date (`2026-09-30`), and preparing it first checks that
+ * the dataset still holds that compile.
+ */
+export const US_NAD_DATASET = 'fc2s-wawr'
+export const US_NAD_METADATA_URL = `https://data.transportation.gov/api/views/${US_NAD_DATASET}.json`
+export const US_NAD_DOWNLOAD_URL = `https://data.transportation.gov/download/${US_NAD_DATASET}/application%2Fx-zip-compressed`
 export const US_NAD_FILE = 'us-nad.parquet'
 export const US_NAD_VERSION_KEY = 'mapshq.us_nad.version'
 
@@ -56,12 +65,40 @@ export const US_NAD_INPUT_COLUMNS: Readonly<Record<string, string>> = Object.fro
 
 const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
+/** Where a release is downloaded: the dataset's one file, whichever compile it holds. */
+// eslint-disable-next-line pickier/no-unused-vars
 export function usNadReleaseUrl(version: string): string {
-  return `${US_NAD_RELEASES_BASE}/NAD_r${encodeURIComponent(version)}_TXT.zip`
+  return US_NAD_DOWNLOAD_URL
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/**
+ * The compile the dataset holds now, as `YYYY-MM-DD`, from its description
+ * ("... was compiled on September 30, 2026 by the US Department of
+ * Transportation"). Null when the description no longer says.
+ */
+export function usNadCompileDate(description: string): string | null {
+  const match = /compiled on ([A-Z][a-z]+) (\d{1,2}), (\d{4})/.exec(description)
+  const month = match ? MONTHS.indexOf(match[1]!.toLowerCase()) : -1
+  if (!match || month < 0)
+    return null
+  return `${match[3]}-${String(month + 1).padStart(2, '0')}-${match[2]!.padStart(2, '0')}`
+}
+
+/** The compile USDOT's dataset holds now. */
+export async function currentUsNadRelease(doFetch: typeof fetch = fetch): Promise<string> {
+  const res = await doFetch(US_NAD_METADATA_URL)
+  if (!res.ok)
+    throw new Error(`USDOT NAD metadata ${US_NAD_METADATA_URL} returned HTTP ${res.status}`)
+  const compiled = usNadCompileDate(String(((await res.json()) as { description?: unknown }).description ?? ''))
+  if (!compiled)
+    throw new Error(`USDOT NAD metadata ${US_NAD_METADATA_URL} no longer says when the file was compiled`)
+  return compiled
 }
 
 export interface PrepareUsNadOptions {
-  /** NAD release number (e.g. `17` or `2026-01`). */
+  /** NAD release: its compile date, `YYYY-MM-DD` (config.mapshq.build.usNadVersion). */
   version: string
   /** Working directory for the release's Parquet file. */
   dir: string
@@ -89,14 +126,22 @@ export async function prepareUsNad(options: PrepareUsNadOptions): Promise<string
   try {
     let csvPath = options.localPath
     if (!csvPath) {
+      const doFetch = options.fetch ?? fetch
+      if (!options.url) {
+        // The dataset holds one compile at a time: refuse to stage another
+        // under this release's name.
+        const current = await currentUsNadRelease(doFetch)
+        if (current !== options.version)
+          throw new Error(`USDOT's NAD dataset now holds the ${current} compile, not ${options.version}; set MAPS_US_NAD_VERSION=${current} to build from it`)
+      }
       const url = options.url ?? usNadReleaseUrl(options.version)
       await options.onProgress?.(`downloading NAD release ${options.version}`)
-      const doFetch = options.fetch ?? fetch
       const res = await doFetch(url)
-      if (!res.ok)
+      if (!res.ok || !res.body)
         throw new Error(`USDOT NAD download ${url} returned HTTP ${res.status}`)
       const archivePath = join(workDir, 'nad.zip')
-      await Bun.write(archivePath, await res.arrayBuffer())
+      // Streamed to disk: the archive is 8.5 GB.
+      await Bun.write(archivePath, res)
       csvPath = archivePath
     }
 

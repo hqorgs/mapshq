@@ -636,6 +636,11 @@ const envSchema = defineEnv({
     default: '2026-10',
   },
 
+  MAPS_US_NAD_VERSION: {
+    validation: schema.string(),
+    default: '2026-09-30',
+  },
+
   // The cache store, which rate limits count in (#74, config/cache.ts):
   // Redis in production unless set: memory, redis, singlestore or sqlite.
   CACHE_DRIVER: {

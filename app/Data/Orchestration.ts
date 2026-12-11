@@ -53,7 +53,7 @@ function addressSources(sources: readonly Source[], country: string): Source[] {
 
 /** The release each staging mapping is pinned to: Overture's, and OS Open Names' (#26). */
 export function stagingVersions(overture: string = buildConfig().overtureRelease): Record<string, string> {
-  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion }
+  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion }
 }
 
 /** Countries of `candidates` that have at least one approved or conditional address or street source, in order. */
