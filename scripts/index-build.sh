@@ -44,7 +44,8 @@ step "building at $MAPS_BUILDER_COMMIT"
 step "toolchain (pantry, then bun)"
 storage/framework/scripts/pantry-install
 export PATH="$HOME/.local/bin:$app/pantry/.bin:$PATH"
-pantry install
+# Verbose: this log is all a failed run leaves behind.
+pantry install --verbose
 bun install --frozen-lockfile
 
 step "environment"
