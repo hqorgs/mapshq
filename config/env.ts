@@ -702,6 +702,31 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // One run of the `index-build` job machine (#38, config/cloud.ts `jobMachines`), read when it
+  // is launched: maps:build's --release, --countries (empty: every launch country) and upload.
+  MAPS_BUILD_RELEASE: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_BUILD_COUNTRIES: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_BUILD_UPLOAD: {
+    validation: schema.string(),
+    default: 'true',
+  },
+
+  // The builder's writer key, limited to the artifacts bucket (`bunx cloud job:setup index-build`).
+  MAPS_BUILDER_AWS_ACCESS_KEY_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_BUILDER_AWS_SECRET_ACCESS_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // Coverage round-trip QA (#43, config/mapshq.ts `coverage.roundTrip`).
   MAPS_COVERAGE_SAMPLE: {
     validation: schema.number(),

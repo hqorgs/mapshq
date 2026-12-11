@@ -161,8 +161,36 @@ the legal entity on invoices, receipts and Stripe Tax: see [docs/api/billing.md]
 ## Index releases
 
 Releases are built on a rented builder, gated, and uploaded to the artifacts bucket with
-`latest.json` naming the newest (docs/data/pipeline.md, #37 to #42). Taking one live on the host
-is a separate, deliberate step (#41):
+`latest.json` naming the newest (docs/data/pipeline.md, #37 to #42).
+
+The builder is the ts-cloud job machine `index-build` (`jobMachines` in `config/cloud.ts`,
+`scripts/index-build.sh`, #38): a spot machine in us-west-2, next to the Overture bucket, that
+checks the app out, runs `maps:build` on a SQLite database of its own, uploads the release to
+`s3://mapshq-artifacts/releases/<id>/` when it passes the gate, and terminates itself. It holds
+only the writer key, which can touch nothing but that bucket.
+
+```bash
+# Once, with the account's AWS keys: the bucket (private, encrypted, TLS only) and the IAM writer
+# limited to it. The new key is written to a 0600 file, stored encrypted, and the file removed.
+key=$(mktemp -d)/writer.json
+bunx cloud job:setup index-build --credentials-out "$key"
+for name in MAPS_BUILDER_AWS_ACCESS_KEY_ID MAPS_BUILDER_AWS_SECRET_ACCESS_KEY; do
+  jq -j ".$name" "$key" | ./buddy env:set "$name" --stdin --file .env.production
+done
+rm -f "$key"
+
+bunx cloud job:run index-build                              # build every launch country
+MAPS_BUILD_COUNTRIES=LU MAPS_BUILD_UPLOAD=false bunx cloud job:run index-build   # a cheap trial
+bunx cloud job:status index-build                           # and job:logs index-build
+bunx cloud job:reap                                         # terminate finished runs, report outcomes
+```
+
+`MAPS_BUILDER_COMMIT` pins the commit (default: main), `MAPS_BUILD_RELEASE` the release id. The
+run's `builds.json` (status, gate verdict, report) is uploaded to `jobs/index-build/<run>/`.
+The serving host reads the bucket with `MAPS_ARTIFACTS_BUCKET` and `MAPS_ARTIFACTS_REGION`.
+
+Taking a release live on the host is a separate, deliberate step (#41). `maps:load` and
+`maps:sample --load` skip the canary, so outside development they refuse to touch the pointer:
 
 ```bash
 ./buddy maps:publish --release <id>   # fetch if needed, verify, load beside the live release, canary, switch

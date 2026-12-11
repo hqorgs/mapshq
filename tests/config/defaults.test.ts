@@ -19,6 +19,12 @@ describe('MAPS_* defaults', () => {
       expect(security).toContain(`env.${key}`)
       delete schema[key]
     }
+    // The builder job machine's variables are read in `config/cloud.ts` (`jobMachines`, #38).
+    const cloud = read('cloud.ts')
+    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY'] as const) {
+      expect(cloud).toContain(key)
+      delete schema[key]
+    }
     // `env.A || env.B || default` falls back to another MAPS_* variable
     // first; the literal at the end of the chain is still A's default.
     const used = Object.fromEntries([...read('mapshq.ts').matchAll(/env\.(MAPS_[A-Z0-9_]+) (?:\?\?|\|\|) (?:env\.MAPS_[A-Z0-9_]+ (?:\?\?|\|\|) )*([^\n]+?)\)?,\n/g)].map((m) => {

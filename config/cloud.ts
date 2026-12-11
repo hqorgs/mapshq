@@ -48,6 +48,41 @@ export const tsCloud: TsCloudConfig = {
 
   mode: 'server',
 
+  /**
+   * The index builder (#38): a machine rented for one `maps:build`, next to
+   * the Overture bucket in us-west-2, that uploads the release it built and
+   * removes itself (scripts/index-build.sh, DEPLOY.md "Index releases").
+   *
+   * The serving box has 8 GiB; a build holds whole countries in DuckDB and
+   * sorts on the instance-store drives, hence 64 GiB and local NVMe.
+   */
+  jobMachines: {
+    'index-build': {
+      script: 'scripts/index-build.sh',
+      instanceTypes: ['m7gd.4xlarge', 'm6gd.4xlarge', 'r7gd.2xlarge', 'r6gd.2xlarge'],
+      market: 'spot',
+      region: 'us-west-2',
+      diskGb: 60,
+      instanceStore: true,
+      artifact: {
+        bucket: 'mapshq-artifacts',
+        prefix: 'jobs/index-build',
+        region: 'us-west-2',
+        accessKeyIdEnv: 'MAPS_BUILDER_AWS_ACCESS_KEY_ID',
+        secretAccessKeyEnv: 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY',
+      },
+      maxAgeHours: 24,
+      silenceMinutes: 90,
+      // Read when the job is launched, so one run can be narrowed without a commit.
+      env: {
+        MAPS_BUILDER_COMMIT: env.MAPS_BUILDER_COMMIT || '',
+        MAPS_BUILD_RELEASE: env.MAPS_BUILD_RELEASE || '',
+        MAPS_BUILD_COUNTRIES: env.MAPS_BUILD_COUNTRIES || '',
+        MAPS_BUILD_UPLOAD: env.MAPS_BUILD_UPLOAD || 'true',
+      },
+    },
+  },
+
   environments: {
     production: {
       type: 'production',
@@ -67,6 +102,9 @@ export const tsCloud: TsCloudConfig = {
         // release has been imported (#41).
         MAPS_ENGINE: 'typesense',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
+        // Where the builder (#38) uploads releases; maps:publish fetches from it.
+        MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
+        MAPS_ARTIFACTS_REGION: 'us-west-2',
         MAPS_RELEASE_POINTER: '/data/maps/current.json',
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'us-east-1',
@@ -92,6 +130,9 @@ export const tsCloud: TsCloudConfig = {
         DB_POOL_MAX: '5',
         MAPS_ENGINE: 'typesense',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
+        // Where the builder (#38) uploads releases; maps:publish fetches from it.
+        MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
+        MAPS_ARTIFACTS_REGION: 'us-west-2',
         MAPS_RELEASE_POINTER: '/data/maps/current.json',
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'eu-central-1',
@@ -208,7 +249,6 @@ export const tsCloud: TsCloudConfig = {
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js queue:table',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed --class DataSourceSeeder --skip-models || true',
-        'bun node_modules/@stacksjs/buddy/dist/cli.js maps:sample --preset global --release 2026-12-10-global --load --if-narrow || true',
       ],
       queues: [
         { connection: 'database', queue: 'default', processes: 1, timeout: 120, tries: 3, memory: 192 },
@@ -225,6 +265,9 @@ export const tsCloud: TsCloudConfig = {
         MAPS_STORE_WORKERS: '1',
         MAPS_ENGINE: 'typesense',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
+        // Where the builder (#38) uploads releases; maps:publish fetches from it.
+        MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
+        MAPS_ARTIFACTS_REGION: 'us-west-2',
         MAPS_RELEASE_POINTER: '/data/maps/current.json',
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'us-east-1',
@@ -249,6 +292,9 @@ export const tsCloud: TsCloudConfig = {
         MAPS_STORE_WORKERS: '1',
         MAPS_ENGINE: 'typesense',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
+        // Where the builder (#38) uploads releases; maps:publish fetches from it.
+        MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
+        MAPS_ARTIFACTS_REGION: 'us-west-2',
         MAPS_RELEASE_POINTER: '/data/maps/current.json',
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'us-east-1',

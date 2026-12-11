@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The index build on a rented builder machine (#38).
+#
+# ts-cloud's job runner (`jobMachines['index-build']` in config/cloud.ts) runs
+# this as root on a fresh Ubuntu machine, with the job's environment loaded:
+#
+#   $WORKDIR             the instance-store drives, striped (scratch space)
+#   $JOB_ARTIFACT_DIR    uploaded to <bucket>/jobs/index-build/<run>/ on success
+#   $JOB_BUCKET, $JOB_S3_REGION, $JOB_ACCESS_KEY_ID, $JOB_SECRET_ACCESS_KEY
+#                        the artifacts bucket and the writer limited to it
+#   MAPS_BUILDER_COMMIT  the commit to build (default: main)
+#   MAPS_BUILD_RELEASE, MAPS_BUILD_COUNTRIES, MAPS_BUILD_UPLOAD
+#                        `maps:build`'s --release, --countries and --no-upload
+#
+# It checks the app out, installs its toolchain the way ./buddy does (pantry,
+# then bun), builds on a SQLite database of its own, and runs `maps:build`,
+# which gates the release and, when it passes, uploads it to
+# <bucket>/releases/<id>/ and moves latest.json. Taking it live on the serving
+# host stays a separate step: `buddy maps:publish --release <id>`.
+set -euo pipefail
+
+export HOME=/root
+export DEBIAN_FRONTEND=noninteractive
+work="${WORKDIR:-/mnt/work}"
+app="$work/mapshq"
+
+step() { echo "[index-build] $*"; }
+
+step "system packages"
+apt-get update -qq
+apt-get install -y -qq git ca-certificates curl unzip zstd >/dev/null
+
+step "checkout ${MAPS_BUILDER_COMMIT:-main}"
+rm -rf "$app"
+git clone --quiet https://github.com/hqorgs/mapshq.git "$app"
+cd "$app"
+if [ -n "${MAPS_BUILDER_COMMIT:-}" ]; then
+  git checkout --quiet "$MAPS_BUILDER_COMMIT"
+fi
+MAPS_BUILDER_COMMIT="$(git rev-parse HEAD)"
+export MAPS_BUILDER_COMMIT
+step "building at $MAPS_BUILDER_COMMIT"
+
+step "toolchain (pantry, then bun)"
+storage/framework/scripts/pantry-install
+export PATH="$HOME/.local/bin:$app/pantry/.bin:$PATH"
+pantry install
+bun install --frozen-lockfile
+
+step "environment"
+mkdir -p "$work/builds" "$work/releases" "$work/tmp"
+cat > .env <<EOF
+APP_ENV=local
+APP_URL=http://localhost
+QUEUE_DRIVER=sync
+DB_CONNECTION=sqlite
+DB_DATABASE_PATH=$work/builder.sqlite
+TMPDIR=$work/tmp
+MAPS_BUILD_DIR=$work/builds
+MAPS_ARTIFACTS_PATH=$work/releases
+MAPS_ARTIFACTS_BUCKET=$JOB_BUCKET
+MAPS_ARTIFACTS_REGION=$JOB_S3_REGION
+MAPS_ARTIFACTS_PREFIX=releases
+MAPS_BUILDER_COMMIT=$MAPS_BUILDER_COMMIT
+AWS_REGION=$JOB_S3_REGION
+EOF
+# The writer key reaches the app through the environment, never a file.
+export AWS_ACCESS_KEY_ID="$JOB_ACCESS_KEY_ID"
+export AWS_SECRET_ACCESS_KEY="$JOB_SECRET_ACCESS_KEY"
+export TMPDIR="$work/tmp"
+./buddy key:generate
+
+step "database"
+./buddy migrate
+./buddy seed --only-seeders DataSourceSeeder --skip-models
+
+args=()
+[ -n "${MAPS_BUILD_RELEASE:-}" ] && args+=(--release "$MAPS_BUILD_RELEASE")
+[ -n "${MAPS_BUILD_COUNTRIES:-}" ] && args+=(--countries "$MAPS_BUILD_COUNTRIES")
+[ "${MAPS_BUILD_UPLOAD:-true}" = "false" ] && args+=(--no-upload)
+
+step "maps:build ${args[*]:-}"
+status=0
+./buddy maps:build "${args[@]}" || status=$?
+
+# The build's report and gate verdict go with the run, pass or fail.
+bun -e '
+  const { Database } = require("bun:sqlite")
+  const db = new Database(process.argv[1], { readonly: true })
+  const rows = db.query("SELECT id, release, status, error, gate, report, steps FROM index_builds ORDER BY id").all()
+  await Bun.write(process.argv[2] + "/builds.json", JSON.stringify(rows, null, 2))
+  for (const row of rows) console.log(`[index-build] build ${row.id} ${row.release}: ${row.status}${row.error ? ` (${String(row.error).slice(0, 300)})` : ""}`)
+' "$work/builder.sqlite" "$JOB_ARTIFACT_DIR" || true
+
+exit "$status"

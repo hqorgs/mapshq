@@ -13,6 +13,7 @@ import { readRelease } from '../Search/AddressStore'
 import { createStreetIndex } from '../Search/engine'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
 import { activateRelease, loadRelease, releaseDir, streamStreetDocuments } from '../Search/release'
+import { assertPointerChangeAllowed } from '../Support/environment'
 
 interface Options { release: string, dir?: string }
 
@@ -25,6 +26,7 @@ export default defineCommand((cli) => {
       try {
         if (!options.release)
           throw new Error('--release is required')
+        assertPointerChangeAllowed('maps:load', options.release)
         const dir = options.dir ?? releaseDir(options.release)
 
         // The manifest (#39): every file present with the checksum it was built with,

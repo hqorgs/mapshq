@@ -42,6 +42,7 @@ import { createStreetIndex } from '../Search/engine'
 import { buildRedirects } from '../Search/idStability'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
 import { activateRelease, loadRelease, readPointer, releaseDir, writeReleaseInfo } from '../Search/release'
+import { assertPointerChangeAllowed } from '../Support/environment'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
@@ -210,6 +211,8 @@ export default defineCommand((cli) => {
     .option('--pois', 'Add the area\'s points of interest from Overture places (default: on when config.mapshq.poi.enabled)')
     .action(async (options: Options) => {
       try {
+        if (options.load)
+          assertPointerChangeAllowed('maps:sample --load', options.release)
         if (options.ifNarrow) {
           const current = await activeReleaseCoverageCount()
           if (current.covered >= 10) {
