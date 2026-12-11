@@ -47,6 +47,9 @@ export default {
     // DKIM key and DNS, and creates the mailboxes above.
     enabled: true,
     generatePasswords: true,
+    // DMARC aggregate reports go to the domain's one real inbox, whatever
+    // env file the command that publishes the record happened to read.
+    dmarc: { reportTo: 'support@mapshq.org' },
     scan: true,
     subdomain: 'mail',
     // Gmail Postmaster Tools shows how Gmail receives your mail. Add your
