@@ -60,7 +60,9 @@ export const tsCloud: TsCloudConfig = {
     'index-build': {
       script: 'scripts/index-build.sh',
       instanceTypes: ['m7gd.4xlarge', 'm6gd.4xlarge', 'r7gd.2xlarge', 'r6gd.2xlarge'],
-      market: 'spot',
+      // Spot for trials; MAPS_BUILDER_MARKET=on-demand for a full build, which
+      // runs for hours: AWS reclaimed one 2 h in, after release assembly.
+      market: env.MAPS_BUILDER_MARKET === 'on-demand' ? 'on-demand' : 'spot',
       region: 'us-west-2',
       diskGb: 60,
       instanceStore: true,

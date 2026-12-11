@@ -641,6 +641,11 @@ const envSchema = defineEnv({
     default: '2026-09-30',
   },
 
+  MAPS_BUILDER_MARKET: {
+    validation: schema.string(),
+    default: 'spot',
+  },
+
   MAPS_DUCKDB_MEMORY_LIMIT: {
     validation: schema.string(),
     default: '',
