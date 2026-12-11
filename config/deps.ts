@@ -42,9 +42,10 @@ export const config: PantryConfig = {
     // has no mail server is an app where every password reset fails silently
     // in development. Nothing starts it; `buddy mail:dev` does, when you want it.
     'github.com/mail-os/mail': '^0.3.2',
-    // The address build unpacks USDOT's NAD archive, which is compressed with
-    // Deflate64: Info-ZIP's unzip reads it (app/Data/ZipEntry.ts).
-    'info-zip.org/unzip': '^6.0.0',
+    // The address build unpacks USDOT's NAD archive: 8.5 GB of ZIP64,
+    // compressed with Deflate64, which 7-Zip reads (app/Data/ZipEntry.ts).
+    // Not Info-ZIP's unzip: Pantry builds it without ZIP64 support.
+    'github.com/p7zip-project/p7zip': '^17.5.0',
     // Benchmarks and the address build query Overture GeoParquet with DuckDB.
     'duckdb.org': '^1.4.0',
     // Tier 1 search engine (ADR 0002, 0004); the version ts-cloud provisions in production.

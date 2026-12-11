@@ -71,7 +71,7 @@ describe('zip entries (#157)', () => {
     expect(await text(zipEntryStream(file, entry))).toBe(big)
   })
 
-  it.skipIf(!Bun.which('7z') || !Bun.which('unzip'))('inflates a Deflate64 entry through unzip, still checking it', async () => {
+  it.skipIf(!Bun.which('7z'))('inflates a Deflate64 entry through 7-Zip, still checking it', async () => {
     const source = write('D64.CSV', new TextEncoder().encode(big))
     const file = join(dir, 'deflate64.zip')
     expect(Bun.spawnSync(['7z', 'a', '-tzip', '-mm=Deflate64', file, source]).exitCode).toBe(0)

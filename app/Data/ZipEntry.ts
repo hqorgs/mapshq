@@ -11,8 +11,8 @@
  *
  * Stored (0) and deflated (8) entries are read here; Deflate64 (9) entries,
  * which USDOT's NAD archive uses and no Web stream decodes, are inflated by
- * Info-ZIP's `unzip` (declared in config/deps.ts). ZIP64 archives, with
- * entries and offsets past 4 GiB, are read too.
+ * 7-Zip (p7zip, declared in config/deps.ts). ZIP64 archives, with entries and
+ * offsets past 4 GiB, are read too.
  */
 
 import { openSync, readSync, closeSync, fstatSync } from 'node:fs'
@@ -167,7 +167,7 @@ export function zipEntryStream(file: string, entry: ZipEntryInfo): ReadableStrea
   else if (entry.method === 0)
     body = raw()
   else if (entry.method === 9)
-    body = unzipEntry(file, entry.name)
+    body = sevenZipEntry(file, entry.name)
   else
     throw new Error(`zip: ${entry.name} uses compression method ${entry.method}; only stored, deflated and Deflate64 entries are read`)
 
@@ -189,25 +189,25 @@ export function zipEntryStream(file: string, entry: ZipEntryInfo): ReadableStrea
 }
 
 /**
- * A Deflate64 entry, inflated by Info-ZIP's `unzip -p`. Its name is a pattern
- * to unzip, so wildcard characters are bracketed to match only themselves.
- * The caller's CRC-32 and length checks still apply to what it writes.
+ * A Deflate64 entry, inflated by 7-Zip to stdout (`-spd`: the name is matched
+ * as written, not as a wildcard). Not Info-ZIP's unzip: Pantry's build has no
+ * ZIP64 or large-file support and misreads an 8.5 GB archive. The caller's
+ * CRC-32 and length checks still apply to what it writes.
  */
-function unzipEntry(file: string, name: string): ReadableStream<Uint8Array> {
-  const pattern = name.replace(/[[\]*?\\]/g, c => `[${c}]`)
+function sevenZipEntry(file: string, name: string): ReadableStream<Uint8Array> {
   let child: ReturnType<typeof Bun.spawn>
   try {
-    child = Bun.spawn(['unzip', '-p', '-qq', file, pattern], { stdout: 'pipe', stderr: 'pipe' })
+    child = Bun.spawn(['7z', 'e', '-so', '-bd', '-bso0', '-bsp0', '-spd', '--', file, name], { stdout: 'pipe', stderr: 'pipe' })
   }
   catch (error) {
-    throw new Error(`zip: ${name} is compressed with Deflate64, which needs Info-ZIP's unzip on PATH (config/deps.ts): ${(error as Error).message}`)
+    throw new Error(`zip: ${name} is compressed with Deflate64, which needs 7-Zip's 7z on PATH (p7zip, config/deps.ts): ${(error as Error).message}`)
   }
   const stdout = child.stdout as ReadableStream<Uint8Array>
   return stdout.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     async flush() {
       const code = await child.exited
       if (code !== 0)
-        throw new Error(`zip: unzip could not inflate ${name} (exit ${code}): ${(await new Response(child.stderr as ReadableStream).text()).trim()}`)
+        throw new Error(`zip: 7z could not inflate ${name} (exit ${code}): ${(await new Response(child.stderr as ReadableStream).text()).trim()}`)
     },
   }))
 }

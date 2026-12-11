@@ -23,7 +23,7 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 
 Overture includes a snapshot of the NAD, but strips point-placement precision and lifecycle (`Retired`) metadata and can lag fresh USDOT releases. The direct `us-nad` mapping (`app/Data/sources/us-nad.sql` + `app/Data/sources/us-nad.ts`) preserves both.
 
-USDOT publishes the NAD as one data.transportation.gov dataset (`fc2s-wawr`, "National Address Database (NAD) Text File") whose single file, an 8.5 GB ZIP64 archive compressed with Deflate64, each quarterly compile replaces. A release is named by its compile date, pinned in `MAPS_US_NAD_VERSION` (`config.mapshq.build.usNadVersion`, `2026-09-30`); a build checks the dataset's description first and fails, naming the newer compile, once USDOT has replaced it. The archive is streamed to disk and inflated by Info-ZIP's `unzip` (declared in `config/deps.ts`).
+USDOT publishes the NAD as one data.transportation.gov dataset (`fc2s-wawr`, "National Address Database (NAD) Text File") whose single file, an 8.5 GB ZIP64 archive compressed with Deflate64, each quarterly compile replaces. A release is named by its compile date, pinned in `MAPS_US_NAD_VERSION` (`config.mapshq.build.usNadVersion`, `2026-09-30`); a build checks the dataset's description first and fails, naming the newer compile, once USDOT has replaced it. The archive is streamed to disk and inflated by 7-Zip (p7zip, declared in `config/deps.ts`).
 
 The mapping keeps:
 
