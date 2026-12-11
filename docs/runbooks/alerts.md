@@ -1,25 +1,128 @@
-# Production Alarms & Budget Alerts Runbook (#96)
+# Alarms and budget alerts (#96)
 
-Every production host alarm, custom memory signal, and AWS budget alert routes
-to operations email via CommsHQ (`MAPS_SLO_ALERT_EMAIL`) and mirrors into BugHQ
-so infrastructure incidents appear beside application errors.
+Every infrastructure alert reaches ops the same two ways: a mail to `MAPS_OPS_EMAIL` through
+CommsHQ, and an `InfrastructureAlertError` in BugHQ beside the application's errors
+(`app/Ops/alerts.ts`). A cleared CloudWatch alarm or a resource back under its threshold is mailed
+as `[MapsHQ RESOLVED]` and not reported.
 
-## Alarm Catalogue
+Three paths lead there:
 
-| Alarm | Metric / Source | Threshold | Window | Routing | First Response |
-|---|---|---|---|---|---|
-| **EC2 Status Check Failed** | CloudWatch `StatusCheckFailed` | `>= 1` | 2 consecutive 1-min periods | CommsHQ + BugHQ | Check AWS EC2 console status; if instance check failed reboot via SSM, if system check failed stop/start or restore via `docs/runbooks/restore.md`. |
-| **High CPU Utilization** | CloudWatch `CPUUtilization` | `> 85%` | 10 minutes | CommsHQ + BugHQ | Inspect `/v1` traffic spike and abuse queue (`/admin/abuse`), verify Cloudflare edge caching (#62), check `docs/runbooks/traffic.md`. |
-| **Host Memory Pressure** | `compute.monitoring.alerts` RAM | `> 90%` | 5 minutes | CommsHQ + BugHQ | Run `free -h` and `systemctl status typesense-server mapshq-api mapshq-main`; confirm Tier 2 page cache isn't starved (`docs/runbooks/memory.md`). |
-| **Typesense Resident Memory** | `CheckTypesenseMemoryJob` (every 5 min) | `>= 80%` warn / `>= 90%` crit of 3.0 GiB budget | Immediate | CommsHQ + BugHQ | Check for unpruned old collections (`./buddy maps:releases` / `PruneEngineReleasesJob`), verify `memoryHigh: 3.3G` has not been hit (`docs/runbooks/memory.md`). |
-| **Data Volume Disk (`/data`)** | `compute.monitoring.alerts` disk | `> 80%` | 5 minutes | CommsHQ + BugHQ | Check `/data/maps/releases` for stale release directories past retention (`keep: 3`), check `/data/typesense` snapshot cleanup. |
-| **Root Volume Disk (`/`)** | `compute.monitoring.alerts` disk | `> 80%` | 5 minutes | CommsHQ + BugHQ | Check journald (`journalctl --disk-usage`), `/tmp` leftover restore files, and `storage/logs`. |
-| **Network Bandwidth Spike** | `compute.monitoring.alerts` bandwidth | `> 80%` sustained | 10 minutes | CommsHQ + BugHQ | Verify origin secret header (`X-Origin-Verify`) is blocking direct bypass traffic and inspect top API keys in `/admin/customers`. |
-| **Backup Freshness / Restore** | `VerifyBackupJob` + `GET /api/health/backup` | Age `> 26h` or verify fail | Daily | StatusHQ + BugHQ | Inspect latest dump in the backups bucket, re-run backup script, and check `docs/runbooks/restore.md`. |
-| **Production Monthly AWS Budget** | AWS Budgets (tag `project=mapshq`) | `80%` actual / `100%` forecast | Monthly | CommsHQ + BugHQ | Open AWS Cost Explorer filtered by `project=mapshq` and compare against `./buddy maps:capacity` (#98). |
-| **Build Region Leak Guard (`us-west-2`)** | AWS Budgets (build region) | Daily / low cap | Daily | CommsHQ + BugHQ | Immediately inspect EC2 in `us-west-2` for any un-terminated builder instance (#38) and terminate it. |
+- **CloudWatch alarms and AWS budgets** notify the SNS topic `mapshq-production-alarms`
+  (us-east-1). Its one subscriber is `POST https://mapshq.org/api/ops/alarms`
+  (`app/Actions/Ops/AlarmNotificationAction.ts`), which accepts only messages SNS signed for that
+  topic, confirms the subscription itself, and raises the alert. All of it is declared in
+  `config/cloud.ts` and converged by every deploy (`compute.monitoring.alarms`, `budget`,
+  `budgets`).
+- **Scheduled checks** on the host: `CheckHostResourcesJob` and `CheckTypesenseMemoryJob`, every
+  five minutes (`app/Scheduler.ts`).
+- **Backups**: the scheduler's failure hook on `db:backup` and `db:restore-test`
+  (see [restore.md](restore.md#when-a-backup-or-restore-test-fails)).
 
-## Forcing & Verifying Alerts
+MapsHQ runs as a tenant on the shared HQ host `hq-production-app` (`i-06d547dac57cbc51e`). Its
+alarms watch that instance but never recover it (moving it is HQ's call), and HQ's own alarms
+(`hq-production-app-*`) and DLM snapshots are separate.
 
-1. **Typesense memory signal**: run `bun test tests/unit/ops/typesense-memory-alert.test.ts` locally; in staging/production lower `budgetBytes` temporarily on a one-off `CheckTypesenseMemoryJob` dispatch and confirm arrival in BugHQ and CommsHQ.
-2. **CloudWatch & Budget alarms**: use `aws cloudwatch set-alarm-state --alarm-name <name> --state-value ALARM --state-reason "drill"` and confirm delivery to both email and BugHQ.
+## Catalogue
+
+| Alarm | Source | Threshold | First response |
+|---|---|---|---|
+| [Instance status check](#instance-status-check) | CloudWatch `StatusCheckFailed_Instance`, `mapshq-production-box-instance-status-check` | ≥ 1 for 2 × 1 min; missing data counts | [below](#instance-status-check) |
+| [System status check](#system-status-check) | CloudWatch `StatusCheckFailed_System`, `mapshq-production-box-system-status-check` | ≥ 1 for 2 × 1 min | [below](#system-status-check) |
+| [CPU](#cpu) | CloudWatch `CPUUtilization`, `mapshq-production-box-cpu` | ≥ 85% average for 2 × 5 min | [below](#cpu) |
+| [Network out](#network-out) | CloudWatch `NetworkOut`, `mapshq-production-box-network-out` | ≥ 20 GB sent in an hour | [below](#network-out) |
+| [Host memory](#host-memory) | `CheckHostResourcesJob` (`/proc/meminfo`) | ≥ 90% used | [below](#host-memory) |
+| [Root disk](#root-disk) | `CheckHostResourcesJob` (`/`) | ≥ 80% used | [below](#root-disk) |
+| [Data disk](#data-disk) | `CheckHostResourcesJob` (`/data`) | ≥ 80% used | [below](#data-disk) |
+| [Typesense memory](#typesense-memory) | `CheckTypesenseMemoryJob` (driver metrics) | ≥ 80% warn, ≥ 90% critical of 3.0 GiB | [below](#typesense-memory) |
+| [Monthly budget](#monthly-budget) | AWS Budgets `ts-cloud-mapshq`, cost tagged `Project=mapshq`, before credits | $50: 80% actual, 100% forecast | [below](#monthly-budget) |
+| [Build-region budget](#build-region-budget) | AWS Budgets `ts-cloud-mapshq.build-region`, `Project=mapshq` in us-west-2 | $15: 50% and 100% actual | [below](#build-region-budget) |
+| Backup or restore test failed | scheduler failure hook | any failure | [restore.md](restore.md#when-a-backup-or-restore-test-fails) |
+| Backup freshness | StatusHQ on `GET /api/health/backup` | newest restore test or dump older than 26 h, or failed | [restore.md](restore.md#when-a-backup-or-restore-test-fails) |
+
+The budgets count usage before credits (`includeCredits` is off): the account's bill is paid by
+credits, and a budget counting them would never fire. Their figures are interim until #98 measures
+the real cost; MapsHQ is not billed for the shared host, so they cover the builder, the buckets and
+transfer.
+
+## First response
+
+### Instance status check
+
+The OS on `hq-production-app` stopped answering. Every HQ app on it is down, not only MapsHQ.
+
+1. `aws ec2 describe-instance-status --instance-ids i-06d547dac57cbc51e --include-all-instances`
+2. Tell the HQ host owner; a reboot (`aws ec2 reboot-instances`) is theirs to make.
+3. If the host is lost, follow [restore.md](restore.md).
+
+### System status check
+
+The hardware under the host is impaired. HQ's own `hq-production-app-system-auto-recover` alarm
+recovers the instance; MapsHQ's only notifies. Wait for the recovery, then check
+`https://mapshq.org/api/health/ready`.
+
+### CPU
+
+1. `ssh ubuntu@184.197.11.148 'top -bn1 | head -20'` to see which process.
+2. A MapsHQ process: check `/admin/abuse` and the top keys in `/admin/customers` for a scrape, and
+   that Cloudflare still caches (`docs/runbooks/traffic.md`).
+3. Another HQ app: tell its owner.
+
+### Network out
+
+The host sent more than 20 GB in an hour. Cloudflare caches the bulk of MapsHQ's traffic, so this is
+usually a scrape that bypasses the cache or a runaway sync.
+
+1. Check that `X-Origin-Verify` still refuses direct requests (DEPLOY.md, "Checking the edge").
+2. Look at the top keys in `/admin/customers` and `/admin/abuse`.
+3. `ssh ubuntu@184.197.11.148 'sudo nethogs -t -c 5'` (or `iftop`) for the process.
+
+### Host memory
+
+1. `ssh ubuntu@184.197.11.148 'free -h; systemctl status typesense-server mapshq-api@* mapshq-main@*'`
+2. MapsHQ's share is set in `config/cloud.ts` (`memoryHigh`/`memoryMax`) and
+   `docs/runbooks/memory.md`; a MapsHQ process over its share is restarted by systemd.
+
+### Root disk
+
+`ssh ubuntu@184.197.11.148 'sudo du -xh / --max-depth=2 | sort -h | tail; journalctl --disk-usage'`.
+Old releases under `/var/www/*/releases` are pruned by ts-cloud's host cleanup; journald and `/tmp`
+are the usual causes.
+
+### Data disk
+
+`/data` holds Postgres, Typesense, `/data/maps/releases` and `/data/maps/current`. Check
+`sudo du -h /data --max-depth=2 | sort -h | tail`. Releases past `keep: 3` are pruned by
+`PruneEngineReleasesJob`; a release directory left by a failed publish can be removed by hand once
+`/data/maps/current.json` no longer names it.
+
+### Typesense memory
+
+Check for collections no release serves (`PruneEngineReleasesJob`) and
+that `memoryHigh: 3.3G` has not been reached (`docs/runbooks/memory.md`).
+
+### Monthly budget
+
+Open Cost Explorer filtered by tag `Project = mapshq`, grouped by service, with record type Usage.
+A builder, a snapshot or a bucket that should not be there is the usual cause; compare with #98.
+
+### Build-region budget
+
+A builder was probably left running. In us-west-2:
+`aws ec2 describe-instances --region us-west-2 --filters Name=tag:Project,Values=mapshq Name=instance-state-name,Values=running`.
+`ReapBuilderJob` terminates builders past `maxAgeHours`; terminate one it missed with
+`aws ec2 terminate-instances`, then read the run's log under `s3://mapshq-artifacts/jobs/index-build/`.
+
+## Forcing an alarm
+
+CloudWatch: `aws cloudwatch set-alarm-state --alarm-name <name> --state-value ALARM --state-reason "drill"`
+(it returns to its real state at the next evaluation). Budgets cannot be forced; a budget's
+notification path is the same topic, so it is proven by a message published to the topic, and the
+budget itself by `aws budgets describe-budgets`. Host and Typesense checks: dispatch the job with
+lowered thresholds (`CheckHostResourcesJob` with `{ memoryPercent: 1 }`, `CheckTypesenseMemoryJob`
+with a small `budgetBytes`).
+
+### Record
+
+| Alarm | Forced | Mail | BugHQ |
+|---|---|---|---|
+| _filled in by the #96 drill_ | | | |

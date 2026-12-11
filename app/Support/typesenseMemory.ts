@@ -8,15 +8,8 @@
  * hits its ceiling.
  */
 
-import { config } from '@stacksjs/config'
-import { flushErrorReporters } from '@stacksjs/error-handling/reporters'
-import { report } from '@stacksjs/logging'
 import { streetIndex } from '../Search/engine'
 import { typesenseMemoryAlertPayload } from '../Notifications/TypesenseMemoryAlert'
-
-export class TypesenseMemoryExceededError extends Error {
-  override name = 'TypesenseMemoryExceededError'
-}
 
 export type MemoryAlertSeverity = 'ok' | 'warning' | 'critical'
 
@@ -106,6 +99,20 @@ export interface RunTypesenseMemoryCheckOptions {
   warnRatio?: number
   criticalRatio?: number
   onAlert?: (evaluation: TypesenseMemoryEvaluation, payload: ReturnType<typeof typesenseMemoryAlertPayload>) => void | Promise<void>
+  /** Where the last severity is kept, so one breach alerts once. */
+  statePath?: string
+}
+
+/** Record `severity`, answering whether it differs from the last check's. */
+async function severityChanged(severity: string, statePath = 'storage/framework/runtime/typesense-memory.json'): Promise<boolean> {
+  const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { dirname } = await import('node:path')
+  let previous = 'ok'
+  try { if (existsSync(statePath)) previous = String(JSON.parse(readFileSync(statePath, 'utf8')).severity ?? 'ok') }
+  catch {}
+  mkdirSync(dirname(statePath), { recursive: true })
+  writeFileSync(statePath, `${JSON.stringify({ severity })}\n`)
+  return previous !== severity
 }
 
 /**
@@ -124,26 +131,28 @@ export async function checkTypesenseMemory(options: RunTypesenseMemoryCheckOptio
     criticalRatio: options.criticalRatio,
   })
 
-  if (evaluation.severity === 'ok')
+  if (evaluation.severity === 'ok') {
+    if (!options.onAlert) await severityChanged('ok', options.statePath)
     return evaluation
+  }
 
   const payload = typesenseMemoryAlertPayload(evaluation)
   if (options.onAlert) {
     await options.onAlert(evaluation, payload)
   }
-  else {
-    const err = new TypesenseMemoryExceededError(payload.subject)
-    report(err, {
-      label: '[typesense-memory] resident memory threshold exceeded',
-      context: {
-        severity: evaluation.severity,
-        residentMiB: evaluation.residentMiB,
-        budgetMiB: evaluation.budgetMiB,
-        percentUsed: evaluation.percentUsed,
-        opsEmailConfigured: Boolean(config.mapshq.refresh.reportEmail || config.mapshq.abuse.alertEmail),
-      },
+  else if (await severityChanged(evaluation.severity, options.statePath)) {
+    // Mailed to ops through CommsHQ and reported to BugHQ (app/Ops/alerts.ts),
+    // once per new severity rather than every five minutes.
+    const { raiseAlert } = await import('../Ops/alerts')
+    await raiseAlert({
+      source: 'host',
+      state: 'alarm',
+      name: 'typesense-memory',
+      title: `Typesense resident memory ${evaluation.severity}: ${evaluation.percentUsed}% (${evaluation.residentMiB} / ${evaluation.budgetMiB} MiB)`,
+      detail: String(payload.body ?? evaluation.summary).split('\n').filter(line => !line.startsWith('Runbook:')),
+      runbook: 'alerts.md#typesense-memory',
+      data: { severity: evaluation.severity, residentMiB: evaluation.residentMiB, budgetMiB: evaluation.budgetMiB, percentUsed: evaluation.percentUsed },
     })
-    await flushErrorReporters()
   }
 
   return evaluation

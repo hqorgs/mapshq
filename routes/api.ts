@@ -314,3 +314,7 @@ route.group({ prefix: '/themes' }, () => {
 
 // Regional replica key/entitlement cache push invalidation (#99).
 route.post('/internal/replica/invalidate', 'Actions/Internal/ReplicaInvalidateAction').skipCsrf()
+
+// CloudWatch alarms and AWS budgets, from the mapshq-production-alarms SNS
+// topic (#96). SNS signs every message; the action verifies it, so no CSRF.
+route.post('/ops/alarms', 'Actions/Ops/AlarmNotificationAction').maxBodySize(64 * 1024).rateLimit(120, 'minute').skipCsrf()

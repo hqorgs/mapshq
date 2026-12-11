@@ -118,6 +118,7 @@ export const actions = {
   'Actions/Mcp/McpAction': '../../../app/Actions/Mcp/McpAction.ts',
   'Actions/Meta/ApiDiscoveryAction': '../../../app/Actions/Meta/ApiDiscoveryAction.ts',
   'Actions/Meta/OpenApiSpecAction': '../../../app/Actions/Meta/OpenApiSpecAction.ts',
+  'Actions/Ops/AlarmNotificationAction': '../../../app/Actions/Ops/AlarmNotificationAction.ts',
   'Actions/Overlay/CreateOverlayAction': '../../../app/Actions/Overlay/CreateOverlayAction.ts',
   'Actions/Overlay/DeleteOverlayAction': '../../../app/Actions/Overlay/DeleteOverlayAction.ts',
   'Actions/Overlay/ImportOverlaysAction': '../../../app/Actions/Overlay/ImportOverlaysAction.ts',
