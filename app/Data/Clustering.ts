@@ -38,6 +38,7 @@ import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
+import { streetDocumentProblems } from './StreetDocument'
 import { canonicalStreet, nameForms } from '../Search/CountryProfile'
 import { displayCase } from '../Search/displayCase'
 import { profileFor } from '../Search/profiles'
@@ -320,6 +321,18 @@ function bilingualHalves(raw: string): string[] {
 }
 
 /** Builds one document from its aggregate row. */
+/**
+ * A row's document, checked as the release will check it, so a bad one fails
+ * here naming its country and street, not at assembly naming a shard line.
+ */
+export function checkedDocument(row: DocumentRow): StreetImportDocument {
+  const doc = toDocument(row)
+  const problems = streetDocumentProblems(doc)
+  if (problems.length)
+    throw new Error(`${row.country}: the document for street ${JSON.stringify(row.street)} (locality ${JSON.stringify(row.locality)}) is invalid: ${problems.join('; ')}`)
+  return doc
+}
+
 export function toDocument(row: DocumentRow): StreetImportDocument {
   const profile = profileFor(row.country)
   const display = (row.street ?? '').trim()
@@ -549,7 +562,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
       for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
-        const doc = toDocument(row)
+        const doc = checkedDocument(row)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
       }
@@ -574,7 +587,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     else {
       async function* lines(): AsyncGenerator<string> {
         for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
-          const doc = toDocument(row)
+          const doc = checkedDocument(row)
           documents++
           addresses += doc.n_addr
           if (!(row.street ?? '').trim()) villages++

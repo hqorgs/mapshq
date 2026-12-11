@@ -116,6 +116,27 @@ describe('staging schema (#21)', () => {
     expect(rows[0]!.street).toBeNull()
   })
 
+  it('takes a name with no letter or digit for no name', async () => {
+    // A placeholder street folds to nothing; the full build's release failed
+    // on a street document named ''. Such a row is a village row, or dropped.
+    const file = join(root, 'placeholders.parquet')
+    await writeOverture(file, [
+      ['p1', 'FR', '-', '5', ['Plouguerneau'], 'fr/29/statewide', -4.5, 48.6], // kept, found by its locality
+      ['p2', 'FR', '…', '6', ['?'], 'fr/29/statewide', -4.5, 48.6], // nothing left to find it by: dropped
+      ['p3', 'FR', 'Rue 8', '7', ['Brest'], 'fr/29/statewide', -4.48, 48.39], // a digit is a name
+      ['p4', 'FR', '\u02BB', '8', [], 'fr/29/statewide', -4.5, 48.6], // a modifier letter alone folds to nothing: dropped
+    ])
+    const dir = join(root, 'build-placeholders')
+    const { report } = await stageCountry({ ...base, buildDir: dir, input: file })
+    expect(report.rowsStaged).toBe(2)
+    expect(report.dropped.no_street_or_locality).toBe(2)
+    const rows = await Array.fromAsync(duckdbRows<{ source_id: string, street: string | null, locality: string | null }>(`SELECT source_id, street, locality FROM '${stagedFile(dir, 'FR', 'overture-addresses')}' ORDER BY source_id`))
+    expect(rows).toEqual([
+      { source_id: 'p1', street: null, locality: 'Plouguerneau' },
+      { source_id: 'p3', street: 'Rue 8', locality: 'Brest' },
+    ])
+  })
+
   it('produces byte-identical Parquet when staged twice', async () => {
     const a = await stageCountry({ ...base, buildDir: join(root, 'build-b1'), input })
     const b = await stageCountry({ ...base, buildDir: join(root, 'build-b2'), input })

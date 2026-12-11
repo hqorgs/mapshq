@@ -22,8 +22,11 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
 import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_COLUMN_NAMES, STAGED_POSTCODE_COLUMNS, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
 
-/** Bump when the staged output changes for the same input (2: the optional `street_alt` column, #26). */
-export const STAGING_VERSION = 2
+/**
+ * Bump when the staged output changes for the same input (2: the optional
+ * `street_alt` column, #26; 3: a name with no letter or digit is no name).
+ */
+export const STAGING_VERSION = 3
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -74,10 +77,24 @@ const ROW_REASONS = ['retired', 'outside_country', 'no_street_or_locality'] as c
 
 const blank = (col: string): string => `(${col} IS NULL OR trim(${col}) = '')`
 
+/** Name columns that hold nothing searchable unless they have a letter or digit. */
+const NAME_COLUMNS = ['street', 'street_alt', 'locality', 'postal_city'] as const
+
+/**
+ * A value with no letter or digit (`-`, `?`, `…`: placeholders some sources
+ * write for "none") folds to nothing, so it is no name: NULL, as if the source
+ * had left it empty. The full build's first release failed on a street
+ * document whose name folded to the empty string. Modifier letters (Lm, such
+ * as U+02BB `ʻ`) do not count: folding drops them too.
+ */
+const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN ${col} END AS ${col}`
+
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string): string {
-  return `WITH mapped AS (
+  return `WITH raw AS (
 ${mappingSql.trim().replace(/;\s*$/, '')}
+), mapped AS (
+  SELECT * REPLACE (${NAME_COLUMNS.map(named).join(', ')}) FROM raw
 )
 SELECT
   m.*,
