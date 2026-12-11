@@ -641,6 +641,11 @@ const envSchema = defineEnv({
     default: '2026-09-30',
   },
 
+  MAPS_REFRESH_BUILDER: {
+    validation: schema.enum(['local', 'remote']),
+    default: 'local',
+  },
+
   MAPS_BUILDER_MARKET: {
     validation: schema.string(),
     default: 'spot',
@@ -737,6 +742,12 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  // The Overture release the builder machine stages from (#38); config.mapshq.build.overtureRelease when empty.
+  MAPS_BUILD_OVERTURE: {
+    validation: schema.string(),
+    default: '',
+  },
+
   MAPS_BUILD_UPLOAD: {
     validation: schema.string(),
     default: 'true',

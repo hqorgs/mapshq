@@ -64,6 +64,10 @@ export default function (): void {
   // Index releases the engine holds but nothing serves, past the rollback grace (#41).
   schedule.job('PruneEngineReleasesJob').hourly()
 
+  // Builder machine runs (#38): terminate what is over, clean up leaks, and
+  // record each index build's outcome (and publish it when refresh.publish is auto).
+  schedule.job('ReapBuilderJob').everyTenMinutes()
+
   // Daily cleanup of expired custom regional PMTiles extracts (#171).
   schedule.job('PruneExtractsJob').daily()
 

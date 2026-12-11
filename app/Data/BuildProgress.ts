@@ -20,7 +20,7 @@ import { alreadyPassed, transition } from './BuildState'
 export type StepState = 'running' | 'done' | 'failed'
 export type BuildSteps = Record<string, Record<string, StepState>>
 
-type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
+export type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
 
 /** The job-progress id a build's jobs report under. */
 export function buildProgressId(buildId: number): string {

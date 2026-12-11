@@ -48,5 +48,9 @@ export default defineModel({
     cancelledAt: { required: false, fillable: true, validation: { rule: schema.timestamp() }, factory: () => null },
     // The build report (#42, app/Data/Refresh.ts `BuildReport`): outcome, per-country diff, golden and coverage figures, duration, cost.
     report: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
+    // A build on the rented builder machine (#38): its ts-cloud job run id, read back by the reaper (app/Data/RemoteBuild.ts).
+    builderRun: { required: false, fillable: true, validation: { rule: schema.string().max(64) }, factory: () => null },
+    // The machine it ran on: instance id, type and market (`i-0a73... m7gd.4xlarge on-demand`).
+    builderMachine: { required: false, fillable: true, validation: { rule: schema.string().max(128) }, factory: () => null },
   },
 } as const)

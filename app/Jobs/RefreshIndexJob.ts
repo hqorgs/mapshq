@@ -21,7 +21,9 @@ export interface RefreshIndexPayload {
 export default new Job({
   name: 'RefreshIndexJob',
   description: 'Start the scheduled build, gate and publication of a new Overture release',
-  queue: 'builds',
+  // It starts the build: in production it waits for the builder machine (#38)
+  // to come up, longer than the default queue allows.
+  queue: 'releases',
   tries: 1,
   timeout: 10 * 60,
 

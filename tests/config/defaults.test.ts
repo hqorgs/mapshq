@@ -21,7 +21,7 @@ describe('MAPS_* defaults', () => {
     }
     // The builder job machine's variables are read in `config/cloud.ts` (`jobMachines`, #38).
     const cloud = read('cloud.ts')
-    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY'] as const) {
+    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILD_OVERTURE', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY'] as const) {
       expect(cloud).toContain(key)
       delete schema[key]
     }

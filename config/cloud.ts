@@ -83,6 +83,9 @@ export const tsCloud: TsCloudConfig = {
         MAPS_BUILD_RELEASE: String(env.MAPS_BUILD_RELEASE ?? ''),
         MAPS_BUILD_COUNTRIES: String(env.MAPS_BUILD_COUNTRIES ?? ''),
         MAPS_BUILD_UPLOAD: String(env.MAPS_BUILD_UPLOAD ?? 'true'),
+        // The Overture release to stage from, and what the builder's hour costs for its report.
+        MAPS_BUILD_OVERTURE: String(env.MAPS_BUILD_OVERTURE ?? ''),
+        MAPS_BUILDER_HOURLY_COST: String(env.MAPS_BUILDER_HOURLY_COST ?? ''),
       },
     },
   },
@@ -113,6 +116,8 @@ export const tsCloud: TsCloudConfig = {
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'us-east-1',
         MAPS_REPLICA_ROLE: 'primary',
+        // A refresh builds on the rented builder machine (#38), never on this host.
+        MAPS_REFRESH_BUILDER: 'remote',
       },
     },
 
@@ -256,6 +261,9 @@ export const tsCloud: TsCloudConfig = {
       ],
       queues: [
         { connection: 'database', queue: 'default', processes: 1, timeout: 120, tries: 3, memory: 192 },
+        // Releases (#38, #41, #42): RefreshIndexJob waits for the builder machine to come up, and
+        // PublishReleaseJob's import and canary take most of an hour; one at a time.
+        { connection: 'database', queue: 'releases', processes: 1, timeout: 3 * 60 * 60, tries: 1, memory: 1024 },
       ],
       scheduler: true,
       memoryHigh: '256M',

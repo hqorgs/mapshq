@@ -31,6 +31,7 @@ import { siteUrl } from '../Support/seo'
 import { minutesBetween, sendToOps, SUCCEEDED } from './BuildReport'
 import { WORKING_STATUSES } from './BuildState'
 import { BuildRefused } from './Orchestration'
+import { RemoteBuildRefused, startRemoteBuild } from './RemoteBuild'
 
 /** A build in one of these holds the refresh lock: it is queued, being built, or gated and waiting. */
 export const REFRESH_BLOCKING: readonly BuildStatus[] = ['queued', ...WORKING_STATUSES, 'gating']
@@ -129,12 +130,20 @@ export async function startRefresh(overture: string, options: { inputs?: Readonl
     if (IndexBuild.where('release', overture).first())
       return { started: false, reason: `build ${overture} exists already; resume it with buddy maps:build --release ${overture} --resume` }
     try {
+      // Production builds on the rented builder (#38); it gates and uploads, and
+      // ReapBuilderJob publishes the release here when `publish` is `auto`.
+      if (config.mapshq.refresh.builder === 'remote') {
+        const remote = await startRemoteBuild({ release: overture, overture, trigger: 'refresh', market: 'on-demand' })
+        return { started: true, buildId: remote.buildId, release: overture, dispatched: [`builder run ${remote.runId} on ${remote.instanceType}`] }
+      }
       const started = await startBuild({ release: overture, overture, trigger: 'refresh', gate: { upload: config.mapshq.refresh.publish === 'auto' }, ...(options.inputs ? { inputs: options.inputs } : {}), ...(options.without?.length ? { without: options.without } : {}) })
       return { started: true, buildId: started.buildId, release: overture, dispatched: started.dispatched }
     }
     catch (error) {
       if (isUniqueViolation(error))
         return { started: false, reason: `build ${overture} was started by another check` }
+      if (error instanceof RemoteBuildRefused)
+        return { started: false, reason: error.message }
       if (error instanceof BuildRefused) {
         await sendToOps({
           subject: `MapsHQ refresh ${overture}: refused before it started`,

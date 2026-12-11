@@ -1,0 +1,245 @@
+/**
+ * Index builds on the rented builder machine (#38).
+ *
+ * A full build needs a machine of its own (64 GB, 16 vCPU, fast local disk),
+ * not the serving host. `startRemoteBuild` rents one through ts-cloud's job
+ * machines (`config/cloud.ts` `jobMachines['index-build']`, which runs
+ * `scripts/index-build.sh`), at the commit this host is running, and records
+ * the run on a build row. The machine builds, gates and uploads on its own,
+ * then shuts itself down.
+ *
+ * `reapRemoteBuilds` (ReapBuilderJob, every ten minutes) ends what is over:
+ * a machine that finished, fell silent or outlived `maxAgeHours` is
+ * terminated, leaked security groups and key pairs are removed, and each run's
+ * outcome is mirrored onto its build row from the builder's own record
+ * (`builds.json`: status, gate, report). A build whose gate passed and whose
+ * release reached the bucket is then published on this host when
+ * `config.mapshq.refresh.publish` is `auto` (PublishReleaseJob), or waits for
+ * `buddy maps:publish --release <id>`. Every outcome is mailed to ops.
+ */
+import type { JobMachineApi, JobReapEvent, JobReapReport, ResolvedJobMachine } from '@stacksjs/ts-cloud/drivers'
+import type { Build } from './BuildProgress'
+import type { BuildStatus } from './BuildState'
+import process from 'node:process'
+import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
+import { awsJobMachineApi, jobRunKeys, launchJobMachine, readJobLog, reapJobMachines, resolveJobMachine } from '@stacksjs/ts-cloud/drivers'
+import { tsCloud } from '../../config/cloud'
+import IndexBuild from '../Models/IndexBuild'
+import { dbJson } from '../Support/dbValues'
+import { buildDir, loadBuild } from './BuildProgress'
+import { reportBuild, sendToOps } from './BuildReport'
+import { canTransition, transition } from './BuildState'
+
+/** The job machine declared in `config/cloud.ts`. */
+export const BUILDER_JOB = 'index-build'
+
+/** The pipeline order a mirrored build steps through to reach the builder's status. */
+const MIRROR_PATH: readonly BuildStatus[] = ['queued', 'staging', 'conflating', 'clustering', 'emitting', 'gating', 'uploaded']
+
+export class RemoteBuildRefused extends Error {
+  override name = 'RemoteBuildRefused'
+}
+
+export interface RemoteBuildOptions {
+  release: string
+  /** Countries to build; every launch country with an approved source when absent. */
+  countries?: readonly string[]
+  /** The Overture release to stage from; the builder's default (`config.mapshq.build.overtureRelease`) when absent. */
+  overture?: string
+  trigger?: 'manual' | 'refresh'
+  /** `on-demand` for a run that must not be reclaimed; the job's declared market by default. */
+  market?: 'spot' | 'on-demand'
+  /** The commit to build; the one this host runs (`APP_RELEASE`) by default. */
+  commit?: string
+}
+
+export interface RemoteBuildStarted {
+  buildId: number
+  runId: string
+  instanceId: string
+  instanceType: string
+  market: 'spot' | 'on-demand'
+  commit: string | null
+}
+
+/** The builder job with one run's settings: what `job:run` reads from the environment, given here instead. */
+export function builderJob(options: Pick<RemoteBuildOptions, 'release' | 'countries' | 'overture' | 'market' | 'commit'>): ResolvedJobMachine {
+  const job = resolveJobMachine(tsCloud, BUILDER_JOB)
+  const rate = config.mapshq.refresh.builderHourlyCost
+  return {
+    ...job,
+    market: options.market ?? job.market,
+    env: {
+      ...job.env,
+      MAPS_BUILD_RELEASE: options.release,
+      MAPS_BUILD_COUNTRIES: options.countries?.length ? options.countries.join(',') : '',
+      MAPS_BUILD_OVERTURE: options.overture ?? '',
+      MAPS_BUILD_UPLOAD: 'true',
+      MAPS_BUILDER_COMMIT: options.commit ?? '',
+      // The builder's report prices its own hours (BuildReport `costUsd`).
+      MAPS_BUILDER_HOURLY_COST: rate > 0 ? String(rate) : '',
+    },
+  }
+}
+
+/** The commit this host runs: Stacks loads it from the release's `.stacks-release` into `APP_RELEASE`. */
+export function runningCommit(env: NodeJS.ProcessEnv = process.env): string | null {
+  const sha = env.APP_RELEASE?.trim()
+  return sha && /^[0-9a-f]{40}$/i.test(sha) ? sha : null
+}
+
+/**
+ * Rent the builder for `release` and record the run on a build row. Refused
+ * while another build holds the builder or when the release exists already.
+ * The machine is gone again if anything fails before the build started on it.
+ */
+export async function startRemoteBuild(options: RemoteBuildOptions, api?: JobMachineApi): Promise<RemoteBuildStarted> {
+  buildDir(options.release) // validates the release id
+  const busy = IndexBuild.whereIn('status', ['queued', 'staging', 'normalizing', 'conflating', 'clustering', 'emitting', 'gating']).first()
+  if (busy)
+    throw new RemoteBuildRefused(`build ${busy.release} is ${busy.status}; one build runs at a time`)
+  if (IndexBuild.where('release', options.release).first())
+    throw new RemoteBuildRefused(`build ${options.release} exists already; choose another release id`)
+
+  const commit = options.commit ?? runningCommit()
+  const job = builderJob({ ...options, commit: commit ?? undefined })
+  const build = await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
+  const buildId = build.id as number
+  try {
+    const launched = await launchJobMachine(api ?? await awsJobMachineApi(job), job)
+    const machine = `${launched.instanceId} ${launched.instanceType} ${job.market}`
+    await loadBuild(buildId).update({
+      status: transition('queued', 'staging'),
+      startedAt: new Date().toISOString(),
+      builderRun: launched.runId,
+      builderMachine: machine,
+    })
+    log.info(`[builder] ${options.release}: run ${launched.runId} started on ${machine} at ${commit ?? 'main'}${launched.skipped.length ? `; skipped ${launched.skipped.join('; ')}` : ''}`)
+    return { buildId, runId: launched.runId, instanceId: launched.instanceId, instanceType: launched.instanceType, market: job.market, commit }
+  }
+  catch (error) {
+    // Nothing runs for this build: the row goes, so the release id stays free.
+    await loadBuild(buildId).delete()
+    throw error
+  }
+}
+
+/** What the builder recorded about its build (`builds.json`, one row per build on its own database). */
+export interface BuilderRecord {
+  release: string
+  status: BuildStatus
+  error: string | null
+  gate: unknown
+  report: unknown
+  steps: unknown
+}
+
+/** The builder's record of `release` in run `runId`, from the run's artifacts; null when the run left none. */
+export async function readBuilderRecord(api: JobMachineApi, job: ResolvedJobMachine, runId: string, release: string): Promise<BuilderRecord | null> {
+  const body = await api.store.read(`${jobRunKeys(job, runId).artifacts}builds.json`)
+  if (!body) return null
+  let rows: Array<Record<string, unknown>>
+  try {
+    rows = JSON.parse(body) as Array<Record<string, unknown>>
+  }
+  catch {
+    return null
+  }
+  const row = rows.find(r => r.release === release)
+  if (!row) return null
+  return {
+    release,
+    status: String(row.status) as BuildStatus,
+    error: row.error === null || row.error === undefined ? null : String(row.error),
+    gate: dbJson(row.gate) ?? null,
+    report: dbJson(row.report) ?? null,
+    steps: dbJson(row.steps) ?? null,
+  }
+}
+
+/** Step `build` through the pipeline to `target`, or to `failed`, the way a local build would have moved. */
+export async function mirrorStatus(build: Build, target: BuildStatus): Promise<void> {
+  let current = String(loadBuild(build.id as number).status) as BuildStatus
+  if (current === target) return
+  if (target === 'failed') {
+    if (canTransition(current, 'failed'))
+      await loadBuild(build.id as number).update({ status: 'failed' })
+    return
+  }
+  for (const next of MIRROR_PATH.slice(MIRROR_PATH.indexOf(current) + 1)) {
+    if (!canTransition(current, next)) break
+    current = next
+    if (current === target) break
+  }
+  if (current !== target)
+    throw new Error(`build ${build.release}: cannot mirror ${target} from ${String(loadBuild(build.id as number).status)}`)
+  await loadBuild(build.id as number).update({ status: target })
+}
+
+export interface MirroredOutcome {
+  release: string
+  status: BuildStatus
+  /** Whether this host should now publish it (`refresh.publish` is `auto` and it reached the bucket). */
+  publish: boolean
+}
+
+/**
+ * Mirror a finished run onto its build row. Repeating it is harmless: the
+ * reaper retries a run whose handling threw.
+ */
+export async function mirrorRun(event: JobReapEvent, api: JobMachineApi, job: ResolvedJobMachine): Promise<MirroredOutcome | null> {
+  const build = IndexBuild.where('builder_run', event.runId).first() as Build | undefined
+  if (!build) {
+    // A run started by hand (`cloud job:run index-build`): nothing to mirror, but ops hears of it.
+    await sendToOps({
+      subject: `MapsHQ builder run ${event.runId}: ${event.outcome}`,
+      body: [`The builder run ${event.runId} ${event.outcome === 'succeeded' ? 'finished' : `failed: ${event.reason}`}.`, ...(event.tail.length ? ['Last lines:', event.tail.join('\n')] : [])].join('\n\n'),
+      data: { runId: event.runId, outcome: event.outcome },
+    })
+    return null
+  }
+  const release = String(build.release)
+  const record = await readBuilderRecord(api, job, event.runId, release)
+  const finishedAt = new Date().toISOString()
+  if (record && event.outcome === 'succeeded' && (record.status === 'uploaded' || record.status === 'gating')) {
+    await loadBuild(build.id as number).update({
+      gate: record.gate === null ? null : JSON.stringify(record.gate),
+      steps: record.steps === null ? null : JSON.stringify(record.steps),
+      finishedAt,
+    })
+    await mirrorStatus(build, record.status)
+  }
+  else {
+    // The run failed, or finished without a build that passed: say why from the builder's own words.
+    const runLog = event.outcome === 'failed' ? await readJobLog(api.store, job, event.runId).catch(() => null) : null
+    const why = record?.error
+      ?? (event.outcome === 'failed' ? `the builder run failed: ${event.reason}` : `the builder run finished but recorded build ${release} as ${record?.status ?? 'missing'}`)
+    const tail = (runLog ? runLog.trimEnd().split('\n').slice(-20) : event.tail).join('\n')
+    await loadBuild(build.id as number).update({
+      ...(record?.gate ? { gate: JSON.stringify(record.gate) } : {}),
+      ...(record?.steps ? { steps: JSON.stringify(record.steps) } : {}),
+      error: `${why}${tail ? `\n\nLast lines of the run:\n${tail}` : ''}`.slice(0, 10_000),
+      finishedAt,
+    })
+    await mirrorStatus(build, 'failed')
+  }
+  // The report is this host's: duration from its own start, cost at the configured rate.
+  await reportBuild(build.id as number)
+  const status = String(loadBuild(build.id as number).status) as BuildStatus
+  return { release, status, publish: status === 'uploaded' && config.mapshq.refresh.publish === 'auto' }
+}
+
+/**
+ * One reaper pass over the builder's runs. `onPublish` is called for each
+ * release this host should take live now.
+ */
+export async function reapRemoteBuilds(onPublish: (release: string) => Promise<void>, api?: JobMachineApi): Promise<JobReapReport> {
+  const job = resolveJobMachine(tsCloud, BUILDER_JOB)
+  const machineApi = api ?? await awsJobMachineApi(job)
+  return reapJobMachines(machineApi, [job], async (event) => {
+    const outcome = await mirrorRun(event, machineApi, job)
+    if (outcome?.publish)
+      await onPublish(outcome.release)
+  })
+}

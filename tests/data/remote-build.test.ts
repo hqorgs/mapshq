@@ -1,0 +1,184 @@
+import type { JobMachineApi } from '@stacksjs/ts-cloud/drivers'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { config } from '@stacksjs/config'
+import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
+import { refreshDatabase } from '@stacksjs/testing/database'
+import { builderJob, mirrorRun, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
+import IndexBuild from '../../app/Models/IndexBuild'
+
+const OPS = 'ops@example.test'
+const refresh = config.mapshq.refresh as { publish: 'auto' | 'approval', reportEmail: string, builderHourlyCost: number }
+const saved = { ...refresh }
+const SHA = 'c926625c0ffee0000000000000000000000000aa'
+
+/** A fake AWS: EC2 that always launches, an in-memory bucket, SSH that succeeds. */
+function fakeApi(options: { credentials?: boolean } = {}) {
+  const objects = new Map<string, string>()
+  const launched: any[] = []
+  const api: JobMachineApi = {
+    ec2: {
+      describeInstances: async (params: any) => params?.InstanceIds
+        ? { Reservations: [{ Instances: [{ InstanceId: params.InstanceIds[0], State: { Name: 'running' }, PublicIpAddress: '203.0.113.7' }] }] }
+        : { Reservations: [] },
+      runInstances: async (params: any) => { launched.push(params); return { Instances: [{ InstanceId: 'i-builder' }] } },
+      terminateInstances: async () => ({}),
+      importKeyPair: async () => ({}),
+      deleteKeyPair: async () => {},
+      describeKeyPairs: async () => ({ KeyPairs: [] }),
+      createSecurityGroup: async () => ({ GroupId: 'sg-builder' }),
+      authorizeSecurityGroupIngress: async () => {},
+      describeSecurityGroups: async () => ({ SecurityGroups: [] }),
+      deleteSecurityGroup: async () => {},
+    } as any,
+    image: async () => 'ami-arm',
+    store: {
+      write: async (key, body) => { objects.set(key, body) },
+      read: async key => objects.get(key) ?? null,
+      delete: async (key) => { objects.delete(key) },
+      list: async prefix => [...objects.keys()].filter(key => key.startsWith(prefix)),
+    },
+    ssh: async (_ip, _key, command) => ({ code: 0, out: command.includes('echo launched') ? 'launched\n' : '' }),
+    keygen: async () => ({ privateKeyPath: '/tmp/fixture-key', publicKey: 'ssh-ed25519 AAAA fixture', cleanup: () => {} }),
+    launcherIp: async () => '198.51.100.9',
+    readFile: () => '#!/bin/bash\necho building\n',
+    env: options.credentials === false ? {} : { MAPS_BUILDER_AWS_ACCESS_KEY_ID: 'AKIAFIXTURE', MAPS_BUILDER_AWS_SECRET_ACCESS_KEY: 'fixture-secret' },
+    now: () => Date.parse('2026-12-11T18:00:00Z'),
+    sleep: async () => {},
+  }
+  return { api, objects, launched }
+}
+
+const gate = {
+  release: 'remote-pass',
+  previous: null,
+  at: '2026-12-11T20:00:00.000Z',
+  passed: true,
+  failures: [] as string[],
+  warnings: [],
+  counts: [{ country: 'FR', metric: 'addressPoints', previous: null, current: 100, change: null, verdict: 'ok' }],
+  structure: [],
+  golden: { reports: [{ country: 'FR', byClass: { clean: { rows: 10, recallAt1: 1, recallAt5: 1 } }, medianKeystrokes: 9, failures: [], pinnedFailures: 0 }], verdict: { ok: true, reasons: [] }, countriesWithoutQueries: [] },
+  coverage: null,
+}
+
+beforeAll(async () => {
+  await refreshDatabase()
+  Object.assign(refresh, { reportEmail: OPS, builderHourlyCost: 0.82 })
+})
+afterAll(() => {
+  Object.assign(config.mapshq.refresh, saved)
+})
+
+describe('remote builds: starting one on the builder (#38)', () => {
+  it('passes the release, countries, commit and hourly rate to the machine', () => {
+    const job = builderJob({ release: '2026-11-18.0', countries: ['FR', 'DE'], overture: '2026-11-18.0', market: 'on-demand', commit: SHA })
+    expect(job.market).toBe('on-demand')
+    expect(job.env).toMatchObject({ MAPS_BUILD_RELEASE: '2026-11-18.0', MAPS_BUILD_COUNTRIES: 'FR,DE', MAPS_BUILD_OVERTURE: '2026-11-18.0', MAPS_BUILD_UPLOAD: 'true', MAPS_BUILDER_COMMIT: SHA, MAPS_BUILDER_HOURLY_COST: '0.82' })
+  })
+
+  it('builds the commit this host runs, as Stacks loads it from the release', () => {
+    expect(runningCommit({ APP_RELEASE: SHA })).toBe(SHA)
+    expect(runningCommit({ APP_RELEASE: 'local' })).toBeNull()
+    expect(runningCommit({})).toBeNull()
+  })
+
+  it('records the run and the machine on a new build', async () => {
+    const { api, launched } = fakeApi()
+    const started = await startRemoteBuild({ release: 'remote-ok', countries: ['FR'], market: 'on-demand', commit: SHA }, api)
+    expect(launched).toHaveLength(1)
+    expect(started).toMatchObject({ instanceId: 'i-builder', market: 'on-demand', commit: SHA })
+    const build = IndexBuild.find(started.buildId)!
+    expect(build.status).toBe('staging')
+    expect(build.builderRun).toBe(started.runId)
+    expect(String(build.builderMachine)).toStartWith('i-builder ')
+    expect(build.startedAt).toBeTruthy()
+  })
+
+  it('refuses while another build holds the builder', async () => {
+    const { api, launched } = fakeApi()
+    expect(startRemoteBuild({ release: 'remote-second', commit: SHA }, api)).rejects.toThrow(RemoteBuildRefused)
+    expect(launched).toHaveLength(0)
+    await IndexBuild.where('release', 'remote-ok').first()!.update({ status: 'failed' })
+  })
+
+  it('refuses a release id that exists', async () => {
+    const { api } = fakeApi()
+    expect(startRemoteBuild({ release: 'remote-ok', commit: SHA }, api)).rejects.toThrow('exists already')
+  })
+
+  it('leaves no build behind when the machine could not be started', async () => {
+    const { api } = fakeApi({ credentials: false })
+    expect(startRemoteBuild({ release: 'remote-nokeys', commit: SHA }, api)).rejects.toThrow('MAPS_BUILDER_AWS_ACCESS_KEY_ID')
+    await Bun.sleep(10)
+    expect(IndexBuild.where('release', 'remote-nokeys').first()).toBeUndefined()
+  })
+})
+
+describe('remote builds: recording the outcome (#38, #42)', () => {
+  async function started(release: string, runId: string) {
+    const build = await IndexBuild.create({ release, trigger: 'refresh', status: 'staging', startedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), builderRun: runId, builderMachine: 'i-builder m7gd.4xlarge on-demand' })
+    return build.id as number
+  }
+  const keyOf = (runId: string) => `${builderJob({ release: 'x' }).artifact.prefix}/${runId}/builds.json`
+
+  it('mirrors a gate-passed upload, reports it, and publishes it only when publish is auto', async () => {
+    mailFake()
+    const { api, objects } = fakeApi()
+    const job = builderJob({ release: 'remote-pass' })
+    const id = await started('remote-pass', 'run-pass')
+    objects.set(keyOf('run-pass'), JSON.stringify([{ id: 1, release: 'remote-pass', status: 'uploaded', error: null, gate: JSON.stringify(gate), report: null, steps: '{"FR":{"stage":"done"}}' }]))
+
+    Object.assign(refresh, { publish: 'approval' })
+    const outcome = await mirrorRun({ job: 'index-build', runId: 'run-pass', outcome: 'succeeded', reason: 'finished', tail: [] }, api, job)
+    expect(outcome).toEqual({ release: 'remote-pass', status: 'uploaded', publish: false })
+    const build = IndexBuild.find(id)!
+    expect(build.status).toBe('uploaded')
+    expect(build.finishedAt).toBeTruthy()
+    expect(JSON.parse(String(build.gate))).toMatchObject({ passed: true })
+    expect(JSON.parse(String(build.report))).toMatchObject({ costUsd: expect.any(Number) })
+    expect(emailsTo(OPS).length).toBeGreaterThan(0)
+
+    // Mirroring again (a retried reaper pass) changes nothing.
+    Object.assign(refresh, { publish: 'auto' })
+    expect(await mirrorRun({ job: 'index-build', runId: 'run-pass', outcome: 'succeeded', reason: 'finished', tail: [] }, api, job)).toEqual({ release: 'remote-pass', status: 'uploaded', publish: true })
+    restoreMail()
+  })
+
+  it('fails the build with the builder\'s own error and the last lines of the run', async () => {
+    mailFake()
+    const { api, objects } = fakeApi()
+    const job = builderJob({ release: 'remote-fail' })
+    const id = await started('remote-fail', 'run-fail')
+    objects.set(`${job.artifact.prefix}/_runs/run-fail/job.log`, 'staging FR\nassembling\nError: streets-eu-north.jsonl.zst:416767: name is empty\n')
+    const outcome = await mirrorRun({ job: 'index-build', runId: 'run-fail', outcome: 'failed', reason: 'exit 1', tail: ['tail'] }, api, job)
+    expect(outcome).toMatchObject({ release: 'remote-fail', status: 'failed', publish: false })
+    const build = IndexBuild.find(id)!
+    expect(build.status).toBe('failed')
+    expect(String(build.error)).toContain('the builder run failed: exit 1')
+    expect(String(build.error)).toContain('name is empty')
+    const mail = emailsTo(OPS)
+    expect(mail.some(m => String(m.subject).includes('remote-fail'))).toBe(true)
+    restoreMail()
+  })
+
+  it('fails a build the gate stopped, with the gate kept for the build page', async () => {
+    const { api, objects } = fakeApi()
+    const job = builderJob({ release: 'remote-gated' })
+    const id = await started('remote-gated', 'run-gated')
+    const failed = { ...gate, passed: false, failures: ['FR golden recall 50% < 95%'] }
+    objects.set(keyOf('run-gated'), JSON.stringify([{ id: 1, release: 'remote-gated', status: 'failed', error: 'gate: FR golden recall 50% < 95%', gate: JSON.stringify(failed), report: null, steps: null }]))
+    await mirrorRun({ job: 'index-build', runId: 'run-gated', outcome: 'succeeded', reason: 'finished', tail: [] }, api, job)
+    const build = IndexBuild.find(id)!
+    expect(build.status).toBe('failed')
+    expect(String(build.error)).toStartWith('gate: FR golden recall')
+    expect(JSON.parse(String(build.gate))).toMatchObject({ passed: false })
+  })
+
+  it('tells ops of a run no build started', async () => {
+    mailFake()
+    const { api } = fakeApi()
+    expect(await mirrorRun({ job: 'index-build', runId: 'run-manual', outcome: 'failed', reason: 'silent for 90 minutes', tail: [] }, api, builderJob({ release: 'x' }))).toBeNull()
+    expect(emailsTo(OPS).some(m => String(m.subject) === 'MapsHQ builder run run-manual: failed')).toBe(true)
+    restoreMail()
+  })
+})

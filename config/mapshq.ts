@@ -617,6 +617,12 @@ const mapshq = {
     publish: env.MAPS_REFRESH_PUBLISH ?? 'approval',
     staleDays: Number(env.MAPS_REFRESH_STALE_DAYS ?? 45),
     reportEmail: env.MAPS_REFRESH_REPORT_EMAIL || '',
+    /**
+     * Where a refresh builds: `remote`, the rented builder machine (#38,
+     * app/Data/RemoteBuild.ts), as production does; `local`, this process's
+     * own queue, for development.
+     */
+    builder: env.MAPS_REFRESH_BUILDER ?? 'local',
     /** What an hour of the builder machine (#38) costs, in US dollars, for the report's cost line; 0 leaves cost out. */
     builderHourlyCost: Number(env.MAPS_BUILDER_HOURLY_COST ?? 0),
     /** The public Overture bucket, listed (anonymously) to find new releases. */

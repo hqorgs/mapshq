@@ -103,7 +103,7 @@ holds:
   typo) and the coverage round trip;
 - the duration, and the builder cost at `MAPS_BUILDER_HOURLY_COST` dollars an hour.
 
-Where the builds queue runs, the builder machine, is #38.
+Production builds on a rented builder machine (#38), never on the serving host: `buddy maps:build:remote`, and the refresh with `MAPS_REFRESH_BUILDER=remote`. `docs/runbooks/builder.md` has the steps.
 
 ## Steps per country
 
