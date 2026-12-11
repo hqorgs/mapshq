@@ -107,15 +107,17 @@ GitHub Actions secret is `DOTENV_PRIVATE_KEY_PRODUCTION`, the private key from `
 
 `.github/workflows/deploy.yml` runs `./buddy deploy --prod --yes` after CI passes on `main`, and on
 manual dispatch. The encrypted keys the deploy itself reads are `DEPLOY_SSH_KEY` (the
-login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the zone) and
-`PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation).
+login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the zone),
+`PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` (the delegation) and `DEPLOY_AWS_ACCESS_KEY_ID` and
+`DEPLOY_AWS_SECRET_ACCESS_KEY` (the AWS account, below). The `DEPLOY_*` keys are never sent to the
+host.
 
 ### Rotating secrets (#94)
 
 Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plaintext-secrets.ts` fails CI if a plaintext secret is committed). Rotate each credential in place, commit `.env.production`, and push so `.github/workflows/deploy.yml` rolls it out:
 
 - **Deploy SSH key (`DEPLOY_SSH_KEY`):** generate a new ed25519 keypair, append the new public key to `ubuntu@184.197.11.148:~/.ssh/authorized_keys`, store the new private key via `./buddy env:set DEPLOY_SSH_KEY --stdin --file .env.production`, verify a deploy succeeds, then remove the old public key from `authorized_keys`.
-- **AWS credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`):** create a new key pair on the least-privilege MapsHQ IAM user, set both values with `./buddy env:set`, run `./buddy deploy --prod --plan`, then deactivate and delete the old IAM access key.
+- **AWS keys (`AWS_*` for the host, `DEPLOY_AWS_*` for the deploy):** see [AWS account](#aws-account), "Rotating a key".
 - **Cloudflare API token (`CLOUDFLARE_API_TOKEN`, `MAPS_TILE_KEYS_API_TOKEN`, `MAPS_EDGE_KEYS_API_TOKEN`):** roll or mint a replacement token with identical zone/KV/Analytics Engine scopes, update with `./buddy env:set`, deploy, and revoke the previous token.
 - **Porkbun API keys (`PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`):** generate a new API key pair in Porkbun, update with `./buddy env:set`, verify `./buddy dns:diff`, and delete the old pair. To roll back DNS delegation to Porkbun nameservers in an emergency, restore `curitiba.ns.porkbun.com` / `fortaleza.ns.porkbun.com` / `maceio.ns.porkbun.com` / `salvador.ns.porkbun.com` at Porkbun.
 - **Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`):** roll the secret key in Stripe with a 24-hour expiry on the old key, update `.env.production`, deploy, then expire the old key. Rotate the webhook signing secret after adding a replacement endpoint or rolling in Stripe.
@@ -215,8 +217,85 @@ The replaced release stays in Typesense for 24 hours so a rollback is instant; t
 `PruneEngineReleasesJob` drops it. While both are loaded, Typesense holds two copies of the index:
 check its headroom before publishing (docs/runbooks/memory.md).
 
+## AWS account
+
+MapsHQ uses the Stacks AWS account (703490717390). Everything it has there is declared in
+`config/cloud.ts` and tagged `Project=mapshq`, `Environment=production`:
+
+| What | Declared in | Region |
+|---|---|---|
+| `mapshq-artifacts`: index releases (`releases/`) and builder runs (`jobs/`, expire after 30 days) | `infrastructure.storage.artifacts` | us-west-2, beside the Overture bucket and the builder |
+| `mapshq-backups`: Postgres dumps, daily and weekly ([restore.md](docs/runbooks/restore.md)) | `infrastructure.storage.backups` | us-east-1, beside the host |
+| Alarms on the shared host and their SNS topic `mapshq-production-alarms` ([alerts.md](docs/runbooks/alerts.md)) | `compute.monitoring.alarms` | us-east-1 |
+| Budgets `ts-cloud-mapshq` ($50 a month) and `ts-cloud-mapshq.build-region` ($15 in us-west-2) | `budget`, `budgets` | account-wide |
+| IAM users `mapshq-box` and `mapshq-deploy`, each with one managed policy | `identities` (end of the file) | global |
+| IAM user for the builder's writer key | `bunx cloud job:setup index-build` ([Index releases](#index-releases)) | global |
+
+Both buckets are private (every public-access block on), SSE-S3 encrypted, and refuse requests
+without TLS. Releases and the builder run in us-west-2; the serving host is in us-east-1.
+
+The identities, and what each key may do:
+
+- **`mapshq-box`**, the host's `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`: read
+  `mapshq-artifacts`; read and write `mapshq-backups/postgres/`; launch, describe and reap the
+  index builder in us-west-2, only with or on resources tagged `Project=mapshq`. Nothing else, no
+  other bucket.
+- **`mapshq-deploy`**, `DEPLOY_AWS_ACCESS_KEY_ID`/`DEPLOY_AWS_SECRET_ACCESS_KEY`, read by
+  `buddy deploy` and never sent to the host: configure the two buckets, put and delete
+  `mapshq-production-box-*` alarms, manage the `mapshq-production-alarms` topic, change
+  `ts-cloud-mapshq*` budgets, and read instances, alarms, budgets and cost-allocation tags. Its
+  statements are derived from the declarations (`accountReconcileStatements`), so a bucket or budget
+  added to the config is covered at the next `--identities` run. It cannot touch IAM.
+
+A deploy converges the buckets, alarms and budgets with the deploy key after the release is live
+(not with `--hold-dns`, whose cutover deploy does it). It never changes the identities, so no key
+can widen its own rights.
+
+### Setting the account up
+
+With the account's administrator credentials on your machine (an SSO session or a profile; never
+in this repo):
+
+```bash
+bunx cloud account:apply --dry-run                    # what would change
+keys=$(mktemp -d)/keys.json                           # a 0600 file nobody else reads
+bunx cloud account:apply --identities --credentials-out "$keys"
+jq -j .box.accessKeyId "$keys" | ./buddy env:set AWS_ACCESS_KEY_ID --stdin --file .env.production
+jq -j .box.secretAccessKey "$keys" | ./buddy env:set AWS_SECRET_ACCESS_KEY --stdin --file .env.production
+jq -j .deploy.accessKeyId "$keys" | ./buddy env:set DEPLOY_AWS_ACCESS_KEY_ID --stdin --file .env.production
+jq -j .deploy.secretAccessKey "$keys" | ./buddy env:set DEPLOY_AWS_SECRET_ACCESS_KEY --stdin --file .env.production
+rm -rf "$(dirname "$keys")"
+./buddy db:backup-key | ./buddy env:set DB_BACKUP_KEY --stdin --file .env.production   # once
+```
+
+Then commit `.env.production` and deploy. The run also activates the `Project` cost-allocation tag,
+which the budgets filter on (billing data catches up within a day). Keep a copy of
+`DOTENV_PRIVATE_KEY_PRODUCTION` outside GitHub and the host: it is what decrypts `DB_BACKUP_KEY`,
+and no dump can be restored without that.
+
+### Rotating a key
+
+```bash
+keys=$(mktemp -d)/keys.json
+bunx cloud account:apply --identities --rotate box --credentials-out "$keys"   # or --rotate deploy
+# store the two values as above, commit, deploy, check /api/health/ready, then:
+aws iam delete-access-key --user-name mapshq-box --access-key-id <the previous key id>
+rm -rf "$(dirname "$keys")"
+```
+
+The previous key stays active until you delete it, so the host keeps working while the deploy rolls
+the new one out; `account:apply` names it.
+
+### Proving the limits
+
+```bash
+AWS_ACCESS_KEY_ID=<box key> AWS_SECRET_ACCESS_KEY=<…> aws s3 ls s3://hq-production-backups-703490717390   # AccessDenied
+AWS_ACCESS_KEY_ID=<box key> AWS_SECRET_ACCESS_KEY=<…> aws s3 cp x s3://mapshq-artifacts/x                   # AccessDenied
+AWS_ACCESS_KEY_ID=<deploy key> AWS_SECRET_ACCESS_KEY=<…> aws s3 ls                                          # AccessDenied
+```
+
 ## Backups, alarms and restore
 
-- **Backups and timed restore drill (#95):** nightly encrypted database backups (`DB_BACKUP_DESTINATION` / `DB_BACKUP_RETAIN`), backup verification, and the full restore-drill runbook live in [docs/runbooks/backup-restore.md](docs/runbooks/backup-restore.md) (`./buddy ops:restore-drill`).
-- **CloudWatch alarms and AWS budget (#96):** the alarm definitions (CPU, disk, memory, Typesense RSS, HTTP 5xx, monthly AWS budget threshold) and provisioning/verification CLI live in [docs/runbooks/cloudwatch-alarms.md](docs/runbooks/cloudwatch-alarms.md) (`./buddy ops:alarms`).
+- **Backups and the restore drill (#95):** [docs/runbooks/restore.md](docs/runbooks/restore.md).
+- **Alarms and budgets (#96):** [docs/runbooks/alerts.md](docs/runbooks/alerts.md).
 - **On-call runbooks & SLOs (#111):** see [docs/operations/slo.md](docs/operations/slo.md), [docs/runbooks/restart.md](docs/runbooks/restart.md), and [docs/runbooks/memory.md](docs/runbooks/memory.md).

@@ -947,6 +947,19 @@ const mapshq = {
     cacheTtlMs: env.MAPS_REPLICA_CACHE_TTL_MS ?? 30000,
   },
 
+  /**
+   * Infrastructure alerts (#95, #96, app/Ops/alerts.ts,
+   * docs/runbooks/alerts.md): CloudWatch alarms and AWS budgets arrive on the
+   * `mapshq-production-alarms` SNS topic at `POST /api/ops/alarms`; failed
+   * backups and restore tests are raised by the scheduler. Each is mailed to
+   * `email` through CommsHQ and reported to BugHQ.
+   */
+  ops: {
+    email: env.MAPS_OPS_EMAIL || env.MAPS_REFRESH_REPORT_EMAIL || '',
+    /** The topics `/api/ops/alarms` accepts messages from; anything else is refused. */
+    alarmTopicArns: ['arn:aws:sns:us-east-1:703490717390:mapshq-production-alarms'],
+  },
+
   /** SLA targets and credit schedule (#197). */
   sla: {
     targets: {

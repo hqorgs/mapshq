@@ -1,9 +1,19 @@
 import type { CloudConfig } from '@stacksjs/types'
 import type { CloudConfig as TsCloudConfig } from '@stacksjs/ts-cloud'
 import { env } from '@stacksjs/env'
+import { accountReconcileStatements, jobLauncherStatements, s3ReadStatements, s3ReadWriteStatements } from '@stacksjs/ts-cloud/drivers'
 
 const APP_SLUG = 'mapshq'
 const domain = env.APP_DOMAIN || 'mapshq.org'
+
+/**
+ * A host of MapsHQ's own, for a restore when the shared HQ host is gone
+ * (docs/runbooks/restore.md): `MAPS_RESTORE_HOST=<address> buddy deploy`.
+ * Unset, MapsHQ deploys as a tenant of the HQ host, which provides Postgres,
+ * Redis and Typesense; set, the deploy bootstraps the host and installs them,
+ * as configured before MapsHQ joined the HQ host (b221420).
+ */
+const restoreHost = String(env.MAPS_RESTORE_HOST || '')
 
 /**
  * The MapsHQ production box (#89): one Graviton instance with 8 GiB of RAM in
@@ -24,6 +34,31 @@ const domain = env.APP_DOMAIN || 'mapshq.org'
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
  */
+/** The services a restore host installs: what the HQ host runs for MapsHQ. */
+const RESTORE_HOST_SERVICES: NonNullable<NonNullable<NonNullable<TsCloudConfig['infrastructure']>['compute']>['managedServices']> = {
+  typesense: {
+    version: '30.2',
+    apiKey: env.TYPESENSE_API_KEY || '',
+    dataDir: '/data/typesense',
+    memoryHigh: '3300M',
+    memoryMax: '3800M',
+    threadPoolSize: 2,
+    cacheNumEntries: 1000,
+    flags: {
+      'max-indexing-concurrency': 2,
+      'num-collections-parallel-load': 1,
+      'num-documents-parallel-load': 500,
+      'housekeeping-interval': 60,
+      'db-compaction-interval': 86400,
+      'memory-used-max-percentage': 75,
+      'enable-lazy-filter': true,
+      'max-per-page': 50,
+    },
+  },
+  postgres: true,
+  redis: true,
+}
+
 export const tsCloud: TsCloudConfig = {
   project: {
     name: APP_SLUG,
@@ -36,11 +71,11 @@ export const tsCloud: TsCloudConfig = {
   cloud: {
     provider: 'ssh',
     // Deploy onto the shared HQ production Graviton4 r8g.xlarge box (`hq-production-app`).
-    attachTo: 'hq',
+    ...(restoreHost ? {} : { attachTo: 'hq' }),
   },
 
   ssh: {
-    hosts: [{ host: '184.197.11.148', user: 'ubuntu' }],
+    hosts: [{ host: restoreHost || '184.197.11.148', user: 'ubuntu' }],
     hostKey: 'accept-new',
     // The deploy user is not root: remote scripts run through `sudo -n`.
     sudo: true,
@@ -166,6 +201,30 @@ export const tsCloud: TsCloudConfig = {
       // Shared hq-production-app (r8g.xlarge) owns the root/data volumes,
       // PostgreSQL 16, Redis, and Typesense 30.2 (/data/typesense).
       webServer: 'rpx',
+
+      // On a restore host of its own, MapsHQ runs the services the HQ host
+      // otherwise provides, with the same settings (ADR 0001's memory budget).
+      ...(restoreHost ? { managedServices: RESTORE_HOST_SERVICES } : {}),
+
+      /**
+       * CloudWatch alarms on the shared host (#96), put there by every deploy
+       * with the deploy identity. The host is HQ's, so its system check only
+       * notifies: recovering the instance is its owner's call. Each alarm goes
+       * to the `mapshq-production-alarms` topic, which posts to MapsHQ's own
+       * route; it mails ops through CommsHQ and reports to BugHQ
+       * (docs/runbooks/alerts.md).
+       */
+      monitoring: {
+        alarms: {
+          instanceStatusCheck: true,
+          systemStatusCheck: true,
+          cpu: { threshold: 85, periodSeconds: 300, evaluationPeriods: 2 },
+          // Bytes the host sends in an hour. Cloudflare serves the cached
+          // bulk, so a scrape or a runaway sync shows here first.
+          networkOut: { gigabytes: 20 },
+          notify: { endpoints: [`https://${domain}/api/ops/alarms`] },
+        },
+      },
       proxy: {
         engine: 'rpx',
         onDemandTls: true,
@@ -209,6 +268,65 @@ export const tsCloud: TsCloudConfig = {
       username: APP_SLUG,
       password: env.DB_PASSWORD,
       port: 5432,
+      // `buddy db:restore-test` restores the newest dump into a scratch
+      // database it creates and drops (#95), so the app role may create one.
+      createDatabases: true,
+    },
+
+    /**
+     * The two MapsHQ buckets (#88), converged by `cloud account:apply` and by
+     * every deploy: private, encrypted, TLS only, tagged Project=mapshq.
+     */
+    storage: {
+      // Releases the builder (#38) uploads; the box only reads them. Releases
+      // are pruned by count when one is published (`config.mapshq.artifacts.keep`,
+      // #39), never by age, which could expire the live one; the job logs and
+      // reports under `jobs/` expire on their own.
+      artifacts: {
+        bucket: 'mapshq-artifacts',
+        region: 'us-west-2',
+        lifecycleRules: [
+          { id: 'job-runs', prefix: 'jobs/', expirationDays: 30, abortIncompleteMultipartUploadDays: 2 },
+          { id: 'incomplete-uploads', prefix: 'releases/', abortIncompleteMultipartUploadDays: 2 },
+        ],
+      },
+      // Postgres dumps (#95), encrypted on the box with DB_BACKUP_KEY before
+      // upload. Daily dumps live 14 days, weekly ones 8 weeks (in Standard-IA
+      // after 30 days: Glacier's 90-day minimum outlives them); a deleted or
+      // overwritten object is kept 7 days.
+      backups: {
+        bucket: 'mapshq-backups',
+        region: 'us-east-1',
+        versioning: true,
+        lifecycleRules: [
+          { id: 'postgres-daily', prefix: 'postgres/daily/', expirationDays: 15, noncurrentVersionExpirationDays: 7, abortIncompleteMultipartUploadDays: 2 },
+          { id: 'postgres-weekly', prefix: 'postgres/weekly/', expirationDays: 57, transitions: [{ days: 30, storageClass: 'STANDARD_IA' }], noncurrentVersionExpirationDays: 7, abortIncompleteMultipartUploadDays: 2 },
+        ],
+      },
+    },
+
+    /**
+     * What MapsHQ may spend in this account a month (#96), counted before
+     * credits so the alert still fires while credits pay the bill. Interim
+     * figures until #98 measures the real cost: the box is the shared HQ
+     * host's and is not billed to MapsHQ; this is builders, buckets and
+     * transfer. Both notify the alarm topic, so they reach ops mail and
+     * BugHQ the way the alarms do.
+     */
+    budget: {
+      monthly: 50,
+      thresholds: [80, { percent: 100, forecast: true }],
+      notify: { alarmTopic: true },
+    },
+    budgets: {
+      // The build region alone, low enough that a builder left running
+      // (m7gd.4xlarge is about $0.85 an hour) crosses it within a day.
+      'build-region': {
+        monthly: 15,
+        regions: ['us-west-2'],
+        thresholds: [50, 100],
+        notify: { alarmTopic: true },
+      },
     },
 
     dns: {
@@ -323,6 +441,32 @@ export const tsCloud: TsCloudConfig = {
       domain: `docs.${domain}`,
       redirect: `https://${domain}/docs`,
     },
+  },
+}
+
+/**
+ * The AWS identities MapsHQ uses (#88), each an IAM user under
+ * /ts-cloud/mapshq/ with one managed policy of exactly these statements.
+ * Created and rotated by an administrator with
+ * `cloud account:apply --identities` (DEPLOY.md "AWS account"); never by a
+ * deploy, so neither identity can widen its own rights.
+ */
+tsCloud.infrastructure!.identities = {
+  // AWS_ACCESS_KEY_ID on the box: read releases, write Postgres dumps, and
+  // launch and reap the index builder in us-west-2 (tag-scoped).
+  box: {
+    description: 'The MapsHQ app on the shared HQ host',
+    statements: [
+      ...s3ReadStatements('mapshq-artifacts'),
+      ...s3ReadWriteStatements('mapshq-backups', 'postgres/'),
+      ...jobLauncherStatements({ project: APP_SLUG, region: 'us-west-2' }),
+    ],
+  },
+  // DEPLOY_AWS_ACCESS_KEY_ID, held back from the box: what a deploy
+  // converges, derived from the declarations above.
+  deploy: {
+    description: 'buddy deploy: the MapsHQ buckets, alarms, alarm topic and budgets',
+    statements: accountReconcileStatements(tsCloud, 'production'),
   },
 }
 

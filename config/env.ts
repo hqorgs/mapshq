@@ -275,6 +275,13 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  // Encrypts every dump before it is written (`buddy db:backup-key`, #95).
+  // Keep a copy outside the box and the bucket: a dump cannot be restored
+  // without the key it was made with.
+  DB_BACKUP_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
 
   DB_VITESS_SHARDED: {
     validation: schema.boolean(),
@@ -345,12 +352,26 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // The box's own key (#88): the `mapshq-box` identity in config/cloud.ts,
+  // which reads releases, writes Postgres dumps and launches the builder.
   AWS_ACCESS_KEY_ID: {
     validation: schema.string(),
     default: '',
   },
 
   AWS_SECRET_ACCESS_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // The deploy's key (#88): the `mapshq-deploy` identity, which converges the
+  // buckets, alarms and budgets. A deploy-only key: never sent to the box.
+  DEPLOY_AWS_ACCESS_KEY_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  DEPLOY_AWS_SECRET_ACCESS_KEY: {
     validation: schema.string(),
     default: '',
   },
@@ -791,6 +812,20 @@ const envSchema = defineEnv({
   },
 
   MAPS_REFRESH_REPORT_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // A host of MapsHQ's own to deploy to instead of the shared HQ host, for a
+  // restore (docs/runbooks/restore.md). Empty in normal operation.
+  MAPS_RESTORE_HOST: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  // Where infrastructure alerts are mailed (#96): CloudWatch alarms, budgets
+  // and failed backups. Empty falls back to MAPS_REFRESH_REPORT_EMAIL.
+  MAPS_OPS_EMAIL: {
     validation: schema.string(),
     default: '',
   },
