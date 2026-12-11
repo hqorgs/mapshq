@@ -107,3 +107,23 @@ describe('unit list binary codec (#147)', () => {
     expect(bytesPerUnit).toBeLessThan(8)
   })
 })
+
+describe('strings that start with a byte-order mark', () => {
+  // Roseland NJ's Nob Hill Drive: NAD writes its lettered units as `1\uFEFFL`.
+  // Decoding with a default TextDecoder dropped the BOM, so the build's round
+  // trip check failed on the US address store.
+  it('keeps a U+FEFF at the start of a suffix, a unit and a postcode', () => {
+    const input: AddressInput[] = [
+      { houseNumber: '1\uFEFFL', unit: null, latE6: 40817905, lngE6: -74324791, postcode: '07068', sourceId: 0, placement: 'rooftop' },
+      { houseNumber: '1\uFEFFM', unit: null, latE6: 40817863, lngE6: -74324707, postcode: '07068', sourceId: 0, placement: 'rooftop' },
+      { houseNumber: '5', unit: '\uFEFFA', latE6: 40817700, lngE6: -74324600, postcode: '\uFEFF07068', sourceId: 0, placement: 'rooftop' },
+    ]
+    const decoded = toAddresses(decodeStreet(encodeStreet(input)).entries)
+    expect(decoded.map(a => [a.houseNumber, a.unit, a.postcode]).sort()).toEqual(input.map(a => [a.houseNumber, a.unit, a.postcode]).sort())
+  })
+
+  it('keeps it in a standalone unit list', () => {
+    const units: UnitEntry[] = [{ unit: '\uFEFFApt 2', latE6: fromDegrees(40.8), lngE6: fromDegrees(-74.3) }]
+    expect(decodeUnitList(encodeUnitList(units, fromDegrees(40.8), fromDegrees(-74.3)), fromDegrees(40.8), fromDegrees(-74.3)).units.map(u => u.unit)).toEqual(['\uFEFFApt 2'])
+  })
+})

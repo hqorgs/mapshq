@@ -135,7 +135,9 @@ export function matchUnit(units: readonly UnitEntry[], query: string): UnitMatch
 // --- standalone binary unit-list codec (mirrors Tier 2 spec) -----------------
 
 const utf8 = new TextEncoder()
-const fromUtf8 = new TextDecoder('utf-8', { fatal: true })
+// ignoreBOM: a string that starts with U+FEFF (a source's stray BOM inside a
+// house number, `1\uFEFFL`) must decode to itself, not lose it.
+const fromUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 function writeVarint(buf: number[], n: number): void {
   if (!Number.isSafeInteger(n) || n < 0)

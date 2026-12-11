@@ -270,7 +270,9 @@ class Reader {
 }
 
 const utf8 = new TextEncoder()
-const fromUtf8 = new TextDecoder('utf-8', { fatal: true })
+// ignoreBOM: a string that starts with U+FEFF (a source's stray BOM inside a
+// house number, `1\uFEFFL`) must decode to itself, not lose it.
+const fromUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 // --- flags -------------------------------------------------------------------
 
