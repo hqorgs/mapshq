@@ -10,13 +10,18 @@ import { configuredSocialProviders } from '@stacksjs/socials'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { actingAs, http, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
+import { DEFAULT_PROJECT_NAME } from '../../../app/Listeners/Projects/CreateDefaultProject'
+import Project from '../../../app/Models/Project'
+import Team from '../../../app/Models/Team'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
+const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
 
 /**
  * Social sign-in (#73) through the framework's routes, with GitHub's token
- * and profile endpoints faked: a first sign-in creates a verified account, a
- * second signs the same account in, an address already verified here is
+ * and profile endpoints faked: a first sign-in creates a verified account
+ * with its personal team and default project, a second signs the same
+ * account in, an address already verified here is
  * linked rather than duplicated, one that is not verified is refused, two
  * factor still applies, and the last way in cannot be unlinked.
  *
@@ -85,6 +90,16 @@ async function signInWithGitHub(): Promise<{ landing: string, redeemed: Response
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': jar(callback, browser) },
   })
   return { landing, redeemed }
+}
+
+/** Listener effects are fire-and-forget: wait for them rather than racing. */
+async function eventually<T>(read: () => Promise<T> | T, done: (value: T) => boolean): Promise<T> {
+  let value = await read()
+  for (let i = 0; i < 100 && !done(value); i++) {
+    await Bun.sleep(20)
+    value = await read()
+  }
+  return value
 }
 
 const renderLogin = async (): Promise<string> =>
@@ -163,12 +178,30 @@ describe('signing in with GitHub (#73)', () => {
     expect(links.map(link => [link.provider, link.provider_user_id])).toEqual([['github', '9001']])
   })
 
+  it('gives a social sign-up the personal team and default project a password sign-up gets', async () => {
+    const user = await User.where('email', 'octo@social.test').first()
+    const owned = await TeamMember.where('user_id', user.id).where('role', 'owner').get()
+    expect(owned).toHaveLength(1)
+    const teamId = Number(owned[0].team_id)
+
+    const projects = await eventually(() => Project.where('team_id', teamId).get(), (list: any[]) => list.length > 0)
+    expect(projects.map((p: any) => p.name)).toEqual([DEFAULT_PROJECT_NAME])
+    const team = await eventually(() => Team.find(teamId), (t: any) => Boolean(t?.default_project_id ?? t?.defaultProjectId))
+    expect(Number((team as any).default_project_id ?? (team as any).defaultProjectId)).toBe(Number(projects[0].id))
+  })
+
   it('signs the same account in next time, even after the address changed at GitHub', async () => {
     profile = { id: 9001, login: 'octo', name: 'Octo Cat', email: 'octo-new@social.test', verified: true }
     const { redeemed } = await signInWithGitHub()
     expect(redeemed?.status).toBe(200)
     expect(((await redeemed!.json()) as { user: { email: string } }).user.email).toBe('octo@social.test')
     expect(await User.where('email', 'octo-new@social.test').first()).toBeFalsy()
+
+    // Signing in again is not a sign-up: still one team, still one project.
+    const user = await User.where('email', 'octo@social.test').first()
+    const owned = await TeamMember.where('user_id', user.id).where('role', 'owner').get()
+    expect(owned).toHaveLength(1)
+    expect(await Project.where('team_id', Number(owned[0].team_id)).get()).toHaveLength(1)
   })
 
   it('links GitHub to an account here whose address both sides have verified', async () => {
