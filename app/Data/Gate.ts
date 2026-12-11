@@ -235,6 +235,18 @@ export interface GateInput {
   now?: Date
 }
 
+/**
+ * The countries whose golden queries a release answers: the ones the build was
+ * asked for, and any it holds streets or addresses for. Golden rows ask for
+ * addresses and streets, and a release lists many countries only because their
+ * places come with it (a Luxembourg build carries places across 38 countries);
+ * those cannot answer them.
+ */
+export function goldenCountries(counts: Readonly<Record<string, CountryCounts>>, expected: readonly string[]): string[] {
+  const covered = Object.entries(counts).filter(([, c]) => c.addressPoints > 0 || c.streets > 0).map(([code]) => code)
+  return [...new Set([...expected.map(c => c.toUpperCase()), ...covered.map(c => c.toUpperCase())])].sort()
+}
+
 /** Run every check and decide. */
 export async function runGate(input: GateInput): Promise<GateReport> {
   const counts = compareCounts(input.manifest.countries, input.previous?.countries ?? null, input.expected, input.counts)
@@ -243,7 +255,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const warnings = [...counts.warnings]
   let golden: GateReport['golden'] = null
   let coverage: CoverageQaReport | null = null
-  const countries = Object.keys(input.manifest.countries).sort()
+  const countries = goldenCountries(input.manifest.countries, input.expected)
   if ((input.golden || input.coverage) && !structure.length) {
     const release = `gate-${input.manifest.release}`
     const goldenInput: GoldenGateInput | null = input.golden ? { ...input.golden, dir: input.dir, release, countries } : null

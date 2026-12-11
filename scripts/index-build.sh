@@ -93,4 +93,12 @@ bun -e '
   for (const row of rows) console.log(`[index-build] build ${row.id} ${row.release}: ${row.status}${row.error ? ` (${String(row.error).slice(0, 300)})` : ""}`)
 ' "$work/builder.sqlite" "$JOB_ARTIFACT_DIR" || true
 
+# A failed run uploads no artifacts, only its log: put each release's gate
+# report in it, so every failure the gate found can be read afterwards.
+for report in "$work"/releases/*/gate.md; do
+  [ -f "$report" ] || continue
+  echo "[index-build] ${report#"$work"/releases/}:"
+  cat "$report"
+done
+
 exit "$status"

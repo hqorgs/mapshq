@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { shardOf } from '../../app/Data/Clustering'
-import { checkStructure, compareCounts, countryName, gateAccepts, renderGateMarkdown, runGate } from '../../app/Data/Gate'
+import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, renderGateMarkdown, runGate } from '../../app/Data/Gate'
 import { buildManifest } from '../../app/Data/Manifest'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { buildAddressStore } from '../../app/Search/tier2/build'
@@ -86,6 +86,19 @@ describe('release gate: structure (#40)', () => {
 })
 
 describe('release gate: golden queries and the verdict (#40)', () => {
+  it('asks golden queries only of countries the build was asked for or holds streets for', () => {
+    // A Luxembourg build lists Germany for its places alone: Germany's address
+    // queries are not this release's to answer.
+    const counts = {
+      LU: { addressPoints: 179_122, interpolated: 0, streets: 8_731, places: 120, postcodes: 4_199 },
+      DE: { addressPoints: 0, interpolated: 0, streets: 0, places: 5_000, postcodes: 0 },
+      FR: { addressPoints: 0, interpolated: 0, streets: 40, places: 900, postcodes: 0 },
+    }
+    expect(goldenCountries(counts, ['LU'])).toEqual(['FR', 'LU'])
+    // A country the build was asked for is judged even when it came out empty.
+    expect(goldenCountries(counts, ['lu', 'GB'])).toEqual(['FR', 'GB', 'LU'])
+  })
+
   it('passes a release whose golden queries find their addresses through the real pipeline', async () => {
     const report = await runGate({
       dir,
