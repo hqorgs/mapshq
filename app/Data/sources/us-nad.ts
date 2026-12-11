@@ -26,24 +26,29 @@ export const US_NAD_DOWNLOAD_URL = `https://data.transportation.gov/download/${U
 export const US_NAD_FILE = 'us-nad.parquet'
 export const US_NAD_VERSION_KEY = 'mapshq.us_nad.version'
 
-/** Standard FGDC / NENA NAD schema columns read by `us-nad.sql`. */
+/**
+ * The NAD columns `us-nad.sql` reads, as USDOT's text file names them (release
+ * 24, compiled 2026-09-30: `UUID`, `St_Name`, `Zip_Code`, `Post_City`, and a
+ * `Lifecycle` with an `Expire` date rather than a `Retired` column). Preparing
+ * a release checks the file's header for every one of them.
+ */
 export const US_NAD_COLUMNS = [
   'OID_',
-  'NAD_UUID',
+  'UUID',
   'State',
   'County',
   'Inc_Muni',
   'Uninc_Comm',
-  'Post_Comm',
-  'Post_Code',
-  'StN_PreMod',
-  'StN_PreDir',
-  'StN_PreTyp',
-  'StN_PreSep',
-  'StreetName',
-  'StN_PosTyp',
-  'StN_PosDir',
-  'StN_PosMod',
+  'Post_City',
+  'Zip_Code',
+  'St_PreMod',
+  'St_PreDir',
+  'St_PreTyp',
+  'St_PreSep',
+  'St_Name',
+  'St_PosTyp',
+  'St_PosDir',
+  'St_PosMod',
   'AddNum_Pre',
   'Add_Number',
   'AddNum_Suf',
@@ -54,14 +59,16 @@ export const US_NAD_COLUMNS = [
   'Seat',
   'Placement',
   'DateUpdate',
-  'Retired',
+  'Lifecycle',
+  'Expire',
   'Latitude',
   'Longitude',
 ] as const
 
-export const US_NAD_INPUT_COLUMNS: Readonly<Record<string, string>> = Object.fromEntries(
-  US_NAD_COLUMNS.map(col => [col, col === 'Latitude' || col === 'Longitude' ? 'DOUBLE' : 'VARCHAR']),
-)
+export const US_NAD_INPUT_COLUMNS: Readonly<Record<string, string>> = Object.fromEntries([
+  ...US_NAD_COLUMNS.map(col => [col, col === 'Latitude' || col === 'Longitude' ? 'DOUBLE' : 'VARCHAR']),
+  ['Expired', 'BOOLEAN'],
+])
 
 const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -154,12 +161,24 @@ export async function prepareUsNad(options: PrepareUsNadOptions): Promise<string
       await Bun.write(sourceCsv, new Response(zipEntryStream(csvPath, entry)))
     }
 
+    // A renamed or missing column would otherwise surface as a DuckDB binder
+    // error about the alias of the same name; say which columns are gone.
+    const header = await Array.fromAsync(duckdbRows<{ column_name: string }>(`DESCRIBE SELECT * FROM read_csv(${quoteSql(sourceCsv)}, header = true, all_varchar = true, sample_size = 1000)`))
+    const present = new Set(header.map(c => c.column_name))
+    const missing = US_NAD_COLUMNS.filter(c => !present.has(c))
+    if (missing.length)
+      throw new Error(`USDOT NAD ${options.version} has no ${missing.join(', ')} column${missing.length > 1 ? 's' : ''}; its schema has changed (us-nad.sql reads ${US_NAD_COLUMNS.length} columns)`)
+
     await options.onProgress?.(`converting NAD ${options.version} to Parquet`)
-    const selectCols = US_NAD_COLUMNS.map((col) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(options.version))
+      throw new Error(`USDOT NAD release ${options.version} is not a compile date (YYYY-MM-DD)`)
+    const selectCols = [...US_NAD_COLUMNS.map((col) => {
       if (col === 'Latitude' || col === 'Longitude')
         return `TRY_CAST("${col}" AS DOUBLE) AS "${col}"`
       return `CAST("${col}" AS VARCHAR) AS "${col}"`
-    }).join(', ')
+    }),
+    // Expired as of this compile, so the same release always stages the same rows.
+    `coalesce(TRY_CAST(left(trim("Expire"), 10) AS DATE) <= DATE ${quoteSql(options.version)}, false) AS "Expired"`].join(', ')
 
     await duckdbExec(`
       COPY (

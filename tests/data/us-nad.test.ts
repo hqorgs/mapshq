@@ -21,71 +21,69 @@ const SAMPLE_NAD_CSV = [
   US_NAD_COLUMNS.join(','),
   nadRow({
     OID_: '1',
-    NAD_UUID: 'nad-uuid-1',
+    UUID: 'nad-uuid-1',
     State: 'MA',
     County: 'Suffolk',
     Inc_Muni: 'Boston',
-    Post_Comm: 'Boston',
-    Post_Code: '02118',
-    StN_PreDir: 'W',
-    StreetName: 'Concord',
-    StN_PosTyp: 'St',
+    Post_City: 'Not stated',
+    Zip_Code: '02118',
+    St_PreDir: 'W',
+    St_Name: 'Concord',
+    St_PosTyp: 'St',
     Add_Number: '120',
     Unit: 'Apt 3B',
-    Placement: 'Rooftop',
+    Placement: 'Structure - Rooftop',
     DateUpdate: '2026-01-10',
-    Retired: '',
     Latitude: '42.3401',
     Longitude: '-71.0742',
   }),
   nadRow({
     OID_: '2',
-    NAD_UUID: 'nad-uuid-2',
+    UUID: 'nad-uuid-2',
     State: 'TX',
     County: 'Travis',
     Inc_Muni: 'Austin',
-    Post_Comm: 'Austin',
-    Post_Code: '78701',
-    StreetName: 'Congress',
-    StN_PosTyp: 'Ave',
+    Post_City: 'Austin',
+    Zip_Code: '78701',
+    St_Name: 'Congress',
+    St_PosTyp: 'Ave',
     Add_Number: '301',
-    Placement: 'Parcel Centroid',
+    Placement: 'Site',
     DateUpdate: '2026-01-10',
-    Retired: '',
     Latitude: '30.2654',
     Longitude: '-97.7431',
   }),
   nadRow({
     OID_: '3',
-    NAD_UUID: 'nad-uuid-3',
+    UUID: 'nad-uuid-3',
     State: 'WA',
     County: 'King',
     Inc_Muni: 'Seattle',
-    Post_Comm: 'Seattle',
-    Post_Code: '98101',
-    StreetName: 'Pine',
-    StN_PosTyp: 'St',
+    Post_City: 'Seattle',
+    Zip_Code: '98101',
+    St_Name: 'Pine',
+    St_PosTyp: 'St',
     Add_Number: '500',
-    Placement: 'Entrance',
+    Placement: 'Structure - Entrance',
+    Expire: '2027-06-30',
     DateUpdate: '2026-01-10',
-    Retired: '',
     Latitude: '47.6119',
     Longitude: '-122.3365',
   }),
   nadRow({
     OID_: '4',
-    NAD_UUID: 'nad-uuid-4',
+    UUID: 'nad-uuid-4',
     State: 'MA',
     County: 'Suffolk',
     Inc_Muni: 'Boston',
-    Post_Comm: 'Boston',
-    Post_Code: '02118',
-    StreetName: 'Old',
-    StN_PosTyp: 'Ln',
+    Post_City: 'Boston',
+    Zip_Code: '02118',
+    St_Name: 'Old',
+    St_PosTyp: 'Ln',
     Add_Number: '9',
-    Placement: 'Rooftop',
+    Placement: 'Structure - Rooftop',
     DateUpdate: '2025-05-01',
-    Retired: '2026-01-01',
+    Lifecycle: 'Retired',
     Latitude: '42.3410',
     Longitude: '-71.0750',
   }),
@@ -110,6 +108,13 @@ describe('USDOT NAD direct ingest (#23)', () => {
     expect(usNadCompileDate('The Address Points from National Address Database dataset was compiled on September 30, 2026 by the US Department of Transportation.')).toBe('2026-09-30')
     expect(usNadCompileDate('compiled on March 1, 2027')).toBe('2027-03-01')
     expect(usNadCompileDate('no date here')).toBeNull()
+  })
+
+  it('names the columns a changed NAD schema no longer has', async () => {
+    const csv = SAMPLE_NAD_CSV.replace(/^OID_,UUID,/, 'OID_,NAD_UUID,')
+    const file = join(root, 'renamed.csv')
+    await Bun.write(file, csv)
+    await expect(prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'renamed'), localPath: file })).rejects.toThrow('USDOT NAD 2026-09-30 has no UUID column; its schema has changed')
   })
 
   it('refuses to stage a compile the dataset no longer holds', async () => {
@@ -170,7 +175,10 @@ describe('USDOT NAD direct ingest (#23)', () => {
       placement: 'rooftop',
       retired: false,
     })
-    // Parcel centroids stay strictly `parcel`, never promoted to `rooftop`.
+    // 'Not stated' is no postal city; the incorporated municipality names the locality.
+    const [first] = await Array.fromAsync(duckdbRows<{ locality: string, postal_city: string | null }>(`SELECT locality, postal_city FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) WHERE source_id = 'nad-uuid-1'`))
+    expect(first).toEqual({ locality: 'Boston', postal_city: null })
+    // A point on the site, not the structure, stays strictly `parcel`, never promoted to `rooftop`.
     expect(rows[1]).toMatchObject({
       source_id: 'nad-uuid-2',
       region: 'TX',
