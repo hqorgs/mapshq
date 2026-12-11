@@ -27,15 +27,26 @@ export default {
   },
 
   domain: env.MAIL_DOMAIN || env.APP_DOMAIN || 'mapshq.org',
-  mailboxes: [],
+  /**
+   * support@mapshq.org (#104, #108): the published support and reply-to
+   * address, a mailbox on the HQ mail server (mail.stacksjs.com's box, reached
+   * as mail.mapshq.org). Its first password is generated into
+   * `.env.production` (`MAIL_PASSWORD_SUPPORT`, encrypted) and must be changed
+   * at the first webmail sign-in; after that it is the owner's.
+   */
+  mailboxes: [
+    { email: 'support', displayName: 'MapsHQ Support', passwordPolicy: 'initial-change' },
+  ],
   forwards: {},
   url: env.APP_URL || 'mapshq.localhost',
   charset: 'UTF-8',
 
   server: {
-    // Explicit opt-in: a generated application must never reconcile the
-    // framework repository's shared mail server or mailboxes.
-    enabled: false,
+    // MapsHQ's mail domain lives on the shared HQ mail server: `buddy
+    // mail:provision --env production` registers mapshq.org there, keeps its
+    // DKIM key and DNS, and creates the mailboxes above.
+    enabled: true,
+    generatePasswords: true,
     scan: true,
     subdomain: 'mail',
     // Gmail Postmaster Tools shows how Gmail receives your mail. Add your
