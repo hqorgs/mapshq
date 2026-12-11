@@ -17,7 +17,7 @@ export default defineCommand((cli) => {
         const receipt = await sendTestError()
         log.info(`Sent test error ${receipt.marker} to: ${receipt.reporters.join(', ') || 'no reporter'}`)
         if (!receipt.release)
-          log.warn('BUGHQ_RELEASE is not set, so the event carries no release')
+          log.warn('No release here (no .stacks-release, APP_RELEASE or BUGHQ_RELEASE), so the event carries none')
         if (!receipt.bughq) {
           log.error('BugHQ is not attached in this environment: set BUGHQ_KEY, and run this in production or staging')
           process.exitCode = ExitCode.FatalError

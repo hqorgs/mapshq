@@ -1,8 +1,9 @@
 import type { ErrorReport, LogRecord } from '@stacksjs/types'
+import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { registerErrorReporter } from '@stacksjs/error-handling/reporters'
-import { registerTransport } from '@stacksjs/logging'
+import { REDACTED_VALUE, registerTransport, report } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
 import { errorContext } from '../../app/Support/mapsKeyContext'
 import { forbiddenFieldsIn } from '../../app/Support/privacy'
@@ -59,6 +60,39 @@ describe('error reporting (#100)', () => {
     expect(receipt.bughq).toBe(true)
     expect(bughq).toHaveLength(1)
     expect(bughq[0]!.error.message).toContain(receipt.marker)
+  })
+
+  it('redacts the forbidden fields from a report, matching whole keys only', async () => {
+    events.length = 0
+    report(new Error('scrub check'), {
+      context: { q: 'Main Street 1', Query: 'Elm', address: '1 Main St', ip_address: '203.0.113.9', request_id: 'req-1', description: 'kept', zip_code: '10115' },
+    })
+    expect(events).toHaveLength(1)
+    const context = events[0]!.context as Record<string, unknown>
+    for (const key of ['q', 'Query', 'address', 'ip_address'])
+      expect(context[key]).toBe(REDACTED_VALUE)
+    expect(context).toMatchObject({ request_id: 'req-1', description: 'kept', zip_code: '10115' })
+    expect(JSON.stringify(events[0])).not.toContain('Main Street 1')
+  })
+
+  it('tags BugHQ with the deployed commit Stacks loads from .stacks-release, unless BUGHQ_RELEASE overrides it', async () => {
+    const saved = { app: process.env.APP_RELEASE, bughq: process.env.BUGHQ_RELEASE }
+    const sha = 'a'.repeat(40)
+    try {
+      process.env.APP_RELEASE = sha
+      delete process.env.BUGHQ_RELEASE
+      expect((await import('../../config/monitoring.ts?app-release' as string)).default.bughq.release).toBe(sha)
+      process.env.BUGHQ_RELEASE = 'override'
+      expect((await import('../../config/monitoring.ts?bughq-release' as string)).default.bughq.release).toBe('override')
+    }
+    finally {
+      for (const [key, value] of [['APP_RELEASE', saved.app], ['BUGHQ_RELEASE', saved.bughq]] as const) {
+        if (value === undefined)
+          delete process.env[key]
+        else
+          process.env[key] = value
+      }
+    }
   })
 
   it('names the route without the address id a retrieve carries', async () => {

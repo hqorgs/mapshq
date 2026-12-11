@@ -13,7 +13,10 @@ const bughq = {
   // BugHQ looks this up as a project id and answers "unknown project" for
   // anything else, so there is no default: a key alone identifies the project.
   project: env.BUGHQ_PROJECT || services.bughq.project,
-  release: env.BUGHQ_RELEASE || undefined,
+  // The deployed commit: Stacks reads it from the release's `.stacks-release`
+  // into `APP_RELEASE` at boot, so it follows a rollback. `BUGHQ_RELEASE`
+  // overrides it.
+  release: env.BUGHQ_RELEASE || env.APP_RELEASE || undefined,
   environments: REMOTE_TELEMETRY_ENVIRONMENTS,
 } satisfies BugHqMonitoringOptions
 

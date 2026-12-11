@@ -2,6 +2,7 @@ import type { LogHqLoggingOptions, LoggingConfig } from '@stacksjs/types'
 import { env, initializeIntegration, REMOTE_TELEMETRY_ENVIRONMENTS } from '@stacksjs/env'
 import { createLogHqTransport } from '@stacksjs/logging/loghq'
 import { storagePath } from '@stacksjs/path'
+import { FORBIDDEN_FIELDS } from '../app/Support/privacy'
 import mapshq from './mapshq'
 import services from './services'
 
@@ -95,6 +96,22 @@ export const loggingConfig = {
    * @default []
    */
   transports: remoteTransport ? [remoteTransport] : [],
+
+  /**
+   * **Scrubbing**
+   *
+   * Keys redacted from every log line's context and every error report, on
+   * top of the framework's own (passwords, tokens, keys, cookies). MapsHQ adds
+   * the fields that would carry a raw query, an untruncated address or an IP
+   * (#100, #112): `FORBIDDEN_FIELDS`, which the tests also assert against.
+   *
+   * Each is matched as the whole key, in any case: a string pattern matches
+   * anywhere in a key, so `q` would also redact `request_id` and `ip`
+   * `description`.
+   */
+  scrub: {
+    keys: FORBIDDEN_FIELDS.map(field => new RegExp(`^${field}$`, 'i')),
+  },
 } satisfies LoggingConfig
 
 export default loggingConfig

@@ -21,7 +21,7 @@ export interface TestErrorReceipt {
   marker: string
   /** The reporters the error went to, by name: `bughq` among them in production and staging. */
   reporters: string[]
-  /** The release BugHQ tags it with, or null when `BUGHQ_RELEASE` is not set. */
+  /** The release BugHQ tags it with (`APP_RELEASE`, or `BUGHQ_RELEASE`), or null when neither is set. */
   release: string | null
   /** Whether BugHQ was one of them. */
   bughq: boolean

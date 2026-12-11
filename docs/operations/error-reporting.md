@@ -40,9 +40,8 @@ No report carries a field in `FORBIDDEN_FIELDS` (`app/Support/privacy.ts`): no q
 address, no IP. The tests check the test error and a real request's context against it. The
 framework also replaces the values of secret keys (`password`, `token`, `authorization`,
 `cookie`, `api_key` and others) with `[REDACTED]` before a report leaves the process.
-Once the Stacks release with `scrub` in `config/logging.ts` is installed,
-`FORBIDDEN_FIELDS` is declared there too, so a field that slipped into a context would be
-redacted as well as failing the tests.
+`config/logging.ts` declares `FORBIDDEN_FIELDS` under `scrub.keys`, each matched as the whole
+key, so a field that slipped into a context is redacted as well as failing the tests.
 
 ## After every deploy
 
@@ -66,10 +65,11 @@ Web UIs report caught client errors through `reportError()` (`resources/function
 
 ## Release tagging
 
-BugHQ tags each event with `BUGHQ_RELEASE`. The framework does not set it on deploy yet
-([stacksjs/stacks#3657](https://github.com/stacksjs/stacks/issues/3657)), so set it to the
-deployed commit sha in the production env at deploy. `buddy maps:test-error` warns while it is
-empty.
+BugHQ tags each event with the deployed commit. `buddy deploy` writes it to the release's
+`.stacks-release`, and Stacks loads it into `APP_RELEASE` at boot
+([stacksjs/stacks#3657](https://github.com/stacksjs/stacks/issues/3657)), so a rollback reports
+the commit it rolled back to. `config/monitoring.ts` uses it; `BUGHQ_RELEASE` overrides it and is
+normally left unset. `buddy maps:test-error` warns when there is no release.
 
 ## Alert rules (in BugHQ)
 
