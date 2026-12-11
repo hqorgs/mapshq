@@ -33,10 +33,19 @@ export const DUCKDB_MEMORY_LIMIT = totalmem() <= 9 * 1024 * 1024 * 1024 ? '1GB' 
 /** Worker threads per DuckDB process; scaled to host CPUs (capped at 4) so 2-vCPU boxes hold half as many buffers. */
 export const DUCKDB_THREADS = Math.max(1, Math.min(4, availableParallelism()))
 
+/**
+ * The Overture bucket is public and read anonymously. A secret without a key
+ * is not enough: DuckDB then signs with whatever AWS_ACCESS_KEY_ID the process
+ * has, and Overture's bucket refuses a key from another account (the index
+ * builder holds the artifacts writer's key, #38). Empty credentials, scoped to
+ * that bucket, keep its reads unsigned whatever the environment holds.
+ */
+export const OVERTURE_SECRET = 'CREATE OR REPLACE SECRET overture (TYPE s3, KEY_ID \'\', SECRET \'\', REGION \'us-west-2\', SCOPE \'s3://overturemaps-us-west-2\');'
+
 function prelude(options: DuckDbOptions): string {
   const tmp = path.projectPath('storage/framework/cache/duckdb')
   mkdirSync(tmp, { recursive: true })
-  const s3 = options.s3 ? 'INSTALL httpfs; LOAD httpfs; CREATE OR REPLACE SECRET overture (TYPE s3, REGION \'us-west-2\'); ' : ''
+  const s3 = options.s3 ? `INSTALL httpfs; LOAD httpfs; ${OVERTURE_SECRET} ` : ''
   // json reads the NDJSON id maps Bun writes for the builders.
   // Disable the progress bar before INSTALL/LOAD so DuckDB 2.x never emits ANSI sequences into stdout.
   return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${DUCKDB_MAX_TEMP}'; SET memory_limit='${DUCKDB_MEMORY_LIMIT}'; SET threads=${DUCKDB_THREADS};`
