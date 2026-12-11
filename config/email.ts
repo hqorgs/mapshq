@@ -1,5 +1,6 @@
 import type { EmailConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
+import mapshq from './mapshq'
 
 /**
  * Mail goes out through CommsHQ (#104). In production and staging that is
@@ -8,8 +9,9 @@ import { env } from '@stacksjs/env'
  * mailer in `.env` (`MAIL_MAILER=smtp`, the `buddy mail:dev` catcher), and
  * test runs capture mail, both of which the framework prefers over this default.
  *
- * Transactional mail is from a no-reply address on mapshq.org; customers who
- * need a person write to support (`config/mapshq.ts` `support.email`).
+ * Transactional mail is from a no-reply address on mapshq.org. A reply goes to
+ * support (`config/mapshq.ts` `support.email`), the inbox HQ.support (#108)
+ * answers, unless a message names its own reply-to.
  */
 export default {
   default: 'commshq',
@@ -17,6 +19,11 @@ export default {
   from: {
     name: env.MAIL_FROM_NAME || 'MapsHQ',
     address: env.MAIL_FROM_ADDRESS || 'no-reply@mapshq.org',
+  },
+
+  replyTo: {
+    name: 'MapsHQ Support',
+    address: mapshq.support.email,
   },
 
   domain: env.MAIL_DOMAIN || env.APP_DOMAIN || 'mapshq.org',
