@@ -13,15 +13,21 @@ export default {
   default: (env.DB_CONNECTION || 'sqlite') as DatabaseConfig['default'],
 
   /**
-   * Where `buddy db:backup` copies each dump.
-   *
-   * Unset means dumps stay on the instance, which survives a bad migration and
-   * not the loss of the box - `buddy deploy` and `buddy doctor` both say so
-   * until this is set. `disk://backups` targets the encrypted, versioned
-   * bucket `config/cloud.ts` already provisions.
+   * Postgres backups (#95, docs/runbooks/restore.md). In production every
+   * dump is encrypted with DB_BACKUP_KEY on the box and copied to the
+   * `mapshq-backups` bucket (config/cloud.ts): daily dumps under
+   * `postgres/daily/`, a weekly one under `postgres/weekly/`, each prefix
+   * expiring by rule. app/Scheduler.ts takes them and restore-tests the
+   * newest every day; `/api/health/backup` reads that test's receipt.
    */
   backups: {
-    destination: env.DB_BACKUP_DESTINATION || '',
+    destination: env.DB_BACKUP_DESTINATION || (isProduction ? 's3://mapshq-backups/postgres/daily' : ''),
+    // Dumps kept on the box and under each bucket prefix, newest first.
+    retain: 14,
+    key: env.DB_BACKUP_KEY || undefined,
+    // Production refuses a plaintext dump and a dump with nowhere offsite to go.
+    encrypt: isProduction,
+    requireDestination: isProduction,
   },
 
   connections: {

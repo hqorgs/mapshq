@@ -2,131 +2,95 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import process from 'node:process'
 import { http } from '@stacksjs/testing'
-import {
-  backupCheckStatePath,
-  BackupVerificationError,
-  readBackupHealth,
-  runBackupVerification,
-  writeBackupCheckReport,
-} from '../../../app/Support/backups'
+import { evaluateBackupHealth, newestReceipt, readBackupHealth } from '../../../app/Support/backups'
 
 const tempDirs: string[] = []
+const previousDir = process.env.DB_BACKUP_DIR
 
-function makeTempDir(): string {
+function backupsDir(): string {
   const dir = join(tmpdir(), `mapshq-backup-test-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`)
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(join(dir, 'receipts'), { recursive: true })
   tempDirs.push(dir)
   return dir
 }
 
-const VALID_SQL = `
-CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);
-CREATE TABLE teams (id INTEGER PRIMARY KEY, name TEXT);
-CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);
-CREATE TABLE api_keys (id INTEGER PRIMARY KEY, hint TEXT);
-INSERT INTO users VALUES (1, 'ops@mapshq.org');
-INSERT INTO teams VALUES (1, 'MapsHQ');
-INSERT INTO projects VALUES (1, 'Production');
-INSERT INTO api_keys VALUES (1, 'mapshq_pk_ab12…99zz');
-`
+/** A receipt as `buddy db:restore-test` writes it. */
+function writeReceipt(dir: string, at: Date, overrides: Record<string, unknown> = {}): void {
+  const receipt = {
+    version: 1,
+    testedAt: at.toISOString(),
+    passed: true,
+    file: `${new Date(at.getTime() - 30 * 60_000).toISOString().replace(/[:.]/g, '-').replace('Z', '')}.postgres.sql.gz.enc`,
+    createdAt: new Date(at.getTime() - 30 * 60_000).toISOString(),
+    engine: 'postgres',
+    database: 'mapshq',
+    scratch: 'mapshq_restore_test',
+    checksum: true,
+    encrypted: true,
+    keyId: 'k1',
+    tables: { users: { backup: 3, restored: 3 }, teams: { backup: 2, restored: 2 }, api_keys: { backup: 4, restored: 4 } },
+    problems: [],
+    seconds: 2,
+    ...overrides,
+  }
+  writeFileSync(join(dir, 'receipts', `${receipt.testedAt.replace(/[:.]/g, '-').replace('Z', '')}.json`), JSON.stringify(receipt))
+}
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0))
     rmSync(dir, { recursive: true, force: true })
-  rmSync(backupCheckStatePath(), { force: true })
+  if (previousDir === undefined) delete process.env.DB_BACKUP_DIR
+  else process.env.DB_BACKUP_DIR = previousDir
 })
 
-describe('backup verification job and StatusHQ freshness probe (#95)', () => {
-  it('restores a gzipped SQL dump into a throwaway database and checks row counts', async () => {
-    const dir = makeTempDir()
-    const dumpPath = join(dir, '2026-12-09.sql.gz')
-    const statePath = join(dir, 'backup-check.json')
-    writeFileSync(dumpPath, gzipSync(Buffer.from(VALID_SQL, 'utf8')))
+describe('backup freshness from Stacks restore-test receipts (#95)', () => {
+  it('is missing without a receipt, fresh after a passing test of a recent dump', () => {
+    const dir = backupsDir()
+    expect(readBackupHealth({ dir })).toMatchObject({ ok: false, state: 'missing' })
 
-    const reported: Error[] = []
-    const report = await runBackupVerification({
-      backupDir: dir,
-      statePath,
-      onReportError: err => reported.push(err),
-    })
-
-    expect(report.ok).toBe(true)
-    expect(report.state).toBe('fresh')
-    expect(report.latestKey).toBe('2026-12-09.sql.gz')
-    expect(report.tableCounts).toEqual({ users: 1, teams: 1, projects: 1, api_keys: 1 })
-    expect(reported).toEqual([])
-
-    const cached = readBackupHealth({ statePath })
-    expect(cached.ok).toBe(true)
-    expect(cached.state).toBe('fresh')
+    const now = new Date('2026-12-11T12:00:00Z')
+    writeReceipt(dir, new Date('2026-12-11T03:00:00Z'))
+    const health = readBackupHealth({ dir, now })
+    expect(health).toMatchObject({ ok: true, state: 'fresh', tables: 3, rows: 9, testAgeHours: 9, dumpAgeHours: 9.5 })
   })
 
-  it('fails loudly and alerts BugHQ on a corrupt or missing backup dump', async () => {
-    const emptyDir = makeTempDir()
-    const statePath = join(emptyDir, 'backup-check.json')
-    const reported: Array<{ err: Error, ctx: Record<string, unknown> }> = []
-
-    await expect(runBackupVerification({
-      backupDir: emptyDir,
-      statePath,
-      onReportError: (err, ctx) => reported.push({ err, ctx }),
-    })).rejects.toBeInstanceOf(BackupVerificationError)
-    expect(reported).toHaveLength(1)
-    expect(readBackupHealth({ statePath }).state).toBe('failed')
-
-    const corruptDir = makeTempDir()
-    writeFileSync(join(corruptDir, 'corrupt.sql'), 'NOT VALID SQL ;;; CREATE TABLE broken (')
-    const corruptState = join(corruptDir, 'backup-check.json')
-
-    await expect(runBackupVerification({
-      backupDir: corruptDir,
-      statePath: corruptState,
-      onReportError: (err, ctx) => reported.push({ err, ctx }),
-    })).rejects.toBeInstanceOf(BackupVerificationError)
-    expect(reported).toHaveLength(2)
-    expect(readBackupHealth({ statePath: corruptState }).ok).toBe(false)
+  it('reads the newest receipt, and a failed test turns it red', () => {
+    const dir = backupsDir()
+    writeReceipt(dir, new Date('2026-12-10T03:00:00Z'))
+    writeReceipt(dir, new Date('2026-12-11T03:00:00Z'), { passed: false, problems: ['users: 3 rows in the backup, 0 restored'] })
+    expect(newestReceipt(dir)?.testedAt).toBe('2026-12-11T03:00:00.000Z')
+    const health = readBackupHealth({ dir, now: new Date('2026-12-11T04:00:00Z') })
+    expect(health).toMatchObject({ ok: false, state: 'failed' })
+    expect(health.reason).toContain('users: 3 rows')
   })
 
-  it('serves 200 on GET /api/health/backup when fresh and 503 when missing or stale', async () => {
-    rmSync(backupCheckStatePath(), { force: true })
-    const missingRes = await http.get('/api/health/backup')
-    expect(missingRes.status).toBe(503)
+  it('is stale when the tests stopped, or when they keep testing an old dump', () => {
+    const dir = backupsDir()
+    writeReceipt(dir, new Date('2026-12-09T03:00:00Z'))
+    expect(readBackupHealth({ dir, now: new Date('2026-12-11T04:00:00Z') })).toMatchObject({ ok: false, state: 'stale' })
 
-    writeBackupCheckReport({
-      ok: true,
-      state: 'fresh',
-      latestKey: '2026-12-09.sql.gz',
-      lastModified: new Date().toISOString(),
-      checkedAt: new Date().toISOString(),
-      ageHours: 0.2,
-      maxAgeHours: 26,
-      sizeBytes: 4096,
-      tableCounts: { users: 10, teams: 5, projects: 7, api_keys: 12 },
-      reason: '',
-    })
-    const freshRes = await http.get('/api/health/backup')
-    expect(freshRes.status).toBe(200)
-    const body = await freshRes.json() as { ok: boolean, state: string, latestKey: string }
-    expect(body.ok).toBe(true)
-    expect(body.state).toBe('fresh')
-    expect(body.latestKey).toBe('2026-12-09.sql.gz')
-
-    // Stale backup (> 26h old) flips to 503 automatically
-    writeBackupCheckReport({
-      ok: true,
-      state: 'fresh',
-      latestKey: '2026-12-05.sql.gz',
-      lastModified: new Date(Date.now() - 48 * 3_600_000).toISOString(),
-      checkedAt: new Date().toISOString(),
-      ageHours: 48,
-      maxAgeHours: 26,
-      sizeBytes: 4096,
-      tableCounts: { users: 10, teams: 5, projects: 7, api_keys: 12 },
-      reason: '',
-    })
-    const staleRes = await http.get('/api/health/backup')
-    expect(staleRes.status).toBe(503)
+    const oldDump = evaluateBackupHealth({
+      testedAt: '2026-12-11T03:00:00Z',
+      createdAt: '2026-12-08T02:30:00Z',
+      passed: true,
+      file: 'old.postgres.sql.gz.enc',
+      database: 'mapshq',
+      tables: {},
+    }, { now: new Date('2026-12-11T04:00:00Z') })
+    expect(oldDump.state).toBe('stale')
+    expect(oldDump.reason).toContain('newest dump')
   })
+
+  it('serves 200 on GET /api/health/backup when fresh and 503 when missing', async () => {
+    const dir = backupsDir()
+    process.env.DB_BACKUP_DIR = dir
+    expect((await http.get('/api/health/backup')).status).toBe(503)
+
+    writeReceipt(dir, new Date(Date.now() - 60 * 60_000))
+    const fresh = await http.get('/api/health/backup')
+    expect(fresh.status).toBe(200)
+    expect(await fresh.json()).toMatchObject({ ok: true, state: 'fresh', tables: 3 })
+  }, 30_000)
 })

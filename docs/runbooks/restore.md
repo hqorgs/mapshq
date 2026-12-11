@@ -1,84 +1,137 @@
-# Disaster Recovery & Production Box Restore Runbook (#95)
+# Backups and restore (#95)
 
-This runbook restores MapsHQ from scratch onto a fresh host after loss of the
-serving instance or data volume. Every step is designed to be followed verbatim
-with no tribal knowledge.
+MapsHQ runs as a tenant on the shared HQ host `hq-production-app` (`i-06d547dac57cbc51e`,
+`ubuntu@184.197.11.148`, us-east-1). Its own state is one Postgres database, `mapshq`; everything
+else it serves is rebuilt from the artifacts bucket.
 
-## 1. Backup Classification
+## What is backed up
 
-### Backed up (stateful — cannot be rebuilt)
-- **PostgreSQL (`mapshq`)**: daily encrypted `pg_dump` to the private backups S3 bucket (`daily` retained 14 days, `weekly` retained 8 weeks; transitioned to colder storage after 30 days).
-- **Typesense data directory (`/data/typesense`)**: scheduled encrypted snapshot to the backups bucket so recovery does not have to wait for a full index re-import.
-- **Data EBS volume (`/data`)**: scheduled EBS snapshots with short retention.
+| Data | How | Where | Kept |
+|---|---|---|---|
+| Postgres `mapshq` (accounts, keys, billing, usage) | `buddy db:backup` daily at 02:30 UTC, encrypted on the host with `DB_BACKUP_KEY` | `s3://mapshq-backups/postgres/daily/` | 14 dumps; the bucket expires them after 15 days |
+| Postgres `mapshq`, weekly | `buddy db:backup --destination …/weekly` Sundays at 02:45 UTC | `s3://mapshq-backups/postgres/weekly/` | 8 weeks: Standard-IA after 30 days, expired after 57 |
+| Pre-migration dump | every `buddy deploy` that migrates | `postgres/daily/`, beside the daily dumps | as the daily ones |
+| Restore-test receipts | `buddy db:restore-test` daily at 03:00 UTC | the host's backups directory and `postgres/daily/receipts/` | as the daily dumps |
 
-### Not backed up (rebuildable from immutable build artifacts)
-- **Tier 2 SQLite shards (`addr-*.sqlite`)** and **Tier 1 `streets-*.jsonl.zst` files**: stored in the immutable artifacts bucket (`releases/<build-id>/`, #39) and pulled directly during restore.
-- **Redis**: ephemeral rate-limit counters and cache; starts empty cleanly.
+The bucket (`config/cloud.ts` `infrastructure.storage.backups`) is private, SSE-S3 encrypted,
+versioned (an overwritten or deleted dump survives 7 days), refuses requests without TLS, and only
+the `mapshq-box` identity may write under `postgres/`. A dump is also encrypted before it leaves the
+host, so the bucket alone cannot read it. **Without `DB_BACKUP_KEY` no dump can be restored:** it is
+in `.env.production` (encrypted, in git), and the key that decrypts that file must be kept outside
+the host and the bucket.
 
-## 2. Automated Verification & Freshness Monitoring
+Not backed up by MapsHQ, and why:
 
-- `VerifyBackupJob` (`app/Jobs/VerifyBackupJob.ts`) runs daily at `06:00 UTC` via `app/Scheduler.ts`. It restores the latest dump into a throwaway database, asserts non-zero row counts across core tables (`users`, `teams`, `projects`, `api_keys`), writes status to `storage/framework/runtime/backup-check.json`, and reports any failure loudly to BugHQ.
-- StatusHQ polls `GET /api/health/backup` (expects HTTP `200`; returns `503` if missing, failed, or older than 26 hours).
+- **Typesense** (`/data/typesense`) and the **Tier 2 files** under `/data/maps`: rebuilt from the
+  current release in `s3://mapshq-artifacts/releases/` with `buddy maps:publish` (#39, #41).
+- **Redis**: counters and cache; it starts empty.
+- **The host's volumes and the HQ host's own Typesense archive**: the host owner's. HQ snapshots
+  the host's volumes daily with DLM (`Daily EBS snapshots for hq-production-app 7d retention`) and
+  archives `/data/typesense` nightly to `hq-production-backups-703490717390`. They speed up a
+  restore of the whole host; MapsHQ does not depend on them.
 
-## 3. Full Restore Procedure (Fresh Host)
+## Checks and alerts
 
-### Step 1 — Provision the fresh box
+- `buddy db:restore-test --from s3://mapshq-backups/postgres/daily/latest` runs every day at
+  03:00 UTC: it fetches the newest dump, checks its checksum, decrypts it, restores it into the
+  scratch database `mapshq_restore_test`, compares every table's row count with the counts recorded
+  when the dump was taken, drops the scratch database and writes a receipt.
+- `GET /api/health/backup` (StatusHQ) answers 200 only when the newest receipt passed, ran within
+  26 hours, and tested a dump taken within 26 hours (`app/Support/backups.ts`).
+- A backup or restore test that fails alerts at once, by mail and in BugHQ
+  (`app/Ops/alerts.ts`, [alerts.md](alerts.md)).
+
+### When a backup or restore test fails
+
+1. Read the alert's output tail, then on the host:
+   `ssh ubuntu@184.197.11.148 'cd /var/www/mapshq-main/current && sudo ./buddy db:backups'`
+   and the newest receipt in `/var/www/mapshq-shared/backups/receipts/`.
+2. Run the failed command again by hand from that directory, `sudo ./buddy db:backup` or
+   `sudo ./buddy db:restore-test --from s3://mapshq-backups/postgres/daily/latest`, and read its
+   error. The usual causes: the bucket refused the key (an identity change, see DEPLOY.md
+   "AWS account"), `DB_BACKUP_KEY` missing from the host's `.env`, or the disk is full.
+3. `/api/health/backup` turns green with the next passing restore test.
+
+## Restoring
+
+### The database only (a bad migration, deleted rows)
+
+On the host, from `/var/www/mapshq-main/current`:
+
 ```bash
-# From a clean checkout of main with DOTENV_PRIVATE_KEY_PRODUCTION set:
-./buddy deploy --prod --yes
-```
-Confirm the host boots, attaches `/data`, and starts PostgreSQL, Redis, Typesense, and `rpx`.
-
-### Step 2 — Restore PostgreSQL
-```bash
-# Download and decrypt the latest verified dump from the backups bucket:
-aws s3 cp "s3://${MAPS_BACKUPS_BUCKET}/postgres/latest.sql.gz.enc" /tmp/latest.sql.gz.enc
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
-  -in /tmp/latest.sql.gz.enc | gunzip > /tmp/latest.sql
-
-# Stop application writes while restoring:
-sudo systemctl stop mapshq-main mapshq-api mapshq-queue
-sudo -u postgres dropdb --if-exists mapshq
-sudo -u postgres createdb -O mapshq mapshq
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d mapshq -f /tmp/latest.sql
-rm -f /tmp/latest.sql /tmp/latest.sql.gz.enc
-```
-
-### Step 3 — Pull the live release artifacts & restore Typesense
-```bash
-# Option A (fastest): restore latest Typesense snapshot from backups bucket
-aws s3 cp "s3://${MAPS_BACKUPS_BUCKET}/typesense/latest.tar.gz.enc" /tmp/ts.tar.gz.enc
-sudo systemctl stop typesense-server
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
-  -in /tmp/ts.tar.gz.enc | sudo tar -xz -C /data/typesense
-rm -f /tmp/ts.tar.gz.enc
-sudo systemctl start typesense-server
-
-# Pull Tier 2 shards + release pointer from the immutable artifacts bucket:
-./buddy maps:publish --from-latest --no-import
-```
-*(Option B if no Typesense snapshot is available: run `./buddy maps:publish --from-latest` to re-import Tier 1 from `streets-*.jsonl.zst` in the artifacts bucket.)*
-
-### Step 4 — Start services & verify readiness
-```bash
-sudo systemctl start mapshq-main mapshq-api mapshq-queue
-curl -fsS http://127.0.0.1:3008/api/health/ready
-curl -fsS http://127.0.0.1:3008/api/health/data
-curl -fsS http://127.0.0.1:3008/api/health/backup
+sudo ./buddy db:backups                                                        # the dumps on the host
+sudo ./buddy db:restore --from s3://mapshq-backups/postgres/daily/latest       # or a named dump
 ```
 
-### Step 5 — Switch Cloudflare traffic
-Update the origin IP in `config/cloud.ts` (or re-run `./buddy deploy --prod --yes` to reconcile DNS/Cloudflare) and verify live traffic returns `200` on `https://api.mapshq.org/v1/suggest` and `https://mapshq.org/`.
+`db:restore` checks the dump against its manifest and decrypts it with `DB_BACKUP_KEY` before it
+replaces the database. Stop the writers first (`sudo systemctl stop 'mapshq-main@*' 'mapshq-api@*'
+mapshq-main-queue-0 mapshq-main-scheduler`) and start them after.
 
-## 4. Timed Restore Drill Log
+### The whole host
 
-Record actual timings from the scratch-instance drill here (quoted as the RTO figure in `docs/operations/slo.md` / #111):
+When the HQ host is lost and its owner restores it at the same address from its snapshots, MapsHQ
+comes back with it; run `/api/health/ready`, `/api/health/data` and `/api/health/backup` and stop
+there. Otherwise MapsHQ moves to a host of its own:
 
-| Step | Target | Measured (scratch drill) |
-|---|---|---|
-| 1. Provision fresh host (`buddy deploy`) | < 10 min | *pending scratch drill (#223)* |
-| 2. Restore PostgreSQL dump | < 5 min | *pending scratch drill (#223)* |
-| 3. Restore Typesense + pull Tier 2 artifacts | < 10 min | *pending scratch drill (#223)* |
-| 4. Readiness & golden verification | < 2 min | *pending scratch drill (#223)* |
-| 5. DNS / Cloudflare cutover | < 2 min | *pending scratch drill (#223)* |
-| **Total RTO** | **< 30 min** | *pending scratch drill (#223)* |
+1. **Launch a host.** Ubuntu 24.04 on arm64, 2 vCPU and 8 GiB at least (`m7g.large`), 60 GB
+   disk, in us-east-1, tagged `Project=mapshq`, with a security group that admits SSH from the
+   operator and 80/443 from anywhere, and the operator's key (or the public half of
+   `DEPLOY_SSH_KEY`) for `ubuntu`:
+
+   ```bash
+   aws ec2 run-instances --region us-east-1 --instance-type m7g.large \
+     --image-id resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id \
+     --key-name <key> --security-group-ids <group> \
+     --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=60,VolumeType=gp3,Encrypted=true}' \
+     --tag-specifications 'ResourceType=instance,Tags=[{Key=Project,Value=mapshq},{Key=Name,Value=mapshq-restore}]'
+   ```
+
+2. **Deploy to it without taking traffic.** From a checkout of `main` with the production keys:
+
+   ```bash
+   MAPS_RESTORE_HOST=<address> ./buddy deploy --prod --yes --hold-dns
+   ```
+
+   The deploy bootstraps the host, installs Postgres, Redis and Typesense with MapsHQ's settings
+   (`config/cloud.ts` `RESTORE_HOST_SERVICES`), creates the `mapshq` role and database, ships the
+   release and starts every service. `--hold-dns` leaves DNS, Cloudflare and the alarms on the old
+   host.
+
+3. **Restore Postgres.** On the new host, from `/var/www/mapshq-main/current`:
+
+   ```bash
+   sudo systemctl stop 'mapshq-main@*' 'mapshq-api@*' mapshq-main-queue-0 mapshq-main-scheduler
+   sudo ./buddy db:restore --from s3://mapshq-backups/postgres/daily/latest --force
+   sudo systemctl start 'mapshq-main@*' 'mapshq-api@*' mapshq-main-queue-0 mapshq-main-scheduler
+   ```
+
+4. **Bring the search index back.** Publish the release that was live: the one
+   `/data/maps/current.json` named on the old host if you can still read it, else the one
+   `s3://mapshq-artifacts/releases/latest.json` names (`aws s3 cp s3://mapshq-artifacts/releases/latest.json -`).
+   `sudo ./buddy maps:publish --release <id>` fetches it from the bucket, checks every file,
+   imports it into Typesense and points `/data/maps/current.json` at it (#41). Until a release has
+   been published, this step has nothing to do.
+
+5. **Check it, then cut over.** On the host:
+   `curl -fsS http://127.0.0.1:3008/api/health/ready` and `curl -fsS http://127.0.0.1:3008/api/health/data`.
+   Then deploy again without `--hold-dns`, which points the Cloudflare records at the new host and
+   moves the alarms to its instance:
+
+   ```bash
+   MAPS_RESTORE_HOST=<address> ./buddy deploy --prod --yes
+   ```
+
+   Commit `MAPS_RESTORE_HOST` (or make the address the default in `config/cloud.ts`) so the next
+   deploy does not move MapsHQ back.
+
+## Restore drill
+
+The drill follows "The whole host" on a scratch instance, reading only this page, and stops before
+the cutover (step 5's second deploy), which would move production traffic. It runs with a drill
+environment file that has the app's own secrets and none of its outside credentials (AWS,
+Cloudflare), so the drill copy cannot launch or reap builders, publish keys to the edge, or mail
+customers; the restore in step 3 gets the box key for that one command.
+
+| Step | Measured |
+|---|---|
+| _filled in by the drill_ | |

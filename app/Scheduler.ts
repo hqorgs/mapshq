@@ -1,5 +1,10 @@
+import { join } from 'node:path'
 import process from 'node:process'
 import { schedule } from '@stacksjs/scheduler'
+import { backupFailureAlert } from './Ops/alerts'
+
+/** The app's own buddy, as the framework runs its scheduled commands. */
+const buddy = join(process.cwd(), 'buddy')
 
 /**
  * **Scheduler**
@@ -93,11 +98,26 @@ export default function (): void {
   // competitor facts fall due, then weekly until lastVerified moves forward.
   schedule.job('RemindCompareReviewJob').dailyAt('09:00')
 
-  // Daily throwaway-database restore check of the latest backup dump (#95).
-  schedule.job('VerifyBackupJob').dailyAt('06:00')
+  // Postgres backups (#95, config/database.ts `backups`, docs/runbooks/restore.md).
+  // Every dump is encrypted with DB_BACKUP_KEY and copied to the mapshq-backups
+  // bucket, whose prefixes expire by rule: daily for 14 days, weekly for 8 weeks.
+  // Scheduling them here replaces the framework's own daily backup.
+  const daily = `${buddy} db:backup`
+  schedule.command(daily).dailyAt('02:30').withoutOverlapping().onFailure(backupFailureAlert('Daily database backup', daily))
+  const weekly = `${buddy} db:backup --destination s3://mapshq-backups/postgres/weekly`
+  schedule.command(weekly).weekly().at('02:45').withoutOverlapping().onFailure(backupFailureAlert('Weekly database backup', weekly))
+
+  // The newest daily dump in the bucket, restored into a scratch database and
+  // its row counts compared with the dump's manifest. The receipt it writes is
+  // what /api/health/backup (StatusHQ) reads; a failure alerts at once.
+  const restoreTest = `${buddy} db:restore-test --from s3://mapshq-backups/postgres/daily/latest`
+  schedule.command(restoreTest).dailyAt('03:00').withoutOverlapping().onFailure(backupFailureAlert('Database restore test', restoreTest))
 
   // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
   schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
+
+  // Host memory and the root and data volumes against #96's thresholds.
+  schedule.job('CheckHostResourcesJob').everyFiveMinutes()
 
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
