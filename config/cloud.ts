@@ -75,10 +75,12 @@ export const tsCloud: TsCloudConfig = {
       silenceMinutes: 90,
       // Read when the job is launched, so one run can be narrowed without a commit.
       env: {
-        MAPS_BUILDER_COMMIT: env.MAPS_BUILDER_COMMIT || '',
-        MAPS_BUILD_RELEASE: env.MAPS_BUILD_RELEASE || '',
-        MAPS_BUILD_COUNTRIES: env.MAPS_BUILD_COUNTRIES || '',
-        MAPS_BUILD_UPLOAD: env.MAPS_BUILD_UPLOAD || 'true',
+        // The machine gets text. `??`, not `||`: MAPS_BUILD_UPLOAD=false must
+        // stay 'false' (it once read as a boolean and `|| 'true'` uploaded a trial).
+        MAPS_BUILDER_COMMIT: String(env.MAPS_BUILDER_COMMIT ?? ''),
+        MAPS_BUILD_RELEASE: String(env.MAPS_BUILD_RELEASE ?? ''),
+        MAPS_BUILD_COUNTRIES: String(env.MAPS_BUILD_COUNTRIES ?? ''),
+        MAPS_BUILD_UPLOAD: String(env.MAPS_BUILD_UPLOAD ?? 'true'),
       },
     },
   },
