@@ -48,6 +48,26 @@ export PATH="$HOME/.local/bin:$app/pantry/.bin:$PATH"
 pantry install --verbose
 bun install --frozen-lockfile
 
+step "search engine (typesense)"
+# The gate loads the release into the production engine (docs/data/releases.md)
+# and asks it the golden and coverage queries: tens of thousands of searches
+# over the whole index. The in-memory reference engine scans every document per
+# query and would take days, so the builder runs the project's own Typesense on
+# a private data directory, stopped when the run ends.
+ts_dir="$work/typesense"
+ts_key="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+rm -rf "$ts_dir" && mkdir -p "$ts_dir"
+typesense-server --data-dir="$ts_dir" --api-key="$ts_key" --api-address=127.0.0.1 --api-port=8108 --peering-port=8107 --enable-cors=false >"$work/typesense.log" 2>&1 &
+ts_pid=$!
+trap 'kill "$ts_pid" 2>/dev/null || true' EXIT
+for _ in $(seq 1 120); do
+  curl -fsS http://127.0.0.1:8108/health >/dev/null 2>&1 && break
+  if ! kill -0 "$ts_pid" 2>/dev/null; then tail -20 "$work/typesense.log"; echo "[index-build] typesense-server exited"; exit 1; fi
+  sleep 1
+done
+curl -fsS http://127.0.0.1:8108/health >/dev/null || { tail -20 "$work/typesense.log"; echo "[index-build] typesense-server did not become healthy"; exit 1; }
+step "typesense $(typesense-server --version 2>/dev/null | head -1) on 127.0.0.1:8108"
+
 step "environment"
 mkdir -p "$work/builds" "$work/releases" "$work/tmp"
 # DuckDB's limits from this machine, not the small-host defaults: 40% of RAM
@@ -74,6 +94,11 @@ MAPS_ARTIFACTS_REGION=$JOB_S3_REGION
 MAPS_ARTIFACTS_PREFIX=releases
 MAPS_BUILDER_COMMIT=$MAPS_BUILDER_COMMIT
 AWS_REGION=$JOB_S3_REGION
+MAPS_ENGINE=typesense
+TYPESENSE_HOST=127.0.0.1
+TYPESENSE_PORT=8108
+TYPESENSE_PROTOCOL=http
+TYPESENSE_API_KEY=$ts_key
 ${MAPS_BUILD_OVERTURE:+MAPS_OVERTURE_RELEASE=$MAPS_BUILD_OVERTURE}
 ${MAPS_BUILDER_HOURLY_COST:+MAPS_BUILDER_HOURLY_COST=$MAPS_BUILDER_HOURLY_COST}
 EOF

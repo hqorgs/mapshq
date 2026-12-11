@@ -304,12 +304,21 @@ interface IndexedDoc {
 }
 
 /**
+ * The most documents one release of the memory engine takes. Every search
+ * scans all of them, so past this a query takes seconds and a release gate's
+ * tens of thousands of queries take days (#38); a whole-country or larger
+ * release belongs in Typesense (`MAPS_ENGINE=typesense`).
+ */
+export const MEMORY_INDEX_MAX_DOCUMENTS = 1_000_000
+
+/**
  * Reference implementation of `StreetIndex` for tests and offline local
  * development. Linear scan: fine for fixtures and a one-county sample, not for
- * production volumes.
+ * production volumes, which it refuses (`MEMORY_INDEX_MAX_DOCUMENTS`).
  */
 export class MemoryStreetIndex implements StreetIndex {
   readonly engine = 'memory'
+  constructor(private readonly maxDocuments = MEMORY_INDEX_MAX_DOCUMENTS) {}
   private releases = new Map<string, IndexedDoc[]>()
   private byId = new Map<string, Map<string, StreetDocument>>()
   private active: string | null = null
@@ -491,6 +500,8 @@ export class MemoryStreetIndex implements StreetIndex {
         if (result.errors.length < 10) result.errors.push(`invalid document ${JSON.stringify(doc.id ?? null)}`)
         continue
       }
+      if (target.length >= this.maxDocuments)
+        throw new Error(`The memory engine scans every document per search and takes at most ${this.maxDocuments.toLocaleString('en')} (release ${release} has more); load a release this size into Typesense (MAPS_ENGINE=typesense)`)
       target.push({ doc, tokens: buildDocFieldTokens(doc, STREET_FIELDS) })
       index.set(doc.id, doc)
       result.imported++
@@ -511,7 +522,7 @@ export class MemoryStreetIndex implements StreetIndex {
 
   pin(release: string): MemoryStreetIndex {
     if (!this.releases.has(release)) throw new Error(`Release ${release} does not exist`)
-    const view = new MemoryStreetIndex()
+    const view = new MemoryStreetIndex(this.maxDocuments)
     view.releases = this.releases
     view.byId = this.byId
     view.active = release
