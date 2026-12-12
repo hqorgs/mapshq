@@ -63,9 +63,21 @@ sudo ./buddy db:backups                                                        #
 sudo ./buddy db:restore --from s3://mapshq-backups/postgres/daily/latest       # or a named dump
 ```
 
-`db:restore` checks the dump against its manifest and decrypts it with `DB_BACKUP_KEY` before it
-replaces the database. Stop the writers first (`sudo systemctl stop 'mapshq-main@*' 'mapshq-api@*'
-mapshq-main-queue-0 mapshq-main-scheduler`) and start them after.
+`db:restore` checks the dump against its manifest and decrypts it with `DB_BACKUP_KEY`, then
+replaces the database in one transaction: it drops what the `mapshq` role owns and reads the dump,
+and if anything fails the database is left as it was. Stop everything that writes to it first, and
+start the same services after:
+
+```bash
+units=$(systemctl list-units --plain --no-legend --state=active --type=service 'mapshq-*' | awk '{print $1}')
+sudo systemctl stop $units
+sudo ./buddy db:restore --from s3://mapshq-backups/postgres/daily/latest --force
+sudo systemctl start $units
+```
+
+`units` names each one (the web and API units carry the release, `mapshq-main@<release>`): a
+`systemctl start 'mapshq-main@*'` pattern only matches units that are still loaded, so after a
+stop it can start nothing.
 
 ### The whole host
 
@@ -100,10 +112,13 @@ there. Otherwise MapsHQ moves to a host of its own:
 3. **Restore Postgres.** On the new host, from `/var/www/mapshq-main/current`:
 
    ```bash
-   sudo systemctl stop 'mapshq-main@*' 'mapshq-api@*' mapshq-main-queue-0 mapshq-main-scheduler
+   units=$(systemctl list-units --plain --no-legend --state=active --type=service 'mapshq-*' | awk '{print $1}')
+   sudo systemctl stop $units
    sudo ./buddy db:restore --from s3://mapshq-backups/postgres/daily/latest --force
-   sudo systemctl start 'mapshq-main@*' 'mapshq-api@*' mapshq-main-queue-0 mapshq-main-scheduler
+   sudo systemctl start $units
    ```
+
+   The deploy has already migrated the new database; `db:restore` replaces it.
 
 4. **Bring the search index back.** Publish the release that was live: the one
    `/data/maps/current.json` named on the old host if you can still read it, else the one
