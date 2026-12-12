@@ -142,8 +142,8 @@ describe('GET /v1/suggest (#53)', () => {
     expect(top.text.fields).toContain('name')
     expect(typeof top.distanceMeters).toBe('number')
     expect(typeof top.importanceRaw).toBe('number')
-    // The shares that applied (a number and a proximity point were given) add up to the blend.
-    expect(top.shares.map((x: { part: string }) => x.part).sort()).toEqual(['distance', 'importance', 'number'])
+    // The shares that applied (a number, a proximity point and the query's words) add up to the blend.
+    expect(top.shares.map((x: { part: string }) => x.part).sort()).toEqual(['agreement', 'distance', 'importance', 'number'])
     const total = top.shares.reduce((sum: number, x: { weight: number }) => sum + x.weight, 0)
     expect(top.shares.reduce((sum: number, x: { part: string, weight: number }) => sum + x.weight * top[x.part], 0) / total).toBeCloseTo(top.blend, 12)
 

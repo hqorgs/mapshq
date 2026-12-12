@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { rank } from '../../../app/Search/rank'
+import { agreementOf, phraseInQuery, rank } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -77,5 +77,54 @@ describe('ranking (#51)', () => {
     const c = [{ hit: hit('a', 0.9) }]
     expect(rank(c, { hasNumber: false, hasProximity: false, limit: 1 })[0]!.parts).toBeUndefined()
     expect(rank(c, { hasNumber: false, hasProximity: false, limit: 1, debug: true })[0]!.parts).toMatchObject({ bucket: 5, tier: 11 })
+  })
+})
+
+describe('agreement with what was typed (#40, the full US gate)', () => {
+  const ctx = (q: string) => ({ hasNumber: true, hasProximity: false, limit: 10, queryText: q })
+  const at = (id: string, name: string, own: string, localities: string[], importance: number): RankCandidate =>
+    ({ hit: hit(id, 0.9, { name, locality: localities, display: { locality: own }, importance }), resolution: res('exact', '49') })
+
+  it('puts the street in the locality the query names above one that only lists it', () => {
+    // A Dorchester street lists Boston (its municipality); the query means the Boston one.
+    const out = rank([
+      at('church-dorchester', 'church street', 'Dorchester', ['dorchester', 'boston'], 4000),
+      at('church-boston', 'church street', 'Boston', ['boston'], 900),
+    ], ctx('49 church street boston'))
+    expect(out.map(r => r.hit.document.id)).toEqual(['church-boston', 'church-dorchester'])
+  })
+
+  it('reads the street from the words in the order they were typed', () => {
+    // "malden street boston" is Malden Street in Boston, not Boston Street in Malden.
+    const out = rank([
+      at('boston-st-malden', 'boston street', 'Malden', ['malden'], 9000),
+      at('malden-st-boston', 'malden street', 'Boston', ['boston'], 800),
+      at('w-boston-st-chandler', 'west boston street', 'Chandler', ['chandler'], 9000),
+    ], ctx('50 malden street boston'))
+    expect(out[0]!.hit.document.id).toBe('malden-st-boston')
+    expect(rank([
+      at('w-boston-st-chandler', 'west boston street', 'Chandler', ['chandler'], 9000),
+      at('chandler-st-boston', 'chandler street', 'Boston', ['boston'], 800),
+    ], ctx('100 chandler street boston'))[0]!.hit.document.id).toBe('chandler-st-boston')
+  })
+
+  it('never lifts a result above a stronger text bucket, and leaves queries that name nothing alone', () => {
+    const strong: RankCandidate = { hit: hit('strong', 0.95, { name: 'elm street', locality: ['springfield'], display: { locality: 'Springfield' } }), resolution: res('exact', '49') }
+    expect(rank([at('weak', 'church street', 'Boston', ['boston'], 1), { ...strong }].map(c => c.hit.document.id === 'weak' ? { ...c, hit: { ...c.hit, textScore: 0.4 } } : c), ctx('49 church street boston'))[0]!.hit.document.id).toBe('strong')
+    // No query text: the same order as before agreement existed.
+    const plain = { hasNumber: true, hasProximity: false, limit: 10 }
+    const a = at('a', 'church street', 'Dorchester', ['dorchester', 'boston'], 4000)
+    const b = at('b', 'church street', 'Boston', ['boston'], 900)
+    expect(rank([a, b], plain).map(r => r.hit.document.id)).toEqual(['a', 'b'])
+  })
+
+  it('matches a phrase of whole words, the last one possibly half typed', () => {
+    expect(phraseInQuery(['49', 'church', 'street', 'boston'], 'church street')).toBe(true)
+    expect(phraseInQuery(['50', 'malden', 'street', 'boston'], 'boston street')).toBe(false)
+    expect(phraseInQuery(['bay', 'street', 'bos'], 'boston')).toBe(true)
+    expect(phraseInQuery(['bay', 'street', 'b'], 'boston')).toBe(false)
+    expect(phraseInQuery(['northampton'], 'north')).toBe(false)
+    expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['dorchester', 'boston'], display: { locality: 'Dorchester' } })).toBe(0.75)
+    expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['boston'], display: { locality: 'Boston' } })).toBe(1)
   })
 })

@@ -521,6 +521,8 @@ const mapshq = {
     number: env.MAPS_RANK_WEIGHT_NUMBER ?? 0.5,
     distance: env.MAPS_RANK_WEIGHT_DISTANCE ?? 0.3,
     importance: env.MAPS_RANK_WEIGHT_IMPORTANCE ?? 0.2,
+    /** Agreement with the query's own words: the name as a phrase, the document's own locality named (rank.ts). */
+    agreement: env.MAPS_RANK_WEIGHT_AGREEMENT ?? 0.4,
     distanceHalfKm: env.MAPS_RANK_DISTANCE_HALF_KM ?? 25,
     importanceCeiling: 1_000_000,
     buckets: 6,

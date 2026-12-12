@@ -27,6 +27,7 @@ import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { resolveLocation } from './location'
+import { foldText } from './normalize'
 import { buildHypotheses } from './Query/hypotheses'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
@@ -454,6 +455,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const ranked = rank(candidates, {
     hasNumber: wantsAddress && hypotheses.some(h => !!h.houseNumber),
     hasProximity: !!params.proximity,
+    queryText: foldText(q),
     limit: params.limit,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),

@@ -609,6 +609,11 @@ const envSchema = defineEnv({
     default: 0.2,
   },
 
+  MAPS_RANK_WEIGHT_AGREEMENT: {
+    validation: schema.number(),
+    default: 0.4,
+  },
+
   MAPS_RANK_DISTANCE_HALF_KM: {
     validation: schema.number(),
     default: 25,

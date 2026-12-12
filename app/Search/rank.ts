@@ -8,8 +8,12 @@
  *    bucket a street sits above a place, so a place outranks a street only
  *    on a strictly stronger text bucket.
  * 2. Inside that tier, a weighted blend of the house-number hit (exact over
- *    interpolated over none), closeness to the proximity point, and
- *    importance. Weights come from `config.mapshq.rank`.
+ *    interpolated over none), closeness to the proximity point, importance,
+ *    and agreement with what was typed: the document's name as a phrase of
+ *    the query, and the query naming the document's own locality rather than
+ *    only one it also lists (a Dorchester street lists Boston; "49 church
+ *    street boston" means the Boston one). Weights come from
+ *    `config.mapshq.rank`.
  * 3. The candidate id, so equal scores always come out in the same order.
  *
  * `relevance` encodes the tier and the blend in one number in 0..1, so it is
@@ -20,6 +24,7 @@
 
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
+import { foldText } from './normalize'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -28,6 +33,8 @@ export interface RankWeights {
   distance: number
   /** Weight of importance. */
   importance: number
+  /** Weight of agreement with the query's own words (name as a phrase, own locality named). */
+  agreement: number
   /** Distance at which closeness has fallen to one half, in kilometres. */
   distanceHalfKm: number
   /** Importance at which its share reaches 1 (log-scaled below that). */
@@ -41,6 +48,7 @@ export const DEFAULT_RANK_WEIGHTS: RankWeights = {
   number: 0.5,
   distance: 0.3,
   importance: 0.2,
+  agreement: 0.4,
   distanceHalfKm: 25,
   importanceCeiling: 1_000_000,
   buckets: 6,
@@ -64,13 +72,15 @@ export interface RankContext {
   hasNumber: boolean
   /** Whether a proximity point was given (otherwise the distance share is left out). */
   hasProximity: boolean
+  /** The query folded by `foldText` (#31), as the documents' text is; without it the agreement share is left out. */
+  queryText?: string
   limit: number
   /** Attach score parts (the playground, #124; the caller only sets this for secret keys). */
   debug?: boolean
 }
 
 /** A share of the blend inside a tier. */
-export type SharePart = 'number' | 'distance' | 'importance'
+export type SharePart = 'number' | 'distance' | 'importance' | 'agreement'
 
 export interface ScoreParts {
   bucket: number
@@ -78,6 +88,7 @@ export interface ScoreParts {
   number: number
   distance: number
   importance: number
+  agreement: number
   blend: number
   /**
    * The weights that went into `blend`: a share is left out when the query has
@@ -105,13 +116,61 @@ function candidateId(c: RankCandidate): string {
 }
 
 /** The weights that went into a blend, for the inspector: only the parts the query had. */
-function blendShares(w: RankWeights, hasNumber: boolean, hasProximity: boolean): ScoreParts['shares'] {
+function blendShares(w: RankWeights, hasNumber: boolean, hasProximity: boolean, hasQuery: boolean): ScoreParts['shares'] {
   const shares: ScoreParts['shares'] = [{ part: 'importance', weight: w.importance }]
   if (hasNumber)
     shares.push({ part: 'number', weight: w.number })
   if (hasProximity)
     shares.push({ part: 'distance', weight: w.distance })
+  if (hasQuery)
+    shares.push({ part: 'agreement', weight: w.agreement })
   return shares
+}
+
+/**
+ * Whether `phrase` (folded) occurs in the query's words as consecutive whole
+ * words. The query's last word may be a prefix of the phrase word it lines up
+ * with (two letters or more), because it is still being typed.
+ */
+export function phraseInQuery(words: readonly string[], phrase: string): boolean {
+  if (!phrase) return false
+  const p = phrase.split(' ')
+  const last = words.length - 1
+  outer: for (let i = 0; i + 1 <= words.length; i++) {
+    for (let j = 0; j < p.length; j++) {
+      const k = i + j
+      if (k > last) continue outer
+      const word = words[k]!
+      if (word === p[j]) continue
+      if (k === last && word.length >= 2 && p[j]!.startsWith(word)) {
+        // A prefix ends the query: the rest of the phrase is still to come.
+        return true
+      }
+      continue outer
+    }
+    return true
+  }
+  return false
+}
+
+/**
+ * How far a document agrees with what was typed, 0..1: half for its name
+ * (or an alternative name) as a phrase of the query, half for the query
+ * naming its own locality (the first in its list), a quarter when the query
+ * names only another locality it lists (a postal city, the municipality).
+ */
+export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'>): number {
+  let score = 0
+  if (phraseInQuery(words, doc.name) || doc.name_alt?.some(n => phraseInQuery(words, n)))
+    score += 0.5
+  const localities = doc.locality ?? []
+  // Its own locality is the one it displays; the list's first entry when it has none.
+  const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
+  if (own && phraseInQuery(words, own))
+    score += 0.5
+  else if (localities.some(l => l !== own && phraseInQuery(words, l)))
+    score += 0.25
+  return score
 }
 
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
@@ -126,12 +185,15 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const invLogCeiling = 1 / Math.log1p(w.importanceCeiling)
   const invHalfMeters = 1 / (w.distanceHalfKm * 1000)
   const { hasNumber, hasProximity, debug } = ctx
+  const words = ctx.queryText ? ctx.queryText.split(' ').filter(Boolean) : []
+  const hasQuery = words.length > 0
   const wImportance = w.importance
   const wNumber = hasNumber ? w.number : 0
   const wDistance = hasProximity ? w.distance : 0
-  const totalWeight = wImportance + wNumber + wDistance
+  const wAgreement = hasQuery ? w.agreement : 0
+  const totalWeight = wImportance + wNumber + wDistance + wAgreement
   const invTotalWeight = totalWeight > 0 ? 1 / totalWeight : 0
-  const debugShares = debug ? blendShares(w, hasNumber, hasProximity) : undefined
+  const debugShares = debug ? blendShares(w, hasNumber, hasProximity, hasQuery) : undefined
   const best = new Map<string, RankedCandidate>()
 
   for (let i = 0; i < candidates.length; i++) {
@@ -148,7 +210,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const imp = doc.importance > 0 ? doc.importance : 0
     let importance = Math.log1p(imp) * invLogCeiling
     if (importance > 1) importance = 1
-    const weighted = wImportance * importance + wNumber * number + wDistance * distance
+    const agreement = hasQuery ? agreementOf(words, doc) : 0
+    const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
     const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
     const clampedBlend = blend < 0.999999 ? blend : 0.999999
@@ -181,9 +244,10 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const imp = doc.importance > 0 ? doc.importance : 0
       let importance = Math.log1p(imp) * invLogCeiling
       if (importance > 1) importance = 1
-      const weighted = wImportance * importance + wNumber * number + wDistance * distance
+      const agreement = hasQuery ? agreementOf(words, doc) : 0
+      const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
       const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
-      entry.parts = { bucket, tier, number, distance, importance, blend, shares: debugShares! }
+      entry.parts = { bucket, tier, number, distance, importance, agreement, blend, shares: debugShares! }
     }
   }
   return sliced

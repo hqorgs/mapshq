@@ -398,8 +398,10 @@ export interface DebugEntry {
   distanceMeters?: number
   importanceRaw?: number
   resolution?: { numberHit: 'exact' | 'interpolated' | 'none', confidence?: string, accuracy?: string, houseNumber?: string }
-  /** The weights that applied to this result (a share is left out without a number or proximity). */
-  shares?: Array<{ part: 'number' | 'distance' | 'importance', weight: number }>
+  /** How far the result agrees with the query's words: its name as a phrase, its own locality named (0..1). */
+  agreement?: number
+  /** The weights that applied to this result (a share is left out without a number, proximity or query text). */
+  shares?: Array<{ part: 'number' | 'distance' | 'importance' | 'agreement', weight: number }>
   hypothesis?: { index: number, reason: string, country: string, source?: string, houseNumber?: string, postcode?: string, unit?: string }
 }
 
@@ -421,7 +423,7 @@ export function blendFromShares(entry: DebugEntry): number | null {
   if (!entry.shares?.length)
     return null
   const total = entry.shares.reduce((s, x) => s + x.weight, 0)
-  return total > 0 ? entry.shares.reduce((s, x) => s + x.weight * entry[x.part], 0) / total : 0
+  return total > 0 ? entry.shares.reduce((s, x) => s + x.weight * (entry[x.part] ?? 0), 0) / total : 0
 }
 
 export function debugFor(result: PlaygroundResult | null | undefined, entries: readonly DebugEntry[]): DebugEntry | undefined {

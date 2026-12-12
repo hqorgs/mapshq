@@ -41,6 +41,15 @@ const NUMBER_STEP: Record<string, string> = {
   none: 'No house number resolved',
 }
 
+/** What each agreement value means (app/Search/rank.ts `agreementOf`). */
+const AGREEMENT_STEP: Record<string, string> = {
+  '1': 'Name typed as a phrase, and its own locality named',
+  '0.75': 'Name typed as a phrase; the locality named is one it lists, not its own',
+  '0.5': 'Name typed as a phrase, or its own locality named',
+  '0.25': 'Only a locality it lists was named',
+  '0': 'Neither its name nor a locality of it was typed as written',
+}
+
 const REASON: Record<string, string> = {
   'primary': 'Primary reading',
   'postcode-not-number': 'Leading number read as a postcode',
@@ -83,6 +92,13 @@ function shares(): Array<{ part: string, label: string, value: number, weight: s
       value: Number(e.importance) || 0,
       weight: weightOf('importance'),
       detail: Number.isFinite(Number(e.importanceRaw)) ? `raw importance ${Number(e.importanceRaw).toLocaleString()}` : '',
+    },
+    {
+      part: 'agreement',
+      label: 'Agreement with the query',
+      value: Number(e.agreement) || 0,
+      weight: weightOf('agreement'),
+      detail: AGREEMENT_STEP[String(Number(e.agreement) || 0)] || '',
     },
   ]
 }
