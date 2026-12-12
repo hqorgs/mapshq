@@ -19,9 +19,10 @@ describe('MAPS_* defaults', () => {
       expect(security).toContain(`env.${key}`)
       delete schema[key]
     }
-    // The builder job machine's variables are read in `config/cloud.ts` (`jobMachines`, #38).
+    // The builder job machine's variables are read in `config/cloud.ts` (`jobMachines`, #38),
+    // and so is the replacement host a restore deploys to (`MAPS_RESTORE_HOST`, #95).
     const cloud = read('cloud.ts')
-    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILD_OVERTURE', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY'] as const) {
+    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILD_OVERTURE', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY', 'MAPS_RESTORE_HOST'] as const) {
       expect(cloud).toContain(key)
       delete schema[key]
     }
