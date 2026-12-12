@@ -127,8 +127,17 @@ there. Otherwise MapsHQ moves to a host of its own:
    imports it into Typesense and points `/data/maps/current.json` at it (#41). Until a release has
    been published, this step has nothing to do.
 
-5. **Check it, then cut over.** On the host:
-   `curl -fsS http://127.0.0.1:3008/api/health/ready` and `curl -fsS http://127.0.0.1:3008/api/health/data`.
+5. **Check it, then cut over.** On the host, test the dump you restored, so this host has a
+   receipt of its own (`/api/health/backup` reads the receipts on the host, and the nightly test
+   is up to a day away), then check readiness and the data:
+
+   ```bash
+   sudo ./buddy db:restore-test --from s3://mapshq-backups/postgres/daily/latest
+   curl -fsS http://127.0.0.1:3008/api/health/backup
+   curl -fsS http://127.0.0.1:3008/api/health/ready
+   curl -fsS http://127.0.0.1:3008/api/health/data
+   ```
+
    Then deploy again without `--hold-dns`, which points the Cloudflare records at the new host and
    moves the alarms to its instance:
 
@@ -147,6 +156,24 @@ environment file that has the app's own secrets and none of its outside credenti
 Cloudflare), so the drill copy cannot launch or reap builders, publish keys to the edge, or mail
 customers; the restore in step 3 gets the box key for that one command.
 
+Last run 2026-12-12 on `i-0af3918447fb4efe7` (m7g.large) from `main` at `af22c53`, restoring
+`2026-12-12T19-37-30-561.postgres.sql.gz.enc` (#95):
+
 | Step | Measured |
 |---|---|
-| _filled in by the drill_ | |
+| 1. Launch a host | 21 s, launch to SSH (20:38:46–20:39:07Z) |
+| 2. Deploy with `--hold-dns` | 2 min 39 s, bootstrap, Postgres, Redis, Typesense and every service (20:39:11–20:41:50Z) |
+| 3. Restore Postgres | 2 s with the services stopped (20:42:02–20:42:04Z): the dump verified against its manifest, then replaced the migrated database in one transaction; all 6 services back |
+| 4. Search index | Nothing to do: no release has been published to `s3://mapshq-artifacts/releases/` yet, while production serves `2026-12-10-global` from the HQ host's disk. Until a release is published, losing that host means rebuilding the index |
+| 5. Check | 3 s restore test (109 tables, 1524 rows as recorded) and `/api/health/backup` 200 `fresh`. Every table matched the dump but `queue_workers` (+2, the restarted workers). `/api/health/ready` 503 only for search and address data, which step 4 brings back |
+| Total | 4 min 21 s from launch to a restored, checked database, without the cutover |
+
+What the drill fixed on the way: the Postgres tools were not on the PATH that `sudo` and the
+app's units use on a box whose Postgres came from Pantry (ts-cloud 0.16.182 and 0.16.183);
+`db:restore` could not replace a database that already had a schema (Stacks 0.75.832); and step 3's
+`systemctl start 'mapshq-main@*'` started nothing after the stop and missed two services.
+
+The drill also forced the restore test to fail on the HQ host, through the scheduler's own task,
+by making the newest offsite dump a truncated copy: the task alerted (email, Discord, BugHQ), wrote
+a failed receipt, and `/api/health/backup` answered 503 `failed` until the dump was removed and the
+next test passed (Stacks 0.75.830 made it record the failure; before, health stayed green).
