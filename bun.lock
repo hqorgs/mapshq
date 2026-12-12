@@ -9,7 +9,7 @@
         "@stacksjs/env": "^0.75.828",
         "@stacksjs/path": "^0.75.828",
         "@stacksjs/stx": "0.2.1030",
-        "@stacksjs/ts-cloud": "^0.16.179",
+        "@stacksjs/ts-cloud": "^0.16.180",
         "stacks": "^0.75.828",
       },
       "devDependencies": {
@@ -273,7 +273,7 @@
 
     "@stacksjs/ts-cache": ["@stacksjs/ts-cache@0.1.10", "https://registry.pantry.dev/npm/@stacksjs/ts-cache/-/ts-cache-0.1.10.tgz", { "dependencies": { "@stacksjs/clapp": "^0.2.5", "bunfig": "^0.15.11", "clone": "^2.1.2" }, "bin": { "cache": "./dist/bin/cli.js" } }, "sha512-3DyxYwMhc1SiKefk5950x0z7xR+zDCpzhktUdNQLzTfmF5NSsHPmt7FyjsydJi/WkbgErbl7hU6SFG0VhjBTPg=="],
 
-    "@stacksjs/ts-cloud": ["@stacksjs/ts-cloud@0.16.179", "https://registry.pantry.dev/npm/@stacksjs/ts-cloud/-/ts-cloud-0.16.179.tgz", { "dependencies": { "@stacksjs/ts-xml": "^0.1.2", "@ts-cloud/aws-types": "0.16.179", "@ts-cloud/core": "0.16.179", "hash-wasm": "^4.12.0" }, "bin": { "cloud": "./dist/bin/cli.js" } }, "sha512-FDFZmTgL3I6PGM/aO+yfz9T8LP7nRPBkumLejY9mV+UHAGKeQu2sF2T34yH7XmpM5+jci6PkIN/GOUTn+jPceQ=="],
+    "@stacksjs/ts-cloud": ["@stacksjs/ts-cloud@0.16.180", "", { "dependencies": { "@stacksjs/ts-xml": "^0.1.2", "@ts-cloud/aws-types": "0.16.180", "@ts-cloud/core": "0.16.180", "hash-wasm": "^4.12.0" }, "bin": { "cloud": "./dist/bin/cli.js" } }, "sha512-2KhrQeo/rJebVu/5eGftOpePIWWPge5eEZssczhQnGmyqPSadHber0w+Isp/gh5E4kStdsthS+c1bUdr50dwRw=="],
 
     "@stacksjs/ts-css": ["@stacksjs/ts-css@0.3.30", "https://registry.pantry.dev/npm/@stacksjs/ts-css/-/ts-css-0.3.30.tgz", { "dependencies": { "@stacksjs/clapp": "^0.2.0", "bunfig": "^0.15.17" }, "bin": { "cssx": "./dist/bin/cssx.js", "ts-css": "./dist/bin/cli.js" } }, "sha512-05GqyqI//kB1A/EF1oPHpvy8aj9bPmHeeCpKE4AnV9hiyZw5VO+0lEiQXoAKwgT3gmyVUJFG/oGkW/duULuoSQ=="],
 
@@ -351,9 +351,9 @@
 
     "@ts-charts/time-format": ["@ts-charts/time-format@0.2.9", "https://registry.pantry.dev/npm/@ts-charts/time-format/-/time-format-0.2.9.tgz", { "dependencies": { "@ts-charts/time": "0.2.9" } }, "sha512-eSyj/+Rz7I9fi67tRtbJrhEhqntYd7a7N6sO8bIuzdik8XX1KLiNfWQSIP4CsXOM9kbaCJJTY0dcKL61Cp9bcw=="],
 
-    "@ts-cloud/aws-types": ["@ts-cloud/aws-types@0.16.179", "https://registry.pantry.dev/npm/@ts-cloud/aws-types/-/aws-types-0.16.179.tgz", {}, "sha512-tWEzrWEE66dmsQzuAraE+ovhWqCKocBhr+lhaMXgcTK8I6uXPquNMB0gH+k8oOay6RNCs7qXICPy8uHx6U5Wdw=="],
+    "@ts-cloud/aws-types": ["@ts-cloud/aws-types@0.16.180", "", {}, "sha512-wlDoohXt56Gk995E0lG24cVqhNHh1vN40KfgJY1+tskIHYLhGEcZcXF/YQCxKInSg2REQraxzMF138zi8nym9g=="],
 
-    "@ts-cloud/core": ["@ts-cloud/core@0.16.179", "https://registry.pantry.dev/npm/@ts-cloud/core/-/core-0.16.179.tgz", { "dependencies": { "@ts-cloud/aws-types": "0.16.179" } }, "sha512-xfg/SuIscQzvRAJ1tW5n3fM/j0KXy4jDYyX8RwtprWMZfGB0lu+yiJVvmXdiGVbCvgMCMvIa/xpWM2gALzu17w=="],
+    "@ts-cloud/core": ["@ts-cloud/core@0.16.180", "", { "dependencies": { "@ts-cloud/aws-types": "0.16.180" } }, "sha512-Usz/VlCN15pYfAs7wJ08ThZMdnxCM8pbhEzDXtwEdx0mGh0rlpzWtVKnx+yhTvxGblaNjI2zno7xaj/P07vBeA=="],
 
     "@ts-videos/mp4": ["@ts-videos/mp4@0.5.0", "https://registry.pantry.dev/npm/@ts-videos/mp4/-/mp4-0.5.0.tgz", { "peerDependencies": { "ts-videos": "0.5.0" } }, "sha512-lxFlUYlInT6lhad/dYNMYI/U9Jyi/waISYhaL0nlhQ6gzL7WicsVjtoFSrHBTBtG8ak1YV1xA5cOE3rVfaj0ow=="],
 
