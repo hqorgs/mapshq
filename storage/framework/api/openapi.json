@@ -230,6 +230,9 @@
       "name": "Openapi.Json"
     },
     {
+      "name": "Ops"
+    },
+    {
       "name": "Optimize"
     },
     {
@@ -288,6 +291,9 @@
     },
     {
       "name": "Settings"
+    },
+    {
+      "name": "Sitemap.Xml"
     },
     {
       "name": "Sprites"
@@ -5544,6 +5550,48 @@
         "security": []
       }
     },
+    "/api/dashboard/billing": {
+      "get": {
+        "summary": "/api/dashboard/billing",
+        "operationId": "get__api_dashboard_billing",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/blog": {
       "get": {
         "summary": "/api/dashboard/blog",
@@ -5627,6 +5675,104 @@
       }
     },
     "/api/dashboard/blog/{slug}": {
+      "delete": {
+        "summary": "/api/dashboard/blog/{slug}",
+        "operationId": "delete__api_dashboard_blog__slug_",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "/api/dashboard/blog/{slug}",
+        "operationId": "get__api_dashboard_blog__slug_",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
       "patch": {
         "summary": "/api/dashboard/blog/{slug}",
         "operationId": "patch__api_dashboard_blog__slug_",
@@ -7515,6 +7661,46 @@
             "cookieAuth": []
           }
         ]
+      },
+      "post": {
+        "summary": "/api/dashboard/event-metrics",
+        "operationId": "post__api_dashboard_event_metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/dashboard/files": {
@@ -7807,6 +7993,48 @@
         ]
       }
     },
+    "/api/dashboard/files/tags": {
+      "put": {
+        "summary": "/api/dashboard/files/tags",
+        "operationId": "put__api_dashboard_files_tags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/files/uploads": {
       "post": {
         "summary": "/api/dashboard/files/uploads",
@@ -7895,6 +8123,48 @@
       "get": {
         "summary": "/api/dashboard/health",
         "operationId": "get__api_dashboard_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/home": {
+      "get": {
+        "summary": "/api/dashboard/home",
+        "operationId": "get__api_dashboard_home",
         "parameters": [],
         "responses": {
           "200": {
@@ -8760,6 +9030,57 @@
         ]
       }
     },
+    "/api/dashboard/kanban/cards/{id}/comments": {
+      "post": {
+        "summary": "/api/dashboard/kanban/cards/{id}/comments",
+        "operationId": "post__api_dashboard_kanban_cards__id__comments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/kanban/cards/{id}/labels": {
       "post": {
         "summary": "/api/dashboard/kanban/cards/{id}/labels",
@@ -8948,6 +9269,106 @@
       "patch": {
         "summary": "/api/dashboard/kanban/columns/{id}",
         "operationId": "patch__api_dashboard_kanban_columns__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/kanban/comments/{id}": {
+      "delete": {
+        "summary": "/api/dashboard/kanban/comments/{id}",
+        "operationId": "delete__api_dashboard_kanban_comments__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "/api/dashboard/kanban/comments/{id}",
+        "operationId": "patch__api_dashboard_kanban_comments__id_",
         "parameters": [
           {
             "name": "id",
@@ -14385,6 +14806,48 @@
         ]
       }
     },
+    "/api/dashboard/search": {
+      "get": {
+        "summary": "/api/dashboard/search",
+        "operationId": "get__api_dashboard_search",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/search-engine": {
       "get": {
         "summary": "/api/dashboard/search-engine",
@@ -15010,6 +15473,48 @@
       "post": {
         "summary": "/api/dashboard/source/commands/run",
         "operationId": "post__api_dashboard_source_commands_run",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/stats": {
+      "get": {
+        "summary": "/api/dashboard/stats",
+        "operationId": "get__api_dashboard_stats",
         "parameters": [],
         "responses": {
           "200": {
@@ -16327,6 +16832,44 @@
         "security": []
       }
     },
+    "/api/feedback/{token}": {
+      "post": {
+        "summary": "feedback.store",
+        "operationId": "feedback.store",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Feedback"
+        ],
+        "security": []
+      }
+    },
     "/api/health/backup": {
       "get": {
         "summary": "/api/health/backup",
@@ -17416,6 +17959,35 @@
             "cookieAuth": []
           }
         ]
+      }
+    },
+    "/api/ops/alarms": {
+      "post": {
+        "summary": "/api/ops/alarms",
+        "operationId": "post__api_ops_alarms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Ops"
+        ],
+        "security": []
       }
     },
     "/api/overlays/": {
@@ -33079,6 +33651,48 @@
         ]
       }
     },
+    "/dashboard/home": {
+      "get": {
+        "summary": "/dashboard/home",
+        "operationId": "get__dashboard_home",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/dashboard/services": {
       "get": {
         "summary": "/dashboard/services",
@@ -33125,6 +33739,48 @@
       "get": {
         "summary": "/dashboard/settings",
         "operationId": "get__dashboard_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Dashboard"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/dashboard/stats": {
+      "get": {
+        "summary": "/dashboard/stats",
+        "operationId": "get__dashboard_stats",
         "parameters": [],
         "responses": {
           "200": {
@@ -36589,6 +37245,54 @@
         ]
       }
     },
+    "/payments/checkout/{id}": {
+      "post": {
+        "summary": "/payments/checkout/{id}",
+        "operationId": "post__payments_checkout__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/payments/create-invoice-subscription/{id}": {
       "post": {
         "summary": "/payments/create-invoice-subscription/{id}",
@@ -36619,6 +37323,54 @@
           },
           "403": {
             "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/payments/create-payment-intent/{id}": {
+      "post": {
+        "summary": "/payments/create-payment-intent/{id}",
+        "operationId": "post__payments_create_payment_intent__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
           },
           "422": {
             "description": "Validation failed"
@@ -36884,6 +37636,102 @@
       "get": {
         "summary": "/payments/fetch-customer/{id}",
         "operationId": "get__payments_fetch_customer__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/payments/fetch-product/{id}": {
+      "get": {
+        "summary": "/payments/fetch-product/{id}",
+        "operationId": "get__payments_fetch_product__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/payments/fetch-transaction-history/{id}": {
+      "get": {
+        "summary": "/payments/fetch-transaction-history/{id}",
+        "operationId": "get__payments_fetch_transaction_history__id_",
         "parameters": [
           {
             "name": "id",
@@ -38493,6 +39341,35 @@
         },
         "tags": [
           "Robots.Txt"
+        ],
+        "security": []
+      }
+    },
+    "/sitemap.xml": {
+      "get": {
+        "summary": "/sitemap.xml",
+        "operationId": "get__sitemap_xml",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Sitemap.Xml"
         ],
         "security": []
       }
