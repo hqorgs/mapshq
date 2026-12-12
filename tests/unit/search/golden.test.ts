@@ -63,3 +63,12 @@ describe('golden-query suite (#59)', () => {
     expect(rankOf([{ text: 'a' }, { id: 'x', text: 'b' }], { q: '', class: 'clean', country: 'FR', expectId: 'x' })).toBe(2)
   })
 })
+
+describe('a golden miss says what it expected and what came first', () => {
+  it('records the expected id and the first three results', async () => {
+    const row: GoldenRow = { q: '1 bay street boston', class: 'clean', country: 'US', expectId: 'mhq:address:7:1' }
+    const search = async () => [{ id: 'mhq:address:8:1', text: '1 Bay Street, Boston' }, { id: 'mhq:address:7:1', text: '1 Bay Street, Boston' }, { id: 'a', text: 'A' }, { id: 'b', text: 'B' }]
+    const [report] = await evaluateGolden([row], search)
+    expect(report!.failures).toEqual([{ q: row.q, class: 'clean', rank: 2, pinned: false, expected: 'mhq:address:7:1', got: [{ id: 'mhq:address:8:1', text: '1 Bay Street, Boston' }, { id: 'mhq:address:7:1', text: '1 Bay Street, Boston' }, { id: 'a', text: 'A' }] }])
+  })
+})

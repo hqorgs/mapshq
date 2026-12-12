@@ -380,9 +380,9 @@ export function renderGateMarkdown(report: GateReport): string {
       for (const [cls, s] of Object.entries(r.byClass))
         lines.push(`| ${countryName(r.country)} | ${cls} | ${s!.rows} | ${percent(s!.recallAt1)} | ${percent(s!.recallAt5)} |`)
     }
-    const misses = report.golden.reports.flatMap(r => r.failures.slice(0, 5).map(f => `- ${countryName(r.country)}, ${f.class}: "${f.q}" ${f.rank ? `ranked ${f.rank}` : 'not found'}`))
+    const misses = report.golden.reports.flatMap(r => r.failures.slice(0, 5).map(f => `- ${countryName(r.country)}, ${f.class}: "${f.q}" ${f.rank ? `ranked ${f.rank}` : 'not found'}${f.got?.length ? `; first: "${f.got[0]!.text}"${f.got[0]!.id ? ` (${f.got[0]!.id})` : ''}` : f.got ? '; no results' : ''}`))
     if (misses.length)
-      lines.push('', 'First misses:', '', ...misses)
+      lines.push('', 'First misses (gate.json has every miss, with what it expected and the first three results):', '', ...misses)
     lines.push('')
   }
   if (report.coverage?.countries.length) {

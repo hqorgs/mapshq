@@ -47,7 +47,12 @@ export interface GoldenReport {
   byClass: Partial<Record<GoldenClass, ClassScore>>
   /** Median characters typed before the expected result is in the top five, over clean rows. */
   medianKeystrokes: number | null
-  failures: Array<{ q: string, class: GoldenClass, rank: number | null, pinned: boolean }>
+  /**
+   * Each row that missed: its rank (null when not in the results), what it
+   * expected, and the results that came back (up to three), so a miss can be
+   * read without the release that produced it.
+   */
+  failures: Array<{ q: string, class: GoldenClass, rank: number | null, pinned: boolean, expected?: string, got?: GoldenHit[] }>
   pinnedFailures: number
 }
 
@@ -173,7 +178,7 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
       if (rank === 1) t.at1++
       if (rank !== null && rank <= 5) t.at5++
       if (rank === null || rank > (row.maxRank ?? 1))
-        failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned })
+        failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned, expected: row.expectId ?? row.expectText, got: hits.slice(0, 3).map(h => ({ id: h.id, text: h.text })) })
       if (options.keystrokes && row.class === 'clean') {
         const k = await keystrokesToTop5(row, search)
         if (k !== null) keystrokes.push(k)
