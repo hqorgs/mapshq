@@ -955,7 +955,7 @@ const mapshq = {
    * `email` through CommsHQ and reported to BugHQ.
    */
   ops: {
-    email: env.MAPS_OPS_EMAIL || env.MAPS_REFRESH_REPORT_EMAIL || '',
+    email: env.ALERTS_EMAIL || env.MAPS_REFRESH_REPORT_EMAIL || '',
     /** The topics `/api/ops/alarms` accepts messages from; anything else is refused. */
     alarmTopicArns: ['arn:aws:sns:us-east-1:703490717390:mapshq-production-alarms'],
   },

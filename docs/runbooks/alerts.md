@@ -1,14 +1,15 @@
 # Alarms and budget alerts (#96)
 
-Every infrastructure alert reaches ops the same two ways: a mail to `MAPS_OPS_EMAIL` through
-CommsHQ, and an `InfrastructureAlertError` in BugHQ beside the application's errors
-(`app/Ops/alerts.ts`). A cleared CloudWatch alarm or a resource back under its threshold is mailed
-as `[MapsHQ RESOLVED]` and not reported.
+Every infrastructure alert reaches ops the same three ways: a mail to `ALERTS_EMAIL` (alerts@stacksjs.com) through
+CommsHQ, a post to the #alerts Discord channel (`ALERTS_DISCORD_WEBHOOK_URL`, through Stacks' `sendAlert`), and an
+`InfrastructureAlertError` in BugHQ beside the application's errors (`app/Ops/alerts.ts`). Both settings are the
+app's `notification.alerts` config. A cleared CloudWatch alarm or a resource back under its threshold is mailed and
+posted as `[MapsHQ RESOLVED]` and not reported.
 
 Three paths lead there:
 
 - **CloudWatch alarms and AWS budgets** notify the SNS topic `mapshq-production-alarms`
-  (us-east-1). Its one subscriber is `POST https://mapshq.org/api/ops/alarms`
+  (us-east-1). Its subscribers are alerts@stacksjs.com, mailed by SNS directly, and `POST https://mapshq.org/api/ops/alarms`
   (`app/Actions/Ops/AlarmNotificationAction.ts`), which accepts only messages SNS signed for that
   topic, confirms the subscription itself, and raises the alert. All of it is declared in
   `config/cloud.ts` and converged by every deploy (`compute.monitoring.alarms`, `budget`,
@@ -123,6 +124,6 @@ with a small `budgetBytes`).
 
 ### Record
 
-| Alarm | Forced | Mail | BugHQ |
-|---|---|---|---|
-| _filled in by the #96 drill_ | | | |
+| Alarm | Forced | Mail | Discord | BugHQ |
+|---|---|---|---|---|
+| _filled in by the #96 drill_ | | | | |

@@ -39,11 +39,13 @@ describe('alarm-topic messages (#96)', () => {
     expect(alert).toMatchObject({ source: 'budget', state: 'alarm', name: 'ts-cloud-mapshq.build-region', runbook: 'alerts.md#build-region-budget' })
   })
 
-  it('mails every alert and reports only the ones in alarm to BugHQ', async () => {
+  it('mails and posts every alert and reports only the ones in alarm to BugHQ', async () => {
     const mailed: string[] = []
+    const posted: string[] = []
     const reported: string[] = []
     const deps = {
       mail: async (_to: string, payload: ReturnType<typeof infrastructureAlertPayload>) => { mailed.push(payload.subject); return true },
+      post: async (alert: { title: string, state: string }) => { posted.push(`${alert.state} ${alert.title}`); return true },
       report: (error: Error) => { reported.push(error.message) },
     }
     const alarm = alertFromSnsNotification(undefined, cpuAlarm)!
@@ -51,14 +53,15 @@ describe('alarm-topic messages (#96)', () => {
     const previous = config.mapshq.ops.email
     config.mapshq.ops.email = 'ops@mapshq.test'
     try {
-      expect(await raiseAlert(alarm, deps)).toEqual({ mailed: true, reported: true })
-      expect(await raiseAlert({ ...alarm, state: 'ok' }, deps)).toEqual({ mailed: true, reported: false })
+      expect(await raiseAlert(alarm, deps)).toEqual({ mailed: true, posted: true, reported: true })
+      expect(await raiseAlert({ ...alarm, state: 'ok' }, deps)).toEqual({ mailed: true, posted: true, reported: false })
     }
     finally {
       config.mapshq.ops.email = previous
     }
     expect(mailed[0]).toStartWith('[MapsHQ ALERT] mapshq-production-box-cpu')
     expect(mailed[1]).toStartWith('[MapsHQ RESOLVED]')
+    expect(posted).toEqual([`alarm ${alarm.title}`, `ok ${alarm.title}`])
     expect(reported).toEqual([alarm.title])
   })
 

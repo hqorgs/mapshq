@@ -823,9 +823,15 @@ const envSchema = defineEnv({
     default: '',
   },
 
-  // Where infrastructure alerts are mailed (#96): CloudWatch alarms, budgets
-  // and failed backups. Empty falls back to MAPS_REFRESH_REPORT_EMAIL.
-  MAPS_OPS_EMAIL: {
+  // Where operational alerts go (#96): CloudWatch alarms, budgets, failed
+  // backups and host checks. The same two settings in every Stacks app, so
+  // they all reach one inbox (alerts@stacksjs.com) and one Discord channel.
+  ALERTS_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  ALERTS_DISCORD_WEBHOOK_URL: {
     validation: schema.string(),
     default: '',
   },

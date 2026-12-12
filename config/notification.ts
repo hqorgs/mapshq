@@ -1,4 +1,5 @@
 import type { NotificationConfig } from '@stacksjs/types'
+import { env } from '@stacksjs/env'
 
 /**
  * **Notification Configuration**
@@ -29,6 +30,18 @@ export default {
   tracking: {
     enabled: true,
     body: true,
+  },
+
+  /**
+   * **Alerts** (app/Ops/alerts.ts)
+   *
+   * Where infrastructure alerts go: alarms, budget thresholds, failed backups
+   * and host resource checks. Mailed to `email` and posted to the Discord
+   * channel behind `discord.webhookUrl`; both are set per environment.
+   */
+  alerts: {
+    email: env.ALERTS_EMAIL || '',
+    discord: { webhookUrl: env.ALERTS_DISCORD_WEBHOOK_URL || '' },
   },
 
   /**

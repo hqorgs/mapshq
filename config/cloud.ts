@@ -222,7 +222,13 @@ export const tsCloud: TsCloudConfig = {
           // Bytes the host sends in an hour. Cloudflare serves the cached
           // bulk, so a scrape or a runaway sync shows here first.
           networkOut: { gigabytes: 20 },
-          notify: { endpoints: [`https://${domain}/api/ops/alarms`] },
+          // Mailed straight to the alerts inbox by SNS, and posted to the app,
+          // which mails it again with context, reports it to BugHQ and posts
+          // it to Discord. The direct mail still arrives when the app is down.
+          notify: {
+            emails: env.ALERTS_EMAIL ? [env.ALERTS_EMAIL] : [],
+            endpoints: [`https://${domain}/api/ops/alarms`],
+          },
         },
       },
       proxy: {
