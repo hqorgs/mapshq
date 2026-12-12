@@ -124,6 +124,21 @@ with a small `budgetBytes`).
 
 ### Record
 
+Drill of 2026-12-12 (#96). "SNS mail" is the topic's own email subscription to the alert address;
+"CommsHQ mail" is the app's alert mail from `raiseAlert`. Times are UTC.
+
 | Alarm | Forced | Mail | Discord | BugHQ |
 |---|---|---|---|---|
-| _filled in by the #96 drill_ | | | | |
+| `mapshq-production-box-cpu` | `set-alarm-state` 00:50:18, back to OK 00:51:28 | SNS mail: ALARM and OK arrived. CommsHQ mail: failed, no `COMMSHQ_KEY` | ALARM and OK posted | not connected (no `BUGHQ_KEY`) |
+| `mapshq-production-box-instance-status-check` | 00:50:39, OK 00:51:35 | SNS mail: both arrived. CommsHQ mail: failed, no key | both posted | not connected |
+| `mapshq-production-box-network-out` | 00:51:00, OK 00:51:47 | SNS mail: both arrived. CommsHQ mail: failed, no key | both posted | not connected |
+| `mapshq-production-box-system-status-check` | 00:51:21, OK 00:51:58 | SNS mail: both arrived. CommsHQ mail: failed, no key | both posted | not connected |
+| `ts-cloud-mapshq` budget | drill message published to the topic, 01:43:21 | SNS mail arrived. CommsHQ mail: failed, no key | posted | not connected |
+| `ts-cloud-mapshq.build-region` budget | drill message published to the topic, 01:43:22 | SNS mail arrived. CommsHQ mail: failed, no key | posted | not connected |
+| Host memory (`CheckHostResourcesJob`) | dispatched with `{ memoryPercent: 1 }`, 01:44:05 | CommsHQ mail: failed, no key | posted | not connected |
+| Typesense memory (`CheckTypesenseMemoryJob`) | dispatched with `{ budgetBytes: 1 MiB }`, 01:44:05 | CommsHQ mail: failed, no key | posted | not connected |
+
+Both budgets exist as declared: `ts-cloud-mapshq` ($50 a month, 80% actual and 100% forecast) and
+`ts-cloud-mapshq.build-region` ($15 a month in us-west-2, 50% and 100% actual). Both are filtered to
+`Project=mapshq` and notify the alarm topic. Still open: CommsHQ mail and BugHQ, which need
+`./buddy hq:connect commshq bughq --env production`; rerun the rows above once that is done.
