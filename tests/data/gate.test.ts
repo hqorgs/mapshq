@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { shardOf } from '../../app/Data/Clustering'
-import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, renderGateMarkdown, runGate } from '../../app/Data/Gate'
+import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, renderGateMarkdown, runGate, summariseLatency } from '../../app/Data/Gate'
 import { buildManifest } from '../../app/Data/Manifest'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { buildAddressStore } from '../../app/Search/tier2/build'
@@ -164,5 +164,15 @@ describe('release gate: golden queries and the verdict (#40)', () => {
     finally {
       writeFileSync(shard, original)
     }
+  })
+})
+
+describe('gate search latency (#38)', () => {
+  it('summarises the gate\'s search timings with the slowest queries', () => {
+    const timings = Array.from({ length: 100 }, (_, i) => ({ q: `q${i}`, ms: i + 1 }))
+    const latency = summariseLatency('typesense', timings)!
+    expect(latency).toMatchObject({ engine: 'typesense', queries: 100, p50Ms: 51, p95Ms: 96, maxMs: 100 })
+    expect(latency.slowest.map(s => s.q)).toEqual(['q99', 'q98', 'q97', 'q96', 'q95'])
+    expect(summariseLatency('typesense', [])).toBeUndefined()
   })
 })

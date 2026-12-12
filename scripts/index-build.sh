@@ -99,6 +99,10 @@ TYPESENSE_HOST=127.0.0.1
 TYPESENSE_PORT=8108
 TYPESENSE_PROTOCOL=http
 TYPESENSE_API_KEY=$ts_key
+# The gate judges whether answers are right, not how fast they come (latency
+# is the B2 benchmark's and the SLOs'): the serving host's 100 ms fail-fast
+# would abort a whole build on one slow typo query against a fresh index.
+MAPS_TYPESENSE_TIMEOUT_MS=10000
 ${MAPS_BUILD_OVERTURE:+MAPS_OVERTURE_RELEASE=$MAPS_BUILD_OVERTURE}
 ${MAPS_BUILDER_HOURLY_COST:+MAPS_BUILDER_HOURLY_COST=$MAPS_BUILDER_HOURLY_COST}
 EOF

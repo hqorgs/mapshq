@@ -71,6 +71,34 @@ export interface GateReport {
   golden: { reports: GoldenReport[], verdict: GoldenVerdict, countriesWithoutQueries: string[] } | null
   /** The round-trip coverage QA (#43); written separately as `coverage.json`. */
   coverage: CoverageQaReport | null
+  /** How long the gate's searches took against the loaded release (suggest end to end); absent when none ran. */
+  latency?: SearchLatency
+}
+
+/** Search timings: what the release's engine took to answer the gate's queries. */
+export interface SearchLatency {
+  engine: string
+  queries: number
+  p50Ms: number
+  p95Ms: number
+  maxMs: number
+  /** The five slowest queries. */
+  slowest: Array<{ q: string, ms: number }>
+}
+
+/** Summarise per-query timings. */
+export function summariseLatency(engine: string, timings: ReadonlyArray<{ q: string, ms: number }>): SearchLatency | undefined {
+  if (!timings.length) return undefined
+  const sorted = timings.map(t => t.ms).sort((a, b) => a - b)
+  const at = (p: number): number => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!)
+  return {
+    engine,
+    queries: timings.length,
+    p50Ms: at(0.5),
+    p95Ms: at(0.95),
+    maxMs: Math.round(sorted[sorted.length - 1]!),
+    slowest: [...timings].sort((a, b) => b.ms - a.ms).slice(0, 5).map(t => ({ q: t.q, ms: Math.round(t.ms) })),
+  }
 }
 
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
@@ -168,13 +196,15 @@ export type ReleaseSearch = (q: string, params?: { proximity?: { lat: number, ln
  * read-only, every query going through `suggest`. The index is dropped
  * afterwards.
  */
-export async function withReleaseSearch<T>(index: StreetIndex, release: string, dir: string, fn: (search: ReleaseSearch) => Promise<T>): Promise<T> {
+export async function withReleaseSearch<T>(index: StreetIndex, release: string, dir: string, fn: (search: ReleaseSearch) => Promise<T>, timings?: Array<{ q: string, ms: number }>): Promise<T> {
   await loadRelease(index, release, dir)
   const store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 2_000 })
   try {
     const deps = { index, store, release, attribution: () => '' }
     return await fn(async (q, params = {}) => {
+      const started = performance.now()
       const { body } = await suggest({ q, params: { limit: 5, ...(params.proximity ? { proximity: params.proximity } : {}), ...(params.countries ? { countries: params.countries } : {}), ...(params.types ? { types: params.types } : {}) } }, deps, { ...suggestConfig(), deadlineMs: 10_000 })
+      timings?.push({ q, ms: performance.now() - started })
       return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text, confidence: (r.properties as { confidence?: string } | undefined)?.confidence }))
     })
   }
@@ -255,6 +285,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const warnings = [...counts.warnings]
   let golden: GateReport['golden'] = null
   let coverage: CoverageQaReport | null = null
+  const timings: Array<{ q: string, ms: number }> = []
   const countries = goldenCountries(input.manifest.countries, input.expected)
   if ((input.golden || input.coverage) && !structure.length) {
     const release = `gate-${input.manifest.release}`
@@ -277,7 +308,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
             now: input.now,
           })
         }
-      })
+      }, timings)
     }
     if (goldenInput && !golden)
       golden = { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }
@@ -308,6 +339,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
     structure,
     golden,
     coverage,
+    ...(timings.length ? { latency: summariseLatency((input.golden?.index ?? input.coverage!.index).engine, timings) } : {}),
   }
 }
 
@@ -322,6 +354,8 @@ export function renderGateMarkdown(report: GateReport): string {
   const verdict = report.passed ? 'passed' : report.override ? 'failed, accepted by override' : 'failed'
   lines.push(`# Release gate: ${report.release} ${verdict}`, '')
   lines.push(`Checked ${report.at}${report.previous ? ` against ${report.previous}` : ', the first release (no counts to compare)'}.`, '')
+  if (report.latency)
+    lines.push(`Searches: ${report.latency.queries} on ${report.latency.engine}, median ${report.latency.p50Ms} ms, 95th percentile ${report.latency.p95Ms} ms, slowest ${report.latency.maxMs} ms (${report.latency.slowest.map(s => `"${s.q}" ${s.ms} ms`).join(', ')}).`, '')
   if (report.override)
     lines.push(`**Override:** ${report.override.reason}`, '')
   if (report.failures.length) {
