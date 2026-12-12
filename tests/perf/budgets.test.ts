@@ -351,21 +351,33 @@ describe('performance budgets (#130)', () => {
       return html.slice(start, html.indexOf('>', at) + 1)
     }
 
-    /** What the page's setup was handed for `name`, as the server-data bridge writes it. */
-    function bridged(scripts: string, name: string): string {
-      return scripts.match(new RegExp(`var ${name} = ([^\\n]{0,160})`))?.[1] ?? '(not bridged)'
+    /**
+     * What the page's setup was handed for `name`, as the server-data bridge
+     * writes it: inline, or (stx 0.2.1030) read by key from the page's own
+     * client payload, in which case it is the JSON in that payload.
+     */
+    function bridged(html: string, scripts: string, name: string): string {
+      const written = scripts.match(new RegExp(`var ${name} = ([^\\n]{0,400})`))?.[1]
+      if (!written)
+        return '(not bridged)'
+      const key = written.match(/^JSON\.parse\(.*\bdata-stx-client-payload\b.*\)\[("[0-9a-f]+")\]\);$/)?.[1]
+      if (!key)
+        return written.slice(0, 160)
+      const payload = html.match(/<script\b[^>]*\bdata-stx-client-payload\b[^>]*>([\s\S]*?)<\/script>/)?.[1]
+      const value = payload ? (JSON.parse(payload) as Record<string, string>)[JSON.parse(key) as string] : undefined
+      return value === undefined ? '(not in the client payload)' : value.slice(0, 160)
     }
 
     it('/dashboard/billing', async () => {
       const { html, scripts } = await served('/dashboard/billing')
-      const report = `panel ${openingTag(html, 'data-billing="forbidden"')}; refusal ${bridged(scripts, 'refusal')}; gate ${bridged(scripts, 'gate')}`
+      const report = `panel ${openingTag(html, 'data-billing="forbidden"')}; refusal ${bridged(html, scripts, 'refusal')}; gate ${bridged(html, scripts, 'gate')}`
       expect(report).toContain('x-no-cloak')
       expect(report).toContain('refusal {')
     }, 30_000)
 
     it('/dashboard/settings/profile', async () => {
       const { html, scripts } = await served('/dashboard/settings/profile')
-      const report = `panel ${openingTag(html, 'data-profile="account"')}; me ${bridged(scripts, 'me')}`
+      const report = `panel ${openingTag(html, 'data-profile="account"')}; me ${bridged(html, scripts, 'me')}`
       expect(report).toContain('x-no-cloak')
       expect(report).toContain('me {')
     }, 30_000)
