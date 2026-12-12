@@ -557,6 +557,8 @@ const mapshq = {
    * below its committed baseline (tests/golden/baseline.json) before failing.
    */
   golden: {
+    /** Where the `<cc>.jsonl` files live: what the release gate, the canary and the coverage examples read. */
+    dir: 'tests/golden',
     thresholds: { clean: 0.95, typo: 0.85 },
     tolerance: 0.01,
   },

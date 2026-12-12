@@ -7,6 +7,7 @@
 import type { GoldenHit, GoldenRow, GoldenSearch } from './golden'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { config } from '@stacksjs/config'
 import { suggest } from './suggest'
 import { suggestConfig, suggestDeps } from './runtime'
 
@@ -29,7 +30,7 @@ export function readGoldenFile(file: string): GoldenRow[] {
  * release against. Never `sample.jsonl`, whose fixture ids no real release has:
  * the gate failed Germany on them at 50% recall.
  */
-export function goldenRowsFor(country: string, dir = GOLDEN_DIR): GoldenRow[] {
+export function goldenRowsFor(country: string, dir: string = config.mapshq.golden?.dir ?? GOLDEN_DIR): GoldenRow[] {
   if (!existsSync(dir))
     return []
   const code = country.toUpperCase()

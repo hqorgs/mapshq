@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { config, installRequestContext } from '@stacksjs/config'
@@ -96,6 +96,7 @@ async function page(view: string, params: Record<string, string> = {}): Promise<
 
 describe('public coverage (#128)', () => {
   const pointerBefore = config.mapshq.release.pointer
+  const goldenDirBefore = config.mapshq.golden.dir
   const scratch = mkdtempSync(join(tmpdir(), 'coverage-page-'))
   let auth: Record<string, string> = {}
   let restoreIndex: () => Promise<void> = async () => {}
@@ -127,6 +128,13 @@ describe('public coverage (#128)', () => {
     restoreIndex = await activateSampleRelease(index, 'cov-sample')
     // A pointer of this file's own, so a developer's local release never leaks in.
     config.mapshq.release.pointer = join(scratch, 'current.json')
+    // The sample release's own golden rows (tests/golden/sample.jsonl, whose ids
+    // only the fixture has), as the per-country file the examples read.
+    const goldenDir = join(scratch, 'golden')
+    mkdirSync(goldenDir, { recursive: true })
+    const sampleRows = readFileSync(resolve(import.meta.dir, '../golden/sample.jsonl'), 'utf8').split('\n').filter(l => l.includes('"country":"FR"'))
+    writeFileSync(join(goldenDir, 'fr.jsonl'), `${sampleRows.join('\n')}\n`)
+    config.mapshq.golden.dir = goldenDir
     goLive('cov-r1')
     reloadCredits()
     clearCoverageReport()
@@ -137,6 +145,7 @@ describe('public coverage (#128)', () => {
   afterAll(async () => {
     await restoreIndex()
     config.mapshq.release.pointer = pointerBefore
+    config.mapshq.golden.dir = goldenDirBefore
     setAddressStore(null, undefined)
     clearCoverageReport()
     clearCountryExamples()
