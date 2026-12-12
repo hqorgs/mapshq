@@ -10,7 +10,11 @@ import { join } from 'node:path'
 import { suggest } from './suggest'
 import { suggestConfig, suggestDeps } from './runtime'
 
-/** `<cc>.jsonl` per country, plus `sample.jsonl` (rows of several countries). */
+/**
+ * `<cc>.jsonl` per country, sampled from real releases, plus `sample.jsonl`:
+ * hand-written rows whose ids belong to the unit tests' in-memory fixture,
+ * which only the unit tests read (`tests/unit/search/golden.test.ts`).
+ */
 export const GOLDEN_DIR = 'tests/golden'
 /** Per-country recall the suite must not fall below (`judgeGolden`'s baseline). */
 export const GOLDEN_BASELINE = join(GOLDEN_DIR, 'baseline.json')
@@ -19,13 +23,18 @@ export function readGoldenFile(file: string): GoldenRow[] {
   return readFileSync(file, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l) as GoldenRow)
 }
 
-/** The clean rows for `country` from every golden file, pinned rows first. */
+/**
+ * The clean rows for `country` from its `<cc>.jsonl`, pinned rows first: what
+ * the release gate, the publish canary and the coverage examples check a real
+ * release against. Never `sample.jsonl`, whose fixture ids no real release has:
+ * the gate failed Germany on them at 50% recall.
+ */
 export function goldenRowsFor(country: string, dir = GOLDEN_DIR): GoldenRow[] {
   if (!existsSync(dir))
     return []
   const code = country.toUpperCase()
   const rows = readdirSync(dir)
-    .filter(f => /^(?:[a-z]{2}|sample)\.jsonl$/.test(f))
+    .filter(f => /^[a-z]{2}\.jsonl$/.test(f))
     .sort()
     .flatMap(f => readGoldenFile(join(dir, f)))
     .filter(r => r.class === 'clean' && r.country?.toUpperCase() === code)

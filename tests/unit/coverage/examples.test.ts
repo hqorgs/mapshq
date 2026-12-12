@@ -1,5 +1,8 @@
 import type { GoldenRow, GoldenSearch } from '../../../app/Search/golden'
 import { afterEach, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { clearCountryExamples, countryExamples, MAX_EXAMPLES } from '../../../app/Coverage/examples'
 import { goldenRowsFor } from '../../../app/Search/goldenSearch'
 import { setAddressStore } from '../../../app/Search/runtime'
@@ -64,7 +67,24 @@ describe('example queries on a coverage page (#128)', () => {
     const rows = goldenRowsFor('fr')
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.every(r => r.country === 'FR' && r.class === 'clean')).toBe(true)
-    expect(rows[0]!.pinned).toBe(true)
     expect(new Set(rows.map(r => r.q)).size).toBe(rows.length)
+
+    const dir = mkdtempSync(join(tmpdir(), 'golden-rows-'))
+    try {
+      const line = (r: Partial<GoldenRow>) => JSON.stringify({ class: 'clean', country: 'FR', ...r })
+      writeFileSync(join(dir, 'fr.jsonl'), [line({ q: 'a', expectText: 'A' }), line({ q: 'b', expectText: 'B', pinned: true }), line({ q: 'a', expectText: 'A' })].join('\n'))
+      expect(goldenRowsFor('FR', dir).map(r => [r.q, r.pinned ?? false])).toEqual([['b', true], ['a', false]])
+    }
+    finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('never reads the unit fixture\'s sample.jsonl, whose ids no real release has', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'golden-rows-'))
+    try {
+      writeFileSync(join(dir, 'sample.jsonl'), JSON.stringify({ q: 'hauptstrasse 14 berlin', class: 'clean', country: 'DE', expectId: 'mhq:address:2001:14' }))
+      expect(goldenRowsFor('DE', dir)).toEqual([])
+      expect(goldenRowsFor('DE').some(r => r.expectId?.startsWith('mhq:address:2001:'))).toBe(false)
+    }
+    finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

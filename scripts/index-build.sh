@@ -134,10 +134,16 @@ bun -e '
   for (const row of rows) console.log(`[index-build] build ${row.id} ${row.release}: ${row.status}${row.error ? ` (${String(row.error).slice(0, 300)})` : ""}`)
 ' "$work/builder.sqlite" "$JOB_ARTIFACT_DIR" || true
 
-# A failed run uploads no artifacts, only its log: put each release's gate
-# report in it, so every failure the gate found can be read afterwards.
+# Each release's gate reports go with the run, pass or fail: the job runner
+# uploads $JOB_ARTIFACT_DIR either way (ts-cloud 0.16.181), and gate.json holds
+# every miss, where gate.md lists the first few. The summary also goes in the log.
 for report in "$work"/releases/*/gate.md; do
   [ -f "$report" ] || continue
+  dir=$(dirname "$report"); release=$(basename "$dir")
+  mkdir -p "$JOB_ARTIFACT_DIR/gate/$release"
+  for file in gate.json gate.md coverage.json; do
+    [ -f "$dir/$file" ] && cp "$dir/$file" "$JOB_ARTIFACT_DIR/gate/$release/$file"
+  done
   echo "[index-build] ${report#"$work"/releases/}:"
   cat "$report"
 done
