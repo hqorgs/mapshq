@@ -9,6 +9,7 @@ import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/t
 import { clearProjectTeamCache } from '../../../app/Support/projects'
 import { roleCan } from '../../../app/Support/team-permissions'
 import { dashboardGroups } from '../../../resources/data/navigation'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -67,7 +68,7 @@ describe('projects page (#125): rendering', () => {
       expect(tag).toContain('canManage()')
     }
     const viewers = config.mapshq.teamPermissions['keys.view'].map(r => `${r}s`)
-    expect(html).toContain(`var viewersText = ${JSON.stringify(`${viewers.slice(0, -1).join(', ')} and ${viewers.at(-1)}`)}`)
+    expect(clientData(html).viewersText).toBe(`${viewers.slice(0, -1).join(', ')} and ${viewers.at(-1)}`)
   })
 
   it('warns in the archive dialog that every key of the project is revoked, within the key cache TTL', () => {

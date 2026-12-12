@@ -6,6 +6,7 @@ import { actingAs } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import { auditBilling } from '../../../app/Support/audit'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -44,7 +45,7 @@ describe('audit log page (#125): rendering', () => {
 
   beforeAll(async () => {
     html = await renderPage()
-    families = JSON.parse(/var families = (\[.*?\]);/.exec(html)![1]!)
+    families = clientData(html).families as Array<{ value: string, label: string }>
   }, 120_000)
 
   it('renders on the dashboard layout with the audit nav item active, behind auth', async () => {
@@ -67,7 +68,7 @@ describe('audit log page (#125): rendering', () => {
     expect(html).toMatch(/if \(!can\(["']audit\.view["']\)\)/)
     const auditors = config.mapshq.teamPermissions['audit.view'].map(role => `${role}s`).join(' and ')
     expect(auditors).toBe('owners and admins')
-    expect(html).toContain(`var auditors = ${JSON.stringify(auditors)}`)
+    expect(clientData(html).auditors).toBe(auditors)
   })
 
   it('builds the list and the export from the same filters', () => {

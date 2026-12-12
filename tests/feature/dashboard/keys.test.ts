@@ -8,6 +8,7 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import { KEY_SCOPES, PUBLISHABLE_SCOPES } from '../../../app/Support/apiKeys'
 import { roleCan } from '../../../app/Support/team-permissions'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: Team } = await import('@stacksjs/defaults/app/Models/Team.ts' as string) as { default: any }
@@ -81,7 +82,7 @@ describe('API keys page (#122): rendering', () => {
     expect(html).toContain(':data="key.usage_14d || []"')
     // The total links to the overview narrowed to the key (#121).
     expect(html).toContain('`/dashboard?key=${encodeURIComponent(key.id)}`')
-    expect(html).toContain(`"overlapChoices":${JSON.stringify(config.mapshq.keys.rotationOverlapChoices)}`)
+    expect((clientData(html).keyRules as { overlapChoices: number[] }).overlapChoices).toEqual([...config.mapshq.keys.rotationOverlapChoices])
   })
 
   it('states the key-cache TTL and rotation overlap from config, and the scopes the API accepts', () => {
@@ -89,10 +90,11 @@ describe('API keys page (#122): rendering', () => {
     expect(ttl).toBe(30)
     expect(html).toContain('takes effect everywhere within 30 seconds')
     expect(config.mapshq.keys.rotationOverlapSeconds).toBe(86_400)
-    expect(html).toContain('overlapText = "24 hours"')
-    expect(html).toContain(`"scopes":${JSON.stringify(KEY_SCOPES)}`)
-    expect(html).toContain(`"publishableScopes":${JSON.stringify(PUBLISHABLE_SCOPES)}`)
-    expect(html).toContain(`"maxPerProject":${config.mapshq.keys.maxPerProject}`)
+    expect(clientData(html).overlapText).toBe('24 hours')
+    const keyRules = clientData(html).keyRules as { scopes: string[], publishableScopes: string[], maxPerProject: number }
+    expect(keyRules.scopes).toEqual([...KEY_SCOPES])
+    expect(keyRules.publishableScopes).toEqual([...PUBLISHABLE_SCOPES])
+    expect(keyRules.maxPerProject).toBe(config.mapshq.keys.maxPerProject)
   })
 
   it('is behind the auth middleware', async () => {

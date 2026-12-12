@@ -7,6 +7,7 @@ import { actingAs, emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import { roleCan } from '../../../app/Support/team-permissions'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -76,7 +77,7 @@ describe('members page (#125): rendering', () => {
 
   it('offers every role but owner to invite or change to, from config/auth.ts', () => {
     const assignable = (config.auth as any).teams.roles.filter((role: string) => role !== 'owner')
-    expect(html).toContain(`var assignableRoles = ${JSON.stringify(assignable)}`)
+    expect(clientData(html).assignableRoles).toEqual(assignable)
     expect(assignable).not.toContain('owner')
     expect(html).toContain('Nobody is invited as owner: ownership moves only by a transfer')
     expect(html).toMatch(/href="\/dashboard\/settings"[^>]*data-members="transfer"/)
@@ -108,7 +109,7 @@ describe('members page (#125): rendering', () => {
   })
 
   it('tells the role-change dialog what each role can do, from the same matrix', () => {
-    const abilities = JSON.parse(/var roleAbilities = (\{.*?\});/.exec(html)![1]!) as Record<string, string[]>
+    const abilities = clientData(html).roleAbilities as Record<string, string[]>
     for (const role of ROLES)
       expect(abilities[role]!.length).toBe(Object.values(permissions).filter(roles => roles.includes(role)).length)
   })

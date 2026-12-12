@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
+import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
@@ -12,6 +13,7 @@ import Project from '../../../app/Models/Project'
 import { ENDPOINT_OPTIONS } from '../../../app/Billing/labels'
 import { ENDPOINT_METERS } from '../../../app/Models/UsageDaily'
 import { freshBillingState } from '../../fixtures/billing'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -101,7 +103,7 @@ describe('dashboard overview and usage pages (#121)', () => {
       expect(html.overview).toContain('href="/dashboard/billing"')
       expect(html.overview).toContain('data-overview="freshness"')
       // One flush interval plus the report cache (config/mapshq.ts).
-      expect(html.overview).toMatch(/lagSeconds = \d+/)
+      expect(clientData(html.overview).lagSeconds).toBe(Number(config.mapshq.metering.flushSeconds) + Number(config.mapshq.usage.cacheSeconds))
     })
 
     it('charts the period by day only for an account with traffic, from the report it already loaded', () => {

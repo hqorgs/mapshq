@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { createRequestContext } from '@stacksjs/config'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
+import { clientData } from './client-data'
 
 /**
  * The profile page opens on the signed-in person the server already knows
@@ -44,7 +45,7 @@ describe('profile first paint (#125, #130)', () => {
     expect(sentence).toContain('>ada@profile-first-paint.test</strong>')
     expect(sentence).not.toContain('x-cloak')
     // The browser starts from the same person, so it does not ask `/me` again.
-    expect(html).toContain('"email":"ada@profile-first-paint.test"')
+    expect((clientData(html).me as { email?: string } | null)?.email).toBe('ada@profile-first-paint.test')
   })
 
   it('leaves the panel for the browser to reveal when nobody is signed in to the render', async () => {

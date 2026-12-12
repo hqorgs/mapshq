@@ -21,6 +21,7 @@ import {
   teamNameMatches,
   transferCandidates,
 } from '../../../resources/components/SettingsApi'
+import { clientData } from './client-data'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -142,7 +143,7 @@ describe('settings pages (#125): rendering', () => {
 
   it('team settings: spells out what deleting takes, keeps the button disabled until the name matches, and links to billing', () => {
     const ttl = config.auth.apiKeys!.cacheTtlSeconds!
-    expect(html.team).toContain(`var keyCacheSeconds = ${ttl};`)
+    expect(clientData(html.team).keyCacheSeconds).toBe(ttl)
     for (const consequence of [
       'revokes every API key of every project immediately',
       'erases every project with its key records, usage records, overlays, datasets, styles, tilesets, exports and extracts',
@@ -165,8 +166,7 @@ describe('settings pages (#125): rendering', () => {
     expect(html.profile).toContain('Your address changes only when you open that link')
     expect(html.profile).toContain('we email {{ profile().email }} to let you know')
     expect(html.profile).toContain('signs you out on every other device and browser')
-    expect(html.profile).toContain(`"min":${PASSWORD_MIN_LENGTH}`)
-    expect(html.profile).toContain(`"max":${PASSWORD_MAX_LENGTH}`)
+    expect(clientData(html.profile).lengthRule).toEqual({ min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })
     expect(html.profile).toContain('autocomplete="current-password"')
     expect(html.profile).toContain('autocomplete="new-password"')
   })
