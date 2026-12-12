@@ -81,10 +81,10 @@
     "commit-msg": "bun x gitlint --edit \"$1\""
   },
   "devDependencies": {
-    "@actions/expressions": "0.3.61",
-    "@expo-google-fonts/inter": "^0.4.2",
+    "@actions/expressions": "0.3.62",
+    "@expo-google-fonts/inter": "^0.4.3",
     "@stacksjs/components": "0.2.1030",
-    "better-dx": "^0.2.44",
+    "better-dx": "^0.2.47",
     "bun-plugin-stx": "0.2.1030",
     "ts-maps": "latest"
   },
