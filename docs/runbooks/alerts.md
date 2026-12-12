@@ -143,12 +143,15 @@ Both budgets exist as declared: `ts-cloud-mapshq` ($50 a month, 80% actual and 1
 `Project=mapshq` and notify the alarm topic.
 
 After CommsHQ and BugHQ were connected (`buddy hq:connect commshq bughq --env production`,
-57373d8), `mapshq-production-box-cpu` was forced again at 03:13:37 and was OK again at 03:14:23.
+57373d8), `mapshq-production-box-cpu` was forced again at 03:13:37 and was OK again at 03:14:23, and the other three alarms after it.
 All four paths delivered:
 
 | Alarm | Forced | Mail | Discord | BugHQ |
 |---|---|---|---|---|
 | `mapshq-production-box-cpu` | 03:13:37, OK 03:14:23 | SNS mail: ALARM and OK. CommsHQ mail: `[MapsHQ ALERT]` and `[MapsHQ RESOLVED]` from no-reply@mapshq.org, in the inbox | posted | `InfrastructureAlertError: mapshq-production-box-cpu…` at 03:13:39 |
+| `mapshq-production-box-instance-status-check` | 03:14:58 | SNS mail and CommsHQ `[MapsHQ ALERT]` mail arrived | posted | reported |
+| `mapshq-production-box-network-out` | 03:15:04 | SNS mail and CommsHQ mail arrived | posted | reported |
+| `mapshq-production-box-system-status-check` | 03:15:09 | SNS mail and CommsHQ mail arrived | posted | reported |
 
 The other alarms, budgets and checks share this code path from the topic or the job onward
 (`raiseAlert`), so their CommsHQ mail and BugHQ reports go the same way.
