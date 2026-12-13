@@ -1,6 +1,6 @@
 import type { StreetImportDocument } from '../../../app/Data/StreetDocument'
 import type { StreetAddresses } from '../../../app/Search/tier2/build'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -75,7 +75,7 @@ beforeAll(async () => {
     { id: '102', name: 'rue de rivoli', lat: 48.8600, lng: 2.3400, numbers: ['10', '12'] },
     { id: '204', name: 'rue nouvelle', lat: 48.8650, lng: 2.3450, numbers: ['4'] },
   ])
-  expect(buildRedirects(A, B, { release: 'b', previous: 'a' })).toEqual({ kept: 1, moved: 1, gone: 1, carried: 0, expired: 0, rows: 2 })
+  expect(await buildRedirects(A, B, { release: 'b', previous: 'a' })).toEqual({ kept: 1, moved: 1, gone: 1, carried: 0, expired: 0, rows: 2 })
 
   index = new MemoryStreetIndex()
   await index.createRelease('b')
@@ -134,10 +134,37 @@ describe('retrieving ids across releases (#58)', () => {
     }
   })
 
-  it('measures stability following the redirects', () => {
-    const result = releaseStability(A, B)
+  it('measures stability following the redirects', async () => {
+    const result = await releaseStability(A, B)
     expect(result.streets).toMatchObject({ before: 3, kept: 2 })
     // 101:1 and 101:3 follow to 201; 101:5 and 103:2 are gone; 102's two are kept.
     expect(result.addresses).toMatchObject({ before: 6, kept: 4 })
+  })
+})
+
+describe('carrying ids forward on a full release (production: build 2026-12-13.0)', () => {
+  it('streams the street files instead of decompressing each one whole', async () => {
+    // The largest street file of a full release decodes past the longest
+    // string the engine holds ("Cannot create a string longer than
+    // 2147483647 characters"); whole-file decompression stands in for it here.
+    const root = mkdtempSync(join(tmpdir(), 'mapshq-redirects-stream-'))
+    const from = join(root, 'a')
+    const to = join(root, 'b')
+    for (const [dir, id] of [[from, '301'], [to, '302']] as const) {
+      mkdirSync(dir, { recursive: true })
+      const doc = street({ id, name: 'rue de la paix', lat: 48.869, lng: 2.331, numbers: ['1'] })
+      writeFileSync(join(dir, 'streets-fr.jsonl.zst'), Bun.zstdCompressSync(Buffer.from(`${JSON.stringify(doc)}\n`)))
+    }
+    const whole = spyOn(Bun, 'zstdDecompressSync').mockImplementation(() => {
+      throw new RangeError('Cannot create a string longer than 2147483647 characters')
+    })
+    try {
+      expect(await buildRedirects(from, to, { release: 'b', previous: 'a' })).toMatchObject({ kept: 0, moved: 1, gone: 0 })
+      expect((await releaseStability(from, to)).streets.kept).toBe(1)
+    }
+    finally {
+      whole.mockRestore()
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

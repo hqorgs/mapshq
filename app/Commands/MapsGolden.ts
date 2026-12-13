@@ -44,7 +44,7 @@ export default defineCommand((cli) => {
           if (!pointer) throw new Error('no active release; run buddy maps:sample --load or buddy maps:load first')
           const mode = GOLDEN_SAMPLE_MODES.find(m => m === (options.mode ?? 'address'))
           if (!mode) throw new Error(`--mode must be one of ${GOLDEN_SAMPLE_MODES.join(', ')}`)
-          const rows = sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed, mode })
+          const rows = await sampleGoldenRows(pointer.dir, { country: options.country, count: Number(options.sample), seed, mode })
           mkdirSync(GOLDEN_DIR, { recursive: true })
           const file = join(GOLDEN_DIR, `${options.country.toLowerCase()}.jsonl`)
           writeFileSync(file, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`)

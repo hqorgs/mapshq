@@ -39,7 +39,7 @@ import { foldText } from './normalize'
 import { postcodeDisplay, readPostcode } from './postcodes'
 import { buildHypotheses, selectProfiles } from './Query/hypotheses'
 import { tokenize } from './Query/tokenize'
-import { readStreetDocuments } from './release'
+import { streamStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
@@ -72,11 +72,11 @@ interface SampledStreet { id: string, street: string, locality: string, addresse
 interface Release { streets: SampledStreet[], names: Map<string, number>, areas: Map<string, string> }
 
 /** One streamed pass over the release's documents for `country`. */
-function readRelease(dir: string, country: string): Release {
+async function readRelease(dir: string, country: string): Promise<Release> {
   const streets: SampledStreet[] = []
   const names = new Map<string, number>()
   const areas = new Map<string, string>()
-  for (const doc of readStreetDocuments(dir)) {
+  for await (const doc of streamStreetDocuments(dir)) {
     if (doc.country !== country)
       continue
     if (doc.kind === 'postcode') {
@@ -204,14 +204,14 @@ function postcodeRows(dir: string, country: string, release: Release, count: num
 }
 
 /** `count` clean golden rows for `country` from the release in `dir`. */
-export function sampleGoldenRows(dir: string, options: SampleOptions): GoldenRow[] {
+export async function sampleGoldenRows(dir: string, options: SampleOptions): Promise<GoldenRow[]> {
   const country = options.country.toUpperCase()
   const seed = options.seed ?? 1
   const mode = options.mode ?? 'address'
   if (!GOLDEN_SAMPLE_MODES.includes(mode))
     throw new Error(`unknown golden sample mode ${mode}`)
   storeFile(dir, country)
-  const release = readRelease(dir, country)
+  const release = await readRelease(dir, country)
   if (mode === 'address')
     return addressRows(dir, country, release, options.count, seed)
   if (mode === 'street')

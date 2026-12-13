@@ -222,14 +222,14 @@ function finalizeRedirects(
  * ONLY for the `successorKey`s of dropped `before` documents (~1–2% of the
  * corpus instead of 100%), cutting 20M-street peak RAM from ~15 GB to ~200 MB.
  */
-export function computeRedirectsTwoPass(
-  readBefore: () => Iterable<StreetDocument>,
-  readAfter: () => Iterable<StreetDocument>,
+export async function computeRedirectsTwoPass(
+  readBefore: () => Iterable<StreetDocument> | AsyncIterable<StreetDocument>,
+  readAfter: () => Iterable<StreetDocument> | AsyncIterable<StreetDocument>,
   previous: ReadonlyMap<string, RedirectRow>,
   options: RedirectOptions,
-): { redirects: RedirectMap, counts: RedirectCounts } {
+): Promise<{ redirects: RedirectMap, counts: RedirectCounts }> {
   const afterIds = new CompactIdSet()
-  for (const doc of readAfter())
+  for await (const doc of readAfter())
     afterIds.add(doc.id)
   afterIds.freeze()
 
@@ -244,7 +244,7 @@ export function computeRedirectsTwoPass(
 
   const dropped: Array<{ id: string, key: string, lat: number, lng: number }> = []
   const neededKeys = new Set<string>()
-  for (const doc of readBefore()) {
+  for await (const doc of readBefore()) {
     if (afterIds.has(doc.id)) {
       counts.kept++
       continue
@@ -256,7 +256,7 @@ export function computeRedirectsTwoPass(
 
   if (dropped.length > 0) {
     const byKey = new Map<string, Array<{ id: string, location: { lat: number, lng: number } }>>()
-    for (const doc of readAfter()) {
+    for await (const doc of readAfter()) {
       const key = successorKey(doc)
       if (!neededKeys.has(key))
         continue
@@ -298,9 +298,6 @@ export function computeRedirects(
   previous: ReadonlyMap<string, RedirectRow>,
   options: RedirectOptions,
 ): { redirects: RedirectMap, counts: RedirectCounts } {
-  if (Array.isArray(after))
-    return computeRedirectsTwoPass(() => before, () => after, previous, options)
-
   const afterIds = new CompactIdSet()
   const byKey = new Map<string, Array<Pick<StreetDocument, 'id' | 'location'>>>()
   for (const doc of after) {

@@ -21,7 +21,7 @@ export default defineCommand((cli) => {
       try {
         if (!options.from || !options.to)
           throw new Error('--from and --to are required')
-        const result = releaseStability(releaseDir(options.from), releaseDir(options.to))
+        const result = await releaseStability(releaseDir(options.from), releaseDir(options.to))
         const build = IndexBuild.where('release', options.to).first()
         if (build)
           await build.update({ idStability: JSON.stringify({ from: options.from, ...result }) })

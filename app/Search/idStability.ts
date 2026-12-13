@@ -13,7 +13,7 @@ import { config } from '@stacksjs/config'
 import { join } from 'node:path'
 import type { RedirectCounts, RedirectRow } from './redirects'
 import { CompactIdSet, computeRedirectsTwoPass, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from './redirects'
-import { readStreetDocuments } from './release'
+import { streamStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
@@ -33,9 +33,9 @@ export interface StabilityPart {
 export interface IdStability { streets: StabilityPart, addresses: StabilityPart }
 
 /** Every street and address id a release serves. */
-export function releaseIds(dir: string): IdSet {
+export async function releaseIds(dir: string): Promise<IdSet> {
   const streets = new Set<string>()
-  for (const doc of readStreetDocuments(dir)) streets.add(doc.id)
+  for await (const doc of streamStreetDocuments(dir)) streets.add(doc.id)
   const addresses = new Set<string>()
   for (const file of readdirSync(dir).filter(f => /^addr-[a-z0-9-]+\.sqlite$/.test(f))) {
     const store = openStoreFile(join(dir, file))
@@ -81,9 +81,10 @@ export function idStability(before: IdSet, after: IdSet, redirects: ReadonlyMap<
 }
 
 /** Build `toDir`'s redirect table against the release in `fromDir`, carrying `fromDir`'s own table forward. */
-export function buildRedirects(fromDir: string, toDir: string, meta: { release: string, previous: string, today?: string }): RedirectCounts {
+export async function buildRedirects(fromDir: string, toDir: string, meta: { release: string, previous: string, today?: string }): Promise<RedirectCounts> {
   const options = { today: meta.today ?? new Date().toISOString().slice(0, 10), tombstoneDays: config.mapshq.ids.tombstoneDays }
-  const { redirects, counts } = computeRedirectsTwoPass(() => readStreetDocuments(fromDir), () => readStreetDocuments(toDir), readRedirects(fromDir), options)
+  // Streamed: a full release's largest street file is past the longest string a JS engine holds.
+  const { redirects, counts } = await computeRedirectsTwoPass(() => streamStreetDocuments(fromDir), () => streamStreetDocuments(toDir), readRedirects(fromDir), options)
   writeRedirects(toDir, redirects, meta)
   return counts
 }
@@ -104,7 +105,7 @@ function streetHouseNumbers(hn: Uint8Array): Set<string> {
  * hundreds of millions of `"streetId:houseNumber"` strings into JS Sets, keeping
  * memory bounded (~50 MB) even on full North America + Europe releases.
  */
-export function releaseStability(fromDir: string, toDir: string): IdStability {
+export async function releaseStability(fromDir: string, toDir: string): Promise<IdStability> {
   const redirectsPath = join(toDir, REDIRECTS_FILE)
   const redirectFile = existsSync(redirectsPath) ? openRedirects(redirectsPath) : null
   const followStreet = (id: string): string | undefined => {
@@ -120,10 +121,10 @@ export function releaseStability(fromDir: string, toDir: string): IdStability {
   try {
     // 1. Street stability (Tier 1 ids) using compact BigUint64Array sets (~8 B/id).
     const toStreets = new CompactIdSet()
-    for (const doc of readStreetDocuments(toDir)) toStreets.add(doc.id)
+    for await (const doc of streamStreetDocuments(toDir)) toStreets.add(doc.id)
     toStreets.freeze()
     const fromStreets = new CompactIdSet()
-    for (const doc of readStreetDocuments(fromDir)) fromStreets.add(doc.id)
+    for await (const doc of streamStreetDocuments(fromDir)) fromStreets.add(doc.id)
     fromStreets.freeze()
     let streetsKept = 0
     let streetsPresent = 0

@@ -191,7 +191,7 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   let redirects: AssembleResult['redirects'] = null
   const previous = await previousReleaseDir(build, work)
   if (previous) {
-    const counts = buildRedirects(previous.dir, out, { release, previous: previous.release })
+    const counts = await buildRedirects(previous.dir, out, { release, previous: previous.release })
     redirects = { previous: previous.release, kept: counts.kept, moved: counts.moved, gone: counts.gone }
   }
 

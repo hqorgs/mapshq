@@ -54,8 +54,8 @@ beforeAll(async () => {
 })
 
 describe('golden rows sampled from a release (#59)', () => {
-  it('gives one clean address row per street, expecting that address id, the same every time', () => {
-    const rows = sampleGoldenRows(dir, { country: 'US', count: 10 })
+  it('gives one clean address row per street, expecting that address id, the same every time', async () => {
+    const rows = await sampleGoldenRows(dir, { country: 'US', count: 10 })
     expect(rows.length).toBe(2) // the fixture has two US streets
     for (const row of rows) {
       expect(row.class).toBe('clean')
@@ -64,8 +64,8 @@ describe('golden rows sampled from a release (#59)', () => {
       // The default profile reads a US query as the US: no country needed.
       expect(row.countries).toBeUndefined()
     }
-    expect(sampleGoldenRows(dir, { country: 'US', count: 10 })).toEqual(rows)
-    expect(sampleGoldenRows(dir, { country: 'US', count: 1 }).length).toBe(1)
+    expect(await sampleGoldenRows(dir, { country: 'US', count: 10 })).toEqual(rows)
+    expect((await sampleGoldenRows(dir, { country: 'US', count: 1 })).length).toBe(1)
   })
 
   it('skips streets that share a name and locality, and house numbers the query reader cannot read back (the full US gate)', async () => {
@@ -90,7 +90,7 @@ describe('golden rows sampled from a release (#59)', () => {
         { id: 7003n, addresses: [at('11 HF', 42.34)] },
         { id: 7004n, addresses: [at('11 HF', 42.33), at('12', 42.3301)] },
       ], { outDir: own, shard: 'us' })
-      const rows = sampleGoldenRows(own, { country: 'US', count: 10 })
+      const rows = await sampleGoldenRows(own, { country: 'US', count: 10 })
       expect(rows.map(r => r.q)).toEqual(['12 elm street boston'])
     }
     finally {
@@ -101,26 +101,26 @@ describe('golden rows sampled from a release (#59)', () => {
   it('samples rows the pipeline answers with the expected address first', async () => {
     const index = new MemoryStreetIndex()
     await loadRelease(index, 'golden', dir)
-    for (const row of sampleGoldenRows(dir, { country: 'DE', count: 5 })) {
+    for (const row of await sampleGoldenRows(dir, { country: 'DE', count: 5 })) {
       const { body } = await suggest({ q: row.q, params: { limit: 5 } }, { index, store: null, attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 2000 })
       expect(body.results[0]!.text.toLowerCase()).toContain('hauptstraße')
     }
   })
 
   it('samples a street-level country by street and unit postcode (#26)', async () => {
-    const rows = sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })
+    const rows = await sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })
     // Every street with a name and locality of its own, numbers or not; Long Road is two documents with one name and locality: neither can be first, so neither is sampled.
     expect(rows.filter(r => decodeFeatureId(r.expectId!).kind === 'street').map(r => r.q).sort()).toEqual(['downing street london', 'princes street edinburgh'])
     // EH99 has no area document in the release: left out.
     expect(rows.filter(r => decodeFeatureId(r.expectId!).kind === 'postcode').map(r => r.q).sort()).toEqual(['eh2 2ab', 'eh2 4ad'])
-    expect(sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })).toEqual(rows)
+    expect(await sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street-and-postcode' })).toEqual(rows)
     // An English street query alone is read as the US, so the row asks for Great Britain; a unit postcode never needs to.
     expect(rows.map(r => [r.q, r.countries])).toEqual(expect.arrayContaining([['princes street edinburgh', ['GB']], ['eh2 2ab', undefined]]))
-    expect(sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street' })).toHaveLength(2)
-    expect(sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'postcode' })).toHaveLength(1)
+    expect(await sampleGoldenRows(dir, { country: 'GB', count: 10, mode: 'street' })).toHaveLength(2)
+    expect(await sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'postcode' })).toHaveLength(1)
     // The GB store holds no house numbers (Downing Street's fixture numbers are not in it): no address rows.
-    expect(sampleGoldenRows(dir, { country: 'GB', count: 10 })).toEqual([])
-    expect(() => sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'units' as never })).toThrow(/unknown golden sample mode/)
+    expect(await sampleGoldenRows(dir, { country: 'GB', count: 10 })).toEqual([])
+    await expect(sampleGoldenRows(dir, { country: 'GB', count: 1, mode: 'units' as never })).rejects.toThrow(/unknown golden sample mode/)
 
     // Each row is answered with its expected id first.
     const index = new MemoryStreetIndex()
@@ -141,8 +141,8 @@ describe('golden rows sampled from a release (#59)', () => {
     }
   })
 
-  it('refuses a country with no Tier 2 store in the release', () => {
-    expect(() => sampleGoldenRows(dir, { country: 'FR', count: 1 })).toThrow(/no Tier 2 store for FR/)
+  it('refuses a country with no Tier 2 store in the release', async () => {
+    await expect(sampleGoldenRows(dir, { country: 'FR', count: 1 })).rejects.toThrow(/no Tier 2 store for FR/)
   })
 
   it('samples street-only and unit-postcode golden rows for Great Britain (#26)', async () => {
@@ -233,15 +233,15 @@ describe('golden rows sampled from a release (#59)', () => {
         ],
       })
 
-      const streets = sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'street' })
+      const streets = await sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'street' })
       expect(streets).toHaveLength(2)
       expect(streets.every(r => decodeFeatureId(r.expectId!).kind === 'street')).toBe(true)
 
-      const postcodes = sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'postcode' })
+      const postcodes = await sampleGoldenRows(gbDir, { country: 'GB', count: 5, mode: 'postcode' })
       expect(postcodes).toHaveLength(1)
       expect(postcodes[0]).toMatchObject({ q: 'sw1a 2aa', country: 'GB', expectId: 'mhq:postcode:9101:SW1A2AA' })
 
-      const mixed = sampleGoldenRows(gbDir, { country: 'GB', count: 2, mode: 'street-and-postcode' })
+      const mixed = await sampleGoldenRows(gbDir, { country: 'GB', count: 2, mode: 'street-and-postcode' })
       expect(mixed).toHaveLength(2)
       expect(mixed.map(r => decodeFeatureId(r.expectId!).kind).sort()).toEqual(['postcode', 'street'])
     }

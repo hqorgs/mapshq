@@ -353,7 +353,7 @@ export default defineCommand((cli) => {
 
           const previous = options.previous ?? readPointer()?.release
           if (previous && previous !== options.release && existsSync(releaseDir(previous))) {
-            const counts = buildRedirects(releaseDir(previous), outDir, { release: options.release, previous })
+            const counts = await buildRedirects(releaseDir(previous), outDir, { release: options.release, previous })
             log.info(`Redirects from ${previous}: ${counts.kept.toLocaleString()} ids kept, ${counts.moved.toLocaleString()} merged, ${counts.gone.toLocaleString()} removed, ${counts.carried.toLocaleString()} carried forward`)
           }
 
