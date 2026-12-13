@@ -225,7 +225,8 @@ export async function publishRelease(release: string, options: PublishOptions = 
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
   }
 
-  await activateRelease(release, dir)
+  // Republishing the live release keeps the release it replaced as the rollback target.
+  const { previous } = await activateRelease(release, dir)
   const inProcess = index instanceof MemoryStreetIndex
   let confirmed = false
   if (inProcess) {
@@ -239,8 +240,8 @@ export async function publishRelease(release: string, options: PublishOptions = 
   }
   await setBuildStatus(release, 'published')
   const dropped = await pruneEngineReleases()
-  log.info(`[publish] release ${release} is live (${loaded.load}, ${loaded.documents} documents)${before ? `; ${before.release} kept for rollback` : ''}`)
-  return { release, previous: before?.release ?? null, load: loaded.load, documents: loaded.documents, canary: check, confirmed, dropped }
+  log.info(`[publish] release ${release} is live (${loaded.load}, ${loaded.documents} documents)${previous ? `; ${previous.release} kept for rollback` : ''}`)
+  return { release, previous: previous?.release ?? null, load: loaded.load, documents: loaded.documents, canary: check, confirmed, dropped }
 }
 
 /** `buddy maps:rollback`: back to the release the live one replaced. */

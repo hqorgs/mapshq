@@ -90,6 +90,12 @@ describe('publishing a release on the serving host (#41)', () => {
     expect(await (await addressStore())!.lookupStreets([{ id: '0' }])).toMatchObject({ status: 'ok', release: 'pub-b' })
     // The replaced release stays loaded for rollback.
     expect((await streetIndex().stats()).releases).toEqual(expect.arrayContaining(['pub-a', 'pub-b']))
+
+    // Publishing the live release again (production: a publish that died after
+    // loading) reuses it and keeps pub-a as the rollback target, not itself.
+    const again = await publishRelease('pub-b', { ...options, dir: releaseDirOf('pub-b') })
+    expect(again).toMatchObject({ release: 'pub-b', previous: 'pub-a', load: 'reused' })
+    expect(readPointer()?.previous?.release).toBe('pub-a')
   }, 30_000)
 
   it('aborts on an artifact that does not match its checksum, before anything moves', async () => {
