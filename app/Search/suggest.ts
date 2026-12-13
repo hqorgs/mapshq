@@ -342,6 +342,19 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   lap('tier1')
 
   // 3. Tier 2: probe the top streets of each reading that has a number (skip if addresses are excluded by `types`).
+  // "Top" is the order step 4 will rank them in, less the number it is about to
+  // look up: the engine's own order cuts its text match into bands by rank, so
+  // a street matching every word (1600 Pennsylvania Ave NW, Washington) could
+  // sit below the first `probeStreets` and never have its number found.
+  const queryText = foldText(q)
+  const probeOrder = (hits: readonly StreetHit[]): StreetHit[] =>
+    rank(hits.map(hit => ({ hit })), {
+      hasNumber: false,
+      hasProximity: !!params.proximity,
+      queryText,
+      limit: config.probeStreets,
+      ...(config.rank ? { weights: config.rank } : {}),
+    }).map(r => r.hit)
   const probes: StreetRef[] = []
   const probeKey = (id: string, hn: string): string => `${id}\u0000${hn}`
   const seen = new Set<string>()
@@ -350,7 +363,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
       if (!hn)
         return
-      for (const hit of (hitLists[i] ?? []).filter(x => x.document.kind === 'street').slice(0, config.probeStreets)) {
+      for (const hit of probeOrder((hitLists[i] ?? []).filter(x => x.document.kind === 'street'))) {
         const key = probeKey(hit.document.id, hn)
         if (seen.has(key))
           continue
@@ -455,7 +468,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const ranked = rank(candidates, {
     hasNumber: wantsAddress && hypotheses.some(h => !!h.houseNumber),
     hasProximity: !!params.proximity,
-    queryText: foldText(q),
+    queryText,
     limit: params.limit,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),

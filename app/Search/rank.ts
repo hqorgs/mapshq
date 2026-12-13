@@ -25,6 +25,7 @@
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
 import { foldText } from './normalize'
+import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -153,15 +154,44 @@ export function phraseInQuery(words: readonly string[], phrase: string): boolean
   return false
 }
 
+/** Compass words, written out and shortened, that a street name carries before or after it (`N Main St`, `Pennsylvania Ave NW`). */
+const COMPASS_WORDS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
+
+/**
+ * Whether the name is a phrase of the query, also when the query leaves out
+ * the compass word the name starts or ends with: people write "1600
+ * Pennsylvania Ave", the street is "Pennsylvania Ave NW". Not when the query
+ * names a compass word of its own (then it has to be the street's), and
+ * never down to a single word (`E St NW` stays `e st`).
+ */
+export function nameInQuery(words: readonly string[], name: string): boolean {
+  if (phraseInQuery(words, name))
+    return true
+  const parts = name.split(' ')
+  let from = 0
+  let to = parts.length
+  if (to - from > 2 && COMPASS_WORDS.has(parts[to - 1]!))
+    to--
+  if (to - from > 2 && COMPASS_WORDS.has(parts[from]!))
+    from++
+  if (from === 0 && to === parts.length)
+    return false
+  const core = parts.slice(from, to)
+  // A compass word the query names outside the rest of the name is another street's.
+  if (words.some(w => COMPASS_WORDS.has(w) && !core.includes(w)))
+    return false
+  return phraseInQuery(words, core.join(' '))
+}
+
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
- * (or an alternative name) as a phrase of the query, half for the query
+ * (or an alternative name) as a phrase of the query (`nameInQuery`), half for the query
  * naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  */
 export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'>): number {
   let score = 0
-  if (phraseInQuery(words, doc.name) || doc.name_alt?.some(n => phraseInQuery(words, n)))
+  if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n)))
     score += 0.5
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.

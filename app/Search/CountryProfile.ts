@@ -47,6 +47,13 @@ export interface CountryProfile {
   /** Folded region code to region code. */
   readonly regionCodes: ReadonlyMap<string, string>
   /**
+   * Regions that are one municipality, a city-state: region code (upper case)
+   * to the city's name. Every street in such a region lies in that city, so
+   * clustering lists the city among its localities even where the address
+   * source names only the district (Berlin's give `Mitte`, never `Berlin`).
+   */
+  readonly cityRegions: Readonly<Record<string, string>>
+  /**
    * Display template for one address line. Placeholders: `{number}`,
    * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
    * the separators around them are dropped.
@@ -67,6 +74,8 @@ export interface ProfileDefinition {
   numberPosition: NumberPosition
   template: string
   regions?: Record<string, string>
+  /** See `CountryProfile.cityRegions`. */
+  cityRegions?: Record<string, string>
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
   /** See `CountryProfile.unitMark`. */
@@ -138,6 +147,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     numberSuffixes: new Set(gather(NUMBER_SUFFIXES)),
     regions,
     regionCodes,
+    cityRegions: def.cityRegions ?? {},
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
   }

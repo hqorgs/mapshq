@@ -314,6 +314,19 @@ export function localityList(values: Iterable<string | null | undefined>, profil
   return [...head, ...[...out].filter(v => !head.includes(v)).sort()]
 }
 
+/** The city a city-state region is (`CountryProfile.cityRegions`), for a street in one. */
+function cityOfRegion(row: Pick<DocumentRow, 'region' | 'regions'>, profile: CountryProfile | undefined): string[] {
+  if (!profile)
+    return []
+  const cities = new Set<string>()
+  for (const region of [row.region, ...(row.regions ?? [])]) {
+    const city = region ? profile.cityRegions[region.toUpperCase()] : undefined
+    if (city)
+      cities.add(city)
+  }
+  return [...cities]
+}
+
 /** Bilingual names written `A / B` or `A - B` (Brussels, South Tyrol, Basque Country) give each half. */
 function bilingualHalves(raw: string): string[] {
   const parts = raw.split(/\s+[/–-]\s+/)
@@ -382,7 +395,7 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
     id: row.id,
     name: name || foldText(dLocality),
     name_alt: [...altSet].sort(),
-    locality: localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? [])], profile, dLocality),
+    locality: localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile)], profile, dLocality),
     region: foldedList(row.regions ?? [], row.region ?? undefined),
     postcodes: [...postcodes].sort(),
     country: row.country,

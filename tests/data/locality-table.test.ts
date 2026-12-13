@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
+import { clusterCountry, countryDocsFile, toDocument } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { buildLocalityTable, localityReportFile, MIN_MUNICIPALITY_SHARE, municipalitySourceOf, municipalName, streetMunicipalitiesFile } from '../../app/Data/LocalityTable'
@@ -118,6 +118,25 @@ async function prepare(dir: string): Promise<void> {
 function readDocs(file: string): StreetImportDocument[] {
   return new TextDecoder().decode(zstdDecompressSync(readFileSync(file))).trim().split('\n').map(l => JSON.parse(l) as StreetImportDocument)
 }
+
+describe('a city-state\'s streets name the city (production: "hauptstraße 12 berlin")', () => {
+  const row = (region: string, locality: string) => ({
+    id: '42', country: 'DE', street: 'Unter den Linden', locality, region, postcode: '10117',
+    localities: [locality], postal_cities: null, districts: null, regions: [region], postcodes: ['10117'],
+    n_addr: 40, lat: 52.517, lon: 13.389, min_lon: 13.38, min_lat: 52.51, max_lon: 13.4, max_lat: 52.52, locality_addresses: 4000, source: 'overture-de-be',
+  })
+
+  it('lists Berlin for a Berlin street whose source names only the district, and still shows the district', () => {
+    const doc = toDocument(row('BE', 'Mitte'))
+    expect(doc.locality).toEqual(['mitte', 'berlin'])
+    expect(doc.d_locality).toBe('Mitte')
+  })
+
+  it('adds nothing outside a city-state, and nothing twice', () => {
+    expect(toDocument(row('NW', 'Euskirchen')).locality).toEqual(['euskirchen'])
+    expect(toDocument(row('HH', 'Hamburg')).locality).toEqual(['hamburg'])
+  })
+})
 
 describe('the locality table and clustering (#29)', () => {
   let root: string

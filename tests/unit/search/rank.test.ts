@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { agreementOf, phraseInQuery, rank } from '../../../app/Search/rank'
+import { agreementOf, nameInQuery, phraseInQuery, rank } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -116,6 +116,28 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     const a = at('a', 'church street', 'Dorchester', ['dorchester', 'boston'], 4000)
     const b = at('b', 'church street', 'Boston', ['boston'], 900)
     expect(rank([a, b], plain).map(r => r.hit.document.id)).toEqual(['a', 'b'])
+  })
+
+  it('reads a street whose compass word was left out as named: 1600 Pennsylvania Ave, Washington (production)', () => {
+    // Every Pennsylvania Avenue in a place called or listing Washington matched;
+    // the one in Washington, DC is "pennsylvania ave nw", and people leave out the "nw".
+    const out = rank([
+      at('penn-nc', 'pennsylvania ave', 'Washington', ['washington'], 683786),
+      at('penn-springfield', 'pennsylvania ave', 'Springfield Township', ['springfield township', 'fort washington'], 577224),
+      at('penn-dc', 'pennsylvania ave nw', 'Washington', ['washington', 'district of columbia'], 882283),
+    ], ctx('1600 pennsylvania ave washington'))
+    expect(out[0]!.hit.document.id).toBe('penn-dc')
+  })
+
+  it('leaves out a compass word only when the query names none, and never down to one word', () => {
+    expect(nameInQuery(['1600', 'pennsylvania', 'ave', 'washington'], 'pennsylvania ave nw')).toBe(true)
+    expect(nameInQuery(['12', 'main', 'st'], 'n main st')).toBe(true)
+    // The query names a compass word: it has to be the street's own.
+    expect(nameInQuery(['1600', 'pennsylvania', 'ave', 'se'], 'pennsylvania ave nw')).toBe(false)
+    // E Street NW is "e st", not "st".
+    expect(nameInQuery(['5', 'st', 'washington'], 'e st nw')).toBe(false)
+    expect(nameInQuery(['5', 'e', 'st', 'washington'], 'e st nw')).toBe(true)
+    expect(agreementOf(['pennsylvania', 'ave', 'washington'], { name: 'pennsylvania ave nw', locality: ['washington'], display: { locality: 'Washington' } } as never)).toBe(1)
   })
 
   it('matches a phrase of whole words, the last one possibly half typed', () => {
