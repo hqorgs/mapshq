@@ -127,6 +127,13 @@ there. Otherwise MapsHQ moves to a host of its own:
    imports it into Typesense and points `/data/maps/current.json` at it (#41). Until a release has
    been published, this step has nothing to do.
 
+   A restore host serves one release. Its Typesense is capped for an 8 GiB box (MemoryMax 3800M,
+   `RESTORE_HOST_SERVICES` in `config/cloud.ts`), while a full release takes about 3.1 GB. Publishing
+   a second release there imports it next to the live one, needs about twice that, and would hit
+   the cap and take search down. Typesense cannot see the cap, so nothing stops it. Before
+   publishing a new release on a restore host, move it to a larger instance and raise
+   `memoryHigh`/`memoryMax` there (the HQ host has 7500M/8500M), then deploy.
+
 5. **Check it, then cut over.** On the host, test the dump you restored, so this host has a
    receipt of its own (`/api/health/backup` reads the receipts on the host, and the nightly test
    is up to a day away), then check readiness and the data:

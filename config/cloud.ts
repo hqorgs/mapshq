@@ -34,27 +34,45 @@ const restoreHost = String(env.MAPS_RESTORE_HOST || '')
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
  */
-/** The services a restore host installs: what the HQ host runs for MapsHQ. */
-const RESTORE_HOST_SERVICES: NonNullable<NonNullable<NonNullable<TsCloudConfig['infrastructure']>['compute']>['managedServices']> = {
-  typesense: {
-    version: '30.2',
-    apiKey: env.TYPESENSE_API_KEY || '',
-    dataDir: '/data/typesense',
-    memoryHigh: '3300M',
-    memoryMax: '3800M',
-    threadPoolSize: 2,
-    cacheNumEntries: 1000,
-    flags: {
-      'max-indexing-concurrency': 2,
-      'num-collections-parallel-load': 1,
-      'num-documents-parallel-load': 500,
-      'housekeeping-interval': 60,
-      'db-compaction-interval': 86400,
-      'memory-used-max-percentage': 75,
-      'enable-lazy-filter': true,
-      'max-per-page': 50,
-    },
+type ManagedServices = NonNullable<NonNullable<NonNullable<TsCloudConfig['infrastructure']>['compute']>['managedServices']>
+
+/**
+ * MapsHQ's Typesense. Only MapsHQ uses the one on the HQ host, so MapsHQ owns
+ * it there (`tenantOwned`): every deploy installs and reconciles it, and a
+ * restore host gets the same unit. A restart reloads the whole index (15.5M
+ * documents), which takes minutes, hence the readiness wait.
+ *
+ * On the HQ host (31 GiB) its memory fits two releases side by side, about
+ * 3.1 GB each: `maps:publish` imports the new one while the live one serves,
+ * and a rollback needs the previous one. A restore host keeps ADR 0001's
+ * budget for an 8 GiB box, so it serves one release; publishing there needs a
+ * larger instance.
+ */
+const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
+  version: '30.2',
+  apiKey: env.TYPESENSE_API_KEY || '',
+  dataDir: '/data/typesense',
+  memoryHigh: '7500M',
+  memoryMax: '8500M',
+  threadPoolSize: 2,
+  cacheNumEntries: 1000,
+  flags: {
+    'max-indexing-concurrency': 2,
+    'num-collections-parallel-load': 1,
+    'num-documents-parallel-load': 500,
+    'housekeeping-interval': 60,
+    'db-compaction-interval': 86400,
+    'memory-used-max-percentage': 75,
+    'enable-lazy-filter': true,
+    'max-per-page': 50,
   },
+  readyTimeoutSeconds: 1200,
+  tenantOwned: true,
+}
+
+/** The services a restore host installs: what the HQ host runs for MapsHQ. */
+const RESTORE_HOST_SERVICES: ManagedServices = {
+  typesense: { ...TYPESENSE, memoryHigh: '3300M', memoryMax: '3800M' },
   postgres: true,
   redis: true,
 }
@@ -199,12 +217,13 @@ export const tsCloud: TsCloudConfig = {
       },
 
       // Shared hq-production-app (r8g.xlarge) owns the root/data volumes,
-      // PostgreSQL 16, Redis, and Typesense 30.2 (/data/typesense).
+      // PostgreSQL 16 and Redis. Typesense 30.2 (/data/typesense) there is
+      // MapsHQ's own, reconciled by every deploy.
       webServer: 'rpx',
 
       // On a restore host of its own, MapsHQ runs the services the HQ host
       // otherwise provides, with the same settings (ADR 0001's memory budget).
-      ...(restoreHost ? { managedServices: RESTORE_HOST_SERVICES } : {}),
+      managedServices: restoreHost ? RESTORE_HOST_SERVICES : { typesense: TYPESENSE },
 
       /**
        * CloudWatch alarms on the shared host (#96), put there by every deploy

@@ -64,7 +64,7 @@
     "@stacksjs/env": "^0.75.832",
     "@stacksjs/path": "^0.75.832",
     "@stacksjs/stx": "0.2.1032",
-    "@stacksjs/ts-cloud": "^0.16.183",
+    "@stacksjs/ts-cloud": "^0.16.184",
     "stacks": "^0.75.832"
   },
   "workspaces": [
