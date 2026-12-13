@@ -24,6 +24,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
 import { fetchRelease } from '../Data/Artifacts'
+import { MANIFEST_FILE_KINDS } from '../Data/ArtifactKinds'
 import { canTransition } from '../Data/BuildState'
 import { MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
 import { readinessUrl } from '../Slo/slo'
@@ -75,18 +76,34 @@ export function expectedDocuments(manifest: ReleaseManifest): number {
   return manifest.files.filter(f => TIER1_KINDS.includes(f.kind)).reduce((n, f) => n + (f.rows ?? 0), 0)
 }
 
-/** A release directory with a manifest, fetched from the bucket when it is not on disk, and checked file by file. */
+/**
+ * A release directory with a manifest, fetched from the bucket when it is not
+ * on disk, and checked file by file. A directory an earlier fetch left
+ * incomplete is completed from the bucket (files already right are kept)
+ * before it is checked again.
+ */
 async function verifiedRelease(release: string, dir: string): Promise<ReleaseManifest> {
-  if (!existsSync(join(dir, MANIFEST_FILE))) {
-    if (!config.mapshq.artifacts.bucket)
-      throw new PublishError(`${dir} has no ${MANIFEST_FILE} and no artifacts bucket is configured to fetch it from`)
-    log.info(`[publish] fetching release ${release} from the bucket`)
-    await fetchRelease(release, dir, [...TIER1_KINDS, 'addr', 'addr_manifest', 'prefix', 'redirects', 'info', 'timezones', 'boundaries', 'shapes'])
+  const bucket = !!config.mapshq.artifacts.bucket
+  // Every file the manifest lists: it is checked file by file below, and the
+  // gate and coverage reports are the live release's record too.
+  const fetch = async (why: string) => {
+    log.info(`[publish] fetching release ${release} from the bucket (${why})`)
+    await fetchRelease(release, dir, MANIFEST_FILE_KINDS)
   }
-  const manifest = readManifest(dir)
+  if (!existsSync(join(dir, MANIFEST_FILE))) {
+    if (!bucket)
+      throw new PublishError(`${dir} has no ${MANIFEST_FILE} and no artifacts bucket is configured to fetch it from`)
+    await fetch('not on disk')
+  }
+  let manifest = readManifest(dir)
   if (manifest.release !== release)
     throw new PublishError(`${dir} holds release ${manifest.release}, not ${release}`)
-  const problems = await verifyRelease(dir, manifest)
+  let problems = await verifyRelease(dir, manifest)
+  if (problems.length && bucket) {
+    await fetch(problems.join('; '))
+    manifest = readManifest(dir)
+    problems = await verifyRelease(dir, manifest)
+  }
   if (problems.length)
     throw new PublishError(`release ${release} does not match its manifest: ${problems.join('; ')}`)
   return manifest

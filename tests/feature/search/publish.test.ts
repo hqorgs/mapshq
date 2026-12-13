@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
+import { Storage } from '@stacksjs/storage'
+import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
 import { buildManifest, writeManifest } from '../../../app/Data/Manifest'
 import { streetIndex } from '../../../app/Search/engine'
@@ -127,4 +129,38 @@ describe('publishing a release on the serving host (#41)', () => {
     writeFileSync(config.mapshq.release.pointer, JSON.stringify({ release: 'pub-a', dir: releaseDirOf('pub-a'), activatedAt: new Date().toISOString() }))
     await expect(rollbackRelease(options)).rejects.toThrow(/no previous release/)
   })
+
+  it('fetches every file its manifest lists from the bucket, the gate and coverage reports included', async () => {
+    const artifacts = config.mapshq.artifacts as { bucket: string }
+    const savedBucket = artifacts.bucket
+    Storage.configure(ARTIFACT_DISK, { driver: 'local', root: join(root, 'bucket'), visibility: 'private' })
+    artifacts.bucket = 'releases-test'
+    try {
+      // A release as the builder uploads it: its gate and coverage reports are in the manifest.
+      const built = await makeRelease('pub-e')
+      writeFileSync(join(built, 'gate.json'), '{"passed":true}\n')
+      writeFileSync(join(built, 'gate.md'), '# Release gate: pub-e passed\n')
+      writeFileSync(join(built, 'coverage.json'), '{"countries":[]}\n')
+      const manifest = await buildManifest(built, { release: 'pub-e', countries: { DE: { addressPoints: 2, interpolated: 0, streets: 1, places: 0, postcodes: 0 } }, sources: [], commit: null })
+      expect(manifest.files.map(f => f.kind)).toEqual(expect.arrayContaining(['gate', 'coverage']))
+      writeManifest(built, manifest)
+      await uploadRelease(built, manifest)
+
+      // The serving host has none of it on disk.
+      const dir = join(root, 'fetched', 'pub-e')
+      const result = await publishRelease('pub-e', { ...options, dir })
+      expect(result).toMatchObject({ release: 'pub-e', load: 'imported', confirmed: true })
+      for (const file of ['gate.json', 'gate.md', 'coverage.json'])
+        expect(existsSync(join(dir, file))).toBe(true)
+
+      // A directory an earlier fetch left incomplete is completed, not refused.
+      rmSync(join(dir, 'gate.md'))
+      await expect(publishRelease('pub-e', { ...options, dir })).resolves.toMatchObject({ release: 'pub-e', load: 'reused' })
+      expect(existsSync(join(dir, 'gate.md'))).toBe(true)
+    }
+    finally {
+      artifacts.bucket = savedBucket
+      Storage.reset()
+    }
+  }, 30_000)
 })
