@@ -17,7 +17,10 @@
  */
 
 import type { ReleasePointer } from '../Search/release'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { HealthProbeFailure } from '@stacksjs/router'
+import { expectedDocuments, MANIFEST_FILE, readManifest } from '../Data/Manifest'
 import { streetIndex } from '../Search/engine'
 import { readPointer } from '../Search/release'
 import { addressStore, ensureTier1, followPointer } from '../Search/runtime'
@@ -37,6 +40,8 @@ export type NotReadyReason =
   | 'no-release-pointer'
   /** Tier 1 or Tier 2 serves a release other than the one the pointer names (a swap half done). */
   | 'release-mismatch'
+  /** The engine serves the release, but holds fewer or more documents than its manifest lists (an import cut short). */
+  | 'release-incomplete'
 
 export class SearchNotReady extends HealthProbeFailure {
   declare readonly reason: NotReadyReason
@@ -73,7 +78,9 @@ export async function addressStoreProbe(): Promise<string> {
 
 /**
  * The pointer names a release, and Tier 1 and Tier 2 both serve it: a search
- * and its house numbers come from the same build.
+ * and its house numbers come from the same build. Tier 1 holds every document
+ * the release's manifest lists: on production an import cut short left the
+ * engine serving 138,000 of 15.5 million documents while readiness said ok.
  */
 export async function releaseProbe(pointer: ReleasePointer | null = readPointer()): Promise<void> {
   if (!pointer)
@@ -86,4 +93,26 @@ export async function releaseProbe(pointer: ReleasePointer | null = readPointer(
     throw new SearchNotReady('release-mismatch', `Tier 1 serves ${stats.activeRelease ?? 'nothing'}, the pointer names ${pointer.release}`)
   if (tier2 !== pointer.release)
     throw new SearchNotReady('release-mismatch', `Tier 2 serves ${tier2 || 'nothing'}, the pointer names ${pointer.release}`)
+  const expected = expectedOf(pointer)
+  if (expected !== null && stats.documents !== expected)
+    throw new SearchNotReady('release-incomplete', `Tier 1 holds ${stats.documents} of the ${expected} documents ${pointer.release}'s manifest lists`)
+}
+
+const expectedByRelease = new Map<string, number>()
+
+/**
+ * The documents the live release's manifest lists, read once per release. A
+ * release directory without a manifest (a development sample) is not
+ * counted.
+ */
+function expectedOf(pointer: ReleasePointer): number | null {
+  const key = `${pointer.release}\0${pointer.dir}`
+  const known = expectedByRelease.get(key)
+  if (known !== undefined)
+    return known
+  if (!existsSync(join(pointer.dir, MANIFEST_FILE)))
+    return null
+  const expected = expectedDocuments(readManifest(pointer.dir))
+  expectedByRelease.set(key, expected)
+  return expected
 }

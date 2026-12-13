@@ -377,6 +377,14 @@ export function parseManifest(raw: unknown): ReleaseManifest {
   return raw as ReleaseManifest
 }
 
+/** The manifest kinds that are Tier 1 documents, loaded into the engine. */
+export const TIER1_KINDS: readonly ManifestFileKind[] = ['streets', 'places', 'postcodes', 'pois']
+
+/** Documents the manifest says the release's Tier 1 files hold: what the engine holds once it is loaded. */
+export function expectedDocuments(manifest: ReleaseManifest): number {
+  return manifest.files.filter(f => TIER1_KINDS.includes(f.kind)).reduce((n, f) => n + (f.rows ?? 0), 0)
+}
+
 export function readManifest(dir: string): ReleaseManifest {
   const file = join(dir, MANIFEST_FILE)
   if (!existsSync(file))

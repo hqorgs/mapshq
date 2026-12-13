@@ -16,7 +16,7 @@
  * of the index in Typesense's memory).
  */
 
-import type { ManifestFileKind, ReleaseManifest } from '../Data/Manifest'
+import type { ReleaseManifest } from '../Data/Manifest'
 import type { StreetIndex } from './StreetIndex'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,7 +26,7 @@ import { log } from '@stacksjs/logging'
 import { fetchRelease } from '../Data/Artifacts'
 import { MANIFEST_FILE_KINDS } from '../Data/ArtifactKinds'
 import { canTransition } from '../Data/BuildState'
-import { MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
+import { expectedDocuments, MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
 import { readinessUrl } from '../Slo/slo'
 import { AddressStore } from './AddressStore'
 import { streetIndex } from './engine'
@@ -36,9 +36,6 @@ import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { activateRelease, readPointer, releaseDir, streamStreetDocuments } from './release'
 import { followPointer, suggestConfig } from './runtime'
 import { suggest } from './suggest'
-
-/** The manifest kinds that are Tier 1 documents, loaded into the engine. */
-const TIER1_KINDS: readonly ManifestFileKind[] = ['streets', 'places', 'postcodes', 'pois']
 
 export class PublishError extends Error {
   constructor(message: string) {
@@ -69,11 +66,6 @@ export interface PublishResult {
   canary: { rows: number, ok: boolean, reasons: string[] }
   confirmed: boolean
   dropped: string[]
-}
-
-/** Documents the manifest says the release's Tier 1 files hold. */
-export function expectedDocuments(manifest: ReleaseManifest): number {
-  return manifest.files.filter(f => TIER1_KINDS.includes(f.kind)).reduce((n, f) => n + (f.rows ?? 0), 0)
 }
 
 /**

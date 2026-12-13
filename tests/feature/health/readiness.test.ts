@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { configureHealth, loadHealthConfig } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
+import { buildManifest, writeManifest } from '../../../app/Data/Manifest'
 import { SearchNotReady } from '../../../app/Health/probes'
 import { streetIndex } from '../../../app/Search/engine'
 import { setAddressStore } from '../../../app/Search/runtime'
@@ -155,6 +156,26 @@ describe('readiness of the search stack (#68)', () => {
         expect(s.reason).toBe('no-release-pointer')
       }
     }
+  })
+
+  it('an engine holding fewer documents than the release\'s manifest lists is not ready (an import cut short)', async () => {
+    const held = (await streetIndex().stats()).documents
+    expect(held).toBeGreaterThan(0)
+    const { releaseProbe } = await import('../../../app/Health/probes')
+    // The live release's directory, with a manifest whose Tier 1 file lists `rows` documents.
+    const withManifest = async (name: string, rows: number) => {
+      const releaseDir = join(dir, name)
+      mkdirSync(releaseDir, { recursive: true })
+      writeFileSync(join(releaseDir, 'streets-eu-west.jsonl'), `${Array.from({ length: rows }, (_, i) => JSON.stringify({ id: String(i) })).join('\n')}\n`)
+      writeManifest(releaseDir, await buildManifest(releaseDir, { release: 'sample', countries: {}, sources: [], commit: null }))
+      return releaseDir
+    }
+    const whole = await withManifest('whole', held)
+    await releaseProbe({ release: 'sample', dir: whole, activatedAt: '' })
+    const cut = await withManifest('cut', held + 1000)
+    const error = await releaseProbe({ release: 'sample', dir: cut, activatedAt: '' }).catch(e => e)
+    expect(error).toBeInstanceOf(SearchNotReady)
+    expect((error as SearchNotReady).reason).toBe('release-incomplete')
   })
 
   it('each probe names its reason for the logs', async () => {
