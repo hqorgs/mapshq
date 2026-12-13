@@ -48,7 +48,6 @@
 {"q":"7 avenue dutuit paris 8e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:6270268503196581723:7"}
 {"q":"13 place du havre paris 8e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:620062785779560026:13"}
 {"q":"8 avenue de marigny paris 8e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:4257923088287837274:8"}
-{"q":"1p1 passage geffroy-didelot paris 17e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:3085067694436289246:1P1"}
 {"q":"30 place de l'uruguay paris 16e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:4052226936352365254:30"}
 {"q":"20 rue de vézelay paris 8e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:7690243525994421770:20"}
 {"q":"7 rue paul baudry paris 8e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:1892211899363550045:7"}

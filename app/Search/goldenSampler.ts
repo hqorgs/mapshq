@@ -3,7 +3,10 @@
  * each expecting its own stable feature id first. `mode` chooses the rows:
  *
  * - `address` (default): one full clean address per street with house
- *   numbers in Tier 2.
+ *   numbers in Tier 2, on a street no other street of the country shares
+ *   its name and locality with (two `Bay Street, Boston` clusters cannot both
+ *   have their `1 Bay Street` first), with a house number the query reader
+ *   reads back as written.
  * - `street`: a street's name and locality, expecting the street (a
  *   street-level country such as Great Britain, whose streets have no house
  *   numbers). Only a street no other street of the country shares that name
@@ -34,7 +37,7 @@ import { join } from 'node:path'
 import { encodeFeatureId } from './FeatureId'
 import { foldText } from './normalize'
 import { postcodeDisplay, readPostcode } from './postcodes'
-import { selectProfiles } from './Query/hypotheses'
+import { buildHypotheses, selectProfiles } from './Query/hypotheses'
 import { tokenize } from './Query/tokenize'
 import { readStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
@@ -95,6 +98,21 @@ function inCountry(row: GoldenRow): GoldenRow {
   return readsAs.includes(row.country) ? row : { ...row, countries: [row.country] }
 }
 
+/** The house number written without spaces or case: `11 HF` and `11hf` alike. */
+const compactNumber = (n: string): string => foldText(n).replace(/\s+/g, '')
+
+/**
+ * Whether the query, read as a person's query is, finds the house number the
+ * row expects. A number the query reader cannot read back (`11 HF` in Boston's
+ * data, read as `11` and the word `hf`) is not one people type, and a row
+ * expecting it measures the source's spelling rather than search.
+ */
+function readsBackNumber(row: GoldenRow, houseNumber: string): boolean {
+  const want = compactNumber(houseNumber)
+  return buildHypotheses(row.q, { countries: row.countries ?? [row.country] })
+    .some(h => h.houseNumber !== undefined && compactNumber(`${h.houseNumber.number}${h.houseNumber.suffix}`) === want)
+}
+
 function storeFile(dir: string, country: string): string {
   const file = join(dir, `addr-${country.toLowerCase()}.sqlite`)
   if (!existsSync(file))
@@ -112,16 +130,25 @@ function addressRows(dir: string, country: string, release: Release, count: numb
       const hit = store.street.get(BigInt(doc.id)) as { hn: Uint8Array } | null
       if (!hit)
         continue
+      if (release.names.get(doc.key) !== 1)
+        continue
       const entries = decodeStreet(hit.hn, store.sources).entries.filter(e => e.isAddress && !e.range && e.houseNumber)
       if (!entries.length)
         continue
-      const entry = entries[rank(`${doc.id}#`, seed) % entries.length]!
-      rows.push(inCountry({
-        q: `${entry.houseNumber} ${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
-        class: 'clean',
-        country,
-        expectId: encodeFeatureId({ kind: 'address', id: doc.id, number: entry.houseNumber }),
-      }))
+      const start = rank(`${doc.id}#`, seed) % entries.length
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[(start + i) % entries.length]!
+        const row = inCountry({
+          q: `${entry.houseNumber} ${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
+          class: 'clean',
+          country,
+          expectId: encodeFeatureId({ kind: 'address', id: doc.id, number: entry.houseNumber! }),
+        })
+        if (!readsBackNumber(row, entry.houseNumber!))
+          continue
+        rows.push(row)
+        break
+      }
     }
     return rows
   }

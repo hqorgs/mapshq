@@ -68,6 +68,36 @@ describe('golden rows sampled from a release (#59)', () => {
     expect(sampleGoldenRows(dir, { country: 'US', count: 1 }).length).toBe(1)
   })
 
+  it('skips streets that share a name and locality, and house numbers the query reader cannot read back (the full US gate)', async () => {
+    const own = mkdtempSync(join(tmpdir(), 'mapshq-golden-ambiguous-'))
+    try {
+      const street = (id: string, name: string, lat: number) => JSON.stringify({
+        id, name: name.toLowerCase(), name_alt: [], locality: ['boston'], region: ['ma'], postcodes: [], country: 'US', location: [lat, -71.07], bbox: [-71.07, lat, -71.07, lat],
+        importance: 10, n_addr: 2, d_street: name, d_locality: 'Boston', d_region: 'MA', d_postcode: '', source: 'sample',
+      })
+      // Two clusters of one Bay Street in Boston, a Union Park whose only number
+      // is the source's `11 HF`, and an Elm Street with `11 HF` and `12`.
+      writeFileSync(join(own, 'streets-us.jsonl'), `${[
+        street('7001', 'Bay Street', 42.35),
+        street('7002', 'Bay Street', 42.31),
+        street('7003', 'Union Park', 42.34),
+        street('7004', 'Elm Street', 42.33),
+      ].join('\n')}\n`)
+      const at = (houseNumber: string, lat: number) => ({ houseNumber, placement: 'rooftop' as const, latE6: fromDegrees(lat), lngE6: fromDegrees(-71.07), postcode: '02116', source: 'sample' })
+      await buildAddressStore([
+        { id: 7001n, addresses: [at('1', 42.35)] },
+        { id: 7002n, addresses: [at('1', 42.31)] },
+        { id: 7003n, addresses: [at('11 HF', 42.34)] },
+        { id: 7004n, addresses: [at('11 HF', 42.33), at('12', 42.3301)] },
+      ], { outDir: own, shard: 'us' })
+      const rows = sampleGoldenRows(own, { country: 'US', count: 10 })
+      expect(rows.map(r => r.q)).toEqual(['12 elm street boston'])
+    }
+    finally {
+      rmSync(own, { recursive: true, force: true })
+    }
+  })
+
   it('samples rows the pipeline answers with the expected address first', async () => {
     const index = new MemoryStreetIndex()
     await loadRelease(index, 'golden', dir)
