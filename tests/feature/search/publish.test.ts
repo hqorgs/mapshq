@@ -116,11 +116,14 @@ describe('publishing a release on the serving host (#41)', () => {
     expect(readPointer()?.release).toBe('pub-b')
     expect(activeRelease()?.id).toBe('pub-b')
     expect((await streetIndex().stats()).releases).not.toContain('pub-d')
+    // The engine holds two releases, the live one and the one loading: pub-a,
+    // kept for rollback, made room for pub-d before it loaded.
+    expect((await streetIndex().stats()).releases).not.toContain('pub-a')
   })
 
-  it('rolls back to the replaced release without loading it again, then prunes past the grace', async () => {
+  it('rolls back to the replaced release, loading it again if a later load made room, then prunes past the grace', async () => {
     const back = await rollbackRelease(options)
-    expect(back).toMatchObject({ release: 'pub-a', previous: 'pub-b', load: 'reused', confirmed: true })
+    expect(back).toMatchObject({ release: 'pub-a', previous: 'pub-b', load: 'imported', confirmed: true })
     expect(activeRelease()?.id).toBe('pub-a')
     expect(readPointer()?.previous?.release).toBe('pub-b')
 

@@ -114,6 +114,15 @@ async function loadIntoEngine(index: StreetIndex, release: string, dir: string, 
     await index.drop(release)
   }
   // Imported beside the live release and not activated: processes switch on the pointer.
+  // Each release is a full copy of the index in the engine's memory, so the
+  // engine is sized for two, the live one and this one (config/cloud.ts). Any
+  // other is dropped first: the switch would retire it anyway, the release kept
+  // for rollback being the one this replaces.
+  const live = readPointer()?.release ?? stats.activeRelease
+  for (const other of stats.releases.filter(r => r !== live && r !== release)) {
+    await index.drop(other)
+    log.info(`[publish] dropped release ${other} from the ${index.engine} engine to make room for ${release}`)
+  }
   await index.createRelease(release)
   let documents = 0
   try {
