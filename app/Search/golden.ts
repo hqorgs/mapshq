@@ -29,6 +29,8 @@ export interface GoldenRow {
   types?: ResultType[]
   /** The feature id that must come back… */
   expectId?: string
+  /** …or any one of these, for a query that honestly means more than one (1600 Pennsylvania Ave in Washington is NW and SE)… */
+  expectIds?: string[]
   /** …or text the result's `text` must contain, compared folded (case, accents and script: `svetog save` finds `Светог Саве`). */
   expectText?: string
   /** Highest acceptable rank, 1-based. Default 1. */
@@ -68,6 +70,8 @@ export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 
 function matches(hit: GoldenHit, row: GoldenRow): boolean {
   if (row.expectId)
     return hit.id === row.expectId
+  if (row.expectIds?.length)
+    return !!hit.id && row.expectIds.includes(hit.id)
   return !!row.expectText && foldText(hit.text).includes(foldText(row.expectText))
 }
 
@@ -178,7 +182,7 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
       if (rank === 1) t.at1++
       if (rank !== null && rank <= 5) t.at5++
       if (rank === null || rank > (row.maxRank ?? 1))
-        failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned, expected: row.expectId ?? row.expectText, got: hits.slice(0, 3).map(h => ({ id: h.id, text: h.text })) })
+        failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned, expected: row.expectId ?? row.expectIds?.join(' or ') ?? row.expectText, got: hits.slice(0, 3).map(h => ({ id: h.id, text: h.text })) })
       if (options.keystrokes && row.class === 'clean') {
         const k = await keystrokesToTop5(row, search)
         if (k !== null) keystrokes.push(k)

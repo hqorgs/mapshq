@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { agreementOf, nameInQuery, phraseInQuery, rank } from '../../../app/Search/rank'
+import { agreementOf, nameInQuery, nameMatch, phraseInQuery, rank } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -106,6 +106,11 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
       at('w-boston-st-chandler', 'west boston street', 'Chandler', ['chandler'], 9000),
       at('chandler-st-boston', 'chandler street', 'Boston', ['boston'], 800),
     ], ctx('100 chandler street boston'))[0]!.hit.document.id).toBe('chandler-st-boston')
+    // Half typed: "bos" is the start of Boston, not of (West) Boston Street (the full US gate's prefix row, production importances).
+    expect(rank([
+      at('w-boston-st-chandler', 'west boston street', 'Chandler', ['chandler'], 9000),
+      at('chandler-st-boston', 'chandler street', 'Boston', ['boston'], 800),
+    ], ctx('100 chandler street bos'))[0]!.hit.document.id).toBe('chandler-st-boston')
   })
 
   it('never lifts a result above a stronger text bucket, and leaves queries that name nothing alone', () => {
@@ -125,8 +130,27 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
       at('penn-nc', 'pennsylvania ave', 'Washington', ['washington'], 683786),
       at('penn-springfield', 'pennsylvania ave', 'Springfield Township', ['springfield township', 'fort washington'], 577224),
       at('penn-dc', 'pennsylvania ave nw', 'Washington', ['washington', 'district of columbia'], 882283),
+      at('penn-dc-se', 'pennsylvania ave se', 'Washington', ['washington', 'district of columbia'], 909978),
     ], ctx('1600 pennsylvania ave washington'))
-    expect(out[0]!.hit.document.id).toBe('penn-dc')
+    // Both Washington, DC avenues come first; with no quadrant typed, the one with more addresses leads.
+    expect(out.slice(0, 2).map(r => r.hit.document.id)).toEqual(['penn-dc-se', 'penn-dc'])
+    // The quadrant typed: that one alone.
+    expect(rank([
+      at('penn-dc-se', 'pennsylvania ave se', 'Washington', ['washington', 'district of columbia'], 909978),
+      at('penn-dc', 'pennsylvania ave nw', 'Washington', ['washington', 'district of columbia'], 882283),
+    ], ctx('1600 pennsylvania ave nw washington'))[0]!.hit.document.id).toBe('penn-dc')
+  })
+
+  it('on a tie, puts the name typed as it is above one read without its compass word (durham road edinburgh, the full GB gate)', () => {
+    const street = (id: string, name: string): RankCandidate =>
+      ({ hit: hit(id, 0.9, { name, locality: ['edinburgh', 'city of edinburgh'], display: { locality: 'Edinburgh' }, importance: 220859 }) })
+    const noNumber = { hasNumber: false, hasProximity: false, limit: 10, queryText: 'durham road edinburgh' }
+    // "durham-rd-south" sorts first by id, as the production ids did.
+    expect(rank([street('a-durham-rd-south', 'durham road south'), street('b-durham-rd', 'durham road')], noNumber).map(r => r.hit.document.id))
+      .toEqual(['b-durham-rd', 'a-durham-rd-south'])
+    // Typed with its compass word, the South one is the name as typed.
+    expect(rank([street('a-durham-rd-south', 'durham road south'), street('b-durham-rd', 'durham road')], { ...noNumber, queryText: 'durham road south edinburgh' })[0]!.hit.document.id)
+      .toBe('a-durham-rd-south')
   })
 
   it('leaves out a compass word only when the query names none, and never down to one word', () => {
@@ -137,6 +161,12 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     // E Street NW is "e st", not "st".
     expect(nameInQuery(['5', 'st', 'washington'], 'e st nw')).toBe(false)
     expect(nameInQuery(['5', 'e', 'st', 'washington'], 'e st nw')).toBe(true)
+    expect(nameMatch(['1600', 'pennsylvania', 'ave', 'nw', 'washington'], 'pennsylvania ave nw')).toBe('exact')
+    expect(nameMatch(['1600', 'pennsylvania', 'ave', 'washington'], 'pennsylvania ave nw')).toBe('compass')
+    expect(nameMatch(['1600', 'pennsylvania', 'ave', 'se'], 'pennsylvania ave nw')).toBe('none')
+    // Still being typed: the rest of the name may end half typed, but not start so.
+    expect(nameMatch(['12', 'main', 'str'], 'n main street')).toBe('compass')
+    expect(nameMatch(['100', 'chandler', 'street', 'bos'], 'west boston street')).toBe('none')
     expect(agreementOf(['pennsylvania', 'ave', 'washington'], { name: 'pennsylvania ave nw', locality: ['washington'], display: { locality: 'Washington' } } as never)).toBe(1)
   })
 

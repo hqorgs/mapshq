@@ -20,7 +20,12 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   Boston (Back Bay and South End) release: `buddy maps:sample --country US
   --bbox=-71.090,42.340,-71.065,42.355 --release us-boston --load`. Data: Massachusetts statewide
   address points (MassGIS, public domain), via Overture Maps. The area has unit-level addresses
-  (`2 Aguadilla Street # 3`), so it is also the development sample for units (#147).
+  (`2 Aguadilla Street # 3`), so it is also the development sample for units (#147). The last
+  rows are pinned by hand from the full release (#40): `1600 pennsylvania ave nw washington` is the
+  White House; without the quadrant the query means 1600 Pennsylvania Avenue NW or SE alike (the
+  release has no landmark data to tell them apart), so that row lists both in `expectIds`.
+- `de.jsonl`: hand-pinned rows from the full release (#51): a Berlin street found by the city's
+  name, since Berlin is a city-state and its streets list a district.
 
 - `gb.jsonl`: Great Britain at street level (#26): 360 streets and 20 unit postcodes, sampled with
   `--mode street` and `--mode postcode` from a Great Britain build (`buddy maps:build --countries GB`)

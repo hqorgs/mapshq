@@ -61,6 +61,9 @@ describe('golden-query suite (#59)', () => {
       'FR: typo recall@1 dropped from 93.0% to 90.0%',
     ])
     expect(rankOf([{ text: 'a' }, { id: 'x', text: 'b' }], { q: '', class: 'clean', country: 'FR', expectId: 'x' })).toBe(2)
+    // Any one of several ids: 1600 Pennsylvania Ave in Washington is NW and SE.
+    expect(rankOf([{ id: 'se', text: 'a' }, { id: 'nw', text: 'b' }], { q: '', class: 'clean', country: 'US', expectIds: ['nw', 'se'] })).toBe(1)
+    expect(rankOf([{ text: 'a' }, { id: 'pa', text: 'b' }], { q: '', class: 'clean', country: 'US', expectIds: ['nw', 'se'] })).toBeNull()
   })
 })
 

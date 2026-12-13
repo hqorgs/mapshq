@@ -131,9 +131,10 @@ function blendShares(w: RankWeights, hasNumber: boolean, hasProximity: boolean, 
 /**
  * Whether `phrase` (folded) occurs in the query's words as consecutive whole
  * words. The query's last word may be a prefix of the phrase word it lines up
- * with (two letters or more), because it is still being typed.
+ * with (two letters or more), because it is still being typed; with
+ * `wholeWords`, only once that many of the phrase's words are typed out.
  */
-export function phraseInQuery(words: readonly string[], phrase: string): boolean {
+export function phraseInQuery(words: readonly string[], phrase: string, wholeWords = 0): boolean {
   if (!phrase) return false
   const p = phrase.split(' ')
   const last = words.length - 1
@@ -143,7 +144,7 @@ export function phraseInQuery(words: readonly string[], phrase: string): boolean
       if (k > last) continue outer
       const word = words[k]!
       if (word === p[j]) continue
-      if (k === last && word.length >= 2 && p[j]!.startsWith(word)) {
+      if (k === last && j >= wholeWords && word.length >= 2 && p[j]!.startsWith(word)) {
         // A prefix ends the query: the rest of the phrase is still to come.
         return true
       }
@@ -161,12 +162,21 @@ const COMPASS_WORDS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN
  * Whether the name is a phrase of the query, also when the query leaves out
  * the compass word the name starts or ends with: people write "1600
  * Pennsylvania Ave", the street is "Pennsylvania Ave NW". Not when the query
- * names a compass word of its own (then it has to be the street's), and
- * never down to a single word (`E St NW` stays `e st`).
+ * names a compass word of its own (then it has to be the street's), never
+ * down to a single word (`E St NW` stays `e st`), and only once the rest of
+ * the name's first word is typed out.
  */
 export function nameInQuery(words: readonly string[], name: string): boolean {
+  return nameMatch(words, name) !== 'none'
+}
+
+/**
+ * How the name is a phrase of the query: as written (`exact`), only with its
+ * compass word left out (`compass`, see `nameInQuery`), or not at all.
+ */
+export function nameMatch(words: readonly string[], name: string): 'exact' | 'compass' | 'none' {
   if (phraseInQuery(words, name))
-    return true
+    return 'exact'
   const parts = name.split(' ')
   let from = 0
   let to = parts.length
@@ -175,12 +185,18 @@ export function nameInQuery(words: readonly string[], name: string): boolean {
   if (to - from > 2 && COMPASS_WORDS.has(parts[from]!))
     from++
   if (from === 0 && to === parts.length)
-    return false
+    return 'none'
   const core = parts.slice(from, to)
   // A compass word the query names outside the rest of the name is another street's.
   if (words.some(w => COMPASS_WORDS.has(w) && !core.includes(w)))
-    return false
-  return phraseInQuery(words, core.join(' '))
+    return 'none'
+  // Its first word typed out: "chandler street bos" is not (West) Boston Street.
+  return phraseInQuery(words, core.join(' '), 1) ? 'compass' : 'none'
+}
+
+/** Whether the document's name, or an alternative name, is a phrase of the query as written. */
+function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt'>): boolean {
+  return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
 }
 
 /**
@@ -257,7 +273,19 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     }
   }
   const out = [...best.values()]
-  out.sort((a, b) => b.relevance - a.relevance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  // On a tie, a name typed as it is beats one read with its compass word
+  // left out ("durham road" is Durham Road, then Durham Road South); only
+  // ties, so leaving out the compass word never costs a street its place.
+  const typedAsIs = new Map<RankedCandidate, number>()
+  const asIs = (r: RankedCandidate): number => {
+    let v = typedAsIs.get(r)
+    if (v === undefined) {
+      v = hasQuery && nameTypedAsIs(words, r.hit.document) ? 1 : 0
+      typedAsIs.set(r, v)
+    }
+    return v
+  }
+  out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const sliced = out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {

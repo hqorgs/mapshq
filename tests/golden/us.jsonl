@@ -140,4 +140,5 @@
 {"q":"5 dwight street boston","class":"clean","country":"US","expectId":"mhq:address:6128021460547641851:5"}
 {"q":"389 marlborough street boston","class":"clean","country":"US","expectId":"mhq:address:8434054923649783428:389"}
 {"q":"40 berkeley street boston","class":"clean","country":"US","expectId":"mhq:address:1466968560812730624:40"}
-{"q":"1600 pennsylvania ave washington","class":"clean","country":"US","expectId":"mhq:address:4900844715253332406:1600","pinned":true}
+{"q":"1600 pennsylvania ave nw washington","class":"clean","country":"US","expectId":"mhq:address:4900844715253332406:1600","pinned":true}
+{"q":"1600 pennsylvania ave washington","class":"clean","country":"US","expectIds":["mhq:address:4900844715253332406:1600","mhq:address:6961729528117413274:1600"],"pinned":true}
