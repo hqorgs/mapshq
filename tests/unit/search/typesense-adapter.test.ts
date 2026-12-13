@@ -1,8 +1,12 @@
 import type { SearchEngineDriver } from '@stacksjs/types'
 import { afterEach, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
-import { cellsInBbox, geoCell, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { pruneEngineReleases } from '../../../app/Search/publish'
+import { cellsInBbox, collectionName, geoCell, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
 function fakeDriver(options: { hang?: boolean } = {}) {
@@ -97,5 +101,48 @@ describe('Typesense adapter (#46)', () => {
 
   it('is unavailable with no active release', async () => {
     await expect(new TypesenseStreetIndex(fakeDriver().driver).search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+  })
+
+  it('names a collection so its release reads back, and lists releases by id (#41)', async () => {
+    for (const release of ['2026-11-18.0', '2026-12-10-global', 'r1', 'a_b', 'x-_.y'])
+      expect(releaseOfCollection(collectionName(release))).toBe(release)
+    expect(collectionName('2026-11-18.0')).toBe('streets_2026_h11_h18_d0')
+    expect(collectionName('2026-11-18.0')).not.toBe(collectionName('2026_11_18_0'))
+    // Names it did not write: other collections, and the old folded names.
+    expect(releaseOfCollection('places')).toBeNull()
+    expect(releaseOfCollection('streets_2026_11_18_0')).toBeNull()
+  })
+
+  it('prunes old releases and never the live one, whose id has dots and dashes (#41, production)', async () => {
+    const collections = new Set([collectionName('2026-11-18.0'), collectionName('2026-11-01.0'), 'streets_2026_12_10_global', 'places'])
+    const deleted: string[] = []
+    const driver = {
+      getIndex: async (name: string) => {
+        if (!collections.has(name)) throw new Error('404')
+        return {}
+      },
+      metrics: async () => ({ indexes: [...collections].map(name => ({ name, documents: 1 })) }),
+      deleteIndex: async (name: string) => {
+        deleted.push(name)
+        collections.delete(name)
+      },
+    } as unknown as SearchEngineDriver
+    const index = new TypesenseStreetIndex(driver, { release: '2026-11-18.0' })
+    expect((await index.stats()).releases).toEqual(['2026-11-01.0', '2026-11-18.0', '2026_12_10_global'])
+
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-prune-'))
+    const pointer = config.mapshq.release.pointer
+    try {
+      config.mapshq.release.pointer = join(dir, 'current.json')
+      // Swapped two days ago, so the release it replaced is past its grace.
+      writeFileSync(config.mapshq.release.pointer, JSON.stringify({ release: '2026-11-18.0', dir: '/data/maps/releases/2026-11-18.0', activatedAt: new Date(Date.now() - 48 * 3_600_000).toISOString(), previous: { release: '2026-11-01.0', dir: '/x' } }))
+      expect(await pruneEngineReleases(new Date(), index)).toEqual(['2026-11-01.0', '2026_12_10_global'])
+      expect(deleted).toEqual([collectionName('2026-11-01.0'), 'streets_2026_12_10_global'])
+      expect(collections.has(collectionName('2026-11-18.0'))).toBe(true)
+    }
+    finally {
+      config.mapshq.release.pointer = pointer
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

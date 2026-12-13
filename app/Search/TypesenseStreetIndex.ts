@@ -156,10 +156,50 @@ const QUERY_FIELDS: readonly StreetField[] = ['name', 'name_alt', 'locality', 'p
 
 const COLLECTION_PREFIX = 'streets_'
 
+const ESCAPE: Record<string, string> = { '_': '_u', '.': '_d', '-': '_h' }
+const UNESCAPE: Record<string, string> = { u: '_', d: '.', h: '-' }
+
+/**
+ * The collection holding `release`: the id with `_`, `.` and `-` escaped
+ * (`2026-11-18.0` → `streets_2026_h11_h18_d0`), so the release can be read
+ * back from the name. Folding them all to `_` lost the id: `stats()` then
+ * listed releases that never matched the pointer's, and pruning dropped the
+ * live release on production (#41).
+ */
 export function collectionName(release: string): string {
   if (!/^[\w.-]{1,100}$/.test(release))
     throw new Error(`not a release id: ${release}`)
-  return `${COLLECTION_PREFIX}${release.replace(/[.-]/g, '_')}`
+  return `${COLLECTION_PREFIX}${release.replace(/[_.-]/g, c => ESCAPE[c]!)}`
+}
+
+/** The release a collection holds, or null for a name `collectionName` did not write. */
+export function releaseOfCollection(name: string): string | null {
+  if (!name.startsWith(COLLECTION_PREFIX))
+    return null
+  const body = name.slice(COLLECTION_PREFIX.length)
+  let out = ''
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!
+    if (c !== '_') {
+      out += c
+      continue
+    }
+    const plain = UNESCAPE[body[i + 1] ?? '']
+    if (!plain)
+      return null
+    out += plain
+    i++
+  }
+  return out && collectionName(out) === name ? out : null
+}
+
+/**
+ * A collection named before ids were escaped (`streets_2026_11_18_0`): listed
+ * by `stats()` under its name after the prefix, which no pointer names, so
+ * pruning drops it; `drop()` finds it by that name.
+ */
+function legacyCollection(release: string): string {
+  return `${COLLECTION_PREFIX}${release}`
 }
 
 /** A document as stored in Typesense (also what `bench:poi` imports, so it measures the stored shape). */
@@ -570,7 +610,8 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   async stats(): Promise<IndexStats> {
     const indexes = (await this.guarded('stats', () => this.driver.metrics())).indexes ?? []
-    const releases = indexes.filter(i => i.name.startsWith(COLLECTION_PREFIX)).map(i => i.name.slice(COLLECTION_PREFIX.length)).sort()
+    const releases = indexes.filter(i => i.name.startsWith(COLLECTION_PREFIX))
+      .map(i => releaseOfCollection(i.name) ?? i.name.slice(COLLECTION_PREFIX.length)).sort()
     const active = this.active ? indexes.find(i => i.name === collectionName(this.active!)) : undefined
     return { activeRelease: this.active, releases, documents: active?.documents ?? 0 }
   }
@@ -608,7 +649,11 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   async drop(release: string): Promise<void> {
     if (release === this.active) throw new Error(`Release ${release} is active and cannot be dropped`)
-    await this.guarded('drop', async () => { await this.driver.deleteIndex(collectionName(release)) })
+    await this.guarded('drop', async () => {
+      const name = collectionName(release)
+      const legacy = legacyCollection(release)
+      await this.driver.deleteIndex(!(await this.exists(name)) && await this.exists(legacy) ? legacy : name)
+    })
   }
 
   /** Reads `release`'s collection; whether it exists is checked by whoever pins it (the release swap checks first). */
