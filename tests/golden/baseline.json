@@ -2,11 +2,16 @@
   "FR": {
     "clean": 0.98,
     "prefix": 0.98,
-    "typo": 0.9
+    "typo": 0.94
+  },
+  "GB": {
+    "clean": 0.99,
+    "prefix": 0.96,
+    "typo": 0.94
   },
   "US": {
     "clean": 0.99,
     "prefix": 0.99,
-    "typo": 0.87
+    "typo": 0.96
   }
 }

@@ -3,6 +3,11 @@
 `<cc>.jsonl` holds clean rows for one country; `buddy maps:golden` expands them into prefix and
 one-typo variants and checks recall against `config.mapshq.golden` and `baseline.json`.
 
+`baseline.json` is recall at 1 per country and class from the last full release's gate, rounded
+down to two places (2026-12-13.2, with the default `config.mapshq.rank` weights): a release fails
+when a class falls more than `golden.tolerance` (one point) below it. Raise it when a release
+measures higher; lowering it needs the reason in the commit.
+
 `--sample <n>` takes rows from the active release (`app/Search/goldenSampler.ts`); `--mode` says
 which: `address` (the default, one full address per street with house numbers), `street` (a street's
 name and locality, only when no other street of the country shares both), `postcode` (unit postcodes
