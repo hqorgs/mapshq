@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
@@ -8,7 +8,8 @@ import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
 import { buildManifest, writeManifest } from '../../../app/Data/Manifest'
 import { streetIndex } from '../../../app/Search/engine'
-import { pruneEngineReleases, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { pruneEngineReleases, pruneReleaseDirs, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
 import { readPointer } from '../../../app/Search/release'
 import { activeRelease, addressStore, closeRuntime, suggestDeps } from '../../../app/Search/runtime'
 import { buildAddressStore } from '../../../app/Search/tier2/build'
@@ -172,4 +173,60 @@ describe('publishing a release on the serving host (#41)', () => {
       Storage.reset()
     }
   }, 30_000)
+
+  it('keeps only the live release on disk beside the one it fetches, and nothing it does not manage', async () => {
+    const artifacts = config.mapshq.artifacts as { path: string }
+    const savedPath = artifacts.path
+    const managed = join(root, 'managed')
+    mkdirSync(managed, { recursive: true })
+    artifacts.path = managed
+    try {
+      // Live: pub-f, published from the managed directory.
+      await makeRelease('pub-f')
+      cpSync(releaseDirOf('pub-f'), join(managed, 'pub-f'), { recursive: true })
+      await publishRelease('pub-f', options)
+      // An older release still on disk, a new one to publish, and things that are not releases.
+      for (const id of ['pub-g', 'pub-h']) {
+        await makeRelease(id)
+        cpSync(releaseDirOf(id), join(managed, id), { recursive: true })
+      }
+      mkdirSync(join(managed, 'notes'))
+      writeFileSync(join(managed, 'README'), 'not a release\n')
+
+      const result = await publishRelease('pub-h', options)
+      expect(result).toMatchObject({ release: 'pub-h', previous: 'pub-f', confirmed: true })
+      // The release it replaced stays for rollback; the older one is gone.
+      expect(['pub-f', 'pub-g', 'pub-h'].map(id => existsSync(join(managed, id)))).toEqual([true, false, true])
+      expect(existsSync(join(managed, 'notes')) && existsSync(join(managed, 'README'))).toBe(true)
+      // A directory given by hand is never pruned around: pub-a..pub-e sit beside it in the test root.
+      expect(existsSync(releaseDirOf('pub-a'))).toBe(true)
+      expect(pruneReleaseDirs(['x'], join(root, 'absent'))).toEqual([])
+    }
+    finally {
+      artifacts.path = savedPath
+    }
+  }, 60_000)
+
+  it('warms a just-imported release before its canary judges it at the API deadline', async () => {
+    // A cold engine answers what it found within the cutoff: nothing, the
+    // first time a query reaches it with only the API's deadline to spend.
+    const seen = new Set<string>()
+    const search = MemoryStreetIndex.prototype.search
+    const spy = spyOn(MemoryStreetIndex.prototype, 'search').mockImplementation(async function (this: MemoryStreetIndex, hypotheses, opts = {}) {
+      const key = JSON.stringify(hypotheses.map(h => h.text))
+      const first = !seen.has(key)
+      seen.add(key)
+      if (first && (opts.cutoffMs ?? Infinity) < 1000)
+        return hypotheses.map(() => [])
+      return search.call(this, hypotheses, opts)
+    })
+    try {
+      await makeRelease('pub-i')
+      const result = await publishRelease('pub-i', { ...options, dir: releaseDirOf('pub-i') })
+      expect(result).toMatchObject({ release: 'pub-i', canary: { rows: 1, ok: true } })
+    }
+    finally {
+      spy.mockRestore()
+    }
+  }, 60_000)
 })

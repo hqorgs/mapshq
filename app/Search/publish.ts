@@ -9,7 +9,13 @@
  *   confirmed through `/api/health/data` ─▶ build marked published
  *
  * Nothing moves until the new release has passed the canary: a corrupted
- * artifact or a release that answers badly leaves the live one serving.
+ * artifact or a release that answers badly leaves the live one serving. The
+ * canary warms the new release first (each query once, with time to spare),
+ * so it judges and traffic meets a release that is ready, not a cold one.
+ *
+ * Disk and engine each hold the live release and, from the swap until the
+ * next publish, the one it replaced: a new release arrives only once every
+ * other is gone from both (`pruneReleaseDirs`, `loadIntoEngine`).
  * The release it replaced stays loaded for `release.keepPreviousHours`, so
  * `maps:rollback` is a pointer change; `pruneEngineReleases` drops it after
  * that, and drops any other inactive release at once (each holds a full copy
@@ -17,8 +23,10 @@
  */
 
 import type { ReleaseManifest } from '../Data/Manifest'
+import type { GoldenRow } from './golden'
 import type { StreetIndex } from './StreetIndex'
-import { existsSync } from 'node:fs'
+import type { SuggestConfig } from './suggest'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
@@ -140,6 +148,9 @@ async function loadIntoEngine(index: StreetIndex, release: string, dir: string, 
   return { load: 'imported', documents }
 }
 
+/** How long the canary's warming pass gives each query: the build gate's deadline (app/Data/Gate.ts). */
+const CANARY_WARM_DEADLINE_MS = 10_000
+
 /** Golden queries against the new release before any traffic sees it. */
 async function canary(index: StreetIndex, release: string, dir: string, manifest: ReleaseManifest, rowsPerCountry: number, goldenDir?: string): Promise<PublishResult['canary']> {
   const rows = Object.keys(manifest.countries).flatMap(c => (goldenDir ? goldenRowsFor(c, goldenDir) : goldenRowsFor(c)).slice(0, rowsPerCountry))
@@ -153,8 +164,16 @@ async function canary(index: StreetIndex, release: string, dir: string, manifest
   try {
     const deps = { index: index.pin(release), store, release, attribution: () => '' }
     const cfg = suggestConfig()
+    const ask = (q: string, extra: Pick<GoldenRow, 'proximity' | 'countries' | 'types'>, config: SuggestConfig) =>
+      suggest({ q, params: { limit: 5, ...(extra.proximity ? { proximity: extra.proximity } : {}), ...(extra.countries ? { countries: extra.countries } : {}), ...(extra.types ? { types: extra.types } : {}) } }, deps, config)
+    // A just-imported collection is cold: its first reads come from disk and
+    // can overrun the request deadline, when the engine answers with what it
+    // found so far. Ask every row once with time to spare, then judge them at
+    // the API's own deadline; traffic switched over meets a warm release too.
+    for (const row of rows)
+      await ask(row.q, row, { ...cfg, deadlineMs: CANARY_WARM_DEADLINE_MS }).catch(() => {})
     const reports = await evaluateGolden(rows, async ({ q, proximity, countries, types }) => {
-      const { body } = await suggest({ q, params: { limit: 5, ...(proximity ? { proximity } : {}), ...(countries ? { countries } : {}), ...(types ? { types } : {}) } }, deps, cfg)
+      const { body } = await ask(q, { proximity, countries, types }, cfg)
       return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
     })
     const verdict = judgeGolden(reports)
@@ -218,13 +237,43 @@ export async function pruneEngineReleases(now: Date = new Date(), index: StreetI
   return dropped
 }
 
+/**
+ * Remove the release directories in `root` other than `keep`: before a new
+ * release is fetched, only the live one stays on disk beside it, as only the
+ * live one stays in the engine (`loadIntoEngine`). Each is a full copy of
+ * the index on disk (18 GB for the launch countries), so the one the live
+ * release replaced has to go before the next arrives; a rollback to it
+ * fetches it from the bucket again. Only directories holding a manifest are
+ * releases: anything else in `root` is left alone.
+ */
+export function pruneReleaseDirs(keep: readonly string[], root: string): string[] {
+  if (!existsSync(root))
+    return []
+  const removed: string[] = []
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || keep.includes(entry.name))
+      continue
+    const dir = join(root, entry.name)
+    if (!existsSync(join(dir, MANIFEST_FILE)))
+      continue
+    rmSync(dir, { recursive: true, force: true })
+    removed.push(entry.name)
+    log.info(`[publish] removed release ${entry.name} from ${root} to make room`)
+  }
+  return removed
+}
+
 /** `buddy maps:publish --release <id>`: verify, load, canary, switch, confirm. */
 export async function publishRelease(release: string, options: PublishOptions = {}): Promise<PublishResult> {
   const settings = config.mapshq.release
   const dir = options.dir ?? releaseDir(release)
+  const before = readPointer()
+  // Only the managed releases directory is pruned, never around a directory given by hand.
+  const root = config.mapshq.artifacts.path
+  if (before && before.release !== release && dir === releaseDir(release, root))
+    pruneReleaseDirs([before.release, release], root)
   const manifest = await verifiedRelease(release, dir)
   const index = streetIndex()
-  const before = readPointer()
   const loaded = await loadIntoEngine(index, release, dir, expectedDocuments(manifest))
 
   const check = await canary(index, release, dir, manifest, options.canaryRows ?? Number(settings.canaryRows), options.goldenDir)
