@@ -34,7 +34,7 @@ alarms watch that instance but never recover it (moving it is HQ's call), and HQ
 | [Host memory](#host-memory) | `CheckHostResourcesJob` (`/proc/meminfo`) | ≥ 90% used | [below](#host-memory) |
 | [Root disk](#root-disk) | `CheckHostResourcesJob` (`/`) | ≥ 80% used | [below](#root-disk) |
 | [Data disk](#data-disk) | `CheckHostResourcesJob` (`/data`) | ≥ 80% used | [below](#data-disk) |
-| [Typesense memory](#typesense-memory) | `CheckTypesenseMemoryJob` (driver metrics) | ≥ 80% warn, ≥ 90% critical of 3.0 GiB | [below](#typesense-memory) |
+| [Typesense memory](#typesense-memory) | `CheckTypesenseMemoryJob` (the `ts-cloud-typesense` cgroup) | index memory ≥ 80% warn, ≥ 90% critical of `memoryHigh`; stalled on memory ≥ 5% warn, ≥ 20% critical of five minutes | [below](#typesense-memory) |
 | [Monthly budget](#monthly-budget) | AWS Budgets `ts-cloud-mapshq`, cost tagged `Project=mapshq`, before credits | $50: 80% actual, 100% forecast | [below](#monthly-budget) |
 | [Build-region budget](#build-region-budget) | AWS Budgets `ts-cloud-mapshq.build-region`, `Project=mapshq` in us-west-2 | $15: 50% and 100% actual | [below](#build-region-budget) |
 | Backup or restore test failed | scheduler failure hook | any failure | [restore.md](restore.md#when-a-backup-or-restore-test-fails) |
@@ -98,8 +98,25 @@ are the usual causes.
 
 ### Typesense memory
 
-Check for collections no release serves (`PruneEngineReleasesJob`) and
-that `memoryHigh: 3.3G` has not been reached (`docs/runbooks/memory.md`).
+The check reads Typesense's systemd cgroup (`/sys/fs/cgroup/system.slice/ts-cloud-typesense.service`),
+so it measures against the limits the unit really has (`memoryHigh` / `memoryMax` in `config/cloud.ts`).
+
+- **Index memory** is the cgroup's `anon`: the collections Typesense holds, which it cannot give
+  back. Each loaded release adds about 2.7 GB; two (the live one and the previous one, kept for
+  `release.keepPreviousHours`) are about 5.4 GB of the HQ host's 7500M. A third, about 8.1 GB,
+  passes `memoryHigh`, where the kernel throttles every Typesense thread, and nears `memoryMax`. Look for collections no release serves (`PruneEngineReleasesJob`), and do not publish while
+  the previous release is still loaded.
+- **Stalled on memory** is `memory.pressure` `some avg300`: the share of the last five minutes a
+  Typesense thread waited on memory. This is what makes searches overrun their deadline.
+
+Page cache is not counted. After an import the cgroup sits at `memoryHigh` with the import's files
+cached, and `memory.events` `high` climbs into the thousands, while the stall time stays near zero:
+the kernel drops clean cache cheaply. A climbing `high` count is not by itself a problem; stalls are.
+
+```sh
+C=/sys/fs/cgroup/system.slice/ts-cloud-typesense.service
+grep -E '^(anon|file) ' $C/memory.stat; cat $C/memory.high $C/memory.events $C/memory.pressure
+```
 
 ### Monthly budget
 
@@ -120,7 +137,7 @@ CloudWatch: `aws cloudwatch set-alarm-state --alarm-name <name> --state-value AL
 notification path is the same topic, so it is proven by a message published to the topic, and the
 budget itself by `aws budgets describe-budgets`. Host and Typesense checks: dispatch the job with
 lowered thresholds (`CheckHostResourcesJob` with `{ memoryPercent: 1 }`, `CheckTypesenseMemoryJob`
-with a small `budgetBytes`).
+with a small `limitBytes`, such as `{ limitBytes: 1048576 }`).
 
 ### Record
 

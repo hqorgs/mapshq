@@ -7,8 +7,9 @@
  */
 
 import type { InfrastructureAlert } from '../Notifications/InfrastructureAlert'
-import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import type { AlertStateStore } from './alertState'
+import { existsSync, readFileSync, statfsSync } from 'node:fs'
+import { cachedAlertState } from './alertState'
 import { raiseAlert } from './alerts'
 
 export interface HostThresholds {
@@ -95,20 +96,13 @@ export function hostAlerts(readings: HostReading[], previous: HostAlertState): {
   return { alerts, state }
 }
 
-export function hostStatePath(): string {
-  return 'storage/framework/runtime/host-resources.json'
-}
-
 /** The scheduled check: read, compare with the last run, raise what changed. */
-export async function checkHostResources(options: { thresholds?: HostThresholds, statePath?: string, raise?: typeof raiseAlert, readings?: HostReading[] } = {}): Promise<{ readings: HostReading[], raised: InfrastructureAlert[] }> {
-  const path = options.statePath ?? hostStatePath()
-  let previous: HostAlertState = {}
-  try { previous = JSON.parse(readFileSync(path, 'utf8')) as HostAlertState }
-  catch {}
+export async function checkHostResources(options: { thresholds?: HostThresholds, state?: AlertStateStore<HostAlertState>, raise?: typeof raiseAlert, readings?: HostReading[] } = {}): Promise<{ readings: HostReading[], raised: InfrastructureAlert[] }> {
+  const store = options.state ?? cachedAlertState<HostAlertState>('host-resources')
+  const previous = await store.read() ?? {}
   const readings = options.readings ?? readHost(options.thresholds)
   const { alerts, state } = hostAlerts(readings, previous)
   for (const alert of alerts) await (options.raise ?? raiseAlert)(alert)
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, `${JSON.stringify(state)}\n`)
+  await store.write(state)
   return { readings, raised: alerts }
 }
