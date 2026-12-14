@@ -495,6 +495,12 @@ tsCloud.infrastructure!.identities = {
   },
 }
 
-const config: CloudConfig = {}
+const config: CloudConfig = {
+  // The running app purges Cloudflare itself: on `release:activated` it drops
+  // the previous release's cached answers by cache tag (#62). `buddy deploy`
+  // keeps CLOUDFLARE_API_TOKEN off the box as a deploy-only key, which left
+  // that purge with no token. One token serves the deploy and the purge.
+  deployOnlyEnv: { keep: ['CLOUDFLARE_API_TOKEN'] },
+}
 
 export default config
