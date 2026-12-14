@@ -35,6 +35,7 @@ import { fetchRelease } from '../Data/Artifacts'
 import { MANIFEST_FILE_KINDS } from '../Data/ArtifactKinds'
 import { canTransition } from '../Data/BuildState'
 import { expectedDocuments, MANIFEST_FILE, readManifest, verifyRelease } from '../Data/Manifest'
+import { recordReleaseBuild } from '../Data/ReleaseRecord'
 import { readinessUrl } from '../Slo/slo'
 import { AddressStore } from './AddressStore'
 import { streetIndex } from './engine'
@@ -282,6 +283,10 @@ export async function publishRelease(release: string, options: PublishOptions = 
       await index.drop(release).catch(() => {})
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
   }
+
+  // Its build and coverage on this host's record before the switch, so the
+  // listeners of the switch (the changelog, the coverage pages) find them.
+  await recordReleaseBuild(release, dir, manifest)
 
   // Republishing the live release keeps the release it replaced as the rollback target.
   const { previous } = await activateRelease(release, dir)

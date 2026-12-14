@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
 import { Storage } from '@stacksjs/storage'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
@@ -205,6 +206,30 @@ describe('publishing a release on the serving host (#41)', () => {
     finally {
       artifacts.path = savedPath
     }
+  }, 60_000)
+
+  it('records a release built elsewhere on this host before the switch: its build and coverage per country', async () => {
+    // As the builder machine leaves it: counts in the manifest, level and round trip in coverage.json, no rows here.
+    const dir = await makeRelease('pub-j')
+    const roundTrip = { country: 'DE', level: 'rooftop', kind: 'address', sampled: 2, variants: { full: { queries: 2, top1: 1, top5: 1 } }, passed: true }
+    writeFileSync(join(dir, 'coverage.json'), `${JSON.stringify({ $schema: '/api/coverage-qa.schema.json', version: 1, release: 'pub-j', at: '2026-12-13T00:00:00.000Z', sample: { count: 2, seed: 1 }, countries: [{ code: 'DE', name: 'Germany', level: 'rooftop', counts: { addressPoints: 2, streets: 1, places: 0, postcodes: 0 }, roundTrip, trend: [] }], flagged: [] })}\n`)
+    writeFileSync(join(dir, 'gate.json'), '{"passed":true}\n')
+    writeManifest(dir, await buildManifest(dir, { release: 'pub-j', countries: { DE: { addressPoints: 2, interpolated: 0, streets: 1, places: 0, postcodes: 0 } }, sources: [], commit: null }))
+    const buildOf = async () => await db.selectFrom('index_builds').select(['id', 'status', 'gate']).where('release', '=', 'pub-j').executeTakeFirst() as { id: number, status: string, gate: unknown } | undefined
+    expect(await buildOf()).toBeUndefined()
+
+    await publishRelease('pub-j', { ...options, dir })
+    const build = (await buildOf())!
+    expect(build.status).toBe('published')
+    expect(JSON.stringify(build.gate)).toContain('passed')
+    const coverage = async () => await db.selectFrom('country_coverages').select(['country', 'level', 'address_points', 'streets', 'round_trip']).where('index_build_id', '=', build.id).execute() as Array<{ country: string, level: string, address_points: number, streets: number, round_trip: unknown }>
+    const rows = await coverage()
+    expect(rows.map(r => [r.country, r.level, Number(r.address_points), Number(r.streets)])).toEqual([['DE', 'rooftop', 2, 1]])
+    expect(JSON.stringify(rows[0]!.round_trip)).toContain('top1')
+
+    // Publishing it again records nothing twice.
+    await publishRelease('pub-j', { ...options, dir })
+    expect(await coverage()).toHaveLength(1)
   }, 60_000)
 
   it('warms a just-imported release before its canary judges it at the API deadline', async () => {
