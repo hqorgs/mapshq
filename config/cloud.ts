@@ -47,6 +47,9 @@ type ManagedServices = NonNullable<NonNullable<NonNullable<TsCloudConfig['infras
  * and a rollback needs the previous one. A restore host keeps ADR 0001's
  * budget for an 8 GiB box, so it serves one release; publishing there needs a
  * larger instance.
+ *
+ * The HQ host uses Typesense's default thread pool (8 per core): MapsHQ's
+ * five-minute ops jobs queued behind a pool of 2. The small restore host keeps 2.
  */
 const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
   version: '30.2',
@@ -54,7 +57,6 @@ const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
   dataDir: '/data/typesense',
   memoryHigh: '7500M',
   memoryMax: '8500M',
-  threadPoolSize: 2,
   cacheNumEntries: 1000,
   flags: {
     'max-indexing-concurrency': 2,
@@ -65,6 +67,13 @@ const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
     'memory-used-max-percentage': 75,
     'enable-lazy-filter': true,
     'max-per-page': 50,
+    // A snapshot every five minutes lets braft drop the raft log behind it, so
+    // a publish's log stays a few GB instead of growing to the size of a whole
+    // release (15 GB) before the hourly default trims it.
+    'snapshot-interval-seconds': 300,
+    // Refuse writes only when /data is nearly full, not at the 90% default: a
+    // publish briefly holds two releases plus the download on that volume.
+    'disk-used-max-percentage': 95,
   },
   readyTimeoutSeconds: 1200,
   tenantOwned: true,
@@ -72,7 +81,7 @@ const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
 
 /** The services a restore host installs: what the HQ host runs for MapsHQ. */
 const RESTORE_HOST_SERVICES: ManagedServices = {
-  typesense: { ...TYPESENSE, memoryHigh: '3300M', memoryMax: '3800M' },
+  typesense: { ...TYPESENSE, memoryHigh: '3300M', memoryMax: '3800M', threadPoolSize: 2 },
   postgres: true,
   redis: true,
 }
