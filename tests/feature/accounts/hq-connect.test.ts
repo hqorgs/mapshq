@@ -10,6 +10,7 @@ import { createMapshqAdapter } from '../../../app/Hq/adapter'
 import { sqlProjectStore } from '../../../app/Hq/service'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
+import { legacyProjectSlug, projectSlug } from '../../../app/Support/projects'
 import { freshBillingState } from '../../fixtures/billing'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
@@ -134,6 +135,21 @@ describe('hq:connect mapshq routes (#109, #110)', () => {
     await actingAs(acme.people.owner).post(`/api/cli/connect/${second.code}/approve`, { confirm: second.confirmCode })
     expect((await poll(second.code)).project.id).toBe(projectId)
     expect(await Project.where('team_id', acme.id).where('slug', 'reuse-app').count()).toBe(1)
+  })
+
+  it('gives a new project a slug of letters, digits and hyphens, and still finds one stored under the old slug', async () => {
+    const created = await sqlProjectStore.create(acme.id, 'Shop (EU): v2!')
+    const row = await Project.where('team_id', acme.id).where('name', 'Shop (EU): v2!').first() as { slug: string } | null
+    expect(row?.slug).toBe('shop-eu-v2')
+    expect((await sqlProjectStore.findByName(acme.id, 'Shop (EU): v2!'))?.id).toBe(created.id)
+
+    // As it was stored before slugs were strict: punctuation kept.
+    const legacy = legacyProjectSlug('Docs: v1!')
+    expect(legacy).not.toBe(projectSlug('Docs: v1!'))
+    await Project.create({ team_id: acme.id, name: 'Docs: v1!', slug: legacy })
+    const found = await sqlProjectStore.findByName(acme.id, 'Docs: v1!')
+    expect(found?.name).toBe('Docs: v1!')
+    expect(await Project.where('team_id', acme.id).where('name', 'Docs: v1!').count()).toBe(1)
   })
 
   it('refuses a wrong confirmation code, a second approval and an expired request', async () => {

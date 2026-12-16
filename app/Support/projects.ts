@@ -9,8 +9,21 @@ import { HttpError } from '@stacksjs/error-handling'
 import { slugify } from '@stacksjs/strings'
 import Project from '../Models/Project'
 
-/** URL-safe slug from a project name, at most 100 characters. */
+/**
+ * URL-safe slug from a project name, at most 100 characters: letters, digits
+ * and hyphens only. `strict` matters: without it `slugify` keeps `!`, `*`,
+ * `(`, `'`, `:` and `@`, which a slug in a URL cannot hold unescaped.
+ */
 export function projectSlug(name: string): string {
+  return slugify(name, { strict: true, lower: true }).slice(0, 100).replace(/-+$/, '') || 'project'
+}
+
+/**
+ * The slug the same name got before slugs were strict. A project created
+ * then keeps the slug it was stored with, so anything that finds a project by
+ * its name has to look under this one too.
+ */
+export function legacyProjectSlug(name: string): string {
   return slugify(name).toLowerCase().slice(0, 100).replace(/-+$/, '') || 'project'
 }
 

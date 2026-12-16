@@ -8,7 +8,7 @@ import { hqMeterReadings } from '../Billing/usage'
 import Project from '../Models/Project'
 import { projectOwner } from '../Support/apiKeys'
 import { auditKey } from '../Support/audit'
-import { projectSlug } from '../Support/projects'
+import { legacyProjectSlug, projectSlug } from '../Support/projects'
 import { ConnectRefusedError, createMapshqAdapter } from './adapter'
 
 /**
@@ -32,7 +32,13 @@ function toProject(row: { uuid?: unknown, name?: unknown, team_id?: unknown, arc
 }
 
 async function projectRow(teamId: number, name: string) {
-  return await Project.where('team_id', teamId).where('slug', projectSlug(name)).first()
+  const slug = projectSlug(name)
+  const row = await Project.where('team_id', teamId).where('slug', slug).first()
+  if (row)
+    return row
+  // A project made before slugs were strict is stored under the old one.
+  const legacy = legacyProjectSlug(name)
+  return legacy === slug ? row : await Project.where('team_id', teamId).where('slug', legacy).first()
 }
 
 export const sqlProjectStore: ProjectStore = {
