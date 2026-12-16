@@ -722,8 +722,13 @@ const envSchema = defineEnv({
 
   // Tier 1 engine (#14, config/mapshq.ts `engine`).
   MAPS_ENGINE: {
-    validation: schema.enum(['typesense', 'meilisearch', 'memory']),
+    validation: schema.enum(['typesense', 'sqlite', 'meilisearch', 'memory']),
     default: 'memory',
+  },
+  // Where MAPS_ENGINE=sqlite keeps one file per release (config/mapshq.ts `sqlite`).
+  MAPS_SQLITE_DIR: {
+    validation: schema.string(),
+    default: 'storage/maps/tier1',
   },
 
   // Release artifacts and the active-release pointer (#39, #41, config/mapshq.ts `artifacts`, `release`).

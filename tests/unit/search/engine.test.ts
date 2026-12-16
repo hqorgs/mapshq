@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { createStreetIndex, EngineUnavailableError, streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { SqliteStreetIndex } from '../../../app/Search/SqliteStreetIndex'
 import { TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 const original = config.mapshq.engine
@@ -24,6 +25,10 @@ describe('Tier 1 engine selection (#14)', () => {
 
   it('builds the Typesense adapter (#46)', () => {
     expect(createStreetIndex('typesense')).toBeInstanceOf(TypesenseStreetIndex)
+  })
+
+  it('builds the SQLite adapter', () => {
+    expect(createStreetIndex('sqlite')).toBeInstanceOf(SqliteStreetIndex)
   })
 
   it('refuses an engine whose adapter has not landed, naming why', () => {

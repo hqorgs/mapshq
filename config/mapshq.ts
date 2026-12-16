@@ -21,9 +21,26 @@ const mapshq = {
   /**
    * The Tier 1 street index behind `StreetIndex` (#14). `memory` holds the
    * documents in process (tests and the offline sample); `typesense` and
-   * `meilisearch` are the production engines (#46).
+   * `meilisearch` are the production engines (#46); `sqlite` reads a file per
+   * release through the page cache (`sqlite` below).
    */
   engine: env.MAPS_ENGINE ?? 'memory',
+
+  /**
+   * Tier 1 on SQLite (`app/Search/SqliteStreetIndex.ts`, MAPS_ENGINE=sqlite):
+   * one `tier1-<release>.sqlite` per release in `dir`, matched by Typesense's
+   * rules as `typesense` sets them and ranked by the contract's.
+   */
+  sqlite: {
+    dir: env.MAPS_SQLITE_DIR ?? 'storage/maps/tier1',
+    /** Words a prefix or a typo may stand for (Typesense `max_candidates`). */
+    maxCandidates: 8,
+    /** Matches each candidate query takes, most important first, before ranking. */
+    candidates: 200,
+    /** SQLite's own page cache per open release, in MiB; the OS page cache holds the rest. */
+    cacheMb: 16,
+    buckets: 6,
+  },
 
   /** Build artifacts (#39): the local copy, and where releases are published. */
   artifacts: {

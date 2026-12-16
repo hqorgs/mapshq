@@ -56,6 +56,9 @@ a dataset no rule names stops staging until it has been reviewed.
   manifest (Tier 2) and `release.json` (sources and their dates, for credit lines).
 - With `MAPS_ENGINE=memory`, the default, the API imports the Tier 1 documents into memory on the
   first request; restart `./buddy dev` after `maps:load` to serve a different release.
+- With `MAPS_ENGINE=sqlite`, `maps:load` writes the Tier 1 documents into one SQLite file per
+  release in `MAPS_SQLITE_DIR` (`storage/maps/tier1`) and searches it from the API process, through
+  the operating system's page cache: no server to run, and the same answers as Typesense.
 - To run on Typesense as production does, start the server pantry installs from `config/deps.ts`
   (`pantry/.bin/typesense-server`) with a key of your choosing, set `MAPS_ENGINE=typesense` and
   `TYPESENSE_API_KEY` to that key in `.env`, and load the release again. `maps:load` imports it into

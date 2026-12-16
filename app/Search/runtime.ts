@@ -21,6 +21,7 @@ import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { forgetResults } from './ResultCache'
 import { findPrefixIndexPath } from './SqlitePrefixStreetIndex'
+import { SqliteStreetIndex } from './SqliteStreetIndex'
 import { WorkerPrefixStreetIndex } from './WorkerPrefixStreetIndex'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import type { ReleasePointer } from './release'
@@ -287,9 +288,9 @@ export function reloadCredits(): void {
 /**
  * The in-memory engine holds nothing until something imports into it: on
  * first use it loads the release the pointer names (`buddy maps:load`).
- * Engines with their own storage (Typesense) were loaded by `maps:load`.
- * The readiness probes (#68) call it too, so a fresh process starts loading
- * as soon as a load balancer asks whether it is ready.
+ * Engines with their own storage (Typesense, SQLite) were loaded by
+ * `maps:load`. The readiness probes (#68) call it too, so a fresh process
+ * starts loading as soon as a load balancer asks whether it is ready.
  */
 export function ensureTier1(): Promise<void> {
   tier1 ??= (async () => {
@@ -297,8 +298,8 @@ export function ensureTier1(): Promise<void> {
     const pointer = readPointer()
     if (!pointer)
       return
-    // Typesense holds its releases itself (`buddy maps:load` imported them): serve the one the pointer names.
-    if (index instanceof TypesenseStreetIndex) {
+    // Typesense and SQLite hold their releases themselves (`buddy maps:load` imported them): serve the one the pointer names.
+    if (index instanceof TypesenseStreetIndex || index instanceof SqliteStreetIndex) {
       await index.activate(pointer.release)
       return
     }
