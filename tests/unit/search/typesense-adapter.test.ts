@@ -4,17 +4,19 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
-import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean } = {}) {
+function fakeDriver(options: { hang?: boolean, refuse?: boolean } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
     multiSearch: async (searches: Array<Record<string, unknown>>, _common: unknown, opts: { signal?: AbortSignal } = {}) => {
       calls.push(searches)
+      if (options.refuse)
+        throw new Error('Unable to connect. Is the computer able to access the url? (ECONNREFUSED)')
       if (options.hang) {
         await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('The operation timed out.'))))
       }
@@ -56,12 +58,33 @@ describe('Typesense adapter (#46)', () => {
     expect(String(calls[0]![0]!.sort_by)).toContain('_text_match(buckets: 4)')
   })
 
-  it('reports an engine that does not answer in time as unavailable', async () => {
+  it('reports an engine that does not answer in time as slow, not as down (#41, #61)', async () => {
     const { driver } = fakeDriver({ hang: true })
     config.mapshq.typesense.timeoutMs = 50
     const started = performance.now()
-    await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexTimeoutError)
     expect(performance.now() - started).toBeLessThan(1000)
+  })
+
+  it('reports an engine it cannot reach as unavailable, for degraded mode (ADR 0002)', async () => {
+    const { driver } = fakeDriver({ refuse: true })
+    await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+  })
+
+  it('opens the circuit with the kind of failure that opened it', async () => {
+    config.mapshq.typesense.timeoutMs = 20
+    const slow = new TypesenseStreetIndex(fakeDriver({ hang: true }).driver, { release: 'r1' })
+    for (let i = 0; i < 5; i++)
+      await expect(slow.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexTimeoutError)
+    const { driver, calls } = fakeDriver({ hang: true })
+    Object.assign(slow, { driver })
+    // Open: fails fast, without asking the engine, and still as slow rather than down.
+    await expect(slow.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexTimeoutError)
+    expect(calls).toHaveLength(0)
+
+    const down = new TypesenseStreetIndex(fakeDriver({ refuse: true }).driver, { release: 'r1' })
+    for (let i = 0; i < 6; i++)
+      await expect(down.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexUnavailableError)
   })
 
   it('narrows a bbox to the cells it overlaps, for streets that have no indexed geopoint', async () => {

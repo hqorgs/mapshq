@@ -19,6 +19,7 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -134,6 +135,12 @@ export function kindsFor(types: GeoParams['types'], config: Pick<SuggestConfig, 
   return [...kinds]
 }
 
+/** The engine is up but did not answer in time, or the request's deadline passed: shed, never degrade. */
+function isSlow(error: unknown, signal?: AbortSignal): boolean {
+  const name = (error as Error)?.name
+  return error instanceof IndexTimeoutError || Boolean(signal?.aborted) || name === 'AbortError' || name === 'TimeoutError'
+}
+
 async function searchTier1(
   deps: SuggestDeps,
   searches: StreetHypothesis[],
@@ -144,11 +151,14 @@ async function searchTier1(
     return { hitLists, degraded: false }
   }
   catch (error) {
-    if (deps.degradedIndex) {
+    // Degraded mode (ADR 0002) is for an engine that is down, never for one
+    // that is slow: its on-disk index is slower still, so sending a deadline
+    // miss there turns a busy minute into an outage.
+    if (deps.degradedIndex && error instanceof IndexUnavailableError && !options.signal.aborted) {
       const hitLists = await deps.degradedIndex.search(searches, options.explain ? { explain: true } : {})
       return { hitLists, degraded: true }
     }
-    if (options.signal.aborted || (error as Error)?.name === 'AbortError' || (error as Error)?.name === 'TimeoutError')
+    if (isSlow(error, options.signal))
       throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
     throw error
   }
@@ -200,7 +210,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
       }
       catch (error) {
-        if (deps.degradedIndex && !(error instanceof ApiError)) {
+        if (isSlow(error)) {
+          unitsDegraded = true
+          continue
+        }
+        if (deps.degradedIndex && error instanceof IndexUnavailableError) {
           try {
             const record = await findPostcode(reading, { ...deps, index: deps.degradedIndex })
             if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
@@ -226,7 +240,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
       }
       catch (error) {
-        if (!deps.degradedIndex) throw error
+        if (isSlow(error)) {
+          unitsDegraded = true
+          continue
+        }
+        if (!deps.degradedIndex || !(error instanceof IndexUnavailableError)) throw error
         const record = await findPostcode(reading, { ...deps, index: deps.degradedIndex })
         if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
         unitsDegraded = true

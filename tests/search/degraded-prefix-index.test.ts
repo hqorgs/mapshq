@@ -12,7 +12,7 @@ import {
   prefixIndexFileName,
   SqlitePrefixStreetIndex,
 } from '../../app/Search/SqlitePrefixStreetIndex'
-import { IndexUnavailableError } from '../../app/Search/StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError } from '../../app/Search/StreetIndex'
 import { suggest } from '../../app/Search/suggest'
 import { freshBillingState } from '../fixtures/billing'
 import { testKey } from '../fixtures/keys'
@@ -132,6 +132,22 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect(outcome.degraded).toBe(true)
     expect(outcome.body.results.length).toBeGreaterThan(0)
     expect(outcome.body.results[0]!.text.toLowerCase()).toContain('rue de rivoli')
+  })
+
+  it('sheds a request whose engine is up but slow instead of degrading it (#41, #61)', async () => {
+    // Under load the engine times out; the degraded index is slower still and
+    // runs on the event loop, so falling back would turn overload into an outage.
+    let degradedSearches = 0
+    const degraded = { ...index, search: async (...args: Parameters<typeof index.search>) => { degradedSearches++; return index.search(...args) } }
+    const slowPrimary = {
+      ...index,
+      engine: 'typesense',
+      search: async () => { throw new IndexTimeoutError('Typesense search did not answer within 100 ms') },
+      get: async () => { throw new IndexTimeoutError('Typesense get did not answer within 100 ms') },
+    }
+    const run = suggest({ q: 'rue de riv', params: { limit: 5 } }, { index: slowPrimary, degradedIndex: degraded, release: 'r1', attribution: () => 'Test attribution' })
+    await expect(run).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    expect(degradedSearches).toBe(0)
   })
 
   it('serves HTTP /v1/suggest and /v1/search with X-MapsHQ-Degraded: 1 during Tier 1 outage', async () => {

@@ -20,7 +20,7 @@
 
 import { config } from '@stacksjs/config'
 import { report } from '@stacksjs/logging'
-import { IndexUnavailableError } from '../Search/StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError } from '../Search/StreetIndex'
 
 export const API_ERRORS = {
   invalid_parameter: { status: 400, title: 'Invalid parameter' },
@@ -118,6 +118,8 @@ export function toApiError(thrown: unknown): ApiError {
   }
   if (thrown instanceof IndexUnavailableError)
     return new ApiError('unavailable', 'No search index release is loaded', { retryAfter: 30 })
+  if (thrown instanceof IndexTimeoutError)
+    return new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
   reportInternal(thrown)
   const mapped = new ApiError('internal_error', 'The request could not be completed')
   reported.add(mapped)

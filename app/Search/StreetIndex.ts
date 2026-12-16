@@ -141,11 +141,28 @@ export interface IndexStats {
 
 export interface ImportResult { imported: number, failed: number, errors: string[] }
 
-/** Thrown by `search` when no release is active. */
+/**
+ * Thrown by `search` when the engine cannot serve: no release is active, or
+ * the engine cannot be reached (restarting, warming). ADR 0002's degraded
+ * mode answers from the on-disk prefix index then.
+ */
 export class IndexUnavailableError extends Error {
   constructor(message = 'No index release is active') {
     super(message)
     this.name = 'IndexUnavailableError'
+  }
+}
+
+/**
+ * Thrown by `search` when the engine is up but did not answer in time: it is
+ * overloaded, not gone. The request is shed (503 with a short Retry-After)
+ * rather than sent to degraded mode, whose index is slower still and would
+ * only deepen the overload.
+ */
+export class IndexTimeoutError extends Error {
+  constructor(message = 'The search engine did not answer in time') {
+    super(message)
+    this.name = 'IndexTimeoutError'
   }
 }
 

@@ -22,7 +22,7 @@ import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
-import { compareHits, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexTimeoutError, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
 const CELL_SCALE = 2
@@ -287,6 +287,8 @@ export class TypesenseStreetIndex implements StreetIndex {
   private active: string | null
   private consecutiveFailures = 0
   private circuitOpenUntil = 0
+  /** What opened the circuit: an engine that could not be reached, or one that kept timing out. */
+  private circuitCause: 'unreachable' | 'timeout' = 'unreachable'
   private static readonly CIRCUIT_THRESHOLD = 5
   private static readonly CIRCUIT_OPEN_MS = 5_000
 
@@ -298,12 +300,22 @@ export class TypesenseStreetIndex implements StreetIndex {
     return config.mapshq.typesense
   }
 
-  /** Runs a driver call, turning a connection failure or timeout into `IndexUnavailableError`. */
+  /**
+   * Runs a driver call. An engine that cannot be reached becomes
+   * `IndexUnavailableError` (degraded mode may answer); one that is up but
+   * did not answer within `timeoutMs` becomes `IndexTimeoutError` (the
+   * request is shed). Either kind, five times running, opens the circuit for
+   * five seconds, which fails fast with the same kind.
+   */
   private async guarded<T>(what: string, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
     const now = Date.now()
-    if (this.circuitOpenUntil > now)
-      throw new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
-    const signal = AbortSignal.any([AbortSignal.timeout(this.settings.timeoutMs), ...(outer ? [outer] : [])])
+    if (this.circuitOpenUntil > now) {
+      throw this.circuitCause === 'timeout'
+        ? new IndexTimeoutError(`Typesense ${what} skipped: circuit open after timeouts`)
+        : new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
+    }
+    const timeout = AbortSignal.timeout(this.settings.timeoutMs)
+    const signal = AbortSignal.any([timeout, ...(outer ? [outer] : [])])
     try {
       const value = await run(signal)
       this.consecutiveFailures = 0
@@ -313,11 +325,17 @@ export class TypesenseStreetIndex implements StreetIndex {
     catch (error) {
       if (outer?.aborted) throw error
       const message = error instanceof Error ? error.message : String(error)
-      if (signal.aborted || /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|timed? ?out/i.test(message)) {
+      const unreachable = /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
+      const timedOut = !unreachable && (timeout.aborted || signal.aborted || /timed? ?out/i.test(message))
+      if (unreachable || timedOut) {
         this.consecutiveFailures++
-        if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD)
+        if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD) {
           this.circuitOpenUntil = Date.now() + TypesenseStreetIndex.CIRCUIT_OPEN_MS
-        throw new IndexUnavailableError(`Typesense ${what} failed: ${message}`)
+          this.circuitCause = timedOut ? 'timeout' : 'unreachable'
+        }
+        throw timedOut
+          ? new IndexTimeoutError(`Typesense ${what} did not answer within ${this.settings.timeoutMs} ms`)
+          : new IndexUnavailableError(`Typesense ${what} failed: ${message}`)
       }
       throw error
     }
