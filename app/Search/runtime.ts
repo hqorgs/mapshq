@@ -20,7 +20,8 @@ import { creditLine, groupByCountry, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
 import { forgetResults } from './ResultCache'
-import { findPrefixIndexPath, SqlitePrefixStreetIndex } from './SqlitePrefixStreetIndex'
+import { findPrefixIndexPath } from './SqlitePrefixStreetIndex'
+import { WorkerPrefixStreetIndex } from './WorkerPrefixStreetIndex'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import type { ReleasePointer } from './release'
 import type { StreetIndex } from './StreetIndex'
@@ -41,7 +42,7 @@ export interface ActiveRelease {
 
 let store: Promise<Store | null> | undefined
 let storeFailedAt = 0
-let degradedPrefix: SqlitePrefixStreetIndex | null | undefined
+let degradedPrefix: WorkerPrefixStreetIndex | null | undefined
 let degradedPrefixOverride: StreetIndex | null | undefined
 let release: ActiveRelease | null | undefined
 let tier1: Promise<void> | undefined
@@ -90,12 +91,13 @@ export function addressStore(): Promise<Store | null> {
   return store
 }
 
-function openDegradedPrefix(dir = storePath(), releaseId?: string): SqlitePrefixStreetIndex | null {
+/** The release's degraded prefix index, in a worker of its own so its reads never block the event loop. */
+function openDegradedPrefix(dir = storePath(), releaseId?: string): WorkerPrefixStreetIndex | null {
   const file = findPrefixIndexPath(dir, releaseId)
   if (!file)
     return null
   try {
-    return SqlitePrefixStreetIndex.open(file, releaseId ?? 'unknown')
+    return new WorkerPrefixStreetIndex(file, releaseId ?? 'unknown', config.mapshq.store.prefixTimeoutMs)
   }
   catch (error) {
     log.warn(`[search] could not open degraded prefix index at ${file}`, error)

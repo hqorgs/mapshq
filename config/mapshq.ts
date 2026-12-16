@@ -486,6 +486,12 @@ const mapshq = {
     mmapBytes: env.MAPS_STORE_MMAP_BYTES ?? 0,
     /** Budget for one request's lookups before the result is `unavailable`. */
     timeoutMs: env.MAPS_STORE_TIMEOUT_MS ?? 50,
+    /**
+     * Budget for one degraded-mode search (ADR 0002), answered by the
+     * prefix index's own worker while the engine is down; past it the
+     * request is shed with 503 rather than left waiting on the disk.
+     */
+    prefixTimeoutMs: 1000,
   },
 
   /** Private per-project address overlays (#153, `app/Search/Overlay/OverlayLookup.ts`). */

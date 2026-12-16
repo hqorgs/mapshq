@@ -14,6 +14,7 @@ import {
 } from '../../app/Search/SqlitePrefixStreetIndex'
 import { IndexTimeoutError, IndexUnavailableError } from '../../app/Search/StreetIndex'
 import { suggest } from '../../app/Search/suggest'
+import { WorkerPrefixStreetIndex } from '../../app/Search/WorkerPrefixStreetIndex'
 import { freshBillingState } from '../fixtures/billing'
 import { testKey } from '../fixtures/keys'
 import { FIXTURE } from './street-index.contract'
@@ -132,6 +133,33 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect(outcome.degraded).toBe(true)
     expect(outcome.body.results.length).toBeGreaterThan(0)
     expect(outcome.body.results[0]!.text.toLowerCase()).toContain('rue de rivoli')
+  })
+
+  it('answers from a worker of its own, as the main-thread index would (#9, #41)', async () => {
+    const inWorker = new WorkerPrefixStreetIndex(dbPath, 'r1', 5000)
+    try {
+      const hypotheses = [{ text: 'rue de riv' }, { text: 'baker' }]
+      expect(ids((await inWorker.search(hypotheses))[0]!)).toEqual(ids((await index.search(hypotheses))[0]!))
+      expect(ids((await inWorker.search(hypotheses))[1]!)).toEqual(ids((await index.search(hypotheses))[1]!))
+      const first = (await index.search([{ text: 'rue de riv' }]))[0]![0]!.document.id
+      expect((await inWorker.get([first])).map(d => d.id)).toEqual([first])
+      expect((await inWorker.stats()).activeRelease).toBe('r1')
+      expect((await inWorker.health()).ok).toBe(true)
+    }
+    finally {
+      inWorker.close()
+    }
+    await expect(inWorker.search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+  })
+
+  it('is unavailable, not stuck, when its file is missing', async () => {
+    const missing = new WorkerPrefixStreetIndex(join(root, 'nope.sqlite'), 'r1', 5000)
+    try {
+      await expect(missing.search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    }
+    finally {
+      missing.close()
+    }
   })
 
   it('sheds a request whose engine is up but slow instead of degrading it (#41, #61)', async () => {
