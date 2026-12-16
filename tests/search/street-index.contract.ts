@@ -57,6 +57,19 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
     })
 
+    it('matches a typed prefix with a letter left out, but not with one too many', async () => {
+      // As Typesense's fuzzy prefix search: a letter left out is one typo, as a wrong one is.
+      expect((await index.search([{ text: 'pennsylvania ave pittsbrg' }]))[0].map(h => [h.document.id, h.typos])).toEqual([['2', 1]])
+      expect((await index.search([{ text: 'pennsylvania ave pittdbu' }]))[0].map(h => [h.document.id, h.typos])).toEqual([['2', 1]])
+      expect((await index.search([{ text: 'pennsylvania ave pitttsb' }]))[0]).toEqual([])
+    })
+
+    it('still counts the dropped tokens a hit has, as Typesense scores against every word typed', async () => {
+      // "xyzzy" matches nothing, so the words from it on are dropped; Pittsburgh's avenue has one of them.
+      const [hits] = await index.search([{ text: 'pennsylvania xyzzy pittsburgh', prefix: false, dropTokens: true }])
+      expect(ids(hits)).toEqual(['2', '1', '3'])
+    })
+
     it('drops trailing tokens that match nothing only when asked, scoring such hits lower', async () => {
       expect((await index.search([{ text: 'rue de rivoli pari', prefix: false }]))[0]).toEqual([])
       const [hits] = await index.search([{ text: 'rue de rivoli pari', prefix: false, dropTokens: true }])

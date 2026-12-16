@@ -143,7 +143,7 @@ export function editDistance(a: string, b: string, max: number): number {
 }
 
 /** One typo is allowed from five characters (ADR: num_typos=1, min_len_1typo=5); numbers never get typos. */
-function typoBudget(token: string): number {
+export function typoBudget(token: string): number {
   const len = token.length
   if (len < 5) return 0
   for (let i = 0; i < len; i++) {
@@ -163,13 +163,13 @@ const FIELD_BIT: Record<StreetField, number> = {
 
 const ALL_FIELDS_MASK = 1 | 2 | 4 | 8 | 16
 
-function fieldsMaskOf(fields: readonly StreetField[]): number {
+export function fieldsMaskOf(fields: readonly StreetField[]): number {
   let mask = 0
   for (let i = 0; i < fields.length; i++) mask |= FIELD_BIT[fields[i]!]
   return mask
 }
 
-function fieldsFromMask(mask: number): StreetField[] {
+export function fieldsFromMask(mask: number): StreetField[] {
   const out: StreetField[] = []
   for (let i = 0; i < STREET_FIELDS.length; i++) {
     const field = STREET_FIELDS[i]!
@@ -178,11 +178,27 @@ function fieldsFromMask(mask: number): StreetField[] {
   return out
 }
 
-interface FieldToken {
+export interface FieldToken {
   field: StreetField
   bit: number
   weight: number
   token: string
+}
+
+/**
+ * Whether a beginning of `word` is within `budget` edits of the typed
+ * `prefix`: as long as the prefix or up to `budget` letters longer, so a
+ * letter left out or a wrong one is a typo but one typed too many is not
+ * (Typesense 30's fuzzy prefix search does the same).
+ */
+export function fuzzyPrefixOf(prefix: string, word: string, budget: number): boolean {
+  const from = prefix.length
+  const to = Math.min(word.length, prefix.length + budget)
+  for (let length = from; length <= to; length++) {
+    if (editDistance(prefix, word.slice(0, length), budget) <= budget)
+      return true
+  }
+  return false
 }
 
 // Scratch result returned by matchTokenIn (avoiding per-token object allocations in inner loops).
@@ -218,8 +234,11 @@ function matchTokenIn(
       // Skip editDistance immediately if even a typo can't beat current bestRank.
       if (weight <= bestRank) continue
       const candLen = candidate.length
-      if (isPrefix && candLen > tokenLen) {
-        if (editDistance(token, candidate.slice(0, tokenLen), budget) <= budget)
+      if (isPrefix && candLen >= tokenLen) {
+        // A typed prefix with a typo: some beginning of the word is within the
+        // budget, a letter left out ("boson" for "boston") as much as a wrong
+        // one, as Typesense's fuzzy prefix search.
+        if (fuzzyPrefixOf(token, candidate, budget))
           kind = 1
       }
       else {
@@ -247,7 +266,7 @@ function matchTokenIn(
   return true
 }
 
-function buildDocFieldTokens(doc: StreetDocument, fields: readonly StreetField[]): FieldToken[] {
+export function buildDocFieldTokens(doc: StreetDocument, fields: readonly StreetField[]): FieldToken[] {
   const out: FieldToken[] = []
   for (let fi = 0; fi < fields.length; fi++) {
     const field = fields[fi]!
@@ -296,6 +315,54 @@ export function tokenMatch(doc: StreetDocument, tokens: readonly string[], field
 /** {@link tokenMatch}'s typo count alone. */
 export function tokenTypos(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): number | null {
   return tokenMatch(doc, tokens, fields, prefix)?.typos ?? null
+}
+
+/** Scratch result of {@link scoreFieldTokens}. */
+export const SCORE_OUT = { score: 0, typos: 0, mask: 0 }
+
+/**
+ * How a document's tokens match `tokens[0..kept-1]` under the contract's
+ * rules, written to `SCORE_OUT`: the weighted score (a field's weight for an
+ * exact word, 0.9 of it for a prefix, 0.6 for a typo, and the weight of each
+ * dropped token the document has exactly), the typo count and the bit mask
+ * of matched fields. False when a kept token matches nothing. Every
+ * engine that scores in process (this one, the SQLite engine) ranks with it.
+ */
+export function scoreFieldTokens(fieldTokens: readonly FieldToken[], tokens: readonly string[], budgets: readonly number[], kept: number, fieldMask: number, prefix: boolean): boolean {
+  let score = 0
+  let typos = 0
+  let hitMask = 0
+  const lastIdx = kept - 1
+  for (let i = 0; i < kept; i++) {
+    if (!matchTokenIn(tokens[i]!, budgets[i]!, prefix && i === lastIdx, fieldTokens, fieldMask))
+      return false
+    const kind = MATCH_OUT.kind
+    hitMask |= MATCH_OUT.bit
+    if (kind === 1) {
+      typos++
+      score += MATCH_OUT.weight * 0.6
+    }
+    else if (kind === 2) {
+      score += MATCH_OUT.weight * 0.9
+    }
+    else {
+      score += MATCH_OUT.weight
+    }
+  }
+  // Dropped words the document has as typed still count, as in Typesense,
+  // which scores what dropping found against every word of the query: of the
+  // "rue newton" streets "rue newton pari 16e arrondissement" finds, the one
+  // in "paris 16e arrondissement" ranks first.
+  for (let i = kept; i < tokens.length; i++) {
+    if (matchTokenIn(tokens[i]!, 0, false, fieldTokens, fieldMask)) {
+      hitMask |= MATCH_OUT.bit
+      score += MATCH_OUT.weight
+    }
+  }
+  SCORE_OUT.score = score
+  SCORE_OUT.typos = typos
+  SCORE_OUT.mask = hitMask
+  return true
 }
 
 interface IndexedDoc {
@@ -413,7 +480,6 @@ export class MemoryStreetIndex implements StreetIndex {
     const bbox = h.bbox
     const proximity = h.proximity
     const radiusMeters = h.radiusMeters
-    const lastIdx = kept - 1
     const invDenom = 1 / (total * DEFAULT_FIELD_WEIGHTS.name)
 
     for (let di = 0; di < docs.length; di++) {
@@ -431,38 +497,15 @@ export class MemoryStreetIndex implements StreetIndex {
         if (lat < s || lat > n) continue
         if (w <= e ? (lng < w || lng > e) : (lng < w && lng > e)) continue
       }
-      const fieldTokens = entry.tokens
-      let score = 0
-      let typos = 0
-      let hitMask = 0
-      let matched = true
-      for (let i = 0; i < kept; i++) {
-        if (!matchTokenIn(tokens[i]!, budgets[i]!, prefix && i === lastIdx, fieldTokens, fieldMask)) {
-          matched = false
-          break
-        }
-        const kind = MATCH_OUT.kind
-        hitMask |= MATCH_OUT.bit
-        if (kind === 1) {
-          typos++
-          score += MATCH_OUT.weight * 0.6
-        }
-        else if (kind === 2) {
-          score += MATCH_OUT.weight * 0.9
-        }
-        else {
-          score += MATCH_OUT.weight
-        }
-      }
-      if (!matched) continue
+      if (!scoreFieldTokens(entry.tokens, tokens, budgets, kept, fieldMask, prefix)) continue
       const distanceMeters = proximity ? haversineMeters(proximity, doc.location) : undefined
       if (distanceMeters !== undefined && radiusMeters !== undefined && doc.kind !== 'street' && distanceMeters > radiusMeters) continue
-      const textScore = score * invDenom
+      const textScore = SCORE_OUT.score * invDenom
       hits.push({
         document: doc,
         textScore: textScore > 1 ? 1 : textScore,
-        typos,
-        matchedFields: fieldsFromMask(hitMask),
+        typos: SCORE_OUT.typos,
+        matchedFields: fieldsFromMask(SCORE_OUT.mask),
         ...(dropped ? { droppedTokens: dropped } : {}),
         distanceMeters,
       })
