@@ -7,7 +7,7 @@
 - **Degraded (`planet age > 8 days`)**: The weekly planet build has not refreshed `tiles.mapshq.org` on schedule. Existing tiles continue serving normally from R2; map data is stale.
 - **Failed (`TileJSON unreachable/malformed`, `missing vector layer`, `empty sample tile`, a missing or foreign `Access-Control-Allow-Origin`, a wrong content type, or `buildStatus: failed`)**: Either the tiles Worker/R2 origin is impaired or the latest planet build failed. Every request carries the site's `Origin`; TileJSON must answer `application/json` and tiles `application/vnd.mapbox-vector-tile` (or `application/x-protobuf`), or browsers refuse them even though they returned 200.
 
-When the status changes the job mails `MAPS_REFRESH_REPORT_EMAIL`: "MapsHQ tiles failing", "MapsHQ tiles stale" or "MapsHQ tiles recovered". StatusHQ polls `GET /api/health/tiles`, which answers 503 when the latest check is not ok or when no check ran in the last 150 minutes (a stopped scheduler).
+When the status changes the job mails `MAPS_REFRESH_REPORT_EMAIL` (or `ALERTS_EMAIL`): "MapsHQ tiles failing", "MapsHQ tiles stale" or "MapsHQ tiles recovered". StatusHQ polls `GET /api/health/tiles`, which answers 503 when the latest check is not ok or when no check ran in the last 150 minutes (a stopped scheduler).
 
 ## Ownership
 

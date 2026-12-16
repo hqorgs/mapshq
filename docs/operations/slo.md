@@ -72,8 +72,8 @@ does not mail again.
 
 ## Paging policy
 
-Alerts go to the ops address, `MAPS_REFRESH_REPORT_EMAIL` (`sendToOps`, the same address as build
-and tile alerts). Without it, alerts are only logged.
+Alerts go to the ops address, `MAPS_REFRESH_REPORT_EMAIL`, or `ALERTS_EMAIL` when that is not set
+(`sendToOps`, the same address as build and tile alerts). Without either, alerts are only logged.
 
 - **Page**: act now, at any hour. The API is down or failing for a large share of requests.
 - **Ticket**: the next working day. Something is spending the budget slowly or is degrading, and

@@ -154,7 +154,7 @@ export function reportMail(report: BuildReport): NotificationPayload {
 export async function sendToOps(payload: NotificationPayload): Promise<boolean> {
   const to = config.mapshq.refresh.reportEmail
   if (!to) {
-    log.warn(`[refresh] ${payload.subject} (MAPS_REFRESH_REPORT_EMAIL is not set, so it was not mailed)`)
+    log.warn(`[refresh] ${payload.subject} (neither MAPS_REFRESH_REPORT_EMAIL nor ALERTS_EMAIL is set, so it was not mailed)`)
     return false
   }
   const results = await notify({ email: to }, payload, ['email'], { ignorePreferences: true })

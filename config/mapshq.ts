@@ -631,7 +631,10 @@ const mapshq = {
     enabled: env.MAPS_REFRESH_ENABLED ?? false,
     publish: env.MAPS_REFRESH_PUBLISH ?? 'approval',
     staleDays: Number(env.MAPS_REFRESH_STALE_DAYS ?? 45),
-    reportEmail: env.MAPS_REFRESH_REPORT_EMAIL || '',
+    // Build reports, SLO pages and tile alerts (`sendToOps`): the alerts
+    // address unless refreshes have one of their own, so a page is never
+    // dropped for want of the second.
+    reportEmail: env.MAPS_REFRESH_REPORT_EMAIL || env.ALERTS_EMAIL || '',
     /**
      * Where a refresh builds: `remote`, the rented builder machine (#38,
      * app/Data/RemoteBuild.ts), as production does; `local`, this process's

@@ -94,7 +94,7 @@ buddy maps:refresh --overture 2026-12-16.0 --stale-check
   `MAPS_REFRESH_STALE_DAYS` (45).
 
 Every build, refresh or not, ends with a report (`app/Data/BuildReport.ts`), stored on
-`index_builds.report` and mailed to `MAPS_REFRESH_REPORT_EMAIL`. It is written after the release gate
+`index_builds.report` and mailed to `MAPS_REFRESH_REPORT_EMAIL` (or `ALERTS_EMAIL`). It is written after the release gate
 (published, waiting for approval, kept local or failed) and when countries or the assembly fail. It
 holds:
 
