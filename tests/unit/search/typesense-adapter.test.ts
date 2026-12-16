@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
-import { cellsInBbox, collectionName, geoCell, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean, refuse?: boolean } = {}) {
+function fakeDriver(options: { hang?: boolean, refuse?: boolean, hits?: Array<Record<string, unknown>> } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
@@ -20,7 +20,8 @@ function fakeDriver(options: { hang?: boolean, refuse?: boolean } = {}) {
       if (options.hang) {
         await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('The operation timed out.'))))
       }
-      return { results: searches.map(s => ({ index: s.index, hits: [], query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: 0 })) }
+      const hits = options.hits ?? []
+      return { results: searches.map(s => ({ index: s.index, hits, query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: hits.length })) }
     },
   } as unknown as SearchEngineDriver
   return { driver, calls }
@@ -71,20 +72,92 @@ describe('Typesense adapter (#46)', () => {
     await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
   })
 
-  it('opens the circuit with the kind of failure that opened it', async () => {
+  it('opens the circuit for an engine it cannot reach, never for timeouts', async () => {
     config.mapshq.typesense.timeoutMs = 20
+    config.mapshq.typesense.maxInFlight = 0 // the hanging calls would otherwise hold every slot
+    // Timeouts come from a queue of costly queries: each is shed, and the next query is still asked.
     const slow = new TypesenseStreetIndex(fakeDriver({ hang: true }).driver, { release: 'r1' })
-    for (let i = 0; i < 5; i++)
-      await expect(slow.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexTimeoutError)
-    const { driver, calls } = fakeDriver({ hang: true })
-    Object.assign(slow, { driver })
-    // Open: fails fast, without asking the engine, and still as slow rather than down.
-    await expect(slow.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexTimeoutError)
-    expect(calls).toHaveLength(0)
-
-    const down = new TypesenseStreetIndex(fakeDriver({ refuse: true }).driver, { release: 'r1' })
     for (let i = 0; i < 6; i++)
+      await expect(slow.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexTimeoutError)
+    const answering = fakeDriver()
+    Object.assign(slow, { driver: answering.driver })
+    await slow.search([{ text: 'a' }])
+    expect(answering.calls).toHaveLength(1)
+
+    // Unreachable five times: the circuit opens and fails fast without asking.
+    const down = new TypesenseStreetIndex(fakeDriver({ refuse: true }).driver, { release: 'r1' })
+    for (let i = 0; i < 5; i++)
       await expect(down.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    const back = fakeDriver()
+    Object.assign(down, { driver: back.driver })
+    await expect(down.search([{ text: 'a' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    expect(back.calls).toHaveLength(0)
+  })
+
+  it('sends at most maxInFlight calls at once, the rest in order as slots free (#6)', async () => {
+    config.mapshq.typesense.maxInFlight = 1
+    config.mapshq.typesense.timeoutMs = 1000
+    const answers: Array<() => void> = []
+    const order: string[] = []
+    const driver = {
+      multiSearch: async (searches: Array<Record<string, unknown>>) => {
+        order.push(String(searches[0]!.q))
+        await new Promise<void>(resolve => answers.push(resolve))
+        return { results: searches.map(() => ({ hits: [] })) }
+      },
+    } as unknown as SearchEngineDriver
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const first = index.search([{ text: 'one' }])
+    const second = index.search([{ text: 'two' }])
+    await Bun.sleep(5)
+    expect(order).toEqual(['one'])
+    answers.shift()!()
+    await first
+    await Bun.sleep(5)
+    expect(order).toEqual(['one', 'two'])
+    answers.shift()!()
+    await second
+  })
+
+  it('sheds a call that waits past its time for a slot, without sending it (#6)', async () => {
+    config.mapshq.typesense.maxInFlight = 1
+    config.mapshq.typesense.timeoutMs = 20
+    const slow = fakeDriver({ hang: true })
+    const index = new TypesenseStreetIndex(slow.driver, { release: 'r1' })
+    const first = index.search([{ text: 'one' }])
+    const second = index.search([{ text: 'two' }])
+    await expect(first).rejects.toBeInstanceOf(IndexTimeoutError)
+    await expect(second).rejects.toBeInstanceOf(IndexTimeoutError)
+    // The first still holds the only slot (Typesense is working on it), so the second was never sent.
+    expect(slow.calls.map(c => c[0]!.q)).toEqual(['one'])
+  })
+
+  it('names the letter a query ends in after whole words (#6)', () => {
+    expect(letterHint(['hopeman', 'c'], true)).toBe('c')
+    expect(letterHint(['15', 'rue', 'de', 'la', 'baume', 'p'], true)).toBe('p')
+    expect(letterHint(['r'], true)).toBeUndefined()
+    expect(letterHint(['main', 'st'], true)).toBeUndefined()
+    expect(letterHint(['hopeman', 'c'], false)).toBeUndefined()
+  })
+
+  it('searches a trailing letter as the whole words before it, and keeps the hits it starts a word of (#6)', async () => {
+    const doc = (id: string, name: string) => ({ id, kind: 'street', name, locality: ['Hopeman'], country: 'GB', location: [57.7, -3.4], importance: 0.5, _meta: { textMatch: 100 } })
+    const { driver, calls } = fakeDriver({ hits: [doc('1', 'Hopeman Road'), doc('2', 'Clark Crescent'), doc('3', 'Harbour Street')] })
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const [hits] = await index.search([{ text: 'hopeman c' }])
+    expect(calls[0]![0]).toMatchObject({ q: 'hopeman', prefix: 'false,false,false,false,false', limit: config.mapshq.typesense.letterHintDepth })
+    expect(hits!.map(h => h.document.name)).toEqual(['Clark Crescent'])
+
+    // With tokens that may be dropped and no hit starting a word with the letter, the rest stay, as dropped.
+    const none = fakeDriver({ hits: [doc('1', 'Hopeman Road')] })
+    const [kept] = await new TypesenseStreetIndex(none.driver, { release: 'r1' }).search([{ text: 'hopeman z', dropTokens: true }])
+    expect(kept!.map(h => [h.document.name, h.droppedTokens])).toEqual([['Hopeman Road', 1]])
+    const [strict] = await new TypesenseStreetIndex(none.driver, { release: 'r1' }).search([{ text: 'hopeman z' }])
+    expect(strict).toEqual([])
+
+    // Whole words and a lone letter go to the engine as typed.
+    await index.search([{ text: 'main st' }, { text: 'r' }])
+    expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main st', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
   })
 
   it('narrows a bbox to the cells it overlaps, for streets that have no indexed geopoint', async () => {

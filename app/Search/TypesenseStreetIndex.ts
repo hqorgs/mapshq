@@ -280,6 +280,16 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   return doc
 }
 
+/**
+ * The letter a query ends in after whole words, when it is typed as a prefix
+ * (#6): `hopeman c` ends in `c`. Not for a lone letter, which has no words to
+ * search instead.
+ */
+export function letterHint(tokens: readonly string[], prefix: boolean): string | undefined {
+  const last = tokens[tokens.length - 1]
+  return prefix && tokens.length >= 2 && last !== undefined && [...last].length === 1 ? last : undefined
+}
+
 const listFilter = (field: string, values: readonly string[]): string => `${field}:=[${values.map(v => `\`${v}\``).join(',')}]`
 
 export class TypesenseStreetIndex implements StreetIndex {
@@ -287,8 +297,9 @@ export class TypesenseStreetIndex implements StreetIndex {
   private active: string | null
   private consecutiveFailures = 0
   private circuitOpenUntil = 0
-  /** What opened the circuit: an engine that could not be reached, or one that kept timing out. */
-  private circuitCause: 'unreachable' | 'timeout' = 'unreachable'
+  /** Calls Typesense is working on, answered or not: see `acquire`. */
+  private inFlight = 0
+  private readonly waiting: Array<() => void> = []
   private static readonly CIRCUIT_THRESHOLD = 5
   private static readonly CIRCUIT_OPEN_MS = 5_000
 
@@ -301,23 +312,78 @@ export class TypesenseStreetIndex implements StreetIndex {
   }
 
   /**
+   * A slot for one call to Typesense, of `maxInFlight` (0: no limit). A busy
+   * engine answers fewer searches the more it is given at once (at 15.5M
+   * documents on four cores: 38 a second four at a time, 30 eight at a
+   * time, #6), so calls past the limit wait here, in order, until a slot
+   * frees or `signal` gives up. A slot is held until Typesense answers, even
+   * after the caller stopped waiting: the engine is still working on it.
+   */
+  private async acquire(signal: AbortSignal): Promise<() => void> {
+    const max = this.settings.maxInFlight
+    if (!(max > 0))
+      return () => {}
+    if (this.inFlight < max) {
+      this.inFlight++
+      return this.releaser()
+    }
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        const at = this.waiting.indexOf(grant)
+        if (at >= 0) this.waiting.splice(at, 1)
+        reject(signal.reason ?? new DOMException('The operation timed out.', 'TimeoutError'))
+      }
+      const grant = (): void => {
+        signal.removeEventListener('abort', onAbort)
+        resolve()
+      }
+      if (signal.aborted)
+        return onAbort()
+      signal.addEventListener('abort', onAbort, { once: true })
+      this.waiting.push(grant)
+    })
+    return this.releaser()
+  }
+
+  /** Gives the slot to the next waiting call, or frees it. */
+  private releaser(): () => void {
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.inFlight--
+    }
+  }
+
+  /**
    * Runs a driver call. An engine that cannot be reached becomes
    * `IndexUnavailableError` (degraded mode may answer); one that is up but
-   * did not answer within `timeoutMs` becomes `IndexTimeoutError` (the
-   * request is shed). Either kind, five times running, opens the circuit for
-   * five seconds, which fails fast with the same kind.
+   * did not answer within `timeoutMs`, counting the wait for a slot, becomes
+   * `IndexTimeoutError` (the request is shed). Five unreachable answers
+   * running open the circuit for five seconds, failing fast. Timeouts never
+   * open it: they come from a queue of costly queries, and opening it would
+   * shed the cheap ones too.
    */
   private async guarded<T>(what: string, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
     const now = Date.now()
-    if (this.circuitOpenUntil > now) {
-      throw this.circuitCause === 'timeout'
-        ? new IndexTimeoutError(`Typesense ${what} skipped: circuit open after timeouts`)
-        : new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
-    }
+    if (this.circuitOpenUntil > now)
+      throw new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
     const timeout = AbortSignal.timeout(this.settings.timeoutMs)
     const signal = AbortSignal.any([timeout, ...(outer ? [outer] : [])])
     try {
-      const value = await run(signal)
+      const release = await this.acquire(signal)
+      // The connection gets longer than the caller: a call keeps its slot
+      // until Typesense answers, and an engine that never does frees it.
+      const call = run(AbortSignal.timeout(this.settings.timeoutMs * 10)).finally(release)
+      call.catch(() => {})
+      const value = await new Promise<T>((resolve, reject) => {
+        const onAbort = (): void => reject(signal.reason ?? new DOMException('The operation timed out.', 'TimeoutError'))
+        if (signal.aborted) return onAbort()
+        signal.addEventListener('abort', onAbort, { once: true })
+        call.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+      })
       this.consecutiveFailures = 0
       this.circuitOpenUntil = 0
       return value
@@ -327,15 +393,13 @@ export class TypesenseStreetIndex implements StreetIndex {
       const message = error instanceof Error ? error.message : String(error)
       const unreachable = /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
       const timedOut = !unreachable && (timeout.aborted || signal.aborted || /timed? ?out/i.test(message))
-      if (unreachable || timedOut) {
+      if (timedOut)
+        throw new IndexTimeoutError(`Typesense ${what} did not answer within ${this.settings.timeoutMs} ms`)
+      if (unreachable) {
         this.consecutiveFailures++
-        if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD) {
+        if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD)
           this.circuitOpenUntil = Date.now() + TypesenseStreetIndex.CIRCUIT_OPEN_MS
-          this.circuitCause = timedOut ? 'timeout' : 'unreachable'
-        }
-        throw timedOut
-          ? new IndexTimeoutError(`Typesense ${what} did not answer within ${this.settings.timeoutMs} ms`)
-          : new IndexUnavailableError(`Typesense ${what} failed: ${message}`)
+        throw new IndexUnavailableError(`Typesense ${what} failed: ${message}`)
       }
       throw error
     }
@@ -406,7 +470,16 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
     const collection = this.requireActive()
-    const prepared = hypotheses.map(h => ({ h, tokens: tokenize(h.text) }))
+    const prepared = hypotheses.map((h) => {
+      const tokens = tokenize(h.text)
+      const hint = letterHint(tokens, h.prefix ?? true)
+      // A trailing letter is searched as the words before it, whole and deeper;
+      // `toHits` keeps the hits with a word starting with it.
+      const engine = hint
+        ? { h: { ...h, prefix: false, limit: Math.max(h.limit ?? this.settings.perPage, this.settings.letterHintDepth) }, tokens: tokens.slice(0, -1) }
+        : { h, tokens }
+      return { h, tokens, hint, engine }
+    })
     const searchable = prepared.filter(p => p.tokens.length || p.h.categories?.length)
     if (!searchable.length) return hypotheses.map(() => [])
 
@@ -425,14 +498,14 @@ export class TypesenseStreetIndex implements StreetIndex {
         : []
       if (nearCells.length) {
         const nearIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, nearCells, cutoffMs) })
+        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, nearCells, cutoffMs) })
         const globalIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, boxCells, cutoffMs) })
+        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, boxCells, cutoffMs) })
         plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true })
       }
       else {
         const idx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.h, p.tokens, boxCells, cutoffMs) })
+        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, boxCells, cutoffMs) })
         plan.push({ p, indices: [idx], rerankProximity: !!p.h.proximity && !usesIndexedLocation(p.h.kinds) })
       }
     }
@@ -466,6 +539,14 @@ export class TypesenseStreetIndex implements StreetIndex {
         }
       }
       let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens, globalBest, options.explain === true)
+      if (entry.p.hint) {
+        // As Typesense does with every token typed: only the hits that match
+        // them all, or, when none does and tokens may be dropped, the rest.
+        const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined)
+        hits = full.length || !entry.p.h.dropTokens ? full : hits
+        const limit = entry.p.h.limit ?? this.settings.perPage
+        if (hits.length > limit) hits = hits.slice(0, limit)
+      }
       if (entry.rerankProximity && entry.p.h.proximity) {
         const limit = entry.p.h.limit ?? this.settings.perPage
         hits.sort((a, b) => compareHits(a, b, this.settings.buckets))

@@ -922,6 +922,10 @@ const envSchema = defineEnv({
   },
 
   // Typesense request budget (#46, config/mapshq.ts `typesense`).
+  MAPS_TYPESENSE_MAX_IN_FLIGHT: {
+    validation: schema.number(),
+    default: 4,
+  },
   MAPS_TYPESENSE_TIMEOUT_MS: {
     validation: schema.number(),
     default: 300,

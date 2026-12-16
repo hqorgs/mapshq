@@ -267,6 +267,16 @@ const mapshq = {
     minLen1Typo: 5,
     typoTokensThreshold: 1,
     maxCandidates: 8,
+    /**
+     * A one-letter last word after whole words ("hopeman c", "westfield d"):
+     * Typesense expands the letter into indexed words and intersects each
+     * with the rest, 300 to 1300 ms at 15.5M documents with any
+     * `max_candidates` (#6). The words before it are searched instead, as
+     * whole words (1 to 15 ms), this many hits deep, and the hits with a word
+     * starting with the letter are kept. At most 50: the most hits a page of
+     * this Typesense answers.
+     */
+    letterHintDepth: 50,
     perPage: 20,
     /**
      * Typesense's own cutoff; 0 sends none. Typesense 30.2 answers a search that reaches it
@@ -281,6 +291,12 @@ const mapshq = {
     geoPrecisionKm: 3,
     /** Budget for one request to Typesense before it is reported slow (`IndexTimeoutError`, shed with 503); see `suggest.deadlineMs`. */
     timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 300,
+    /**
+     * Calls to Typesense at once from this process; past it they wait their
+     * turn within `timeoutMs` (#6). About the engine's cores: more at once
+     * answers fewer a second. 0 sends every call at once.
+     */
+    maxInFlight: env.MAPS_TYPESENSE_MAX_IN_FLIGHT ?? 4,
   },
 
   /** Support (#127). */
