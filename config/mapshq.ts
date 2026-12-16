@@ -216,8 +216,14 @@ const mapshq = {
     minLength: 2,
     /** Longest accepted `q`, in characters (ADR 0004). */
     maxLength: 200,
-    /** Budget for one request; Tier 1 gets what is left of it. */
-    deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 50,
+    /**
+     * Budget for one request; Tier 1 gets what is left of it. A hard wall,
+     * not the latency target (ADR 0001: p50 under 20 ms, p95 under 60 ms,
+     * checked nightly by `maps:loadtest`): a broad two-token prefix such as
+     * "main st" takes 150 to 210 ms in Typesense 30.2 at 15.5M documents
+     * (#6), and a deadline under that answers it with 503.
+     */
+    deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 300,
     /** Tier 1 hits fetched per reading of the query, before ranking. */
     candidatesPerHypothesis: 20,
     /** Streets probed in Tier 2 per reading that carries a house number (ADR 0001 / B5). */
@@ -273,8 +279,8 @@ const mapshq = {
     buckets: 6,
     /** Distances within this many km of each other sort as equal, so importance can decide. */
     geoPrecisionKm: 3,
-    /** Budget for one request to Typesense before the engine is reported unavailable. */
-    timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 100,
+    /** Budget for one request to Typesense before it is reported slow (`IndexTimeoutError`, shed with 503); see `suggest.deadlineMs`. */
+    timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 300,
   },
 
   /** Support (#127). */

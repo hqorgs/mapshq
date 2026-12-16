@@ -370,9 +370,13 @@ export class TypesenseStreetIndex implements StreetIndex {
         filters.push(`location:(${h.proximity.lat}, ${h.proximity.lng}, ${h.radiusMeters / 1000} km)`)
     }
     sort.push('importance:desc')
-    const effectiveCutoff = cutoffMs !== undefined && cutoffMs > 0
-      ? (s.searchCutoffMs > 0 ? Math.min(s.searchCutoffMs, Math.ceil(cutoffMs)) : Math.ceil(cutoffMs))
-      : s.searchCutoffMs
+    // Only a configured cutoff is sent, capped by the caller's remaining time:
+    // Typesense 30.2 answers a search that reaches its cutoff with 408 and no
+    // results, so sending the remaining time by default turned every broad
+    // query ("main st", 200 ms at 15.5M documents) into a failure.
+    const effectiveCutoff = s.searchCutoffMs > 0
+      ? (cutoffMs !== undefined && cutoffMs > 0 ? Math.min(s.searchCutoffMs, Math.ceil(cutoffMs)) : s.searchCutoffMs)
+      : 0
     return {
       q: isWildcard ? '*' : tokens.join(' '),
       query_by: fields.join(','),

@@ -122,6 +122,14 @@ describe('Typesense adapter (#46)', () => {
     expect(calls[1]![0]!.search_cutoff_ms).toBe(40)
   })
 
+  it('sends no search_cutoff_ms when none is configured, whatever time is left', async () => {
+    // Typesense 30.2 answers a search that reaches its cutoff with 408 and no results.
+    const { driver, calls } = fakeDriver()
+    config.mapshq.typesense.searchCutoffMs = 0
+    await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'main st' }], { cutoffMs: 45 })
+    expect(calls[0]![0]!.search_cutoff_ms).toBeUndefined()
+  })
+
   it('is unavailable with no active release', async () => {
     await expect(new TypesenseStreetIndex(fakeDriver().driver).search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
   })
