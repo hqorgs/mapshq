@@ -60,12 +60,12 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
-    "@stacksjs/actions": "^0.75.840",
-    "@stacksjs/env": "^0.75.840",
-    "@stacksjs/path": "^0.75.840",
+    "@stacksjs/actions": "^0.75.852",
+    "@stacksjs/env": "^0.75.852",
+    "@stacksjs/path": "^0.75.852",
     "@stacksjs/stx": "0.2.1032",
     "@stacksjs/ts-cloud": "^0.16.185",
-    "stacks": "^0.75.840"
+    "stacks": "^0.75.852"
   },
   "workspaces": [
     "storage/framework",
