@@ -272,11 +272,14 @@ const mapshq = {
      * Typesense expands the letter into indexed words and intersects each
      * with the rest, 300 to 1300 ms at 15.5M documents with any
      * `max_candidates` (#6). The words before it are searched instead, as
-     * whole words (1 to 15 ms), this many hits deep, and the hits with a word
-     * starting with the letter are kept. At most 50: the most hits a page of
-     * this Typesense answers.
+     * whole words (1 to 15 ms a page), and the hits with a word starting with
+     * the letter are kept. Pages of `letterHintDepth` hits (at most 50, the
+     * most a page of this Typesense answers), up to `letterHintPages` of them;
+     * when the words match more than that ("westfield", 5,031), the query is
+     * searched as typed.
      */
     letterHintDepth: 50,
+    letterHintPages: 4,
     perPage: 20,
     /**
      * Typesense's own cutoff; 0 sends none. Typesense 30.2 answers a search that reaches it

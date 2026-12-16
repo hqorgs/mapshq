@@ -22,6 +22,7 @@ import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
+import { foldText } from './normalize'
 import { compareHits, haversineMeters, IndexTimeoutError, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
@@ -280,6 +281,21 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   return doc
 }
 
+/** The fields whose words the last token may begin: all but `region` (ADR 0001). */
+const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
+
+/** Whether a word of `fields` begins with `letter`, as Typesense matches a one-letter prefix there. */
+function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS)[number][], letter: string): boolean {
+  for (const field of fields) {
+    const value = doc[field]
+    for (const text of Array.isArray(value) ? value : value ? [value] : []) {
+      if (tokenize(foldText(String(text))).some(word => word.startsWith(letter)))
+        return true
+    }
+  }
+  return false
+}
+
 /**
  * The letter a query ends in after whole words, when it is typed as a prefix
  * (#6): `hopeman c` ends in `c`. Not for a lone letter, which has no words to
@@ -487,8 +503,18 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean }> = []
+    // A trailing letter's search as typed, by search index: sent only when the
+    // words before the letter match more than `letterHintDepth` (#6).
+    const asTyped = new Map<number, SearchEngineMultiSearchQuery>()
     const { cutoffMs } = options
+    const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
+      const idx = searches.length
+      searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs) })
+      if (p.hint)
+        asTyped.set(idx, { index: collection, ...this.searchParams(p.h, p.tokens, cells, cutoffMs) })
+      return idx
+    }
     for (const p of searchable) {
       // A bbox narrows every sub-query to the cells it overlaps; the exact
       // edge is the caller's filter, since streets have no indexed geopoint.
@@ -497,24 +523,49 @@ export class TypesenseStreetIndex implements StreetIndex {
         ? proximityCells(p.h.proximity.lat, p.h.proximity.lng).filter(c => !boxCells || boxCells.includes(c))
         : []
       if (nearCells.length) {
-        const nearIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, nearCells, cutoffMs) })
-        const globalIdx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, boxCells, cutoffMs) })
-        plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true })
+        const nearIdx = push(p, nearCells)
+        const globalIdx = push(p, boxCells)
+        plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true, hinted: !!p.hint })
       }
       else {
-        const idx = searches.length
-        searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, boxCells, cutoffMs) })
-        plan.push({ p, indices: [idx], rerankProximity: !!p.h.proximity && !usesIndexedLocation(p.h.kinds) })
+        plan.push({ p, indices: [push(p, boxCells)], rerankProximity: !!p.h.proximity && !usesIndexedLocation(p.h.kinds), hinted: !!p.hint })
       }
     }
 
-    const { results } = await this.guarded('search', signal => this.driver.multiSearch(
+    const results = [...(await this.guarded('search', signal => this.driver.multiSearch(
       searches,
       {},
       { signal },
-    ), options.signal)
+    ), options.signal)).results]
+
+    // The words before a trailing letter matched more than one page: up to
+    // `letterHintPages` pages, fetch the rest and look through them all; past
+    // that, search the query as typed.
+    const depth = this.settings.letterHintDepth
+    const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
+    for (const entry of plan) {
+      if (!entry.hinted) continue
+      const found = Math.max(...entry.indices.map(i => results[i]?.error ? 0 : (results[i]?.estimatedTotalHits ?? 0)))
+      if (found <= depth) continue
+      if (found > depth * this.settings.letterHintPages) {
+        entry.hinted = false
+        for (const i of entry.indices)
+          followUps.push({ search: asTyped.get(i)!, apply: (r) => { results[i] = r } })
+        continue
+      }
+      for (const i of entry.indices) {
+        for (let page = 2; page <= Math.ceil((results[i]!.estimatedTotalHits ?? 0) / depth); page++)
+          followUps.push({ search: { ...searches[i]!, offset: (page - 1) * depth }, apply: (r) => { if (r.error) throw new Error(`Typesense search failed: ${r.error.message}`); results[i] = { ...results[i]!, hits: [...results[i]!.hits, ...r.hits] } } })
+      }
+    }
+    if (followUps.length) {
+      const again = await this.guarded('search', signal => this.driver.multiSearch(
+        followUps.map(f => f.search),
+        {},
+        { signal },
+      ), options.signal)
+      followUps.forEach((f, n) => f.apply(again.results[n]!))
+    }
 
     // Normalize textMatch across ALL hypotheses together so a weak match in one
     // hypothesis does not receive textScore = 1.0 and tie a strong match in another.
@@ -539,10 +590,12 @@ export class TypesenseStreetIndex implements StreetIndex {
         }
       }
       let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens, globalBest, options.explain === true)
-      if (entry.p.hint) {
+      if (entry.hinted) {
         // As Typesense does with every token typed: only the hits that match
         // them all, or, when none does and tokens may be dropped, the rest.
-        const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined)
+        const letter = entry.p.hint!
+        const fields = PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f))
+        const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, letter))
         hits = full.length || !entry.p.h.dropTokens ? full : hits
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
