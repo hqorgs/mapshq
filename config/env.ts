@@ -865,7 +865,7 @@ const envSchema = defineEnv({
   // Suggest request budget (#53, config/mapshq.ts `suggest`).
   MAPS_SUGGEST_DEADLINE_MS: {
     validation: schema.number(),
-    default: 50,
+    default: 300,
   },
 
   // Keyless public access to GET /v1/suggest (config/mapshq.ts `suggest.public`).
@@ -924,7 +924,7 @@ const envSchema = defineEnv({
   // Typesense request budget (#46, config/mapshq.ts `typesense`).
   MAPS_TYPESENSE_TIMEOUT_MS: {
     validation: schema.number(),
-    default: 100,
+    default: 300,
   },
 
   // Vector tile origin (`GET /v1/tiles.json`, config/mapshq.ts `tiles`).
