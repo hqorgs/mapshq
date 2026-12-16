@@ -17,7 +17,7 @@
  * - Parameters come from `config.mapshq.typesense`.
  */
 
-import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearchQuery, SearchEngineSearchParams } from '@stacksjs/types'
+import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearchQuery, SearchEngineMultiSearchResult, SearchEngineSearchParams } from '@stacksjs/types'
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
@@ -279,6 +279,11 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
   if (raw.category) doc.category = raw.category
   if (raw.categories?.length) doc.categories = raw.categories
   return doc
+}
+
+/** How many documents a search matched; none for a failed one. */
+function totalHits(result: SearchEngineMultiSearchResult | undefined): number {
+  return result && !result.error ? (result.estimatedTotalHits ?? 0) : 0
 }
 
 /** The fields whose words the last token may begin: all but `region` (ADR 0001). */
@@ -545,7 +550,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
     for (const entry of plan) {
       if (!entry.hinted) continue
-      const found = Math.max(...entry.indices.map(i => results[i]?.error ? 0 : (results[i]?.estimatedTotalHits ?? 0)))
+      const found = Math.max(...entry.indices.map(i => totalHits(results[i])))
       if (found <= depth) continue
       if (found > depth * this.settings.letterHintPages) {
         entry.hinted = false
@@ -554,8 +559,17 @@ export class TypesenseStreetIndex implements StreetIndex {
         continue
       }
       for (const i of entry.indices) {
-        for (let page = 2; page <= Math.ceil((results[i]!.estimatedTotalHits ?? 0) / depth); page++)
-          followUps.push({ search: { ...searches[i]!, offset: (page - 1) * depth }, apply: (r) => { if (r.error) throw new Error(`Typesense search failed: ${r.error.message}`); results[i] = { ...results[i]!, hits: [...results[i]!.hits, ...r.hits] } } })
+        for (let page = 2; page <= Math.ceil(totalHits(results[i]) / depth); page++) {
+          followUps.push({
+            search: { ...searches[i]!, offset: (page - 1) * depth },
+            apply: (r) => {
+              const base = results[i]
+              if (!base || base.error || r.error)
+                throw new Error(`Typesense search failed: ${r.error?.message ?? 'no result'}`)
+              results[i] = { ...base, hits: [...base.hits, ...r.hits] }
+            },
+          })
+        }
       }
     }
     if (followUps.length) {
