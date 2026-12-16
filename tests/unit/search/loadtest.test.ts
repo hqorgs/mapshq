@@ -31,9 +31,41 @@ describe('load test (#61)', () => {
     const r = summarize(samples, 50, 2000)
     expect(r.latency).toEqual({ p50: 50, p95: 95, p99: 99 })
     expect(r.errorRate).toBe(0.01)
+    expect(r.refusedRate).toBe(0)
     expect(r.rps.achieved).toBe(50)
     expect(r.stages.tier1!.p95).toBeCloseTo(9.4)
-    expect(budgetFailures(r, { p50: 20, p95: 60 })).toEqual(['p50 50.0 ms >= 20 ms', 'p95 95.0 ms >= 60 ms', 'error rate 1.00% > 0.10%'])
+    // The API's own time is under budget; only the failed request misses it.
+    expect(budgetFailures(r, { p50: 20, p95: 60 })).toEqual(['error rate 1.00% > 0.10%'])
+  })
+
+  it('judges the round trip when the API sends no Server-Timing', () => {
+    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: i + 1, status: 200, stages: {} }))
+    const r = summarize(samples, 50, 2000)
+    expect(r.server).toBeNull()
+    expect(budgetFailures(r, { p50: 20, p95: 60 })).toEqual(['p50 50.0 ms >= 20 ms', 'p95 95.0 ms >= 60 ms'])
+  })
+
+  it('judges the time in the API, not the network to it, when Server-Timing is there (#61)', () => {
+    // A run from CI: 80 ms of network on top of 5-15 ms in the API.
+    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: 80 + 5 + i / 10, status: 200, stages: { parse: 1, tier1: 4 + i / 10 } }))
+    const r = summarize(samples, 50, 2000)
+    expect(r.latency.p50).toBeGreaterThan(80)
+    expect(r.server!.p50).toBeCloseTo(10, 0)
+    expect(budgetFailures(r, { p50: 20, p95: 60 })).toEqual([])
+    const slow = summarize(samples.map(s => ({ ...s, stages: { tier1: 70 } })), 50, 2000)
+    expect(budgetFailures(slow, { p50: 20, p95: 60 })).toEqual(['server p50 70.0 ms >= 20 ms', 'server p95 70.0 ms >= 60 ms'])
+  })
+
+  it('fails a run the rate limiter refused, whose times are the limiter\'s (#61)', () => {
+    // Refusals answer at once and never reach search: they would flatter the percentiles.
+    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: 5, status: i < 80 ? 429 : 200, stages: i < 80 ? {} : { tier1: 5 } }))
+    const r = summarize(samples, 50, 2000)
+    expect(r.refusedRate).toBe(0.8)
+    expect(r.errorRate).toBe(0)
+    expect(r.server!.p50).toBe(5)
+    const failures = budgetFailures(r, { p50: 20, p95: 60 })
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toContain('80.00% refused by the rate limiter')
   })
 
   it('starts requests on schedule however slow the answers are, cycling through the queries', async () => {
@@ -59,12 +91,12 @@ describe('load test (#61)', () => {
   })
 
   it('formats a LatencyBudgetExceeded notification with violations and stage timings', () => {
-    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: i + 1, status: 200, stages: { tier1: 12, tier2: 4 } }))
+    const samples = Array.from({ length: 100 }, (_, i) => ({ ms: i + 1, status: 200, stages: { tier1: 42, tier2: 4 } }))
     const report = summarize(samples, 50, 2000)
     const failures = budgetFailures(report, { p50: 20, p95: 60 })
     const payload = latencyBudgetExceeded({ baseUrl: 'https://api.mapshq.org', profile: '50', budget: { p50: 20, p95: 60 }, report, failures })
     expect(payload.subject).toContain('MapsHQ latency budget exceeded')
-    expect(payload.body).toContain('p50 50.0 ms >= 20 ms')
-    expect(payload.body).toContain('tier1: p50 12.0 ms')
+    expect(payload.body).toContain('server p50 46.0 ms >= 20 ms')
+    expect(payload.body).toContain('tier1: p50 42.0 ms')
   })
 })

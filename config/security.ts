@@ -1,6 +1,7 @@
 import type { SecurityConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 import { dispatch } from '@stacksjs/events'
+import { INTERNAL_SCOPE } from '../app/Billing/scopes'
 import { ApiError, problemResponse } from '../app/Support/ApiError'
 import auth from './auth'
 import mapshq from './mapshq'
@@ -157,9 +158,12 @@ export default {
       },
       // Without a verified key, either the route opted into keyless public access
       // (`_mapsPublic`) or the key middleware has already refused the request.
-      limit: (request: { _maps?: { entitlements: { ratePerSecond: number }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number } }) => {
+      limit: (request: { _maps?: { key?: { scopes?: readonly string[] }, entitlements: { ratePerSecond: number, internal?: boolean }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number } }) => {
         if (request._mapsPublic)
           return { max: mapshq.suggest.public.perHour, per: 'hour' as const }
+        // MapsHQ's own probes and load tests: never the team plan's rate (#61).
+        if (request._maps && (request._maps.key?.scopes?.includes(INTERNAL_SCOPE) || request._maps.entitlements.internal))
+          return { max: mapshq.internal.perSecond, per: 'second' as const }
         const plan = request._maps?.entitlements.ratePerSecond ?? 30
         const tokenCap = request._mapsToken?.ratePerSecond ?? plan
         const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : Math.min(tokenCap, plan)

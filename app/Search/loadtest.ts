@@ -29,8 +29,22 @@ export interface Percentiles { p50: number, p95: number, p99: number }
 export interface LoadReport {
   requests: number
   rps: { target: number, achieved: number }
+  /** Round trip as the load generator saw it: the network to the API included. */
   latency: Percentiles
+  /**
+   * Time spent in the API: the sum of each answered request's `Server-Timing`
+   * stages, the latency ADR 0001's budget is set for. `null` when the API sent
+   * none. A run from afar (the nightly from CI) adds the network to `latency`,
+   * so the budget is judged on this whenever it is there.
+   */
+  server: Percentiles | null
   errorRate: number
+  /**
+   * Share of requests the rate limiter refused (429). Refusals answer in no
+   * time and never reach search, so a run with many measures the limiter, not
+   * the pipeline: `budgetFailures` fails it.
+   */
+  refusedRate: number
   stages: Record<string, Percentiles>
   /**
    * Result cache answers (#60). A replay repeats prefixes, as real traffic does,
@@ -102,11 +116,15 @@ export function summarize(samples: readonly LoadSample[], targetRps: number, ela
   const stageNames = [...new Set(samples.flatMap(s => Object.keys(s.stages)))]
   const hits = samples.filter(s => s.cache === 'hit').length
   const misses = samples.filter(s => s.cache === 'miss').length
+  // Answers that went through search: refusals and failures say nothing of its time.
+  const timed = samples.filter(s => s.status >= 200 && s.status < 400 && Object.keys(s.stages).length)
   return {
     requests: samples.length,
     rps: { target: targetRps, achieved: elapsedMs > 0 ? samples.length / (elapsedMs / 1000) : 0 },
     latency: percentiles(samples.map(s => s.ms)),
+    server: timed.length ? percentiles(timed.map(s => Object.values(s.stages).reduce((a, b) => a + b, 0))) : null,
     errorRate: samples.length ? samples.filter(s => s.status === 0 || s.status >= 500).length / samples.length : 0,
+    refusedRate: samples.length ? samples.filter(s => s.status === 429).length / samples.length : 0,
     stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
     cache: { hits, misses, hitRate: hits + misses ? hits / (hits + misses) : 0 },
   }
@@ -150,10 +168,15 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
 }
 
 /** Reasons the run misses the budget; empty when it holds. */
-export function budgetFailures(report: LoadReport, budget: { p50: number, p95: number, errorRate?: number }): string[] {
+export function budgetFailures(report: LoadReport, budget: { p50: number, p95: number, errorRate?: number, refusedRate?: number }): string[] {
   const out: string[] = []
-  if (report.latency.p50 >= budget.p50) out.push(`p50 ${report.latency.p50.toFixed(1)} ms >= ${budget.p50} ms`)
-  if (report.latency.p95 >= budget.p95) out.push(`p95 ${report.latency.p95.toFixed(1)} ms >= ${budget.p95} ms`)
+  const latency = report.server ?? report.latency
+  const label = report.server ? 'server ' : ''
+  if (latency.p50 >= budget.p50) out.push(`${label}p50 ${latency.p50.toFixed(1)} ms >= ${budget.p50} ms`)
+  if (latency.p95 >= budget.p95) out.push(`${label}p95 ${latency.p95.toFixed(1)} ms >= ${budget.p95} ms`)
   if (report.errorRate > (budget.errorRate ?? 0.001)) out.push(`error rate ${(report.errorRate * 100).toFixed(2)}% > ${((budget.errorRate ?? 0.001) * 100).toFixed(2)}%`)
+  const refused = budget.refusedRate ?? 0.01
+  if (report.refusedRate > refused)
+    out.push(`${(report.refusedRate * 100).toFixed(2)}% refused by the rate limiter (> ${(refused * 100).toFixed(2)}%): the key's limit is under the load, so the run measured the limiter; use a key from \`buddy maps:internal-key\``)
   return out
 }

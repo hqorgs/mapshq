@@ -39,6 +39,22 @@ StatusHQ judges a route check by its status code only. A search that answers 200
 
 Point one StatusHQ monitor at each from a North American and a European location. Each route is rate limited to 60 a minute.
 
+## Load tests and the nightly latency budget (#61)
+
+`buddy maps:loadtest --base-url <url> --profile <smoke|20|50|100> --key <key>` replays typeahead traffic
+(every prefix of the golden addresses) and checks ADR 0001's budget: p50 under 20 ms and p95 under 60 ms
+in the API, under 0.1% errors.
+
+- **The key:** use one from `buddy maps:internal-key`. Its `internal` scope is never metered and never held
+  to the team plan's rate (`mapshq.internal.perSecond` instead), so the run measures search rather than
+  the limiter. A run with more than 1% of requests refused (429) fails, because refusals answer at once
+  and would flatter the percentiles.
+- **What is judged:** the API's own time, the sum of the `Server-Timing` stages, when the API sends it.
+  The round trip is reported too, but from CI it includes the network to the box.
+- **Nightly:** `.github/workflows/load.yml` runs the `50` profile at 04:00 UTC against `LOADTEST_BASE_URL`
+  (a repository variable) with the `LOADTEST_API_KEY` secret, and sends `LatencyBudgetExceeded` when the
+  budget fails.
+
 ## Runbooks
 
 | Situation | Runbook |

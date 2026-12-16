@@ -154,6 +154,17 @@ const mapshq = {
   },
 
   /**
+   * MapsHQ's own traffic on `/v1`: keys carrying the `internal` scope (status
+   * probes, `buddy maps:load`/`maps:loadtest`, `buddy maps:internal-key`) and
+   * teams flagged `internal-account` (#113). They are never capped by their
+   * team's plan rate, so a load test measures the pipeline rather than the
+   * limiter (#61); this bound stays so a runaway probe cannot take the box.
+   */
+  internal: {
+    perSecond: 200,
+  },
+
+  /**
    * Enumeration and scraping detection (#67, `app/Security/enumeration.ts`).
    * Each key's queries are reduced to counters per window (hashed prefixes,
    * lengths, number and proximity cells, never the text), and a scheduled

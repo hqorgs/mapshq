@@ -37,6 +37,7 @@ import type { BillingMeter } from './entitlements'
 import { ENDPOINT_METERS, USAGE_SOURCES } from '../Models/UsageDaily'
 import { getSharedRedis } from '../Support/redis'
 import { flushRequestStats, resetRequestStats } from './request-stats'
+import { INTERNAL_SCOPE } from './scopes'
 
 export { ENDPOINT_METERS }
 export type EndpointMeter = typeof ENDPOINT_METERS[number]
@@ -64,8 +65,7 @@ export const BILLING_METER_OF: Readonly<Record<EndpointMeter, BillingMeter>> = O
   ip_requests: 'requests',
 })
 
-/** The scope that marks a key as MapsHQ's own: never metered, never billed. */
-export const INTERNAL_SCOPE = 'internal'
+export { INTERNAL_SCOPE }
 
 /** Who a unit is billed to. */
 export interface MeteredKey {
