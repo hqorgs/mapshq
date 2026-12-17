@@ -14,7 +14,7 @@
  *   and `matchedFields` match `street-index.contract.ts` verbatim.
  */
 
-import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
+import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
 import { buildDocFieldTokens, fieldsFromMask, fieldsMaskOf, SCORE_OUT, scoreFieldTokens, tokenize, typoBudget } from './MemoryStreetIndex'
 import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexTimeoutError, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 
