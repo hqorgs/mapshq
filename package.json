@@ -63,7 +63,7 @@
     "@stacksjs/actions": "^0.75.852",
     "@stacksjs/env": "^0.75.852",
     "@stacksjs/path": "^0.75.852",
-    "@stacksjs/stx": "0.2.1044",
+    "@stacksjs/stx": "0.2.1050",
     "@stacksjs/ts-cloud": "^0.16.185",
     "stacks": "^0.75.852"
   },
@@ -81,11 +81,11 @@
     "commit-msg": "bun x gitlint --edit \"$1\""
   },
   "devDependencies": {
-    "@actions/expressions": "0.3.61",
-    "@expo-google-fonts/inter": "^0.4.2",
-    "@stacksjs/components": "0.2.1044",
-    "better-dx": "^0.2.44",
-    "bun-plugin-stx": "0.2.1044",
+    "@actions/expressions": "0.3.62",
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@stacksjs/components": "0.2.1050",
+    "better-dx": "^0.2.47",
+    "bun-plugin-stx": "0.2.1050",
     "ts-maps": "latest"
   },
   "overrides": {
