@@ -86,6 +86,7 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
 
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
   <PageHeader :eyebrow="tr.t('pricing.eyebrow')" :title="tr.t('pricing.heading')" :description="tr.t('pricing.intro')" />
+  <p class="mt-4 text-sm"><a class="text-link underline underline-offset-2 hover:text-link-hover" href="https://hqorgs.com/?mapshq=pro#bundle">{{ tr.t('pricing.stacks_bundle') }}</a></p>
 
   <div class="py-8" data-pricing="plans">
     <PricingTable headingLevel="2" :plans="plans" :features="features" :labels="labels" :locale="tr.tag" interval="month" :label="tr.t('pricing.table_label')">

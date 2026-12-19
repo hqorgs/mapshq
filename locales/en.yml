@@ -227,6 +227,7 @@ home:
     title: 'The Free plan is the trial.'
     body: '{sessions} sessions and {requests} requests a month for {price}.'
 pricing:
+  stacks_bundle: 'Using Stacks? Bundle two or more paid HQ apps and save 20% on monthly base fees for 12 months.'
   title: 'Pricing'
   description: 'MapsHQ plans and prices: a free plan, then Pro and Business with higher allowances and per-1,000 overage. Billed per typeahead session and per request.'
   eyebrow: 'Pricing'

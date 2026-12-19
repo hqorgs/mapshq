@@ -227,6 +227,7 @@ home:
     title: 'Der Free-Tarif ist die Testphase.'
     body: '{sessions} Sitzungen und {requests} Anfragen im Monat für {price}.'
 pricing:
+  stacks_bundle: 'Du nutzt Stacks? Kombiniere mindestens zwei kostenpflichtige HQ-Apps und spare 12 Monate lang 20 % auf die monatlichen Grundgebühren.'
   title: 'Preise'
   description: 'MapsHQ-Tarife und -Preise: ein kostenloser Tarif, dann Pro und Business mit größeren Kontingenten und Mehrverbrauch je 1.000. Abgerechnet pro Typeahead-Sitzung und pro Anfrage.'
   eyebrow: 'Preise'
