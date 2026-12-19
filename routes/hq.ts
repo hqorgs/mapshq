@@ -1,3 +1,4 @@
+import { inviteBundle } from '../app/Hq/bundle'
 /**
  * MapsHQ as an HQ service (#109, #110): the connect and usage endpoints of
  * `@stacksjs/hq/service`, at the paths every HQ client calls.
@@ -85,7 +86,7 @@ route.post('/api/cli/connect/{code}/approve', async (request: any) => {
     const member = await approvingMember(Number(user.id), request.jsonBody?.team, request)
     const result = await hq.approveConnect(String(request.params?.code ?? ''), member, request.jsonBody?.confirm)
     if (result.ok)
-      return json({ ok: true, project: result.project })
+      return json({ ok: true, project: result.project, bundleSent: await inviteBundle(request.jsonBody?.bundle, Number(user.id), String(result.project.id)) })
     if (result.reason === 'confirmation_mismatch')
       return json({ error: 'That code does not match. Enter the confirmation code your terminal is showing.', reason: result.reason }, 422)
     if (result.reason === 'already_approved')
