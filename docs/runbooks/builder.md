@@ -61,6 +61,21 @@ sudo systemd-run ... $R/buddy maps:publish --release 2026-11-18.0
 live one, runs the canary (golden queries of every country) and switches only if it passes.
 `docs/runbooks/rollback.md` goes back.
 
+With regional replicas (`MAPS_REPLICA_URLS` and `MAPS_REPLICA_SECRET` on the primary, the same
+secret on each replica), `maps:publish` and `PublishReleaseJob` take the release live on every box
+(#99, `app/Data/remoteBox.ts`):
+
+1. Every box prepares it: fetch, verify, load and canary, without switching. A replica does this in
+   a `PrepareReleaseJob` on its `releases` queue, so its queue worker must be running; the primary
+   asks for its progress every 15 seconds, for up to 3 hours.
+2. Only when every box has prepared it, they switch one after another: the primary first, then each
+   replica, each confirming that its API serves the release.
+3. If a box cannot switch, the boxes already switched go back to the release they replaced, and the
+   command fails naming each box's error. If a box cannot prepare it, no box switches.
+
+A replica answers these requests only with the replica secret (`/api/internal/release/*`).
+`maps:rollback` still goes back on the box it runs on only: run it on each box.
+
 ## Stop a build
 
 ```bash

@@ -70,8 +70,9 @@ only (accounts, billing, and dashboard remain on the `us-east-1` primary):
 - **Release rollout consistency window:** Multi-box publishing (`app/Data/replicaPublish.ts`)
   downloads, verifies, and loads the release on every box before flipping any pointer, then flips
   pointers sequentially within a 60-second consistency window (`MAX_POINTER_SKEW_MS = 60_000`) and
-  rolls back already-flipped boxes on any activation failure. `buddy maps:publish` does not call
-  it yet: that needs the publish split into a prepare step and a switch step a replica can be
-  driven through, which is the next step for #99.
+  rolls back already-flipped boxes on any activation failure. `buddy maps:publish` and
+  `PublishReleaseJob` drive it (`app/Data/remoteBox.ts`): this box in process, each replica over
+  its signed `/api/internal/release/*` routes, where the prepare runs as a queued job the
+  primary polls.
 - **Monthly cost delta:** ~\$88/month (`app/Support/capacity.ts` `EU_REPLICA_COST_USD`: m7g.large
   compute + 30 GB gp3 + Cloudflare Load Balancing geo-steering + cross-region artifact transfer).
