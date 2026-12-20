@@ -45,9 +45,10 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))
   })
 
-  it.each(['ios', 'android'] as const)('renders Alerts, registers push token, toggles read state, and updates alert preferences on %s', async (platform) => {
+  it.each(['ios', 'android'] as const)('renders Alerts, registers push token, marks an alert read, and updates alert preferences on %s', async (platform) => {
     const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-mob-1' }) }
     const devicePosts: Array<Record<string, unknown>> = []
+    const reads: number[] = []
 
     const screen = mountNativeScreen(bundleCode, 'Alerts', {
       platform,
@@ -72,29 +73,34 @@ describe('MapsHQ mobile companion app (#137)', () => {
           devicePosts.push(body)
           return { data: body }
         }
-        if (path === '/api/status') {
+        // GET /api/alerts and POST /api/alerts/{id}/read, as the server answers them.
+        if (path === '/api/alerts') {
           return {
-            notices: [{
-              id: 'q-80',
+            data: [{
+              id: 7,
               kind: 'quota_threshold',
               title: 'MapsHQ requests at 80%',
               body: '80,000 / 100,000 used this month.',
               createdAt: '2026-12-08T12:00:00Z',
               read: false,
             }],
-            incidents: [],
           }
+        }
+        if (path === '/api/alerts/7/read' && init.method === 'POST') {
+          reads.push(7)
+          return { id: 7, read: true }
         }
         return {}
       },
     })
 
-    await screen.waitFor(() => screen.byTestID('alert-q-80') !== undefined, 'Quota alert rendered')
+    await screen.waitFor(() => screen.byTestID('alert-7') !== undefined, 'Quota alert rendered')
     expect(screen.texts()).toContain('MapsHQ requests at 80%')
 
-    // Mark read
-    screen.press(screen.byTestID('alert-read-q-80')!)
+    // Marked read on the server, so it stays read on the next launch.
+    screen.press(screen.byTestID('alert-read-7')!)
     await screen.waitFor(() => screen.texts().includes('Read'), 'Alert marked read')
+    expect(reads).toEqual([7])
 
     // Register push token
     screen.press(screen.byTestID('alerts-enable-push')!)

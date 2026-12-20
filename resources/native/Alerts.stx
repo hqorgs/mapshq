@@ -2,7 +2,7 @@
 import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../functions/native/session'
 
 interface AlertItem {
-  id: string
+  id: number
   kind: 'quota_threshold' | 'status_incident' | string
   title: string
   body: string
@@ -76,17 +76,29 @@ function toggleIncidentAlerts(value: unknown): void {
   void syncDevicePrefs()
 }
 
-function toggleRead(id: string): void {
-  alerts.set(alerts().map(a => a.id === id ? { ...a, read: !a.read } : a))
+// Read on the server (`POST /api/alerts/{id}/read`), so it stays read on the next launch.
+async function markRead(id: number): Promise<void> {
+  const item = alerts().find(a => a.id === id)
+  if (!item || item.read)
+    return
+  alerts.set(alerts().map(a => a.id === id ? { ...a, read: true } : a))
+  try {
+    await api.post(`/api/alerts/${id}/read`, {})
+  }
+  catch (err) {
+    alerts.set(alerts().map(a => a.id === id ? { ...a, read: false } : a))
+    errorText.set(err instanceof Error ? err.message : 'Unable to mark the alert read.')
+  }
 }
 
 async function loadAlerts(): Promise<void> {
   loading.set(true)
   errorText.set('')
   try {
-    const [devicesRes, statusRes] = await Promise.all([
+    const [devicesRes, alertsRes] = await Promise.all([
       api.get<{ data?: Array<{ alertsQuota?: boolean, alertsIncidents?: boolean }> }>('/api/devices').catch(() => ({ data: [] })),
-      api.get<{ incidents?: Array<{ id?: string, title?: string, status?: string, updatedAt?: string }>, notices?: AlertItem[] }>('/api/status').catch(() => ({ incidents: [], notices: [] })),
+      // Quota notices and StatusHQ incidents, kept for this account as they were sent, newest first.
+      api.get<{ data?: AlertItem[] }>('/api/alerts'),
     ])
     const firstDevice = devicesRes.data?.[0]
     if (firstDevice) {
@@ -95,17 +107,7 @@ async function loadAlerts(): Promise<void> {
       if (typeof firstDevice.alertsIncidents === 'boolean')
         alertsIncidents.set(firstDevice.alertsIncidents)
     }
-
-    const fromNotices = statusRes.notices ?? []
-    const fromIncidents: AlertItem[] = (statusRes.incidents ?? []).map((inc, idx) => ({
-      id: String(inc.id ?? `inc-${idx}`),
-      kind: 'status_incident',
-      title: String(inc.title ?? 'Service update'),
-      body: `Status: ${inc.status ?? 'investigating'}`,
-      createdAt: String(inc.updatedAt ?? ''),
-      read: false,
-    }))
-    alerts.set([...fromNotices, ...fromIncidents])
+    alerts.set(alertsRes.data ?? [])
   }
   catch (err) {
     errorText.set(err instanceof Error ? err.message : 'Unable to load alerts.')
@@ -164,7 +166,7 @@ onMount(async () => {
 
     <div data-native="View" :if="!loading() && alerts().length === 0" testID="alerts-empty" class="gap-1 p-4">
       <span data-native="Text" class="font-medium text-base">All clear</span>
-      <span data-native="Text" class="text-sm opacity-75">No quota threshold warnings or service incidents right now.</span>
+      <span data-native="Text" class="text-sm opacity-75">No quota warnings or service incidents yet.</span>
     </div>
 
     <div data-native="View" :if="!loading() && alerts().length > 0" class="gap-3">
@@ -176,7 +178,7 @@ onMount(async () => {
           type="button"
           :testID="'alert-read-' + item.id"
           :text="item.read ? 'Read' : 'Mark as read'"
-          @press="toggleRead(item.id)"
+          @press="markRead(item.id)"
         ></button>
       </div>
     </div>
