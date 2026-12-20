@@ -202,11 +202,12 @@ export const STREET_TYPES: readonly StreetType[] = [
  * Each must be a street-type form of the same language.
  */
 export const COMPOUND_SUFFIXES: Partial<Record<Language, readonly string[]>> = {
-  // A glued short form is as common as the full one (`Hauptpl.`, `Stationspln`).
+  // A glued short form is as common as the full one (`Hauptpl.`, `Stationspln`,
+  // `Stationspl.`, `Brusselsestwg`, `Rådhuspl.`, `Storgt.`).
   de: ['strasse', 'str', 'weg', 'gasse', 'platz', 'pl', 'allee'],
-  nl: ['steenweg', 'straat', 'str', 'laan', 'weg', 'plein', 'pln'],
-  da: ['gaden', 'gade', 'vejen', 'vej', 'alle', 'pladsen', 'plads'],
-  no: ['gaten', 'gata', 'gate', 'veien', 'vegen', 'vei', 'veg', 'plass', 'plassen', 'alle', 'torget', 'torg'],
+  nl: ['steenweg', 'stwg', 'straat', 'str', 'laan', 'weg', 'plein', 'pln', 'pl'],
+  da: ['gaden', 'gade', 'vejen', 'vej', 'alle', 'pladsen', 'plads', 'pl'],
+  no: ['gaten', 'gata', 'gate', 'gt', 'veien', 'vegen', 'vei', 'veg', 'plass', 'plassen', 'pl', 'alle', 'torget', 'torg'],
   sv: ['gatan', 'gata', 'vagen', 'vag', 'torget', 'torg', 'allen'],
   fi: ['katu', 'tie', 'tori'],
   is: ['gata', 'vegur', 'straeti'],
