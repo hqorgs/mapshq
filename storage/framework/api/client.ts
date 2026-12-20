@@ -514,6 +514,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/alerts/
+   */
+  getAlerts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/alerts/", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/alerts/{id}/read
+   */
+  postAlertsIdRead(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/alerts/{id}/read", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/analytics/blog
    */
   getAnalyticsBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3311,6 +3325,13 @@ export function createClient(config: ClientConfig) {
    */
   getWebhooksEvents(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/webhooks/events", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/webhooks/statushq
+   */
+  postWebhooksStatushq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/webhooks/statushq", {}, [], null, "application/json", [], options)
   },
 
   /**
