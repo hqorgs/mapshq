@@ -10,6 +10,7 @@ numbers live in `config/mapshq.ts` → `slo`; the code is `app/Slo/slo.ts`.
 | Monthly `/v1` availability | 99.5% of five-minute windows good | request windows and readiness checks, below |
 | `/v1/suggest` server-side p95 | 60 ms | the latency buckets of `/v1/suggest`'s request windows |
 | `/v1/suggest` server-side p50 | 20 ms | the same buckets |
+| Index freshness | the live release built within `refresh.staleDays` (45 days: the monthly refresh and its grace) | the live release's build date, `GET /api/health/data` |
 
 99.5% leaves an error budget of 0.5% of a month: about 3 hours 36 minutes of bad windows in 30
 days.
@@ -69,6 +70,17 @@ Each alert is mailed once when it starts (`[page] MapsHQ: error budget burning f
 when it stops (`MapsHQ: error budget burning fast resolved`). The mail names the measurements and
 the runbook. What is firing is stored on each check (`slo_checks.firing`), so a restarted scheduler
 does not mail again.
+
+### Alerts raised elsewhere
+
+Some failures are caught where they happen rather than by the SLO evaluation:
+
+| Failure | Raised by | Severity | Runbook |
+|---|---|---|---|
+| Tier 2 files unreadable | the `address-store` readiness check, so `not-ready` above names it | page | [restart](../runbooks/restart.md) (release files) |
+| Failed release swap | `PublishReleaseJob`: "MapsHQ release <id>: publish failed", the live release unchanged | ticket | [rollback](../runbooks/rollback.md) |
+| Stale index | `app/Data/Refresh.ts`: "MapsHQ data is stale: no published build in 45 days"; `GET /api/health/data` answers 503, which StatusHQ reports | ticket | [builder](../runbooks/builder.md) |
+| Host memory, disk, Typesense memory, instance health | `CheckHostResourcesJob`, `CheckTypesenseMemoryJob` and the CloudWatch alarms (#96) | per alarm, in the catalogue | [alerts](../runbooks/alerts.md), [memory](../runbooks/memory.md) |
 
 ## Paging policy
 
