@@ -30930,6 +30930,18 @@
                             "type": "string",
                             "maxLength": 2048
                           },
+                          "email_undeliverable_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "email_undeliverable_reason": {
+                            "type": "string",
+                            "enum": [
+                              "bounce",
+                              "complaint",
+                              "manual"
+                            ]
+                          },
                           "created_at": {
                             "type": "string",
                             "format": "date-time"
@@ -30949,6 +30961,8 @@
                           "name": "example",
                           "email": "user@example.com",
                           "avatar": "example",
+                          "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                          "email_undeliverable_reason": "bounce",
                           "created_at": "2025-01-15T12:00:00.000Z",
                           "updated_at": "2025-01-15T12:00:00.000Z"
                         }
@@ -30967,6 +30981,8 @@
                       "name": "example",
                       "email": "user@example.com",
                       "avatar": "example",
+                      "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                      "email_undeliverable_reason": "bounce",
                       "created_at": "2025-01-15T12:00:00.000Z",
                       "updated_at": "2025-01-15T12:00:00.000Z"
                     }
@@ -31035,6 +31051,18 @@
                           "type": "string",
                           "maxLength": 2048
                         },
+                        "email_undeliverable_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "email_undeliverable_reason": {
+                          "type": "string",
+                          "enum": [
+                            "bounce",
+                            "complaint",
+                            "manual"
+                          ]
+                        },
                         "created_at": {
                           "type": "string",
                           "format": "date-time"
@@ -31054,6 +31082,8 @@
                         "name": "example",
                         "email": "user@example.com",
                         "avatar": "example",
+                        "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                        "email_undeliverable_reason": "bounce",
                         "created_at": "2025-01-15T12:00:00.000Z",
                         "updated_at": "2025-01-15T12:00:00.000Z"
                       }
@@ -31070,6 +31100,8 @@
                     "name": "example",
                     "email": "user@example.com",
                     "avatar": "example",
+                    "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                    "email_undeliverable_reason": "bounce",
                     "created_at": "2025-01-15T12:00:00.000Z",
                     "updated_at": "2025-01-15T12:00:00.000Z"
                   }
@@ -31148,6 +31180,18 @@
                           "type": "string",
                           "maxLength": 2048
                         },
+                        "email_undeliverable_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "email_undeliverable_reason": {
+                          "type": "string",
+                          "enum": [
+                            "bounce",
+                            "complaint",
+                            "manual"
+                          ]
+                        },
                         "created_at": {
                           "type": "string",
                           "format": "date-time"
@@ -31167,6 +31211,8 @@
                         "name": "example",
                         "email": "user@example.com",
                         "avatar": "example",
+                        "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                        "email_undeliverable_reason": "bounce",
                         "created_at": "2025-01-15T12:00:00.000Z",
                         "updated_at": "2025-01-15T12:00:00.000Z"
                       }
@@ -31183,6 +31229,8 @@
                     "name": "example",
                     "email": "user@example.com",
                     "avatar": "example",
+                    "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+                    "email_undeliverable_reason": "bounce",
                     "created_at": "2025-01-15T12:00:00.000Z",
                     "updated_at": "2025-01-15T12:00:00.000Z"
                   }
@@ -76323,6 +76371,18 @@
             "type": "string",
             "maxLength": 2048
           },
+          "email_undeliverable_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email_undeliverable_reason": {
+            "type": "string",
+            "enum": [
+              "bounce",
+              "complaint",
+              "manual"
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -76342,6 +76402,8 @@
           "name": "example",
           "email": "user@example.com",
           "avatar": "example",
+          "email_undeliverable_at": "2025-01-15T12:00:00.000Z",
+          "email_undeliverable_reason": "bounce",
           "created_at": "2025-01-15T12:00:00.000Z",
           "updated_at": "2025-01-15T12:00:00.000Z"
         }

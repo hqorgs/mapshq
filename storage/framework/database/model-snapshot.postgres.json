@@ -5965,6 +5965,28 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "email_undeliverable_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "email_undeliverable_reason",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "bounce",
+              "complaint",
+              "manual"
+            ],
+            "enumTypeName": "users_email_undeliverable_reason_type"
           }
         ],
         "indexes": [
@@ -6984,18 +7006,18 @@
         ],
         "indexes": [
           {
-            "name": "hq_connect_codes_code_hash_unique",
-            "columns": [
-              "code_hash"
-            ],
-            "type": "unique"
-          },
-          {
             "name": "hq_connect_codes_expires_at",
             "columns": [
               "expires_at"
             ],
             "type": "index"
+          },
+          {
+            "name": "hq_connect_codes_code_hash_unique",
+            "columns": [
+              "code_hash"
+            ],
+            "type": "unique"
           },
           {
             "name": "hq_connect_codes_code_hash_unique",
@@ -7085,7 +7107,7 @@
       }
     ]
   },
-  "hash": "a131247e1dac7807e86f7fbb7d4b74ddd7b5c2a4902846b8a616370baca4746a",
+  "hash": "1e7175ae58f57ad40bfbda541b1b8877093ec0a88704c8e8ede4c4143094e170",
   "dialect": "postgres",
-  "updatedAt": "2026-12-20T07:33:48.539Z"
+  "updatedAt": "2026-12-20T07:47:00.339Z"
 }

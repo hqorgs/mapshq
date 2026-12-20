@@ -10375,7 +10375,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }> } } }
+      "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "email_undeliverable_at"?: string; "email_undeliverable_reason"?: "bounce" | "complaint" | "manual"; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
@@ -10392,7 +10392,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "email_undeliverable_at"?: string; "email_undeliverable_reason"?: "bounce" | "complaint" | "manual"; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
@@ -10415,7 +10415,7 @@ export interface paths {
     }
     requestBody?: never
     responses: {
-      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string } } } }
+      "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "email_undeliverable_at"?: string; "email_undeliverable_reason"?: "bounce" | "complaint" | "manual"; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
@@ -16691,12 +16691,12 @@ export interface components {
     "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
     "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
     "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
-    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "email_undeliverable_at"?: string; "email_undeliverable_reason"?: "bounce" | "complaint" | "manual"; "created_at"?: string; "updated_at"?: string }
   }
   requestSchemas: {
     "Team": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }
     "TeamInvitation": { "id": number; "uuid": string; "team_id": number; "email": string; "role": "admin" | "billing" | "member" | "viewer"; "invited_by_user_id"?: number; "accepted_by_user_id"?: number; "status": "pending" | "accepted" | "revoked" | "expired"; "delivery_status": "pending" | "sent" | "failed"; "expires_at": string; "delivered_at"?: string; "accepted_at"?: string; "created_at"?: string; "updated_at"?: string }
     "TeamMember": { "id": number; "uuid": string; "team_id": number; "user_id": number; "role": "owner" | "admin" | "billing" | "member" | "viewer"; "status": "active" | "suspended"; "created_at"?: string; "updated_at"?: string }
-    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "created_at"?: string; "updated_at"?: string }
+    "User": { "id": number; "uuid": string; "name"?: string; "email"?: string; "avatar"?: string; "email_undeliverable_at"?: string; "email_undeliverable_reason"?: "bounce" | "complaint" | "manual"; "created_at"?: string; "updated_at"?: string }
   }
 }

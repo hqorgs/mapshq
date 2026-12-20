@@ -1707,6 +1707,27 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "email_undeliverable_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "email_undeliverable_reason",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "bounce",
+              "complaint",
+              "manual"
+            ]
           }
         ],
         "indexes": [
@@ -6939,18 +6960,18 @@
         ],
         "indexes": [
           {
-            "name": "hq_connect_codes_code_hash_unique",
-            "columns": [
-              "code_hash"
-            ],
-            "type": "unique"
-          },
-          {
             "name": "hq_connect_codes_expires_at",
             "columns": [
               "expires_at"
             ],
             "type": "index"
+          },
+          {
+            "name": "hq_connect_codes_code_hash_unique",
+            "columns": [
+              "code_hash"
+            ],
+            "type": "unique"
           },
           {
             "name": "hq_connect_codes_code_hash_unique",
@@ -7040,7 +7061,7 @@
       }
     ]
   },
-  "hash": "438df9c3ee4d5286b2fa62cc8a1ba353a98451239b3e42591203d691d69c20b9",
+  "hash": "2434d14e6a7a8c24c6bb29f9fc1f4deef87bac551dcb48bbf1a91eaa7ee98450",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T07:33:48.359Z"
+  "updatedAt": "2026-12-20T07:46:59.603Z"
 }
