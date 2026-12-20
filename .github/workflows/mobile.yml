@@ -17,7 +17,20 @@ on:
       - bun.lock
       - .github/workflows/mobile.yml
       - .github/scripts/crash-summary.py
+  # A run by hand can pick the toolchain and the iOS runtime, to tell a Craft
+  # problem from a toolchain one (craft-native/craft#674).
   workflow_dispatch:
+    inputs:
+      xcode:
+        description: 'Xcode to build with: an /Applications app name such as Xcode_26.2.app. Empty for the runner default.'
+        required: false
+        default: ''
+      ios_runtime:
+        description: 'iOS Simulator runtime to launch on'
+        required: false
+        default: newest
+        type: choice
+        options: [newest, oldest]
 
 concurrency:
   group: mobile-${{ github.ref }}
@@ -28,10 +41,20 @@ jobs:
     name: Build for the iOS Simulator
     runs-on: macos-15
     timeout-minutes: 40
+    env:
+      IOS_RUNTIME: ${{ inputs.ios_runtime || 'newest' }}
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+
+      - name: Select Xcode
+        if: ${{ inputs.xcode != '' && inputs.xcode != null }}
+        env:
+          XCODE_APP: ${{ inputs.xcode }}
+        run: |
+          test -d "/Applications/$XCODE_APP" || { echo "::error::No /Applications/$XCODE_APP on this runner: $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"; exit 1; }
+          echo "DEVELOPER_DIR=/Applications/$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -76,8 +99,9 @@ jobs:
           # Which SDK built it, and how it links WebKit's Swift library, which only newer iOS ships.
           echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version); runtimes: $(xcrun simctl list runtimes available | grep -o 'iOS [0-9.]*' | tr '\n' ' ')"
           echo "::notice title=WebKit linkage::$(otool -l MapsHQ.app/MapsHQ.debug.dylib MapsHQ.app/MapsHQ 2>/dev/null | grep -B1 -A3 swiftWebKit | grep -E 'cmd|name' | tr -s ' ' | tr '\n' ' ')"
-          # The newest iOS runtime's first iPhone.
-          udid=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; key=lambda r: [int(n) for n in re.findall(r'(\d+)', r.split('iOS-')[-1])]; r=max((r for r in d if 'iOS' in r and any(x['name'].startswith('iPhone') for x in d[r])), key=key); print(next(x['udid'] for x in d[r] if x['name'].startswith('iPhone')))")
+          # The first iPhone of the newest iOS runtime, or of the oldest when a run asks for it.
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,os,re,sys; d=json.load(sys.stdin)['devices']; key=lambda r: [int(n) for n in re.findall(r'(\d+)', r.split('iOS-')[-1])]; pick=min if os.environ.get('IOS_RUNTIME')=='oldest' else max; r=pick((r for r in d if 'iOS' in r and any(x['name'].startswith('iPhone') for x in d[r])), key=key); print(next(x['udid'] for x in d[r] if x['name'].startswith('iPhone')))")
+          echo "::notice title=Simulator::$(xcrun simctl list devices -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(r.split('.')[-1] + ' ' + x['name'] for r in d for x in d[r] if x['udid']=='$udid'))")"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" MapsHQ.app
