@@ -7,9 +7,11 @@ report = json.loads(raw[raw.index('\n') + 1:])
 parts = []
 for value in (report.get('asi') or {}).values():
     parts.extend(str(line) for line in (value if isinstance(value, list) else [value]))
-reason = (report.get('termination') or {}).get('indicator')
-if reason:
-    parts.append(str(reason))
+termination = report.get('termination') or {}
+for key in ('indicator', 'details', 'reasons'):
+    value = termination.get(key)
+    if value:
+        parts.extend(str(line) for line in (value if isinstance(value, list) else [value]))
 images = report.get('usedImages', [])
 thread = next((t for t in report.get('threads', []) if t.get('triggered')), None)
 if thread:
