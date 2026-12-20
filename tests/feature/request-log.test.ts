@@ -6,7 +6,7 @@ import { registerTransport } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
 import { teamScope } from '../../app/Support/features'
 import { forbiddenFieldsIn } from '../../app/Support/privacy'
-import { logDecision, logRequest, requestLogCounters, resetRequestLog } from '../../app/Support/requestLog'
+import { debugLogging, logDecision, logRequest, requestLogCounters, resetRequestLog } from '../../app/Support/requestLog'
 import { freshBillingState } from '../fixtures/billing'
 import { featureProject, testKey } from '../fixtures/keys'
 
@@ -171,6 +171,28 @@ describe('request logs (#102)', () => {
     await http.get('/v1/suggest', { query: { q: 'Hauptstraße 12' }, headers })
     await settle()
     expect(lines()).toHaveLength(0)
+  })
+
+  it('stops logging a debug team\'s queries once the flag\'s end date has passed', async () => {
+    // Staff turn the flag on with an end date (#102); here it is a second and a half away.
+    await Feature.activate('debug-query-logging', true, teamScope(teamId), { expiresAt: Date.now() + 1500 })
+    try {
+      resetRequestLog()
+      expect(await debugLogging(teamId)).toBe(true)
+      await Bun.sleep(1700)
+      // Past the 30-second cache too, so the flag itself is asked again.
+      expect(await debugLogging(teamId, Date.now() + 31_000)).toBe(false)
+
+      resetRequestLog()
+      records.length = 0
+      await http.get('/v1/suggest', { query: { q: 'Hauptstraße 12' }, headers })
+      await settle()
+      expect(lines()).toHaveLength(0)
+    }
+    finally {
+      await Feature.forget('debug-query-logging', teamScope(teamId))
+      resetRequestLog()
+    }
   })
 
   it('decides in well under a millisecond, and writes a line only once the answer has been sent', async () => {
