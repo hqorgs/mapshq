@@ -329,6 +329,13 @@ const mapshq = {
   support: {
     /** Where customers write; shown to API callers of a suspended account. */
     email: 'support@mapshq.org',
+    /**
+     * When a person answers (#108), shown on /support and in the dashboard's
+     * support launcher: weekdays, between these times in `timezone`.
+     */
+    hours: { from: '09:00', to: '18:00', timezone: 'UTC' },
+    /** How many business days a first reply takes at most. */
+    replyBusinessDays: 1,
   },
 
   /** The public coverage page (#128). */

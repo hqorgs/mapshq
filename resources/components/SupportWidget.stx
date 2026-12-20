@@ -1,12 +1,17 @@
 {{-- HQ.support help launcher (#108): zero third-party script weight on initial
   paint. Opens the signed HQ.support inbox or falls back to support@mapshq.org
-  when HQ.support is not connected. --}}
+  when HQ.support is not connected. The hours are config/mapshq.ts
+  `support.hours`, the same ones /support publishes. --}}
 <script server>
+import { config } from '@stacksjs/config'
 import { supportContact } from '~/app/Support/supportContact'
 
 const contact = supportContact()
 const supportEnabled = contact.external
 const supportHref = contact.href
+const hours = config.mapshq.support.hours
+const replyDays = Number(config.mapshq.support.replyBusinessDays)
+const hoursLine = `Mon to Fri, ${hours.from} to ${hours.to} ${hours.timezone} · reply within ${replyDays} business ${replyDays === 1 ? 'day' : 'days'}`
 </script>
 <div class="mt-auto pt-4 border-line border-t" data-support-widget>
   <a
@@ -17,5 +22,6 @@ const supportHref = contact.href
     <span class="shrink-0 h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
     <span>Contact support</span>
   </a>
-  <p class="mt-1 px-3 text-fg-soft text-xs">Mon–Fri, 09:00–18:00 UTC · reply within 1 business day</p>
+  <p class="mt-1 px-3 text-fg-soft text-xs">{{ hoursLine }}</p>
+  <a href="/support" class="block mt-1 px-3 text-fg-soft text-xs underline underline-offset-4 hover:text-fg">Support hours and what to include</a>
 </div>
