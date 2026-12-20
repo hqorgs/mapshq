@@ -1,3 +1,4 @@
+-- qb:generated
 -- Create jobs table
 CREATE TABLE IF NOT EXISTS jobs (
   id SERIAL PRIMARY KEY,
