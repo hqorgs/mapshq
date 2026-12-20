@@ -37,8 +37,8 @@
 import type { FieldToken } from './MemoryStreetIndex'
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { Database } from 'bun:sqlite'
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { buildDocFieldTokens, fieldsFromMask, fieldsMaskOf, SCORE_OUT, scoreFieldTokens, tokenize, typoBudget } from './MemoryStreetIndex'
 import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
 import { cellsInBbox, geoCell, proximityCells } from './TypesenseStreetIndex'
@@ -72,6 +72,59 @@ export function tier1FileName(release: string): string {
   if (!/^[\w.-]{1,100}$/.test(release))
     throw new Error(`not a release id: ${release}`)
   return `${FILE_PREFIX}${release}${FILE_SUFFIX}`
+}
+
+/**
+ * What a finished release file says about itself: its document count, or an
+ * error naming why it is not one this code can serve (unfinished, an older
+ * format, another release).
+ */
+export function readTier1File(file: string, release?: string): { documents: number, release: string | null } {
+  if (!existsSync(file)) throw new Error(`${file} does not exist`)
+  const db = new Database(file, { readonly: true })
+  try {
+    const meta = new Map((db.query('SELECT key, value FROM meta').all() as Array<{ key: string, value: string }>).map(r => [r.key, r.value]))
+    if (meta.get('state') !== 'ready' || meta.get('format') !== FORMAT)
+      throw new Error(`${file} is not a finished tier-1 index (state ${meta.get('state') ?? 'none'}, format ${meta.get('format') ?? 'none'}, this code reads format ${FORMAT})`)
+    const named = meta.get('release') ?? null
+    if (release && named && named !== release)
+      throw new Error(`${file} holds release ${named}, not ${release}`)
+    return { documents: Number(meta.get('documents') ?? 0), release: named }
+  }
+  finally {
+    db.close()
+  }
+}
+
+/**
+ * Write `documents` as `tier1-<release>.sqlite` in `dir` (#224): the builder
+ * ships the file with the release, so a host on `MAPS_ENGINE=sqlite` adopts it
+ * instead of importing (34 minutes and a 2.9 GiB peak for the launch countries).
+ * The file appears under its name only once it is finished.
+ */
+export async function buildTier1File(dir: string, release: string, documents: AsyncIterable<StreetDocument> | Iterable<StreetDocument>): Promise<ImportResult & { file: string }> {
+  const file = join(dir, tier1FileName(release))
+  const partial = `${file}.part`
+  mkdirSync(dir, { recursive: true })
+  for (const f of [file, partial]) rmSync(f, { force: true })
+  const db = new Database(partial, { create: true })
+  try {
+    db.exec(SCHEMA)
+    db.query('INSERT INTO meta (key, value) VALUES (?, ?)').run('state', 'empty')
+    db.query('INSERT INTO meta (key, value) VALUES (?, ?)').run('release', release)
+  }
+  finally {
+    db.close()
+  }
+  try {
+    const result = await importDocuments(partial, documents)
+    renameSync(partial, file)
+    return { ...result, file }
+  }
+  catch (error) {
+    rmSync(partial, { force: true })
+    throw error
+  }
 }
 
 function releaseOfFile(name: string): string | null {
@@ -525,6 +578,30 @@ export class SqliteStreetIndex implements StreetIndex {
     this.open.get(release)?.close()
     this.open.delete(release)
     return importDocuments(file, documents)
+  }
+
+  /**
+   * Take a release file built elsewhere (`buildTier1File`, shipped with the
+   * release) as `release`, instead of importing its documents. The file is
+   * hard-linked into `dir` when both are on one file system, so the release
+   * directory and the engine share its blocks, and copied otherwise.
+   */
+  async adopt(release: string, source: string): Promise<{ documents: number }> {
+    if (release === this.active) throw new Error(`Release ${release} is active; adopt into a new release`)
+    const { documents } = readTier1File(source, release)
+    const file = this.file(release)
+    if (existsSync(file)) throw new Error(`Release ${release} already exists`)
+    mkdirSync(this.dir, { recursive: true })
+    const partial = join(dirname(file), `.${basename(file)}.part`)
+    rmSync(partial, { force: true })
+    try {
+      linkSync(source, partial)
+    }
+    catch {
+      copyFileSync(source, partial)
+    }
+    renameSync(partial, file)
+    return { documents }
   }
 
   async activate(release: string): Promise<void> {

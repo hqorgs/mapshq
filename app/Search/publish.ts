@@ -22,7 +22,7 @@
  * of the index in Typesense's memory).
  */
 
-import type { ReleaseManifest } from '../Data/Manifest'
+import type { ManifestFileKind, ReleaseManifest } from '../Data/Manifest'
 import type { GoldenRow } from './golden'
 import type { StreetIndex } from './StreetIndex'
 import type { SuggestConfig } from './suggest'
@@ -42,7 +42,8 @@ import { streetIndex } from './engine'
 import { evaluateGolden, judgeGolden } from './golden'
 import { goldenRowsFor } from './goldenSearch'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
-import { activateRelease, readPointer, releaseDir, streamStreetDocuments } from './release'
+import { SqliteStreetIndex } from './SqliteStreetIndex'
+import { activateRelease, readPointer, releaseDir, shippedTier1File, streamStreetDocuments } from './release'
 import { followPointer, suggestConfig } from './runtime'
 import { suggest } from './suggest'
 
@@ -69,8 +70,8 @@ export interface PublishOptions {
 export interface PublishResult {
   release: string
   previous: string | null
-  /** `imported`, or `reused` when the engine already held the whole release. */
-  load: 'imported' | 'reused'
+  /** `imported`; `adopted` when the engine took the release's shipped SQLite file (#224); `reused` when it already held the whole release. */
+  load: 'imported' | 'adopted' | 'reused'
   documents: number
   canary: { rows: number, ok: boolean, reasons: string[] }
   confirmed: boolean
@@ -83,13 +84,16 @@ export interface PublishResult {
  * incomplete is completed from the bucket (files already right are kept)
  * before it is checked again.
  */
-async function verifiedRelease(release: string, dir: string): Promise<ReleaseManifest> {
+async function verifiedRelease(release: string, dir: string, index: StreetIndex): Promise<ReleaseManifest> {
   const bucket = !!config.mapshq.artifacts.bucket
   // Every file the manifest lists: it is checked file by file below, and the
-  // gate and coverage reports are the live release's record too.
+  // gate and coverage reports are the live release's record too. Tier 1 as a
+  // SQLite file (#224) only on a host whose engine adopts it: elsewhere it is
+  // 14 GB nothing reads.
+  const kinds = releaseKindsFor(index)
   const fetch = async (why: string) => {
     log.info(`[publish] fetching release ${release} from the bucket (${why})`)
-    await fetchRelease(release, dir, MANIFEST_FILE_KINDS)
+    await fetchRelease(release, dir, kinds)
   }
   if (!existsSync(join(dir, MANIFEST_FILE))) {
     if (!bucket)
@@ -99,19 +103,24 @@ async function verifiedRelease(release: string, dir: string): Promise<ReleaseMan
   let manifest = readManifest(dir)
   if (manifest.release !== release)
     throw new PublishError(`${dir} holds release ${manifest.release}, not ${release}`)
-  let problems = await verifyRelease(dir, manifest)
+  let problems = await verifyRelease(dir, manifest, { kinds })
   if (problems.length && bucket) {
     await fetch(problems.join('; '))
     manifest = readManifest(dir)
-    problems = await verifyRelease(dir, manifest)
+    problems = await verifyRelease(dir, manifest, { kinds })
   }
   if (problems.length)
     throw new PublishError(`release ${release} does not match its manifest: ${problems.join('; ')}`)
   return manifest
 }
 
+/** The kinds of release file a host serving from `index` fetches and checks. */
+export function releaseKindsFor(index: StreetIndex): ManifestFileKind[] {
+  return MANIFEST_FILE_KINDS.filter(kind => kind !== 'tier1' || index instanceof SqliteStreetIndex)
+}
+
 /** Load `release` into the engine, or reuse it when the engine already holds every document. */
-async function loadIntoEngine(index: StreetIndex, release: string, dir: string, expected: number): Promise<{ load: 'imported' | 'reused', documents: number }> {
+async function loadIntoEngine(index: StreetIndex, release: string, dir: string, expected: number): Promise<{ load: PublishResult['load'], documents: number }> {
   const stats = await index.stats()
   if (stats.releases.includes(release)) {
     const held = (await index.pin(release).stats()).documents
@@ -132,21 +141,36 @@ async function loadIntoEngine(index: StreetIndex, release: string, dir: string, 
     await index.drop(other)
     log.info(`[publish] dropped release ${other} from the ${index.engine} engine to make room for ${release}`)
   }
-  await index.createRelease(release)
+  // Shipped as one SQLite file (#224): the engine takes the file the builder
+  // wrote, already checked against the manifest, instead of importing.
+  const shipped = shippedTier1File(index, release, dir)
   let documents = 0
-  try {
-    const result = await index.import(release, streamStreetDocuments(dir))
-    if (result.failed)
-      throw new PublishError(`${result.failed} documents of ${release} did not import: ${result.errors.slice(0, 3).join('; ')}`)
-    documents = result.imported
+  if (shipped) {
+    try {
+      documents = (await (index as SqliteStreetIndex).adopt(release, shipped)).documents
+    }
+    catch (error) {
+      throw new PublishError(`release ${release} could not be adopted from ${shipped}: ${error instanceof Error ? error.message : String(error)}`)
+    }
   }
-  catch (error) {
+  else {
+    await index.createRelease(release)
+    try {
+      const result = await index.import(release, streamStreetDocuments(dir))
+      if (result.failed)
+        throw new PublishError(`${result.failed} documents of ${release} did not import: ${result.errors.slice(0, 3).join('; ')}`)
+      documents = result.imported
+    }
+    catch (error) {
+      await index.drop(release).catch(() => {})
+      throw error
+    }
+  }
+  if (documents !== expected) {
     await index.drop(release).catch(() => {})
-    throw error
-  }
-  if (documents !== expected)
     throw new PublishError(`release ${release} loaded ${documents} documents, its manifest says ${expected}`)
-  return { load: 'imported', documents }
+  }
+  return { load: shipped ? 'adopted' : 'imported', documents }
 }
 
 /** How long the canary's warming pass gives each query: the build gate's deadline (app/Data/Gate.ts). */
@@ -273,13 +297,13 @@ export async function publishRelease(release: string, options: PublishOptions = 
   const root = config.mapshq.artifacts.path
   if (before && before.release !== release && dir === releaseDir(release, root))
     pruneReleaseDirs([before.release, release], root)
-  const manifest = await verifiedRelease(release, dir)
   const index = streetIndex()
+  const manifest = await verifiedRelease(release, dir, index)
   const loaded = await loadIntoEngine(index, release, dir, expectedDocuments(manifest))
 
   const check = await canary(index, release, dir, manifest, options.canaryRows ?? Number(settings.canaryRows), options.goldenDir)
   if (!check.ok) {
-    if (loaded.load === 'imported' && before?.release !== release)
+    if (loaded.load !== 'reused' && before?.release !== release)
       await index.drop(release).catch(() => {})
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
   }

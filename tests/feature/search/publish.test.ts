@@ -7,12 +7,13 @@ import { db } from '@stacksjs/database'
 import { Storage } from '@stacksjs/storage'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
-import { buildManifest, writeManifest } from '../../../app/Data/Manifest'
+import { buildManifest, readManifest, writeManifest } from '../../../app/Data/Manifest'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { pruneEngineReleases, pruneReleaseDirs, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
-import { readPointer } from '../../../app/Search/release'
+import { readPointer, streamStreetDocuments } from '../../../app/Search/release'
 import { activeRelease, addressStore, closeRuntime, suggestDeps } from '../../../app/Search/runtime'
+import { buildTier1File, tier1FileName } from '../../../app/Search/SqliteStreetIndex'
 import { buildAddressStore } from '../../../app/Search/tier2/build'
 import { fromDegrees } from '../../../app/Search/tier2/codec'
 import { freshBillingState } from '../../fixtures/billing'
@@ -230,6 +231,31 @@ describe('publishing a release on the serving host (#41)', () => {
     // Publishing it again records nothing twice.
     await publishRelease('pub-j', { ...options, dir })
     expect(await coverage()).toHaveLength(1)
+  }, 60_000)
+
+  it('adopts the release\'s shipped SQLite file on a host whose engine is sqlite, instead of importing (#224)', async () => {
+    const mapshq = config.mapshq as { engine: string, sqlite: { dir: string } }
+    const saved = { engine: mapshq.engine, dir: mapshq.sqlite.dir }
+    mapshq.engine = 'sqlite'
+    mapshq.sqlite.dir = join(root, 'tier1')
+    try {
+      const dir = await makeRelease('pub-k')
+      const shipped = await buildTier1File(dir, 'pub-k', streamStreetDocuments(dir))
+      writeManifest(dir, await buildManifest(dir, { release: 'pub-k', countries: { DE: { addressPoints: 2, interpolated: 0, streets: shipped.imported, places: 0, postcodes: 0 } }, sources: [], commit: null }))
+      expect(readManifest(dir).files.map(f => f.kind)).toContain('tier1')
+
+      const result = await publishRelease('pub-k', { ...options, dir, confirm: false })
+      expect(result).toMatchObject({ release: 'pub-k', load: 'adopted', documents: shipped.imported, canary: { rows: 1, ok: true } })
+      expect(existsSync(join(mapshq.sqlite.dir, tier1FileName('pub-k')))).toBe(true)
+      expect(readPointer()?.release).toBe('pub-k')
+      // Published again, the engine already holds it.
+      expect(await publishRelease('pub-k', { ...options, dir, confirm: false })).toMatchObject({ load: 'reused' })
+    }
+    finally {
+      mapshq.engine = saved.engine
+      mapshq.sqlite.dir = saved.dir
+      await closeRuntime()
+    }
   }, 60_000)
 
   it('warms a just-imported release before its canary judges it at the API deadline', async () => {

@@ -24,6 +24,7 @@ import { createZstdDecompress } from 'node:zlib'
 import { config } from '@stacksjs/config'
 import { dispatchAsync } from '@stacksjs/events'
 import { streetDocumentProblems, toSearchDocument } from '../Data/StreetDocument'
+import { SqliteStreetIndex, tier1FileName } from './SqliteStreetIndex'
 
 export interface ReleasePointer {
   release: string
@@ -188,8 +189,29 @@ export function* readStreetDocuments(dir: string): Generator<StreetDocument> {
   }
 }
 
+/** The release's `tier1-<release>.sqlite` when `index` can adopt it (MAPS_ENGINE=sqlite) and it is in `dir`; else null. */
+export function shippedTier1File(index: StreetIndex, release: string, dir: string): string | null {
+  if (!(index instanceof SqliteStreetIndex))
+    return null
+  const file = join(dir, tier1FileName(release))
+  return existsSync(file) ? file : null
+}
+
 /** Import a release's Tier 1 documents into `index` in a single streaming pass and make it active. */
 export async function loadRelease(index: StreetIndex, release: string, dir: string): Promise<{ documents: number }> {
+  // A release shipped as one SQLite file (#224) is taken as it is, not imported.
+  const shipped = shippedTier1File(index, release, dir)
+  if (shipped) {
+    const { documents } = await (index as SqliteStreetIndex).adopt(release, shipped)
+    try {
+      await index.activate(release)
+    }
+    catch (error) {
+      await index.drop(release).catch(() => {})
+      throw error
+    }
+    return { documents }
+  }
   const files = streetFiles(dir)
   if (!files.length)
     throw new ReleaseError(`${dir} has no streets-<shard>.jsonl[.zst] files`)

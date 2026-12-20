@@ -143,6 +143,8 @@ export function classifyReleaseFile(name: string): { kind: ManifestFileKind, sha
     return { kind: 'addr_manifest', shard: m[1]! }
   if (name === 'prefix.sqlite' || /^prefix-[\w.-]+\.sqlite$/.test(name))
     return { kind: 'prefix', shard: 'all' }
+  if (/^tier1-[\w.-]+\.sqlite$/.test(name))
+    return { kind: 'tier1', shard: 'all' }
   const fixed: Record<string, ManifestFileKind> = {
     'timezones.sqlite': 'timezones',
     'boundaries.sqlite': 'boundaries',
@@ -417,12 +419,16 @@ export function writeManifest(dir: string, manifest: ReleaseManifest): string {
 export interface VerifyOptions {
   /** Hash every file (default). Off checks presence and sizes only, for a fast check at load time. */
   checksums?: boolean
+  /** Check only files of these kinds (default every file): a host leaves out what its engine does not read. */
+  kinds?: readonly ManifestFileKind[]
 }
 
 /** Every way the files in `dir` differ from `manifest`; empty when they match. */
 export async function verifyRelease(dir: string, manifest: ReleaseManifest, options: VerifyOptions = {}): Promise<string[]> {
   const problems: string[] = []
   for (const f of manifest.files) {
+    if (options.kinds && !options.kinds.includes(f.kind))
+      continue
     const file = join(dir, f.path)
     if (!existsSync(file)) {
       problems.push(`${f.path} is missing`)
