@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
-import { actingAs } from '@stacksjs/testing'
+import { actingAs, http } from '@stacksjs/testing'
 import { registerTransport } from '@stacksjs/logging'
 import { Storage } from '@stacksjs/storage'
-import { buildDetail } from '../../../app/Admin/pipeline'
+import { buildDetail, liveRelease } from '../../../app/Admin/pipeline'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
 import { buildManifest, readManifest, writeManifest } from '../../../app/Data/Manifest'
@@ -168,6 +168,11 @@ describe('publishing a release on the serving host (#41)', () => {
       expect(await res.json()).toMatchObject({ release: 'pub-b', previous: 'pub-a' })
       expect(activeRelease()?.id).toBe('pub-b')
       expect(readPointer()?.release).toBe('pub-b')
+      // The admin panel's live release is the one the API reports.
+      const live = await liveRelease()
+      expect(live).toMatchObject({ release: 'pub-b', serving: null })
+      const health = await http.get('/api/health/data')
+      expect((await health.json() as { release: string }).release).toBe(live.release!)
 
       // Who rolled back and why is on the page of the build that was rolled back.
       const detail = await buildDetail(Number(left.id))
