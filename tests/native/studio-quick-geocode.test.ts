@@ -150,4 +150,48 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
     expect(unregistered).toContain('summon-quick-geocode')
     expect(registered[0]).toEqual(['summon-quick-geocode', 'cmd+alt+g'])
   }, 30_000)
+
+  it('shows the system launch-at-login state and applies a change on save', async () => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-qg-3', email: 'ops@mapshq.org' }) }
+    const applied: boolean[] = []
+    let answer: Record<string, unknown> = { enabled: true, supported: true, status: 'enabled' }
+
+    const settings = mountNativeScreen(bundleCode, 'Settings', {
+      platform: 'macos',
+      appURL: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: (module, method, args) => {
+        if (module === 'SecureStorage' && method === 'get')
+          return keychain[String(args[0])] ?? null
+        return null
+      },
+      craft: {
+        desktop: {
+          shortcuts: { unregister: async () => true, register: async (id: string, accelerator: string) => ({ id, accelerator }) },
+          launchAtLogin: {
+            get: async () => ({ enabled: true, supported: true, status: 'enabled' }),
+            set: async (enabled: boolean) => { applied.push(enabled); return { ...answer, enabled } },
+          },
+        },
+      },
+    })
+
+    // Saved preferences say off by default; the system says the app is a login item.
+    await settings.waitFor(() => settings.byTestID('settings-launch-login')?.props.value === true, 'switch shows the system state')
+
+    settings.press(settings.byTestID('settings-launch-login')!, 'onValueChange', { value: false })
+    settings.press(settings.byTestID('settings-save')!)
+    await settings.waitFor(() => applied.length === 1, 'launch at login applied')
+    expect(applied).toEqual([false])
+    await settings.waitFor(() => String(settings.byTestID('settings-notice')?.children[0] ?? '').startsWith('Saved preferences.'), 'saved')
+
+    // macOS can hold a new login item for the person's approval: say where.
+    answer = { enabled: false, supported: true, status: 'requiresApproval' }
+    settings.press(settings.byTestID('settings-launch-login')!, 'onValueChange', { value: true })
+    settings.press(settings.byTestID('settings-save')!)
+    await settings.waitFor(() => applied.length === 2, 'launch at login applied again')
+    expect(applied).toEqual([false, true])
+    await settings.waitFor(() => String(settings.byTestID('settings-notice')?.children[0] ?? '').includes('Login Items'), 'approval note shown')
+    settings.unmount()
+  }, 30_000)
 })

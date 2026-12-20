@@ -40,11 +40,47 @@ onMount(async () => {
   copyFormat.set(prefs.copyFormat)
   countryBias.set(prefs.countryBias)
   launchAtLogin.set(prefs.launchAtLogin)
+  // The system decides whether the app starts at login: show what it says.
+  const loginItem = getStudioCraft()?.desktop?.launchAtLogin
+  if (loginItem) {
+    try {
+      const current = await loginItem.get()
+      if (current.supported)
+        launchAtLogin.set(current.enabled)
+    }
+    catch {}
+  }
 })
+
+/** Applies launch at login and says what the system answered, or '' when it is done. */
+async function applyLaunchAtLogin(enabled: boolean): Promise<string> {
+  const loginItem = getStudioCraft()?.desktop?.launchAtLogin
+  if (!loginItem)
+    return ''
+  try {
+    const result = await loginItem.set(enabled)
+    if (!result.supported)
+      return 'Launch at login is not available on this Mac.'
+    if (result.status === 'requiresApproval')
+      return 'Allow MapsHQ Studio in System Settings, General, Login Items to start it at login.'
+    if (result.error)
+      return `Launch at login could not be changed: ${result.error}`
+    launchAtLogin.set(result.enabled)
+    return ''
+  }
+  catch (err) {
+    return err instanceof Error ? `Launch at login could not be changed: ${err.message}` : 'Launch at login could not be changed.'
+  }
+}
 
 function setCopyFormat(v: string): void {
   if (v === 'address' || v === 'latlng' || v === 'json')
     copyFormat.set(v)
+}
+
+// The switch sends { value }; keep the boolean, not the event.
+function setLaunchAtLogin(event: unknown): void {
+  launchAtLogin.set(typeof event === 'boolean' ? event : Boolean((event as { value?: unknown })?.value))
 }
 
 async function handleSavePrefs(): Promise<void> {
@@ -57,19 +93,19 @@ async function handleSavePrefs(): Promise<void> {
   await saveQuickGeocodePrefs(next)
 
   const craft = getStudioCraft()
+  let message = 'Preferences saved.'
   if (craft?.desktop?.shortcuts) {
     try {
       await craft.desktop.shortcuts.unregister('summon-quick-geocode')
       await craft.desktop.shortcuts.register('summon-quick-geocode', next.hotkey)
-      notice.set(`Saved preferences. Hotkey active: ${next.hotkey}`)
+      message = `Saved preferences. Hotkey active: ${next.hotkey}`
     }
     catch (err) {
-      notice.set(err instanceof Error ? err.message : 'Preferences saved, but hotkey could not be registered.')
+      message = err instanceof Error ? err.message : 'Preferences saved, but hotkey could not be registered.'
     }
   }
-  else {
-    notice.set('Preferences saved.')
-  }
+  const loginNote = await applyLaunchAtLogin(next.launchAtLogin)
+  notice.set(loginNote ? `${message} ${loginNote}` : message)
 }
 
 async function handleSignOut(): Promise<void> {
@@ -132,7 +168,7 @@ async function handleSignOut(): Promise<void> {
           role="switch"
           testID="settings-launch-login"
           :value="launchAtLogin()"
-          @change="launchAtLogin.set($event)"
+          @change="setLaunchAtLogin($event)"
         ></div>
       </div>
 
