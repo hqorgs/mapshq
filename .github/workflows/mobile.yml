@@ -66,6 +66,29 @@ jobs:
           test -d MapsHQ.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' MapsHQ.app/Info.plist | grep -qx org.mapshq.companion
 
+      # Installed and opened on a booted iPhone simulator: the app must still be
+      # running after its first screen had time to draw (SignIn, with no session).
+      - name: Launch on a simulator
+        working-directory: storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" MapsHQ.app
+          xcrun simctl launch "$udid" org.mapshq.companion
+          sleep 15
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/companion-ios.png"
+          xcrun simctl spawn "$udid" launchctl list | grep -q org.mapshq.companion || { echo "MapsHQ is not running 15 s after launch"; exit 1; }
+
+      - name: Keep the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-ios-screenshot
+          path: ${{ runner.temp }}/companion-ios.png
+          if-no-files-found: ignore
+          retention-days: 14
+
   android:
     name: Build for Android
     runs-on: ubuntu-latest
