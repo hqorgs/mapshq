@@ -83,7 +83,9 @@ jobs:
             # Why it stopped: the app's own log lines and any crash report.
             xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "MapsHQ"' > "$RUNNER_TEMP/companion/app.log" 2>&1 || true
             cp ~/Library/Logs/DiagnosticReports/MapsHQ* "$RUNNER_TEMP/companion/" 2>/dev/null || true
-            reason=$(grep -h -m1 -E '"exception"|Termination Reason|Fatal error|Thread [0-9]+ Crashed|terminating' "$RUNNER_TEMP"/companion/MapsHQ* "$RUNNER_TEMP/companion/app.log" 2>/dev/null | head -c 600 | tr '\n' ' ')
+            report=$(ls "$RUNNER_TEMP"/companion/MapsHQ*.ips 2>/dev/null | head -1)
+            reason=$( [ -n "$report" ] && python3 "$GITHUB_WORKSPACE/.github/scripts/crash-summary.py" "$report" )
+            [ -n "$reason" ] || reason=$(grep -h -m3 -iE 'fatal|terminat|exception|error' "$RUNNER_TEMP/companion/app.log" 2>/dev/null | head -c 900 | tr '\n' ' ')
             echo "::error title=MapsHQ stopped after launch::${reason:-no crash report; see the companion-ios artifact}"
             exit 1
           fi
