@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { schedule } from '@stacksjs/scheduler'
 import { backupFailureAlert } from './Ops/alerts'
+import { timedTask } from './Ops/taskTiming'
 
 /** The app's own buddy, as the framework runs its scheduled commands. */
 const buddy = join(process.cwd(), 'buddy')
@@ -103,15 +104,18 @@ export default function (): void {
   // bucket, whose prefixes expire by rule: daily for 14 days, weekly for 8 weeks.
   // Scheduling them here replaces the framework's own daily backup.
   const daily = `${buddy} db:backup`
-  schedule.command(daily).dailyAt('02:30').withoutOverlapping().onFailure(backupFailureAlert('Daily database backup', daily))
+  const dailyRun = timedTask('Daily database backup')
+  schedule.command(daily).dailyAt('02:30').withoutOverlapping().before(dailyRun.before).onSuccess(dailyRun.onSuccess).onFailure(backupFailureAlert('Daily database backup', daily))
   const weekly = `${buddy} db:backup --destination s3://mapshq-backups/postgres/weekly`
-  schedule.command(weekly).weekly().at('02:45').withoutOverlapping().onFailure(backupFailureAlert('Weekly database backup', weekly))
+  const weeklyRun = timedTask('Weekly database backup')
+  schedule.command(weekly).weekly().at('02:45').withoutOverlapping().before(weeklyRun.before).onSuccess(weeklyRun.onSuccess).onFailure(backupFailureAlert('Weekly database backup', weekly))
 
   // The newest daily dump in the bucket, restored into a scratch database and
   // its row counts compared with the dump's manifest. The receipt it writes is
   // what /api/health/backup (StatusHQ) reads; a failure alerts at once.
   const restoreTest = `${buddy} db:restore-test --from s3://mapshq-backups/postgres/daily/latest`
-  schedule.command(restoreTest).dailyAt('03:00').withoutOverlapping().onFailure(backupFailureAlert('Database restore test', restoreTest))
+  const restoreRun = timedTask('Database restore test')
+  schedule.command(restoreTest).dailyAt('03:00').withoutOverlapping().before(restoreRun.before).onSuccess(restoreRun.onSuccess).onFailure(backupFailureAlert('Database restore test', restoreTest))
 
   // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
   schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
