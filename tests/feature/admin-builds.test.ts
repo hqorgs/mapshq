@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -7,7 +7,7 @@ import { db } from '@stacksjs/database'
 import { actingAs, http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
-import { compareCoverage } from '../../app/Admin/pipeline'
+import { compareCoverage, replicaReleases } from '../../app/Admin/pipeline'
 import BuildArtifact from '../../app/Models/BuildArtifact'
 import CountryCoverage from '../../app/Models/CountryCoverage'
 import DataSource from '../../app/Models/DataSource'
@@ -157,6 +157,34 @@ describe('admin: builds, sources and coverage (#126)', () => {
   it('reports the release the pointer names, with its build', async () => {
     const body = await (await actingAs(staff).get('/api/admin/release')).json() as { release: string, build: { status: string } }
     expect(body).toMatchObject({ release: '2026-10-21.0', build: { status: 'published' } })
+  })
+
+  it('asks each regional replica which release it serves, and says which did not answer (#99)', async () => {
+    const replica = config.mapshq.replica as { urls: string }
+    const saved = replica.urls
+    replica.urls = 'https://eu.api.mapshq.test/, https://ap.api.mapshq.test'
+    const asked: string[] = []
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (url: string | URL) => {
+      asked.push(String(url))
+      if (String(url).startsWith('https://eu.'))
+        return Response.json({ ok: true, state: 'fresh', release: '2026-10-21.0', serving: null, activatedAt: '2026-10-22T16:00:00.000Z' })
+      throw new Error('connect ECONNREFUSED')
+    }) as never)
+    try {
+      expect(await replicaReleases()).toEqual([
+        { url: 'https://eu.api.mapshq.test', release: '2026-10-21.0', serving: null, activatedAt: '2026-10-22T16:00:00.000Z', state: 'fresh', error: null },
+        { url: 'https://ap.api.mapshq.test', release: null, serving: null, activatedAt: null, state: null, error: 'connect ECONNREFUSED' },
+      ])
+      expect(asked).toEqual(['https://eu.api.mapshq.test/api/health/data', 'https://ap.api.mapshq.test/api/health/data'])
+      const { html } = await page('admin/builds/index.stx')
+      expect(html).toMatch(/data-admin="replica"[^>]*>[^<]*<span class="font-mono">https:\/\/eu\.api\.mapshq\.test<\/span>[^<]*<span class="font-mono">2026-10-21\.0<\/span>/)
+      expect(html).toContain('did not answer: connect ECONNREFUSED')
+    }
+    finally {
+      fetchSpy.mockRestore()
+      replica.urls = saved
+    }
+    expect(await replicaReleases()).toEqual([])
   })
 
   it('flags only drops beyond the configured threshold', () => {

@@ -15,6 +15,7 @@ import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
 import { parseSteps } from '../Data/BuildProgress'
 import { readPointer } from '../Search/release'
 import { dbJson, dbTime } from '../Support/dbValues'
+import { configuredReplicaUrls } from '../Support/replicaCache'
 import { activeRelease, followPointer } from '../Search/runtime'
 
 export interface SourceReleaseRef {
@@ -279,6 +280,41 @@ export async function liveRelease(): Promise<LiveRelease> {
     serving: serving !== (pointer?.release ?? null) ? serving : null,
     build: build ? { id: Number(build.id), status: build.status } : null,
   }
+}
+
+/** What one regional replica (#99) says it serves, from its own `/api/health/data`. */
+export interface ReplicaRelease {
+  url: string
+  release: string | null
+  /** The release its process serves, when it differs from its pointer. */
+  serving: string | null
+  activatedAt: string | null
+  /** Its data freshness (`fresh`, `stale`, `none`); `null` when it did not answer. */
+  state: string | null
+  /** Why it did not answer; `null` when it did. */
+  error: string | null
+}
+
+/**
+ * Ask each configured regional replica (`MAPS_REPLICA_URLS`, #99) which
+ * release it serves, through the same `/api/health/data` StatusHQ reads, at
+ * once and with a short timeout, so one box that is down only marks its own
+ * row. Empty on a host without replicas.
+ */
+export async function replicaReleases(timeoutMs = 3000): Promise<ReplicaRelease[]> {
+  return await Promise.all(configuredReplicaUrls().map(async (url): Promise<ReplicaRelease> => {
+    try {
+      const res = await fetch(`${url}/api/health/data`, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: 'application/json' } })
+      const body = await res.json().catch(() => null) as { release?: unknown, serving?: unknown, activatedAt?: unknown, state?: unknown } | null
+      if (!body || typeof body !== 'object')
+        return { url, release: null, serving: null, activatedAt: null, state: null, error: `HTTP ${res.status} without a health report` }
+      const text = (v: unknown) => (typeof v === 'string' && v ? v : null)
+      return { url, release: text(body.release), serving: text(body.serving), activatedAt: text(body.activatedAt), state: text(body.state), error: null }
+    }
+    catch (error) {
+      return { url, release: null, serving: null, activatedAt: null, state: null, error: error instanceof Error ? error.message : String(error) }
+    }
+  }))
 }
 
 export interface SourceSummary {

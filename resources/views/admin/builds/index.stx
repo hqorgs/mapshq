@@ -7,7 +7,7 @@
  */
 import { hostname } from 'node:os'
 import { buildEstimate, buildLogHqUrl } from '~/app/Admin/builds'
-import { listBuilds, liveRelease } from '~/app/Admin/pipeline'
+import { listBuilds, liveRelease, replicaReleases } from '~/app/Admin/pipeline'
 import { readPointer } from '~/app/Search/release'
 import { badge } from '~/resources/data/admin'
 
@@ -17,6 +17,8 @@ const pageTitle = 'Builds'
 const navActive = '/admin/builds'
 const builds = (await listBuilds(100)).map(b => ({ ...b, badge: badge(b.status), href: `/admin/builds/${b.id}` }))
 const live = await liveRelease()
+// Each regional replica (#99), from its own health report; empty without replicas.
+const replicas = await replicaReleases()
 const pointer = readPointer()
 const boxHost = hostname()
 const logHqUrl = buildLogHqUrl(live.release)
@@ -75,6 +77,15 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     @else
       <p class="text-fg-muted text-sm">Box <span class="font-mono">{{ boxHost }}</span> has no active release pointer yet.</p>
     @endif
+    @foreach(replicas as replica)
+      @if(replica.error)
+        <p class="text-fg-muted text-sm" data-admin="replica">Replica <span class="font-mono">{{ replica.url }}</span> did not answer: {{ replica.error }}</p>
+      @elseif(replica.release)
+        <p class="text-fg text-sm" data-admin="replica">Replica <span class="font-mono">{{ replica.url }}</span> is serving <span class="font-mono">{{ replica.serving || replica.release }}</span>@if(replica.activatedAt) (swapped {{ replica.activatedAt }})@endif@if(replica.release !== live.release), not the release this box serves@endif.</p>
+      @else
+        <p class="text-fg-muted text-sm" data-admin="replica">Replica <span class="font-mono">{{ replica.url }}</span> has no active release.</p>
+      @endif
+    @endforeach
     @if(logHqUrl)
       <p class="text-sm"><a href="{{ logHqUrl }}" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover" data-admin="loghq-link">Inspect build and serving logs in LogHQ</a></p>
     @endif
