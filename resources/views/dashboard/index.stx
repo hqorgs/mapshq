@@ -313,8 +313,9 @@ loadChecklist()
       <span :if="billsOverage(meter)">Use past the allowance is served and billed as overage. </span>
       <span :if="!billsOverage(meter)">{{ meter.state === 'over' ? 'Further' : 'Once it is spent,' }} {{ meterLabel(meter.meter).toLowerCase() }} are refused until {{ dayLabel(report()?.period.end) }} unless you upgrade. </span>
       <a href="/dashboard/billing" class="underline underline-offset-4">Go to billing</a>
-      or <a :href="support.href" :target="support.external ? '_blank' : null" :rel="support.external ? 'noopener' : null" class="underline underline-offset-4" data-overview-support>contact support</a>.
     </p>
+    {{-- A line of its own: added to the paragraph above, the alert (painted once the usage loads) became the largest paint and broke the #130 LCP bar. --}}
+    <p class="mt-1 text-xs">Questions about your allowance? <a :href="support.href" :target="support.external ? '_blank' : null" :rel="support.external ? 'noopener' : null" class="underline underline-offset-4" data-overview-support>Contact support</a></p>
   </div>
 
   <Section title="This period" description="Measured against your plan's monthly allowance, with where the period is heading at today's rate.">
