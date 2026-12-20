@@ -221,7 +221,6 @@ export const tsCloud: TsCloudConfig = {
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'eu-central-1',
         MAPS_REPLICA_ROLE: 'replica',
-        MAPS_REPLICA_CACHE_TTL_MS: '30000',
       },
     },
   },

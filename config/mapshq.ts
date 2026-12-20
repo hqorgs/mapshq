@@ -1023,13 +1023,17 @@ const mapshq = {
     euHost: 'https://eu.api.mapshq.org',
   },
 
-  /** Regional read-only replica key cache & push invalidation (#99, app/Support/replicaCache.ts). */
+  /**
+   * Regional read-only replicas and their push invalidation (#99,
+   * app/Support/replicaCache.ts). A replica checks keys through the framework's
+   * own cache (`config.auth.apiKeys.cacheTtlSeconds`); the primary's push on a
+   * revoke or rotation makes it forget them at once.
+   */
   replica: {
     region: env.MAPS_REGION ?? 'us-east-1',
     role: env.MAPS_REPLICA_ROLE ?? 'primary',
     secret: env.MAPS_REPLICA_SECRET ?? '',
     urls: env.MAPS_REPLICA_URLS ?? '',
-    cacheTtlMs: env.MAPS_REPLICA_CACHE_TTL_MS ?? 30000,
   },
 
   /**

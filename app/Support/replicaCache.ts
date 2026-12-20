@@ -1,30 +1,18 @@
 /**
- * Short-TTL regional replica key & entitlement cache with push invalidation (#99).
+ * Push invalidation to regional read-only replicas (#99).
  *
- * A read-only EU replica (`eu-central-1`) validates API keys and plan
- * entitlements without paying a ~90 ms cross-Atlantic round trip to the
- * primary database on every request. Keys are cached for at most `ttlMs`
- * (default 30 s) and pushed immediate invalidations via
- * `POST /api/internal/replica/invalidate` when a key is revoked, rotated, or
- * a team's plan changes.
+ * A replica (`eu-central-1`) checks API keys and plan entitlements through
+ * the framework's own in-process caches (`config.auth.apiKeys.cacheTtlSeconds`,
+ * 30 s), so it does not pay a cross-Atlantic round trip to the primary
+ * database on every request. When a key is revoked or rotated, the primary
+ * pushes `POST /api/internal/replica/invalidate` and the replica forgets them
+ * at once instead of when the cached check expires.
  */
 
 import { config } from '@stacksjs/config'
 import { verifySharedSecret } from './sharedSecret'
 
-export const DEFAULT_REPLICA_CACHE_TTL_MS = 30_000
 export const REPLICA_SECRET_HEADER = 'x-mapshq-replica-secret'
-
-export interface ReplicaKeyEntry {
-  keyId: number
-  teamId: number
-  projectId: number
-  scopes: string[]
-  revoked: boolean
-  suspended: boolean
-  plan: string
-  expiresAt: number
-}
 
 export interface ReplicaInvalidationPayload {
   keyIds?: number[]
@@ -38,77 +26,6 @@ export interface ReplicaPushOutcome {
   status: number | null
   error?: string
 }
-
-export class ReplicaKeyCache {
-  private readonly entries = new Map<number, ReplicaKeyEntry>()
-  private readonly ttlMs: number
-  private readonly now: () => number
-
-  constructor(options: { ttlMs?: number, now?: () => number } = {}) {
-    this.ttlMs = Math.max(1_000, options.ttlMs ?? DEFAULT_REPLICA_CACHE_TTL_MS)
-    this.now = options.now ?? (() => Date.now())
-  }
-
-  get(keyId: number): ReplicaKeyEntry | null {
-    const entry = this.entries.get(keyId)
-    if (!entry)
-      return null
-    if (this.now() >= entry.expiresAt) {
-      this.entries.delete(keyId)
-      return null
-    }
-    return entry
-  }
-
-  set(entry: Omit<ReplicaKeyEntry, 'expiresAt'>, ttlMs = this.ttlMs): ReplicaKeyEntry {
-    const full: ReplicaKeyEntry = { ...entry, expiresAt: this.now() + ttlMs }
-    this.entries.set(entry.keyId, full)
-    return full
-  }
-
-  invalidateKey(keyId: number): boolean {
-    return this.entries.delete(keyId)
-  }
-
-  invalidateTeam(teamId: number): number {
-    let removed = 0
-    for (const [keyId, entry] of this.entries) {
-      if (entry.teamId === teamId) {
-        this.entries.delete(keyId)
-        removed++
-      }
-    }
-    return removed
-  }
-
-  apply(payload: ReplicaInvalidationPayload): { keys: number, teams: number, cleared: boolean } {
-    if (payload.clearAll) {
-      const size = this.entries.size
-      this.entries.clear()
-      return { keys: size, teams: 0, cleared: true }
-    }
-    let keys = 0
-    let teams = 0
-    for (const id of payload.keyIds ?? []) {
-      if (this.invalidateKey(id))
-        keys++
-    }
-    for (const id of payload.teamIds ?? [])
-      teams += this.invalidateTeam(id)
-    return { keys, teams, cleared: false }
-  }
-
-  clear(): void {
-    this.entries.clear()
-  }
-
-  size(): number {
-    return this.entries.size
-  }
-}
-
-/** Shared in-process cache instance for the current API process. */
-export const replicaKeyCache = new ReplicaKeyCache()
 
 /** Constant-time verification of the replica push-invalidation shared secret. */
 export function verifyReplicaSecret(provided: string | null | undefined, expected = config.mapshq.replica.secret): boolean {

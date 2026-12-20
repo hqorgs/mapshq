@@ -1,5 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
+import { createApiKey } from '@stacksjs/auth'
+import { db } from '@stacksjs/database'
+import { invalidateEntitlements } from '@stacksjs/payments'
 import { http } from '@stacksjs/testing'
 import { publishToReplicas, type ReplicaBox } from '../../../app/Data/replicaPublish'
 import { multiRegionCostSummary } from '../../../app/Support/capacity'
@@ -7,10 +10,11 @@ import {
   configuredReplicaUrls,
   notifyReplicas,
   REPLICA_SECRET_HEADER,
-  ReplicaKeyCache,
-  replicaKeyCache,
   verifyReplicaSecret,
 } from '../../../app/Support/replicaCache'
+import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
+import Project from '../../../app/Models/Project'
+import Team from '../../../app/Models/Team'
 import { tsCloud } from '../../../config/cloud'
 import { freshBillingState } from '../../fixtures/billing'
 
@@ -22,7 +26,6 @@ describe('EU replica support (#99)', () => {
   }, 60_000)
 
   afterEach(() => {
-    replicaKeyCache.clear()
     ;(config.mapshq.replica as { secret: string }).secret = originalSecret
   })
 
@@ -36,25 +39,6 @@ describe('EU replica support (#99)', () => {
     const cost = multiRegionCostSummary()
     expect(cost.euReplicaDeltaUsd).toBeGreaterThan(0)
     expect(cost.twoBoxMonthlyUsd).toBe(cost.singleBoxMonthlyUsd + cost.euReplicaDeltaUsd)
-  })
-
-  it('caches keys with TTL and invalidates by key, team, or clearAll', () => {
-    let clock = 1_000
-    const cache = new ReplicaKeyCache({ ttlMs: 30_000, now: () => clock })
-    cache.set({ keyId: 10, teamId: 1, projectId: 2, scopes: ['geocode'], revoked: false, suspended: false, plan: 'pro' })
-    cache.set({ keyId: 11, teamId: 1, projectId: 2, scopes: ['geocode'], revoked: false, suspended: false, plan: 'pro' })
-    cache.set({ keyId: 20, teamId: 2, projectId: 3, scopes: ['geocode'], revoked: false, suspended: false, plan: 'free' })
-
-    expect(cache.get(10)?.plan).toBe('pro')
-    expect(cache.invalidateKey(10)).toBe(true)
-    expect(cache.get(10)).toBeNull()
-
-    expect(cache.invalidateTeam(1)).toBe(1)
-    expect(cache.get(11)).toBeNull()
-    expect(cache.get(20)?.teamId).toBe(2)
-
-    clock += 31_000
-    expect(cache.get(20)).toBeNull()
   })
 
   it('dispatches signed push invalidations to configured replica URLs', async () => {
@@ -100,9 +84,6 @@ describe('EU replica support (#99)', () => {
     })
     expect(badAuth.status).toBe(401)
 
-    replicaKeyCache.set({ keyId: 5, teamId: 99, projectId: 1, scopes: ['geocode'], revoked: false, suspended: false, plan: 'pro' })
-    expect(replicaKeyCache.get(5)).not.toBeNull()
-
     const okRes = await http.post('/api/internal/replica/invalidate', {
       headers: { [REPLICA_SECRET_HEADER]: 'replica-test-secret' },
       body: { keyIds: [5] },
@@ -111,7 +92,27 @@ describe('EU replica support (#99)', () => {
     const json = await okRes.json<{ ok: boolean, invalidated: { keys: number } }>()
     expect(json.ok).toBe(true)
     expect(json.invalidated.keys).toBe(1)
-    expect(replicaKeyCache.get(5)).toBeNull()
+  })
+
+  it('stops a key revoked on the primary at once, not when the cached check expires (#99)', async () => {
+    ;(config.mapshq.replica as { secret: string }).secret = 'replica-test-secret'
+    const team = await Team.create({ name: 'Replica Revoke Co' })
+    await recordTermsAcceptance(Number(team.id), currentTermsVersion())
+    invalidateEntitlements({ type: 'team', id: Number(team.id) })
+    const project = await Project.create({ team_id: team.id, name: 'Replica App', slug: 'replica-revoke-app' })
+    const made = await createApiKey({ owner: { type: 'Project', id: Number(project.id) }, name: 'Server', kind: 'secret', scopes: ['usage:read'] })
+    const usage = () => http.get('/v1/usage', { headers: { 'X-MapsHQ-Key': made.plaintext } })
+    // Checked once here, so this box holds the check for config.auth.apiKeys.cacheTtlSeconds.
+    expect((await usage()).status).toBe(200)
+
+    // Revoked on the primary: its own process forgets the key, this one does not.
+    await db.updateTable('api_keys').set({ revoked_at: new Date().toISOString() } as never).where('id', '=', Number(made.key.id)).execute()
+    expect((await usage()).status).toBe(200)
+
+    // The primary's push reaches this box, which stops accepting the key at once.
+    const pushed = await http.post('/api/internal/replica/invalidate', { headers: { [REPLICA_SECRET_HEADER]: 'replica-test-secret' }, body: { keyIds: [Number(made.key.id)] } })
+    expect(pushed.status).toBe(200)
+    expect((await usage()).status).toBe(401)
   })
 
   it('runs two-phase multi-box publish and rolls back already-flipped boxes on activation failure', async () => {

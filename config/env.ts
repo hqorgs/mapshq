@@ -1084,10 +1084,6 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
-  MAPS_REPLICA_CACHE_TTL_MS: {
-    validation: schema.number(),
-    default: 30000,
-  },
 
   // Queue prefixes (`config/queue.ts`).
   QUEUE_FAILED_PREFIX: {
