@@ -50,6 +50,21 @@ export function createStudioSession(): KeychainSession<StudioSession> {
   return keychainSession<StudioSession>({ namespace: 'mapshq', shareToken: true })
 }
 
+/**
+ * The stored session, or null when there is none. A Keychain that cannot be
+ * read counts as signed out, so a screen sends the person to SignIn rather
+ * than showing the storage error.
+ */
+export async function storedStudioSession(session: KeychainSession<StudioSession>): Promise<StudioSession | null> {
+  try {
+    const stored = await session.get()
+    return stored?.token ? stored : null
+  }
+  catch {
+    return null
+  }
+}
+
 /** Base URL of the MapsHQ server from Craft's app config (defaults to production). */
 export function studioBaseUrl(): string {
   const craft = getStudioCraft()

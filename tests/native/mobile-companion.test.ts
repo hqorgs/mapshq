@@ -127,4 +127,24 @@ describe('MapsHQ mobile companion app (#137)', () => {
     await signIn.waitFor(() => signIn.replaced.includes('Overview'), 'navigate to Overview after sign-in')
     expect(signIn.replaced).not.toContain('Main')
   }, 30_000)
+
+  it.each(['ios', 'android'] as const)('sends a fresh install with no session from Overview and Alerts to SignIn on %s', async (platform) => {
+    for (const screen of ['Overview', 'Alerts']) {
+      const requests: string[] = []
+      const app = mountNativeScreen(bundleCode, screen, {
+        platform,
+        secureStorage: {},
+        appURL: 'https://mapshq.org',
+        apiBase: 'https://mapshq.org',
+        api: (path) => {
+          requests.push(path)
+          return status(401, { error: 'Unauthorized' })
+        },
+      })
+      await app.waitFor(() => app.replaced.includes('SignIn'), `${screen} redirects to SignIn`)
+      // It signs in first rather than asking the API without a token.
+      expect(requests).toEqual([])
+      app.unmount()
+    }
+  }, 30_000)
 })

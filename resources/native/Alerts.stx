@@ -1,5 +1,5 @@
 <script client>
-import { createStudioApi, createStudioSession, getStudioCraft } from '../functions/native/session'
+import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../functions/native/session'
 
 interface AlertItem {
   id: string
@@ -115,7 +115,11 @@ async function loadAlerts(): Promise<void> {
   }
 }
 
-onMount(() => {
+onMount(async () => {
+  if (!await storedStudioSession(session)) {
+    getStudioCraft()?.navigation.replace('SignIn')
+    return
+  }
   void loadAlerts()
 })
 </script>

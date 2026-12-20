@@ -1,6 +1,6 @@
 <script client>
 import type { ShapedUsageOverview, SvgBarRect, UsagePeriodOption, UsageReportInput } from '../functions/usage/series'
-import { createStudioApi, createStudioSession, getStudioCraft } from '../functions/native/session'
+import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../functions/native/session'
 import { buildEndpointBars, buildLinePath, shapeUsageOverview } from '../functions/usage/series'
 
 const session = createStudioSession()
@@ -67,9 +67,14 @@ function changePeriod(next: unknown): void {
   }
 }
 
-onMount(() => {
-  void loadUsage(period())
+onMount(async () => {
   const craft = getStudioCraft()
+  // The companion app starts here: with no session it signs in first.
+  if (!await storedStudioSession(session)) {
+    craft?.navigation.replace('SignIn')
+    return
+  }
+  void loadUsage(period())
   const stopLifecycle = craft?.lifecycle?.onStateChange((nextState: string) => {
     if (nextState === 'active')
       void loadUsage(period())
