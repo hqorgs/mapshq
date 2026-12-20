@@ -73,7 +73,11 @@ jobs:
         working-directory: storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator
         run: |
           mkdir -p "$RUNNER_TEMP/companion"
-          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          # Which SDK built it, and how it links WebKit's Swift library, which only newer iOS ships.
+          echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version); runtimes: $(xcrun simctl list runtimes available | grep -o 'iOS [0-9.]*' | tr '\n' ' ')"
+          echo "::notice title=WebKit linkage::$(otool -l MapsHQ.app/MapsHQ.debug.dylib MapsHQ.app/MapsHQ 2>/dev/null | grep -B1 -A3 swiftWebKit | grep -E 'cmd|name' | tr -s ' ' | tr '\n' ' ')"
+          # The newest iOS runtime's first iPhone.
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; key=lambda r: [int(n) for n in re.findall(r'(\d+)', r.split('iOS-')[-1])]; r=max((r for r in d if 'iOS' in r and any(x['name'].startswith('iPhone') for x in d[r])), key=key); print(next(x['udid'] for x in d[r] if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" MapsHQ.app
