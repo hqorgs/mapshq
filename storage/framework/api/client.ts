@@ -2558,6 +2558,34 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/internal/release/prepare
+   */
+  getInternalReleasePrepare(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/internal/release/prepare", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/internal/release/prepare
+   */
+  postInternalReleasePrepare(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/internal/release/prepare", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/internal/release/rollback
+   */
+  postInternalReleaseRollback(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/internal/release/rollback", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/internal/release/switch
+   */
+  postInternalReleaseSwitch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/internal/release/switch", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/internal/replica/invalidate
    */
   postInternalReplicaInvalidate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {

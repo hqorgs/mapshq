@@ -320,6 +320,12 @@ route.group({ prefix: '/themes' }, () => {
 
 // Regional replica key/entitlement cache push invalidation (#99).
 route.post('/internal/replica/invalidate', 'Actions/Internal/ReplicaInvalidateAction').skipCsrf()
+// Publishing one release to every box (#99): the primary prepares, then switches, each replica.
+// Never probed: they answer only to the replica secret.
+route.post('/internal/release/prepare', 'Actions/Internal/PrepareReleaseAction').skipCsrf().monitor(false)
+route.get('/internal/release/prepare', 'Actions/Internal/ReleasePrepareStatusAction').monitor(false)
+route.post('/internal/release/switch', 'Actions/Internal/SwitchReleaseAction').skipCsrf().monitor(false)
+route.post('/internal/release/rollback', 'Actions/Internal/RollbackReleaseAction').skipCsrf().monitor(false)
 
 // StatusHQ incidents, pushed to the companion app (#137): its webhook channel, a bearer secret.
 route.post('/webhooks/statushq', 'Actions/Status/StatusHqWebhookAction').skipCsrf()

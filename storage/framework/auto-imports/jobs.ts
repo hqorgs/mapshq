@@ -29,6 +29,7 @@ export { default as ExportCorrectionsJob } from '../../../app/Jobs/ExportCorrect
 export { default as GateReleaseJob } from '../../../app/Jobs/GateReleaseJob'
 export { default as GeocodeBatchJob } from '../../../app/Jobs/GeocodeBatchJob'
 export { default as ImportDatasetJob } from '../../../app/Jobs/ImportDatasetJob'
+export { default as PrepareReleaseJob } from '../../../app/Jobs/PrepareReleaseJob'
 export { default as ProvisionInstanceJob } from '../../../app/Jobs/ProvisionInstanceJob'
 export { default as PruneAuditLogJob } from '../../../app/Jobs/PruneAuditLogJob'
 export { default as PruneBatchJobsJob } from '../../../app/Jobs/PruneBatchJobsJob'

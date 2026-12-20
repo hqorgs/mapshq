@@ -16568,6 +16568,120 @@
         "security": []
       }
     },
+    "/api/internal/release/prepare": {
+      "get": {
+        "summary": "/api/internal/release/prepare",
+        "operationId": "get__api_internal_release_prepare",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Internal"
+        ],
+        "security": []
+      },
+      "post": {
+        "summary": "/api/internal/release/prepare",
+        "operationId": "post__api_internal_release_prepare",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Internal"
+        ],
+        "security": []
+      }
+    },
+    "/api/internal/release/rollback": {
+      "post": {
+        "summary": "/api/internal/release/rollback",
+        "operationId": "post__api_internal_release_rollback",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Internal"
+        ],
+        "security": []
+      }
+    },
+    "/api/internal/release/switch": {
+      "post": {
+        "summary": "/api/internal/release/switch",
+        "operationId": "post__api_internal_release_switch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Internal"
+        ],
+        "security": []
+      }
+    },
     "/api/internal/replica/invalidate": {
       "post": {
         "summary": "/api/internal/replica/invalidate",
