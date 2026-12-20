@@ -13,6 +13,10 @@ const appUrl = rawUrl
  * The app starts on `/` (Craft takes the start path from `url`, which is the
  * site's origin), and Overview and Alerts are its two tabs.
  */
+// Android push goes through Firebase Cloud Messaging, which needs the Firebase
+// project's google-services.json (#223). Without one the app builds without push.
+const googleServicesFile = String(env.ANDROID_GOOGLE_SERVICES_FILE || '').trim() || undefined
+
 const nativeScreens = {
   '/': 'Overview',
   '/sign-in': 'SignIn',
@@ -50,8 +54,9 @@ export default {
     appName: 'MapsHQ',
     packageName: 'org.mapshq.companion',
     url: appUrl,
+    googleServicesFile,
     capabilities: {
-      pushNotifications: true,
+      pushNotifications: Boolean(googleServicesFile),
       secureStorage: true,
       haptics: true,
     },

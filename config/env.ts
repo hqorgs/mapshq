@@ -997,6 +997,12 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  // Path of the Firebase project's google-services.json for the companion app (#137,
+  // config/mobile.ts): Android push needs it, and without it the app builds without push.
+  ANDROID_GOOGLE_SERVICES_FILE: {
+    validation: schema.string(),
+    default: '',
+  },
   // Deploy the API edge Worker on its routes (#62, config/cloud.ts `workers.apiEdge`), once
   // the deploy token may edit Workers routes and KV on the zone (docs/runbooks/edge-cache.md).
   MAPS_EDGE_WORKER: {

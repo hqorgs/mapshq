@@ -41,7 +41,8 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(mobileConfig.android?.tabs).toEqual(mobileConfig.ios?.tabs)
     expect(mobileConfig.android?.nativeScreens).toEqual(mobileConfig.ios?.nativeScreens)
     expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
-    expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(true)
+    // Android push needs the Firebase google-services.json; without it the app builds without push.
+    expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))
   })
 
   it.each(['ios', 'android'] as const)('renders Alerts, registers push token, toggles read state, and updates alert preferences on %s', async (platform) => {
