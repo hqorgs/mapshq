@@ -1,10 +1,11 @@
 import type { ErrorReport, LogRecord } from '@stacksjs/types'
 import process from 'node:process'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { registerErrorReporter } from '@stacksjs/error-handling/reporters'
 import { REDACTED_VALUE, registerTransport, report } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
+import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { errorContext } from '../../app/Support/mapsKeyContext'
 import { forbiddenFieldsIn } from '../../app/Support/privacy'
 import { resetRequestLog } from '../../app/Support/requestLog'
@@ -130,5 +131,32 @@ describe('error reporting (#100)', () => {
     expect(typeof line!.context?.plan).toBe('string')
     expect(forbiddenFieldsIn(line!.context)).toEqual([])
     expect(JSON.stringify(records)).not.toContain(key)
+  })
+
+  it('reports a failing /v1 request without its key, its query text or the address it named', async () => {
+    const { key, headers } = await testKey()
+    events.length = 0
+    const search = spyOn(MemoryStreetIndex.prototype, 'search').mockImplementation(() => {
+      throw new Error('engine down for the report check')
+    })
+    try {
+      const response = await http.get('/v1/suggest', { query: { q: 'Friedrichstraße 43 Berlin' }, headers: { ...headers, 'X-Request-Id': 'error-report-2' } })
+      expect(response.status).toBeGreaterThanOrEqual(500)
+    }
+    finally {
+      search.mockRestore()
+    }
+    const until = Date.now() + 3000
+    while (!events.length && Date.now() < until)
+      await new Promise(resolve => setTimeout(resolve, 10))
+    expect(events.length).toBeGreaterThan(0)
+    // Everything a reporter is handed: the error's message and stack, and the context.
+    const payload = events.map(e => `${e.error.message}\n${e.error.stack ?? ''}\n${JSON.stringify(e.context ?? {})}`).join('\n')
+    expect(payload).toContain('engine down for the report check')
+    expect(events[0]!.context).toMatchObject({ route: '/v1/suggest', trace_id: 'error-report-2', status: 500 })
+    expect(payload).not.toContain(key)
+    expect(payload).not.toMatch(/Friedrichstra(ß|%C3%9F|ss)e/i)
+    for (const event of events)
+      expect(forbiddenFieldsIn(event.context ?? {})).toEqual([])
   })
 })
