@@ -60,12 +60,18 @@ only (accounts, billing, and dashboard remain on the `us-east-1` primary):
   check interval (~30 s) whenever either box fails `/api/health/ready`, eliminating single-box
   unplanned-restart outages while degraded mode (`prefix-<release>.sqlite`) remains the safety net
   if both regions restart simultaneously.
-- **Key & entitlement consistency:** The replica caches API key and entitlement lookups for at most
-  30 seconds (`app/Support/replicaCache.ts`) and accepts signed immediate push invalidations on
-  `POST /api/internal/replica/invalidate` whenever a key is revoked or rotated on the primary.
+- **Key & entitlement consistency:** The replica checks keys, entitlements and suspensions
+  through the framework's own in-process caches, held for at most 30 seconds
+  (`config.auth.apiKeys.cacheTtlSeconds`; entitlements 60 seconds). The primary pushes a signed
+  `POST /api/internal/replica/invalidate` (`app/Support/replicaCache.ts`) on a key revocation or
+  rotation, a subscription change, a quota grant, and a suspension or reinstatement, and the
+  replica forgets them at once. Without the push, for example when it fails, the delay is the
+  cache lifetime.
 - **Release rollout consistency window:** Multi-box publishing (`app/Data/replicaPublish.ts`)
   downloads, verifies, and loads the release on every box before flipping any pointer, then flips
   pointers sequentially within a 60-second consistency window (`MAX_POINTER_SKEW_MS = 60_000`) and
-  rolls back already-flipped boxes on any activation failure.
+  rolls back already-flipped boxes on any activation failure. `buddy maps:publish` does not call
+  it yet: that needs the publish split into a prepare step and a switch step a replica can be
+  driven through, which is the next step for #99.
 - **Monthly cost delta:** ~\$88/month (`app/Support/capacity.ts` `EU_REPLICA_COST_USD`: m7g.large
   compute + 30 GB gp3 + Cloudflare Load Balancing geo-steering + cross-region artifact transfer).
