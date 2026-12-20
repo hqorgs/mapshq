@@ -33,6 +33,15 @@ async function handleSignIn(): Promise<void> {
   }
 }
 
+// Studio on the Mac; the companion app on iOS and Android, where sign-in hides the tab bar.
+const onMac = getStudioCraft()?.platform === 'macos'
+const appTitle = onMac ? 'MapsHQ Studio' : 'MapsHQ'
+
+onMount(() => {
+  if (!onMac)
+    getStudioCraft()?.navigation.setOptions({ title: 'Sign in', tabBarHidden: true })
+})
+
 function openWebSignup(): void {
   const craft = getStudioCraft()
   const base = String(craft?.app?.url || 'https://mapshq.org').replace(/\/+$/, '')
@@ -42,8 +51,8 @@ function openWebSignup(): void {
 
 <div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8">
   <div data-native="View" class="gap-4 max-w-[380px] w-full">
-    <span data-native="Text" testID="signin-title" class="font-bold text-2xl">MapsHQ Studio</span>
-    <span data-native="Text" class="text-sm opacity-75">Sign in with your MapsHQ account. Your session is stored securely in macOS Keychain.</span>
+    <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :text="appTitle"></span>
+    <span data-native="Text" class="text-sm opacity-75">Sign in with your MapsHQ account. Your session is stored securely on this device.</span>
 
     <div data-native="View" class="gap-1">
       <span data-native="Text" class="font-medium text-xs">Email</span>

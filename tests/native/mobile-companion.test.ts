@@ -121,6 +121,9 @@ describe('MapsHQ mobile companion app (#137)', () => {
       },
     })
     await signIn.settle()
+    // The companion app, not Studio: its own title, a bar title and no tab bar while signing in.
+    expect(signIn.byTestID('signin-title')?.children).toEqual(['MapsHQ'])
+    expect(signIn.bars).toContainEqual({ title: 'Sign in', tabBarHidden: true })
     signIn.type(signIn.byTestID('signin-email')!, 'dev@mapshq.test')
     signIn.type(signIn.byTestID('signin-password')!, 'secret123')
     signIn.press(signIn.byTestID('signin-submit')!)
