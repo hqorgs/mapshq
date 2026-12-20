@@ -730,6 +730,12 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: 'storage/maps/tier1',
   },
+  // Build `tier1-<release>.sqlite` with every release (#224), so a host on
+  // MAPS_ENGINE=sqlite adopts the file instead of importing; the builder sets it.
+  MAPS_SQLITE_ARTIFACT: {
+    validation: schema.boolean(),
+    default: false,
+  },
 
   // Release artifacts and the active-release pointer (#39, #41, config/mapshq.ts `artifacts`, `release`).
   MAPS_ARTIFACTS_PATH: {

@@ -33,6 +33,12 @@ const mapshq = {
    */
   sqlite: {
     dir: env.MAPS_SQLITE_DIR ?? 'storage/maps/tier1',
+    /**
+     * Whether a build ships the release as `tier1-<release>.sqlite` too (#224):
+     * a host on `sqlite` then adopts the file (`maps:publish`) instead of
+     * importing it, so the import's time and memory stay on the builder.
+     */
+    artifact: env.MAPS_SQLITE_ARTIFACT ?? false,
     /** Words a prefix or a typo may stand for (Typesense `max_candidates`). */
     maxCandidates: 8,
     /** Matches each candidate query takes, most important first, before ranking. */

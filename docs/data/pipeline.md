@@ -132,6 +132,8 @@ time:
 | `timezones.sqlite` (#154) | Timezone Boundary Builder, downloaded once into `sources/timezones` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
 | `boundaries.sqlite` (#155) | Overture divisions for the build's countries, staged once into `sources/boundaries` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
 | `countries.geojson` (#128) | Natural Earth outlines, downloaded once into `sources/natural-earth` | `app/Data/CountryShapes.ts` |
+| `prefix-<release>.sqlite` (#9) | the assembled Tier 1 documents | degraded mode, [ADR 0002](../adr/0002-availability.md) |
+| `tier1-<release>.sqlite` (#224) | the assembled Tier 1 documents, while `MAPS_SQLITE_ARTIFACT` is set (the builder sets it) | `app/Search/SqliteStreetIndex.ts`, below |
 | `release.json` (#44) | the staged sources and their dates | `app/Search/release.ts` |
 | `redirects.sqlite` (#58) | the previous release's ids: its local copy, or fetched from the artifacts bucket and checked against its manifest | `app/Search/idStability.ts` |
 
@@ -143,6 +145,12 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `--min-confidence` and `--max-documents`). It keeps open, named, categorized places at or above
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
 The output is sorted by id, so two builds of one release are byte-identical.
+
+`tier1-<release>.sqlite` is the whole Tier 1 index as `MAPS_ENGINE=sqlite` serves it. A host on
+that engine fetches it with the release and adopts it (`maps:publish`, `maps:load`): the file is
+hard-linked into `MAPS_SQLITE_DIR`, so the import (34 minutes and a 2.9 GiB peak for the launch
+countries) stays on the builder, and the release directory and the engine share its disk blocks.
+A host on any other engine neither fetches nor checks it. It is left out with `--without tier1`.
 
 The release's manifest, the release gate and publication to the artifacts bucket are described in
 [releases.md](releases.md).

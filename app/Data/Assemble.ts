@@ -31,6 +31,7 @@ import BuildArtifact from '../Models/BuildArtifact'
 import { buildRedirects } from '../Search/idStability'
 import { releaseDir, streamStreetDocuments, writeReleaseInfo } from '../Search/release'
 import { buildPrefixIndex, prefixIndexFileName } from '../Search/SqlitePrefixStreetIndex'
+import { buildTier1File } from '../Search/SqliteStreetIndex'
 import { manifestFileName, storeFileName } from '../Search/tier2/build'
 import { fetchRelease } from './Artifacts'
 import { buildBoundaryIndex } from './Boundaries'
@@ -45,7 +46,7 @@ import { SOURCE_MAPPINGS } from './sources'
 import { buildTimezoneIndex } from './Timezones'
 
 /** Release-wide parts an operator may leave out of a release (`maps:build --without`). */
-export const OPTIONAL_PARTS = ['places', 'pois', 'prefix', 'timezones', 'boundaries', 'shapes'] as const
+export const OPTIONAL_PARTS = ['places', 'pois', 'prefix', 'tier1', 'timezones', 'boundaries', 'shapes'] as const
 export type OptionalPart = typeof OPTIONAL_PARTS[number]
 
 export interface AssembleOptions {
@@ -184,6 +185,15 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
     await progress(85, 'degraded prefix index')
     const prefix = await buildPrefixIndex(join(out, prefixIndexFileName(release)), streamStreetDocuments(out), release)
     parts.push(`${prefix.imported.toLocaleString()} degraded-prefix docs`)
+  }
+
+  // Tier 1 as one SQLite file (#224), for hosts on MAPS_ENGINE=sqlite to adopt instead of importing.
+  if (config.mapshq.sqlite.artifact && !without.has('tier1')) {
+    await progress(87, 'tier-1 sqlite index')
+    const tier1 = await buildTier1File(out, release, streamStreetDocuments(out))
+    if (tier1.failed)
+      throw new Error(`${tier1.failed} documents did not go into ${tier1.file}: ${tier1.errors.slice(0, 3).join('; ')}`)
+    parts.push(`${tier1.imported.toLocaleString()} tier-1 sqlite docs`)
   }
 
   // Ids of the previous release this one no longer serves (#58), once every Tier 1 file is in place.

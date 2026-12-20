@@ -148,6 +148,8 @@ export const tsCloud: TsCloudConfig = {
         // The Overture release to stage from, and what the builder's hour costs for its report.
         MAPS_BUILD_OVERTURE: String(env.MAPS_BUILD_OVERTURE ?? ''),
         MAPS_BUILDER_HOURLY_COST: String(env.MAPS_BUILDER_HOURLY_COST ?? ''),
+        // Ship Tier 1 as one SQLite file with the release (#224), for hosts on MAPS_ENGINE=sqlite.
+        MAPS_SQLITE_ARTIFACT: String(env.MAPS_SQLITE_ARTIFACT ?? 'true'),
       },
     },
   },
