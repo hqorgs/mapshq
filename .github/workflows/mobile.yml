@@ -2,7 +2,7 @@ name: Companion app (iOS and Android)
 
 # The MapsHQ companion app (#137, config/mobile.ts) built for Android and the iOS
 # Simulator on a macOS runner: Craft generates the Xcode project from the
-# native screens, and xcodebuild compiles it without signing. `buddy dev:ios`
+# native screens, and xcodebuild compiles it, signed ad hoc (the Keychain needs a signature). `buddy dev:ios`
 # falls back to Simulator Safari when its compile fails, so it cannot be the
 # check here.
 
@@ -59,7 +59,7 @@ jobs:
           test -n "$project" || { echo "No Xcode project was generated"; exit 1; }
           xcodebuild -project "$project" -scheme MapsHQ \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build/ci CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
 
       - name: Check the app bundle
         working-directory: storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator
