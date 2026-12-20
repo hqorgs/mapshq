@@ -34,6 +34,15 @@ const restoreHost = String(env.MAPS_RESTORE_HOST || '')
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
  */
+/**
+ * The Tier 1 engine the API serves from (#224). `typesense` is ADR 0001's;
+ * `sqlite` reads `tier1-<release>.sqlite` from MAPS_SQLITE_DIR through the
+ * page cache, with no engine process. Switching it is a deploy, done as
+ * docs/runbooks/engine-switch.md describes: the release the pointer names
+ * must already be in the new engine.
+ */
+const SERVING_ENGINE: 'typesense' | 'sqlite' = 'typesense'
+
 type ManagedServices = NonNullable<NonNullable<NonNullable<TsCloudConfig['infrastructure']>['compute']>['managedServices']>
 
 /**
@@ -171,7 +180,8 @@ export const tsCloud: TsCloudConfig = {
         DB_POOL_MAX: '5',
         // The production street index (ADR 0001). It answers nothing until a
         // release has been imported (#41).
-        MAPS_ENGINE: 'typesense',
+        MAPS_ENGINE: SERVING_ENGINE,
+        MAPS_SQLITE_DIR: '/data/maps/tier1',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
         // Where the builder (#38) uploads releases; maps:publish fetches from it.
         MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
@@ -201,7 +211,8 @@ export const tsCloud: TsCloudConfig = {
         CACHE_PREFIX: 'mapshq:eu:cache',
         QUEUE_PREFIX: 'mapshq:eu:queue',
         DB_POOL_MAX: '5',
-        MAPS_ENGINE: 'typesense',
+        MAPS_ENGINE: SERVING_ENGINE,
+        MAPS_SQLITE_DIR: '/data/maps/tier1',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
         // Where the builder (#38) uploads releases; maps:publish fetches from it.
         MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
@@ -429,7 +440,8 @@ export const tsCloud: TsCloudConfig = {
         API_URL: 'http://127.0.0.1:3008',
         QUEUE_WORKER_CONCURRENCY: '1',
         MAPS_STORE_WORKERS: '1',
-        MAPS_ENGINE: 'typesense',
+        MAPS_ENGINE: SERVING_ENGINE,
+        MAPS_SQLITE_DIR: '/data/maps/tier1',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
         // Where the builder (#38) uploads releases; maps:publish fetches from it.
         MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
@@ -456,7 +468,8 @@ export const tsCloud: TsCloudConfig = {
         APP_ENV: 'production',
         NODE_ENV: 'production',
         MAPS_STORE_WORKERS: '1',
-        MAPS_ENGINE: 'typesense',
+        MAPS_ENGINE: SERVING_ENGINE,
+        MAPS_SQLITE_DIR: '/data/maps/tier1',
         MAPS_ARTIFACTS_PATH: '/data/maps/releases',
         // Where the builder (#38) uploads releases; maps:publish fetches from it.
         MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts',
