@@ -10,8 +10,9 @@ import { config } from '@stacksjs/config'
 import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { budgetFailures, prefixStreams, runLoad } from '../Search/loadtest'
+import { budgetFailures, prefixStreams, runLoad, withContexts } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
+import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
 
 export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: number }>> = {
   smoke: { rps: 5, durationSec: 20 },
@@ -45,8 +46,9 @@ export default defineCommand((cli) => {
         const durationSec = options.duration ? Number(options.duration) : profile.durationSec
 
         const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!options.country || f === `${options.country.toLowerCase()}.jsonl`))
-        const addresses: LoadQuery[] = files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
-          .map(r => ({ q: r.q, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) }))
+        // With and without a country filter and a proximity, as forms send them.
+        const addresses: LoadQuery[] = withContexts(files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
+          .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) })), REGION_EXTRACT_BBOXES)
         const queries = prefixStreams(addresses)
         if (!queries.length) throw new Error(`no golden addresses in ${GOLDEN_DIR}`)
 

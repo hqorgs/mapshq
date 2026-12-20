@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
-import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize } from '../../../app/Search/loadtest'
+import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -12,6 +12,31 @@ describe('load test (#61)', () => {
     expect(changed).toBeGreaterThan(0.05)
     expect(changed).toBeLessThan(0.15)
     expect(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 })).toEqual(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 }))
+  })
+
+  it('spreads the corpus over no context, a country filter, a proximity and both, as typing in a real form does', () => {
+    const bboxes = { US: [-125.0, 24.4, -66.9, 49.4] as [number, number, number, number] }
+    const rows = Array.from({ length: 40 }, (_, i) => ({ q: `${i} exeter street boston`, country: 'US' }))
+    const out = withContexts(rows, bboxes)
+    expect(out.map(q => q.q)).toEqual(rows.map(r => r.q))
+    const kinds = out.map(q => `${q.countries ? 'c' : '-'}${q.proximity ? 'p' : '-'}`)
+    for (const kind of ['--', 'c-', '-p', 'cp'])
+      expect(kinds.filter(k => k === kind)).toHaveLength(10)
+    for (const q of out.filter(q => q.countries))
+      expect(q.countries).toEqual(['US'])
+    for (const { proximity } of out.filter(q => q.proximity)) {
+      expect(proximity!.lng).toBeGreaterThan(-125)
+      expect(proximity!.lng).toBeLessThan(-66.9)
+      expect(proximity!.lat).toBeGreaterThan(24.4)
+      expect(proximity!.lat).toBeLessThan(49.4)
+    }
+    // Not one point for the whole run: real visitors are spread out.
+    expect(new Set(out.filter(q => q.proximity).map(q => `${q.proximity!.lat},${q.proximity!.lng}`)).size).toBeGreaterThan(5)
+    expect(withContexts(rows, bboxes)).toEqual(out)
+
+    // A row that names its own context keeps it; a country with no bbox gets no proximity.
+    expect(withContexts([{ q: 'pirniefield place edinburgh', country: 'GB', countries: ['GB'] }], bboxes)).toEqual([{ q: 'pirniefield place edinburgh', countries: ['GB'] }])
+    expect(withContexts(Array.from({ length: 4 }, (_, i) => ({ q: `${i} rue jadin`, country: 'FR' })), bboxes).some(q => q.proximity)).toBe(false)
   })
 
   it('reads stage durations from Server-Timing', () => {

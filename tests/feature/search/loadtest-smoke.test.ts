@@ -7,9 +7,10 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { INTERNAL_SCOPE } from '../../../app/Billing/meter'
 import { LATENCY_BUDGET } from '../../../app/Commands/MapsLoadtest'
 import { streetIndex } from '../../../app/Search/engine'
-import { budgetFailures, prefixStreams, runLoad } from '../../../app/Search/loadtest'
+import { budgetFailures, prefixStreams, runLoad, withContexts } from '../../../app/Search/loadtest'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { forgetResults } from '../../../app/Search/ResultCache'
+import { REGION_EXTRACT_BBOXES } from '../../../app/Tiles/extracts'
 import { featureProject } from '../../fixtures/keys'
 import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
 
@@ -21,9 +22,17 @@ import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
  * regression, not the production latency, which the nightly measures.
  */
 let headers: Record<string, string> = {}
-const sampleQueries = (): LoadQuery[] => prefixStreams(SAMPLE_STREETS.flatMap(s => s.numbers.map(([number]) => ({ q: `${number} ${s.street} ${s.locality}`, countries: [s.country] }))), { seed: 61 })
+// With and without a country filter and a proximity, as `buddy maps:loadtest` sends them.
+const sampleQueries = (): LoadQuery[] => prefixStreams(withContexts(SAMPLE_STREETS.flatMap(s => s.numbers.map(([number]) => ({ q: `${number} ${s.street} ${s.locality}`, country: s.country }))), REGION_EXTRACT_BBOXES), { seed: 61 })
 const send = async (query: LoadQuery): Promise<{ status: number, serverTiming: string | null }> => {
-  const res = await http.get('/v1/suggest', { query: { q: query.q, ...(query.countries ? { countries: query.countries.join(',') } : {}) }, headers })
+  const res = await http.get('/v1/suggest', {
+    query: {
+      q: query.q,
+      ...(query.countries ? { countries: query.countries.join(',') } : {}),
+      ...(query.proximity ? { proximity: `${query.proximity.lat},${query.proximity.lng}` } : {}),
+    },
+    headers,
+  })
   await res.text()
   return { status: res.status, serverTiming: res.headers.get('server-timing') }
 }
@@ -48,6 +57,9 @@ describe('load-test smoke profile on the sample (#61)', () => {
   it('replays the sample\'s prefix streams through /v1/suggest within the latency budget', async () => {
     const queries = sampleQueries()
     expect(queries.length).toBeGreaterThan(100)
+    // The proximity ranking is under load too, not only the country filter.
+    expect(queries.some(q => q.proximity)).toBe(true)
+    expect(queries.some(q => !q.proximity && !q.countries)).toBe(true)
 
     const report = await runLoad({ queries, rps: 50, durationSec: 3, send })
 

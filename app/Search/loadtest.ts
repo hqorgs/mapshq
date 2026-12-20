@@ -54,6 +54,45 @@ export interface LoadReport {
   cache: { hits: number, misses: number, hitRate: number }
 }
 
+/**
+ * The context a form sends with the typing: none, a country filter, a
+ * proximity (the visitor's area) or both. Golden rows rarely name one, so a
+ * replay of them alone never ran the proximity ranking; rows that name
+ * neither are spread evenly over the four, in turn. A proximity is a point
+ * inside the row's country (`bboxes`, west, south, east, north), a different
+ * one each time; a country with no bbox gets none. Deterministic, so two runs
+ * send the same traffic.
+ */
+export function withContexts(rows: ReadonlyArray<LoadQuery & { country: string }>, bboxes: Readonly<Record<string, readonly [number, number, number, number]>>): LoadQuery[] {
+  let n = 0
+  return rows.map(({ country, ...query }) => {
+    if (query.proximity || query.countries)
+      return query
+    const kind = n++ % 4
+    const out: LoadQuery = { ...query }
+    if (kind === 1 || kind === 3)
+      out.countries = [country]
+    const bbox = bboxes[country]
+    if ((kind === 2 || kind === 3) && bbox) {
+      // Within the middle half of the box, where the people are more often than at its edges.
+      const [west, south, east, north] = bbox
+      const fx = 0.25 + 0.5 * fraction(n * 2)
+      const fy = 0.25 + 0.5 * fraction(n * 2 + 1)
+      out.proximity = { lat: round4(south + (north - south) * fy), lng: round4(west + (east - west) * fx) }
+    }
+    return out
+  })
+}
+
+/** A spread of values in [0, 1) for `i`, the same on every run (the golden ratio sequence). */
+function fraction(i: number): number {
+  return (i * 0.6180339887498949) % 1
+}
+
+function round4(v: number): number {
+  return Math.round(v * 10_000) / 10_000
+}
+
 /** Every prefix of each address from three characters; `typoRate` of them carry one typo. */
 export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRate?: number, seed?: number, minLength?: number } = {}): LoadQuery[] {
   const typoRate = options.typoRate ?? 0.07
