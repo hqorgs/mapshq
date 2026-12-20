@@ -73,4 +73,9 @@ describe('contact support (#108)', () => {
     const { default: docs } = await import('../../config/docs')
     expect((docs as { nav: Array<{ text: string, link: string }> }).nav).toContainEqual({ text: 'Support', link: 'https://mapshq.org/support' })
   })
+
+  it('puts the help widget beside the docs, as in the dashboard, and keeps it off the home page', async () => {
+    expect(await render('styleguide/docs-layout.stx')).toContain('data-support-widget')
+    expect(await render('index.stx')).not.toContain('data-support-widget')
+  })
 })

@@ -25,14 +25,17 @@ interface InheritedContext {
     <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">Skip to content</a>
     <SiteHeader label="Docs" active="/docs" />
     <div class="flex flex-1 gap-10 mx-auto px-4 sm:px-6 max-w-6xl w-full">
-      <aside class="hidden lg:block overflow-y-auto sticky top-16 shrink-0 py-8 h-[calc(100vh-4rem)] w-56">
+      <aside class="hidden lg:flex overflow-y-auto sticky top-16 shrink-0 flex-col py-8 h-[calc(100vh-4rem)] w-56">
         <AppSidebar area="docs" :active="typeof docsActive !== 'undefined' ? docsActive : ''" />
+        {{-- Help (#108), at the foot of the navigation as in the dashboard. --}}
+        <SupportWidget />
       </aside>
       <main id="main" tabindex="-1" class="flex-1 py-8 min-w-0">
         <details class="lg:hidden mb-6">
           <summary class="px-3 py-2 font-medium text-fg text-sm bg-panel border border-line rounded-control cursor-pointer">Documentation menu</summary>
           <div class="mt-2 p-3 bg-panel border border-line rounded-panel">
             <AppSidebar area="docs" :active="typeof docsActive !== 'undefined' ? docsActive : ''" />
+            <SupportWidget />
           </div>
         </details>
         <article class="max-w-3xl">
