@@ -291,6 +291,8 @@ export function pruneReleaseDirs(keep: readonly string[], root: string): string[
 /** `buddy maps:publish --release <id>`: verify, load, canary, switch, confirm. */
 export async function publishRelease(release: string, options: PublishOptions = {}): Promise<PublishResult> {
   const settings = config.mapshq.release
+  // How long each step took goes on the "is live" line (#102), for the incident log.
+  const started = performance.now()
   const dir = options.dir ?? releaseDir(release)
   const before = readPointer()
   // Only the managed releases directory is pruned, never around a directory given by hand.
@@ -300,6 +302,7 @@ export async function publishRelease(release: string, options: PublishOptions = 
   const index = streetIndex()
   const manifest = await verifiedRelease(release, dir, index)
   const loaded = await loadIntoEngine(index, release, dir, expectedDocuments(manifest))
+  const loadedAt = performance.now()
 
   const check = await canary(index, release, dir, manifest, options.canaryRows ?? Number(settings.canaryRows), options.goldenDir)
   if (!check.ok) {
@@ -307,6 +310,7 @@ export async function publishRelease(release: string, options: PublishOptions = 
       await index.drop(release).catch(() => {})
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
   }
+  const checkedAt = performance.now()
 
   // Its build and coverage on this host's record before the switch, so the
   // listeners of the switch (the changelog, the coverage pages) find them.
@@ -327,7 +331,9 @@ export async function publishRelease(release: string, options: PublishOptions = 
   }
   await setBuildStatus(release, 'published')
   const dropped = await pruneEngineReleases()
-  log.info(`[publish] release ${release} is live (${loaded.load}, ${loaded.documents} documents)${previous ? `; ${previous.release} kept for rollback` : ''}`)
+  const seconds = (from: number, to: number): string => `${((to - from) / 1000).toFixed(1)} s`
+  const done = performance.now()
+  log.info(`[publish] release ${release} is live in ${seconds(started, done)} (${loaded.load} ${seconds(started, loadedAt)}, canary ${seconds(loadedAt, checkedAt)}, switch ${seconds(checkedAt, done)}; ${loaded.documents} documents)${previous ? `; ${previous.release} kept for rollback` : ''}`)
   return { release, previous: previous?.release ?? null, load: loaded.load, documents: loaded.documents, canary: check, confirmed, dropped }
 }
 

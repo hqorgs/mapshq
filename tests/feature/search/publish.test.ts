@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { registerTransport } from '@stacksjs/logging'
 import { Storage } from '@stacksjs/storage'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
@@ -96,9 +97,19 @@ describe('publishing a release on the serving host (#41)', () => {
 
     // Publishing the live release again (production: a publish that died after
     // loading) reuses it and keeps pub-a as the rollback target, not itself.
-    const again = await publishRelease('pub-b', { ...options, dir: releaseDirOf('pub-b') })
+    // Its "is live" line says how long each step took (#102), for the incident log.
+    const logged: string[] = []
+    const detach = registerTransport({ name: 'publish-test', level: 'info', log: record => logged.push(String(record.args[0])) })
+    let again
+    try {
+      again = await publishRelease('pub-b', { ...options, dir: releaseDirOf('pub-b') })
+    }
+    finally {
+      detach()
+    }
     expect(again).toMatchObject({ release: 'pub-b', previous: 'pub-a', load: 'reused' })
     expect(readPointer()?.previous?.release).toBe('pub-a')
+    expect(logged.find(line => line.includes('pub-b is live'))).toMatch(/is live in \d+\.\d s \(reused \d+\.\d s, canary \d+\.\d s, switch \d+\.\d s; \d+ documents\); pub-a kept for rollback$/)
   }, 30_000)
 
   it('aborts on an artifact that does not match its checksum, before anything moves', async () => {
