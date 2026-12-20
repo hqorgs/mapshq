@@ -1,6 +1,6 @@
 import type { AnalyticsHqEventInput, TrackAnalyticsHqOptions } from '@stacksjs/analytics'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { injectsAnalyticsHead } from '@stacksjs/analytics'
+import { injectAnalyticsHead, injectsAnalyticsHead } from '@stacksjs/analytics'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { http } from '@stacksjs/testing'
@@ -49,6 +49,24 @@ describe('page tag (#103)', () => {
 
   it('honours Do Not Track', () => {
     expect(analyticsConfig.drivers.analyticshq.respectDnt).toBe(true)
+  })
+
+  it('adds one deferred script and nothing else: no inline code, no cookie', async () => {
+    // Every environment, so the tag is there to look at; production and staging only, live.
+    const live = { ...analyticsConfig, environments: undefined, drivers: { analyticshq: { ...analyticsConfig.drivers.analyticshq, siteId: 'site-test' } } }
+    const page = '<!doctype html><html><head><title>MapsHQ</title></head><body><h1>Pricing</h1></body></html>'
+    const res = await injectAnalyticsHead(new Request('https://mapshq.org/pricing'), new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }), live as never)
+    expect(res).toBeDefined()
+    const html = await res!.text()
+    const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) ?? []
+    expect(scripts).toHaveLength(1)
+    // Deferred, so it never holds up the first paint (#130), and external, so it runs nothing inline.
+    expect(scripts[0]).toMatch(/^<script\b[^>]*\bsrc="https:\/\/analyticshq\.org\/script\.js"/)
+    expect(scripts[0]).toMatch(/\bdefer\b/)
+    expect(scripts[0]).toMatch(/><\/script>$/)
+    // Cookieless: AnalyticsHQ's tracker writes nothing to the device (its PRIVACY.md, enforced by its privacy-guardrails test), and the page gains no cookie here.
+    expect(res!.headers.get('set-cookie')).toBeNull()
+    expect(html).not.toMatch(/document\.cookie|localStorage|sessionStorage/)
   })
 })
 
