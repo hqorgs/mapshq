@@ -190,7 +190,8 @@ export default new Job({
   timeout: 4 * 60 * 60,
 
   async handle(payload: BuildPoisPayload) {
+    const started = performance.now()
     const report = await buildPois(payload)
-    log.info(`[job] BuildPoisJob wrote ${report.file}: ${report.pois.toLocaleString()} of ${report.candidates.toLocaleString()} candidates (importance >= ${report.minImportance})`)
+    log.info(`[job] BuildPoisJob wrote ${report.file}: ${report.pois.toLocaleString()} of ${report.candidates.toLocaleString()} candidates (importance >= ${report.minImportance}) in ${((performance.now() - started) / 1000).toFixed(1)} s`)
   },
 })

@@ -31,6 +31,7 @@ export default new Job({
   timeout: 2 * 60 * 60,
 
   async handle(payload: BuildLocalitiesPayload) {
+    const started = performance.now()
     const build = loadBuild(payload.indexBuildId)
     const country = payload.country.toUpperCase()
     const dir = buildDir(build.release as string)
@@ -70,7 +71,7 @@ export default new Job({
       await reportProgress(build.id as number, 48, `localities ${country}: placing streets in municipalities`)
       const report = await buildLocalityTable({ buildDir: dir, country, version: vintage, files: downloads.files })
       await markStep(build, country, 'localities', 'done')
-      log.info(`[job] BuildLocalitiesJob ${country}: ${report.named.toLocaleString()} municipalities from ${source.name} ${vintage}; ${report.inArea.toLocaleString()} of ${report.addresses.toLocaleString()} addresses in one, ${report.streetsNamed.toLocaleString()} of ${report.streets.toLocaleString()} streets named`)
+      log.info(`[job] BuildLocalitiesJob ${country}: ${report.named.toLocaleString()} municipalities from ${source.name} ${vintage}; ${report.inArea.toLocaleString()} of ${report.addresses.toLocaleString()} addresses in one, ${report.streetsNamed.toLocaleString()} of ${report.streets.toLocaleString()} streets named in ${((performance.now() - started) / 1000).toFixed(1)} s`)
     }
     catch (error) {
       await markStep(build, country, 'localities', 'failed')

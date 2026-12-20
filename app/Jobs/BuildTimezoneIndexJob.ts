@@ -28,12 +28,13 @@ export default new Job({
   timeout: 30 * 60,
 
   async handle(payload: BuildTimezoneIndexPayload) {
+    const started = performance.now()
     const report = await buildTimezoneIndex({
       outDir: payload.outDir ?? buildDir(payload.release),
       cacheDir: join(buildConfig().dir, 'sources', 'timezones'),
       version: payload.version ?? TIMEZONE_BOUNDARY_VERSION,
     })
-    log.info(`[job] BuildTimezoneIndexJob ${payload.release}: ${report.zones} zones, ${report.polygons.toLocaleString()} polygons, ${report.vertices.toLocaleString()} vertices from timezone-boundary-builder ${report.version}, ${(report.bytes / 1e6).toFixed(1)} MB in ${report.file}`)
+    log.info(`[job] BuildTimezoneIndexJob ${payload.release}: ${report.zones} zones, ${report.polygons.toLocaleString()} polygons, ${report.vertices.toLocaleString()} vertices from timezone-boundary-builder ${report.version}, ${(report.bytes / 1e6).toFixed(1)} MB in ${report.file} in ${((performance.now() - started) / 1000).toFixed(1)} s`)
     return report
   },
 })

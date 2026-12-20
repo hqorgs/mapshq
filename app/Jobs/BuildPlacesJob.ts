@@ -112,7 +112,8 @@ export default new Job({
   timeout: 60 * 60,
 
   async handle(payload: BuildPlacesPayload) {
+    const started = performance.now()
     const report = await buildPlaces(payload)
-    log.info(`[job] BuildPlacesJob wrote ${report.file}: ${report.places.toLocaleString()} places (${Object.entries(report.counts).map(([c, n]) => `${c} ${n}`).join(', ')})`)
+    log.info(`[job] BuildPlacesJob wrote ${report.file}: ${report.places.toLocaleString()} places (${Object.entries(report.counts).map(([c, n]) => `${c} ${n}`).join(', ')}) in ${((performance.now() - started) / 1000).toFixed(1)} s`)
   },
 })
