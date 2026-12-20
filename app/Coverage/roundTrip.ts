@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import { formatAddress } from '../Search/CountryProfile'
 import { encodeFeatureId } from '../Search/FeatureId'
 import { foldText } from '../Search/normalize'
+import { MIN_COMPOUND_STEM, STREET_TYPES } from '../Search/profiles/languages'
 import { profileFor } from '../Search/profiles'
 import { streamStreetDocuments } from '../Search/release'
 import { decodeStreet } from '../Search/tier2/codec'
@@ -89,24 +90,62 @@ function rank(text: string, seed: number): number {
   return h >>> 0
 }
 
+/** Each street type's forms in the profile's own languages, by canonical form. */
+const formsByProfile = new WeakMap<CountryProfile, Map<string, string[]>>()
+function ownForms(profile: CountryProfile): Map<string, string[]> {
+  let forms = formsByProfile.get(profile)
+  if (!forms) {
+    forms = new Map()
+    for (const type of STREET_TYPES) {
+      const own = [...new Set(profile.languages.flatMap(language => type.forms[language] ?? []))]
+      if (own.length) forms.set(type.canonical, own)
+    }
+    formsByProfile.set(profile, forms)
+  }
+  return forms
+}
+
+/**
+ * The shortest way the country writes street type `word` that is at least
+ * `shorter` letters shorter (the canonical form first, when the country
+ * writes it), among `allowed`; null when there is none.
+ */
+function shortForm(word: string, profile: CountryProfile, shorter: number, allowed: (form: string) => boolean): string | null {
+  const canonical = profile.streetTypes.get(word)
+  if (canonical === undefined) return null
+  const fits = (form: string): boolean => form.length <= word.length - shorter && allowed(form)
+  const own = ownForms(profile).get(canonical) ?? []
+  if (own.includes(canonical) && fits(canonical)) return canonical
+  const common = (form: string): number => {
+    let n = 0
+    while (n < form.length && form[n] === word[n]) n++
+    return n
+  }
+  return own.filter(fits).sort((a, b) => common(b) - common(a) || a.length - b.length)[0] ?? null
+}
+
 /**
  * The street with its street type shortened the way people type it
- * (`Avenue de l'Opéra` → `ave de l'Opéra`, `Hauptstraße` → `hauptstr`), or null
- * when it has no street type the profile shortens.
+ * (`Avenue de l'Opéra` → `ave de l'Opéra`, `Hauptstraße` → `hauptstr`,
+ * `Meidoornplein` → `meidoornpln`), or null when it has no street type the
+ * country shortens. Only forms of the country's own languages are used, and
+ * a glued one only when the query side splits it off again: Icelandic
+ * `Laugavegur` has no short form, so it is not typed as the Danish `laugavej`.
  */
 export function abbreviateStreet(street: string, profile: CountryProfile): string | null {
   const words = street.split(/\s+/).filter(Boolean)
   for (let i = 0; i < words.length; i++) {
     const folded = foldText(words[i]!)
-    const short = profile.streetTypes.get(folded)
-    if (short !== undefined && short !== folded) {
+    const short = shortForm(folded, profile, 1, () => true)
+    if (short !== null) {
       words[i] = short
       return words.join(' ')
     }
     for (const suffix of profile.compoundSuffixes) {
-      const shortSuffix = profile.streetTypes.get(suffix)
-      if (shortSuffix !== undefined && shortSuffix !== suffix && folded.length - suffix.length >= 3 && folded.endsWith(suffix)) {
-        words[i] = folded.slice(0, -suffix.length) + shortSuffix
+      if (folded.length - suffix.length < MIN_COMPOUND_STEM || !folded.endsWith(suffix)) continue
+      const glued = shortForm(suffix, profile, 2, form => profile.compoundSuffixes.includes(form))
+      if (glued !== null) {
+        words[i] = folded.slice(0, -suffix.length) + glued
         return words.join(' ')
       }
     }

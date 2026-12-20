@@ -11,7 +11,7 @@ import { renderGateMarkdown, runGate, withReleaseSearch } from '../../app/Data/G
 import { buildManifest, withFiles } from '../../app/Data/Manifest'
 import CountryCoverage from '../../app/Models/CountryCoverage'
 import IndexBuild from '../../app/Models/IndexBuild'
-import { canonicalStreet } from '../../app/Search/CountryProfile'
+import { canonicalStreet, canonicalText } from '../../app/Search/CountryProfile'
 import { encodeFeatureId } from '../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { profileFor } from '../../app/Search/profiles'
@@ -33,6 +33,28 @@ describe('coverage round trip: how records are typed (#43)', () => {
     expect(abbreviateStreet('Hauptstraße', profileFor('DE')!)).toBe('hauptstr')
     expect(abbreviateStreet('Avenue de l\'Opéra', profileFor('FR')!)).toBe('ave de l\'Opéra')
     expect(abbreviateStreet('Kastanienallee', profileFor('DE')!)).toBeNull()
+  })
+
+  it('types only short forms the country writes, glued only where the query side splits them off (#224)', () => {
+    const cases: Array<[string, string, string | null]> = [
+      ['NL', 'Meidoornplein', 'meidoornpln'],
+      ['BE', 'Brusselsesteenweg', 'brusselsestwg'],
+      ['DK', 'Rådhuspladsen', 'radhuspl'],
+      ['NO', 'Storgata', 'storgt'],
+      ['NO', 'Drammensveien', 'drammensvei'],
+      // No short form of their own: not typed as another language's (`laugavej`, `mannerheimintvej`).
+      ['IS', 'Laugavegur', null],
+      ['FI', 'Mannerheimintie', null],
+      ['SE', 'Drottninggatan', null],
+    ]
+    for (const [country, street, short] of cases) {
+      const profile = profileFor(country)!
+      expect(abbreviateStreet(street, profile), street).toBe(short)
+      if (short) expect(canonicalText(short, profile), short).toBe(canonicalText(street, profile))
+    }
+    // As typed in the wild: Dutch `pl`, Norwegian `gt`.
+    expect(canonicalText('meidoornpl 16', profileFor('NL')!)).toBe('meidoorn pl 16')
+    expect(canonicalText('storgt 5', profileFor('NO')!)).toBe(canonicalText('storgata 5', profileFor('NO')!))
   })
 })
 
