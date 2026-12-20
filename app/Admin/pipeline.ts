@@ -241,7 +241,8 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
     .select(['type', 'description', 'properties', 'created_at'])
     .where('subject_type', '=', 'IndexBuild')
     .where('subject_id', '=', id)
-    .where('type', 'like', 'support.build_%')
+    // Every staff action filed on the build: starting, resuming, cancelling it, and rolling it back.
+    .where('type', 'like', 'support.%')
     .orderBy('id', 'desc')
     .execute() as Array<{ type: string, description: string, properties: string | null, created_at: string | null }>
   return {

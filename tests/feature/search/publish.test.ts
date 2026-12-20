@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { actingAs } from '@stacksjs/testing'
 import { registerTransport } from '@stacksjs/logging'
 import { Storage } from '@stacksjs/storage'
+import { buildDetail } from '../../../app/Admin/pipeline'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
 import { shardOf } from '../../../app/Data/Clustering'
 import { buildManifest, readManifest, writeManifest } from '../../../app/Data/Manifest'
@@ -19,6 +21,8 @@ import { buildAddressStore } from '../../../app/Search/tier2/build'
 import { fromDegrees } from '../../../app/Search/tier2/codec'
 import { freshBillingState } from '../../fixtures/billing'
 import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
+
+const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 
 /**
  * The serving-side swap (#41): a release is verified, loaded beside the live
@@ -146,6 +150,37 @@ describe('publishing a release on the serving host (#41)', () => {
     const later = new Date(Date.now() + (Number(config.mapshq.release.keepPreviousHours) + 1) * 3_600_000)
     expect(await pruneEngineReleases(later)).toEqual(['pub-b'])
     expect((await streetIndex().stats()).releases).toContain('pub-a')
+  }, 30_000)
+
+  it('rolls back from the admin area through the same swap, filed on the build it left (#126)', async () => {
+    const staff = await User.create({ name: 'ops', email: 'ops@mapshq.org', password: 'correct horse battery staple' })
+    await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(staff.id)).execute()
+    const left = await db.selectFrom('index_builds').select('id').where('release', '=', 'pub-a').executeTakeFirst() as { id: number }
+
+    // The admin action canaries with the repository's golden files, which the
+    // sample release does not answer; with no rows it checks that the release answers.
+    const release = config.mapshq.release as { canaryRows: number }
+    const rowsBefore = release.canaryRows
+    release.canaryRows = 0
+    try {
+      const res = await actingAs(staff).post('/api/admin/release/rollback', { reason: 'pub-a misplaces Berlin house numbers' })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ release: 'pub-b', previous: 'pub-a' })
+      expect(activeRelease()?.id).toBe('pub-b')
+      expect(readPointer()?.release).toBe('pub-b')
+
+      // Who rolled back and why is on the page of the build that was rolled back.
+      const detail = await buildDetail(Number(left.id))
+      expect(detail?.status).toBe('rolled_back')
+      expect(detail?.actions).toContainEqual(expect.objectContaining({ type: 'support.release_rolled_back', reason: 'pub-a misplaces Berlin house numbers', by: Number(staff.id), description: 'Rolled back live release from pub-a to pub-b' }))
+    }
+    finally {
+      release.canaryRows = rowsBefore
+      // Back to pub-a, where the tests below start.
+      if (readPointer()?.release === 'pub-b')
+        await rollbackRelease(options)
+    }
+    expect(activeRelease()?.id).toBe('pub-a')
   }, 30_000)
 
   it('has nothing to roll back to without a previous release', async () => {

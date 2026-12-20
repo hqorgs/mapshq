@@ -165,6 +165,9 @@ export async function rollbackAdminRelease(staff: Staff, rawReason: unknown): Pr
   if (!before?.previous)
     throw new HttpError(409, 'No previous release is recorded on the release pointer to roll back to.')
   const result = await rollbackRelease({ confirm: false })
+  // Filed on the build that was rolled back, so its page says who did it and why;
+  // a release with no build recorded on this host is filed about no row.
+  const left = IndexBuild.where('release', before.release).first() as { id: number } | undefined
   await recordSupport(
     staff,
     'release_rolled_back',
@@ -172,6 +175,7 @@ export async function rollbackAdminRelease(staff: Staff, rawReason: unknown): Pr
     `Rolled back live release from ${before.release} to ${result.release}`,
     reason,
     { from: before.release, to: result.release },
+    left ? { type: 'IndexBuild', id: Number(left.id) } : null,
   )
   return { release: result.release, previous: result.previous, confirmed: result.confirmed }
 }
