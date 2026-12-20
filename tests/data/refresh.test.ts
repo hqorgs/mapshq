@@ -104,6 +104,17 @@ describe('scheduled refresh: the lock and the stale alert (#42)', () => {
     expect(IndexBuild.where('release', '2027-02-10.0').first()).toBeUndefined()
   })
 
+  it('reports a refresh refused by its gate as failed, with the gate\'s reasons and nothing published', async () => {
+    const gate = { release: '2027-03-10.0', previous: '2026-12-16.0', at: '2027-03-11T09:00:00.000Z', passed: false, failures: ['Germany (DE) lost 50.0% of its address points (2 → 1), more than the 2.0% allowed.'], warnings: [], counts: [], structure: [], golden: null, coverage: null }
+    const build = await IndexBuild.create({ release: '2027-03-10.0', status: 'failed', trigger: 'refresh', startedAt: '2027-03-11 07:00:00', finishedAt: '2027-03-11 09:00:00', gate: JSON.stringify(gate) })
+    const report = buildReport(build, new Date('2027-03-11T09:00:00Z'))
+    expect(report).toMatchObject({ outcome: 'failed', problems: gate.failures })
+    const mail = reportMail(report)
+    expect(mail.body).toContain(gate.failures[0])
+    expect(mail.body).toContain('Fix the cause, then resume it with: buddy maps:build --release 2027-03-10.0 --resume')
+    expect(IndexBuild.whereIn('status', ['uploaded', 'published']).where('release', '2027-03-10.0').first()).toBeUndefined()
+  })
+
   it('raises the stale alert once the last published build is older than a shortened threshold', async () => {
     await IndexBuild.create({ release: '2026-12-16.0', status: 'published', trigger: 'refresh', startedAt: '2027-01-01 08:00:00', finishedAt: '2027-01-01 12:00:00' })
     const now = new Date('2027-01-04T12:00:00Z')
