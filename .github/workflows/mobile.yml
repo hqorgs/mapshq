@@ -33,7 +33,8 @@ on:
         options: [newest, oldest]
 
 concurrency:
-  group: mobile-${{ github.ref }}
+  # Manual runs with different inputs compare toolchains side by side.
+  group: mobile-${{ github.ref }}-${{ inputs.xcode }}-${{ inputs.ios_runtime }}
   cancel-in-progress: true
 
 jobs:
