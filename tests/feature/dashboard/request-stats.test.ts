@@ -25,6 +25,8 @@ const { default: Team } = await import('../../../app/Models/Team.ts' as string) 
 
 interface Stats {
   total: number
+  edgeHits: number
+  edgeHitRatio: number | null
   errors: number
   serverErrors: number
   errorRate: number | null
@@ -163,5 +165,15 @@ describe('request stats for the overview (#121)', () => {
     const stranger = await User.create({ name: 'StatsStranger', email: 'stranger@request-stats.test', password: 'correct horse battery staple' })
     expect((await actingAs(stranger).get('/api/usage/requests')).status).toBeGreaterThanOrEqual(400)
     expect((await actingAs(stranger).get('/api/usage/keys')).status).toBeGreaterThanOrEqual(400)
+  })
+
+  // Last: it adds a request the tests above do not expect.
+  it('counts the answers the edge gave, each replayed here, and their share of the successful ones (#62)', async () => {
+    expect((await stats()).body).toMatchObject({ edgeHits: 0, edgeHitRatio: 0 })
+    const replay = await http.get('/v1/search', { query: { q: 'Pennsylvania Ave NW, Washington' }, headers: { 'X-MapsHQ-Key': key, 'X-MapsHQ-Edge': 'replay', 'CF-IPCountry': 'US' } })
+    expect(replay.status).toBe(204)
+    const { body } = await stats()
+    // Four answers from here, one from the edge; the refusal is neither.
+    expect(body).toMatchObject({ total: 6, edgeHits: 1, edgeHitRatio: 0.2 })
   })
 })

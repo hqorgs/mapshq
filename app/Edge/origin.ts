@@ -43,9 +43,12 @@ export function replayResultCount(request: HeaderBag): number | undefined {
   return Number(raw.trim())
 }
 
+/** The status a replay is answered with; request stats count it as an edge hit (#62). */
+export const EDGE_REPLAY_STATUS = 204
+
 /** The answer to a replay: nothing, never stored. */
 export function replayResponse(): Response {
-  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
+  return new Response(null, { status: EDGE_REPLAY_STATUS, headers: { 'Cache-Control': 'no-store' } })
 }
 
 /**

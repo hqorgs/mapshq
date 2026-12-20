@@ -16,6 +16,7 @@ import { db } from '@stacksjs/database'
 import { detectSqlDialect } from '@stacksjs/hq/meter'
 import { log } from '@stacksjs/logging'
 import { route } from '@stacksjs/router'
+import { EDGE_REPLAY_STATUS } from '../Edge/origin'
 import { LATENCY_BUCKETS_MS, LATENCY_COLUMNS, UNKNOWN_COUNTRY } from '../Models/RequestStat'
 
 /** One answered request, as the meter middleware saw it. */
@@ -222,6 +223,14 @@ export interface RequestStatsReport {
   serverErrors: number
   /** `errors / total`; `null` with no requests. */
   errorRate: number | null
+  /**
+   * Requests the API edge cache answered (#62, ADR 0011). The edge replays
+   * each one here to bill it, and the replay is answered 204, which nothing
+   * else on these endpoints returns.
+   */
+  edgeHits: number
+  /** `edgeHits` over every successful (2xx) answer: the edge hit ratio; `null` with none. */
+  edgeHitRatio: number | null
   /** Median time to answer, in milliseconds, from the latency buckets; `null` with no requests. */
   medianMs: number | null
   /** True when the median lies past the last bucket, so `medianMs` is that bound and the real one is higher. */
@@ -308,6 +317,8 @@ export async function requestStatsReport(teamId: number, filters: RequestStatsFi
   let total = 0
   let errors = 0
   let serverErrors = 0
+  let succeeded = 0
+  let edgeHits = 0
   const buckets = LATENCY_COLUMNS.map(() => 0)
   const byStatus = new Map<number, number>()
   const byCountry = new Map<string, { count: number, errors: number }>()
@@ -318,6 +329,10 @@ export async function requestStatsReport(teamId: number, filters: RequestStatsFi
     errors += failed
     if (row.status >= 500)
       serverErrors += row.count
+    if (row.status >= 200 && row.status < 300)
+      succeeded += row.count
+    if (row.status === EDGE_REPLAY_STATUS)
+      edgeHits += row.count
     row.buckets.forEach((n, i) => { buckets[i]! += n })
     byStatus.set(row.status, (byStatus.get(row.status) ?? 0) + row.count)
     const country = byCountry.get(row.country) ?? { count: 0, errors: 0 }
@@ -337,6 +352,8 @@ export async function requestStatsReport(teamId: number, filters: RequestStatsFi
     errors,
     serverErrors,
     errorRate: total === 0 ? null : errors / total,
+    edgeHits,
+    edgeHitRatio: succeeded === 0 ? null : edgeHits / succeeded,
     medianMs: median.ms,
     medianOver: median.over,
     byStatus: [...byStatus].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status - b.status),
