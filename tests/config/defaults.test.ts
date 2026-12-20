@@ -20,9 +20,10 @@ describe('MAPS_* defaults', () => {
       delete schema[key]
     }
     // The builder job machine's variables are read in `config/cloud.ts` (`jobMachines`, #38),
-    // and so is the replacement host a restore deploys to (`MAPS_RESTORE_HOST`, #95).
+    // and so is the replacement host a restore deploys to (`MAPS_RESTORE_HOST`, #95), and
+    // whether the API edge Worker is declared (`MAPS_EDGE_WORKER`, #62).
     const cloud = read('cloud.ts')
-    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILD_OVERTURE', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY', 'MAPS_RESTORE_HOST'] as const) {
+    for (const key of ['MAPS_BUILD_RELEASE', 'MAPS_BUILD_COUNTRIES', 'MAPS_BUILD_UPLOAD', 'MAPS_BUILD_OVERTURE', 'MAPS_BUILDER_MARKET', 'MAPS_BUILDER_AWS_ACCESS_KEY_ID', 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY', 'MAPS_RESTORE_HOST', 'MAPS_EDGE_WORKER'] as const) {
       expect(cloud).toContain(key)
       delete schema[key]
     }

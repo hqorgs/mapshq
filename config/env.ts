@@ -997,6 +997,12 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  // Deploy the API edge Worker on its routes (#62, config/cloud.ts `workers.apiEdge`), once
+  // the deploy token may edit Workers routes and KV on the zone (docs/runbooks/edge-cache.md).
+  MAPS_EDGE_WORKER: {
+    validation: schema.boolean(),
+    default: false,
+  },
   // How long the edge keeps a suggest or search answer (#62, config/mapshq.ts `edge.cacheSeconds`); 0 keeps none.
   MAPS_EDGE_CACHE_SECONDS: {
     validation: schema.number(),

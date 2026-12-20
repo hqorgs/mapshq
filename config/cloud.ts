@@ -396,6 +396,26 @@ export const tsCloud: TsCloudConfig = {
         tieredCache: 'smart',
       },
     },
+
+    // The API edge cache (#62, ADR 0011), on routes in front of the origin:
+    // repeats of a suggest or search answered from Cloudflare's cache, each
+    // replayed to the origin to be checked and billed. It fails open: a
+    // request it cannot cache, or whose key the KV store (app/Edge/keyStore.ts)
+    // does not list, goes to the origin untouched. Declared once the deploy
+    // token has Workers Routes: Edit and Workers KV Storage: Edit on the
+    // mapshq.org zone (docs/runbooks/edge-cache.md): MAPS_EDGE_WORKER=true.
+    ...(env.MAPS_EDGE_WORKER
+      ? {
+          workers: {
+            apiEdge: {
+              name: 'mapshq-api-edge',
+              entry: 'cloud/workers/api-edge.ts',
+              bindings: { kvNamespaces: { MAPSHQ_API_KEYS: String(env.MAPS_EDGE_KEYS_NAMESPACE || 'mapshq-api-keys') } },
+              routes: [`api.${domain}/v1/suggest*`, `api.${domain}/v1/search*`],
+            },
+          },
+        }
+      : {}),
   },
 
   sites: {
