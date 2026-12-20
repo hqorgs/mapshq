@@ -91,3 +91,37 @@ describe('scheduled refresh: starting and reporting (#42)', () => {
     restoreMail()
   })
 })
+
+describe('scheduled refresh: the lock and the stale alert (#42)', () => {
+  it('starts no second refresh while a build holds the lock', async () => {
+    // Left gating by the report test above: it holds the lock until it is published or abandoned.
+    expect(IndexBuild.where('release', '2027-01-13.0').first()?.status).toBe('gating')
+    const bucket = async (url: string): Promise<Response> => new URL(url).searchParams.get('prefix') === 'release/'
+      ? new Response('<CommonPrefixes><Prefix>release/2027-02-10.0/</Prefix></CommonPrefixes>')
+      : new Response('<KeyCount>1</KeyCount>')
+    expect(await decideRefresh({ fetch: bucket, force: true })).toMatchObject({ action: 'busy', overture: '2027-02-10.0' })
+    expect(await startRefresh('2027-02-10.0')).toEqual({ started: false, reason: 'build 2027-01-13.0 is gating' })
+    expect(IndexBuild.where('release', '2027-02-10.0').first()).toBeUndefined()
+  })
+
+  it('raises the stale alert once the last published build is older than a shortened threshold', async () => {
+    await IndexBuild.create({ release: '2026-12-16.0', status: 'published', trigger: 'refresh', startedAt: '2027-01-01 08:00:00', finishedAt: '2027-01-01 12:00:00' })
+    const now = new Date('2027-01-04T12:00:00Z')
+
+    mailFake()
+    expect(await checkRefreshFreshness({ now, staleDays: 5 })).toMatchObject({ stale: false, alerted: false, lastSuccess: { release: '2026-12-16.0' } })
+    expect(emailsTo(OPS)).toHaveLength(0)
+    restoreMail()
+
+    mailFake()
+    const check = await checkRefreshFreshness({ now, staleDays: 2 })
+    expect(check).toMatchObject({ stale: true, alerted: true, ageDays: 3 })
+    const mail = emailsTo(OPS)
+    expect(mail).toHaveLength(1)
+    expect(String(mail[0]!.subject)).toBe('MapsHQ data is stale: no published build in 2 days')
+    const body = String(mail[0]!.text ?? mail[0]!.html)
+    expect(body).toContain('The last published release is 2026-12-16.0, finished 2027-01-01, 3 days ago.')
+    expect(body).toContain('Build 2027-01-13.0 is gating; if it passed, publish it with buddy maps:gate --release 2027-01-13.0.')
+    restoreMail()
+  })
+})
