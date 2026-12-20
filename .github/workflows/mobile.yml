@@ -1,0 +1,57 @@
+name: Companion app (iOS Simulator)
+
+# The MapsHQ companion app (#137, config/mobile.ts) built for the iOS
+# Simulator on a macOS runner: Craft generates the Xcode project from the
+# native screens, and xcodebuild compiles it without signing. `buddy dev:ios`
+# falls back to Simulator Safari when its compile fails, so it cannot be the
+# check here.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - config/mobile.ts
+      - resources/native/**
+      - resources/functions/native/**
+      - package.json
+      - bun.lock
+      - .github/workflows/mobile.yml
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator:
+    name: Build for the iOS Simulator
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate the Xcode project
+        run: ./buddy build:ios
+
+      - name: Compile for the iOS Simulator
+        working-directory: storage/framework/mobile/ios
+        run: |
+          project=$(ls -d *.xcodeproj | head -1)
+          test -n "$project" || { echo "No Xcode project was generated"; exit 1; }
+          xcodebuild -project "$project" -scheme MapsHQ \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
+
+      - name: Check the app bundle
+        working-directory: storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator
+        run: |
+          test -d MapsHQ.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' MapsHQ.app/Info.plist | grep -qx org.mapshq.companion
