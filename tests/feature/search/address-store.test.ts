@@ -228,14 +228,17 @@ describe('address store', () => {
     try {
       await store.lookupStreets(ids(200))
       const monitor = lagMonitor()
-      for (let round = 0; round < 20; round++)
+      // Long enough for over a hundred timer samples, so the 99th percentile
+      // leaves out a lone pause of the shared runner (a GC, a neighbour).
+      for (let round = 0; round < 20 || monitor.snapshot().samples < 120; round++)
         await Promise.all(Array.from({ length: 50 }, (_, k) => store.lookupStreets(ids(5, (k * 5) % 195), { houseNumbers: '9' })))
       const lag = monitor.stop()
-      expect(lag.samples).toBeGreaterThan(0)
+      expect(lag.samples).toBeGreaterThanOrEqual(120)
       // #49 asks for no stall over 5 ms under the #61 load profile; a shared
       // test runner adds its own noise, so this only guards against lookups
-      // creeping back onto the main thread.
-      expect(lag.maxMs).toBeLessThan(25)
+      // creeping back onto the main thread, which would stall most samples.
+      expect(lag.p99Ms).toBeLessThan(25)
+      expect(lag.maxMs).toBeLessThan(250)
     }
     finally {
       await store.close()
