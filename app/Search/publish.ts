@@ -305,10 +305,29 @@ export function pruneReleaseDirs(keep: readonly string[], root: string): string[
   return removed
 }
 
-/** `buddy maps:publish --release <id>`: verify, load, canary, switch, confirm. */
-export async function publishRelease(release: string, options: PublishOptions = {}): Promise<PublishResult> {
+/** A release loaded and checked on this box, not yet switched to (#99). */
+export interface PreparedRelease {
+  release: string
+  dir: string
+  manifest: ReleaseManifest
+  load: PublishResult['load']
+  documents: number
+  canary: PublishResult['canary']
+  /** `performance.now()` at the start, after the load and after the canary, for the "is live" line. */
+  timings: { started: number, loadedAt: number, checkedAt: number }
+}
+
+/** The file a prepared release leaves in its directory, so a later switch, in any process, knows it passed. */
+export const PREPARED_FILE = '.prepared.json'
+
+/**
+ * Verify, load and canary a release on this box without switching to it: the
+ * first half of `maps:publish`, and what each box does before any of them
+ * switches when a release goes to several (#99, app/Data/replicaPublish.ts).
+ * A release that fails the canary is dropped again and nothing changes.
+ */
+export async function prepareRelease(release: string, options: PublishOptions = {}): Promise<PreparedRelease> {
   const settings = config.mapshq.release
-  // How long each step took goes on the "is live" line (#102), for the incident log.
   const started = performance.now()
   const dir = options.dir ?? releaseDir(release)
   const before = readPointer()
@@ -328,6 +347,32 @@ export async function publishRelease(release: string, options: PublishOptions = 
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
   }
   const checkedAt = performance.now()
+  await Bun.write(join(dir, PREPARED_FILE), JSON.stringify({ release, preparedAt: new Date().toISOString(), load: loaded.load, documents: loaded.documents, canary: check }))
+  return { release, dir, manifest, load: loaded.load, documents: loaded.documents, canary: check, timings: { started, loadedAt, checkedAt } }
+}
+
+/**
+ * A release an earlier `prepareRelease` left ready on this box, read back from
+ * its directory: what a switch in another process (the API, after a queued
+ * prepare) goes by. Null when it was never prepared here.
+ */
+export async function preparedRelease(release: string, dir: string = releaseDir(release)): Promise<PreparedRelease | null> {
+  const file = Bun.file(join(dir, PREPARED_FILE))
+  if (!await file.exists())
+    return null
+  const saved = await file.json().catch(() => null) as { release?: string, load?: PublishResult['load'], documents?: number, canary?: PublishResult['canary'] } | null
+  if (!saved || saved.release !== release)
+    return null
+  const now = performance.now()
+  return { release, dir, manifest: readManifest(dir), load: saved.load ?? 'reused', documents: Number(saved.documents ?? 0), canary: saved.canary ?? { rows: 0, ok: true, reasons: [] }, timings: { started: now, loadedAt: now, checkedAt: now } }
+}
+
+/** Switch this box to a prepared release and confirm it is served: the second half of `maps:publish`. */
+export async function switchRelease(prepared: PreparedRelease, options: PublishOptions = {}): Promise<PublishResult> {
+  const settings = config.mapshq.release
+  const { release, dir, manifest } = prepared
+  const { started, loadedAt, checkedAt } = prepared.timings
+  const index = streetIndex()
 
   // Its build and coverage on this host's record before the switch, so the
   // listeners of the switch (the changelog, the coverage pages) find them.
@@ -350,8 +395,13 @@ export async function publishRelease(release: string, options: PublishOptions = 
   const dropped = await pruneEngineReleases()
   const seconds = (from: number, to: number): string => `${((to - from) / 1000).toFixed(1)} s`
   const done = performance.now()
-  log.info(`[publish] release ${release} is live in ${seconds(started, done)} (${loaded.load} ${seconds(started, loadedAt)}, canary ${seconds(loadedAt, checkedAt)}, switch ${seconds(checkedAt, done)}; ${loaded.documents} documents)${previous ? `; ${previous.release} kept for rollback` : ''}`)
-  return { release, previous: previous?.release ?? null, load: loaded.load, documents: loaded.documents, canary: check, confirmed, dropped }
+  log.info(`[publish] release ${release} is live in ${seconds(started, done)} (${prepared.load} ${seconds(started, loadedAt)}, canary ${seconds(loadedAt, checkedAt)}, switch ${seconds(checkedAt, done)}; ${prepared.documents} documents)${previous ? `; ${previous.release} kept for rollback` : ''}`)
+  return { release, previous: previous?.release ?? null, load: prepared.load, documents: prepared.documents, canary: prepared.canary, confirmed, dropped }
+}
+
+/** `buddy maps:publish --release <id>` on one box: verify, load, canary, switch, confirm. */
+export async function publishRelease(release: string, options: PublishOptions = {}): Promise<PublishResult> {
+  return await switchRelease(await prepareRelease(release, options), options)
 }
 
 /** `buddy maps:rollback`: back to the release the live one replaced. */
