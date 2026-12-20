@@ -35,3 +35,25 @@ When the companion app signs in and receives a device token, it registers via `P
 - **Data collected:** account email/session token (stored only in iOS Keychain / Android Keystore) and push notification device token for user-selected alerts.
 - **Data not collected:** no background location, no contacts, no advertising identifiers, and no cross-app tracking.
 - **Deletion:** deleting a MapsHQ account or unregistering a device removes its `devices` rows immediately.
+
+## Store listing
+
+The same listing for the App Store and Google Play. Update it here first, then copy it into App Store Connect and the Play Console.
+
+- **Name:** MapsHQ
+- **Subtitle (App Store, 30 characters max) / short description (Play, 80 max):** Usage and alerts for MapsHQ
+- **Category:** Developer Tools (App Store), Tools (Play)
+- **Bundle id / application id:** `org.mapshq.companion`
+- **Description:**
+
+  > Keep an eye on your MapsHQ account from your phone. See this period's requests, sessions and permanent geocodes against your plan's allowance, with the last 30 days charted. Get a push notification when a meter reaches 80% or 100% of its allowance, and when a MapsHQ service incident opens or resolves. Choose which alerts ring on each device.
+  >
+  > You need a MapsHQ account to sign in. The app reads your usage and alerts and changes nothing else in your account.
+
+- **Keywords (App Store, 100 characters max):** geocoding,address,autocomplete,maps,api,usage,quota,alerts,developer
+- **Support URL:** https://mapshq.org/support
+- **Privacy policy URL:** https://mapshq.org/legal/privacy
+- **Marketing URL:** https://mapshq.org
+- **Screenshots:** every run of `.github/workflows/mobile.yml` launches the app and uploads screenshots in the `companion-ios` and `companion-android` artifacts. Take the store sizes (6.9" and 6.5" iPhone, and a Play phone) from those runs after signing in to a demo account, so the screenshots show real screens.
+- **Age rating:** 4+ (App Store), Everyone (Play). No user-generated content, purchases or ads.
+- **Data safety (Play) and privacy labels (App Store):** as in the privacy summary above. Contact info (email) is linked to the user for app functionality, a device ID (the push token) is used for app functionality, and nothing is used for tracking.
