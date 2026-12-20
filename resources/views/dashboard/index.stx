@@ -24,6 +24,7 @@
  */
 import { config } from '@stacksjs/config'
 import { BILLING_METER_LABELS, ENDPOINT_OPTIONS } from '~/app/Billing/labels'
+import { supportContact } from '~/app/Support/supportContact'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -37,7 +38,10 @@ const lagSeconds = Number(config.mapshq.metering.flushSeconds) + Number(config.m
 const endpoints = [...ENDPOINT_OPTIONS]
 const meterLabels = { ...BILLING_METER_LABELS }
 
-defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1', endpoints, meterLabels })
+// A quota alert also offers the support inbox (#108).
+const support = supportContact()
+
+defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1', endpoints, meterLabels, support })
 </script>
 
 <script client>
@@ -309,6 +313,7 @@ loadChecklist()
       <span :if="billsOverage(meter)">Use past the allowance is served and billed as overage. </span>
       <span :if="!billsOverage(meter)">{{ meter.state === 'over' ? 'Further' : 'Once it is spent,' }} {{ meterLabel(meter.meter).toLowerCase() }} are refused until {{ dayLabel(report()?.period.end) }} unless you upgrade. </span>
       <a href="/dashboard/billing" class="underline underline-offset-4">Go to billing</a>
+      or <a :href="support.href" :target="support.external ? '_blank' : null" :rel="support.external ? 'noopener' : null" class="underline underline-offset-4" data-overview-support>contact support</a>.
     </p>
   </div>
 

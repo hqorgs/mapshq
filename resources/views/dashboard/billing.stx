@@ -19,6 +19,7 @@
 import { BILLING_METER_LABELS } from '~/app/Billing/labels'
 import { billingGate } from '~/app/Billing/page-gate'
 import { plans } from '~/resources/data/billing'
+import { supportContact } from '~/app/Support/supportContact'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -26,6 +27,8 @@ const pageTitle = 'Billing'
 const navActive = '/dashboard/billing'
 
 const meterLabels = { ...BILLING_METER_LABELS }
+// Questions about a plan, a charge or an invoice reach the support inbox (#108).
+const support = supportContact()
 
 const gate = await billingGate(__stxServeContext?.request)
 // Read from the 403 body as the browser's `load()` reads it below.
@@ -615,6 +618,10 @@ load().then(startRequestedPlan)
         <button type="button" :disabled="invoicesBusy()" @click="moreInvoices" class="text-link text-sm underline underline-offset-4 hover:text-link-hover disabled:opacity-60">Show older invoices</button>
       </div>
     </div>
+    <p class="mt-3 text-fg-muted text-sm" data-billing="support">
+      Questions about your plan, a charge or an invoice?
+      <a href="{{ support.href }}" @if(support.external)target="_blank" rel="noopener"@endif class="text-link underline underline-offset-4 hover:text-link-hover">Contact support</a>
+    </p>
   </Section>
 
   <Section title="Billing details" description="The name, address and tax id on your invoices, and what Stripe uses to work out tax.">

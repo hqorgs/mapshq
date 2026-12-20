@@ -2,12 +2,11 @@
   paint. Opens the signed HQ.support inbox or falls back to support@mapshq.org
   when HQ.support is not connected. --}}
 <script server>
-import { config } from '@stacksjs/config'
+import { supportContact } from '~/app/Support/supportContact'
 
-const support = config.services?.supporthq
-const supportUrl = support?.url || 'https://hq.support'
-const supportEnabled = Boolean(support?.enabled && support?.key)
-const supportHref = supportEnabled ? supportUrl : 'mailto:support@mapshq.org'
+const contact = supportContact()
+const supportEnabled = contact.external
+const supportHref = contact.href
 </script>
 <div class="mt-auto pt-4 border-line border-t" data-support-widget>
   <a
