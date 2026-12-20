@@ -27,6 +27,8 @@ import { nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { isUniqueViolation } from '@stacksjs/orm'
+import { pushToDevices } from '../Notifications/pushAlerts'
+import { quotaThresholdPush } from '../Notifications/QuotaThreshold'
 import { usageThresholdReached } from '../Notifications/UsageThresholdReached'
 import { noticeRecipients } from '../Support/team-notices'
 import { entitlementsFor } from './entitlements'
@@ -166,7 +168,7 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
       reportByTeam.set(teamId, report)
     }
     const meter = report.meters.find(m => m.meter === total.meter)!
-    const payload = usageThresholdReached({
+    const facts = {
       plan: granted.plan,
       meter: total.meter,
       threshold: mailedThreshold,
@@ -176,7 +178,8 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
       overage: granted.overage,
       overageCentsPerUnit: granted.overage ? planOverage(granted.plan, total.meter)?.centsPerUnit ?? null : null,
       projectedOverage: meter.projectedOverage,
-    })
+    }
+    const payload = usageThresholdReached(facts)
     let delivered = 0
     for (const recipient of recipients) {
       // Recipients are already filtered by their notification settings (#125).
@@ -193,6 +196,9 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
       continue
     }
     await where(db.updateTable('usage_notices').set({ sent_at: now.toISOString(), updated_at: new Date().toISOString() } as never)).execute()
+    // The same members, on their phones (#137), once the notice is settled so a
+    // retried scan never rings twice: each device's own switch decides.
+    await pushToDevices(teamId, recipients.map(r => r.userId), 'quota', quotaThresholdPush(facts))
     const notice: NoticeSent = { teamId, meter: total.meter, period, threshold: mailedThreshold, used, limit, recipients: delivered }
     sent.push(notice)
     // Customer webhooks (#86) and anything else listening.

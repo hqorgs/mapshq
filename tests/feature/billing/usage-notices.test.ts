@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { listen } from '@stacksjs/events'
@@ -160,5 +160,41 @@ describe('usage notices (#81)', () => {
     expect(pro.body).toContain('$1.50 per 1,000 typeahead sessions')
     expect(pro.body).toContain('about 20,000 typeahead sessions over, roughly $30.00')
     expect(pro.action?.url).toBe(config.mapshq.quota.billingUrl)
+  })
+
+  it('pushes the notice once to each device of the members it mails that takes quota alerts (#137)', async () => {
+    const t = await team()
+    const userId = async (role: keyof typeof t.emails) => Number((await db.selectFrom('users').select('id').where('email', '=', t.emails[role]).executeTakeFirst() as { id: number }).id)
+    const owner = await userId('owner')
+    const billing = await userId('billing')
+    const viewer = await userId('viewer')
+    const device = (user: number, platform: 'ios' | 'android', token: string, alertsQuota = true) =>
+      db.insertInto('devices').values({ user_id: user, team_id: t.teamId, platform, token, alerts_quota: alertsQuota, alerts_incidents: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as never).execute()
+    await device(owner, 'ios', `owner-phone-${t.teamId}-0123456789`)
+    await device(owner, 'android', `owner-tablet-${t.teamId}-0123456789`, false)
+    await device(billing, 'android', `billing-phone-${t.teamId}-0123456789`)
+    await device(viewer, 'ios', `viewer-phone-${t.teamId}-0123456789`)
+
+    const push = await import('@stacksjs/push')
+    const sent: Array<{ to: string | string[], title?: string, driver?: string }> = []
+    const spy = spyOn(push, 'send').mockImplementation((async (to: string | string[], notification: { title?: string }, options?: { driver?: string }) => {
+      sent.push({ to, title: notification.title, driver: options?.driver })
+      return { success: true, provider: options?.driver ?? 'expo', message: 'sent' }
+    }) as never)
+    try {
+      await used(t.teamId, 'requests', 80)
+      expect((await sendUsageNotices()).filter(n => n.teamId === t.teamId)).toHaveLength(1)
+      expect(sent.map(s => [s.to, s.driver]).sort()).toEqual([
+        [`billing-phone-${t.teamId}-0123456789`, 'fcm'],
+        [`owner-phone-${t.teamId}-0123456789`, 'apns'],
+      ])
+      expect(sent.every(s => s.title === 'MapsHQ requests at 80%')).toBe(true)
+      // Nothing more until the next threshold.
+      expect((await sendUsageNotices()).filter(n => n.teamId === t.teamId)).toEqual([])
+      expect(sent).toHaveLength(2)
+    }
+    finally {
+      spy.mockRestore()
+    }
   })
 })
