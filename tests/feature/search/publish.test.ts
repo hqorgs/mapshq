@@ -139,6 +139,22 @@ describe('publishing a release on the serving host (#41)', () => {
     expect((await streetIndex().stats()).releases).not.toContain('pub-a')
   })
 
+  it('refuses a release that would fail the status probes it goes live under (#68)', async () => {
+    const monitoring = config.mapshq.monitoring as { queries: Record<string, Array<{ q: string, countries?: string[], expectText?: string }>> }
+    const saved = monitoring.queries
+    // The golden rows pass; the probe StatusHQ would ask right after the switch does not.
+    monitoring.queries = { eu: [{ q: 'nowhere lane 99 berlin', countries: ['DE'], expectText: 'Nowhere Lane 99' }], na: [{ q: '350 5th ave new york', countries: ['US'], expectText: '350 5th Avenue' }] }
+    try {
+      const failed = publishRelease('pub-d', { ...options, dir: releaseDirOf('pub-d') })
+      await expect(failed).rejects.toThrow(/failed the canary, nothing was switched: .*Nowhere Lane 99/)
+      expect(readPointer()?.release).toBe('pub-b')
+      expect((await streetIndex().stats()).releases).not.toContain('pub-d')
+    }
+    finally {
+      monitoring.queries = saved
+    }
+  })
+
   it('rolls back to the replaced release, loading it again if a later load made room, then prunes past the grace', async () => {
     const back = await rollbackRelease(options)
     expect(back).toMatchObject({ release: 'pub-a', previous: 'pub-b', load: 'imported', confirmed: true })

@@ -177,9 +177,23 @@ async function loadIntoEngine(index: StreetIndex, release: string, dir: string, 
 const CANARY_WARM_DEADLINE_MS = 10_000
 
 /** Golden queries against the new release before any traffic sees it. */
+/**
+ * The status probes (#68, `config.mapshq.monitoring.queries`) whose countries
+ * the release covers, as golden rows: StatusHQ asks them as soon as the
+ * release is live, so a release that fails one is not switched to.
+ */
+export function probeRows(countries: readonly string[]): GoldenRow[] {
+  const covered = new Set(countries.map(c => c.toUpperCase()))
+  const queries = Object.values(config.mapshq.monitoring.queries as Record<string, Array<Omit<GoldenRow, 'class' | 'country'>>>).flat()
+  return queries
+    .filter(q => q.countries?.length && q.countries.every(c => covered.has(c.toUpperCase())))
+    .map(q => ({ ...q, class: 'clean' as const, country: q.countries![0]!.toUpperCase(), maxRank: q.maxRank ?? 3 }))
+}
+
 async function canary(index: StreetIndex, release: string, dir: string, manifest: ReleaseManifest, rowsPerCountry: number, goldenDir?: string): Promise<PublishResult['canary']> {
   const rows = Object.keys(manifest.countries).flatMap(c => (goldenDir ? goldenRowsFor(c, goldenDir) : goldenRowsFor(c)).slice(0, rowsPerCountry))
-  if (!rows.length) {
+  const probes = probeRows(Object.keys(manifest.countries))
+  if (!rows.length && !probes.length) {
     log.warn(`[publish] no golden rows for the countries of ${release}; the canary only checks that the release answers`)
     const [hits] = await index.pin(release).search([{ text: 'a' }], {})
     return { rows: 0, ok: true, reasons: hits?.length ? [] : ['the release answered nothing'] }
@@ -191,18 +205,21 @@ async function canary(index: StreetIndex, release: string, dir: string, manifest
     const cfg = suggestConfig()
     const ask = (q: string, extra: Pick<GoldenRow, 'proximity' | 'countries' | 'types'>, config: SuggestConfig) =>
       suggest({ q, params: { limit: 5, ...(extra.proximity ? { proximity: extra.proximity } : {}), ...(extra.countries ? { countries: extra.countries } : {}), ...(extra.types ? { types: extra.types } : {}) } }, deps, config)
+    const search = async ({ q, proximity, countries, types }: Pick<GoldenRow, 'q' | 'proximity' | 'countries' | 'types'>) => {
+      const { body } = await ask(q, { proximity, countries, types }, cfg)
+      return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
+    }
     // A just-imported collection is cold: its first reads come from disk and
     // can overrun the request deadline, when the engine answers with what it
     // found so far. Ask every row once with time to spare, then judge them at
     // the API's own deadline; traffic switched over meets a warm release too.
-    for (const row of rows)
+    for (const row of [...rows, ...probes])
       await ask(row.q, row, { ...cfg, deadlineMs: CANARY_WARM_DEADLINE_MS }).catch(() => {})
-    const reports = await evaluateGolden(rows, async ({ q, proximity, countries, types }) => {
-      const { body } = await ask(q, { proximity, countries, types }, cfg)
-      return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
-    })
-    const verdict = judgeGolden(reports)
-    return { rows: rows.length, ok: verdict.ok, reasons: verdict.reasons }
+    const verdict = rows.length ? judgeGolden(await evaluateGolden(rows, search)) : { ok: true, reasons: [] as string[] }
+    // Judged one by one, not as a share: each is a check the status page shows.
+    const probeFailures = (await evaluateGolden(probes, search)).flatMap(r => r.failures)
+      .map(f => `status probe "${f.q}" did not return ${f.expected} in its top ${probes.find(p => p.q === f.q)?.maxRank ?? 3}`)
+    return { rows: rows.length + probes.length, ok: verdict.ok && !probeFailures.length, reasons: [...verdict.reasons, ...probeFailures] }
   }
   finally {
     await store.close()
