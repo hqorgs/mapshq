@@ -74,6 +74,14 @@ Index build jobs log each step's counts at `info` (`[job] StageSourceJob FR: ...
 scheduled jobs. Personal data stays out of every line: the welcome email job logs that it sent, not to
 whom.
 
+The long tasks end their line with how long they took, so an incident log shows where the time went:
+
+- Each index build step: `[job] BuildPostcodesJob DE: ... in 41.2 s`.
+- A release swap, split into its steps: `[publish] release 2026-12-01 is live in 312.4 s (imported
+  288.0 s, canary 9.1 s, switch 15.3 s; 41200311 documents); 2026-11-01 kept for rollback`.
+- The backups and the restore test: `[scheduler] Daily database backup finished in 83.4 s`. A failed
+  one raises the backup alert instead (`docs/runbooks/restore.md`).
+
 The result cache for `/v1/suggest` and `/v1/search` (#60) writes one `info` line per process every
 `suggest.resultCache.logIntervalSeconds` (default 5 minutes), and only when it answered something in
 that time: `[search] result cache: 812 hits, 204 misses (79.9%) since last report; 9120 entries,
