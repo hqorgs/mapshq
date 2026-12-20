@@ -258,6 +258,45 @@ describe('publishing a release on the serving host (#41)', () => {
     }
   }, 60_000)
 
+  it('swaps and rolls back between shipped SQLite files without importing, then prunes the replaced file past the grace (#41, #224)', async () => {
+    const mapshq = config.mapshq as { engine: string, sqlite: { dir: string } }
+    const saved = { engine: mapshq.engine, dir: mapshq.sqlite.dir }
+    mapshq.engine = 'sqlite'
+    // The process builds its engine once per engine name, so this shares the directory the test above used.
+    mapshq.sqlite.dir = join(root, 'tier1')
+    await closeRuntime()
+    try {
+      const ship = async (id: string) => {
+        const dir = await makeRelease(id)
+        const shipped = await buildTier1File(dir, id, streamStreetDocuments(dir))
+        writeManifest(dir, await buildManifest(dir, { release: id, countries: { DE: { addressPoints: 2, interpolated: 0, streets: shipped.imported, places: 0, postcodes: 0 } }, sources: [], commit: null }))
+        return dir
+      }
+      const first = await ship('pub-m')
+      const second = await ship('pub-n')
+
+      expect(await publishRelease('pub-m', { ...options, dir: first, confirm: false })).toMatchObject({ load: 'adopted' })
+      expect(await publishRelease('pub-n', { ...options, dir: second, confirm: false })).toMatchObject({ release: 'pub-n', previous: 'pub-m', load: 'adopted', canary: { ok: true } })
+      // Both files are held: the live one, and the one it replaced for rollback.
+      expect((await streetIndex().stats()).releases).toEqual(expect.arrayContaining(['pub-m', 'pub-n']))
+
+      const back = await rollbackRelease({ ...options, confirm: false })
+      expect(back).toMatchObject({ release: 'pub-m', previous: 'pub-n', load: 'reused' })
+      expect(activeRelease()?.id).toBe('pub-m')
+      expect(existsSync(join(mapshq.sqlite.dir, tier1FileName('pub-m')))).toBe(true)
+
+      const later = new Date(Date.now() + (Number(config.mapshq.release.keepPreviousHours) + 1) * 3_600_000)
+      expect(await pruneEngineReleases(later)).toEqual(['pub-n'])
+      expect((await streetIndex().stats()).releases).not.toContain('pub-n')
+      expect(existsSync(join(mapshq.sqlite.dir, tier1FileName('pub-n')))).toBe(false)
+    }
+    finally {
+      mapshq.engine = saved.engine
+      mapshq.sqlite.dir = saved.dir
+      await closeRuntime()
+    }
+  }, 60_000)
+
   it('warms a just-imported release before its canary judges it at the API deadline', async () => {
     // A cold engine answers what it found within the cutoff: nothing, the
     // first time a query reaches it with only the API's deadline to spend.
