@@ -292,6 +292,7 @@
               "addr",
               "addr_manifest",
               "prefix",
+              "tier1",
               "timezones",
               "boundaries",
               "shapes",
@@ -6784,13 +6785,6 @@
         ],
         "indexes": [
           {
-            "name": "map_themes_slug_unique",
-            "columns": [
-              "slug"
-            ],
-            "type": "unique"
-          },
-          {
             "name": "map_themes_status_votes",
             "columns": [
               "status",
@@ -6804,6 +6798,13 @@
               "user_id"
             ],
             "type": "index"
+          },
+          {
+            "name": "map_themes_slug_unique",
+            "columns": [
+              "slug"
+            ],
+            "type": "unique"
           },
           {
             "name": "map_themes_slug_unique",
@@ -6907,10 +6908,184 @@
             "type": "index"
           }
         ]
+      },
+      {
+        "table": "hq_connect_codes",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "code_hash",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": true,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "app",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 16
+          },
+          {
+            "name": "sealed_grant",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "claim",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 36
+          },
+          {
+            "name": "failed_attempts",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
+          },
+          {
+            "name": "expires_at",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "hq_connect_codes_code_hash_unique",
+            "columns": [
+              "code_hash"
+            ],
+            "type": "unique"
+          },
+          {
+            "name": "hq_connect_codes_expires_at",
+            "columns": [
+              "expires_at"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "hq_connect_codes_code_hash_unique",
+            "columns": [
+              "code_hash"
+            ],
+            "type": "unique"
+          }
+        ]
+      },
+      {
+        "table": "usage_counters",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "owner",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 191
+          },
+          {
+            "name": "meter",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "period",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 16
+          },
+          {
+            "name": "used",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "usage_counters_owner_meter_period_unique",
+            "columns": [
+              "owner",
+              "meter",
+              "period"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "15c6e7f19f857f2b2f8e6a3526ae1ea3aa7ad99b4383a30623b6077aae3b9bd0",
+  "hash": "a131247e1dac7807e86f7fbb7d4b74ddd7b5c2a4902846b8a616370baca4746a",
   "dialect": "postgres",
-  "updatedAt": "2026-12-11T19:00:30.025Z"
+  "updatedAt": "2026-12-20T07:33:48.539Z"
 }
