@@ -41,7 +41,19 @@ journalctl -u 'mapshq-api@*' --since '30 min ago' | tail -100
   that the host's rpx gateway is up (`systemctl status rpx-gateway`). A request straight to the host's
   address is refused by design (origin lockdown, `DEPLOY.md`), so test through the domain.
 
-## 3. Typesense
+## 3. The search engine
+
+Which engine serves Tier 1 is `MAPS_ENGINE` (see [engine switch](engine-switch.md)).
+
+**SQLite (`MAPS_ENGINE=sqlite`).** There is nothing to load: the index is the active release's
+file under `MAPS_SQLITE_DIR`, and the API is ready once it opens it. If the `search-engine` check
+in `/api/health/ready` fails, its reason says which: `no-active-release` (no release is active)
+or `engine-unavailable` (the active release's file is missing or will not open). On the host,
+`ls -l "$MAPS_SQLITE_DIR"` lists the release files. Republish the live release
+(`./buddy maps:publish --release <live release>`) or roll back ([rollback](rollback.md)). The
+first queries after a restart are slower while the page cache fills.
+
+**Typesense (`MAPS_ENGINE=typesense`).**
 
 ```bash
 ./buddy search:status          # the engine's own answer, its memory, the active release

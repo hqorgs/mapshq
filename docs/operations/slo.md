@@ -84,12 +84,17 @@ outage of the whole host, scheduler included, reaches people through StatusHQ, n
 
 ## Known limits
 
-- **A Typesense restart is an outage today.** ADR 0002 chose degraded mode, answering from an
-  on-disk prefix index while Typesense loads, but it is not built (#9). Until it is, a restart
-  means `/v1/suggest` and `/v1/search` answer 503 until the index has loaded. See
+- **A Typesense restart degrades search until the index has loaded.** Degraded mode (ADR 0002,
+  #9) answers `/v1/suggest` and `/v1/search` from the release's on-disk prefix index while
+  Typesense loads: prefix and exact matches, no typo tolerance, `X-MapsHQ-Degraded: 1`. A
+  release without a `prefix-*.sqlite` artifact still answers 503 until the load ends. See
   [restart](../runbooks/restart.md).
-- **Cold start is not measured yet.** The 20 to 70 minute estimate comes from ADR 0001; benchmark
-  B4 (#7) will replace it.
+- **On the SQLite engine (`MAPS_ENGINE=sqlite`, #224) a restart has no load phase.** The index is
+  the release's file on disk, ready once it opens; the first queries after a restart are slower
+  while the page cache fills.
+- **Production cold start is not measured yet.** On the development corpus Typesense restarts in
+  about 3.3 s (#7); the 20 to 70 minute estimate for the full street index comes from ADR 0001,
+  and benchmark B4 on the production box (#7) will replace it.
 - **One host.** MapsHQ is a tenant of the shared HQ host (`DEPLOY.md`); a host failure takes every
   HQ app down at once.
 
