@@ -1,0 +1,64 @@
+<script server>
+/**
+ * Support (#108): how to reach a person, when one answers, and what to send.
+ * The contact link is the one the dashboard uses (app/Support/supportContact.ts),
+ * and the hours and reply time are config/mapshq.ts `support`, the same
+ * ones the dashboard's support launcher shows.
+ */
+import { config } from '@stacksjs/config'
+import { supportContact } from '~/app/Support/supportContact'
+import { translator } from '~/app/Support/i18n'
+
+const tr = await translator()
+const pageTitle = tr.t('support_page.page_title')
+const pageDescription = tr.t('support_page.page_description')
+const canonicalPath = '/support'
+
+const support = config.mapshq.support
+const contact = supportContact()
+const replyDays = Number(support.replyBusinessDays)
+const hoursText = tr.t('support_page.hours_body', { from: support.hours.from, to: support.hours.to, timezone: support.hours.timezone })
+const replyText = tr.t(replyDays === 1 ? 'support_page.reply_one' : 'support_page.reply_other', { count: replyDays })
+const emailText = tr.t('support_page.contact_email', { email: support.email })
+const statusUrl = config.mapshq.statusUrl
+</script>
+
+@extends('default')
+@section('content')
+<article class="mx-auto px-6 py-12 max-w-3xl" data-support-page>
+  <h1 class="mb-4 font-semibold text-3xl text-fg tracking-tight">{{ tr.t('support_page.page_title') }}</h1>
+  <p class="mb-8 text-base text-fg-muted">{{ tr.t('support_page.intro') }}</p>
+
+  <section class="mb-8 p-6 bg-panel border border-line rounded-panel">
+    <h2 class="mb-3 font-semibold text-fg text-xl">{{ tr.t('support_page.contact_title') }}</h2>
+    <a href="{{ contact.href }}" @if(contact.external)target="_blank" rel="noopener"@endif class="inline-flex gap-2 items-center px-4 py-2 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors" data-support="contact">
+      <span class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
+      {{ tr.t('support_page.contact_button') }}
+    </a>
+    <p class="mt-3 text-fg-muted text-sm">{{ emailText }}</p>
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('support_page.hours_title') }}</h2>
+    <p class="text-fg-muted text-sm" data-support="hours">{{ hoursText }} {{ replyText }}</p>
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('support_page.include_title') }}</h2>
+    <ul class="pl-5 space-y-2 list-disc text-fg-muted text-sm">
+      <li>{{ tr.t('support_page.include_team') }}</li>
+      <li>{{ tr.t('support_page.include_request') }}</li>
+      <li>{{ tr.t('support_page.include_query') }}</li>
+      <li><strong class="text-fg">{{ tr.t('support_page.include_never') }}</strong></li>
+    </ul>
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('support_page.elsewhere_title') }}</h2>
+    <ul class="pl-5 space-y-2 list-disc text-fg-muted text-sm">
+      <li>{{ tr.t('support_page.elsewhere_status') }} <a href="{{ statusUrl }}" class="text-link underline underline-offset-4 hover:text-link-hover">{{ tr.t('support_page.status_link') }}</a></li>
+      <li>{{ tr.t('support_page.elsewhere_docs') }} <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">{{ tr.t('support_page.docs_link') }}</a></li>
+    </ul>
+  </section>
+</article>
+@endsection

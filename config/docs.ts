@@ -117,13 +117,14 @@ const config: BunPressOptions = {
     ],
   },
 
-  // The status page sits in the docs header as well as the site footer (#106).
+  // The status page (#106) and support (#108) sit in the docs header as well as the site footer.
   nav: [
     { text: 'Quickstart', link: '/quickstart' },
     { text: 'API', link: '/api/suggest' },
     { text: 'Pricing', link: 'https://mapshq.org/pricing' },
     { text: 'Changelog', link: 'https://mapshq.org/changelog' },
     { text: 'Status', link: mapshq.statusUrl },
+    { text: 'Support', link: 'https://mapshq.org/support' },
   ],
 
   search: { enabled: true, provider: 'local' },

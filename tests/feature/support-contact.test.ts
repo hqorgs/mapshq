@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { afterEach, describe, expect, it } from 'bun:test'
-import { config } from '@stacksjs/config'
+import { config, installRequestContext } from '@stacksjs/config'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { supportContact } from '../../app/Support/supportContact'
 
@@ -17,8 +17,10 @@ afterEach(() => {
   services.supporthq = saved
 })
 
-const render = async (view: string): Promise<string> =>
-  await renderTemplate(`resources/views/${view}`, { options: await loadStxConfig(process.cwd()), context: {} })
+const render = async (view: string, locale = 'en'): Promise<string> => {
+  installRequestContext(() => ({ locale, path: locale === 'en' ? '/' : `/${locale}/` }))
+  return await renderTemplate(`resources/views/${view}`, { options: await loadStxConfig(process.cwd()), context: {} })
+}
 
 describe('contact support (#108)', () => {
   it('mails the support address until HQ.support is connected', () => {
@@ -47,5 +49,28 @@ describe('contact support (#108)', () => {
     const html = await render('dashboard/index.stx')
     expect(html).toContain('data-overview-support')
     expect(html).toContain('https://inbox.hq.test')
+  })
+
+  it('publishes the hours, the reply time and what to send on /support, from the one config', async () => {
+    services.supporthq = { enabled: false }
+    const { hours, replyBusinessDays, email } = config.mapshq.support
+    const html = await render('support.stx')
+    expect(html).toContain('data-support-page')
+    expect(html).toContain(`Monday to Friday, ${hours.from} to ${hours.to} ${hours.timezone}.`)
+    expect(html).toContain(`We reply within ${replyBusinessDays} business day`)
+    expect(html).toContain(`href="mailto:${email}"`)
+    expect(html).toContain('request_id')
+    expect(html).toContain('Never send an API key or a password.')
+
+    const german = await render('support.stx', 'de')
+    expect(german).toContain(`Montag bis Freitag, ${hours.from} bis ${hours.to} ${hours.timezone}.`)
+    expect(german).toContain('Support kontaktieren')
+  })
+
+  it('links /support from the site footer and the docs header', async () => {
+    const { footerGroups } = await import('../../resources/data/navigation')
+    expect(footerGroups.flatMap(group => group.links.map(link => link.href))).toContain('/support')
+    const { default: docs } = await import('../../config/docs')
+    expect((docs as { nav: Array<{ text: string, link: string }> }).nav).toContainEqual({ text: 'Support', link: 'https://mapshq.org/support' })
   })
 })
