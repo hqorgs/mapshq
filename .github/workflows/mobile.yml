@@ -71,21 +71,29 @@ jobs:
       - name: Launch on a simulator
         working-directory: storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator
         run: |
+          mkdir -p "$RUNNER_TEMP/companion"
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" MapsHQ.app
           xcrun simctl launch "$udid" org.mapshq.companion
           sleep 15
-          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/companion-ios.png"
-          xcrun simctl spawn "$udid" launchctl list | grep -q org.mapshq.companion || { echo "MapsHQ is not running 15 s after launch"; exit 1; }
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/companion/companion-ios.png"
+          if ! xcrun simctl spawn "$udid" launchctl list | grep -q org.mapshq.companion; then
+            # Why it stopped: the app's own log lines and any crash report.
+            xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "MapsHQ"' > "$RUNNER_TEMP/companion/app.log" 2>&1 || true
+            cp ~/Library/Logs/DiagnosticReports/MapsHQ* "$RUNNER_TEMP/companion/" 2>/dev/null || true
+            reason=$(grep -h -m1 -E '"exception"|Termination Reason|Fatal error|Thread [0-9]+ Crashed|terminating' "$RUNNER_TEMP"/companion/MapsHQ* "$RUNNER_TEMP/companion/app.log" 2>/dev/null | head -c 600 | tr '\n' ' ')
+            echo "::error title=MapsHQ stopped after launch::${reason:-no crash report; see the companion-ios artifact}"
+            exit 1
+          fi
 
-      - name: Keep the screenshot
+      - name: Keep the screenshot and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: companion-ios-screenshot
-          path: ${{ runner.temp }}/companion-ios.png
+          name: companion-ios
+          path: ${{ runner.temp }}/companion/
           if-no-files-found: ignore
           retention-days: 14
 
