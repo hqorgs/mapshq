@@ -13,11 +13,15 @@ cp .env.example .env
 # Edit .env and set MAPSHQ_KEY=mhq_pk_...
 ```
 
-2. Run the native desktop host from the repository root:
+2. Check that the screen compiles and fills the form, from the repository root:
 
 ```bash
-./buddy dev:desktop
+./buddy test tests/native/native-samples.test.ts
 ```
+
+Running the sample as its own macOS app is not possible yet: `buddy dev:desktop`
+builds the repository's own app (MapsHQ Studio), even with `--project` pointed
+here. That is tracked in [stacksjs/stacks#3714](https://github.com/stacksjs/stacks/issues/3714).
 
 ## What it demonstrates
 

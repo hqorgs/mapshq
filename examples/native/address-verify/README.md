@@ -11,5 +11,7 @@ cp .env.example .env
 # Set MAPSHQ_KEY in .env
 ```
 
-Run via Craft from the repository root (`./buddy dev:desktop`) or compile the
-screen bundle with `@stacksjs/stx/native`.
+Compile the screen bundle with `@stacksjs/stx/native`, or run
+`./buddy test tests/native/native-samples.test.ts` from the repository root.
+`buddy dev:desktop` cannot run it as its own app yet: it builds the repository's
+own app instead ([stacksjs/stacks#3714](https://github.com/stacksjs/stacks/issues/3714)).
