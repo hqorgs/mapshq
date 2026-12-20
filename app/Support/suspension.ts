@@ -10,12 +10,14 @@
  * The `/v1` hot path asks {@link teamSuspension} on every request, so the
  * answer is cached in process for `config.auth.apiKeys.cacheTtlSeconds`, the
  * same window a revoked key takes to reach every process. Suspending or
- * reinstating evicts the entry in this process at once.
+ * reinstating evicts the entry in this process at once, and on the regional
+ * replicas through the primary's push (#99).
  */
 
 import { config } from '@stacksjs/config'
 import Team from '../Models/Team'
 import { dbDate } from './dbValues'
+import { notifyReplicas } from './replicaCache'
 import { queueEdgeKeyPublish } from '../Edge/queue'
 import { queueTileKeyPublish } from '../Tiles/keyStatus'
 
@@ -68,8 +70,9 @@ export async function suspendTeam(teamId: number, reason: string): Promise<boole
     return false
   await Team.forceUpdate(teamId, { suspendedAt: new Date().toISOString(), suspensionReason: text })
   cache.delete(teamId)
-  // Tiles and cached API answers are served at the edge, which learns of this only from its key stores (#159, #62).
-  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish()])
+  // Tiles and cached API answers are served at the edge, which learns of this only from its key stores (#159, #62);
+  // the regional replicas (#99) from the primary's push.
+  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish(), notifyReplicas({ teamIds: [teamId] })])
   return true
 }
 
@@ -79,11 +82,16 @@ export async function reinstateTeam(teamId: number): Promise<boolean> {
     return false
   await Team.forceUpdate(teamId, { suspendedAt: null, suspensionReason: null })
   cache.delete(teamId)
-  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish()])
+  await Promise.all([queueTileKeyPublish(), queueEdgeKeyPublish(), notifyReplicas({ teamIds: [teamId] })])
   return true
 }
 
-/** Forget every cached answer (tests). */
+/** Forget one team's cached answer: a replica told by the primary that the team changed (#99). */
+export function forgetTeamSuspension(teamId: number): void {
+  cache.delete(teamId)
+}
+
+/** Forget every cached answer (tests, and a replica told to forget everything). */
 export function clearTeamSuspensionCache(): void {
   cache.clear()
 }

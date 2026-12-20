@@ -72,6 +72,7 @@ export default defineEvents({
   'key:rate_limited': [],
   'usage:threshold_reached': [],
   'quota:exceeded': [],
+  // Also app/Listeners/Replica/InvalidateReplicaTeam.ts: the regional replicas forget the team (#99).
   'subscription:updated': [],
   'payment:failed': [],
   'batch:completed': [],

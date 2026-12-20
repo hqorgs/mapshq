@@ -27,6 +27,7 @@ import { clearUsageCache } from '../Billing/usage'
 import QuotaGrant from '../Models/QuotaGrant'
 import { auditKey } from '../Support/audit'
 import { reinstateTeam, suspendTeam, teamSuspension } from '../Support/suspension'
+import { notifyReplicas } from '../Support/replicaCache'
 
 /** The longest a single grant may run. */
 export const MAX_GRANT_DAYS = 90
@@ -108,6 +109,7 @@ export async function grantQuota(staff: Staff, teamId: number, input: GrantInput
   const grant = await QuotaGrant.forceCreate({ teamId, meter, amount, reason, grantedBy: staff.id, expiresAt: expiresAt.toISOString() }) as { id: number }
   // `entitlementsFor` keeps a team's grants as long as its entitlements.
   invalidateEntitlements({ type: 'team', id: teamId })
+  void notifyReplicas({ teamIds: [teamId] })
   clearUsageCache()
   await recordSupport(staff, 'quota_granted', teamId, `Granted ${amount.toLocaleString('en-US')} extra ${meter} until ${expiresAt.toISOString().slice(0, 10)}`, reason, { grant: Number(grant.id), meter, amount, expiresAt: expiresAt.toISOString() })
   return { id: Number(grant.id), meter, amount, expiresAt: expiresAt.toISOString() }
@@ -123,6 +125,7 @@ export async function revokeGrant(staff: Staff, teamId: number, grantId: number,
     return
   await QuotaGrant.forceUpdate(grantId, { revokedAt: now.toISOString(), revokedBy: staff.id })
   invalidateEntitlements({ type: 'team', id: teamId })
+  void notifyReplicas({ teamIds: [teamId] })
   clearUsageCache()
   await recordSupport(staff, 'quota_revoked', teamId, `Ended the grant of ${Number(grant.amount).toLocaleString('en-US')} ${grant.meter} early`, reason, { grant: grantId })
 }

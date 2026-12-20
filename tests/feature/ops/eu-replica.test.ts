@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { createApiKey } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
@@ -113,6 +113,41 @@ describe('EU replica support (#99)', () => {
     const pushed = await http.post('/api/internal/replica/invalidate', { headers: { [REPLICA_SECRET_HEADER]: 'replica-test-secret' }, body: { keyIds: [Number(made.key.id)] } })
     expect(pushed.status).toBe(200)
     expect((await usage()).status).toBe(401)
+  })
+
+  it('tells the replicas to forget a team whose subscription changed (#99)', async () => {
+    ;(config.mapshq.replica as { secret: string, urls: string }).secret = 'replica-test-secret'
+    const replica = config.mapshq.replica as { urls: string }
+    const savedUrls = replica.urls
+    replica.urls = 'https://eu.api.mapshq.test'
+    const seen: Array<{ url: string, body: unknown }> = []
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (url: string | URL, init?: RequestInit) => {
+      seen.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) })
+      return Response.json({ ok: true })
+    }) as never)
+    try {
+      const { default: listener } = await import('../../../app/Listeners/Replica/InvalidateReplicaTeam')
+      expect(listener.listensTo).toBe('subscription:updated')
+      await listener.handle({ teamId: 77, subscription: 'sub_1', status: 'active', plan: 'pro', previousStatus: 'trialing' } as never)
+      expect(seen).toEqual([{ url: 'https://eu.api.mapshq.test/api/internal/replica/invalidate', body: { teamIds: [77] } }])
+    }
+    finally {
+      fetchSpy.mockRestore()
+      replica.urls = savedUrls
+    }
+  })
+
+  it('holds a team suspended on the primary at once, through the same push (#99, #74)', async () => {
+    ;(config.mapshq.replica as { secret: string }).secret = 'replica-test-secret'
+    const { teamSuspension } = await import('../../../app/Support/suspension')
+    const team = await Team.create({ name: 'Replica Suspend Co' })
+    expect(await teamSuspension(Number(team.id))).toBeNull()
+    // Suspended on the primary: this box still has the answer it cached.
+    await db.updateTable('teams').set({ suspended_at: new Date().toISOString(), suspension_reason: 'Unpaid' } as never).where('id', '=', Number(team.id)).execute()
+    expect(await teamSuspension(Number(team.id))).toBeNull()
+    const pushed = await http.post('/api/internal/replica/invalidate', { headers: { [REPLICA_SECRET_HEADER]: 'replica-test-secret' }, body: { teamIds: [Number(team.id)] } })
+    expect(pushed.status).toBe(200)
+    expect((await teamSuspension(Number(team.id)))?.reason).toBe('Unpaid')
   })
 
   it('runs two-phase multi-box publish and rolls back already-flipped boxes on activation failure', async () => {

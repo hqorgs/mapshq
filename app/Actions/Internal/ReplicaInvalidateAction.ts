@@ -5,6 +5,7 @@ import { invalidateEntitlements } from '@stacksjs/payments'
 import { response } from '@stacksjs/router'
 import { forgetResults } from '../../Search/ResultCache'
 import { REPLICA_SECRET_HEADER, verifyReplicaSecret } from '../../Support/replicaCache'
+import { clearTeamSuspensionCache, forgetTeamSuspension } from '../../Support/suspension'
 
 /**
  * `POST /api/internal/replica/invalidate` (#99): push-invalidation endpoint on
@@ -39,16 +40,20 @@ export default new Action({
 
     // Key checks are the framework's, cached for config.auth.apiKeys.cacheTtlSeconds
     // in this process; it forgets them all at once, so every key is checked
-    // afresh once (the framework has no forget for one key). Entitlements go by team.
+    // afresh once (the framework has no forget for one key). Entitlements and
+    // suspensions go by team.
     if (clearAll || keyIds.length || teamIds.length)
       clearApiKeyCache()
     if (clearAll) {
       invalidateEntitlements()
+      clearTeamSuspensionCache()
       forgetResults()
     }
     else {
-      for (const id of teamIds)
+      for (const id of teamIds) {
         invalidateEntitlements({ type: 'team', id })
+        forgetTeamSuspension(id)
+      }
     }
     const invalidated = { keys: keyIds.length, teams: teamIds.length, cleared: clearAll }
 
