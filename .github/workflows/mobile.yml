@@ -1,6 +1,6 @@
-name: Companion app (iOS Simulator)
+name: Companion app (iOS and Android)
 
-# The MapsHQ companion app (#137, config/mobile.ts) built for the iOS
+# The MapsHQ companion app (#137, config/mobile.ts) built for Android and the iOS
 # Simulator on a macOS runner: Craft generates the Xcode project from the
 # native screens, and xcodebuild compiles it without signing. `buddy dev:ios`
 # falls back to Simulator Safari when its compile fails, so it cannot be the
@@ -65,3 +65,41 @@ jobs:
         run: |
           test -d MapsHQ.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' MapsHQ.app/Info.plist | grep -qx org.mapshq.companion
+
+  android:
+    name: Build for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The Gradle version Craft's generated wrapper names
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate the Gradle project
+        run: ./buddy build:android
+
+      - name: Assemble the debug APK
+        working-directory: storage/framework/mobile/android
+        run: |
+          if [ ! -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            if [ -x ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then ./gradlew assembleDebug; else gradle assembleDebug; fi
+          fi
+          test -f app/build/outputs/apk/debug/app-debug.apk
