@@ -16,6 +16,7 @@ on:
       - package.json
       - bun.lock
       - .github/workflows/mobile.yml
+      - .github/scripts/crash-summary.py
   workflow_dispatch:
 
 concurrency:
