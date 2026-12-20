@@ -19,13 +19,42 @@ describe('mail configuration (#104)', () => {
       expect(resolveDefaultMailDriver({ configured, explicit: false, commshqKey: 'ck_test', environment })).toBe('commshq')
   })
 
-  it('still names CommsHQ without a key, so a missing key fails the send instead of hiding it', () => {
-    expect(resolveDefaultMailDriver({ configured, explicit: false, commshqKey: undefined, environment: 'production' })).toBe('commshq')
-  })
-
   it('keeps the local mailer from .env and captures in tests', () => {
     expect(resolveDefaultMailDriver({ configured: 'smtp', explicit: true, commshqKey: undefined, environment: 'local' })).toBe('smtp')
     expect(resolveDefaultMailDriver({ configured, explicit: false, commshqKey: 'ck_test', environment: 'test' })).toBe('capture')
+  })
+
+  it('picks the mailer from the real config as the framework does: .env first, CommsHQ live, nothing real anywhere else', async () => {
+    // What `@stacksjs/email` hands `resolveDefaultMailDriver` (getMail): the
+    // config's default, whether MAIL_MAILER was set, the key, the environment.
+    const saved = { MAIL_MAILER: process.env.MAIL_MAILER, APP_ENV: process.env.APP_ENV }
+    let n = 0
+    const driverFor = async (environment: string, mailer: string | undefined, commshqKey: string | undefined): Promise<string> => {
+      process.env.APP_ENV = environment
+      if (mailer === undefined)
+        delete process.env.MAIL_MAILER
+      else process.env.MAIL_MAILER = mailer
+      const fresh = (await import(`../../config/email.ts?mailer-${n++}`)).default as typeof emailConfig
+      return resolveDefaultMailDriver({ configured: fresh.default || process.env.MAIL_MAILER, explicit: Boolean(process.env.MAIL_MAILER), commshqKey, environment, testMail: 'configured' })
+    }
+    try {
+      expect(await driverFor('production', undefined, 'ck_test')).toBe('commshq')
+      expect(await driverFor('staging', undefined, 'ck_test')).toBe('commshq')
+      // Without a key production still names CommsHQ, so the send fails instead of going nowhere.
+      expect(await driverFor('production', undefined, undefined)).toBe('commshq')
+      // Local development: the catcher its .env names, even with a CommsHQ key in that .env...
+      expect(await driverFor('local', 'smtp', 'ck_test')).toBe('smtp')
+      // ...and only a log line when it names none, never a real recipient.
+      expect(await driverFor('local', undefined, 'ck_test')).toBe('log')
+      expect(await driverFor('development', undefined, undefined)).toBe('log')
+    }
+    finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined)
+          delete process.env[name]
+        else process.env[name] = value
+      }
+    }
   })
 
   it('sends from a no-reply address on mapshq.org and points people at support there', () => {
