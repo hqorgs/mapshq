@@ -118,6 +118,15 @@ describe('MapsHQ Studio native shell (#132)', () => {
     expect(main.texts()).toContain('dev@mapshq.test')
     expect(menusSet.length).toBeGreaterThan(0)
 
+    // Craft's Sidebar is an outline drawn from `sections`, not from child views
+    const sidebar = main.byTestID('studio-sidebar')!
+    expect(sidebar.props.sections[0].items.map((item: { id: string }) => item.id))
+      .toEqual(['Overview', 'Keys', 'Playground', 'Settings'])
+    expect(sidebar.props.selected).toBe('Overview')
+    main.press(sidebar, 'onValueChange', { value: 'Settings' })
+    await main.waitFor(() => main.byTestID('studio-sidebar')?.props.selected === 'Settings', 'sidebar selects Settings')
+    expect(main.messages.some(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings')).toBe(true)
+
     // Sign out clears Keychain and returns to SignIn
     main.press(main.byTestID('studio-signout')!)
     await main.waitFor(() => main.replaced.includes('SignIn'), 'navigate to SignIn after sign-out')

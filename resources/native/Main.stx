@@ -25,6 +25,32 @@ const sections: Array<{ id: Section, label: string, description: string }> = [
 
 const activeDescription = derived(() => sections.find(s => s.id === activeSection())?.description || '')
 
+const SECTION_ICONS: Record<Section, string> = {
+  Overview: 'chart.bar.xaxis',
+  Keys: 'key',
+  Playground: 'map',
+  Settings: 'gearshape',
+}
+
+/**
+ * Craft's `Sidebar` is a native outline drawn from `sections`; it does not
+ * render child views, so the navigation lives here as data.
+ */
+const sidebarSections = [
+  {
+    id: 'studio',
+    header: 'MapsHQ',
+    items: sections.map(s => ({ id: s.id, label: s.label, icon: SECTION_ICONS[s.id] })),
+  },
+]
+
+function chooseSection(ev: unknown): void {
+  const value = typeof ev === 'string' ? ev : String((ev as { value?: unknown })?.value ?? '')
+  const section = sections.find(s => s.id === value)?.id
+  if (section)
+    openSectionScreen(section)
+}
+
 function selectSection(section: Section): void {
   activeSection.set(section)
   statusMessage.set('')
@@ -105,36 +131,31 @@ onMount(async () => {
 </script>
 
 <div data-native="SplitView" class="flex flex-1 flex-row">
-  <aside data-native="Sidebar" testID="studio-sidebar" class="gap-2 p-4 w-[220px]">
-    <div data-native="View" class="gap-2">
-      <span data-native="Text" testID="studio-brand" class="font-bold text-lg">MapsHQ Studio</span>
-      <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs opacity-75" :text="accountEmail()"></span>
-
-      <div data-native="View" class="gap-1 mt-3">
-        <button
-          data-native="Button"
-          type="button"
-          :for="item in sections"
-          :key="item.id"
-          :testID="'nav-' + item.id.toLowerCase()"
-          :text="item.label"
-          @press="openSectionScreen(item.id)"
-        ></button>
-      </div>
-
-      <div data-native="View" class="pt-4">
-        <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
-      </div>
-    </div>
-  </aside>
+  <aside
+    data-native="Sidebar"
+    testID="studio-sidebar"
+    :sections="sidebarSections"
+    :selected="activeSection()"
+    :initialSize="220"
+    :minSize="180"
+    :maxSize="320"
+    @change="chooseSection($event)"
+  ></aside>
 
   <div data-native="View" class="flex flex-1 gap-4 p-6">
+    <div data-native="View" class="flex flex-row gap-3 items-center">
+      <span data-native="Text" testID="studio-brand" class="flex-1 font-bold text-lg">MapsHQ Studio</span>
+      <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs opacity-75" :text="accountEmail()"></span>
+      <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
+    </div>
+
     <div data-native="ActivityIndicator" :if="checking()" testID="studio-loading" :animating="true"></div>
 
     <div data-native="View" :if="!checking()" class="flex flex-1 gap-3">
       <span data-native="Text" testID="studio-active-heading" class="font-bold text-2xl" :text="activeSection()"></span>
       <span data-native="Text" testID="studio-active-desc" class="text-sm opacity-75" :text="activeDescription()"></span>
       <span data-native="Text" :if="statusMessage()" testID="studio-status" class="text-sm" :text="statusMessage()"></span>
+      <button data-native="Button" type="button" testID="studio-open-section" :text="'Open ' + activeSection()" @press="openSectionScreen(activeSection())"></button>
     </div>
   </div>
 </div>
