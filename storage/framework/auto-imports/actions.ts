@@ -138,6 +138,7 @@ export const actions = {
   'Actions/SendWelcomeEmail': '../../../app/Actions/SendWelcomeEmail.ts',
   'Actions/Static/RenderStaticMapAction': '../../../app/Actions/Static/RenderStaticMapAction.ts',
   'Actions/Status/GetStatusAction': '../../../app/Actions/Status/GetStatusAction.ts',
+  'Actions/Status/StatusHqWebhookAction': '../../../app/Actions/Status/StatusHqWebhookAction.ts',
   'Actions/Styles/CreateCustomStyleAction': '../../../app/Actions/Styles/CreateCustomStyleAction.ts',
   'Actions/Styles/DeleteCustomStyleAction': '../../../app/Actions/Styles/DeleteCustomStyleAction.ts',
   'Actions/Styles/ListCustomStylesAction': '../../../app/Actions/Styles/ListCustomStylesAction.ts',

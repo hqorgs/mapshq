@@ -26,12 +26,34 @@ function enabled(value: unknown): boolean {
 export async function pushToDevices(teamId: number, userIds: readonly number[], kind: PushAlertKind, payload: NotificationPayload): Promise<number> {
   if (userIds.length === 0)
     return 0
-  const column = COLUMN[kind]
   const devices = await db.selectFrom('devices')
-    .select(['id', 'user_id', 'platform', 'token', column])
+    .select(['id', 'user_id', 'team_id', 'platform', 'token', COLUMN[kind]])
     .where('team_id', '=', teamId)
     .where('user_id', 'in', [...userIds])
     .execute() as Array<Record<string, unknown>>
+  return await deliver(devices, kind, payload)
+}
+
+/**
+ * Push `payload` to every device that takes `kind` alerts, whoever registered
+ * it, as long as its user is still an active member of the team it was
+ * registered on: for what concerns every customer alike, such as a StatusHQ
+ * incident (#106).
+ */
+export async function pushToAllDevices(kind: PushAlertKind, payload: NotificationPayload): Promise<number> {
+  const devices = await db.selectFrom('devices')
+    .select(['id', 'user_id', 'team_id', 'platform', 'token', COLUMN[kind]])
+    .execute() as Array<Record<string, unknown>>
+  const members = await db.selectFrom('team_members')
+    .select(['team_id', 'user_id'])
+    .where('status', '=', 'active')
+    .execute() as Array<{ team_id: unknown, user_id: unknown }>
+  const active = new Set(members.map(m => `${Number(m.team_id)}:${Number(m.user_id)}`))
+  return await deliver(devices.filter(d => active.has(`${Number(d.team_id)}:${Number(d.user_id)}`)), kind, payload)
+}
+
+async function deliver(devices: ReadonlyArray<Record<string, unknown>>, kind: PushAlertKind, payload: NotificationPayload): Promise<number> {
+  const column = COLUMN[kind]
   let reached = 0
   for (const device of devices) {
     if (!enabled(device[column]))
@@ -45,10 +67,10 @@ export async function pushToDevices(teamId: number, userIds: readonly number[], 
       if (results.some(r => r.success))
         reached++
       else if (results.length)
-        log.warn(`[push] ${kind} alert to device ${device.id} of team ${teamId} failed: ${results.map(r => r.error?.message).filter(Boolean).join('; ')}`)
+        log.warn(`[push] ${kind} alert to device ${device.id} of team ${device.team_id} failed: ${results.map(r => r.error?.message).filter(Boolean).join('; ')}`)
     }
     catch (error) {
-      log.warn(`[push] ${kind} alert to device ${device.id} of team ${teamId} failed: ${error instanceof Error ? error.message : String(error)}`)
+      log.warn(`[push] ${kind} alert to device ${device.id} of team ${device.team_id} failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
   return reached

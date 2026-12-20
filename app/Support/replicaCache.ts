@@ -9,8 +9,8 @@
  * a team's plan changes.
  */
 
-import { timingSafeEqual } from 'node:crypto'
 import { config } from '@stacksjs/config'
+import { verifySharedSecret } from './sharedSecret'
 
 export const DEFAULT_REPLICA_CACHE_TTL_MS = 30_000
 export const REPLICA_SECRET_HEADER = 'x-mapshq-replica-secret'
@@ -112,13 +112,7 @@ export const replicaKeyCache = new ReplicaKeyCache()
 
 /** Constant-time verification of the replica push-invalidation shared secret. */
 export function verifyReplicaSecret(provided: string | null | undefined, expected = config.mapshq.replica.secret): boolean {
-  if (!provided || !expected)
-    return false
-  const a = Buffer.from(provided)
-  const b = Buffer.from(expected)
-  if (a.length !== b.length)
-    return false
-  return timingSafeEqual(a, b)
+  return verifySharedSecret(provided, expected)
 }
 
 /** Parses configured replica base URLs from `config.mapshq.replica.urls` (comma-separated). */

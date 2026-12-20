@@ -119,6 +119,12 @@ const mapshq = {
    * so that probe stays at 503 until a release with US data is live.
    */
   monitoring: {
+    /**
+     * The bearer secret StatusHQ's webhook notification channel sends to
+     * `POST /api/webhooks/statushq`, which pushes each incident to the
+     * companion app (#137). Empty turns the endpoint off (503).
+     */
+    webhookSecret: env.STATUSHQ_WEBHOOK_SECRET ?? '',
     budgetMs: env.MAPS_MONITORING_BUDGET_MS ?? 120,
     tileCheckMaxAgeMinutes: 150,
     queries: {

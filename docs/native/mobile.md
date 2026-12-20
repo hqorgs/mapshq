@@ -20,6 +20,15 @@ Push credentials live in `config/services.ts` (`apns` for iOS, `fcm` for Android
 
 When the companion app signs in and receives a device token, it registers via `POST /api/devices` (`app/Actions/Device/RegisterDeviceAction.ts`, model `app/Models/Device.ts`) with `{ platform: 'ios' | 'android', token, appVersion, alertsQuota, alertsIncidents }`. Signing out calls `DELETE /api/devices/{id}` so notifications stop immediately.
 
+### What is pushed, and to whom
+
+- **Quota notices:** when a meter reaches 80% or 100% of its monthly allowance, the members the notice mails (owners and billing members, by their notification settings) also hear it on each device they registered on that team with `alertsQuota` on (`app/Billing/notices.ts`, `app/Notifications/pushAlerts.ts`). The push goes out once the notice is recorded, so a retried scan never rings twice.
+- **StatusHQ incidents:** every device with `alertsIncidents` on, whose user is still an active member of the team it was registered on, hears each incident as it opens and as it resolves, once each.
+  - StatusHQ posts them to `POST /api/webhooks/statushq` (`app/Actions/Status/StatusHqWebhookAction.ts`).
+  - Set it up by adding a **Webhook** notification channel in StatusHQ, with URL `https://api.mapshq.org/api/webhooks/statushq` and the header `Authorization: Bearer <STATUSHQ_WEBHOOK_SECRET>`. Attach it to the MapsHQ monitors.
+  - StatusHQ doesn't sign its webhooks, so that secret is what authenticates them. Without it the endpoint answers 503.
+- Turning a switch off on a device stops that kind of push to it at the next alert.
+
 ## App Store & Play Store privacy summary
 
 - **Data collected:** account email/session token (stored only in iOS Keychain / Android Keystore) and push notification device token for user-selected alerts.

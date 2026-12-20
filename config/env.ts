@@ -120,6 +120,12 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  /** The bearer secret StatusHQ's webhook channel sends to `/api/webhooks/statushq` (#137). */
+  STATUSHQ_WEBHOOK_SECRET: {
+    validation: schema.string(),
+    default: '',
+  },
+
   SUPPORTHQ_URL: {
     validation: schema.string(),
     default: '',
