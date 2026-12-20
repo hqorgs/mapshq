@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
+import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import mobileConfig from '../../config/mobile'
 
 const ROOT = join(import.meta.dir, '..', '..')
@@ -31,11 +31,14 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(bundleIssues).toEqual([])
     expect(mobileConfig.ios?.renderer).toBe('native')
     expect(mobileConfig.android?.renderer).toBe('native')
+    // Craft wants paths with no trailing slash, and starts on `/` (the path of `url`)
     expect(mobileConfig.ios?.nativeScreens).toEqual({
-      '/m/': 'Overview',
-      '/m/sign-in': 'SignIn',
-      '/m/alerts': 'Alerts',
+      '/': 'Overview',
+      '/sign-in': 'SignIn',
+      '/alerts': 'Alerts',
     })
+    expect(mobileConfig.ios?.tabs?.map(tab => tab.id)).toEqual(['/', '/alerts'])
+    expect(mobileConfig.android?.tabs).toEqual(mobileConfig.ios?.tabs)
     expect(mobileConfig.android?.nativeScreens).toEqual(mobileConfig.ios?.nativeScreens)
     expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(true)
@@ -102,5 +105,25 @@ describe('MapsHQ mobile companion app (#137)', () => {
     screen.press(screen.byTestID('pref-quota-alerts')!, 'onValueChange', { value: false })
     await screen.waitFor(() => devicePosts.length >= 2, 'Updated alert preference saved')
     expect(devicePosts[1]!.alertsQuota).toBe(false)
+  }, 30_000)
+
+  it.each(['ios', 'android'] as const)('lands on Overview after signing in on %s, which has no Main screen', async (platform) => {
+    const signIn = mountNativeScreen(bundleCode, 'SignIn', {
+      platform,
+      secureStorage: {},
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      api: (path, init) => {
+        if (path === '/login' && init.method === 'POST')
+          return { token: 'tok-mob-2', user: { email: 'dev@mapshq.test' } }
+        return status(404)
+      },
+    })
+    await signIn.settle()
+    signIn.type(signIn.byTestID('signin-email')!, 'dev@mapshq.test')
+    signIn.type(signIn.byTestID('signin-password')!, 'secret123')
+    signIn.press(signIn.byTestID('signin-submit')!)
+    await signIn.waitFor(() => signIn.replaced.includes('Overview'), 'navigate to Overview after sign-in')
+    expect(signIn.replaced).not.toContain('Main')
   }, 30_000)
 })

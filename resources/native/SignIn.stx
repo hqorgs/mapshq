@@ -1,5 +1,5 @@
 <script client>
-import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio } from '../functions/native/session'
+import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen } from '../functions/native/session'
 
 const session = createStudioSession()
 const api = createStudioApi(session)
@@ -18,7 +18,7 @@ async function handleSignIn(): Promise<void> {
   errorMessage.set('')
   try {
     await signInStudio(email(), password(), session, api)
-    getStudioCraft()?.navigation.replace('Main')
+    getStudioCraft()?.navigation.replace(studioHomeScreen())
   }
   catch (err) {
     if (err instanceof NativeApiError && err.status === 401)

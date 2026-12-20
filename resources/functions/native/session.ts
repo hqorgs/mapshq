@@ -37,6 +37,14 @@ export function getStudioCraft(): NativeCraft | null {
   return isNativeScreen() ? nativeCraft('MapsHQ Studio') : null
 }
 
+/**
+ * The screen a signed-in person lands on: Studio's `Main` on macOS, the
+ * companion app's `Overview` on iOS and Android, which have no `Main`.
+ */
+export function studioHomeScreen(): 'Main' | 'Overview' {
+  return getStudioCraft()?.platform === 'macos' ? 'Main' : 'Overview'
+}
+
 /** Keychain-backed session store scoped to MapsHQ Studio. */
 export function createStudioSession(): KeychainSession<StudioSession> {
   return keychainSession<StudioSession>({ namespace: 'mapshq', shareToken: true })

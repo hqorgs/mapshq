@@ -9,15 +9,26 @@ const appUrl = rawUrl
 /**
  * **MapsHQ Companion** (#137): native iOS and Android app built from the same
  * stx native screens under `resources/native/` (`Overview`, `SignIn`, `Alerts`).
+ *
+ * The app starts on `/` (Craft takes the start path from `url`, which is the
+ * site's origin), and Overview and Alerts are its two tabs.
  */
+const nativeScreens = {
+  '/': 'Overview',
+  '/sign-in': 'SignIn',
+  '/alerts': 'Alerts',
+}
+
+const tabs = [
+  { id: '/', title: 'Overview', symbol: 'chart.bar.xaxis' },
+  { id: '/alerts', title: 'Alerts', symbol: 'bell' },
+]
+
 export default {
   ios: {
     renderer: 'native',
-    nativeScreens: {
-      '/m/': 'Overview',
-      '/m/sign-in': 'SignIn',
-      '/m/alerts': 'Alerts',
-    },
+    nativeScreens,
+    tabs,
     nativeScreensDir: 'resources/native',
     appName: 'MapsHQ',
     bundleId: 'org.mapshq.companion',
@@ -33,11 +44,8 @@ export default {
   },
   android: {
     renderer: 'native',
-    nativeScreens: {
-      '/m/': 'Overview',
-      '/m/sign-in': 'SignIn',
-      '/m/alerts': 'Alerts',
-    },
+    nativeScreens,
+    tabs,
     nativeScreensDir: 'resources/native',
     appName: 'MapsHQ',
     packageName: 'org.mapshq.companion',
