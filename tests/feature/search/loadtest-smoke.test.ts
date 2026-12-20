@@ -1,5 +1,5 @@
 import type { LoadQuery } from '../../../app/Search/loadtest'
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
 import { resetRateLimiters } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
@@ -9,6 +9,7 @@ import { LATENCY_BUDGET } from '../../../app/Commands/MapsLoadtest'
 import { streetIndex } from '../../../app/Search/engine'
 import { budgetFailures, prefixStreams, runLoad } from '../../../app/Search/loadtest'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { forgetResults } from '../../../app/Search/ResultCache'
 import { featureProject } from '../../fixtures/keys'
 import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
 
@@ -20,6 +21,12 @@ import { SAMPLE_STREETS, sampleDocuments } from '../../fixtures/sample'
  * regression, not the production latency, which the nightly measures.
  */
 let headers: Record<string, string> = {}
+const sampleQueries = (): LoadQuery[] => prefixStreams(SAMPLE_STREETS.flatMap(s => s.numbers.map(([number]) => ({ q: `${number} ${s.street} ${s.locality}`, countries: [s.country] }))), { seed: 61 })
+const send = async (query: LoadQuery): Promise<{ status: number, serverTiming: string | null }> => {
+  const res = await http.get('/v1/suggest', { query: { q: query.q, ...(query.countries ? { countries: query.countries.join(',') } : {}) }, headers })
+  await res.text()
+  return { status: res.status, serverTiming: res.headers.get('server-timing') }
+}
 
 beforeAll(async () => {
   await refreshDatabase()
@@ -39,20 +46,10 @@ beforeAll(async () => {
 
 describe('load-test smoke profile on the sample (#61)', () => {
   it('replays the sample\'s prefix streams through /v1/suggest within the latency budget', async () => {
-    const addresses: LoadQuery[] = SAMPLE_STREETS.flatMap(s => s.numbers.map(([number]) => ({ q: `${number} ${s.street} ${s.locality}`, countries: [s.country] })))
-    const queries = prefixStreams(addresses, { seed: 61 })
+    const queries = sampleQueries()
     expect(queries.length).toBeGreaterThan(100)
 
-    const report = await runLoad({
-      queries,
-      rps: 50,
-      durationSec: 3,
-      send: async (query) => {
-        const res = await http.get('/v1/suggest', { query: { q: query.q, ...(query.countries ? { countries: query.countries.join(',') } : {}) }, headers })
-        await res.text()
-        return { status: res.status, serverTiming: res.headers.get('server-timing') }
-      },
-    })
+    const report = await runLoad({ queries, rps: 50, durationSec: 3, send })
 
     expect(report.requests).toBe(150)
     expect(report.errorRate).toBe(0)
@@ -60,5 +57,25 @@ describe('load-test smoke profile on the sample (#61)', () => {
     // Timed in the API, from Server-Timing, as the nightly judges it.
     expect(report.server).toBeDefined()
     expect(budgetFailures(report, LATENCY_BUDGET)).toEqual([])
+  }, 30_000)
+
+  it('fails the budget when the engine is slowed, as the nightly must on a slowed build', async () => {
+    const index = streetIndex() as MemoryStreetIndex
+    const search = index.search.bind(index)
+    const slowed = spyOn(index, 'search').mockImplementation(async (...args: Parameters<MemoryStreetIndex['search']>) => {
+      await new Promise(resolve => setTimeout(resolve, 80))
+      return search(...args)
+    })
+    // Answers cached by the run above would never reach the engine.
+    forgetResults()
+    try {
+      const report = await runLoad({ queries: sampleQueries(), rps: 20, durationSec: 2, send })
+      expect(report.errorRate).toBe(0)
+      expect(budgetFailures(report, LATENCY_BUDGET).join('\n')).toContain('server p50')
+    }
+    finally {
+      slowed.mockRestore()
+      forgetResults()
+    }
   }, 30_000)
 })
