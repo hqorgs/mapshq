@@ -6951,7 +6951,7 @@
           },
           {
             "name": "expires_at",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -7022,7 +7022,7 @@
           },
           {
             "name": "used",
-            "type": "integer",
+            "type": "bigint",
             "isPrimaryKey": false,
             "isUnique": false,
             "isNullable": false,
@@ -7061,7 +7061,7 @@
       }
     ]
   },
-  "hash": "2434d14e6a7a8c24c6bb29f9fc1f4deef87bac551dcb48bbf1a91eaa7ee98450",
+  "hash": "fa2fa0151eb5fc869bcdbc55d3520ba4f3b4faed828339222b44c059495a3e25",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T07:46:59.603Z"
+  "updatedAt": "2026-12-20T08:41:43.820Z"
 }

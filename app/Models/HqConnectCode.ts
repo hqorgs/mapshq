@@ -26,6 +26,6 @@ export default defineModel({
     sealedGrant: { required: false, nullable: true, fillable: true, validation: { rule: schema.string().optional() } },
     claim: { required: false, nullable: true, fillable: true, validation: { rule: schema.string().max(36).optional() } },
     failedAttempts: { required: true, fillable: true, default: 0, validation: { rule: schema.number().integer() } },
-    expiresAt: { required: true, fillable: true, validation: { rule: schema.number().integer() } },
+    expiresAt: { type: 'bigint', required: true, fillable: true, validation: { rule: schema.number().integer() } },
   },
 } as const)

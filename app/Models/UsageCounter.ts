@@ -23,6 +23,6 @@ export default defineModel({
     owner: { required: true, fillable: true, validation: { rule: schema.string().max(191) } },
     meter: { required: true, fillable: true, validation: { rule: schema.string().max(64) } },
     period: { required: true, fillable: true, validation: { rule: schema.string().max(16) } },
-    used: { required: true, fillable: true, default: 0, validation: { rule: schema.number().integer() } },
+    used: { type: 'bigint', required: true, fillable: true, default: 0, validation: { rule: schema.number().integer() } },
   },
 } as const)
