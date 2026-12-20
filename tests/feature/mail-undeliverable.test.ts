@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { mail } from '@stacksjs/email'
 import { bootAppListeners, dispatchAsync } from '@stacksjs/events'
 import { refreshDatabase } from '@stacksjs/testing/database'
 
@@ -39,6 +41,30 @@ describe('undeliverable addresses on the user record (#104)', () => {
     expect((await row(complained)).email_undeliverable_reason).toBe('complaint')
     expect((await row(refused)).email_undeliverable_reason).toBe('manual')
     expect(await row(untouched)).toMatchObject({ email_undeliverable_at: null, email_undeliverable_reason: null })
+  })
+
+  it('stops mailing an address once CommsHQ reports it bounced, before the next send leaves the app', async () => {
+    const id = await user('gone@example.com')
+    const services = config.services as Record<string, unknown>
+    const saved = services.commshq
+    services.commshq = { ...(saved as object), key: 'ck_test', url: 'https://commshq.test' }
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async () => new Response(JSON.stringify({ id: 'msg_1', suppressed: [{ address: 'gone@example.com', reason: 'bounce' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as never)
+    const sends = (): number => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/send')).length
+    try {
+      // The send CommsHQ answers with the bounce: the account is marked...
+      await mail.use('commshq').send({ to: ['gone@example.com'], from: { address: 'no-reply@mapshq.org' }, subject: 'Your key was created', text: 'Hello' })
+      expect(sends()).toBe(1)
+      expect((await row(id)).email_undeliverable_reason).toBe('bounce')
+
+      // ...and the next message to it is refused here, without asking CommsHQ.
+      const next = await mail.use('commshq').send({ to: ['gone@example.com'], from: { address: 'no-reply@mapshq.org' }, subject: 'Password reset', text: 'Hello' })
+      expect(next.success).toBe(false)
+      expect(sends()).toBe(1)
+    }
+    finally {
+      fetchSpy.mockRestore()
+      services.commshq = saved
+    }
   })
 
   it('leaves an unsubscribed address deliverable: transactional mail still goes', async () => {
