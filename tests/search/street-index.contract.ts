@@ -70,6 +70,15 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(ids(hits)).toEqual(['2', '1', '3'])
     })
 
+    it('never drops words from the left, even when dropping from the right finds nothing', async () => {
+      // Typesense 30.2 goes on dropping from the left once one word is left
+      // that matches nothing, so "main avenue albany" found Mountain Avenue in
+      // Albany by "avenue albany" (#224, the negative golden set of #148).
+      expect((await index.search([{ text: 'xyzzy st denver', prefix: false, dropTokens: true }]))[0]).toEqual([])
+      expect((await index.search([{ text: 'xyzzy ave pittsburgh', dropTokens: true }]))[0]).toEqual([])
+      expect((await index.search([{ text: 'zzzz de rivoli', prefix: false, dropTokens: true }]))[0]).toEqual([])
+    })
+
     it('drops trailing tokens that match nothing only when asked, scoring such hits lower', async () => {
       expect((await index.search([{ text: 'rue de rivoli pari', prefix: false }]))[0]).toEqual([])
       const [hits] = await index.search([{ text: 'rue de rivoli pari', prefix: false, dropTokens: true }])

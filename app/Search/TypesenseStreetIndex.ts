@@ -313,6 +313,19 @@ export function letterHint(tokens: readonly string[], prefix: boolean): string |
 
 const listFilter = (field: string, values: readonly string[]): string => `${field}:=[${values.map(v => `\`${v}\``).join(',')}]`
 
+/**
+ * Whether Typesense found `document` by dropping `dropped` words from the
+ * left of `tokens`: it has the words that leaves (the last still a prefix
+ * while typing) and not the words dropping as many from the right leaves.
+ */
+export function isLeftDropped(document: StreetDocument, tokens: readonly string[], dropped: number, fields: readonly StreetField[], prefix: boolean): boolean {
+  if (dropped <= 0 || dropped >= tokens.length)
+    return false
+  if (tokenMatch(document, tokens.slice(0, tokens.length - dropped), fields, false))
+    return false
+  return tokenMatch(document, tokens.slice(dropped), fields, prefix) !== null
+}
+
 export class TypesenseStreetIndex implements StreetIndex {
   readonly engine = 'typesense'
   private active: string | null
@@ -627,7 +640,8 @@ export class TypesenseStreetIndex implements StreetIndex {
   private toHits(hits: Array<Record<string, any>>, h: StreetHypothesis, tokens: string[], best: number, explain: boolean): StreetHit[] {
     const fields = h.fields ?? STREET_FIELDS
     const prefix = h.prefix ?? true
-    return hits.map((hit) => {
+    const out: StreetHit[] = []
+    for (const hit of hits) {
       const _meta = hit._meta
       const document = fromEngine(hit)
       // Fast path: Typesense's `text_match_info` tells us when every token
@@ -653,20 +667,28 @@ export class TypesenseStreetIndex implements StreetIndex {
           dropped++
           match = tokenMatch(document, tokens.slice(0, tokens.length - dropped), fields, false)
         }
+        // Typesense 30.2 goes on dropping words from the left once dropping
+        // from the right leaves one that matches nothing, which the contract
+        // never does ("main avenue albany" found Mountain Avenue by "avenue
+        // albany", #224). Such a hit has the words left after dropping from
+        // the left and not those left after dropping from the right.
+        if (match === null && isLeftDropped(document, tokens, Number(tmi?.num_tokens_dropped ?? 0), fields, prefix))
+          continue
         typos = match?.typos ?? null
       }
       const distanceMeters = _meta?.geoDistanceMeters?.location !== undefined
         ? Number(_meta.geoDistanceMeters.location)
         : (h.proximity ? haversineMeters(h.proximity, document.location) : undefined)
-      return {
+      out.push({
         document,
         textScore: Math.min(1, Number(_meta?.textMatch ?? 0) / best) * ((tokens.length - dropped) / tokens.length),
         typos: typos ?? 0,
         ...(match ? { matchedFields: match.fields } : {}),
         ...(dropped ? { droppedTokens: dropped } : {}),
         ...(distanceMeters !== undefined ? { distanceMeters } : {}),
-      }
-    })
+      })
+    }
+    return out
   }
 
   async get(ids: readonly string[], options: SearchOptions = {}): Promise<StreetDocument[]> {
