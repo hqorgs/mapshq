@@ -8,7 +8,7 @@ import { bootAppListeners } from '@stacksjs/events'
 import { resetRateLimiters } from '@stacksjs/router'
 import { configuredSocialProviders } from '@stacksjs/socials'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
-import { actingAs, http, mailFake, restoreMail } from '@stacksjs/testing'
+import { actingAs, emailsTo, http, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { DEFAULT_PROJECT_NAME } from '../../../app/Listeners/Projects/CreateDefaultProject'
 import Project from '../../../app/Models/Project'
@@ -263,6 +263,26 @@ describe('connected accounts in settings (#73)', () => {
     const refused = await actingAs(solo).delete(`/me/social-accounts/${accounts[0]!.id}`)
     expect(refused.status).toBeGreaterThanOrEqual(400)
     expect(await socialAccountsOf(Number(solo.id))).toHaveLength(1)
+  })
+
+  it('lets an account GitHub created set a password later, through the mailed reset link', async () => {
+    const csrf = 'c'.repeat(64)
+    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': `X-CSRF-Token=${csrf}`, 'X-CSRF-Token': csrf }
+    const post = (path: string, body: Record<string, unknown>) => http.post(path, { body: JSON.stringify(body), headers })
+
+    expect((await post('/password/forgot', { email: 'octo@social.test' })).status).toBeLessThan(300)
+    const mail = await eventually(() => emailsTo('octo@social.test').find(m => String(m.subject).includes('Reset')), Boolean) as { text?: string, html?: string } | undefined
+    const token = /\/password\/reset\/([0-9a-f]{64})/.exec(String(mail?.text ?? '') + String(mail?.html ?? ''))?.[1]
+    expect(token).toBeTruthy()
+
+    const chosen = 'a passphrase chosen after github'
+    const reset = await post('/password/reset', { email: 'octo@social.test', token, password: chosen, password_confirmation: chosen })
+    expect(reset.status).toBe(200)
+
+    resetRateLimiters()
+    const signedIn = await post('/login', { email: 'octo@social.test', password: chosen })
+    expect(signedIn.status).toBe(200)
+    expect(await signedIn.json()).toHaveProperty('access_token')
   })
 
   it('unlinks GitHub from an account that can still sign in with a verified address', async () => {
