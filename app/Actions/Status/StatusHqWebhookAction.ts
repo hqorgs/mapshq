@@ -2,7 +2,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { cache } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { response } from '@stacksjs/router'
-import { pushToAllDevices } from '../../Notifications/pushAlerts'
+import { pushToAllDevices, recordAlert, usersTakingAlerts } from '../../Notifications/pushAlerts'
 import { statusIncidentPush } from '../../Notifications/QuotaThreshold'
 import { verifySharedSecret } from '../../Support/sharedSecret'
 
@@ -45,11 +45,13 @@ export default new Action({
 
     const subject = String(request.get('subject') ?? '').trim()
     const monitor = request.get('monitor') as { name?: unknown } | undefined
-    const pushed = await pushToAllDevices('incidents', statusIncidentPush({
+    const payload = statusIncidentPush({
       id,
       title: subject || String(monitor?.name ?? 'MapsHQ incident'),
       status: String(incident.status ?? (event === 'incident.resolved' ? 'resolved' : 'open')),
-    }))
+    })
+    await recordAlert(await usersTakingAlerts('incidents'), payload, `statushq:${id}:${event}`)
+    const pushed = await pushToAllDevices('incidents', payload)
     return response.json({ pushed })
   },
 })

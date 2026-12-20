@@ -28,6 +28,7 @@ When the companion app signs in and receives a device token, it registers via `P
   - Set it up by adding a **Webhook** notification channel in StatusHQ, with URL `https://api.mapshq.org/api/webhooks/statushq` and the header `Authorization: Bearer <STATUSHQ_WEBHOOK_SECRET>`. Attach it to the MapsHQ monitors.
   - StatusHQ doesn't sign its webhooks, so that secret is what authenticates them. Without it the endpoint answers 503.
 - Turning a switch off on a device stops that kind of push to it at the next alert.
+- **The Alerts screen** lists what was sent, newest first: each quota notice for the members it mailed, and each incident for users with a device that takes incident alerts. It reads `GET /api/alerts`, and each alert stays unread until marked with `POST /api/alerts/{id}/read`. They are kept as the framework's database notifications (`notifications`, types `quota_threshold` and `status_incident`).
 
 ## App Store & Play Store privacy summary
 

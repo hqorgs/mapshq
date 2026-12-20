@@ -291,6 +291,12 @@ route.post('/client-errors', 'Actions/ClientErrorReportAction').maxBodySize(16 *
 route.get('/support/identity', 'Actions/Support/SignIdentityAction').middleware(['auth', 'team', 'terms'])
 
 // Companion mobile app push device tokens (#137).
+// The companion app's Alerts screen (#137): the signed-in user's quota and incident alerts.
+route.group({ prefix: '/alerts', middleware: ['auth'] }, () => {
+  route.get('/', 'Actions/Alerts/ListAlertsAction')
+  route.post('/{id}/read', 'Actions/Alerts/MarkAlertReadAction')
+})
+
 route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () => {
   route.get('/', 'Actions/Device/RegisterDeviceAction')
   route.post('/', 'Actions/Device/RegisterDeviceAction')

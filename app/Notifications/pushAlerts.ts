@@ -1,7 +1,7 @@
 import type { NotificationPayload } from '@stacksjs/notifications'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
-import { notify } from '@stacksjs/notifications'
+import { notify, useDatabase } from '@stacksjs/notifications'
 
 /** The alerts a companion app device opts into, each its own switch (#137, `Device`). */
 export type PushAlertKind = 'quota' | 'incidents'
@@ -41,6 +41,15 @@ export async function pushToDevices(teamId: number, userIds: readonly number[], 
  * incident (#106).
  */
 export async function pushToAllDevices(kind: PushAlertKind, payload: NotificationPayload): Promise<number> {
+  return await deliver(await subscribedDevices(kind), kind, payload)
+}
+
+/** The users with at least one device that takes `kind` alerts, on a team they are still active on. */
+export async function usersTakingAlerts(kind: PushAlertKind): Promise<number[]> {
+  return [...new Set((await subscribedDevices(kind)).map(d => Number(d.user_id)))]
+}
+
+async function subscribedDevices(kind: PushAlertKind): Promise<Array<Record<string, unknown>>> {
   const devices = await db.selectFrom('devices')
     .select(['id', 'user_id', 'team_id', 'platform', 'token', COLUMN[kind]])
     .execute() as Array<Record<string, unknown>>
@@ -49,7 +58,24 @@ export async function pushToAllDevices(kind: PushAlertKind, payload: Notificatio
     .where('status', '=', 'active')
     .execute() as Array<{ team_id: unknown, user_id: unknown }>
   const active = new Set(members.map(m => `${Number(m.team_id)}:${Number(m.user_id)}`))
-  return await deliver(devices.filter(d => active.has(`${Number(d.team_id)}:${Number(d.user_id)}`)), kind, payload)
+  return devices.filter(d => enabled(d[COLUMN[kind]]) && active.has(`${Number(d.team_id)}:${Number(d.user_id)}`))
+}
+
+/**
+ * Keep `payload` on each of `userIds`' Alerts screens (#137), as a database
+ * notification of its `data.kind` that stays unread until they mark it.
+ * `key` names the alert: recording it twice for one user keeps one.
+ */
+export async function recordAlert(userIds: readonly number[], payload: NotificationPayload, key: string): Promise<void> {
+  const kind = String(payload.data?.kind ?? 'alert')
+  for (const userId of new Set(userIds)) {
+    try {
+      await useDatabase().send({ userId, type: kind, data: { title: payload.subject ?? '', body: payload.body, ...payload.data }, idempotencyKey: `${key}:${userId}` })
+    }
+    catch (error) {
+      log.warn(`[alerts] keeping ${kind} alert ${key} for user ${userId} failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 }
 
 async function deliver(devices: ReadonlyArray<Record<string, unknown>>, kind: PushAlertKind, payload: NotificationPayload): Promise<number> {

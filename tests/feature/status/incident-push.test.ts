@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
-import { http } from '@stacksjs/testing'
+import { actingAs, http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
@@ -29,6 +29,7 @@ const post = (body: unknown, secret: string | null = SECRET) =>
   http.post('/api/webhooks/statushq', { body: body as Record<string, unknown>, headers: secret === null ? {} : { Authorization: `Bearer ${secret}` } })
 
 describe('StatusHQ incidents pushed to the companion app (#137)', () => {
+  const users: Record<string, { id: number }> = {}
   const sent: Array<{ to: string | string[], title?: string, body?: string, driver?: string }> = []
   let spy: { mockRestore: () => void }
 
@@ -38,6 +39,7 @@ describe('StatusHQ incidents pushed to the companion app (#137)', () => {
       const team = await Team.create({ name: `${name} Co` })
       const user = await User.create({ name, email: `${name.toLowerCase()}@incident.test`, password: 'correct horse battery staple' })
       await TeamMember.create({ team_id: team.id, user_id: user.id, role: 'owner', status: 'active' })
+      users[name] = user
       await db.insertInto('devices').values({ user_id: user.id, team_id: team.id, platform, token: `${name.toLowerCase()}-device-token-0123456789`, alerts_quota: true, alerts_incidents: alertsIncidents, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as never).execute()
     }
     await device('Ada', 'ios', true)
@@ -94,5 +96,22 @@ describe('StatusHQ incidents pushed to the companion app (#137)', () => {
     const response = await post({ severity: 'warning', subject: 'Certificate expires in 14 days', message: 'api.mapshq.org' })
     expect(response.status).toBe(202)
     expect(sent).toEqual([])
+  })
+
+  it('lists each incident on the Alerts screen of those who take incident alerts, unread until marked', async () => {
+    type Alert = { id: number, kind: string, title: string, body: string, read: boolean }
+    const list = async (who: string) => (await (await actingAs(users[who]!).get('/api/alerts')).json() as { data: Alert[] }).data
+    const ada = await list('Ada')
+    expect(ada.map(a => [a.kind, a.title, a.read])).toEqual([
+      ['status_incident', 'MapsHQ status: resolved', false],
+      ['status_incident', 'MapsHQ status: open', false],
+    ])
+    expect(ada[0]!.body).toBe('MapsHQ suggest (eu) is down')
+    expect(await list('Cy')).toEqual([])
+
+    expect((await actingAs(users.Ben!).post(`/api/alerts/${ada[0]!.id}/read`)).status).toBe(404)
+    expect((await actingAs(users.Ada!).post(`/api/alerts/${ada[0]!.id}/read`)).status).toBe(200)
+    expect((await list('Ada')).map(a => a.read)).toEqual([true, false])
+    expect((await http.get('/api/alerts')).status).toBe(401)
   })
 })

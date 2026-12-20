@@ -41,6 +41,8 @@ export const actions = {
   'Actions/Admin/ShowSourceAction': '../../../app/Actions/Admin/ShowSourceAction.ts',
   'Actions/Admin/StartBuildAction': '../../../app/Actions/Admin/StartBuildAction.ts',
   'Actions/Admin/TileHealthAction': '../../../app/Actions/Admin/TileHealthAction.ts',
+  'Actions/Alerts/ListAlertsAction': '../../../app/Actions/Alerts/ListAlertsAction.ts',
+  'Actions/Alerts/MarkAlertReadAction': '../../../app/Actions/Alerts/MarkAlertReadAction.ts',
   'Actions/ApiKey/CreateApiKeyAction': '../../../app/Actions/ApiKey/CreateApiKeyAction.ts',
   'Actions/ApiKey/ListApiKeysAction': '../../../app/Actions/ApiKey/ListApiKeysAction.ts',
   'Actions/ApiKey/RevokeApiKeyAction': '../../../app/Actions/ApiKey/RevokeApiKeyAction.ts',

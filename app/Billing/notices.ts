@@ -27,7 +27,7 @@ import { nextPeriodStart, periodFor } from '@stacksjs/hq/meter'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { isUniqueViolation } from '@stacksjs/orm'
-import { pushToDevices } from '../Notifications/pushAlerts'
+import { pushToDevices, recordAlert } from '../Notifications/pushAlerts'
 import { quotaThresholdPush } from '../Notifications/QuotaThreshold'
 import { usageThresholdReached } from '../Notifications/UsageThresholdReached'
 import { noticeRecipients } from '../Support/team-notices'
@@ -198,7 +198,9 @@ export async function sendUsageNotices(options: { now?: Date } = {}): Promise<No
     await where(db.updateTable('usage_notices').set({ sent_at: now.toISOString(), updated_at: new Date().toISOString() } as never)).execute()
     // The same members, on their phones (#137), once the notice is settled so a
     // retried scan never rings twice: each device's own switch decides.
-    await pushToDevices(teamId, recipients.map(r => r.userId), 'quota', quotaThresholdPush(facts))
+    const alert = quotaThresholdPush(facts)
+    await recordAlert(recipients.map(r => r.userId), alert, `quota:${teamId}:${total.meter}:${period}:${mailedThreshold}`)
+    await pushToDevices(teamId, recipients.map(r => r.userId), 'quota', alert)
     const notice: NoticeSent = { teamId, meter: total.meter, period, threshold: mailedThreshold, used, limit, recipients: delivered }
     sent.push(notice)
     // Customer webhooks (#86) and anything else listening.

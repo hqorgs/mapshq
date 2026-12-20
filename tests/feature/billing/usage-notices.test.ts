@@ -189,9 +189,13 @@ describe('usage notices (#81)', () => {
         [`owner-phone-${t.teamId}-0123456789`, 'apns'],
       ])
       expect(sent.every(s => s.title === 'MapsHQ requests at 80%')).toBe(true)
+      // And kept on the Alerts screen of each member it mailed, once, unread.
+      const kept = await db.selectFrom('notifications').select(['user_id', 'type', 'read_at']).where('user_id', 'in', [owner, billing, viewer]).execute() as Array<{ user_id: number, type: string, read_at: string | null }>
+      expect(kept.map(k => [Number(k.user_id), k.type, k.read_at]).sort()).toEqual([[billing, 'quota_threshold', null], [owner, 'quota_threshold', null]].sort())
       // Nothing more until the next threshold.
       expect((await sendUsageNotices()).filter(n => n.teamId === t.teamId)).toEqual([])
       expect(sent).toHaveLength(2)
+      expect(await db.selectFrom('notifications').select('id').where('user_id', 'in', [owner, billing]).execute()).toHaveLength(2)
     }
     finally {
       spy.mockRestore()
