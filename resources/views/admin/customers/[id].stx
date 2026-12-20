@@ -257,7 +257,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
 <Section id="members" title="Members">
   <ul class="divide-line divide-y" data-admin="members">
     @foreach(account.members as m)
-      <li class="flex gap-3 py-2 text-sm"><span class="text-fg">{{ m.name ?? '—' }}</span><span class="text-fg-muted">{{ m.email }}</span><span class="ml-auto text-fg-muted">{{ m.role }} · {{ m.status }}</span></li>
+      <li class="flex flex-wrap gap-3 py-2 text-sm"><span class="text-fg">{{ m.name ?? '-' }}</span><span class="text-fg-muted">{{ m.email }}</span>@if(m.undeliverable)<span class="text-red-700 dark:text-red-400" data-undeliverable="{{ m.undeliverable.reason }}">mail undeliverable ({{ m.undeliverable.reason }}) since {{ when(m.undeliverable.since) }}</span>@endif<span class="ml-auto text-fg-muted">{{ m.role }} · {{ m.status }}</span></li>
     @endforeach
   </ul>
 </Section>

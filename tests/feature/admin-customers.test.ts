@@ -159,7 +159,12 @@ describe('admin: customers and support (#127)', () => {
     clearUsageCache()
     const account = await json(await actingAs(staff).get(`/api/admin/customers/${teamId}`))
     expect(account.team).toMatchObject({ id: teamId, name: 'Acme Geocoding Team', suspension: null })
-    expect(account.members).toContainEqual(expect.objectContaining({ email: 'dana@acme.test', role: 'owner' }))
+    expect(account.members).toContainEqual(expect.objectContaining({ email: 'dana@acme.test', role: 'owner', undeliverable: null }))
+    // An address CommsHQ refused shows on the member, with why (#104).
+    await db.updateTable('users').set({ email_undeliverable_at: '2026-12-01 09:00:00', email_undeliverable_reason: 'bounce' } as never).where('email', '=', 'dana@acme.test').execute()
+    const refused = await json(await actingAs(staff).get(`/api/admin/customers/${teamId}`))
+    expect(refused.members).toContainEqual(expect.objectContaining({ email: 'dana@acme.test', undeliverable: { since: expect.stringMatching(/^2026-12-01T09:00:00/), reason: 'bounce' } }))
+    await db.updateTable('users').set({ email_undeliverable_at: null, email_undeliverable_reason: null } as never).where('email', '=', 'dana@acme.test').execute()
     expect(account.billing).toMatchObject({ plan: 'free', status: 'free', allowance: { requests: 3 }, granted: { requests: 0, sessions: 0 } })
     clearUsageCache()
     expect(account.usage.meters).toEqual(JSON.parse(JSON.stringify((await usageReport(teamId)).meters)))

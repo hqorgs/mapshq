@@ -225,7 +225,8 @@ export interface QuotaGrantView {
 
 export interface CustomerAccount {
   team: { id: number, uuid: string | null, name: string, createdAt: string | null, requireTwoFactor: boolean, termsAcceptedAt: string | null, suspension: { since: string, reason: string } | null }
-  members: Array<{ id: number, name: string | null, email: string, role: string, status: string }>
+  /** `undeliverable`: mail to the address stopped, and why (#104); null while it arrives. */
+  members: Array<{ id: number, name: string | null, email: string, role: string, status: string, undeliverable: { since: string | null, reason: string } | null }>
   billing: {
     plan: string
     status: string
@@ -298,7 +299,7 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
   ])
 
   const users = members.length
-    ? await db.selectFrom('users').select(['id', 'name', 'email']).where('id', 'in', members.map(m => Number(m.user_id))).execute() as Array<{ id: number, name: string | null, email: string }>
+    ? await db.selectFrom('users').select(['id', 'name', 'email', 'email_undeliverable_at', 'email_undeliverable_reason']).where('id', 'in', members.map(m => Number(m.user_id))).execute() as Array<{ id: number, name: string | null, email: string, email_undeliverable_at: string | null, email_undeliverable_reason: string | null }>
     : []
   const userById = new Map(users.map(u => [Number(u.id), u]))
 
@@ -327,7 +328,8 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
     },
     members: members.map((m) => {
       const user = userById.get(Number(m.user_id))
-      return { id: Number(m.user_id), name: user?.name ?? null, email: user?.email ?? '', role: m.role, status: m.status }
+      const undeliverable = user?.email_undeliverable_reason ? { since: dbTime(user.email_undeliverable_at), reason: user.email_undeliverable_reason } : null
+      return { id: Number(m.user_id), name: user?.name ?? null, email: user?.email ?? '', role: m.role, status: m.status, undeliverable }
     }),
     billing: {
       plan: granted.plan,
