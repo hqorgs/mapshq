@@ -665,6 +665,22 @@ declare module '@stacksjs/database' {
       avatar: string
       user_id: number
     }
+    dashboard_preferences: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      user_id: number
+      appearance: unknown
+      themes: unknown
+      onboarding: unknown
+    }
+    dashboard_setup_tokens: {
+      // columns
+      id: number
+      token: string
+      expires_at: string
+    }
     data_sources: {
       // columns
       id: number
@@ -1151,11 +1167,13 @@ declare module '@stacksjs/database' {
     }
     hq_connect_codes: {
       // columns
+      id: number
       code_hash: string
       app: string
       status: string
       sealed_grant: string | null
       claim: string | null
+      failed_attempts: number
       expires_at: number
     }
     index_build_source_releases: {
@@ -1184,6 +1202,8 @@ declare module '@stacksjs/database' {
       batch_id: string
       cancelled_at: string
       report: unknown
+      builder_run: string
+      builder_machine: string
     }
     job_batches: {
       // columns
@@ -1387,6 +1407,36 @@ declare module '@stacksjs/database' {
       manufacturer: string
       description: string
       country: string
+      featured: number
+    }
+    map_theme_votes: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      theme_slug: string
+      map_theme_id: number
+      user_id: number
+    }
+    map_themes: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      user_id: number
+      slug: string
+      name: string
+      description: string
+      author_name: string
+      mode: "light" | "dark"
+      category: "default" | "minimal" | "dark" | "vibrant" | "retro" | "nature" | "snazzy" | "community"
+      base_theme: string
+      palette: string
+      tags: string
+      source_url: string
+      votes_count: number
+      status: "published" | "pending" | "archived"
       featured: number
     }
     menu_items: {
@@ -2518,11 +2568,13 @@ declare module '@stacksjs/database' {
     }
     usage_counters: {
       // columns
+      id: number
+      created_at: string
+      updated_at: string | null
       owner: string
       meter: string
       period: string
       used: number
-      updated_at: string | null
     }
     usage_daily: {
       // columns
@@ -2584,6 +2636,7 @@ declare module '@stacksjs/database' {
       email_verified_at: string | null
       password_changed_at: string | null
       last_login_at: string | null
+      disabled_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null
@@ -2592,6 +2645,8 @@ declare module '@stacksjs/database' {
       email: string
       password: string
       avatar: string
+      email_undeliverable_at: string
+      email_undeliverable_reason: "bounce" | "complaint" | "manual"
     }
     waitlist_products: {
       // columns
