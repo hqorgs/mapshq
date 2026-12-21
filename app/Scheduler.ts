@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import process from 'node:process'
+import { config } from '@stacksjs/config'
 import { schedule } from '@stacksjs/scheduler'
 import { backupFailureAlert } from './Ops/alerts'
 import { timedTask } from './Ops/taskTiming'
@@ -16,6 +17,28 @@ const buddy = join(process.cwd(), 'buddy')
  * @see https://docs.stacksjs.com/scheduling
  */
 export default function (): void {
+  // What every serving box runs for itself, a regional replica (#99) included:
+  // its own files, engine and host.
+
+  // The IP geolocation database (#157): rebuilt only when IP2Location (1st and
+  // 15th) or DB-IP (monthly) has published; otherwise a few HEAD requests.
+  schedule.job('RefreshIpDatabaseJob').dailyAt('04:30')
+
+  // Index releases the engine holds but nothing serves, past the rollback grace (#41).
+  schedule.job('PruneEngineReleasesJob').hourly()
+
+  // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
+  schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
+
+  // Host memory and the root and data volumes against #96's thresholds.
+  schedule.job('CheckHostResourcesJob').everyFiveMinutes()
+
+  // Everything else works on the accounts, billing and data that live on the
+  // primary, which a replica reaches over its private link (ADR 0002): run
+  // there once, not again from each replica.
+  if (String(config.mapshq.replica.role) === 'replica')
+    return
+
   // Usage notices at 80% and 100% of a plan's allowance (#81).
   schedule.job('SendUsageNoticesJob').everyFiveMinutes()
 
@@ -56,19 +79,12 @@ export default function (): void {
   // Each run rewrites the hours it reads; the newest few minutes wait for the next.
   schedule.job('CollectTileUsageJob').everyTenMinutes()
 
-  // The IP geolocation database (#157): rebuilt only when IP2Location (1st and
-  // 15th) or DB-IP (monthly) has published; otherwise a few HEAD requests.
-  schedule.job('RefreshIpDatabaseJob').dailyAt('04:30')
-
   // The scheduled index refresh (#42): a newer Overture release is built, gated
   // and published (or held for approval); stale data raises an alert.
   schedule.job('CheckSourceReleasesJob').dailyAt('05:15')
 
   // Hourly tile freshness, TileJSON validity and build-status check (#170).
   schedule.job('CheckTileFreshnessJob').hourly()
-
-  // Index releases the engine holds but nothing serves, past the rollback grace (#41).
-  schedule.job('PruneEngineReleasesJob').hourly()
 
   // Builder machine runs (#38): terminate what is over, clean up leaks, and
   // record each index build's outcome (and publish it when refresh.publish is auto).
@@ -116,12 +132,6 @@ export default function (): void {
   const restoreTest = `${buddy} db:restore-test --from s3://mapshq-backups/postgres/daily/latest`
   const restoreRun = timedTask('Database restore test')
   schedule.command(restoreTest).dailyAt('03:00').withoutOverlapping().before(restoreRun.before).onSuccess(restoreRun.onSuccess).onFailure(backupFailureAlert('Database restore test', restoreTest))
-
-  // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
-  schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
-
-  // Host memory and the root and data volumes against #96's thresholds.
-  schedule.job('CheckHostResourcesJob').everyFiveMinutes()
 
   // Run a custom action every five minutes
   // schedule.action('CleanupTempFiles').everyFiveMinutes()
