@@ -1,5 +1,8 @@
 import { env } from '@stacksjs/env'
 
+/** `APP_URL` as an origin, as `siteUrl()` reads it: emails link to the configured host, never a fixed one (#105). */
+const appOrigin = ((raw: string): string => /^https?:\/\//.test(raw) ? raw : `https://${raw}`)(String(env.APP_URL ?? 'mapshq.org').replace(/\/+$/, ''))
+
 /**
  * **MapsHQ** (#16): every search, data and API setting the app reads, as
  * `config.mapshq`.
@@ -425,6 +428,14 @@ const mapshq = {
    */
   metering: {
     flushSeconds: env.MAPS_METERING_FLUSH_SECONDS ?? 10,
+    /**
+     * Quota units a process takes from the shared count at once (#80). Every
+     * box admits against the primary's Redis, so limits hold across all of
+     * them; a regional replica (#99) reaches it over its private link and
+     * takes larger blocks, so few requests wait on a round trip across the
+     * Atlantic. A block not spent is unavailable to others for one flush.
+     */
+    leaseSize: env.MAPS_METERING_LEASE_SIZE ?? 10,
   },
 
   /**
@@ -469,15 +480,15 @@ const mapshq = {
      */
     freeGracePercent: 0,
     /** Where a refused team is sent to upgrade: the pricing page (#116). */
-    upgradeUrl: 'https://mapshq.org/pricing',
+    upgradeUrl: `${appOrigin}/pricing`,
     /**
      * Percent of a meter's allowance at which owners and billing members are
      * emailed, once each per period (#81). The last is the allowance itself
      * and is always sent; a team may turn the earlier ones off.
      */
     noticeThresholds: [80, 100] as number[],
-    /** Where a notice links: the dashboard's billing page (#123). */
-    billingUrl: 'https://mapshq.org/dashboard/billing',
+    /** Where a notice links: the dashboard's billing page (#123), on the configured app URL (#105). */
+    billingUrl: `${appOrigin}/dashboard/billing`,
   },
 
   /** `GET /v1/usage` (#83, app/Billing/usage.ts). */
@@ -1077,7 +1088,7 @@ const mapshq = {
    */
   webhooks: {
     maxEndpointsPerTeam: 10,
-    dashboardUrl: 'https://mapshq.org/dashboard/webhooks',
+    dashboardUrl: `${appOrigin}/dashboard/webhooks`,
     apiVersion: 'v1',
   },
 
