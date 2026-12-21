@@ -31,7 +31,9 @@ export interface PrepareState {
 
 /** How long a prepare's state is remembered: a day covers the slowest import. */
 const STATE_SECONDS = 24 * 60 * 60
-const stateKey = (release: string): string => `release:prepare:${release}`
+/** This box's region: every box shares the primary's Redis over the private link (ADR 0002), so states are kept per box. */
+export const boxRegion = (): string => String(config.mapshq.replica.region)
+const stateKey = (release: string, region: string = boxRegion()): string => `release:prepare:${region}:${release}`
 
 /** A release id a remote box may name, as a release directory accepts it. */
 export function validRelease(raw: unknown): string | null {
@@ -77,12 +79,25 @@ export async function queuePrepare(release: string): Promise<PrepareState> {
   await setState(release, 'queued')
   // Loaded here: the job module imports this one.
   const { default: PrepareReleaseJob } = await import('../Jobs/PrepareReleaseJob')
-  await PrepareReleaseJob.dispatch({ release })
+  await PrepareReleaseJob.dispatch({ release, region: boxRegion() })
   return await prepareState(release)
 }
 
-/** Prepare `release` on this box, recording how it went: the job's work. Never throws. */
-export async function runPrepare(release: string): Promise<PrepareState> {
+/**
+ * Prepare `release` on this box, recording how it went: the job's work. Never
+ * throws. A prepare queued by another box (`region`) is refused, not run here:
+ * until a replica's site has its own queue (stacksjs/ts-cloud#275), a job a
+ * replica queued can reach the primary's worker through the shared database,
+ * and loading a release on the wrong box would switch nothing where it was
+ * meant to. The box that queued it then reports the prepare as failed.
+ */
+export async function runPrepare(release: string, region: string = boxRegion()): Promise<PrepareState> {
+  if (region !== boxRegion()) {
+    const message = `the prepare queued on ${region} was taken by a worker on ${boxRegion()}; give each box its own release queue`
+    log.error(`[publish] ${message}`)
+    await cache.set(stateKey(release, region), JSON.stringify({ state: 'failed', error: message, at: new Date().toISOString() }), STATE_SECONDS)
+    return { release, state: 'failed', error: message, at: new Date().toISOString() }
+  }
   await setState(release, 'preparing')
   try {
     await prepareRelease(release)

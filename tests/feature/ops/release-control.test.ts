@@ -140,6 +140,24 @@ describe('publishing a release to every box (#99)', () => {
     expect(readPointer()?.release).toBe('rc-a')
   }, 60_000)
 
+  it('refuses a prepare another box queued, and reports it failed there', async () => {
+    const { runPrepare } = await import('../../../app/Data/releaseControl')
+    const before = readPointer()?.release
+    const taken = await runPrepare('rc-z', 'eu-central-1')
+    expect(taken).toMatchObject({ state: 'failed', error: expect.stringContaining('queued on eu-central-1 was taken by a worker on') })
+    const region = config.mapshq.replica as { region: string }
+    const own = region.region
+    region.region = 'eu-central-1'
+    try {
+      expect(await prepareState('rc-z')).toMatchObject({ state: 'failed' })
+    }
+    finally {
+      region.region = own
+    }
+    expect(await prepareState('rc-z')).toMatchObject({ state: 'unknown' })
+    expect(readPointer()?.release).toBe(before)
+  })
+
   it('rolls a replica back only to the release its live one replaced', async () => {
     await http.post('/api/internal/release/prepare', { headers, body: { release: await release('rc-b') } })
     expect((await http.post('/api/internal/release/switch', { headers, body: { release: 'rc-b' } })).status).toBe(200)

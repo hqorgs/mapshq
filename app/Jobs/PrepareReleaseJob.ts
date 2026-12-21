@@ -16,7 +16,7 @@ export default new Job({
   tries: 1,
   timeout: 3 * 60 * 60,
 
-  async handle(payload: { release: string }) {
-    await runPrepare(payload.release)
+  async handle(payload: { release: string, region?: string }) {
+    await runPrepare(payload.release, payload.region)
   },
 })
