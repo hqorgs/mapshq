@@ -71,8 +71,13 @@ only (accounts, billing, and dashboard remain on the `us-east-1` primary):
   such as a release prepare, carries the box's region in its key.
   On a replica the scheduler runs only what concerns its own box (IP database, engine releases,
   Typesense and host checks); everything else, backups included, runs once on the primary.
-  ts-cloud provisions neither the link nor a replica site's own processes (no `migrate`, its own
-  queue for `PrepareReleaseJob`) yet: stacksjs/ts-cloud#275.
+  The link is a WireGuard tunnel ts-cloud sets up on each replica deploy
+  (`environments['eu-replica'].link`, stacksjs/ts-cloud#277): only public keys cross, the primary
+  accepts Postgres and Redis from the replica's tunnel address alone, the replica's `DB_HOST` and
+  `REDIS_HOST` point through it, and a deploy stops when either does not answer. The replica
+  site's own processes (no `migrate`, its own queue for `PrepareReleaseJob`) come from
+  stacksjs/ts-cloud#276. Both are unreleased; until then nothing here provisions the replica.
+  Once, after the first link, the primary's Postgres needs a restart to listen on the tunnel.
 - **Key & entitlement consistency:** The replica checks keys, entitlements and suspensions
   through the framework's own in-process caches, held for at most 30 seconds
   (`config.auth.apiKeys.cacheTtlSeconds`; entitlements 60 seconds). The primary pushes a signed
