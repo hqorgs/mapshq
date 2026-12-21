@@ -6,6 +6,7 @@ import { keyChanged } from './KeyChanged'
 import { keyReinstated, keySuspendedForAbuse } from './AbuseDetected'
 import { paymentFailed } from './PaymentFailed'
 import { securityChanged } from './SecurityChanged'
+import { teamChanged } from './TeamChanged'
 import { usageThresholdReached } from './UsageThresholdReached'
 import { webhookEndpointDisabled } from './WebhookEndpointDisabled'
 
@@ -45,6 +46,12 @@ export const EMAIL_PREVIEWS: Record<string, () => NotificationPayload> = {
   'recovery-codes': () => securityChanged('recovery-codes-regenerated', at),
   'passkey-added': () => securityChanged('passkey-added', at),
   'passkey-removed': () => securityChanged('passkey-removed', at),
+  'member-joined': () => teamChanged({ kind: 'joined', team: 'Acme Maps', member: 'Ada Lovelace', role: 'member' }),
+  'member-left': () => teamChanged({ kind: 'left', team: 'Acme Maps', member: 'Ada Lovelace', role: 'admin' }),
+  'removed-from-team': () => teamChanged({ kind: 'removed', team: 'Acme Maps' }),
+  'role-changed': () => teamChanged({ kind: 'role_changed', team: 'Acme Maps', from: 'member', to: 'admin' }),
+  'ownership-received': () => teamChanged({ kind: 'ownership_received', team: 'Acme Maps', from: 'Grace Hopper' }),
+  'ownership-handed-over': () => teamChanged({ kind: 'ownership_handed_over', team: 'Acme Maps', to: 'Ada Lovelace', role: 'admin' }),
   'batch-completed': () => batchCompleted({ id: 'b_01', mode: 'search', project: 'Storefront', rows: 1000, processed: 1000, matched: 987 }),
   'batch-failed': () => batchFailed({ id: 'b_02', mode: 'verify', project: 'Storefront', rows: 1000, processed: 400, refundedRows: 600 }),
   'webhook-endpoint-switched-off': () => webhookEndpointDisabled({ url: 'https://example.test/hooks', failureCount: 20, reason: 'HTTP 500' }),

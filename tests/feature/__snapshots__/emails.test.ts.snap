@@ -3509,3 +3509,801 @@ Review webhook endpoints: <app>/dashboard/webhooks"
 ,
 }
 `;
+
+exports[`the customer emails (#105) renders "member-joined" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Ada Lovelace joined Acme Maps</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">Ada Lovelace accepted the invitation and joined Acme Maps as Member. You can change their role or remove them on the members page.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Ada Lovelace joined Acme Maps
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  Ada Lovelace accepted the invitation and joined Acme Maps as Member.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  You can change their role or remove them on the members page.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/members" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        See the team&#39;s members
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Ada Lovelace joined Acme Maps",
+  "text": 
+"Ada Lovelace accepted the invitation and joined Acme Maps as Member.
+
+You can change their role or remove them on the members page.
+
+See the team's members: <app>/dashboard/members"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "member-left" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Ada Lovelace left Acme Maps</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team. If they created keys only they used, review the&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Ada Lovelace left Acme Maps
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  If they created keys only they used, review them on the keys page.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/members" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        See the team&#39;s members
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Ada Lovelace left Acme Maps",
+  "text": 
+"Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team.
+
+If they created keys only they used, review them on the keys page.
+
+See the team's members: <app>/dashboard/members"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "removed-from-team" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>You were removed from Acme Maps</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">A manager of Acme Maps removed you from the team. You no longer see its projects, keys or usage, and keys you created there stay with the te&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  You were removed from Acme Maps
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  A manager of Acme Maps removed you from the team. You no longer see its projects, keys or usage, and keys you created there stay with the team.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  If you think this was a mistake, ask the team&#39;s owner to invite you again.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        Open your dashboard
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "You were removed from Acme Maps",
+  "text": 
+"A manager of Acme Maps removed you from the team. You no longer see its projects, keys or usage, and keys you created there stay with the team.
+
+If you think this was a mistake, ask the team's owner to invite you again.
+
+Open your dashboard: <app>/dashboard"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "role-changed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Your role in Acme Maps is now Admin</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">A manager of Acme Maps changed your role from Member to Admin. What you can see and change in the team follows the new role at once.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Your role in Acme Maps is now Admin
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  A manager of Acme Maps changed your role from Member to Admin. What you can see and change in the team follows the new role at once.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/members" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        See the team&#39;s members
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Your role in Acme Maps is now Admin",
+  "text": 
+"A manager of Acme Maps changed your role from Member to Admin. What you can see and change in the team follows the new role at once.
+
+See the team's members: <app>/dashboard/members"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "ownership-received" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>You now own Acme Maps</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">Grace Hopper transferred ownership of Acme Maps to you. As its owner you manage its plan and billing, its members, and deleting the team.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  You now own Acme Maps
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  Grace Hopper transferred ownership of Acme Maps to you. As its owner you manage its plan and billing, its members, and deleting the team.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/members" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        See the team&#39;s members
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "You now own Acme Maps",
+  "text": 
+"Grace Hopper transferred ownership of Acme Maps to you. As its owner you manage its plan and billing, its members, and deleting the team.
+
+See the team's members: <app>/dashboard/members"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "ownership-handed-over" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Acme Maps now belongs to Ada Lovelace</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">You transferred ownership of Acme Maps to Ada Lovelace. You stay in the team as Admin. If you did not do this, change your password and cont&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Acme Maps now belongs to Ada Lovelace
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  You transferred ownership of Acme Maps to Ada Lovelace. You stay in the team as Admin.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  If you did not do this, change your password and contact support at once.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/members" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        See the team&#39;s members
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Acme Maps now belongs to Ada Lovelace",
+  "text": 
+"You transferred ownership of Acme Maps to Ada Lovelace. You stay in the team as Admin.
+
+If you did not do this, change your password and contact support at once.
+
+See the team's members: <app>/dashboard/members"
+,
+}
+`;

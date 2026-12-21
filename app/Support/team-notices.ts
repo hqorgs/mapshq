@@ -74,6 +74,12 @@ export const TEAM_NOTICES = {
     roles: ['owner', 'admin', 'member'],
     ownersAlways: false,
   },
+  team_members: {
+    label: 'Members joining and leaving',
+    description: 'Someone accepted an invitation and joined the team, or left it. A member always hears when their own role changes or they are removed.',
+    roles: ['owner', 'admin'],
+    ownersAlways: false,
+  },
 } as const satisfies Record<string, TeamNoticeDefinition>
 
 export type TeamNotice = keyof typeof TEAM_NOTICES
