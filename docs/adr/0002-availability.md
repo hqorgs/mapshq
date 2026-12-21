@@ -60,6 +60,19 @@ only (accounts, billing, and dashboard remain on the `us-east-1` primary):
   check interval (~30 s) whenever either box fails `/api/health/ready`, eliminating single-box
   unplanned-restart outages while degraded mode (`prefix-<release>.sqlite`) remains the safety net
   if both regions restart simultaneously.
+- **Data path (decided 2026-12-20):** the replica has no database of its own. It reaches the
+  primary's Postgres and Redis over a private, encrypted link (`DB_HOST` and `REDIS_URL` as the
+  replica's secrets), chosen over a streaming read replica because every write on the `/v1` path
+  then works unchanged: usage counters flush to the primary every 10 seconds, and quota
+  admissions are taken from the primary's Redis in blocks (`MAPS_METERING_LEASE_SIZE`, 50 on the
+  replica), so limits hold across both boxes with one round trip across the Atlantic per block.
+  Every box uses the same cache prefix (`config/cache.ts`; the environments' `CACHE_PREFIX` is not
+  read), which is what makes the admissions and entitlement caches shared; state about one box,
+  such as a release prepare, carries the box's region in its key.
+  On a replica the scheduler runs only what concerns its own box (IP database, engine releases,
+  Typesense and host checks); everything else, backups included, runs once on the primary.
+  ts-cloud provisions neither the link nor a replica site's own processes (no `migrate`, its own
+  queue for `PrepareReleaseJob`) yet: stacksjs/ts-cloud#275.
 - **Key & entitlement consistency:** The replica checks keys, entitlements and suspensions
   through the framework's own in-process caches, held for at most 30 seconds
   (`config.auth.apiKeys.cacheTtlSeconds`; entitlements 60 seconds). The primary pushes a signed
