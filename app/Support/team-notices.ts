@@ -44,6 +44,18 @@ export const TEAM_NOTICES = {
     roles: ['owner', 'billing'],
     ownersAlways: true,
   },
+  billing_changes: {
+    label: 'Subscription changes',
+    description: 'The subscription started, changed plan, was cancelled or resumed, or a failed payment went through after all.',
+    roles: ['owner', 'billing'],
+    ownersAlways: false,
+  },
+  invoices: {
+    label: 'Invoices',
+    description: 'An invoice was paid. The email says how much and links to the billing page, where it can be downloaded.',
+    roles: ['owner', 'billing'],
+    ownersAlways: false,
+  },
   webhook_disabled: {
     label: 'Webhook endpoints switched off',
     description: 'An endpoint was disabled after failing repeatedly.',

@@ -8,7 +8,11 @@
  *   entitlements and emit `subscription:updated` (mail #105, customer
  *   webhooks #86);
  * - a failed renewal: emit `payment:failed` and email the team's owners and
- *   billing members on the first failure and when Stripe stops retrying.
+ *   billing members on the first failure and when Stripe stops retrying;
+ * - a subscription starting, changing plan, or a cancellation being
+ *   scheduled, taken back or taking effect, and a paid invoice (a failed one
+ *   recovering among them): email the owners and billing members who keep
+ *   that notice on (#105).
  *
  * Dunning is Stripe's: while it retries a failed renewal the subscription is
  * `past_due` and the team keeps its plan (`pastDueEntitles` in
@@ -26,6 +30,9 @@ import { dispatchAsync } from '@stacksjs/events'
 import { log } from '@stacksjs/logging'
 import { notify } from '@stacksjs/notifications'
 import { findPlan, invalidateEntitlements, onInvoice, onSubscriptionSynced, subscriptionIdOfEvent } from '@stacksjs/payments'
+import type { BillingChange } from '../Notifications/BillingChanged'
+import type { TeamNotice } from '../Support/team-notices'
+import { billingChanged, invoiceAvailable } from '../Notifications/BillingChanged'
 import { paymentFailed } from '../Notifications/PaymentFailed'
 import { auditBilling } from '../Support/audit'
 import { noticeRecipients } from '../Support/team-notices'
@@ -69,6 +76,72 @@ export async function handlePaymentFailed(event: Stripe.Event): Promise<void> {
 
 type Synced = Parameters<Parameters<typeof onSubscriptionSynced>[0]>[0]
 
+/** Email `payload` to the team's members who keep `notice` on. Never throws: the webhook has already done its work. */
+async function mailTeam(teamId: number, notice: TeamNotice, payload: ReturnType<typeof billingChanged>): Promise<void> {
+  try {
+    for (const recipient of await noticeRecipients(teamId, notice)) {
+      const results = await notify({ userId: recipient.userId, email: recipient.email }, payload, ['email'], { ignorePreferences: true })
+      if (!results.some(r => r.success))
+        log.warn(`[billing] ${notice} mail to a member of team ${teamId} failed`)
+    }
+  }
+  catch (error) {
+    log.warn(`[billing] ${notice} mail for team ${teamId} failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** Statuses a subscription is in while it entitles the team to its plan. */
+const LIVE = new Set(['active', 'trialing'])
+
+/**
+ * What a sync means for the team's members, if anything worth an email
+ * (#105). A subscription Stripe cancelled after failed retries is not one:
+ * the last payment-failure email already said the plan ended.
+ */
+export function billingChangeOf(synced: Pick<Synced, 'status' | 'plan' | 'endsAt' | 'previous'>): BillingChange | null {
+  const plan = planOf(synced.plan)
+  const previous = synced.previous
+  if (!plan || plan === 'free')
+    return null
+  if (!previous)
+    return LIVE.has(synced.status) ? { kind: 'started', plan } : null
+  const before = planOf(previous.plan)
+  if (synced.status === 'canceled' && previous.status !== 'canceled')
+    return previous.status === 'past_due' || previous.status === 'unpaid' ? null : { kind: 'cancelled', plan }
+  if (!LIVE.has(synced.status))
+    return null
+  if (!LIVE.has(previous.status))
+    return previous.status === 'incomplete' ? { kind: 'started', plan } : null
+  if (before && before !== plan)
+    return { kind: 'plan_changed', from: before, to: plan }
+  if (synced.endsAt && !previous.endsAt)
+    return { kind: 'cancellation_scheduled', plan, endsAt: synced.endsAt }
+  if (!synced.endsAt && previous.endsAt)
+    return { kind: 'cancellation_withdrawn', plan }
+  return null
+}
+
+/**
+ * A paid invoice: emailed to the members who keep invoices on, and when it
+ * paid a renewal that had failed before, a note that the plan continues.
+ */
+export async function handleInvoicePaid(event: Stripe.Event): Promise<void> {
+  const providerId = subscriptionIdOfEvent(event)
+  const team = providerId ? await teamOfSubscription(providerId) : null
+  if (!team)
+    return
+  const invoice = event.data.object as unknown as { number?: string | null, amount_paid?: number, currency?: string, attempt_count?: number, status_transitions?: { paid_at?: number | null } }
+  const amount = Number(invoice.amount_paid ?? 0)
+  if (!(amount > 0))
+    return
+  const currency = String(invoice.currency ?? 'usd')
+  const paidAt = invoice.status_transitions?.paid_at ? new Date(invoice.status_transitions.paid_at * 1000) : new Date()
+  const plan = planOf(team.pricingKey)
+  if (plan && plan !== 'free' && Number(invoice.attempt_count ?? 1) > 1)
+    await mailTeam(team.teamId, 'billing_changes', billingChanged({ kind: 'payment_recovered', plan, amount, currency }))
+  await mailTeam(team.teamId, 'invoices', invoiceAvailable({ number: invoice.number ?? null, amount, currency, paidAt }))
+}
+
 /**
  * File what Stripe changed in the team's audit log (#85), by `system`: the
  * subscription starting, its plan or its status changing. A sync that changed
@@ -106,6 +179,9 @@ export function registerBillingWebhooks(): void {
     invalidateEntitlements({ type: 'team', id: teamId })
     clearUsageCache()
     await auditSubscription(teamId, synced)
+    const change = billingChangeOf(synced)
+    if (change)
+      await mailTeam(teamId, 'billing_changes', billingChanged(change))
     await dispatchAsync('subscription:updated', {
       teamId,
       subscription: synced.providerId,
@@ -117,5 +193,5 @@ export function registerBillingWebhooks(): void {
     })
   })
 
-  onInvoice({ paymentFailed: handlePaymentFailed })
+  onInvoice({ paymentFailed: handlePaymentFailed, paid: handleInvoicePaid })
 }

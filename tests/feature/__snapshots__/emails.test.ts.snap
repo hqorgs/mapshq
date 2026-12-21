@@ -1,0 +1,343 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the customer emails (#105) renders "subscription started" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your team is on MapsHQ Pro",
+  "text": 
+"Thanks for subscribing. Your team's API keys now have the Pro plan's monthly allowance, and usage past it is billed at the plan's overage rates.
+
+Invoices, payment methods and plan changes are on the billing page.
+
+Open billing: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "plan changed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ plan changed to Business",
+  "text": 
+"Your team moved from Pro to Business.
+
+The new allowance applies now; this period is prorated on your next invoice.
+
+Open billing: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "cancellation scheduled" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ Pro plan ends on January 31, 2027",
+  "text": 
+"Your subscription was cancelled. Pro keeps working until January 31, 2027; after that your team is on the Free plan and its limits apply to every API key.
+
+Changed your mind? Resume the subscription on the billing page before then.
+
+Resume subscription: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "cancellation withdrawn" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ Pro plan continues",
+  "text": 
+"The cancellation was taken back. Pro renews as usual.
+
+Open billing: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "subscription cancelled" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ Pro plan has ended",
+  "text": 
+"Your team is now on the Free plan, and its limits apply to every API key.
+
+Subscribe again on the billing page to restore Pro.
+
+Choose a plan: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "payment recovered" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Payment received: MapsHQ Pro continues",
+  "text": 
+"We collected $29.00 for your team's Pro plan. Nothing more is needed.
+
+Open billing: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "invoice available" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ invoice MHQ-0012 for $29.00",
+  "text": 
+"We received $29.00 on January 15, 2027. The invoice MHQ-0012 is on the billing page, ready to download.
+
+View invoices: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "payment failed, retrying" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Action needed: your MapsHQ payment failed",
+  "text": 
+"We could not collect $29.00 for your team's MapsHQ Pro plan.
+
+Your plan keeps working while we retry. The next attempt is on January 18, 2027. Updating your payment method now avoids any interruption.
+
+Update payment method: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "payment failed, plan ended" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ Pro plan ended: the payment did not go through",
+  "text": 
+"We could not collect $29.00 for your team's MapsHQ Pro plan.
+
+We have stopped retrying, so your team is now on the Free plan and its limits apply to every API key. Update your payment method and subscribe again to restore Pro.
+
+Update payment method: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "usage at 80%" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "You have used 80% of your MapsHQ API requests",
+  "text": 
+"Your team has used 80,000 of the 100,000 API requests included in the MapsHQ Free plan this month (80%).
+
+When the allowance is used up, further API requests are refused with HTTP 429 (quota_exceeded) until it renews on February 1, 2027. Upgrade to keep serving past it.
+
+Compare plans: <app>/pricing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "usage at 100%, Free" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "You have used all your MapsHQ API requests this month",
+  "text": 
+"Your team has used 100,000 of the 100,000 API requests included in the MapsHQ Free plan this month (100%).
+
+Further API requests are refused with HTTP 429 (quota_exceeded) until the allowance renews on February 1, 2027. Upgrading restores service at once.
+
+Compare plans: <app>/pricing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "usage at 100%, overage" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Your MapsHQ API requests are past this month's allowance",
+  "text": 
+"Your team has used 100,000 of the 100,000 API requests included in the MapsHQ Pro plan this month (100%).
+
+Your API keeps serving. API requests past the allowance are billed at $0.50 per 1,000 API requests on your next invoice.
+
+At this month's pace that is about 20,000 API requests over, roughly $10.00, by February 1, 2027.
+
+See usage and billing: <app>/dashboard/billing"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key created" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "New API key in Storefront",
+  "text": 
+"A secret API key, "Checkout" (secret, …wxYz), was created in Storefront.
+
+If nobody on your team expected it, revoke it from the dashboard. The audit log shows who made the change.
+
+Review API keys: <app>/dashboard/keys"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key updated" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "API key …wxYz changed in Storefront",
+  "text": 
+"The scopes, allowed origins of API key "Checkout" (secret, …wxYz) in Storefront changed.
+
+It takes effect everywhere within a minute. The audit log shows who made the change.
+
+Review API keys: <app>/dashboard/keys"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key rotated" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "API key …1234 rotated in Storefront",
+  "text": 
+"API key "Checkout" in Storefront was rotated. The new key ends in …wxYz.
+
+The previous key, …1234, keeps working until Sat, 16 Jan 2027 10:00:00 GMT, then stops. Move your clients to the new key before then. The audit log shows who made the change.
+
+Review API keys: <app>/dashboard/keys"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key revoked" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "API key …wxYz revoked in Storefront",
+  "text": 
+"API key "Checkout" (secret, …wxYz) in Storefront was revoked. Requests that use it are refused.
+
+The audit log shows who made the change.
+
+Review API keys: <app>/dashboard/keys"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key suspended for abuse" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: your API key "Public site" is suspended",
+  "text": 
+"We suspended your API key "Public site" because its requests looked like an attempt to copy our address data rather than to look up addresses: most requests began with a prefix not seen before; requests walked consecutive house numbers on one street; suggest calls carried no session and nothing was retrieved.
+
+Bulk copying is not allowed under the acceptable use policy. Requests with this key are refused with \`key_suspended\` until it is reinstated; your other keys keep working.
+
+If this was a mistake, for example a test that replayed a list of addresses, reply to this email and tell us what the key is used for, and we will review it. If you need many addresses geocoded at once, tell us that too."
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "key reinstated" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: your API key "Public site" works again",
+  "text": 
+"We reviewed the suspension of your API key "Public site" and reinstated it. Requests with it are accepted again, at the usual rate limit, within a minute.
+
+Thank you for your patience. If you plan another run that looks up many addresses in sequence, tell us beforehand, or use batch geocoding."
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "two-factor on" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: Two-factor authentication is on",
+  "text": 
+"Two-factor authentication was turned on for your MapsHQ account. Signing in now asks for a code from your authenticator app.
+
+This happened on January 15, 2027 at 10:00 AM UTC.
+
+If this was you, there is nothing to do. If it was not, change your password and review your security settings now: someone else may be signed in to your account.
+
+Review security settings: <app>/dashboard/settings/security"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "two-factor off" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: Two-factor authentication is off",
+  "text": 
+"Two-factor authentication was turned off for your MapsHQ account. Signing in now needs only your password.
+
+This happened on January 15, 2027 at 10:00 AM UTC.
+
+If this was you, there is nothing to do. If it was not, change your password and review your security settings now: someone else may be signed in to your account.
+
+Review security settings: <app>/dashboard/settings/security"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "recovery codes" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: New recovery codes were made",
+  "text": 
+"New two-factor recovery codes were made for your MapsHQ account. The ones you had before no longer work.
+
+This happened on January 15, 2027 at 10:00 AM UTC.
+
+If this was you, there is nothing to do. If it was not, change your password and review your security settings now: someone else may be signed in to your account.
+
+Review security settings: <app>/dashboard/settings/security"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "passkey added" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: A passkey was added",
+  "text": 
+"A passkey was added to your MapsHQ account. It can be used to sign in without your password.
+
+This happened on January 15, 2027 at 10:00 AM UTC.
+
+If this was you, there is nothing to do. If it was not, change your password and review your security settings now: someone else may be signed in to your account.
+
+Review security settings: <app>/dashboard/settings/security"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "passkey removed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "MapsHQ: A passkey was removed",
+  "text": 
+"A passkey was removed from your MapsHQ account. It can no longer be used to sign in.
+
+This happened on January 15, 2027 at 10:00 AM UTC.
+
+If this was you, there is nothing to do. If it was not, change your password and review your security settings now: someone else may be signed in to your account.
+
+Review security settings: <app>/dashboard/settings/security"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "batch completed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Batch b_01 finished: 987 of 1,000 rows matched",
+  "text": 
+"The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address.
+
+Download the results from the dashboard, or from GET /v1/batch/b_01/results with a secret key of the project. They are kept for the retention period shown there, then deleted.
+
+Download the results: <app>/dashboard/batches#b_01"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "batch failed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "Batch b_02 failed after 400 of 1,000 rows",
+  "text": 
+"The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried.
+
+The 600 rows it never ran went back to this month's allowance. The rows it did run are in its results file, and you can submit the rest as a new batch.
+
+View the batch: <app>/dashboard/batches#b_02"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "webhook endpoint switched off" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "subject": "A MapsHQ webhook endpoint was switched off",
+  "text": 
+"MapsHQ stopped sending events to https://example.test/hooks after 20 failed deliveries in a row.
+
+While it is off, new events are not sent to it. Fix the receiver at example.test, switch the endpoint back on, and send any events it missed again from its delivery log.
+
+Review webhook endpoints: <app>/dashboard/webhooks"
+,
+}
+`;

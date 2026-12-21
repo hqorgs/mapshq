@@ -28,7 +28,7 @@ export function paymentFailed(facts: PaymentFailedFacts): NotificationPayload {
     ? `Your plan keeps working while we retry. The next attempt is on ${day(facts.nextAttempt)}. Updating your payment method now avoids any interruption.`
     : `We have stopped retrying, so your team is now on the Free plan and its limits apply to every API key. Update your payment method and subscribe again to restore ${planName}.`)
   return {
-    subject: facts.nextAttempt ? `Action needed: your MapsHQ payment failed` : `Your MapsHQ ${planName} plan has ended`,
+    subject: facts.nextAttempt ? `Action needed: your MapsHQ payment failed` : `Your MapsHQ ${planName} plan ended: the payment did not go through`,
     body: paragraphs.join('\n\n'),
     action: { url: String(config.mapshq.quota.billingUrl), label: 'Update payment method' },
     data: { ...facts, nextAttempt: facts.nextAttempt?.toISOString() ?? null },
