@@ -1,5 +1,14 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, signOutStudio } from '../functions/native/session'
+import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedTheme } from './desktop/appearance'
+
+const scheme = state(desktopScheme())
+const lightThemeId = state(selectedTheme('light'))
+const darkThemeId = state(selectedTheme('dark'))
+const theme = derived(() => {
+  const s = scheme()
+  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
+})
 
 type Section = 'Overview' | 'Keys' | 'Playground' | 'Settings'
 
@@ -24,32 +33,6 @@ const sections: Array<{ id: Section, label: string, description: string }> = [
 ]
 
 const activeDescription = derived(() => sections.find(s => s.id === activeSection())?.description || '')
-
-const SECTION_ICONS: Record<Section, string> = {
-  Overview: 'chart.bar.xaxis',
-  Keys: 'key',
-  Playground: 'map',
-  Settings: 'gearshape',
-}
-
-/**
- * Craft's `Sidebar` is a native outline drawn from `sections`; it does not
- * render child views, so the navigation lives here as data.
- */
-const sidebarSections = [
-  {
-    id: 'studio',
-    header: 'MapsHQ',
-    items: sections.map(s => ({ id: s.id, label: s.label, icon: SECTION_ICONS[s.id] })),
-  },
-]
-
-function chooseSection(ev: unknown): void {
-  const value = typeof ev === 'string' ? ev : String((ev as { value?: unknown })?.value ?? '')
-  const section = sections.find(s => s.id === value)?.id
-  if (section)
-    openSectionScreen(section)
-}
 
 function selectSection(section: Section): void {
   activeSection.set(section)
@@ -123,39 +106,72 @@ onMount(async () => {
       void craft.desktop?.statusItem?.show('quick-geocode')
   })
 
+  const stopScheme = onDesktopScheme((next) => {
+    scheme.set(next)
+    lightThemeId.set(selectedTheme('light'))
+    darkThemeId.set(selectedTheme('dark'))
+  })
+
+  const stopThemeMsg = onDesktopThemeMessage((msg) => {
+    if (msg.type === 'mapshq:theme') {
+      lightThemeId.set(selectedTheme('light'))
+      darkThemeId.set(selectedTheme('dark'))
+    }
+  })
+
   onDestroy(() => {
+    stopScheme()
+    stopThemeMsg()
     stopCommand?.()
     stopShortcut?.()
   })
 })
 </script>
 
-<div data-native="SplitView" class="flex flex-1 flex-row">
-  <aside
-    data-native="Sidebar"
-    testID="studio-sidebar"
-    :sections="sidebarSections"
-    :selected="activeSection()"
-    :initialSize="220"
-    :minSize="180"
-    :maxSize="320"
-    @change="chooseSection($event)"
-  ></aside>
+<DesktopWindow testID="mapshq-main">
+  <DesktopLayout :style="theme().canvas">
+    <DesktopSidebar testID="studio-sidebar" class="w-[220px] justify-between pb-[14px] pt-[44px] px-[12px]">
+      <View class="flex-col">
+        <View class="flex-row items-center justify-between mb-[12px] px-[8px]">
+          <Text class="font-bold text-[15px]" :style="theme().text" :text="'MapsHQ'" />
+        </View>
+        <DesktopSidebarList>
+          <DesktopSidebarItem
+            :for="s in sections"
+            :key="s.id"
+            :testID="'nav-' + s.id.toLowerCase()"
+            class="h-[34px]"
+            :style="activeSection() === s.id ? theme().selection : theme().plain"
+            @click="openSectionScreen(s.id)"
+          >
+            <Image
+              :testID="'sidebar-icon-' + s.id.toLowerCase()"
+              :source="'bundle://sidebar/' + s.id.toLowerCase() + '.svg'"
+              class="shrink-0 h-[17px] w-[20px] rounded-[5px]"
+              :style="theme().sidebarIcon"
+              :accessibilityHidden="true"
+            />
+            <DesktopSidebarLabel :style="activeSection() === s.id ? theme().text : theme().sidebarText" :text="s.label" />
+          </DesktopSidebarItem>
+        </DesktopSidebarList>
+      </View>
+    </DesktopSidebar>
 
-  <div data-native="View" class="flex flex-1 gap-4 p-6">
-    <div data-native="View" class="flex flex-row gap-3 items-center">
-      <span data-native="Text" testID="studio-brand" class="flex-1 font-bold text-lg">MapsHQ Studio</span>
-      <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs opacity-75" :text="accountEmail()"></span>
-      <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
-    </div>
+    <DesktopPane testID="studio-workspace" class="flex flex-1 gap-4 p-6" :style="theme().pane">
+      <div data-native="View" class="flex flex-row gap-3 items-center">
+        <span data-native="Text" testID="studio-brand" class="flex-1 font-bold text-lg" :style="theme().text">MapsHQ Studio</span>
+        <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs" :style="theme().secondary" :text="accountEmail()"></span>
+        <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
+      </div>
 
-    <div data-native="ActivityIndicator" :if="checking()" testID="studio-loading" :animating="true"></div>
+      <div data-native="ActivityIndicator" :if="checking()" testID="studio-loading" :animating="true"></div>
 
-    <div data-native="View" :if="!checking()" class="flex flex-1 gap-3">
-      <span data-native="Text" testID="studio-active-heading" class="font-bold text-2xl" :text="activeSection()"></span>
-      <span data-native="Text" testID="studio-active-desc" class="text-sm opacity-75" :text="activeDescription()"></span>
-      <span data-native="Text" :if="statusMessage()" testID="studio-status" class="text-sm" :text="statusMessage()"></span>
-      <button data-native="Button" type="button" testID="studio-open-section" :text="'Open ' + activeSection()" @press="openSectionScreen(activeSection())"></button>
-    </div>
-  </div>
-</div>
+      <div data-native="View" :if="!checking()" class="flex flex-1 gap-3">
+        <span data-native="Text" testID="studio-active-heading" class="font-bold text-2xl" :style="theme().text" :text="activeSection()"></span>
+        <span data-native="Text" testID="studio-active-desc" class="text-sm" :style="theme().secondary" :text="activeDescription()"></span>
+        <span data-native="Text" :if="statusMessage()" testID="studio-status" class="text-sm" :style="theme().link" :text="statusMessage()"></span>
+        <button data-native="Button" type="button" testID="studio-open-section" :text="'Open ' + activeSection()" @press="openSectionScreen(activeSection())"></button>
+      </div>
+    </DesktopPane>
+  </DesktopLayout>
+</DesktopWindow>

@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  defaultThemes,
+  desktopTheme,
+  paletteFor,
+  selectedTheme,
+  selectTheme,
+  themeOptions,
+} from '../../resources/native/desktop/appearance'
+
+describe('MapsHQ desktop appearance', () => {
+  it('exposes the full 41-theme Rex catalog with MapsHQ glacial defaults', () => {
+    expect(defaultThemes).toEqual({ light: 'glacier-mint', dark: 'basalt-shore' })
+    expect(themeOptions('light').length).toBe(14)
+    expect(themeOptions('dark').length).toBe(27)
+    expect(paletteFor('light').id).toBe('glacier-mint')
+    expect(paletteFor('dark').id).toBe('basalt-shore')
+  })
+
+  it('persists light and dark theme choices independently', () => {
+    const store = new Map<string, string>()
+    const prevCraft = (globalThis as Record<string, any>).craft
+    const posted: Array<Record<string, unknown>> = []
+    ;(globalThis as Record<string, any>).craft = {
+      storage: {
+        getSync: (key: string) => store.get(key) ?? null,
+        setSync: (key: string, val: string) => { store.set(key, val) },
+      },
+      desktop: {
+        post: (payload: Record<string, unknown>) => { posted.push(payload) },
+      },
+    }
+    try {
+      expect(selectedTheme('light')).toBe('glacier-mint')
+      expect(selectedTheme('dark')).toBe('basalt-shore')
+      selectTheme('dark', 'ink-meridian')
+      expect(selectedTheme('dark')).toBe('ink-meridian')
+      expect(posted[0]).toEqual({ type: 'mapshq:theme', scheme: 'dark', id: 'ink-meridian' })
+      expect(desktopTheme('dark', 'ink-meridian').pane.backgroundColor).toContain('color(display-p3')
+    }
+    finally {
+      ;(globalThis as Record<string, any>).craft = prevCraft
+    }
+  })
+})

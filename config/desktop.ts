@@ -19,6 +19,7 @@ export default {
     nativeScreensDir: 'resources/native',
     nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings', 'QuickGeocode'],
     initialScreen: 'Main',
+    assets: { sidebar: 'resources/desktop/sidebar' },
     maps: true,
     shareStorage: { auth_token: 'auth.token' },
     statusItems: [
@@ -47,6 +48,8 @@ export default {
       height: 760,
       minWidth: 860,
       minHeight: 540,
+      titlebarStyle: 'transparent',
+      trafficLights: [16, 16],
     },
     privacy: {
       tracking: false,

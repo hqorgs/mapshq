@@ -1,5 +1,29 @@
 <script client>
 import type { QuickGeocodePrefs } from '../functions/native/session'
+import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedTheme, selectTheme, themeOptions } from './desktop/appearance'
+
+const scheme = state(desktopScheme())
+const lightThemeId = state(selectedTheme('light'))
+const darkThemeId = state(selectedTheme('dark'))
+const lightThemes = themeOptions('light')
+const darkThemes = themeOptions('dark')
+const theme = derived(() => {
+  const s = scheme()
+  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
+})
+
+function pickTheme(mode: 'light' | 'dark', event: unknown): void {
+  const raw = (event && typeof event === 'object' && 'value' in event)
+    ? String((event as { value?: unknown }).value ?? '')
+    : String(event ?? '')
+  if (!raw)
+    return
+  selectTheme(mode, raw)
+  if (mode === 'dark')
+    darkThemeId.set(selectedTheme('dark'))
+  else
+    lightThemeId.set(selectedTheme('light'))
+}
 import {
   createStudioApi,
   createStudioSession,
@@ -11,6 +35,30 @@ import {
   signOutStudio,
   studioBaseUrl,
 } from '../functions/native/session'
+import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedTheme, selectTheme, themeOptions } from './desktop/appearance'
+
+const scheme = state(desktopScheme())
+const lightThemeId = state(selectedTheme('light'))
+const darkThemeId = state(selectedTheme('dark'))
+const lightThemes = themeOptions('light')
+const darkThemes = themeOptions('dark')
+const theme = derived(() => {
+  const s = scheme()
+  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
+})
+
+function pickTheme(mode: 'light' | 'dark', event: unknown): void {
+  const raw = (event && typeof event === 'object' && 'value' in event)
+    ? String((event as { value?: unknown }).value ?? '')
+    : String(event ?? '')
+  if (!raw)
+    return
+  selectTheme(mode, raw)
+  if (mode === 'dark')
+    darkThemeId.set(selectedTheme('dark'))
+  else
+    lightThemeId.set(selectedTheme('light'))
+}
 
 const session = createStudioSession()
 const api = createStudioApi(session)
@@ -50,6 +98,21 @@ onMount(async () => {
     }
     catch {}
   }
+  const stopScheme = onDesktopScheme((next) => {
+    scheme.set(next)
+    lightThemeId.set(selectedTheme('light'))
+    darkThemeId.set(selectedTheme('dark'))
+  })
+  const stopThemeMsg = onDesktopThemeMessage((msg) => {
+    if (msg.type === 'mapshq:theme') {
+      lightThemeId.set(selectedTheme('light'))
+      darkThemeId.set(selectedTheme('dark'))
+    }
+  })
+  onDestroy(() => {
+    stopScheme()
+    stopThemeMsg()
+  })
 })
 
 /** Applies launch at login and says what the system answered, or '' when it is done. */
@@ -114,66 +177,94 @@ async function handleSignOut(): Promise<void> {
 }
 </script>
 
-<div data-native="ScrollView" class="flex flex-1 p-6">
-  <div data-native="View" class="gap-6 max-w-[560px]">
-    <span data-native="Text" testID="settings-title" class="font-bold text-2xl">Settings</span>
+<SettingsWindow title="MapsHQ Settings" initialPane="general" storageKey="mapshq-settings" :theme="theme()">
+  <template #sidebar>
+    <SettingsSidebarGroup>
+      <SettingsSidebarItem id="general" label="General" symbol="gearshape.fill" tone="grey" keywords="appearance theme light dark account sign out" />
+      <SettingsSidebarItem id="geocode" label="Quick Geocode" symbol="map.fill" tone="teal" keywords="hotkey copy format country bias login" />
+    </SettingsSidebarGroup>
+  </template>
 
-    <div data-native="View" class="gap-2">
-      <span data-native="Text" class="font-semibold text-base">Account</span>
-      <span data-native="Text" testID="settings-email" class="text-sm" :text="accountEmail()"></span>
-      <span data-native="Text" testID="settings-api-url" class="text-xs opacity-75" :text="apiHostLabel()"></span>
-      <button data-native="Button" type="button" testID="settings-signout" @press="handleSignOut()">Sign Out</button>
-    </div>
+  <SettingsPane id="general" title="General" :active="true" keywords="appearance theme light dark account">
+    <SettingsPaneHeader
+      symbol="map.fill"
+      tone="teal"
+      title="MapsHQ Studio"
+      description="Account details and light/dark Rex desktop themes (map tile styles stay independent)."
+    />
 
-    <div data-native="View" class="gap-3">
-      <span data-native="Text" class="font-semibold text-base">Quick Geocode</span>
+    <SettingsGroup header="Appearance" footer="Applies immediately across MapsHQ Studio windows and follows macOS Light and Dark Mode.">
+      <SettingsRow label="Light theme" description="Used when macOS is in Light Mode." symbol="sun.max.fill" tone="orange" setting="light-theme" keywords="theme light appearance rex">
+        <Picker testID="light-theme" :options="lightThemes" :value="lightThemeId()" @change="pickTheme('light', $event)" />
+      </SettingsRow>
+      <SettingsRow label="Dark theme" description="Used when macOS is in Dark Mode." symbol="moon.fill" tone="indigo" setting="dark-theme" keywords="theme dark appearance rex">
+        <Picker testID="dark-theme" :options="darkThemes" :value="darkThemeId()" @change="pickTheme('dark', $event)" />
+      </SettingsRow>
+    </SettingsGroup>
 
-      <div data-native="View" class="gap-1">
-        <span data-native="Text" class="font-medium text-xs">Global hotkey</span>
-        <input
-          data-native="TextInput"
+    <SettingsGroup header="Account">
+      <SettingsRow label="Signed-in account" :description="apiHostLabel()" setting="account">
+        <View class="flex-row items-center gap-[8px]">
+          <Text testID="settings-title" class="text-[12px] font-medium" style="color: label" :text="accountEmail()" />
+          <Text testID="settings-email" class="text-[11px]" style="color: secondaryLabel" :text="accountEmail()" />
+          <Text testID="settings-api-url" class="text-[11px]" style="color: secondaryLabel" :text="apiHostLabel()" />
+          <Button testID="settings-signout" title="Sign Out" @press="handleSignOut()" />
+        </View>
+      </SettingsRow>
+    </SettingsGroup>
+  </SettingsPane>
+
+  <SettingsPane id="geocode" title="Quick Geocode" keywords="hotkey copy format country bias login">
+    <SettingsPaneHeader
+      symbol="magnifyingglass.circle.fill"
+      tone="blue"
+      title="Quick Geocode"
+      description="Global hotkey, clipboard output format, country bias, and login startup."
+    />
+
+    <SettingsGroup header="Preferences" :footer="notice() || 'Saved locally for Quick Geocode.'">
+      <SettingsRow label="Global hotkey" setting="hotkey">
+        <TextInput
           testID="settings-hotkey"
+          class="w-[200px] h-[28px] px-[8px] rounded-[6px] border text-[12px]"
+          style="border-color: separator"
           :value="hotkey()"
           placeholder="cmd+shift+space"
           @input="hotkey.set(nativeInputText($event))"
         />
-      </div>
-
-      <div data-native="View" class="gap-1">
-        <span data-native="Text" class="font-medium text-xs">Default copy format</span>
-        <div
-          data-native="Picker"
+      </SettingsRow>
+      <SettingsRow label="Default copy format" setting="copy-format">
+        <Picker
           testID="settings-copy-format"
-          :items="copyFormatOptions"
-          :selectedValue="copyFormat()"
-          @change="setCopyFormat($event)"
-        ></div>
-      </div>
-
-      <div data-native="View" class="gap-1">
-        <span data-native="Text" class="font-medium text-xs">Default country bias (ISO-2, comma-separated)</span>
-        <input
-          data-native="TextInput"
+          :options="copyFormatOptions"
+          :value="copyFormat()"
+          @change="setCopyFormat(typeof $event === 'string' ? $event : String(($event as any)?.value ?? ''))"
+        />
+      </SettingsRow>
+      <SettingsRow label="Default country bias" description="ISO-2, comma-separated" setting="country-bias">
+        <TextInput
           testID="settings-country-bias"
+          class="w-[200px] h-[28px] px-[8px] rounded-[6px] border text-[12px]"
+          style="border-color: separator"
           :value="countryBias()"
           placeholder="US,GB,DE"
           @input="countryBias.set(nativeInputText($event))"
         />
-      </div>
-
-      <div data-native="View" class="flex flex-row items-center justify-between">
-        <span data-native="Text" class="text-sm">Launch at login</span>
-        <div
-          data-native="Switch"
-          role="switch"
+      </SettingsRow>
+      <SettingsRow label="Launch at login" setting="launch-login">
+        <Switch
+          variant="mac"
           testID="settings-launch-login"
-          :value="launchAtLogin()"
+          :checked="launchAtLogin()"
           @change="setLaunchAtLogin($event)"
-        ></div>
-      </div>
-
-      <button data-native="Button" type="button" testID="settings-save" @press="handleSavePrefs()">Save Preferences</button>
-      <span data-native="Text" :if="notice()" testID="settings-notice" class="text-xs" :text="notice()"></span>
-    </div>
-  </div>
-</div>
+        />
+      </SettingsRow>
+      <SettingsRow label="Save" :description="notice()" setting="save">
+        <View class="flex-row items-center gap-[8px]">
+          <Text :if="notice()" testID="settings-notice" class="text-[11px]" style="color: secondaryLabel" :text="notice()" />
+          <Button testID="settings-save" variant="primary" title="Save Preferences" @press="handleSavePrefs()" />
+        </View>
+      </SettingsRow>
+    </SettingsGroup>
+  </SettingsPane>
+</SettingsWindow>
