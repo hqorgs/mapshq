@@ -208,6 +208,8 @@ export const tsCloud: TsCloudConfig = {
         DB_CONNECTION: 'postgres',
         CACHE_DRIVER: 'redis',
         QUEUE_DRIVER: 'database',
+        // Unread: config/cache.ts fixes the cache prefix, so every box shares one namespace in the
+        // primary's Redis (quota admissions, entitlements). State about one box carries its region.
         CACHE_PREFIX: 'mapshq:eu:cache',
         QUEUE_PREFIX: 'mapshq:eu:queue',
         DB_POOL_MAX: '5',
@@ -221,6 +223,9 @@ export const tsCloud: TsCloudConfig = {
         MAPS_STORE_PATH: '/data/maps/current',
         MAPS_REGION: 'eu-central-1',
         MAPS_REPLICA_ROLE: 'replica',
+        // DB_HOST and REDIS_URL are the primary's, over the private link (ADR 0002, #99):
+        // set as secrets, never here. Quota admissions cross it in blocks of this many units.
+        MAPS_METERING_LEASE_SIZE: '50',
       },
     },
   },

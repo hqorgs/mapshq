@@ -711,6 +711,11 @@ const envSchema = defineEnv({
     default: 10,
   },
 
+  MAPS_METERING_LEASE_SIZE: {
+    validation: schema.number(),
+    default: 10,
+  },
+
   // Request logs (#102, config/mapshq.ts `logging`): the share of ordinary answers
   // logged, the time past which every answer is, and the most lines a minute.
   MAPS_LOG_SAMPLE_RATE: {

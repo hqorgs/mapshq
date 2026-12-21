@@ -178,6 +178,7 @@ export const usageCounter: UsageCounter = createCounter({
   period: 'month',
   flushMs: flushMs(),
   sharedStore: cacheAdmissionStore,
+  leaseSize: Math.max(1, Math.floor(Number(config.mapshq.metering.leaseSize ?? 10))),
 })
 
 export const dailyCounter: UsageCounter = createCounter({
