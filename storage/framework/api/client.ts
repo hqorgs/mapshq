@@ -2474,6 +2474,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dev/emails
+   */
+  getDevEmails(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dev/emails", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dev/emails/{name}
+   */
+  getDevEmailsName(input: { "name": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dev/emails/{name}", input ?? {}, [{"name":"name","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/devices/
    */
   getDevices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {

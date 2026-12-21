@@ -327,6 +327,10 @@ route.get('/internal/release/prepare', 'Actions/Internal/ReleasePrepareStatusAct
 route.post('/internal/release/switch', 'Actions/Internal/SwitchReleaseAction').skipCsrf().monitor(false)
 route.post('/internal/release/rollback', 'Actions/Internal/RollbackReleaseAction').skipCsrf().monitor(false)
 
+// Customer email previews (#105): answer only in local development, 404 everywhere else.
+route.get('/dev/emails', 'Actions/Dev/EmailPreviewIndexAction').monitor(false)
+route.get('/dev/emails/{name}', 'Actions/Dev/EmailPreviewAction').monitor(false)
+
 // StatusHQ incidents, pushed to the companion app (#137): its webhook channel, a bearer secret.
 route.post('/webhooks/statushq', 'Actions/Status/StatusHqWebhookAction').skipCsrf()
 

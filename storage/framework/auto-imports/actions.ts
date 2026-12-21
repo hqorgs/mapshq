@@ -83,6 +83,8 @@ export const actions = {
   'Actions/Datasets/DatasetsAction': '../../../app/Actions/Datasets/DatasetsAction.ts',
   'Actions/Datasets/ImportDatasetAction': '../../../app/Actions/Datasets/ImportDatasetAction.ts',
   'Actions/Desktop/UpdateFeedAction': '../../../app/Actions/Desktop/UpdateFeedAction.ts',
+  'Actions/Dev/EmailPreviewAction': '../../../app/Actions/Dev/EmailPreviewAction.ts',
+  'Actions/Dev/EmailPreviewIndexAction': '../../../app/Actions/Dev/EmailPreviewIndexAction.ts',
   'Actions/Device/RegisterDeviceAction': '../../../app/Actions/Device/RegisterDeviceAction.ts',
   'Actions/Exports/DownloadExportAction': '../../../app/Actions/Exports/DownloadExportAction.ts',
   'Actions/Exports/ExportsAction': '../../../app/Actions/Exports/ExportsAction.ts',
