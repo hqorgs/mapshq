@@ -92,6 +92,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
   <div><dt class="text-fg-muted text-sm">Trigger</dt><dd class="mt-1 text-fg" data-admin="trigger">{{ build.trigger === 'refresh' ? 'Scheduled refresh' : 'Manual' }}</dd></div>
   @if(build.cancelledAt)<div><dt class="text-fg-muted text-sm">Cancelled</dt><dd class="mt-1 text-fg" data-admin="cancelled">{{ when(build.cancelledAt) }}</dd></div>@endif
 </dl>
+@if(build.builder)
+  <Section id="builder" title="Builder machine" width="prose">
+    <p class="text-fg" data-admin="builder"><span class="font-mono">{{ build.builder.machine }}</span>@if(build.builder.heartbeat), last heard {{ when(build.builder.heartbeat.at) }} ({{ build.builder.heartbeat.state.toLowerCase() }})@else, not heard from yet@endif</p>
+    @if(build.builder.heartbeat && build.builder.heartbeat.tail.length)
+      <pre class="overflow-x-auto mt-3 p-4 text-fg text-xs bg-panel border border-line rounded-panel" data-admin="builder-tail">{{ build.builder.heartbeat.tail.join('\n') }}</pre>
+    @endif
+  </Section>
+@endif
 @if(build.error)
   <pre class="overflow-x-auto p-4 text-red-700 text-sm whitespace-pre-wrap dark:text-red-400 bg-red-500/5 border border-red-500/20 rounded-panel" data-admin="error">{{ build.error }}</pre>
 @endif

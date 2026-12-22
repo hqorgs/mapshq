@@ -36,7 +36,9 @@ cloud job:status index-build --run <run>      # one run
 cloud job:logs index-build --run <run> --full # the whole log, once the run ended
 ```
 
-The admin builds page shows the build row: `staging` while the machine works, then the outcome.
+The admin builds page shows the build row: `staging` while the machine works, then the outcome. It
+also shows the machine, when it last reported and its last ten log lines, copied from the run's
+heartbeat every ten minutes. A machine silent for 90 minutes is terminated.
 A full build of all launch countries takes about three hours (the US alone about an hour).
 
 ## When it ends

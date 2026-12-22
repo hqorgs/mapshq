@@ -1,9 +1,11 @@
 import type { JobMachineApi } from '@stacksjs/ts-cloud/drivers'
+import { jobRunKeys } from '@stacksjs/ts-cloud/drivers'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import { builderJob, mirrorRun, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
+import { buildDetail } from '../../app/Admin/pipeline'
+import { builderJob, mirrorHeartbeats, mirrorRun, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
 import IndexBuild from '../../app/Models/IndexBuild'
 
 const OPS = 'ops@example.test'
@@ -120,6 +122,27 @@ describe('remote builds: recording the outcome (#38, #42)', () => {
     return build.id as number
   }
   const keyOf = (runId: string) => `${builderJob({ release: 'x' }).artifact.prefix}/${runId}/builds.json`
+
+  it('copies a running machine\'s heartbeat onto its build, and leaves a finished or unread one alone', async () => {
+    const { api, objects } = fakeApi()
+    const job = builderJob({ release: 'remote-beat' })
+    const id = await started('remote-beat', 'run-beat')
+    const silent = await started('remote-silent', 'run-silent')
+    const beat = { state: 'RUNNING', job: 'index-build', runId: 'run-beat', tail: Array.from({ length: 14 }, (_, i) => `line ${i}`), updatedAt: '2026-12-11T18:05:00Z' }
+    objects.set(jobRunKeys(job, 'run-beat').status, JSON.stringify(beat))
+
+    expect(await mirrorHeartbeats(api, job)).toBe(1)
+    const kept = JSON.parse(String(IndexBuild.find(id)!.builderHeartbeat)) as { at: string, state: string, tail: string[] }
+    expect(kept).toMatchObject({ at: '2026-12-11T18:05:00Z', state: 'RUNNING' })
+    expect(kept.tail).toEqual(Array.from({ length: 10 }, (_, i) => `line ${i + 4}`))
+    expect(IndexBuild.find(silent)!.builderHeartbeat).toBeNull()
+    expect((await buildDetail(id))!.builder).toEqual({ machine: 'i-builder m7gd.4xlarge on-demand', heartbeat: kept as never })
+
+    // A bucket that does not answer must not keep the reaper from judging the run.
+    expect(await mirrorHeartbeats({ ...api, store: { ...api.store, read: async () => { throw new Error('bucket down') } } }, job)).toBe(0)
+    for (const build of [id, silent]) await IndexBuild.find(build)!.update({ finishedAt: new Date().toISOString() })
+    expect(await mirrorHeartbeats(api, job)).toBe(0)
+  })
 
   it('mirrors a gate-passed upload, reports it, and publishes it only when publish is auto', async () => {
     mailFake()

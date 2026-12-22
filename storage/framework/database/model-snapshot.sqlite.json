@@ -653,6 +653,14 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 128
+          },
+          {
+            "name": "builder_heartbeat",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -7069,7 +7077,7 @@
       }
     ]
   },
-  "hash": "92febb2822ffbcefedfb3353768423bfb9e0535c9b48194867d3edfd23fe723d",
+  "hash": "94612ccce7a1d013d15e64a911df2db1fd906f708128318085bf2af28515c605",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-22T20:56:53.947Z"
+  "updatedAt": "2026-12-22T21:11:51.881Z"
 }

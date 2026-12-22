@@ -52,5 +52,7 @@ export default defineModel({
     builderRun: { required: false, fillable: true, validation: { rule: schema.string().max(64) }, factory: () => null },
     // The machine it ran on: instance id, type and market (`i-0a73... m7gd.4xlarge on-demand`).
     builderMachine: { required: false, fillable: true, validation: { rule: schema.string().max(128) }, factory: () => null },
+    // The machine's last heartbeat (app/Data/RemoteBuild.ts `BuilderHeartbeat`): when it reported and the last lines it logged.
+    builderHeartbeat: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
   },
 } as const)

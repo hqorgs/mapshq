@@ -17,13 +17,13 @@
  * `config.mapshq.refresh.publish` is `auto` (PublishReleaseJob), or waits for
  * `buddy maps:publish --release <id>`. Every outcome is mailed to ops.
  */
-import type { JobMachineApi, JobReapEvent, JobReapReport, ResolvedJobMachine } from '@stacksjs/ts-cloud/drivers'
+import type { JobMachineApi, JobReapEvent, JobReapReport, JobStatus, ResolvedJobMachine } from '@stacksjs/ts-cloud/drivers'
 import type { Build } from './BuildProgress'
 import type { BuildStatus } from './BuildState'
 import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
-import { awsJobMachineApi, jobRunKeys, launchJobMachine, readJobLog, reapJobMachines, resolveJobMachine } from '@stacksjs/ts-cloud/drivers'
+import { awsJobMachineApi, jobRunKeys, launchJobMachine, readJobLog, readJobRun, reapJobMachines, resolveJobMachine } from '@stacksjs/ts-cloud/drivers'
 import { tsCloud } from '../../config/cloud'
 import IndexBuild from '../Models/IndexBuild'
 import { dbJson } from '../Support/dbValues'
@@ -177,6 +177,40 @@ export async function mirrorStatus(build: Build, target: BuildStatus): Promise<v
   await loadBuild(build.id as number).update({ status: target })
 }
 
+/** What the builder machine last said about a run, kept on its build (`index_builds.builder_heartbeat`). */
+export interface BuilderHeartbeat {
+  at: string
+  state: JobStatus['state']
+  /** The last lines of the run's log, oldest first. */
+  tail: string[]
+}
+
+/** Lines of a heartbeat's tail kept on the build. */
+const HEARTBEAT_LINES = 10
+
+/**
+ * Copy each unfinished run's heartbeat onto its build, so the build page says
+ * when the machine last reported and what it was doing. A run that cannot be
+ * read is logged and left: the reaper must still get to judge it.
+ */
+export async function mirrorHeartbeats(api: JobMachineApi, job: ResolvedJobMachine): Promise<number> {
+  let mirrored = 0
+  for (const build of IndexBuild.whereNotNull('builder_run').whereNull('finished_at').get() as Build[]) {
+    try {
+      const run = await readJobRun(api.store, job, String(build.builderRun))
+      if (!run)
+        continue
+      const beat: BuilderHeartbeat = { at: run.updatedAt, state: run.state, tail: (run.tail ?? (run.line ? [run.line] : [])).slice(-HEARTBEAT_LINES) }
+      await build.update({ builderHeartbeat: JSON.stringify(beat) })
+      mirrored++
+    }
+    catch (error) {
+      log.warn(`[builder] could not read the heartbeat of run ${build.builderRun} (${build.release}): ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  return mirrored
+}
+
 export interface MirroredOutcome {
   release: string
   status: BuildStatus
@@ -237,6 +271,7 @@ export async function mirrorRun(event: JobReapEvent, api: JobMachineApi, job: Re
 export async function reapRemoteBuilds(onPublish: (release: string) => Promise<void>, api?: JobMachineApi): Promise<JobReapReport> {
   const job = resolveJobMachine(tsCloud, BUILDER_JOB)
   const machineApi = api ?? await awsJobMachineApi(job)
+  await mirrorHeartbeats(machineApi, job)
   return reapJobMachines(machineApi, [job], async (event) => {
     const outcome = await mirrorRun(event, machineApi, job)
     if (outcome?.publish)

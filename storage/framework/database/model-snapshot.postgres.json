@@ -2836,6 +2836,14 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 128
+          },
+          {
+            "name": "builder_heartbeat",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -7115,7 +7123,7 @@
       }
     ]
   },
-  "hash": "5c9db7c5f8cbe44f9d54fa128c01b2007bb3140b6099bfd9ae92dcf8c7be1178",
+  "hash": "9c4004bd5a60d13bc70c28f7f61ef7f02d60c003c59320ee8920031945d91f9d",
   "dialect": "postgres",
-  "updatedAt": "2026-12-22T20:57:02.004Z"
+  "updatedAt": "2026-12-22T21:11:52.152Z"
 }

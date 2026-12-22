@@ -1205,6 +1205,7 @@ declare module '@stacksjs/database' {
       report: unknown
       builder_run: string
       builder_machine: string
+      builder_heartbeat: unknown
     }
     job_batches: {
       // columns

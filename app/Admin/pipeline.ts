@@ -9,6 +9,7 @@
 import type { BuildSteps } from '../Data/BuildProgress'
 import type { BuildReport } from '../Data/BuildReport'
 import type { GateReport } from '../Data/Gate'
+import type { BuilderHeartbeat } from '../Data/RemoteBuild'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { COVERAGE_LEVEL_RANK } from '../Coverage/level'
@@ -80,6 +81,8 @@ export interface BuildDetail extends BuildSummary {
   /** The published build the coverage is compared with. */
   comparedWith: { id: number, release: string } | null
   idStability: unknown
+  /** The rented machine the build ran on (#38) and its last heartbeat; null for a build on this host. */
+  builder: { machine: string, heartbeat: BuilderHeartbeat | null } | null
   /** The release gate's report (#40, `GateReport`), when the build was gated. */
   gate: GateReport | null
   /** The build report (#42, `BuildReport`), written when the build stopped. */
@@ -120,6 +123,8 @@ interface BuildRow {
   id_stability: string | null
   trigger: string
   cancelled_at: string | null
+  builder_machine: string | null
+  builder_heartbeat: unknown
   gate: string | null
   report: string | null
 }
@@ -177,7 +182,7 @@ function summarize(row: BuildRow, sources: Map<number, SourceReleaseRef[]>, arti
   }
 }
 
-const BUILD_COLUMNS = ['id', 'release', 'status', 'started_at', 'finished_at', 'steps', 'error', 'id_stability', 'trigger', 'cancelled_at'] as const
+const BUILD_COLUMNS = ['id', 'release', 'status', 'started_at', 'finished_at', 'steps', 'error', 'id_stability', 'trigger', 'cancelled_at', 'builder_machine', 'builder_heartbeat'] as const
 
 /** The most recent builds, newest first. */
 export async function listBuilds(limit = 50, now = Date.now()): Promise<BuildSummary[]> {
@@ -255,6 +260,7 @@ export async function buildDetail(id: number, now = Date.now()): Promise<BuildDe
     coverage: compareCoverage(current, previous),
     comparedWith: baseline,
     idStability: dbJson(row.id_stability) ?? null,
+    builder: row.builder_machine ? { machine: row.builder_machine, heartbeat: (dbJson(row.builder_heartbeat) ?? null) as BuilderHeartbeat | null } : null,
     gate: (dbJson(row.gate) ?? null) as GateReport | null,
     report: (dbJson(row.report) ?? null) as BuildReport | null,
     actions: actions.map((a) => {
