@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GlobalRegistrator } from 'very-happy-dom'
+import searchConfig from '../../config/search-engine'
 import { bootContractApp, routerFetch } from '../fixtures/contract'
 
 /**
@@ -11,6 +12,8 @@ import { bootContractApp, routerFetch } from '../fixtures/contract'
 
 const KEEP = ['Request', 'Response', 'Headers', 'URL', 'URLSearchParams', 'AbortController', 'AbortSignal'] as const
 const kept = Object.fromEntries([...KEEP, 'fetch'].map(name => [name, (globalThis as Record<string, unknown>)[name]]))
+const { protocol, host, port } = searchConfig.typesense!
+const searchEngine = `${protocol}://${host}:${port}/`
 const requested: string[] = []
 let app: Awaited<ReturnType<typeof bootContractApp>>
 
@@ -19,7 +22,11 @@ beforeAll(async () => {
   GlobalRegistrator.register()
   Object.assign(globalThis, kept, {
     fetch: ((input: string | URL | Request, init?: RequestInit) => {
-      requested.push(input instanceof Request ? input.url : String(input))
+      const url = input instanceof Request ? input.url : String(input)
+      // The app runs in this process too, and indexes its own models: that is not the widget asking.
+      if (url.startsWith(searchEngine))
+        return (kept.fetch as typeof fetch)(input, init)
+      requested.push(url)
       return routerFetch(input, init)
     }) as typeof fetch,
   })
