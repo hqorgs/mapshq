@@ -47,7 +47,7 @@ is traffic (`docs/operations/logging.md`).
 ### At the edge
 
 In front of the API, a Cloudflare Worker answers repeats from the data centre nearest the caller
-(#62, [ADR 0011](../adr/0011-api-edge-cache.md)). It checks the key before answering: the key must be
+(#62, [ADR 0011](https://github.com/hqorgs/mapshq/blob/main/docs/adr/0011-api-edge-cache.md)). It checks the key before answering: the key must be
 known to it, a publishable key must come from one of its origins, and a secret key must not come from
 a browser. Every answer it serves is passed on to the API in the background, which checks limits and
 bills it exactly as if the API had answered it. A key the API refuses stops being answered at the edge.

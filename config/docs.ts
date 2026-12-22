@@ -19,7 +19,8 @@ const siteUrl = appUrl && !/^https?:\/\//.test(appUrl) ? `https://${appUrl}` : a
 /**
  * The public documentation's information architecture (#118). `docs/` also
  * holds internal decision records, runbooks and operations notes; only the
- * pages linked here are the customer documentation.
+ * pages linked here are the customer documentation, and `srcExclude` keeps the
+ * internal ones out of the site, its search and its sitemap.
  */
 const sidebar = [
   {
@@ -95,6 +96,23 @@ const config: BunPressOptions = {
   description: 'Maps, search and routing for North America and Europe: tiles, geocoding, directions and location data.',
   docsDir: './docs',
   outDir: './dist/docs',
+  srcExclude: [
+    'adr/**',
+    'benchmarks/**',
+    'data/**',
+    'native/**',
+    'operations/**',
+    'privacy/**',
+    'runbooks/**',
+    'development.md',
+    'quality.md',
+    'testing.md',
+    'security/claims.md',
+    'security/hardening-checklist.md',
+    'security/waf-rules.md',
+    'tiles/fonts.md',
+    'tiles/sprites.md',
+  ],
   darkMode: 'auto',
 
   // The same cookie-free AnalyticsHQ tag the app's pages carry (#103), so the
