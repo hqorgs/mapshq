@@ -20,7 +20,7 @@
  * `latest.json`.
  */
 
-import type { CoverageQaReport, RoundTripSettings, TrendPoint } from '../Coverage/qa'
+import type { CoverageQaInput, CoverageQaReport, RoundTripSettings, TrendPoint } from '../Coverage/qa'
 import type { GoldenReport, GoldenRow, GoldenSearch, GoldenThresholds, GoldenVerdict } from '../Search/golden'
 import type { StreetIndex } from '../Search/StreetIndex'
 import type { CountryCounts, ReleaseManifest } from './Manifest'
@@ -246,6 +246,8 @@ export interface CoverageGateInput {
   settings: RoundTripSettings
   /** Earlier builds' figures per country, newest first. */
   history?: Readonly<Record<string, TrendPoint[]>>
+  /** The build's figures per state or Land, for a country measured by region. */
+  regions?: CoverageQaInput['regions']
 }
 
 export interface GateInput {
@@ -305,6 +307,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
             search: (q, country) => search(q, { countries: [country] }),
             settings: input.coverage.settings,
             history: input.coverage.history,
+            regions: input.coverage.regions,
             now: input.now,
           })
         }

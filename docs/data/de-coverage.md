@@ -32,7 +32,7 @@ Licence rows refer to [docs/legal/data-licences.md](../legal/data-licences.md):
 
 ## Per-Land measurement and German normalization
 
-- `analyzeDeLandCoverage()` and `rankDeLandShortfalls()` (`app/Data/sources/de-coverage.ts`) measure staged rows per Land against Destatis household baselines.
+- Every build measures each Land's conflated addresses against its Destatis households (`app/Coverage/regions.ts`), keeps the figures on the build and shows them, least covered first, on the public [German coverage page](https://mapshq.org/coverage/de).
 - German street normalization is verified in `tests/data/de-coverage.test.ts` and `tests/unit/search/profiles/de.test.ts`:
   - `ß` folds deterministically to `ss` (`Friedrichstraße` ≡ `Friedrichstrasse`),
   - German diacritics (`ä`, `ö`, `ü`) fold consistently in `foldText()`,

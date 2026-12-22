@@ -268,6 +268,14 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "regions",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -7061,7 +7069,7 @@
       }
     ]
   },
-  "hash": "fa2fa0151eb5fc869bcdbc55d3520ba4f3b4faed828339222b44c059495a3e25",
+  "hash": "92febb2822ffbcefedfb3353768423bfb9e0535c9b48194867d3edfd23fe723d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T08:41:43.820Z"
+  "updatedAt": "2026-12-22T20:56:53.947Z"
 }

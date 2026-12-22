@@ -40,6 +40,8 @@ const stats = country
 const roundTrip = country?.roundTrip ?? null
 const percentFormat = new Intl.NumberFormat(tr.tag, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const percent = (n: number) => percentFormat.format(n)
+const ratio = new Intl.NumberFormat(tr.tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const regionRows = (country?.regionCoverage ?? []).map(r => ({ ...r, addressesText: count(r.addresses), homesText: count(r.homes), ratioText: ratio.format(r.ratio) }))
 const playground = (q: string) => `/dashboard/playground?q=${encodeURIComponent(q)}`
 
 function escape(text: string): string {
@@ -126,6 +128,33 @@ const reportLine = country
           <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.expectedLevel).label }}@if(region.note). {{ region.note }}@endif</li>
         @endforeach
       </ul>
+    </Section>
+  @endif
+
+  @if(regionRows.length)
+    <Section id="region-coverage" :title="tr.t('coverage.country.region_coverage_title')" :description="tr.t('coverage.country.region_coverage_description')" width="prose">
+      <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{{ tr.t('coverage.country.region_coverage_title') }}">
+        <table class="w-full text-left text-sm" data-coverage="region-coverage">
+          <thead class="text-fg-muted border-b border-line">
+            <tr>
+              <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('coverage.country.region_name') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('coverage.table.addresses') }}</th>
+              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('coverage.country.region_homes') }}</th>
+              <th scope="col" class="py-2 font-medium text-right">{{ tr.t('coverage.country.region_ratio') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach(regionRows as row)
+              <tr class="border-b border-line" data-region="{{ row.code }}">
+                <th scope="row" class="pr-4 py-2 font-medium text-fg">{{ row.name }}</th>
+                <td class="pr-4 py-2 tabular-nums text-right">{{ row.addressesText }}</td>
+                <td class="pr-4 py-2 tabular-nums text-right">{{ row.homesText }}</td>
+                <td class="py-2 tabular-nums text-right">{{ row.ratioText }}</td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
     </Section>
   @endif
 

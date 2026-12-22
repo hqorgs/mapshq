@@ -36,15 +36,13 @@ The mapping keeps:
 - **Lifecycle filtering:** a row whose `Lifecycle` is `Retired`, or whose `Expire` date had passed at the compile, sets `retired = true` and is dropped at staging under the `retired` drop reason.
 - **Conflation:** Overture's `overture-us-nad` rows are an earlier copy of the same file without its placement or lifecycle, so where `nad-us` is staged conflation leaves the copy out (`COPY_OF` in `app/Data/SourcePriority.ts`) and reports how many rows that was. Overture's county and city registers still take part, and rank above the direct NAD where both state the same placement.
 
-## Measuring per-state shortfalls
+## Coverage per state
 
-`analyzeUsStateCoverage()` and `rankUsStateShortfalls()` (`app/Data/sources/us-nad.ts`) compare staged US address counts per state (`region`) against US Census ACS housing-unit baselines (`US_STATE_HOUSING_UNITS`, 50 states + DC + PR):
-
-- **`covered`**: staged ratio `>= 0.85` of housing units
-- **`partial`**: staged ratio `0.50` to `< 0.85`
-- **`gap`**: staged ratio `< 0.50`
-
-States are ranked by absolute address shortfall first, then ratio, so gap-fill work targets the largest real-world shortfalls (historically non-participating NAD states such as CA/IL/FL/MI/NY/PA counties where county-level open registers or refreshed NAD releases have the biggest impact).
+Every build measures each state, DC and Puerto Rico: its conflated addresses with a house number
+against its housing units (`US_STATE_HOUSING_UNITS`, US Census ACS), in `app/Coverage/regions.ts`. The
+figures are kept on the build's `CountryCoverage` row (`regions`), written to `coverage.json`, and shown
+least covered first on the public [US coverage page](https://mapshq.org/coverage/us) and in
+`GET /api/coverage/us` (`regionCoverage`).
 
 Any additional state or county source added beyond `nad-us` must:
 

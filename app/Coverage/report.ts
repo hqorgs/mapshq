@@ -19,6 +19,7 @@
  */
 
 import type { CountryShapes, ShapeGeometry } from '../Data/CountryShapes'
+import type { RegionCoverage } from './regions'
 import type { CountryRoundTrip } from './roundTrip'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
@@ -26,6 +27,7 @@ import { log } from '@stacksjs/logging'
 import matrix from '../../database/data/coverage-matrix.json'
 import type { CoverageCountry, CoverageMatrix, CoverageSource } from '../../database/data/coverage-matrix.schema'
 import { COVERAGE_LEVELS } from '../Models/CountryCoverage'
+import { parseRegions } from './regions'
 import type { SourceCredit, SourceDates } from '../Search/attribution'
 import { creditLine, fillCredit } from '../Search/attribution'
 import { NATURAL_EARTH_CREDIT, readCountryShapes } from '../Data/CountryShapes'
@@ -73,6 +75,8 @@ export interface CountryReport {
   adminLevels: string[]
   /** Regions the matrix records separately (German Länder), with their expected level. */
   regions: Array<{ code: string, name: string, expectedLevel: string, note: string | null }>
+  /** The live release's addresses against homes per US state or German Land, least covered first; empty for other countries (#23, #25). */
+  regionCoverage: RegionCoverage[]
   /**
    * The coverage round trip of the live release (#43): how many sampled
    * records suggest found first and in the top five, and whether the
@@ -114,6 +118,7 @@ interface CoverageRow {
   /** JSON text on SQLite; already decoded on Postgres, where the column is `jsonb`. */
   sources: unknown
   round_trip: unknown
+  regions: unknown
 }
 
 interface BuildRow {
@@ -187,7 +192,7 @@ async function liveBuild(release: string): Promise<BuildRow | null> {
 
 async function coverageRows(buildId: number): Promise<CoverageRow[]> {
   return await db.selectFrom('country_coverages')
-    .select(['country', 'address_points', 'streets', 'places', 'postcodes', 'level', 'sources', 'round_trip'])
+    .select(['country', 'address_points', 'streets', 'places', 'postcodes', 'level', 'sources', 'round_trip', 'regions'])
     .where('index_build_id', '=', buildId)
     .execute() as CoverageRow[]
 }
@@ -246,6 +251,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
       knownGaps,
       adminLevels: boundaries?.levelsFor(code) ?? [],
       regions: (plan?.regions ?? []).map(r => ({ code: r.code, name: r.name, expectedLevel: r.expectedLevel, note: r.note ?? null })),
+      regionCoverage: level === 'not_covered' ? [] : parseRegions(row?.regions),
       roundTrip: level === 'not_covered' ? null : roundTripSummary(row?.round_trip),
       updatedAt: row ? updatedAt : null,
     }

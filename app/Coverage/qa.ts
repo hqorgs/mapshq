@@ -12,6 +12,7 @@
 
 import type { CoverageLevel } from '../Models/CountryCoverage'
 import type { CountryCounts } from '../Data/Manifest'
+import type { RegionCoverage } from './regions'
 import type { CountryRoundTrip, RoundTripSearch, RoundTripThresholds } from './roundTrip'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +21,7 @@ import schema from '../../docs/api/coverage-qa.schema.json'
 import CountryCoverage from '../Models/CountryCoverage'
 import { validateSchema } from '../Support/jsonSchema'
 import { coverageLevel } from './level'
+import { parseRegions } from './regions'
 import { roundTripCountry, roundTripProblem, sampleRoundTrips } from './roundTrip'
 import { dbJson } from '../Support/dbValues'
 
@@ -36,6 +38,8 @@ export interface CoverageQaCountry {
   counts: { addressPoints: number, streets: number, places: number, postcodes: number }
   roundTrip: CountryRoundTrip
   trend: TrendPoint[]
+  /** Addresses against homes per region, for a country measured by region. */
+  regions?: RegionCoverage[]
 }
 
 export interface CoverageQaReport {
@@ -77,6 +81,8 @@ export interface CoverageQaInput {
   settings: Omit<RoundTripSettings, 'failGate'>
   /** Earlier builds' figures per country, newest first (`coverageHistory`). */
   history?: Readonly<Record<string, TrendPoint[]>>
+  /** The build's region figures per country (`buildRegions`). */
+  regions?: Readonly<Record<string, RegionCoverage[]>>
   now?: Date
 }
 
@@ -101,6 +107,7 @@ export async function runCoverageQa(input: CoverageQaInput): Promise<CoverageQaR
       counts: { addressPoints: counts.addressPoints, streets: counts.streets, places: counts.places, postcodes: counts.postcodes },
       roundTrip,
       trend: input.history?.[code] ?? [],
+      ...(input.regions?.[code]?.length ? { regions: input.regions[code] } : {}),
     })
   }
   return {
@@ -149,6 +156,12 @@ export async function coverageHistory(buildId: number, countries: readonly strin
       list.push({ release: row.release, top1: full.top1, top5: full.top5, addressPoints: Number(row.addressPoints) })
   }
   return out
+}
+
+/** The region figures the build's own rows hold, per country that has them. */
+export async function buildRegions(buildId: number): Promise<Record<string, RegionCoverage[]>> {
+  const rows = await db.selectFrom('country_coverages').select(['country', 'regions']).where('index_build_id', '=', buildId).where('regions', 'is not', null).execute() as Array<{ country: string, regions: unknown }>
+  return Object.fromEntries(rows.map(row => [row.country, parseRegions(row.regions)]))
 }
 
 /** Keeps each country's round trip on its coverage row for the build. */

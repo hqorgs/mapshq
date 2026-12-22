@@ -34,6 +34,7 @@ a minute per IP.
       "sources": [{ "slug": "overture-fr", "name": "Base Adresse Nationale", "tier": "address", "license": "etalab-2.0", "licenseUrl": "https://…", "credit": "…" }],
       "knownGaps": [],
       "regions": [],
+      "regionCoverage": [],
       "updatedAt": "2026-11-20T08:30:00.000Z"
     }
   ],
@@ -52,6 +53,9 @@ a minute per IP.
   launch country the release has no data for yet.
 - `expectedLevel` is the level ADR 0003 plans once every source is in; `regions` lists parts of a
   country recorded separately (the German Länder).
+- `regionCoverage` gives, for the United States and Germany, each state's or Land's addresses against
+  its homes (`{ code, name, addresses, homes, ratio }`), least covered first. Homes are housing units
+  (US Census) or households (Destatis). It is empty for other countries.
 - `attribution` is exactly the line `GET /v1/attribution?format=text` gives for the release.
 - Countries are sorted by English name. A country outside the launch matrix that a build produced
   appears with `group: "other"`.

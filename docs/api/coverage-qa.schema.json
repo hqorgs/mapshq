@@ -362,6 +362,42 @@
                 }
               }
             }
+          },
+          "regions": {
+            "type": "array",
+            "description": "Addresses against homes (housing units or households) per US state or German Land, least covered first.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "name",
+                "addresses",
+                "homes",
+                "ratio"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}-[A-Z]{2}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addresses": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "homes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "ratio": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }

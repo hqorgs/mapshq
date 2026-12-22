@@ -18,7 +18,7 @@ import { buildCounts } from '../Data/Publish'
 import IndexBuild from '../Models/IndexBuild'
 import { createStreetIndex } from '../Search/engine'
 import { releaseDir } from '../Search/release'
-import { coverageHistory, recordRoundTrips, runCoverageQa, writeCoverageQa } from './qa'
+import { buildRegions, coverageHistory, recordRoundTrips, runCoverageQa, writeCoverageQa } from './qa'
 
 export interface CoverageRerun {
   indexBuildId: number
@@ -55,6 +55,7 @@ export async function rerunCoverage(payload: CoverageRerun): Promise<CoverageRer
   const settings = { ...config.mapshq.coverage.roundTrip, ...(payload.sample ? { sample: payload.sample } : {}) }
 
   const history = await coverageHistory(build.id as number, wanted)
+  const regions = await buildRegions(build.id as number)
   const report = await withReleaseSearch(createStreetIndex(config.mapshq.engine), `coverage-${release}`, dir, search => runCoverageQa({
     dir,
     release,
@@ -62,6 +63,7 @@ export async function rerunCoverage(payload: CoverageRerun): Promise<CoverageRer
     search: (q, country) => search(q, { countries: [country] }),
     settings,
     history,
+    regions,
   }))
   await recordRoundTrips(build.id as number, report)
 

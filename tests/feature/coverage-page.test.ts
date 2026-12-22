@@ -17,6 +17,7 @@ import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
 import { streetIndex } from '../../app/Search/engine'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
+import { regionCoverage } from '../../app/Coverage/regions'
 import { writePointer } from '../../app/Search/release'
 import { reloadCredits, setAddressStore } from '../../app/Search/runtime'
 import { testKey } from '../fixtures/keys'
@@ -41,6 +42,7 @@ interface ReportCountry {
   sources: Array<{ slug: string, license: string | null, credit: string }>
   knownGaps: string[]
   roundTrip: { sampled: number, top1: number, top5: number, levelVerified: boolean } | null
+  regionCoverage: Array<{ code: string, name: string, addresses: number, homes: number, ratio: number }>
   updatedAt: string | null
 }
 interface Report {
@@ -54,7 +56,7 @@ interface Report {
 const MATRIX = matrix as { countries: Array<{ code: string, knownGaps?: string[] }> }
 const FINISHED = '2026-11-20 08:30:00'
 
-async function seedBuild(release: string, rows: Array<{ country: string, level: string, sources: string[], addressPoints?: number, streets?: number, places?: number, roundTrip?: object }>) {
+async function seedBuild(release: string, rows: Array<{ country: string, level: string, sources: string[], addressPoints?: number, streets?: number, places?: number, roundTrip?: object, regions?: object | null }>) {
   const build = await IndexBuild.create({ release, status: 'published', finishedAt: FINISHED })
   for (const row of rows) {
     await CountryCoverage.create({
@@ -66,6 +68,7 @@ async function seedBuild(release: string, rows: Array<{ country: string, level: 
       streets: row.streets ?? 0,
       places: row.places ?? 0,
       postcodes: 0,
+      ...(row.regions ? { regions: JSON.stringify(row.regions) } : {}),
       ...(row.roundTrip ? { roundTrip: JSON.stringify(row.roundTrip) } : {}),
     })
   }
@@ -112,7 +115,7 @@ describe('public coverage (#128)', () => {
 
     await seedBuild('cov-r1', [
       { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000, roundTrip: { country: 'FR', level: 'rooftop', kind: 'address', sampled: 2000, variants: { full: { queries: 2000, top1: 0.962, top5: 0.991 } }, confidence: { rooftop: 1900, interpolated: 24 }, threshold: { top1: 0.9, top5: 0.97 }, passed: true, levelVerified: true, misses: [] } },
-      { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000 },
+      { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000, regions: regionCoverage('US', { TX: 12_150_000, VT: 34_000 }) },
       { country: 'PT', level: 'place', sources: ['geonames-pt'], places: 4_000 },
       // Rows that name only a source the licence review blocked; its stored round trip is not shown.
       { country: 'GB', level: 'rooftop', sources: ['osm-gb'], addressPoints: 29_000_000, streets: 800_000, roundTrip: { sampled: 10, variants: { full: { queries: 10, top1: 1, top5: 1 } }, levelVerified: true } },
@@ -277,6 +280,19 @@ describe('public coverage (#128)', () => {
 
     for (const country of ['zz', 'fra', ''])
       expect((await page('coverage/[country].stx', { country })).status).toBe(404)
+  })
+
+  it('gives each US state\'s addresses against its homes, least covered first, and nothing for a country not measured by region', async () => {
+    const r = await report()
+    const states = byCode(r, 'US').regionCoverage
+    expect(states).toHaveLength(52)
+    expect(states[0]!.addresses).toBe(0)
+    expect(states.at(-2)).toEqual({ code: 'US-VT', name: 'Vermont', addresses: 34_000, homes: 340_000, ratio: 0.1 })
+    expect(states.at(-1)).toMatchObject({ code: 'US-TX', ratio: 1 })
+    expect(byCode(r, 'FR').regionCoverage).toEqual([])
+    const us = (await page('coverage/[country].stx', { country: 'us' })).html
+    expect(us).toMatch(/data-region="US-VT"[\s\S]*?34,000[\s\S]*?340,000[\s\S]*?0\.10/)
+    expect((await page('coverage/[country].stx', { country: 'fr' })).html).not.toContain('data-coverage="region-coverage"')
   })
 
   // #130: the same pages at /de/, with the report's numbers, dates and country names in German.

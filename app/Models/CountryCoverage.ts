@@ -30,6 +30,8 @@ export default defineModel({
     postcodes: { required: true, fillable: true, default: 0, validation: { rule: schema.number().min(0) }, factory: faker => faker.number.int({ min: 0, max: 1e5 }) },
     level: { required: true, fillable: true, default: 'street', validation: { rule: schema.enum([...COVERAGE_LEVELS]) }, factory: () => 'rooftop' },
     sources: { required: true, fillable: true, validation: { rule: schema.json() }, factory: () => JSON.stringify(['overture-fr']) },
+    /** Addresses against homes per state or Land, for the countries measured by region (app/Coverage/regions.ts, #23, #25). */
+    regions: { required: false, fillable: true, validation: { rule: schema.json() }, factory: () => null },
     // Signed change in address points against the previous published build, as a fraction (-0.02 is a 2% drop).
     deltaFromPrevious: { required: false, fillable: true, validation: { rule: schema.number() }, factory: () => null },
     /** The build's round trip for the country (#43, app/Coverage/roundTrip.ts): sampled records, hit rates per variant, whether the level holds. */

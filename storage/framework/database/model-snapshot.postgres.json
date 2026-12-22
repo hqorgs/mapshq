@@ -914,6 +914,14 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "regions",
+            "type": "json",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -7107,7 +7115,7 @@
       }
     ]
   },
-  "hash": "06d3ece84c5cc219dbecd8ecd526329ce399ec17b9217e2e7147f53dc592ceb5",
+  "hash": "5c9db7c5f8cbe44f9d54fa128c01b2007bb3140b6099bfd9ae92dcf8c7be1178",
   "dialect": "postgres",
-  "updatedAt": "2026-12-20T08:41:44.198Z"
+  "updatedAt": "2026-12-22T20:57:02.004Z"
 }

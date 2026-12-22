@@ -261,7 +261,7 @@ describe('publishing a release on the serving host (#41)', () => {
     // As the builder machine leaves it: counts in the manifest, level and round trip in coverage.json, no rows here.
     const dir = await makeRelease('pub-j')
     const roundTrip = { country: 'DE', level: 'rooftop', kind: 'address', sampled: 2, variants: { full: { queries: 2, top1: 1, top5: 1 } }, passed: true }
-    writeFileSync(join(dir, 'coverage.json'), `${JSON.stringify({ $schema: '/api/coverage-qa.schema.json', version: 1, release: 'pub-j', at: '2026-12-13T00:00:00.000Z', sample: { count: 2, seed: 1 }, countries: [{ code: 'DE', name: 'Germany', level: 'rooftop', counts: { addressPoints: 2, streets: 1, places: 0, postcodes: 0 }, roundTrip, trend: [] }], flagged: [] })}\n`)
+    writeFileSync(join(dir, 'coverage.json'), `${JSON.stringify({ $schema: '/api/coverage-qa.schema.json', version: 1, release: 'pub-j', at: '2026-12-13T00:00:00.000Z', sample: { count: 2, seed: 1 }, countries: [{ code: 'DE', name: 'Germany', level: 'rooftop', counts: { addressPoints: 2, streets: 1, places: 0, postcodes: 0 }, roundTrip, trend: [], regions: [{ code: 'DE-BY', name: 'Bayern', addresses: 0, homes: 6_590_000, ratio: 0 }] }], flagged: [] })}\n`)
     writeFileSync(join(dir, 'gate.json'), '{"passed":true}\n')
     writeManifest(dir, await buildManifest(dir, { release: 'pub-j', countries: { DE: { addressPoints: 2, interpolated: 0, streets: 1, places: 0, postcodes: 0 } }, sources: [], commit: null }))
     const buildOf = async () => await db.selectFrom('index_builds').select(['id', 'status', 'gate']).where('release', '=', 'pub-j').executeTakeFirst() as { id: number, status: string, gate: unknown } | undefined
@@ -271,10 +271,12 @@ describe('publishing a release on the serving host (#41)', () => {
     const build = (await buildOf())!
     expect(build.status).toBe('published')
     expect(JSON.stringify(build.gate)).toContain('passed')
-    const coverage = async () => await db.selectFrom('country_coverages').select(['country', 'level', 'address_points', 'streets', 'round_trip']).where('index_build_id', '=', build.id).execute() as Array<{ country: string, level: string, address_points: number, streets: number, round_trip: unknown }>
+    const coverage = async () => await db.selectFrom('country_coverages').select(['country', 'level', 'address_points', 'streets', 'round_trip', 'regions']).where('index_build_id', '=', build.id).execute() as Array<{ country: string, level: string, address_points: number, streets: number, round_trip: unknown, regions: unknown }>
     const rows = await coverage()
     expect(rows.map(r => [r.country, r.level, Number(r.address_points), Number(r.streets)])).toEqual([['DE', 'rooftop', 2, 1]])
     expect(JSON.stringify(rows[0]!.round_trip)).toContain('top1')
+
+    expect(JSON.stringify(rows[0]!.regions)).toContain('DE-BY')
 
     // Publishing it again records nothing twice.
     await publishRelease('pub-j', { ...options, dir })

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbRows } from '../../app/Data/duckdb'
 import { mappingForSource, SOURCE_MAPPINGS } from '../../app/Data/sources'
-import { analyzeUsStateCoverage, prepareUsNad, rankUsStateShortfalls, US_NAD_COLUMNS, US_NAD_DOWNLOAD_URL, US_NAD_FILE, US_NAD_METADATA_URL, usNadCompileDate, usNadReleaseUrl } from '../../app/Data/sources/us-nad'
+import { prepareUsNad, US_NAD_COLUMNS, US_NAD_DOWNLOAD_URL, US_NAD_FILE, US_NAD_METADATA_URL, usNadCompileDate, usNadReleaseUrl } from '../../app/Data/sources/us-nad'
 import { quoteSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { zipBytes } from '../fixtures/ip'
 
@@ -209,23 +209,5 @@ describe('USDOT NAD direct ingest (#23)', () => {
     })
     // Where the drive meets the road is not the building's entrance.
     expect(rows[3]).toMatchObject({ source_id: 'nad-uuid-5', placement: 'parcel' })
-
-    const coverage = await analyzeUsStateCoverage(stagedFile(buildDir, 'US', 'us-nad'))
-    expect(coverage.length).toBeGreaterThanOrEqual(50)
-    expect(coverage.find(r => r.state === 'MA')?.stagedAddresses).toBe(1)
-    expect(coverage.find(r => r.state === 'TX')?.stagedAddresses).toBe(1)
-    expect(coverage.find(r => r.state === 'CA')?.status).toBe('gap')
-  })
-
-  it('ranks US states by absolute shortfall against housing-unit baselines', () => {
-    const ranked = rankUsStateShortfalls({
-      CA: 14_000_000, // covered (> 85%)
-      TX: 1_000_000, // huge shortfall (~11.15M)
-      WY: 277_000, // covered (100%)
-    })
-    expect(ranked[0]!.state).toBe('TX')
-    expect(ranked[0]!.status).toBe('gap')
-    expect(ranked.find(r => r.state === 'CA')?.status).toBe('covered')
-    expect(ranked.find(r => r.state === 'WY')?.status).toBe('covered')
   })
 })

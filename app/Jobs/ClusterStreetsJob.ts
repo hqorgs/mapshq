@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { coverageLevel } from '../Coverage/level'
+import { measureRegions } from '../Coverage/regions'
 import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, emitShards } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
@@ -71,7 +72,10 @@ export default new Job({
         postcodes: Number(existing?.postcodes ?? 0),
         places: Number(existing?.places ?? 0),
       }
-      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(staged, existing?.sources)) }
+      const regions = await measureRegions(dir, country)
+      if (regions)
+        log.info(`[job] ClusterStreetsJob ${country} addresses per home, least covered first: ${regions.slice(0, 5).map(r => `${r.name} ${r.ratio}`).join(', ')}`)
+      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(staged, existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 

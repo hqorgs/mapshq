@@ -592,6 +592,7 @@ declare module '@stacksjs/database' {
       postcodes: number
       level: "rooftop" | "interpolated" | "street" | "postcode" | "place"
       sources: unknown
+      regions: unknown
       delta_from_previous: number
       round_trip: unknown
       index_build_id: number
@@ -899,7 +900,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       email_list_id: number
       subscriber_id: number
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       subscribed_at: string
       unsubscribed_at: string
@@ -1174,7 +1175,7 @@ declare module '@stacksjs/database' {
       sealed_grant: string | null
       claim: string | null
       failed_attempts: number
-      expires_at: number
+      expires_at: number | bigint
     }
     index_build_source_releases: {
       // columns
@@ -2360,7 +2361,7 @@ declare module '@stacksjs/database' {
       created_at: string
       updated_at: string | null
       email: string
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       unsubscribed_at: string
       user_id: number
@@ -2574,7 +2575,7 @@ declare module '@stacksjs/database' {
       owner: string
       meter: string
       period: string
-      used: number
+      used: number | bigint
     }
     usage_daily: {
       // columns

@@ -8,8 +8,6 @@
  * awaiting counsel sign-off).
  */
 
-import { duckdbRows } from '../duckdb'
-
 export const DE_BY_VERSION_KEY = 'mapshq.de_by.version'
 
 export const DE_BY_INPUT_COLUMNS: Readonly<Record<string, string>> = {
@@ -58,17 +56,6 @@ export const DE_LAENDER: readonly DeLandInfo[] = [
   { code: 'DE-TH', name: 'Thüringen', englishName: 'Thuringia', households: 1_120_000, licenceRow: 'S14', overtureCovered: true, aliases: ['th', 'thüringen', 'thueringen', 'thuringia'] },
 ]
 
-export interface DeLandCoverageRow {
-  code: string
-  name: string
-  households: number
-  stagedAddresses: number
-  ratio: number
-  shortfall: number
-  licenceRow: DeLandInfo['licenceRow']
-  status: 'covered' | 'partial' | 'gap'
-}
-
 /** Resolves a German Land name, ISO 3166-2 code, or abbreviation to its canonical `DE-XX` code. */
 export function resolveDeLandCode(raw: string): string | undefined {
   const key = raw.trim().toLowerCase()
@@ -77,47 +64,4 @@ export function resolveDeLandCode(raw: string): string | undefined {
       return land.code
   }
   return undefined
-}
-
-/** Ranks all 16 German Länder by address shortfall against household baselines. */
-export function rankDeLandShortfalls(countsByLand: Readonly<Record<string, number>>): DeLandCoverageRow[] {
-  const normalized = new Map<string, number>()
-  for (const [k, v] of Object.entries(countsByLand)) {
-    const code = resolveDeLandCode(k)
-    if (code)
-      normalized.set(code, (normalized.get(code) ?? 0) + Math.max(0, Math.floor(v)))
-  }
-
-  return DE_LAENDER.map((land) => {
-    const stagedAddresses = normalized.get(land.code) ?? 0
-    const ratio = land.households > 0 ? stagedAddresses / land.households : 0
-    const shortfall = Math.max(0, land.households - stagedAddresses)
-    const status: DeLandCoverageRow['status'] = ratio >= 0.75 ? 'covered' : ratio >= 0.35 ? 'partial' : 'gap'
-    return {
-      code: land.code,
-      name: land.name,
-      households: land.households,
-      stagedAddresses,
-      ratio: Number(ratio.toFixed(4)),
-      shortfall,
-      licenceRow: land.licenceRow,
-      status,
-    }
-  }).sort((a, b) => b.shortfall - a.shortfall || a.ratio - b.ratio || a.code.localeCompare(b.code))
-}
-
-const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
-
-/** Aggregates staged German address counts per Land from one or more staged Parquet files. */
-export async function analyzeDeLandCoverage(stagedParquetGlob: string): Promise<DeLandCoverageRow[]> {
-  const counts: Record<string, number> = {}
-  for await (const row of duckdbRows<{ region: string, n: number | bigint }>(`
-    SELECT trim(region) AS region, count(*) AS n
-    FROM read_parquet(${quoteSql(stagedParquetGlob)})
-    WHERE country = 'DE' AND region IS NOT NULL AND trim(region) != ''
-    GROUP BY trim(region)
-  `)) {
-    counts[row.region] = Number(row.n)
-  }
-  return rankDeLandShortfalls(counts)
 }

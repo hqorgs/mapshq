@@ -23,7 +23,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "adminLevels", "regions", "roundTrip", "updatedAt"],
+        "required": ["code", "name", "group", "level", "expectedLevel", "addressPoints", "streets", "places", "postcodes", "sources", "knownGaps", "adminLevels", "regions", "regionCoverage", "roundTrip", "updatedAt"],
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z]{2}$" },
           "name": { "type": "string" },
@@ -67,6 +67,22 @@
                 "name": { "type": "string" },
                 "expectedLevel": { "type": "string", "enum": ["rooftop", "street", "place"] },
                 "note": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "regionCoverage": {
+            "description": "Addresses against homes (housing units or households) per US state or German Land, least covered first; empty for other countries",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "name", "addresses", "homes", "ratio"],
+              "properties": {
+                "code": { "type": "string", "pattern": "^[A-Z]{2}-[A-Z]{2}$" },
+                "name": { "type": "string" },
+                "addresses": { "type": "integer", "minimum": 0 },
+                "homes": { "type": "integer", "minimum": 1 },
+                "ratio": { "type": "number", "minimum": 0 }
               }
             }
           },

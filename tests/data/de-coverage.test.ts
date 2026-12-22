@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { mappingForSource, SOURCE_MAPPINGS } from '../../app/Data/sources'
-import { analyzeDeLandCoverage, DE_BY_VERSION_KEY, DE_LAENDER, rankDeLandShortfalls, resolveDeLandCode } from '../../app/Data/sources/de-coverage'
+import { DE_BY_VERSION_KEY, DE_LAENDER, resolveDeLandCode } from '../../app/Data/sources/de-coverage'
 import { quoteSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { foldText } from '../../app/Search/normalize'
 
@@ -20,22 +20,11 @@ describe('Germany & Bavaria coverage (#25)', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('tracks all 16 German Bundesländer and ranks Bavaria as the top gap when missing', () => {
+  it('tracks all 16 German Bundesländer by every name a source gives them', () => {
     expect(DE_LAENDER).toHaveLength(16)
     expect(resolveDeLandCode('Bavaria')).toBe('DE-BY')
     expect(resolveDeLandCode('Bayern')).toBe('DE-BY')
     expect(resolveDeLandCode('NRW')).toBe('DE-NW')
-
-    const ranked = rankDeLandShortfalls({
-      'Nordrhein-Westfalen': 8_500_000,
-      'Baden-Württemberg': 5_200_000,
-      'Berlin': 1_900_000,
-      'Bayern': 0,
-    })
-    expect(ranked[0]!.code).toBe('DE-BY')
-    expect(ranked[0]!.status).toBe('gap')
-    expect(ranked.find(r => r.code === 'DE-NW')?.status).toBe('covered')
-    expect(ranked.find(r => r.code === 'DE-BE')?.status).toBe('covered')
   })
 
   it('registers de-by for osm-de-by, drops all rows while blocked by counsel gate, and stages when cleared', async () => {
@@ -105,9 +94,6 @@ describe('Germany & Bavaria coverage (#25)', () => {
       ORDER BY source_id
     `))
     expect(rows[0]).toEqual({ region: 'Bayern', locality: 'München', street: 'Maximilianstraße' })
-
-    const coverage = await analyzeDeLandCoverage(stagedFile(clearedBuild, 'DE', 'de-by'))
-    expect(coverage.find(r => r.code === 'DE-BY')?.stagedAddresses).toBe(2)
   })
 
   it('folds German street orthography consistently (ß/ss and umlauts)', () => {
