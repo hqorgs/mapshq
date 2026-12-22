@@ -25,9 +25,11 @@ declare global {
   const NO_KEY_MESSAGE: typeof autoImports.NO_KEY_MESSAGE
   const storedStudioSession: typeof autoImports.storedStudioSession
   const signInStudio: typeof autoImports.signInStudio
+  const verifyStudioCode: typeof autoImports.verifyStudioCode
   const signOutStudio: typeof autoImports.signOutStudio
   const loadQuickGeocodePrefs: typeof autoImports.loadQuickGeocodePrefs
   const saveQuickGeocodePrefs: typeof autoImports.saveQuickGeocodePrefs
+  const registerQuickGeocodeHotkey: typeof autoImports.registerQuickGeocodeHotkey
   const getStudioCraft: typeof autoImports.getStudioCraft
   const studioHomeScreen: typeof autoImports.studioHomeScreen
   const createStudioSession: typeof autoImports.createStudioSession
@@ -35,6 +37,7 @@ declare global {
   const createStudioApi: typeof autoImports.createStudioApi
   const nativeInputText: typeof autoImports.nativeInputText
   const DEFAULT_QUICK_GEOCODE_PREFS: typeof autoImports.DEFAULT_QUICK_GEOCODE_PREFS
+  const QUICK_GEOCODE_SHORTCUT: typeof autoImports.QUICK_GEOCODE_SHORTCUT
   const isNativeScreen: typeof autoImports.isNativeScreen
   const keychainSession: typeof autoImports.keychainSession
   const nativeApi: typeof autoImports.nativeApi

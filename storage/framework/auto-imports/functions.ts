@@ -3,7 +3,7 @@
 export { increment, decrement, reset, count } from '../../../resources/functions/counter'
 export { listStudioKeys, preferredStudioKey, rememberStudioKey, sendAs, billingSession, apiErrorText, selectedId, typeahead, NO_KEY_MESSAGE } from '../../../resources/functions/native/geocoding'
 export type { StudioKey, BillingSession, Typeahead } from '../../../resources/functions/native/geocoding'
-export { storedStudioSession, signInStudio, signOutStudio, loadQuickGeocodePrefs, saveQuickGeocodePrefs, getStudioCraft, studioHomeScreen, createStudioSession, studioBaseUrl, createStudioApi, nativeInputText, DEFAULT_QUICK_GEOCODE_PREFS, isNativeScreen, keychainSession, nativeApi, NativeApiError, nativeCraft } from '../../../resources/functions/native/session'
+export { storedStudioSession, signInStudio, verifyStudioCode, signOutStudio, loadQuickGeocodePrefs, saveQuickGeocodePrefs, registerQuickGeocodeHotkey, getStudioCraft, studioHomeScreen, createStudioSession, studioBaseUrl, createStudioApi, nativeInputText, DEFAULT_QUICK_GEOCODE_PREFS, QUICK_GEOCODE_SHORTCUT, isNativeScreen, keychainSession, nativeApi, NativeApiError, nativeCraft } from '../../../resources/functions/native/session'
 export type { StudioSession, QuickGeocodePrefs, SignInResult } from '../../../resources/functions/native/session'
 export { suggestQuery, resultId, resultPoint, toNativeSuggestions, toMarkers, inspectorRows, MAPSHQ_VECTOR_STYLE_URL, MAX_RESULTS } from '../../../resources/functions/playground/request'
 export type { GeocodeResult, GeocodeAnswer, SearchFields, NativeSuggestionItem, InspectorRow } from '../../../resources/functions/playground/request'

@@ -51,6 +51,7 @@ const PUBLIC_PAGES: Array<{ view: string, params?: Record<string, string>, path:
   { view: 'compare/mapbox.stx', path: '/compare/mapbox' },
   { view: 'compare/google.stx', path: '/compare/google' },
   { view: 'changelog.stx', path: '/changelog' },
+  { view: 'download.stx', path: '/download' },
   { view: 'blog.stx', path: '/blog' },
   { view: 'blog/[slug].stx', params: { slug: post!.slug }, path: `/blog/${post!.slug}` },
   { view: 'legal/terms.stx', path: '/legal/terms' },

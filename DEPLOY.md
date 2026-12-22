@@ -123,16 +123,61 @@ Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plai
 - **Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`):** roll the secret key in Stripe with a 24-hour expiry on the old key, update `.env.production`, deploy, then expire the old key. Rotate the webhook signing secret after adding a replacement endpoint or rolling in Stripe.
 - **Dotenv private key (`DOTENV_PRIVATE_KEY_PRODUCTION`):** generate a fresh keypair (`npx dotenvx encrypt` with a new `.env.keys`), re-encrypt every secret in `.env.production`, update the `DOTENV_PRIVATE_KEY_PRODUCTION` GitHub Actions secret before pushing the re-encrypted `.env.production`, and delete the old private key once the deploy succeeds.
 
-### MapsHQ Studio desktop releases & rollback (#139)
+### MapsHQ Studio releases (#139)
 
-`.github/workflows/release-desktop.yml` builds, signs, notarizes, staples, and publishes MapsHQ Studio on `studio-v*` tags. Required GitHub Actions secrets:
+`.github/workflows/release-desktop.yml` releases Studio when a `studio-v1.2.3` tag is pushed. It
+runs `./buddy release:desktop` on an Apple silicon and an Intel Mac: build with the Developer ID
+certificate, notarize, staple, make the disk image, and publish both with a signed update manifest to
+`s3://mapshq-artifacts/desktop-updates/`. The website reads that prefix: installed apps check
+`/api/updates/{platform}/{arch}` when they open and once a day, and `/download` shows the version,
+the files and their checksums.
 
-- `APPLE_SIGNING_CERTIFICATE_P12` and `APPLE_SIGNING_CERTIFICATE_PASSWORD` (Developer ID Application certificate)
-- `APPLE_SIGNING_IDENTITY` (e.g. `Developer ID Application: ...`)
-- `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` (Apple notarytool credentials)
-- `DESKTOP_UPDATE_SIGNING_KEY` (Ed25519 PEM private key matching `DESKTOP_UPDATE_PUBLIC_KEY` embedded in Studio and checked by `app/Support/desktopUpdateFeed.ts`)
+Set it up once:
 
-To roll back a bad desktop release, point `storage/desktop/updates.json` back to the previous signed release manifest (keeping its original Ed25519 signatures) and purge `/api/desktop/updates.json` on Cloudflare; clients refuse any unsigned or tampered manifest.
+1. Make the key pair updates are signed with, and keep the private half in the password manager:
+
+   ```bash
+   ./buddy desktop:keygen
+   ```
+
+   Put the public half in `UPDATE_PUBLIC_KEY` in `config/desktop.ts`. Until it is there, Studio builds
+   without an updater and there is no feed. Losing the private half means no installed app can ever be
+   updated again, so back it up.
+2. Create the `studio` AWS identity, which can write only `desktop-updates/` (see "AWS account").
+3. Add these GitHub Actions secrets. The workflow names any that is missing before it builds.
+
+| Secret | |
+|---|---|
+| `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD` | The Developer ID Application certificate, as a base64 `.p12`, and its password |
+| `APPLE_TEAM_ID` | The Apple Developer team |
+| `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY` | An App Store Connect API key (the `.p8` text), for notarizing |
+| `DESKTOP_UPDATE_PRIVATE_KEY` | The private half from step 1 |
+| `STUDIO_AWS_ACCESS_KEY_ID`, `STUDIO_AWS_SECRET_ACCESS_KEY` | The `studio` identity's key |
+
+Then release. The tag's message is what the app shows before it updates; add a changelog note tagged
+`Studio` too, which `/download` links to.
+
+```bash
+git tag -a studio-v1.0.0 -m "The first release." && git push origin studio-v1.0.0
+```
+
+To check a release without publishing it, build it on a Mac with a throwaway key pair in
+`DESKTOP_UPDATE_PUBLIC_KEY` and `DESKTOP_UPDATE_PRIVATE_KEY`; it writes the signed manifest locally:
+
+```bash
+STUDIO_VERSION=1.0.0 ./buddy release:desktop --dry-run
+```
+
+**Withdraw a bad release.** Run the workflow by hand with its version, or, with the `studio` identity's
+key in the environment:
+
+```bash
+./buddy studio:withdraw 1.0.0
+```
+
+The feed then offers nothing, so no more apps update to it, and `/download` offers no file. Apps that
+already updated stay on it until a higher version is out, so fix the problem and release one: the feed
+never goes back to an older version, and an app refuses an update whose signature or checksum is wrong.
 
 ## The home page demo
 
@@ -228,7 +273,7 @@ MapsHQ uses the Stacks AWS account (703490717390). Everything it has there is de
 | `mapshq-backups`: Postgres dumps, daily and weekly ([restore.md](docs/runbooks/restore.md)) | `infrastructure.storage.backups` | us-east-1, beside the host |
 | Alarms on the shared host and their SNS topic `mapshq-production-alarms` ([alerts.md](docs/runbooks/alerts.md)) | `compute.monitoring.alarms` | us-east-1 |
 | Budgets `ts-cloud-mapshq` ($50 a month) and `ts-cloud-mapshq.build-region` ($15 in us-west-2) | `budget`, `budgets` | account-wide |
-| IAM users `mapshq-box` and `mapshq-deploy`, each with one managed policy | `identities` (end of the file) | global |
+| IAM users `mapshq-box`, `mapshq-deploy` and `mapshq-studio`, each with one managed policy | `identities` (end of the file) | global |
 | IAM user for the builder's writer key | `bunx cloud job:setup index-build` ([Index releases](#index-releases)) | global |
 
 Both buckets are private (every public-access block on), SSE-S3 encrypted, and refuse requests
@@ -240,6 +285,8 @@ The identities, and what each key may do:
   `mapshq-artifacts`; read and write `mapshq-backups/postgres/`; launch, describe and reap the
   index builder in us-west-2, only with or on resources tagged `Project=mapshq`. Nothing else, no
   other bucket.
+- **`mapshq-studio`**, the `STUDIO_AWS_ACCESS_KEY_ID`/`STUDIO_AWS_SECRET_ACCESS_KEY` GitHub secrets of
+  the Studio release workflow: read and write `mapshq-artifacts/desktop-updates/`, and nothing else.
 - **`mapshq-deploy`**, `DEPLOY_AWS_ACCESS_KEY_ID`/`DEPLOY_AWS_SECRET_ACCESS_KEY`, read by
   `buddy deploy` and never sent to the host: configure the two buckets, put and delete
   `mapshq-production-box-*` alarms, manage the `mapshq-production-alarms` topic, change
@@ -264,6 +311,8 @@ jq -j .box.accessKeyId "$keys" | ./buddy env:set AWS_ACCESS_KEY_ID --stdin --fil
 jq -j .box.secretAccessKey "$keys" | ./buddy env:set AWS_SECRET_ACCESS_KEY --stdin --file .env.production
 jq -j .deploy.accessKeyId "$keys" | ./buddy env:set DEPLOY_AWS_ACCESS_KEY_ID --stdin --file .env.production
 jq -j .deploy.secretAccessKey "$keys" | ./buddy env:set DEPLOY_AWS_SECRET_ACCESS_KEY --stdin --file .env.production
+jq -j .studio.accessKeyId "$keys" | gh secret set STUDIO_AWS_ACCESS_KEY_ID
+jq -j .studio.secretAccessKey "$keys" | gh secret set STUDIO_AWS_SECRET_ACCESS_KEY
 rm -rf "$(dirname "$keys")"
 ./buddy db:backup-key | ./buddy env:set DB_BACKUP_KEY --stdin --file .env.production   # once
 ```
@@ -277,7 +326,7 @@ and no dump can be restored without that.
 
 ```bash
 keys=$(mktemp -d)/keys.json
-bunx cloud account:apply --identities --rotate box --credentials-out "$keys"   # or --rotate deploy
+bunx cloud account:apply --identities --rotate box --credentials-out "$keys"   # or --rotate deploy, --rotate studio
 # store the two values as above, commit, deploy, check /api/health/ready, then:
 aws iam delete-access-key --user-name mapshq-box --access-key-id <the previous key id>
 rm -rf "$(dirname "$keys")"

@@ -25,6 +25,7 @@ const fixed: SocialCardPageConfig[] = [
   { path: '/compare/mapbox', eyebrow: 'Compare', title: 'MapsHQ vs Mapbox Search', subtitle: 'Session pricing at three volumes, features, coverage and terms.' },
   { path: '/compare/google', eyebrow: 'Compare', title: 'MapsHQ vs Google Places', subtitle: 'Autocomplete pricing at three volumes, features, coverage and terms.' },
   { path: '/changelog', eyebrow: 'Changelog', title: 'What changed in MapsHQ', subtitle: 'API, data, dashboard and SDK changes, and every data refresh.' },
+  { path: '/download', eyebrow: 'MapsHQ Studio', title: 'MapsHQ for the Mac', subtitle: 'Search, keys and usage in a native app, and addresses from the menu bar.' },
   { path: '/blog', eyebrow: 'Blog', title: 'The MapsHQ blog', subtitle: 'How we build an address API on open data.' },
   { path: '/legal/terms', eyebrow: 'Legal', title: 'Terms of service' },
   { path: '/legal/privacy', eyebrow: 'Legal', title: 'Privacy policy' },

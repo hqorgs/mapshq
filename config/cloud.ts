@@ -535,6 +535,12 @@ tsCloud.infrastructure!.identities = {
       ...jobLauncherStatements({ project: APP_SLUG, region: 'us-west-2' }),
     ],
   },
+  // STUDIO_AWS_ACCESS_KEY_ID, a GitHub secret of the Studio release workflow
+  // (#139): publish and withdraw desktop releases, and nothing else.
+  studio: {
+    description: 'MapsHQ Studio releases, from release-desktop.yml',
+    statements: s3ReadWriteStatements('mapshq-artifacts', 'desktop-updates/'),
+  },
   // DEPLOY_AWS_ACCESS_KEY_ID, held back from the box: what a deploy
   // converges, derived from the declarations above.
   deploy: {

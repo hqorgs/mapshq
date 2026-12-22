@@ -25,6 +25,7 @@ nav:
   pricing: 'Preise'
   coverage: 'Abdeckung'
   changelog: 'Änderungen'
+  download: 'Mac-App'
   blog: 'Blog'
   status: 'Status'
   support: 'Support'
@@ -531,6 +532,27 @@ attributions:
   maps_title: 'Karten auf dieser Website'
   maps_body: 'Ländergrenzen der Abdeckungskarte: {credit} (gemeinfrei). Sie dienen nur der Darstellung und sind nicht Teil der Suchdaten.'
 
+download:
+  title: 'MapsHQ Studio für den Mac'
+  description: 'MapsHQ Studio ist eine native Mac-App für die MapsHQ-API: Adressen aus der Menüleiste nachschlagen, Suchen auf einer Karte testen, API-Schlüssel und Nutzung verwalten.'
+  eyebrow: 'MapsHQ Studio'
+  heading: 'MapsHQ für den Mac'
+  intro: 'Adressen aus der Menüleiste nachschlagen, Suchen auf einer Karte testen, Schlüssel und Nutzung im Blick behalten.'
+  version: 'Version {version}, veröffentlicht am {date}'
+  get: 'Herunterladen ({size} MB)'
+  updates: 'Studio sucht beim Öffnen und einmal täglich nach neuen Versionen und installiert sie erst, wenn ihre Signatur geprüft ist.'
+  none: 'Studio ist noch nicht erschienen. Die erste Version steht dann hier:'
+  features_title: 'Das kann Studio'
+  requirements: 'Benötigt macOS 13 oder neuer und ein MapsHQ-Konto.'
+  notes_title: 'Was sich geändert hat'
+  arch:
+    arm64: 'Apple-Chip'
+    x64: 'Intel'
+  features:
+    playground: 'Beim Tippen auf einer Live-Karte suchen, sehen, warum ein Treffer wo steht, und die Anfrage als curl kopieren.'
+    menubar: 'Per Tastenkürzel in jeder App eine Adresse nachschlagen und als Text, Koordinaten oder JSON kopieren.'
+    keys: 'API-Schlüssel erstellen, erneuern und widerrufen.'
+    usage: 'Die Nutzung im laufenden Zeitraum neben dem Tarif sehen.'
 changelog:
   title: 'Änderungsprotokoll'
   description: 'Was sich bei MapsHQ geändert hat: Änderungen an API, Daten, Dashboard und SDK sowie jede Datenaktualisierung.'

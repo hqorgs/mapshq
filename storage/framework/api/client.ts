@@ -829,6 +829,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/csrf-token
+   */
+  getCsrfToken(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/csrf-token", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/activity
    */
   getDashboardActivity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2492,20 +2499,6 @@ export function createClient(config: ClientConfig) {
    */
   getDataUsers(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/data/users", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/desktop/download
-   */
-  getDesktopDownload(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/desktop/download", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/desktop/updates.json
-   */
-  getDesktopUpdatesJson(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/desktop/updates.json", {}, [], null, "application/json", [], options)
   },
 
   /**

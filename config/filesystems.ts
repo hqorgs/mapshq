@@ -37,8 +37,9 @@ export default {
    * S3 Configuration (when driver is 's3')
    */
   s3: {
-    bucket: env.AWS_S3_BUCKET || '',
-    region: env.AWS_REGION || 'us-east-1',
+    // MapsHQ's own bucket is the artifacts one, which also holds Studio's releases (#139).
+    bucket: env.AWS_S3_BUCKET || env.MAPS_ARTIFACTS_BUCKET || '',
+    region: (env.AWS_S3_BUCKET ? env.AWS_REGION : env.MAPS_ARTIFACTS_REGION) || 'us-east-1',
     prefix: env.AWS_S3_PREFIX || '',
     credentials: env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY
       ? {

@@ -1,77 +1,145 @@
 name: Release MapsHQ Studio (macOS)
 
+# Builds, signs, notarizes and publishes Studio (#139) on a `studio-v1.2.3`
+# tag: `buddy release:desktop` does the work, and the website serves what it
+# publishes at /api/updates and /download. The tag's message is the release
+# notes the app shows. DEPLOY.md lists the secrets.
+#
+# Run by hand with a version to withdraw, it takes that release out of the
+# feed instead.
+
 on:
   push:
     tags:
       - 'studio-v*'
   workflow_dispatch:
     inputs:
-      version:
-        description: Release semver (e.g. 1.0.0)
+      withdraw:
+        description: Version to take out of the update feed (it must be the current one)
         required: true
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-desktop-${{ github.ref }}
+  group: release-desktop
   cancel-in-progress: false
 
+env:
+  MAPS_ARTIFACTS_BUCKET: mapshq-artifacts
+  MAPS_ARTIFACTS_REGION: us-west-2
+  APP_URL: https://mapshq.org
+
 jobs:
-  build-sign-notarize:
-    name: Build, Sign & Notarize macOS Studio
-    runs-on: macos-15
+  release:
+    name: Release (${{ matrix.arch }})
+    if: github.event_name == 'push'
+    strategy:
+      # One at a time: each adds its Mac to the same release record.
+      max-parallel: 1
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Read the version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#studio-v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a studio-v1.2.3 tag."
+            exit 1
+          fi
+          echo "STUDIO_VERSION=$version" >> "$GITHUB_ENV"
+          echo "STUDIO_BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      # Checked before anything is built, and by name: a release missing one
+      # would otherwise fail after minutes of building.
+      - name: Check the release secrets
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATE_PRIVATE_KEY }}
+          STUDIO_AWS_ACCESS_KEY_ID: ${{ secrets.STUDIO_AWS_ACCESS_KEY_ID }}
+          STUDIO_AWS_SECRET_ACCESS_KEY: ${{ secrets.STUDIO_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          missing=0
+          for name in APPLE_CERTIFICATE_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_ISSUER_ID APP_STORE_CONNECT_API_KEY DESKTOP_UPDATE_PRIVATE_KEY STUDIO_AWS_ACCESS_KEY_ID STUDIO_AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set (DEPLOY.md, MapsHQ Studio releases)."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Derive version
-        id: meta
-        run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            VERSION="${{ inputs.version }}"
-          else
-            VERSION="${GITHUB_REF_NAME#studio-v}"
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Check signing secrets
-        env:
-          APPLE_SIGNING_CERTIFICATE_P12: ${{ secrets.APPLE_SIGNING_CERTIFICATE_P12 }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          DESKTOP_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
-        run: |
-          for var in APPLE_SIGNING_CERTIFICATE_P12 APPLE_SIGNING_IDENTITY APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD DESKTOP_UPDATE_SIGNING_KEY; do
-            if [ -z "${!var}" ]; then
-              echo "::error::Missing required secret $var for macOS signing/notarization (#139)."
-              exit 1
-            fi
-          done
+      - name: Setup Pantry and the signing certificate
+        id: pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+          apple-signing: 'true'
+          apple-signing-application-certificate: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          apple-signing-certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build, sign, notarize, staple, and generate signed update feed
+      - name: Build, sign, notarize and publish
         env:
-          STUDIO_VERSION: ${{ steps.meta.outputs.version }}
-          APPLE_SIGNING_CERTIFICATE_P12: ${{ secrets.APPLE_SIGNING_CERTIFICATE_P12 }}
-          APPLE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_SIGNING_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
+          DESKTOP_SIGNING_IDENTITY: ${{ steps.pantry.outputs.apple-signing-identity }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          DESKTOP_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATE_PRIVATE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STUDIO_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STUDIO_AWS_SECRET_ACCESS_KEY }}
         run: |
-          echo "Building MapsHQ Studio v${STUDIO_VERSION} for darwin-aarch64..."
-          ./buddy desktop:build --release --version "$STUDIO_VERSION"
-          # Verify Gatekeeper assessment after codesign + notarytool staple:
-          # spctl --assess --type exec --verbose dist/desktop/MapsHQ\ Studio.app
-          echo "Sign and staple complete for v${STUDIO_VERSION}."
+          git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.txt"
+          ./buddy release:desktop --notes "$RUNNER_TEMP/notes.txt"
+
+      # What a clean Mac checks before it opens a downloaded app.
+      - name: Ask Gatekeeper
+        run: |
+          app="storage/framework/desktop/macos/MapsHQ Studio.app"
+          spctl --assess --type execute -vv "$app"
+          xcrun stapler validate "$app"
+
+  withdraw:
+    name: Withdraw ${{ inputs.withdraw }}
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Take the release out of the feed
+        env:
+          VERSION: ${{ inputs.withdraw }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STUDIO_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STUDIO_AWS_SECRET_ACCESS_KEY }}
+        run: ./buddy studio:withdraw "$VERSION"

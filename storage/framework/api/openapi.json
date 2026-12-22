@@ -98,6 +98,9 @@
       "name": "Coverage.Schema.Json"
     },
     {
+      "name": "Csrf Token"
+    },
+    {
       "name": "Dashboard"
     },
     {
@@ -108,9 +111,6 @@
     },
     {
       "name": "Deployments"
-    },
-    {
-      "name": "Desktop"
     },
     {
       "name": "Dev"
@@ -5481,6 +5481,35 @@
         },
         "tags": [
           "Coverage"
+        ],
+        "security": []
+      }
+    },
+    "/api/csrf-token": {
+      "get": {
+        "summary": "/api/csrf-token",
+        "operationId": "get__api_csrf_token",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Csrf Token"
         ],
         "security": []
       }
@@ -16326,64 +16355,6 @@
             "cookieAuth": []
           }
         ]
-      }
-    },
-    "/api/desktop/download": {
-      "get": {
-        "summary": "/api/desktop/download",
-        "operationId": "get__api_desktop_download",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation failed"
-          },
-          "500": {
-            "description": "Server error"
-          }
-        },
-        "tags": [
-          "Desktop"
-        ],
-        "security": []
-      }
-    },
-    "/api/desktop/updates.json": {
-      "get": {
-        "summary": "/api/desktop/updates.json",
-        "operationId": "get__api_desktop_updates_json",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation failed"
-          },
-          "500": {
-            "description": "Server error"
-          }
-        },
-        "tags": [
-          "Desktop"
-        ],
-        "security": []
       }
     },
     "/api/dev/emails": {

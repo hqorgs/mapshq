@@ -18,7 +18,7 @@ import type { DataRefresh, DataRefreshCountry } from './data-refresh'
 import { dataRefreshes } from './data-refresh'
 
 /** What a note may be filed under; a data refresh is always `Data`. */
-export const CHANGELOG_TAGS = ['API', 'Data', 'Dashboard', 'SDK'] as const
+export const CHANGELOG_TAGS = ['API', 'Data', 'Dashboard', 'SDK', 'Studio'] as const
 export type ChangelogTag = typeof CHANGELOG_TAGS[number]
 
 export interface ChangelogItem {

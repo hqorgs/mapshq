@@ -1,0 +1,64 @@
+<script server>
+/**
+ * Download MapsHQ Studio (#139): the current release's disk image for each
+ * kind of Mac, its checksum, and what changed, from the changelog. The files
+ * and the version come from what `buddy release:desktop` published
+ * (app/Support/studioRelease.ts); before the first release the page says so.
+ */
+import { changelogItems } from '~/app/Changelog/entries'
+import { translator } from '~/app/Support/i18n'
+import { studioRelease } from '~/app/Support/studioRelease'
+
+const tr = await translator()
+const pageTitle = tr.t('download.title')
+const pageDescription = tr.t('download.description')
+const canonicalPath = '/download'
+
+const release = await studioRelease()
+const published = release ? tr.date(release.publishedAt) : ''
+const notes = (await changelogItems()).filter(item => item.kind === 'note' && item.tags.includes('Studio')).slice(0, 3)
+const features = ['playground', 'menubar', 'keys', 'usage'].map(id => ({ id, text: tr.t(`download.features.${id}`) }))
+</script>
+
+@extends('default')
+@section('content')
+<div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
+  <PageHeader eyebrow="{{ tr.t('download.eyebrow') }}" title="{{ tr.t('download.heading') }}" description="{{ tr.t('download.intro') }}" />
+
+  @if(release)
+    <p class="mt-6 text-fg-muted text-sm" data-download="version">{{ tr.t('download.version', { version: release.version, date: published }) }}</p>
+    <ul class="grid gap-4 mt-4 sm:grid-cols-2" data-download="files">
+      @foreach(release.downloads as file)
+        <li class="p-4 bg-panel border border-line rounded-panel" data-arch="{{ file.arch }}">
+          <h2 class="font-semibold text-fg">{{ tr.t(`download.arch.${file.arch}`) }}</h2>
+          <a href="{{ file.url }}" class="inline-block mt-3 px-3 py-1.5 font-medium text-sm hover:bg-surface-hover border border-line rounded-control">{{ tr.t('download.get', { size: file.megabytes }) }}</a>
+          <p class="mt-3 text-fg-muted text-xs">SHA-256</p>
+          <p class="font-mono text-fg text-xs break-all">{{ file.sha256 }}</p>
+        </li>
+      @endforeach
+    </ul>
+    <p class="mt-4 text-fg-muted text-sm">{{ tr.t('download.updates') }}</p>
+  @else
+    <p class="mt-6 p-4 text-fg bg-panel border border-line rounded-panel" data-download="none">{{ tr.t('download.none') }} <a href="/changelog" class="underline underline-offset-4">{{ tr.t('nav.changelog') }}</a></p>
+  @endif
+
+  <Section id="features" title="{{ tr.t('download.features_title') }}" width="prose">
+    <ul class="pl-5 space-y-2 text-fg list-disc">
+      @foreach(features as feature)
+        <li>{{ feature.text }}</li>
+      @endforeach
+    </ul>
+    <p class="mt-4 text-fg-muted text-sm">{{ tr.t('download.requirements') }}</p>
+  </Section>
+
+  @if(notes.length)
+    <Section id="notes" title="{{ tr.t('download.notes_title') }}" width="prose">
+      <ul class="space-y-2" data-download="notes">
+        @foreach(notes as note)
+          <li><a href="/changelog#{{ note.id }}" class="underline underline-offset-4">{{ note.title }}</a> <time class="text-fg-muted text-sm" datetime="{{ note.date }}">{{ note.day }}</time></li>
+        @endforeach
+      </ul>
+    </Section>
+  @endif
+</div>
+@endsection

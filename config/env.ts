@@ -806,6 +806,24 @@ const envSchema = defineEnv({
     default: 'true',
   },
 
+  // MapsHQ Studio releases (#139, config/desktop.ts), set by the release workflow.
+  STUDIO_VERSION: {
+    validation: schema.string(),
+    default: '',
+  },
+  STUDIO_BUILD_NUMBER: {
+    validation: schema.string(),
+    default: '',
+  },
+  APPLE_TEAM_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  DESKTOP_UPDATE_PUBLIC_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // The builder's writer key, limited to the artifacts bucket (`bunx cloud job:setup index-build`).
   MAPS_BUILDER_AWS_ACCESS_KEY_ID: {
     validation: schema.string(),

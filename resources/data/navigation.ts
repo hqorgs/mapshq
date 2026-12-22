@@ -37,6 +37,7 @@ export const footerGroups: NavGroup[] = [
       { label: 'Themes', key: 'nav.themes', href: '/themes' },
       { label: 'Pricing', key: 'nav.pricing', href: '/pricing' },
       { label: 'Coverage', key: 'nav.coverage', href: '/coverage' },
+      { label: 'Mac app', key: 'nav.download', href: '/download' },
       { label: 'Changelog', key: 'nav.changelog', href: '/changelog' },
       { label: 'Blog', key: 'nav.blog', href: '/blog' },
       { label: 'Status', key: 'nav.status', href: 'https://status.mapshq.org', external: true },
