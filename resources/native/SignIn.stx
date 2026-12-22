@@ -115,7 +115,7 @@ function openWebSignup(): void {
   <div data-native="View" class="flex flex-col gap-4 max-w-[400px] w-full p-7 rounded-[18px] border" :style="theme().card">
     <div data-native="View" class="flex flex-row items-center gap-3">
       <div data-native="View" class="shrink-0 h-[34px] w-[34px] rounded-[9px] border items-center justify-center" :style="theme().primary">
-        <span data-native="Icon" symbol="map.fill" class="h-[18px] w-[18px]" :style="theme().onPrimary"></span>
+        <Icon symbol="map.fill" class="h-[18px] w-[18px]" :style="theme().onPrimary" />
       </div>
       <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :style="theme().text" :text="appTitle"></span>
     </div>
@@ -177,7 +177,7 @@ function openWebSignup(): void {
       data-native="Button"
       type="button"
       testID="signin-submit"
-      class="h-[38px] rounded-[9px] font-semibold text-sm items-center justify-center"
+      class="h-[38px] rounded-[9px] font-semibold text-sm text-center"
       :style="{ ...theme().primary, ...theme().onPrimary }"
       :disabled="submitting()"
       :text="submitting() ? 'Signing in...' : (challenge() ? 'Verify code' : 'Sign in')"
