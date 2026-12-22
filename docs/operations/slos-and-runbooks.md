@@ -44,6 +44,12 @@ Point one StatusHQ monitor at each from a North American and a European location
 `buddy maps:loadtest --base-url <url> --profile <smoke|20|50|100> --key <key>` replays typeahead traffic
 (every prefix of the golden addresses) and checks ADR 0001's budget: p50 under 20 ms and p95 under 60 ms
 in the API, under 0.1% errors.
+With `--release <dir>` it types 20,000 addresses sampled from that built release instead, the corpus of
+Benchmark B2 (`docs/benchmarks/b2.md`).
+
+Every Sunday the same workflow also runs the golden queries against the live release, one at a time, and puts
+recall by country in the run's summary (#59). To run it by hand:
+`buddy maps:golden --base-url <url> --key <key>`, or `gh workflow run load.yml -f relevance=true`.
 
 - **The key:** use one from `buddy maps:internal-key`. Its `internal` scope is never metered and never held
   to the team plan's rate (`mapshq.internal.perSecond` instead), so the run measures search rather than

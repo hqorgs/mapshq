@@ -55,8 +55,28 @@ export async function localSearch(): Promise<GoldenSearch> {
   }
 }
 
-/** Search through a running API. */
-export function httpSearch(baseUrl: string): GoldenSearch {
+export interface HttpSearchOptions {
+  /** `X-MapsHQ-Key`: an internal key, since a run is thousands of requests. */
+  key?: string
+  /** Tries per request, the first included, while the API is too busy to answer. Default 4. */
+  attempts?: number
+  /** For tests. */
+  fetch?: (url: URL, init: { headers: Record<string, string> }) => Promise<Response>
+  sleep?: (ms: number) => Promise<void>
+}
+
+/** The longest a busy API is waited for: past this the refusal is a quota, not a moment. */
+const MAX_WAIT_MS = 10_000
+
+/**
+ * Search through a running API. A 429 or 503 that asks for a short wait is
+ * tried again: relevance is what the answers say, and how many are refused
+ * under load is the load test's to judge.
+ */
+export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): GoldenSearch {
+  const send = options.fetch ?? ((url, init) => fetch(url, init))
+  const sleep = options.sleep ?? (ms => Bun.sleep(ms))
+  const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
   return async ({ q, proximity, countries, types }) => {
     const url = new URL('/v1/suggest', baseUrl)
     url.searchParams.set('q', q)
@@ -64,7 +84,14 @@ export function httpSearch(baseUrl: string): GoldenSearch {
     if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
     if (countries) url.searchParams.set('countries', countries.join(','))
     if (types) url.searchParams.set('types', types.join(','))
-    const res = await fetch(url)
+    let res = await send(url, { headers })
+    for (let attempt = 1; (res.status === 429 || res.status === 503) && attempt < (options.attempts ?? 4); attempt++) {
+      const wait = Number(res.headers.get('retry-after') ?? attempt) * 1000
+      if (!(wait <= MAX_WAIT_MS)) break
+      await res.body?.cancel()
+      await sleep(wait)
+      res = await send(url, { headers })
+    }
     if (!res.ok) throw new Error(`${url.pathname}?q=${q}: HTTP ${res.status}`)
     const body = await res.json() as { results: Array<{ id?: string, text: string }> }
     return body.results.map(r => ({ id: r.id, text: r.text }))

@@ -1,6 +1,7 @@
 // `buddy maps:loadtest --base-url <url>`: replay typeahead traffic against a running
 // API and check the latency budget (#61). Queries are every prefix of the golden
-// addresses (tests/golden/<cc>.jsonl) with a share of typos; profiles set the rate.
+// addresses (tests/golden/<cc>.jsonl), or with --release of the B2 corpus (#6: 20,000
+// addresses sampled from it), with a share of typos; profiles set the rate.
 import type { LoadQuery } from '../Search/loadtest'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,9 +10,11 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
+import { B2_ADDRESSES, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
 import { budgetFailures, prefixStreams, runLoad, withContexts } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
+import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
 
 export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: number }>> = {
@@ -24,7 +27,23 @@ export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: 
 /** The latency budget of ADR 0001: p50 under 20 ms, p95 under 60 ms. */
 export const LATENCY_BUDGET = { p50: 20, p95: 60 }
 
-interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string, notify?: boolean }
+interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string, release?: string, notify?: boolean }
+
+/**
+ * The addresses a run types: the B2 corpus of a release, spread by a seeded
+ * hash so any stretch of it is a mix of countries, or the golden ones. Either
+ * way with and without a country filter and a proximity, as forms send them.
+ */
+export async function loadAddresses(options: { release?: string, country?: string }): Promise<LoadQuery[]> {
+  const only = options.country?.toUpperCase()
+  if (options.release) {
+    const sampled = await sampleB2Addresses(streamStreetDocuments(options.release), { count: B2_ADDRESSES, dir: options.release })
+    return withContexts(sampled.filter(a => !only || a.country === only).map(a => ({ q: a.q, country: a.country })), REGION_EXTRACT_BBOXES)
+  }
+  const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!only || f === `${only.toLowerCase()}.jsonl`))
+  return withContexts(files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
+    .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) })), REGION_EXTRACT_BBOXES)
+}
 
 export default defineCommand((cli) => {
   cli
@@ -34,7 +53,8 @@ export default defineCommand((cli) => {
     .option('--rps <n>', 'Override the profile rate')
     .option('--duration <s>', 'Override the profile duration, in seconds')
     .option('--key <key>', 'X-MapsHQ-Key to send (an internal, non-billable key)')
-    .option('--country <code>', 'Only this country\'s golden addresses')
+    .option('--country <code>', 'Only this country\'s addresses')
+    .option('--release <dir>', 'Type 20,000 addresses sampled from this built release instead of the golden ones')
     .option('--notify', 'Send LatencyBudgetExceeded alert when the budget fails')
     .option('--json', 'Print the report as JSON')
     .action(async (options: Options) => {
@@ -45,12 +65,9 @@ export default defineCommand((cli) => {
         const rps = options.rps ? Number(options.rps) : profile.rps
         const durationSec = options.duration ? Number(options.duration) : profile.durationSec
 
-        const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!options.country || f === `${options.country.toLowerCase()}.jsonl`))
-        // With and without a country filter and a proximity, as forms send them.
-        const addresses: LoadQuery[] = withContexts(files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
-          .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) })), REGION_EXTRACT_BBOXES)
+        const addresses = await loadAddresses(options)
         const queries = prefixStreams(addresses)
-        if (!queries.length) throw new Error(`no golden addresses in ${GOLDEN_DIR}`)
+        if (!queries.length) throw new Error(`no addresses in ${options.release ?? GOLDEN_DIR}`)
 
         const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
         const report = await runLoad({

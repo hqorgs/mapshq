@@ -23,13 +23,14 @@ import { closeRuntime } from '../Search/runtime'
 const POI_FILE = join(GOLDEN_DIR, 'poi.jsonl')
 const POI_BASELINE = join(GOLDEN_DIR, 'poi-baseline.json')
 
-interface Options { country?: string, baseUrl?: string, json?: boolean, sample?: string, mode?: string, seed?: string, pois?: boolean }
+interface Options { country?: string, baseUrl?: string, key?: string, json?: boolean, sample?: string, mode?: string, seed?: string, pois?: boolean }
 
 export default defineCommand((cli) => {
   cli
     .command('maps:golden', 'Run the golden-query relevance suite')
     .option('--country <code>', 'Only this country (tests/golden/<cc>.jsonl)')
     .option('--base-url <url>', 'Query a running API instead of this process')
+    .option('--key <key>', 'X-MapsHQ-Key to send with --base-url (an internal, non-billable key)')
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
     .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode', { default: 'address' })
@@ -61,7 +62,7 @@ export default defineCommand((cli) => {
           .filter(r => !options.pois || !options.country || r.country === options.country.toUpperCase())
         const rows = expandRows(clean, seed)
 
-        const search = options.baseUrl ? httpSearch(options.baseUrl) : await localSearch()
+        const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key }) : await localSearch()
         const reports = await evaluateGolden(rows, search, { keystrokes: true })
         const baselineFile = options.pois ? POI_BASELINE : GOLDEN_BASELINE
         const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}

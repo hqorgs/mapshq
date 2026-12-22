@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
+import { httpSearch } from '../../../app/Search/goldenSearch'
+import { makeSampleRelease } from '../../fixtures/release'
+
+const answer = (): Response => Response.json({ results: [{ id: 'mhq:street:1', text: 'High Street, Oxford OX1' }] })
+const busy = (status: number, retryAfter?: string): Response => new Response('busy', { status, headers: retryAfter ? { 'Retry-After': retryAfter } : {} })
+
+/** An API that gives these answers in turn, and what it was asked. */
+function api(answers: Response[]) {
+  const asked: Array<{ url: URL, headers: Record<string, string> }> = []
+  const waited: number[] = []
+  return {
+    asked,
+    waited,
+    fetch: async (url: URL, init: { headers: Record<string, string> }) => {
+      asked.push({ url, headers: init.headers })
+      return answers.shift()!
+    },
+    sleep: async (ms: number) => { waited.push(ms) },
+  }
+}
+
+describe('the golden suite against a running API (#59)', () => {
+  it('sends the key, the row\'s context and reads the results', async () => {
+    const server = api([answer()])
+    const hits = await httpSearch('https://api.example', { key: 'mk_internal', ...server })({ q: 'high street', countries: ['GB'], proximity: { lat: 51.7, lng: -1.2 } })
+    expect(hits).toEqual([{ id: 'mhq:street:1', text: 'High Street, Oxford OX1' }])
+    expect(server.asked[0]!.headers).toEqual({ 'X-MapsHQ-Key': 'mk_internal' })
+    expect(Object.fromEntries(server.asked[0]!.url.searchParams)).toEqual({ q: 'high street', limit: '5', countries: 'GB', proximity: '51.7,-1.2' })
+  })
+
+  it('waits out a busy moment for as long as the API asks', async () => {
+    const server = api([busy(503), busy(429, '2'), answer()])
+    expect(await httpSearch('https://api.example', server)({ q: 'high street' })).toHaveLength(1)
+    expect(server.waited).toEqual([1000, 2000])
+  })
+
+  it('gives up on a spent quota at once, on an API that stays busy after four tries, and on a bad request', async () => {
+    const quota = api([busy(429, '3573')])
+    await expect(httpSearch('https://api.example', quota)({ q: 'a' })).rejects.toThrow('HTTP 429')
+    expect(quota.waited).toEqual([])
+
+    const down = api([busy(503), busy(503), busy(503), busy(503)])
+    await expect(httpSearch('https://api.example', down)({ q: 'a' })).rejects.toThrow('HTTP 503')
+    expect(down.asked).toHaveLength(4)
+
+    const wrong = api([busy(400)])
+    await expect(httpSearch('https://api.example', wrong)({ q: 'a' })).rejects.toThrow('HTTP 400')
+    expect(wrong.asked).toHaveLength(1)
+  })
+})
+
+describe('the addresses a load test types (#61)', () => {
+  it('are the golden ones, or a release\'s own, in every context a form sends', async () => {
+    const golden = await loadAddresses({ country: 'fr' })
+    expect(golden.length).toBeGreaterThan(100)
+
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-load-corpus-'))
+    try {
+      await makeSampleRelease(join(dir, 'r'), 'r')
+      const corpus = await loadAddresses({ release: join(dir, 'r') })
+      expect(corpus.some(a => /^\D+ \d+\S*, \d{5} \D+$/.test(a.q))).toBe(true)
+      expect(await loadAddresses({ release: join(dir, 'r'), country: 'FR' })).toEqual([])
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    for (const has of [(a: typeof golden[number]) => a.countries && a.proximity, (a: typeof golden[number]) => !a.countries && !a.proximity])
+      expect(golden.some(a => has(a))).toBe(true)
+  })
+})
