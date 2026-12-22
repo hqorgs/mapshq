@@ -29,6 +29,9 @@ export interface B4CycleSample {
 
 export interface B4RestartSample {
   kind: 'clean' | 'crash'
+  /** Documents the engine held and had to load. */
+  documents: number
+  /** Process start to the first search that found something. */
   durationMs: number
   readyAfterMinutes: number
 }
@@ -47,6 +50,29 @@ export interface B4Driver {
   swapAlias: (alias: string, collection: string) => Promise<void>
   dropCollection: (collection: string) => Promise<void>
   waitSettle?: () => Promise<void>
+}
+
+/** How often memory is read while a collection imports: the peak is during an import, not after it. */
+const PEAK_SAMPLE_MS = 250
+
+/** Runs `work` and answers the highest memory read before, during or after it. */
+async function peakDuring(read: () => Promise<number>, work: () => Promise<void>): Promise<number> {
+  let peak = await read()
+  let done = false
+  const sampling = (async () => {
+    while (!done) {
+      await Bun.sleep(PEAK_SAMPLE_MS)
+      peak = Math.max(peak, await read())
+    }
+  })()
+  try {
+    await work()
+  }
+  finally {
+    done = true
+    await sampling
+  }
+  return peak
 }
 
 /** Runs `cycles` consecutive swap-and-drop cycles in whole-collection or per-shard mode. */
@@ -78,8 +104,7 @@ export async function runRefreshCycles(options: {
     for (let s = 0; s < shardCount; s++) {
       const nextCol = `${prefix}_s${s}_c${cycle}`
       const prevCol = active.get(s)
-      await options.driver.createAndImport(nextCol, s)
-      peakBytes = Math.max(peakBytes, await options.driver.readMemoryBytes())
+      peakBytes = Math.max(peakBytes, await peakDuring(options.driver.readMemoryBytes, () => options.driver.createAndImport(nextCol, s)))
       await options.driver.swapAlias(`${prefix}_s${s}`, nextCol)
       if (prevCol)
         await options.driver.dropCollection(prevCol)
@@ -156,10 +181,10 @@ export function formatB4Markdown(samples: readonly B4CycleSample[], verdict: B4V
   lines.push(`Verdict: **${verdict.passed ? 'PASS' : 'FAIL'}** (peak ${(verdict.maxPeakBytes / 1e9).toFixed(2)} GB, max post-drop ${verdict.maxSettledRatio.toFixed(3)}x baseline)`)
   if (restarts.length) {
     lines.push('')
-    lines.push('| Restart kind | Duration (ms) | Ready after (min) |')
-    lines.push('|---|---:|---:|')
+    lines.push('| Restart kind | Documents loaded | First search answered (ms) | Minutes |')
+    lines.push('|---|---:|---:|---:|')
     for (const r of restarts)
-      lines.push(`| ${r.kind} | ${r.durationMs} | ${r.readyAfterMinutes.toFixed(2)} |`)
+      lines.push(`| ${r.kind} | ${r.documents.toLocaleString('en-US')} | ${r.durationMs} | ${r.readyAfterMinutes.toFixed(2)} |`)
   }
   return lines.join('\n')
 }

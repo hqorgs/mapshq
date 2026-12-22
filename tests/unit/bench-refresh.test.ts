@@ -30,9 +30,9 @@ describe('Benchmark B4 refresh cycles harness (#7)', () => {
     expect(verdict.passed).toBe(true)
     expect(verdict.maxSettledRatio).toBeLessThanOrEqual(1.15)
 
-    const md = formatB4Markdown(samples, verdict, [{ kind: 'clean', durationMs: 12_000, readyAfterMinutes: 0.2 }])
+    const md = formatB4Markdown(samples, verdict, [{ kind: 'clean', documents: 2000, durationMs: 12_000, readyAfterMinutes: 0.2 }])
     expect(md).toContain('Verdict: **PASS**')
-    expect(md).toContain('| clean | 12000 | 0.20 |')
+    expect(md).toContain('| clean | 2,000 | 12000 | 0.20 |')
   })
 
   it('fails the verdict when dropped collections leak memory or exceed the 13 GB peak ceiling', async () => {
@@ -54,5 +54,26 @@ describe('Benchmark B4 refresh cycles harness (#7)', () => {
     expect(verdict.reasons).toHaveLength(2)
     expect(verdict.reasons[0]).toContain('ceiling')
     expect(verdict.reasons[1]).toContain('settled RSS ratio')
+  })
+
+  it('catches a peak that is over by the time an import finishes', async () => {
+    let mem = 1_000_000_000
+    const [sample] = await runRefreshCycles({
+      mode: 'whole',
+      shards: 1,
+      cycles: 1,
+      driver: {
+        readMemoryBytes: async () => mem,
+        createAndImport: async () => {
+          mem = 9_000_000_000
+          await Bun.sleep(600)
+          mem = 1_100_000_000
+        },
+        swapAlias: async () => {},
+        dropCollection: async () => {},
+      },
+    })
+    expect(sample!.peakBytes).toBe(9_000_000_000)
+    expect(sample!.settledBytes).toBe(1_100_000_000)
   })
 })

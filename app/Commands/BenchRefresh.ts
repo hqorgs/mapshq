@@ -1,69 +1,42 @@
 // `buddy bench:refresh`: Benchmark B4 (#7) refresh cycles, memory returned
 // after collection drops, and clean/crash cold-start restart timing.
 import type { B4Mode, B4RestartSample } from '../Data/bench/refresh'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { StreetDocument } from '../Search/StreetIndex'
+import { existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
-import { path } from '@stacksjs/path'
+import { config } from '@stacksjs/config'
+import { useTypesense } from '@stacksjs/search-engine'
 import { ExitCode } from '@stacksjs/types'
-import { streetsSchema } from '../Data/bench/indexRam'
 import { BENCH_API_KEY, BENCH_PORT, LocalTypesense } from '../Data/bench/localTypesense'
 import { B4_MODES, formatB4Markdown, judgeB4, runRefreshCycles } from '../Data/bench/refresh'
+import { syntheticStreets } from '../Data/bench/syntheticStreets'
+import { streamStreetDocuments } from '../Search/release'
+import { collectionName, TypesenseStreetIndex } from '../Search/TypesenseStreetIndex'
 
 interface Options {
   mode: string
   shards: string
   cycles: string
   settleSec: string
-  docs?: string
+  release?: string
+  docs: string
   maxPeakGb: string
   out?: string
   json?: boolean
 }
 
-function syntheticDocs(count: number, shardIndex: number): string {
-  const lines: string[] = []
-  for (let i = 0; i < count; i++) {
-    lines.push(JSON.stringify({
-      id: `${shardIndex}_${i}`,
-      name: `rue de la paix ${i}`,
-      locality: ['paris'],
-      country: 'FR',
-      importance: 1000 + i,
-    }))
-  }
-  return lines.join('\n')
-}
+/** The shard a document belongs to, spread evenly whatever order the source is in. */
+const inShard = (position: number, shard: number, shards: number): boolean => position % shards === shard
 
-async function measureRestartOnDir(dir: string, port: number, kind: 'clean' | 'crash'): Promise<B4RestartSample> {
-  const started = performance.now()
-  const proc = Bun.spawn([
-    path.projectPath('pantry/.bin/typesense-server'),
-    `--data-dir=${dir}`,
-    `--api-key=${BENCH_API_KEY}`,
-    `--api-port=${port}`,
-    `--peering-port=${port + 1}`,
-    '--enable-cors=false',
-  ], { stdout: 'ignore', stderr: 'ignore' })
-
-  try {
-    for (let i = 0; i < 600; i++) {
-      try {
-        if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) {
-          const durationMs = Math.round(performance.now() - started)
-          return { kind, durationMs, readyAfterMinutes: Number((durationMs / 60_000).toFixed(4)) }
-        }
-      }
-      catch {}
-      await Bun.sleep(250)
-    }
-    throw new Error(`Typesense did not recover on ${kind} restart`)
-  }
-  finally {
-    proc.kill(kind === 'crash' ? 'SIGKILL' : 'SIGTERM')
-    await proc.exited
+/** One shard of the documents a run loads: a real release's, or made-up streets. */
+async function* shardDocuments(options: { release?: string, docs: number, shard: number, shards: number }): AsyncGenerator<StreetDocument> {
+  let position = 0
+  for await (const doc of options.release ? streamStreetDocuments(options.release) : syntheticStreets(options.docs)) {
+    if (inShard(position++, options.shard, options.shards))
+      yield doc
   }
 }
 
@@ -74,7 +47,8 @@ export default defineCommand((cli) => {
     .option('--shards <n>', 'Number of shards when --mode sharded (4 to 6)', { default: '4' })
     .option('--cycles <n>', 'Number of consecutive swap-and-drop cycles', { default: '10' })
     .option('--settle-sec <s>', 'Seconds to wait after dropping an old collection before reading settled RSS', { default: '5' })
-    .option('--docs <file>', 'Optional JSONL street document file to import per cycle (uses synthetic sample if omitted)')
+    .option('--release <dir>', 'A built release directory to load; without one, made-up streets')
+    .option('--docs <n>', 'How many made-up streets to load, across all shards', { default: '2000' })
     .option('--max-peak-gb <gb>', 'Peak RSS ceiling in GB', { default: '13' })
     .option('--out <file>', 'Write Markdown summary to a file')
     .option('--json', 'Emit JSON report')
@@ -92,48 +66,56 @@ export default defineCommand((cli) => {
       const maxPeakGb = Number(options.maxPeakGb)
       const workDir = join(tmpdir(), `mapshq-b4-${Date.now()}`)
       const port = BENCH_PORT + 2
-      mkdirSync(workDir, { recursive: true })
       const engine = new LocalTypesense(workDir, port)
+      const aliasPrefix = 'bench_b4'
 
       try {
+        if (options.release && !existsSync(options.release))
+          throw new Error(`--release ${options.release} does not exist`)
+        const docs = Number(options.docs)
+        if (!options.release && !(docs >= shards))
+          throw new Error(`--docs ${options.docs} is fewer than one street per shard`)
+        // The production index and importer, pointed at the throwaway server before the first call.
+        config.searchEngine.typesense = { ...config.searchEngine.typesense, host: '127.0.0.1', port, protocol: 'http', apiKey: BENCH_API_KEY }
+        const index = new TypesenseStreetIndex(await useTypesense())
+        const shardCount = mode === 'whole' ? 1 : shards
         await engine.start()
-        const docPayload = options.docs && existsSync(options.docs)
-          ? readFileSync(options.docs, 'utf8').trim()
-          : null
 
         const samples = await runRefreshCycles({
           mode,
           shards,
           cycles,
+          aliasPrefix,
           driver: {
-            readMemoryBytes: () => engine.activeBytes(),
-            createAndImport: async (collection, shardIndex) => {
-              const schema = streetsSchema(collection, 'no-geopoint')
-              await engine.call('POST', '/collections', JSON.stringify(schema))
-              const body = docPayload ?? syntheticDocs(500, shardIndex)
-              await engine.call('POST', `/collections/${collection}/documents/import?action=create`, body)
+            readMemoryBytes: () => engine.residentBytes(),
+            createAndImport: async (release, shard) => {
+              await index.createRelease(release)
+              const result = await index.import(release, shardDocuments({ release: options.release, docs, shard, shards: shardCount }))
+              if (result.failed)
+                throw new Error(`${result.failed} documents were refused, first: ${result.errors[0]}`)
+              if (!result.imported)
+                throw new Error(`shard ${shard} has no documents`)
             },
-            swapAlias: async (alias, collection) => {
-              await engine.call('PUT', `/aliases/${alias}`, JSON.stringify({ collection_name: collection }))
+            swapAlias: async (alias, release) => {
+              await engine.call('PUT', `/aliases/${alias}`, JSON.stringify({ collection_name: collectionName(release) }))
             },
-            dropCollection: async (collection) => {
-              await engine.call('DELETE', `/collections/${collection}`)
-            },
+            dropCollection: release => index.drop(release),
             waitSettle: settleMs > 0 ? () => Bun.sleep(settleMs) : undefined,
           },
         })
 
-        // Keep data dir on disk to measure clean and crash cold-start recovery.
-        const restartDir = join(tmpdir(), `mapshq-b4-restart-${Date.now()}`)
-        mkdirSync(restartDir, { recursive: true })
-        const restarts: B4RestartSample[] = []
-        try {
-          await engine.stop()
-          restarts.push(await measureRestartOnDir(restartDir, port, 'clean'))
-          restarts.push(await measureRestartOnDir(restartDir, port, 'crash'))
+        // The same server on the same data: every shard has to answer a search before a restart is over.
+        const search = async (shard: number): Promise<number> => {
+          const res = await engine.call('GET', `/collections/${aliasPrefix}_s${shard}/documents/search?q=*&query_by=name&per_page=1`)
+          return Number((await res.json() as { found?: number }).found ?? 0)
         }
-        finally {
-          rmSync(restartDir, { recursive: true, force: true })
+        const everyShard = Array.from({ length: shardCount }, (_, shard) => shard)
+        const documents = (await Promise.all(everyShard.map(search))).reduce((sum, n) => sum + n, 0)
+        const answers = async (): Promise<boolean> => (await Promise.all(everyShard.map(search))).reduce((sum, n) => sum + n, 0) === documents
+        const restarts: B4RestartSample[] = []
+        for (const kind of ['clean', 'crash'] as const) {
+          const durationMs = Math.round(await engine.restart(kind, answers))
+          restarts.push({ kind, documents, durationMs, readyAfterMinutes: Number((durationMs / 60_000).toFixed(4)) })
         }
 
         const verdict = judgeB4(samples, { maxPeakGb })
@@ -157,7 +139,6 @@ export default defineCommand((cli) => {
       }
       finally {
         await engine.stop().catch(() => {})
-        rmSync(workDir, { recursive: true, force: true })
       }
     })
 })

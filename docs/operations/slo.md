@@ -104,9 +104,9 @@ outage of the whole host, scheduler included, reaches people through StatusHQ, n
 - **On the SQLite engine (`MAPS_ENGINE=sqlite`, #224) a restart has no load phase.** The index is
   the release's file on disk, ready once it opens; the first queries after a restart are slower
   while the page cache fills.
-- **Production cold start is not measured yet.** On the development corpus Typesense restarts in
-  about 3.3 s (#7); the 20 to 70 minute estimate for the full street index comes from ADR 0001,
-  and benchmark B4 on the production box (#7) will replace it.
+- **Production cold start is not measured yet.** On a development machine Typesense takes about 15 s
+  to answer again with 200,000 streets loaded (`docs/benchmarks/b4.md`). ADR 0001 estimates 20 to 70
+  minutes for the full street index, and benchmark B4 on the production box (#7) will replace that.
 - **One host.** MapsHQ is a tenant of the shared HQ host (`DEPLOY.md`); a host failure takes every
   HQ app down at once.
 
