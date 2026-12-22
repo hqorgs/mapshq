@@ -10,6 +10,9 @@ import { countryReport, coverageReport } from '~/app/Coverage/report'
 import { translator } from '~/app/Support/i18n'
 import { count as countOf, groupName, levelInfo as infoFor } from '~/resources/data/coverage'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const code = String(params.country ?? '')
 const country = /^[a-z]{2}$/i.test(code) ? await countryReport(code) : null
 if (!country)

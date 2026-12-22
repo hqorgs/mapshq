@@ -74,7 +74,28 @@ export default {
    *
    * `buddy dev` prints the effective rules at boot.
    */
-  redirects: {},
+  redirects: {
+    // The addresses people and crawlers guess; the pages are under /legal.
+    '/terms': '/legal/terms',
+    '/privacy': '/legal/privacy',
+  },
+
+  /**
+   * **Rendered pages** are kept in memory, one per address and language, and
+   * warmed from the sitemap at boot, so a visitor never waits for a render
+   * (home: 400 ms; the API reference: 9 s, and nobody else is served
+   * meanwhile). A request with any cookie but the CSRF one is rendered for
+   * that visitor and never kept.
+   *
+   * A page whose words change without a deploy (the live release, the theme
+   * gallery, the changelog's data refreshes, the sign-up form's provider) says
+   * `definePageMeta({ cache: false })`; tests/unit/page-cache.test.ts finds
+   * the ones that forget.
+   */
+  cache: {
+    renders: true,
+    renderVary: 'url',
+  },
 
   /**
    * **Trailing slashes**: `/pricing/` answers with a 301 to `/pricing`, so

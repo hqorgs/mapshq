@@ -57,6 +57,8 @@ export function loadPublicV1OpenApi(root = process.cwd()): OpenApiDocument {
   const generated = JSON.parse(readFileSync(generatedPath, 'utf8')) as OpenApiDocument
   const skeleton = JSON.parse(readFileSync(skeletonPath, 'utf8')) as OpenApiDocument
 
+  const problem = skeleton.components?.schemas?.Problem ? { $ref: '#/components/schemas/Problem' } : undefined
+
   const v1Paths: OpenApiDocument['paths'] = {}
   const usedTags = new Set<string>()
 
@@ -81,12 +83,17 @@ export function loadPublicV1OpenApi(root = process.cwd()): OpenApiDocument {
       for (const [code, resp] of Object.entries(responses)) {
         if (!resp || typeof resp !== 'object')
           continue
+        // Every error has one shape. Named once, the reference links to it; the
+        // generated document writes it out in full on each of 380 responses.
+        const content = resp.content as Record<string, unknown> | undefined
+        if (problem && content?.['application/problem+json'])
+          responses[code] = { ...resp, content: { ...content, 'application/problem+json': { schema: problem } } }
         if (code.startsWith('2') || code === '429') {
           const existingHeaders = (resp.headers && typeof resp.headers === 'object')
             ? resp.headers as Record<string, unknown>
             : {}
           responses[code] = {
-            ...resp,
+            ...responses[code],
             headers: {
               ...RATE_LIMIT_HEADERS,
               ...existingHeaders,

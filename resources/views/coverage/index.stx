@@ -11,6 +11,9 @@ import { translator } from '~/app/Support/i18n'
 import roadmapData from '~/database/data/coverage-roadmap.json'
 import { count as countOf, groupName as groupOf, LEVEL_ORDER, levelInfo, levelRank } from '~/resources/data/coverage'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const tr = await translator()
 const pageTitle = tr.t('coverage.title')
 const pageDescription = tr.t('coverage.description')

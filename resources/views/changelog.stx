@@ -9,6 +9,9 @@ import { changelogItems, changeText } from '~/app/Changelog/entries'
 import { translator } from '~/app/Support/i18n'
 import { signupForm } from '~/app/Support/newsletter'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const tr = await translator()
 const pageTitle = tr.t('changelog.title')
 const pageDescription = tr.t('changelog.description')

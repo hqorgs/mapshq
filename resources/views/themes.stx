@@ -10,6 +10,9 @@ import { optionalRequestUser } from '@stacksjs/auth/middleware'
 import mapshq from '~/config/mapshq'
 import { listGalleryThemes } from '~/app/Themes/catalog'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const pageTitle = 'Map Themes — Built-in, Snazzy Maps & Community Studio'
 const pageDescription = 'Explore, preview, remix, vote on, and publish custom ts-maps themes — including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
 const navActive = '/themes'

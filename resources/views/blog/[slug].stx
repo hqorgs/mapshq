@@ -12,6 +12,9 @@ import { translator } from '~/app/Support/i18n'
 import { signupForm } from '~/app/Support/newsletter'
 import { articleData, postTags, socialImageFor } from '~/app/Support/seo'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const tr = await translator()
 const post = loadPost(params.slug)
 if (!post)

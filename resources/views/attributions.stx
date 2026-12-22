@@ -9,6 +9,9 @@ import { liveAttribution } from '~/app/Search/runtime'
 import { NATURAL_EARTH_CREDIT } from '~/app/Data/CountryShapes'
 import { translator } from '~/app/Support/i18n'
 
+// Its words change without a deploy, so no render is kept (config/server.ts `cache`).
+definePageMeta({ cache: false })
+
 const tr = await translator()
 const pageTitle = tr.t('attributions.title')
 const pageDescription = tr.t('attributions.description')
