@@ -45,6 +45,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      # Craft installs the Zig that builds the AppKit host through Pantry.
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
