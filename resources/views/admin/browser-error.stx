@@ -1,0 +1,50 @@
+<script server>
+/**
+ * Fails in the browser on purpose (#101), so a deploy can be checked: the
+ * browser counterpart of `buddy maps:test-error`. Not in the navigation; the
+ * steps are in docs/operations/error-reporting.md. Staff only.
+ */
+import monitoring from '~/config/monitoring'
+
+definePageMeta({ middleware: ['auth', 'can:access-admin'] })
+
+const pageTitle = 'Browser test error'
+const navActive = '/admin'
+const reporter = monitoring.browser.bughq
+const release = reporter.release ?? ''
+// Without its browser key no page loads the reporter, so an error here would go nowhere.
+const reporting = Boolean(reporter.key)
+const marker = `maps-browser-test-${crypto.randomUUID().slice(0, 8)}`
+</script>
+
+<script client>
+const sent = state('')
+
+/** Neither is caught here: the reporter has to see them the way it sees a real bug. */
+function throwError(marker: string): void {
+  sent.set('Threw an uncaught error.')
+  throw new Error(`MapsBrowserTestError ${marker} (uncaught)`)
+}
+
+function rejectPromise(marker: string): void {
+  sent.set('Left a rejected promise unhandled.')
+  void Promise.reject(new Error(`MapsBrowserTestError ${marker} (rejection)`))
+}
+</script>
+
+@extends('admin')
+@section('content')
+<PageHeader eyebrow="Operations" title="Browser test error" description="Fails in this browser on purpose, to check after a deploy that BugHQ receives it." />
+
+@if(!reporting)
+  <p class="p-3 mb-4 text-fg text-sm bg-panel border border-line rounded-panel" data-admin="reporter-off">Browser reporting is off here: BUGHQ_BROWSER_KEY is not set, or this is not production or staging. The errors below will only reach the browser's console.</p>
+@endif
+
+<p class="text-fg text-sm">Search BugHQ for <code class="font-mono" data-admin="marker">{{ marker }}</code>. Each event should arrive within a minute, with a readable stack trace@if(release) and release <code class="font-mono">{{ release }}</code>@endif.</p>
+
+<div class="flex flex-wrap gap-2 mt-4">
+  <button type="button" @click="throwError('{{ marker }}')" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control" data-admin="throw">Throw an error</button>
+  <button type="button" @click="rejectPromise('{{ marker }}')" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line rounded-control" data-admin="reject">Reject a promise</button>
+</div>
+<p class="mt-3 text-fg-muted text-sm" role="status" aria-live="polite" data-admin="sent">{{ sent() }}</p>
+@endsection

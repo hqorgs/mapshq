@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { resolveBrowserBugHqConfig } from '@stacksjs/error-handling'
+import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
 import { http } from '@stacksjs/testing'
+import { resolve } from 'node:path'
 import authConfig from '../../config/auth'
 import monitoring from '../../config/monitoring'
 import { scrubBrowserPayload, shouldDropBrowserError } from '../../app/Support/browserErrors'
@@ -69,5 +71,19 @@ describe('BugHQ browser error reporting (#101)', () => {
     expect(live?.captureConsole).toBe(false)
     expect(at('production')).toBeNull()
     expect(at('local', 'browser-key')).toBeNull()
+  })
+})
+
+describe('the browser test error page (#101)', () => {
+  it('is for staff, stays out of the navigation, and says when nothing would be reported', async () => {
+    const file = resolve('resources/views/admin/browser-error.stx')
+    expect(await Bun.file(file).text()).toContain(`definePageMeta({ middleware: ['auth', 'can:access-admin'] })`)
+    expect(await Bun.file(resolve('resources/data/navigation.ts')).text()).not.toContain('browser-error')
+
+    const html = await renderTemplate(file, { options: await loadStxConfig(), context: { params: {}, query: {} } })
+    expect(html).toMatch(/data-admin="marker">maps-browser-test-[0-9a-f]{8}</)
+    expect(html).toContain('data-admin="reporter-off"')
+    expect(html).toContain('data-admin="throw"')
+    expect(html).toContain('data-admin="reject"')
   })
 })
