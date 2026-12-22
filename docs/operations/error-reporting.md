@@ -62,8 +62,7 @@ only the database reporter and exits 1, which is expected.
 Then the browser side (#101): open `/admin/browser-error` as staff and press both buttons. One
 throws an uncaught error, the other leaves a promise rejected. Search BugHQ for the marker the page
 shows: both events should have a source-mapped stack trace and the release. The page says so when
-browser reporting is off. The uncaught error needs an stx release newer than 0.2.1069: before it, stx
-caught an event handler's error and only warned in the console.
+browser reporting is off.
 
 ## Browser error reporting (#101)
 

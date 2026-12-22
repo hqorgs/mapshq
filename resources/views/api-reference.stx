@@ -132,7 +132,7 @@ async function runTryIt() {
       </p>
       <div class="flex flex-wrap gap-4 items-center mt-4 text-sm">
         <a href="{{ specUrl }}" class="font-medium text-link underline underline-offset-4 hover:text-link-hover" rel="noopener">Raw OpenAPI 3.1 JSON</a>
-        <a href="#schema-GeocodingResult" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Shared GeocodingResult schema</a>
+        <a href="#schema-geocodingresult" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Shared GeocodingResult schema</a>
         <a href="/docs/concepts/keys" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Publishable vs secret keys</a>
         <a href="/docs/api/errors" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Error codes &amp; problem+json</a>
       </div>

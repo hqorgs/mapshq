@@ -43,7 +43,7 @@ describe('generated /v1 API reference (#119)', () => {
     const view = readFileSync(join(ROOT, 'resources/views/api-reference.stx'), 'utf8')
     expect(view).toContain('<ApiReference :spec="v1Spec" :baseUrl="apiUrl" />')
     expect(view).toContain('/v1/openapi.json')
-    expect(view).toContain('#schema-GeocodingResult')
+    expect(view).toContain('#schema-geocodingresult')
     expect(view).toContain('X-MapsHQ-Key')
     expect(view).toContain('data-api-try-it="1"')
     expect(view).toContain('id="api-version-select"')
