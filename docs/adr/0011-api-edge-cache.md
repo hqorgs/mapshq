@@ -162,6 +162,10 @@ with the new one, so no old-release key ever holds a new answer or the reverse.
   Those are known only once the replay is billed. The API reference says so.
 - **Every hit still costs the origin a request**, but not the search: the key check, counters
   and a 204. What is saved is the caller's round trip, and the engine and Tier 2 work.
+- **No `ETag` and no `Vary`.** The Worker looks entries up by a key it builds from the normalized
+  request and the release, so a `Vary` would change nothing at the edge, and browsers are told the
+  answer is private. An `ETag` would invite `If-None-Match`, and a 304 is not a 2xx: it would not be
+  billed although the search ran to produce it.
 - **The country splits the cache** into about 40 parts. Cloudflare's caches are per data centre,
   and a data centre mostly serves a few countries, so the cost is small.
 - **Changes the scheduled run alone picks up:** an expired key (KV drops it at its expiry anyway)

@@ -53,6 +53,14 @@ describe('statusSummary (#106)', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('shows a monitor that went down, and its recovery, once the minute is over', async () => {
+    services.statushq = { url: 'https://statushq.test', readKey: 'read-key' }
+    const states = async (now: number, ...list: string[]) => (await statusSummary({ fetch: monitors(list.map(status => ({ status }))), now })).state
+    expect(await states(0, 'up', 'up')).toBe('operational')
+    expect(await states(TTL_MS, 'up', 'down')).toBe('degraded')
+    expect(await states(2 * TTL_MS, 'up', 'up')).toBe('operational')
+  })
+
   it('shares one read between concurrent callers', async () => {
     services.statushq = { url: 'https://statushq.test', readKey: 'read-key' }
     const calls: string[] = []

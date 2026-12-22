@@ -64,3 +64,4 @@ in the API, under 0.1% errors.
 | Suggest is slow; Typesense or the page cache short of memory | [memory](../runbooks/memory.md) |
 | Traffic spike or scraping, certificate failure, Cloudflare outage, payment webhook backlog | [traffic](../runbooks/traffic.md) |
 | Tile freshness or tile build alerts | [tiles](../runbooks/tiles.md) |
+| Telling customers: what to publish on the status page, when, and in what words | [incidents](../runbooks/incidents.md) |
