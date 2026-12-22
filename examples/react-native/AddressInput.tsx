@@ -1,47 +1,67 @@
-import { createClient, type PlaceFeature, type SuggestItem } from '@mapshq/sdk'
-import { useRef, useState } from 'react'
+import type { Coordinates, Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
+import { useMemo, useRef, useState } from 'react'
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native'
 
-export function AddressInput({ apiKey, onSelect }: { apiKey: string, onSelect: (place: PlaceFeature) => void }) {
-  const client = useRef(createClient({ key: apiKey }))
-  const session = useRef(client.current.session())
-  const [query, setQuery] = useState('')
-  const [items, setItems] = useState<SuggestItem[]>([])
+export interface AddressInputProps {
+  /** A short-lived client token from your server (`POST /v1/tokens`). */
+  token: string
+  countries?: string[]
+  proximity?: Coordinates
+  onSelect: (place: Place) => void
+}
 
-  async function onChangeText(text: string) {
+export function AddressInput({ token, countries, proximity, onSelect }: AddressInputProps) {
+  const session = useMemo(() => createClient({ key: token }).session(), [token])
+  const request = useRef<AbortController | null>(null)
+  const [query, setQuery] = useState('')
+  const [places, setPlaces] = useState<Place[]>([])
+  const [error, setError] = useState('')
+
+  async function search(text: string) {
     setQuery(text)
-    if (text.trim().length < 2) {
-      setItems([])
+    setError('')
+    request.current?.abort()
+    if (text.trim().length < 3) {
+      setPlaces([])
       return
     }
-    const res = await session.current.suggest({ q: text.trim(), limit: 5 })
-    setItems(res.results)
+    const { signal } = request.current = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries, proximity, limit: 5 }, { signal })
+      if (!signal.aborted) setPlaces(results)
+    }
+    catch (cause) {
+      if (!signal.aborted) setError((cause as Error).message)
+    }
   }
 
-  async function pick(item: SuggestItem) {
-    setQuery(item.label)
-    setItems([])
-    const { result } = await session.current.retrieve(item.id)
-    onSelect(result)
+  async function pick(place: Place) {
+    request.current?.abort()
+    setQuery(place.text)
+    setPlaces([])
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      setError((cause as Error).message)
+    }
   }
 
   return (
     <View>
-      <TextInput
-        value={query}
-        onChangeText={onChangeText}
-        placeholder="Start typing an address..."
-        accessibilityLabel="Address"
-      />
+      <TextInput accessibilityLabel="Address" value={query} onChangeText={(text: string) => void search(text)} />
       <FlatList
-        data={items}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <Pressable onPress={() => pick(item)}>
-            <Text>{item.label}</Text>
-          </Pressable>
+        data={places}
+        keyExtractor={(place: Place) => place.id ?? place.text}
+        renderItem={({ item }: { item: Place }) => (
+          <Pressable onPress={() => void pick(item)}><Text>{item.text}</Text></Pressable>
         )}
       />
+      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     </View>
   )
 }

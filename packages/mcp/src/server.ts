@@ -5,7 +5,7 @@
  * tools over both stdio (local agent use) and hosted Streamable HTTP (`POST /v1/mcp`).
  */
 
-import type { MapsHQClient } from '../../sdk/src/index'
+import type { MapsHQClient, VerifyParams } from '../../sdk/src/index'
 
 export interface JsonRpcRequest {
   jsonrpc: '2.0'
@@ -19,6 +19,35 @@ export interface JsonRpcResponse {
   id: string | number | null
   result?: unknown
   error?: { code: number, message: string, data?: unknown }
+}
+
+/** One postal address to verify, as `POST /v1/verify` reads it. */
+const VERIFY_PROPERTIES = {
+  line: { type: 'string', description: 'Street and house number as written locally, e.g. "1 Main St" or "Unter den Linden 1"' },
+  unit: { type: 'string', description: 'Apartment, suite or unit' },
+  city: { type: 'string' },
+  region: { type: 'string', description: 'State, province or region' },
+  postalCode: { type: 'string' },
+  country: { type: 'string', description: 'ISO 3166-1 alpha-2 country code' },
+}
+
+/** The address in a tool call's arguments; throws naming the required part that is missing. */
+function verifyParams(args: Record<string, unknown>, where: string): VerifyParams {
+  const text = (name: string): string | undefined => (typeof args[name] === 'string' && args[name].trim()) || undefined
+  const required = (name: string): string => {
+    const value = text(name)
+    if (!value) throw new Error(`${where} requires ${name}`)
+    return value
+  }
+  const [unit, region, country] = [text('unit'), text('region'), text('country')]
+  return {
+    line: required('line'),
+    city: required('city'),
+    postalCode: required('postalCode'),
+    ...(unit ? { unit } : {}),
+    ...(region ? { region } : {}),
+    ...(country ? { country } : {}),
+  }
 }
 
 export const MCP_TOOLS = [
@@ -69,17 +98,8 @@ export const MCP_TOOLS = [
     description: 'Verify and normalize a structured postal address and report deliverability and corrections.',
     inputSchema: {
       type: 'object',
-      required: ['country'],
-      properties: {
-        address: { type: 'string' },
-        street: { type: 'string' },
-        house_number: { type: 'string' },
-        unit: { type: 'string' },
-        city: { type: 'string' },
-        state: { type: 'string' },
-        postcode: { type: 'string' },
-        country: { type: 'string', description: 'ISO 3166-1 alpha-2 country code' },
-      },
+      required: ['line', 'city', 'postalCode'],
+      properties: VERIFY_PROPERTIES,
     },
   },
   {
@@ -146,8 +166,7 @@ export const MCP_TOOLS = [
           type: 'array',
           minItems: 1,
           maxItems: 50,
-          description: 'Array of structured address objects (e.g. { line, city, postcode, country } or { street, house_number, city, country })',
-          items: { type: 'object' },
+          items: { type: 'object', required: ['line', 'city', 'postalCode'], properties: VERIFY_PROPERTIES },
         },
         countries: { type: 'array', items: { type: 'string' } },
         language: { type: 'string' },
@@ -300,18 +319,7 @@ export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient
         })
       }
       else if (name === 'verify_address') {
-        const country = String(args.country ?? '').trim()
-        if (!country) throw new Error('verify_address requires country')
-        data = await client.verify({
-          country,
-          address: typeof args.address === 'string' ? args.address : undefined,
-          street: typeof args.street === 'string' ? args.street : undefined,
-          house_number: typeof args.house_number === 'string' ? args.house_number : undefined,
-          unit: typeof args.unit === 'string' ? args.unit : undefined,
-          city: typeof args.city === 'string' ? args.city : undefined,
-          state: typeof args.state === 'string' ? args.state : undefined,
-          postcode: typeof args.postcode === 'string' ? args.postcode : undefined,
-        })
+        data = await client.verify(verifyParams(args, 'verify_address'))
       }
       else if (name === 'suggest_addresses') {
         const prefix = String(args.prefix ?? '').trim()
@@ -339,7 +347,7 @@ export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient
         const items = Array.isArray(args.items) ? args.items : []
         if (items.length === 0) throw new Error('bulk_verify requires a non-empty items array')
         data = await client.bulkVerify({
-          items: items as Array<Record<string, unknown>>,
+          items: items.map((item, i) => verifyParams(item && typeof item === 'object' ? item as Record<string, unknown> : {}, `bulk_verify items[${i}]`)),
           countries: Array.isArray(args.countries) ? args.countries.map(String) : undefined,
           language: typeof args.language === 'string' ? args.language : undefined,
         })

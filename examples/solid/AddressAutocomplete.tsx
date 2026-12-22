@@ -1,53 +1,63 @@
-import { createClient, type PlaceFeature, type SuggestItem } from '@mapshq/sdk'
+import type { Coordinates, Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
 import { createSignal, For, Show } from 'solid-js'
 
-export function AddressAutocomplete(props: { apiKey: string, onSelect: (place: PlaceFeature) => void }) {
-  const client = createClient({ key: props.apiKey })
-  const session = client.session()
-  const [query, setQuery] = createSignal('')
-  const [items, setItems] = createSignal<SuggestItem[]>([])
-  let timer: ReturnType<typeof setTimeout> | undefined
+export interface AddressAutocompleteProps {
+  apiKey: string
+  countries?: string[]
+  proximity?: Coordinates
+  onSelect: (place: Place) => void
+}
 
-  function handleInput(val: string) {
-    setQuery(val)
-    clearTimeout(timer)
-    if (val.trim().length < 2) {
-      setItems([])
+export function AddressAutocomplete(props: AddressAutocompleteProps) {
+  const session = createClient({ key: props.apiKey }).session()
+  const [query, setQuery] = createSignal('')
+  const [places, setPlaces] = createSignal<Place[]>([])
+  const [error, setError] = createSignal('')
+  let request: AbortController | undefined
+
+  async function search(text: string) {
+    setQuery(text)
+    setError('')
+    request?.abort()
+    if (text.trim().length < 3) {
+      setPlaces([])
       return
     }
-    timer = setTimeout(async () => {
-      const res = await session.suggest({ q: val.trim(), limit: 5 })
-      setItems(res.results)
-    }, 150)
+    const { signal } = request = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries: props.countries, proximity: props.proximity, limit: 5 }, { signal })
+      if (!signal.aborted) setPlaces(results)
+    }
+    catch (cause) {
+      if (!signal.aborted) setError((cause as Error).message)
+    }
   }
 
-  async function pick(item: SuggestItem) {
-    setQuery(item.label)
-    setItems([])
-    const { result } = await session.retrieve(item.id)
-    props.onSelect(result)
+  async function pick(place: Place) {
+    request?.abort()
+    setQuery(place.text)
+    setPlaces([])
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      props.onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      setError((cause as Error).message)
+    }
   }
 
   return (
     <div>
-      <input
-        type="search"
-        value={query()}
-        onInput={e => handleInput(e.currentTarget.value)}
-        placeholder="Start typing an address..."
-        aria-label="Address"
-      />
-      <Show when={items().length > 0}>
-        <ul role="listbox">
-          <For each={items()}>
-            {item => (
-              <li>
-                <button type="button" onClick={() => pick(item)}>{item.label}</button>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
+      <input type="text" autocomplete="off" aria-label="Address" value={query()} onInput={e => void search(e.currentTarget.value)} />
+      <ul>
+        <For each={places()}>
+          {(place: Place) => <li><button type="button" onClick={() => void pick(place)}>{place.text}</button></li>}
+        </For>
+      </ul>
+      <Show when={error()}><p role="alert">{error()}</p></Show>
     </div>
   )
 }

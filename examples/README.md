@@ -1,7 +1,7 @@
 # MapsHQ Examples (`#194`)
 
-Runnable examples for common MapsHQ integrations. Every example reads `MAPSHQ_KEY`
-from the environment and uses `@mapshq/sdk` or the hosted MapsHQ drop-in widget.
+Examples for common MapsHQ integrations, built on `@mapshq/sdk` or the hosted drop-in script.
+Browser examples take a publishable key, the server ones a secret key in `MAPSHQ_SECRET_KEY`.
 
 | Folder | Stack |
 |---|---|
@@ -18,5 +18,5 @@ from the environment and uses `@mapshq/sdk` or the hosted MapsHQ drop-in widget.
 | `mapshq.postman_collection.json` | OpenAPI-derived importable request collection |
 
 ## Contributing an Example
-Add a folder under `examples/<name>/` with a `README.md` and self-contained entrypoint
-reading `MAPSHQ_KEY`, and verify `bun test tests/feature/sdk-cli-mcp.test.ts` passes.
+Add a folder under `examples/<name>/`. If a guide in `docs/guides/` shows it, the guide carries the
+file word for word. Run `bun run typecheck:packages` and `bun test tests/unit/examples.test.ts`.

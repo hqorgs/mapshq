@@ -1,23 +1,39 @@
-import { createClient, type PlaceFeature, type SuggestItem } from '@mapshq/sdk'
+import type { Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
 
-/**
- * Nuxt 3 composable for MapsHQ session-based address autocomplete.
- * Configure `runtimeConfig.public.mapshqKey` from `MAPSHQ_KEY`.
- */
-export function useMapsHQAddress(apiKey: string) {
-  const client = createClient({ key: apiKey })
-  const session = client.session()
+/** Address search for a Nuxt component. The key is `runtimeConfig.public.mapshqKey`. */
+export function useMapsHQAddress(options: { countries?: string[] } = {}) {
+  const { public: { mapshqKey } } = useRuntimeConfig()
+  const session = createClient({ key: String(mapshqKey) }).session()
+  const places = ref<Place[]>([])
+  const error = ref('')
+  let request: AbortController | undefined
 
-  async function suggest(q: string, countries?: string[]): Promise<SuggestItem[]> {
-    if (q.trim().length < 2) return []
-    const res = await session.suggest({ q: q.trim(), countries, limit: 5 })
-    return res.results
+  async function search(text: string): Promise<void> {
+    error.value = ''
+    request?.abort()
+    if (text.trim().length < 3) {
+      places.value = []
+      return
+    }
+    const { signal } = request = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries: options.countries, limit: 5 }, { signal })
+      if (!signal.aborted) places.value = results
+    }
+    catch (cause) {
+      if (!signal.aborted) error.value = (cause as Error).message
+    }
   }
 
-  async function retrieve(id: string): Promise<PlaceFeature> {
-    const res = await session.retrieve(id)
-    return res.result
+  /** The whole address for a suggestion. Ends the session, so the search is billed once. */
+  async function pick(place: Place): Promise<Place> {
+    request?.abort()
+    places.value = []
+    return place.id ? (await session.retrieve(place.id)).results[0] : place
   }
 
-  return { suggest, retrieve, resetSession: () => session.reset() }
+  return { places, error, search, pick }
 }

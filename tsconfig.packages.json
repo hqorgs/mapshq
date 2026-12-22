@@ -1,0 +1,26 @@
+{
+  // The published packages, every example, and the contract that holds the
+  // SDK's types to the server's. `bun run typecheck:packages`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@mapshq/sdk": ["./packages/sdk/src/index.ts"],
+      "@stacksjs/defaults/*": ["./storage/framework/defaults/*"],
+      "~/*": ["./*"],
+      "@/*": ["./resources/*"]
+    }
+  },
+  "include": [
+    "storage/framework/types/**/*.d.ts",
+    "database/types.d.ts",
+    "app/**/*.ts",
+    "config/**/*.ts",
+    "routes/**/*.ts",
+    "packages/**/*.ts",
+    "examples/**/*.ts",
+    "examples/**/*.tsx",
+    "storage/framework/cache/examples/*.ts",
+    "tests/types/*.ts"
+  ],
+  "exclude": ["examples/native/**", "node_modules/**"]
+}

@@ -14,7 +14,7 @@
  */
 
 import type { AutofillMapping } from 'ts-maps/autocomplete'
-import type { GeocodingResult } from 'ts-maps/services'
+import type { GeocoderOptions, GeocoderProvider, GeocodingResult } from 'ts-maps/services'
 import { AddressAutocomplete } from 'ts-maps/autocomplete'
 import { MapsHQGeocoder } from 'ts-maps/services'
 
@@ -59,7 +59,8 @@ function showRateLimitBanner(hostEl: HTMLElement, input: HTMLInputElement, info:
   }
 }
 
-function createKeylessProvider(baseUrl: string, onRateLimit: (info: RateLimitInfo) => void) {
+/** The keyless allowance answers `suggest` and `retrieve` only. */
+function createKeylessProvider(baseUrl: string, onRateLimit: (info: RateLimitInfo) => void): GeocoderProvider {
   const base = baseUrl.replace(/\/$/, '')
   const handleStatus = async (res: Response): Promise<boolean> => {
     if (res.status !== 429) return res.ok
@@ -78,28 +79,36 @@ function createKeylessProvider(baseUrl: string, onRateLimit: (info: RateLimitInf
     return false
   }
 
+  const ask = async (path: string, params: Record<string, string | undefined>, signal?: AbortSignal): Promise<Array<GeocodingResult & { id?: string }>> => {
+    const qs = new URLSearchParams()
+    for (const [name, value] of Object.entries(params)) {
+      if (value) qs.set(name, value)
+    }
+    const query = qs.toString()
+    const res = await fetch(`${base}${path}${query ? `?${query}` : ''}`, { signal })
+    if (!await handleStatus(res)) return []
+    return (await res.json() as { results?: Array<GeocodingResult & { id?: string }> }).results ?? []
+  }
+  const suggest = (query: string, opts?: GeocoderOptions) => ask('/v1/suggest', {
+    q: query,
+    limit: opts?.limit ? String(opts.limit) : undefined,
+    countries: opts?.countries?.join(','),
+    language: opts?.language,
+  }, opts?.signal)
+
   return {
-    async suggest(query: string, opts?: { limit?: number, countries?: string[], language?: string, signal?: AbortSignal }): Promise<GeocodingResult[]> {
-      const qs = new URLSearchParams({ q: query })
-      if (opts?.limit) qs.set('limit', String(opts.limit))
-      if (opts?.countries?.length) qs.set('countries', opts.countries.join(','))
-      if (opts?.language) qs.set('language', opts.language)
-      const res = await fetch(`${base}/v1/suggest?${qs.toString()}`, { signal: opts?.signal })
-      if (!await handleStatus(res)) return []
-      const data = await res.json() as { results?: GeocodingResult[] }
-      return data.results ?? []
+    name: 'mapshq',
+    autocomplete: true,
+    search: suggest,
+    async suggest(query, opts) {
+      const results = await suggest(query, opts)
+      return results.flatMap(result => (result.id ? [{ ...result, id: result.id }] : []))
     },
-    async search(query: string, opts?: { limit?: number, countries?: string[], language?: string, signal?: AbortSignal }): Promise<GeocodingResult[]> {
-      return this.suggest(query, opts)
+    async retrieve(id, opts) {
+      return (await ask(`/v1/retrieve/${encodeURIComponent(id)}`, { language: opts?.language }, opts?.signal))[0] ?? null
     },
-    async retrieve(id: string, opts?: { language?: string, signal?: AbortSignal }): Promise<GeocodingResult | null> {
-      const qs = new URLSearchParams()
-      if (opts?.language) qs.set('language', opts.language)
-      const suffix = qs.toString() ? `?${qs.toString()}` : ''
-      const res = await fetch(`${base}/v1/retrieve/${encodeURIComponent(id)}${suffix}`, { signal: opts?.signal })
-      if (!await handleStatus(res)) return null
-      const data = await res.json() as { results?: GeocodingResult[] }
-      return data.results?.[0] ?? null
+    async reverse() {
+      throw new Error('Reverse geocoding needs a MapsHQ API key')
     },
   }
 }
@@ -107,7 +116,8 @@ function createKeylessProvider(baseUrl: string, onRateLimit: (info: RateLimitInf
 function readAutofillMapping(el: HTMLElement): AutofillMapping {
   const map: AutofillMapping = {}
   const d = el.dataset
-  if (d.fieldLine1) map.street = d.fieldLine1
+  if (d.fieldLine1) map.line1 = d.fieldLine1
+  if (d.fieldLine2) map.line2 = d.fieldLine2
   if (d.fieldCity) map.city = d.fieldCity
   if (d.fieldRegion) map.region = d.fieldRegion
   if (d.fieldPostcode) map.postalCode = d.fieldPostcode
@@ -126,9 +136,7 @@ function fillExtraFields(el: HTMLElement, result: GeocodingResult): void {
       target.dispatchEvent(new Event('change', { bubbles: true }))
     }
   }
-  const center = result.center as { lat?: number, lng?: number } | [number, number] | undefined
-  const lat = Array.isArray(center) ? center[1] : center?.lat
-  const lng = Array.isArray(center) ? center[0] : center?.lng
+  const { lat, lng } = result.center as { lat: number, lng: number }
   setVal(d.fieldLat, lat)
   setVal(d.fieldLng, lng)
 }
@@ -144,7 +152,7 @@ function attachToInput(input: HTMLInputElement, hostEl: HTMLElement, fallbackKey
   const placeholder = hostEl.dataset.placeholder || input.placeholder || 'Enter an address'
 
   const provider = key
-    ? new MapsHQGeocoder({ apiKey: key, endpoint: baseUrl })
+    ? new MapsHQGeocoder({ apiKey: key, baseUrl })
     : createKeylessProvider(baseUrl, (info) => {
         showRateLimitBanner(hostEl, input, info)
         hostEl.dispatchEvent(new CustomEvent('mapshq:ratelimit', {
@@ -154,7 +162,7 @@ function attachToInput(input: HTMLInputElement, hostEl: HTMLElement, fallbackKey
         }))
       })
   const ac = new AddressAutocomplete(input, {
-    provider: provider as never,
+    provider,
     countries,
     language,
     minLength: Number.isFinite(minLength) ? minLength : 2,

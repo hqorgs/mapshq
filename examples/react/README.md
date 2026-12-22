@@ -2,8 +2,4 @@
 
 Session-token-aware React address autocomplete component backed by `@mapshq/sdk`.
 
-```bash
-export NEXT_PUBLIC_MAPSHQ_KEY=mapshq_pk_your_key
-```
-
-Import `AddressAutocomplete` from `./AddressAutocomplete` and pass an `onSelect` callback receiving the structured `PlaceFeature`.
+Pass a publishable key as `apiKey` and an `onSelect` callback; it receives the chosen `Place`.

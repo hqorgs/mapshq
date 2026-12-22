@@ -105,6 +105,11 @@ jobs:
         # template expressions against the same app types.
         run: bun run typecheck:views
 
+      - name: Typecheck packages and examples
+        # The SDK, CLI, MCP server, drop-in and every documented example, and
+        # the SDK's response types against the server's.
+        run: bun run typecheck:packages
+
   test:
     name: Test
     needs: [lint, typecheck]

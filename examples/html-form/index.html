@@ -7,10 +7,26 @@
 <body>
   <form>
     <label for="address">Street address</label>
-    <input id="address" name="address" autocomplete="street-address" data-mapshq-autocomplete />
+    <input
+      id="address"
+      name="address"
+      data-mapshq-autocomplete
+      data-countries="US,CA,GB"
+      data-field-line1="#address"
+      data-field-city="#city"
+      data-field-region="#region"
+      data-field-postcode="#postcode"
+      data-field-country="#country"
+    />
+    <label for="city">City</label>
     <input id="city" name="city" />
+    <label for="region">State or region</label>
+    <input id="region" name="region" />
+    <label for="postcode">Postcode</label>
     <input id="postcode" name="postcode" />
+    <label for="country">Country</label>
+    <input id="country" name="country" />
   </form>
-  <script src="https://api.mapshq.org/v1/autocomplete.js" data-key="MAPSHQ_PK_REPLACE_ME" defer></script>
+  <script src="https://api.mapshq.org/v1/autocomplete.js" data-key="mapshq_pk_your_publishable_key" defer></script>
 </body>
 </html>

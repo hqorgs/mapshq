@@ -1,62 +1,65 @@
-import { createClient, type PlaceFeature, type SuggestItem } from '@mapshq/sdk'
-import { useEffect, useRef, useState } from 'react'
+import type { Coordinates, Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
+import { useMemo, useRef, useState } from 'react'
 
-const client = createClient({
-  key: process.env.NEXT_PUBLIC_MAPSHQ_KEY || process.env.MAPSHQ_KEY || '',
-})
+export interface AddressAutocompleteProps {
+  apiKey: string
+  countries?: string[]
+  proximity?: Coordinates
+  onSelect: (place: Place) => void
+}
 
-export function AddressAutocomplete({ onSelect }: { onSelect: (place: PlaceFeature) => void }) {
-  const session = useRef(client.session())
+export function AddressAutocomplete({ apiKey, countries, proximity, onSelect }: AddressAutocompleteProps) {
+  const session = useMemo(() => createClient({ key: apiKey }).session(), [apiKey])
+  const request = useRef<AbortController | null>(null)
   const [query, setQuery] = useState('')
-  const [items, setItems] = useState<SuggestItem[]>([])
+  const [places, setPlaces] = useState<Place[]>([])
+  const [error, setError] = useState('')
 
-  useEffect(() => {
-    const trimmed = query.trim()
-    if (trimmed.length < 2) {
-      setItems([])
+  async function search(text: string) {
+    setQuery(text)
+    setError('')
+    request.current?.abort()
+    if (text.trim().length < 3) {
+      setPlaces([])
       return
     }
-    const ctrl = new AbortController()
-    const timer = setTimeout(async () => {
-      try {
-        const res = await session.current.suggest({ q: trimmed, limit: 5 }, { signal: ctrl.signal })
-        setItems(res.results)
-      }
-      catch {
-        // Ignore aborted requests
-      }
-    }, 150)
-    return () => {
-      clearTimeout(timer)
-      ctrl.abort()
+    const { signal } = request.current = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries, proximity, limit: 5 }, { signal })
+      if (!signal.aborted) setPlaces(results)
     }
-  }, [query])
+    catch (cause) {
+      if (!signal.aborted) setError((cause as Error).message)
+    }
+  }
 
-  async function pick(item: SuggestItem) {
-    setQuery(item.label)
-    setItems([])
-    const { result } = await session.current.retrieve(item.id)
-    onSelect(result)
+  async function pick(place: Place) {
+    request.current?.abort()
+    setQuery(place.text)
+    setPlaces([])
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      setError((cause as Error).message)
+    }
   }
 
   return (
     <div>
-      <input
-        type="search"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        placeholder="Start typing an address..."
-        aria-label="Address"
-      />
-      {items.length > 0 && (
-        <ul role="listbox">
-          {items.map(item => (
-            <li key={item.id}>
-              <button type="button" onClick={() => pick(item)}>{item.label}</button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <input type="text" autoComplete="off" aria-label="Address" value={query} onChange={e => void search(e.target.value)} />
+      <ul>
+        {places.map(place => (
+          <li key={place.id ?? place.text}>
+            <button type="button" onClick={() => void pick(place)}>{place.text}</button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert">{error}</p>}
     </div>
   )
 }

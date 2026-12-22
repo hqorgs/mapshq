@@ -1,49 +1,57 @@
 <script client>
-  import { createClient } from '@mapshq/sdk'
+import type { Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
 
-  const apiKey = '{{ MAPSHQ_KEY }}'
-  const client = createClient({ key: apiKey })
-  const session = client.session()
+const session = createClient({ key: import.meta.env.STX_PUBLIC_MAPSHQ_KEY }).session()
+const query = state('')
+const places = state<Place[]>([])
+const chosen = state<Place | null>(null)
+const error = state('')
+let request: AbortController | undefined
 
-  const query = state('')
-  const suggestions = state([])
-  const selected = state(null)
-
-  async function onQueryInput(e) {
-    const next = String(e.target.value || '')
-    query.set(next)
-    if (next.trim().length < 2) {
-      suggestions.set([])
-      return
-    }
-    const res = await session.suggest({ q: next.trim(), limit: 5 })
-    suggestions.set(res.results || [])
+async function search(event: Event) {
+  const text = (event.target as HTMLInputElement).value
+  query.set(text)
+  error.set('')
+  request?.abort()
+  if (text.trim().length < 3) {
+    places.set([])
+    return
   }
-
-  async function pickSuggestion(item) {
-    query.set(item.label)
-    suggestions.set([])
-    const { result } = await session.retrieve(item.id)
-    selected.set(result)
+  const { signal } = request = new AbortController()
+  await new Promise(resolve => setTimeout(resolve, 150))
+  if (signal.aborted) return
+  try {
+    const { results } = await session.suggest({ q: text, limit: 5 }, { signal })
+    if (!signal.aborted) places.set(results)
   }
+  catch (cause) {
+    if (!signal.aborted) error.set((cause as Error).message)
+  }
+}
+
+async function pick(place: Place) {
+  request?.abort()
+  query.set(place.text)
+  places.set([])
+  try {
+    // Ends the session: every keystroke and this call are billed as one.
+    chosen.set(place.id ? (await session.retrieve(place.id)).results[0] : place)
+  }
+  catch (cause) {
+    error.set((cause as Error).message)
+  }
+}
 </script>
 
 <section class="mx-auto p-6 space-y-3 max-w-md">
   <label class="block font-medium text-sm" for="stx-address">Delivery address</label>
-  <input
-    id="stx-address"
-    type="search"
-    :value="query()"
-    @input="onQueryInput"
-    placeholder="Start typing an address..."
-    class="px-3 py-2 w-full border rounded"
-  />
-  <ul :if="suggestions().length > 0" role="listbox" class="border divide-y rounded">
-    <li :for="item in suggestions()" :key="item.id">
-      <button type="button" @click="pickSuggestion(item)" class="px-3 py-2 w-full text-left text-sm">
-        {{ item.label }}
-      </button>
+  <input id="stx-address" type="text" autocomplete="off" :value="query()" @input="search($event)" class="px-3 py-2 w-full border rounded" />
+  <ul :if="places().length > 0" class="border divide-y rounded">
+    <li :for="place in places()" :key="place.id ?? place.text">
+      <button type="button" @click="pick(place)" class="px-3 py-2 w-full text-left text-sm">{{ place.text }}</button>
     </li>
   </ul>
-  <pre :if="selected()" class="p-3 text-xs rounded">{{ JSON.stringify(selected(), null, 2) }}</pre>
+  <p :if="error()" role="alert" class="text-sm">{{ error() }}</p>
+  <p :if="chosen()" class="text-sm">{{ chosen().properties.city }}, {{ chosen().properties.postcode }}</p>
 </section>

@@ -10,42 +10,88 @@ bun add @mapshq/sdk
 
 ## Example composable
 
-See the full runnable example at [`examples/nuxt/useMapsHQAddress.ts`](../../examples/nuxt/useMapsHQAddress.ts).
+This is [`examples/nuxt/useMapsHQAddress.ts`](../../examples/nuxt/useMapsHQAddress.ts).
 
 ```ts
-import { MapsHQ } from '@mapshq/sdk'
+import type { Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
 
-export function useMapsHQAddress() {
+/** Address search for a Nuxt component. The key is `runtimeConfig.public.mapshqKey`. */
+export function useMapsHQAddress(options: { countries?: string[] } = {}) {
   const { public: { mapshqKey } } = useRuntimeConfig()
-  const client = new MapsHQ({ apiKey: String(mapshqKey) })
-  const sessionToken = ref(crypto.randomUUID())
-  const suggestions = ref<Array<{ id: string, text: string }>>([])
+  const session = createClient({ key: String(mapshqKey) }).session()
+  const places = ref<Place[]>([])
+  const error = ref('')
+  let request: AbortController | undefined
 
-  async function search(q: string, countries?: string[]) {
-    if (q.trim().length < 3) {
-      suggestions.value = []
+  async function search(text: string): Promise<void> {
+    error.value = ''
+    request?.abort()
+    if (text.trim().length < 3) {
+      places.value = []
       return
     }
-    const { results } = await client.suggest({ q, session_token: sessionToken.value, countries })
-    suggestions.value = results
+    const { signal } = request = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries: options.countries, limit: 5 }, { signal })
+      if (!signal.aborted) places.value = results
+    }
+    catch (cause) {
+      if (!signal.aborted) error.value = (cause as Error).message
+    }
   }
 
-  async function select(id: string) {
-    const place = await client.retrieve(id, { session_token: sessionToken.value })
-    sessionToken.value = crypto.randomUUID()
-    suggestions.value = []
-    return place
+  /** The whole address for a suggestion. Ends the session, so the search is billed once. */
+  async function pick(place: Place): Promise<Place> {
+    request?.abort()
+    places.value = []
+    return place.id ? (await session.retrieve(place.id)).results[0] : place
   }
 
-  return { suggestions, search, select }
+  return { places, error, search, pick }
 }
 ```
 
-## Props & events
+## Options and returned values
 
 | Name | Type | Description |
 |---|---|---|
-| `runtimeConfig.public.mapshqKey` | `string` | Publishable key (`mapshq_pk_*`) restricted to your Nuxt app origin |
-| `countries` | `string[]` | Optional ISO-2 country filter |
-| `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
-| `select(id)` | `Promise<GeocodingResult>` | Closes the session and rotates `sessionToken` |
+| `runtimeConfig.public.mapshqKey` | `string` | Publishable key; set it with `NUXT_PUBLIC_MAPSHQ_KEY` |
+| `countries` | `string[]` | Only these countries (ISO 3166-1 alpha-2) |
+| `places` | `Ref<Place[]>` | The suggestions |
+| `error` | `Ref<string>` | What went wrong, to show the user |
+| `search(text)` | `Promise<void>` | Call it on input |
+| `pick(place)` | `Promise<Place>` | The whole address for a suggestion |
+
+## What you get
+
+A `Place`, such as:
+
+```json
+{
+  "id": "...",
+  "text": "Unter den Linden 1, 10117 Berlin",
+  "center": { "lat": 52.5171, "lng": 13.3966 },
+  "placeType": "address",
+  "properties": {
+    "house_number": "1",
+    "street": "Unter den Linden",
+    "postcode": "10117",
+    "city": "Berlin",
+    "state": "Berlin",
+    "country_code": "de",
+    "confidence": "rooftop"
+  }
+}
+```
+
+A part the data does not have is `null`.
+
+## Key and session rules
+
+- Use a **publishable** key (`mapshq_pk_...`) that allows your site's origin. A secret key in a
+  browser is refused.
+- `client.session()` gives one search's keystrokes and its `retrieve` the same token, so they are
+  billed as one session, and starts a new one after each `retrieve`.

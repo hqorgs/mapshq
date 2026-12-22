@@ -1,43 +1,55 @@
 <script lang="ts">
-  import { createClient, type PlaceFeature, type SuggestItem } from '@mapshq/sdk'
+  import type { Coordinates, Place } from '@mapshq/sdk'
+  import { createClient } from '@mapshq/sdk'
 
-  export let apiKey: string = import.meta.env.VITE_MAPSHQ_KEY || ''
-  export let onSelect: (place: PlaceFeature) => void = () => {}
+  export let apiKey: string
+  export let countries: string[] | undefined = undefined
+  export let proximity: Coordinates | undefined = undefined
+  export let onSelect: (place: Place) => void = () => {}
 
-  const client = createClient({ key: apiKey })
-  const session = client.session()
-
+  const session = createClient({ key: apiKey }).session()
   let query = ''
-  let items: SuggestItem[] = []
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let places: Place[] = []
+  let error = ''
+  let request: AbortController | undefined
 
-  function onInput() {
-    clearTimeout(timer)
-    if (query.trim().length < 2) {
-      items = []
+  async function search() {
+    error = ''
+    request?.abort()
+    if (query.trim().length < 3) {
+      places = []
       return
     }
-    timer = setTimeout(async () => {
-      const res = await session.suggest({ q: query.trim(), limit: 5 })
-      items = res.results
-    }, 150)
+    const { signal } = request = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: query, countries, proximity, limit: 5 }, { signal })
+      if (!signal.aborted) places = results
+    }
+    catch (cause) {
+      if (!signal.aborted) error = (cause as Error).message
+    }
   }
 
-  async function pick(item: SuggestItem) {
-    query = item.label
-    items = []
-    const { result } = await session.retrieve(item.id)
-    onSelect(result)
+  async function pick(place: Place) {
+    request?.abort()
+    query = place.text
+    places = []
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      error = (cause as Error).message
+    }
   }
 </script>
 
-<div>
-  <input type="search" bind:value={query} on:input={onInput} placeholder="Start typing an address..." aria-label="Address" />
-  {#if items.length > 0}
-    <ul role="listbox">
-      {#each items as item (item.id)}
-        <li><button type="button" on:click={() => pick(item)}>{item.label}</button></li>
-      {/each}
-    </ul>
-  {/if}
-</div>
+<input type="text" autocomplete="off" aria-label="Address" bind:value={query} on:input={search} />
+<ul>
+  {#each places as place (place.id ?? place.text)}
+    <li><button type="button" on:click={() => pick(place)}>{place.text}</button></li>
+  {/each}
+</ul>
+{#if error}<p role="alert">{error}</p>{/if}

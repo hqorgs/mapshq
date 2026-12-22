@@ -10,44 +10,102 @@ bun add @mapshq/sdk
 
 ## Example component
 
-See the full runnable example at [`examples/svelte/AddressAutocomplete.svelte`](../../examples/svelte/AddressAutocomplete.svelte).
+This is [`examples/svelte/AddressAutocomplete.svelte`](../../examples/svelte/AddressAutocomplete.svelte).
 
 ```svelte
 <script lang="ts">
-  import { MapsHQ } from '@mapshq/sdk'
+  import type { Coordinates, Place } from '@mapshq/sdk'
+  import { createClient } from '@mapshq/sdk'
 
   export let apiKey: string
   export let countries: string[] | undefined = undefined
-  export let onSelect: (place: unknown) => void = () => {}
+  export let proximity: Coordinates | undefined = undefined
+  export let onSelect: (place: Place) => void = () => {}
 
-  const client = new MapsHQ({ apiKey })
+  const session = createClient({ key: apiKey }).session()
   let query = ''
-  let sessionToken = crypto.randomUUID()
-  let suggestions: Array<{ id: string, text: string }> = []
+  let places: Place[] = []
+  let error = ''
+  let request: AbortController | undefined
 
-  async function onInput() {
+  async function search() {
+    error = ''
+    request?.abort()
     if (query.trim().length < 3) {
-      suggestions = []
+      places = []
       return
     }
-    const { results } = await client.suggest({ q: query, session_token: sessionToken, countries })
-    suggestions = results
+    const { signal } = request = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: query, countries, proximity, limit: 5 }, { signal })
+      if (!signal.aborted) places = results
+    }
+    catch (cause) {
+      if (!signal.aborted) error = (cause as Error).message
+    }
   }
 
-  async function pick(id: string) {
-    const place = await client.retrieve(id, { session_token: sessionToken })
-    sessionToken = crypto.randomUUID()
-    suggestions = []
-    onSelect(place)
+  async function pick(place: Place) {
+    request?.abort()
+    query = place.text
+    places = []
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      error = (cause as Error).message
+    }
   }
 </script>
+
+<input type="text" autocomplete="off" aria-label="Address" bind:value={query} on:input={search} />
+<ul>
+  {#each places as place (place.id ?? place.text)}
+    <li><button type="button" on:click={() => pick(place)}>{place.text}</button></li>
+  {/each}
+</ul>
+{#if error}<p role="alert">{error}</p>{/if}
 ```
 
-## Props & events
+## Props and events
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) restricted to your browser origin |
-| `countries` | `string[]` | Optional ISO-2 country filter |
-| `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
-| `onSelect` | `(place: GeocodingResult) => void` | Invoked when `retrieve` returns the chosen address |
+| `apiKey` | `string` | Publishable key with the `geocode` scope |
+| `countries` | `string[]` | Only these countries (ISO 3166-1 alpha-2) |
+| `proximity` | `{ lat: number, lng: number }` | Prefer addresses near this point |
+| `onSelect` | `(place: Place) => void` | Called with the chosen address |
+
+## What you get
+
+A `Place`, such as:
+
+```json
+{
+  "id": "...",
+  "text": "Unter den Linden 1, 10117 Berlin",
+  "center": { "lat": 52.5171, "lng": 13.3966 },
+  "placeType": "address",
+  "properties": {
+    "house_number": "1",
+    "street": "Unter den Linden",
+    "postcode": "10117",
+    "city": "Berlin",
+    "state": "Berlin",
+    "country_code": "de",
+    "confidence": "rooftop"
+  }
+}
+```
+
+A part the data does not have is `null`.
+
+## Key and session rules
+
+- Use a **publishable** key (`mapshq_pk_...`) that allows your site's origin. A secret key in a
+  browser is refused.
+- `client.session()` gives one search's keystrokes and its `retrieve` the same token, so they are
+  billed as one session, and starts a new one after each `retrieve`.

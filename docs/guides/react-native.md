@@ -10,54 +10,120 @@ bun add @mapshq/sdk
 
 ## Example component
 
-See the full runnable example at [`examples/react-native/AddressInput.tsx`](../../examples/react-native/AddressInput.tsx).
+This is [`examples/react-native/AddressInput.tsx`](../../examples/react-native/AddressInput.tsx).
 
 ```tsx
-import { MapsHQ } from '@mapshq/sdk'
-import { useMemo, useState } from 'react'
+import type { Coordinates, Place } from '@mapshq/sdk'
+import { createClient } from '@mapshq/sdk'
+import { useMemo, useRef, useState } from 'react'
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native'
 
-export function AddressInput({ apiKey, onSelect }: { apiKey: string, onSelect: (place: unknown) => void }) {
-  const client = useMemo(() => new MapsHQ({ apiKey }), [apiKey])
-  const [sessionToken, setSessionToken] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`)
-  const [items, setItems] = useState<Array<{ id: string, text: string }>>([])
+export interface AddressInputProps {
+  /** A short-lived client token from your server (`POST /v1/tokens`). */
+  token: string
+  countries?: string[]
+  proximity?: Coordinates
+  onSelect: (place: Place) => void
+}
 
-  async function onChangeText(q: string) {
-    if (q.trim().length < 3) {
-      setItems([])
+export function AddressInput({ token, countries, proximity, onSelect }: AddressInputProps) {
+  const session = useMemo(() => createClient({ key: token }).session(), [token])
+  const request = useRef<AbortController | null>(null)
+  const [query, setQuery] = useState('')
+  const [places, setPlaces] = useState<Place[]>([])
+  const [error, setError] = useState('')
+
+  async function search(text: string) {
+    setQuery(text)
+    setError('')
+    request.current?.abort()
+    if (text.trim().length < 3) {
+      setPlaces([])
       return
     }
-    const { results } = await client.suggest({ q, session_token: sessionToken, limit: 5 })
-    setItems(results)
+    const { signal } = request.current = new AbortController()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (signal.aborted) return
+    try {
+      const { results } = await session.suggest({ q: text, countries, proximity, limit: 5 }, { signal })
+      if (!signal.aborted) setPlaces(results)
+    }
+    catch (cause) {
+      if (!signal.aborted) setError((cause as Error).message)
+    }
   }
 
-  async function pick(id: string) {
-    const place = await client.retrieve(id, { session_token: sessionToken })
-    setSessionToken(`${Date.now()}-${Math.random().toString(36).slice(2)}`)
-    setItems([])
-    onSelect(place)
+  async function pick(place: Place) {
+    request.current?.abort()
+    setQuery(place.text)
+    setPlaces([])
+    try {
+      // Ends the session: every keystroke and this call are billed as one.
+      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+    }
+    catch (cause) {
+      setError((cause as Error).message)
+    }
   }
 
   return (
     <View>
-      <TextInput placeholder="Street address" onChangeText={t => void onChangeText(t)} />
+      <TextInput accessibilityLabel="Address" value={query} onChangeText={(text: string) => void search(text)} />
       <FlatList
-        data={items}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <Pressable onPress={() => void pick(item.id)}><Text>{item.text}</Text></Pressable>
+        data={places}
+        keyExtractor={(place: Place) => place.id ?? place.text}
+        renderItem={({ item }: { item: Place }) => (
+          <Pressable onPress={() => void pick(item)}><Text>{item.text}</Text></Pressable>
         )}
       />
+      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     </View>
   )
 }
 ```
 
-## Props & events
+## Props and events
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) with `geocode` scope |
-| `countries` | `string[]` | Optional ISO-2 country filter |
-| `proximity` | `{ lat: number, lng: number }` | Optional device GPS bias coordinates |
-| `onSelect` | `(place: GeocodingResult) => void` | Invoked when a suggestion is selected and retrieved |
+| `token` | `string` | A client token from your server, `mapshq_tok_...` (below) |
+| `countries` | `string[]` | Only these countries (ISO 3166-1 alpha-2) |
+| `proximity` | `{ lat: number, lng: number }` | Prefer addresses near this point |
+| `onSelect` | `(place: Place) => void` | Called with the chosen address |
+
+## What you get
+
+A `Place`, such as:
+
+```json
+{
+  "id": "...",
+  "text": "Unter den Linden 1, 10117 Berlin",
+  "center": { "lat": 52.5171, "lng": 13.3966 },
+  "placeType": "address",
+  "properties": {
+    "house_number": "1",
+    "street": "Unter den Linden",
+    "postcode": "10117",
+    "city": "Berlin",
+    "state": "Berlin",
+    "country_code": "de",
+    "confidence": "rooftop"
+  }
+}
+```
+
+A part the data does not have is `null`.
+
+## Key and session rules
+
+- A publishable key (`mapshq_pk_...`) works only from the web origins it allows, and an app has none.
+  Have your server mint a client token (`mapshq_tok_...`) with its secret key and give it to the app;
+  tokens last up to an hour:
+
+  ```ts
+  const { token } = await maps.createToken({ scopes: ['geocode'], ttl_seconds: 3600 })
+  ```
+
+- `client.session()` gives one search's keystrokes and its `retrieve` the same token, so they are
+  billed as one session, and starts a new one after each `retrieve`.

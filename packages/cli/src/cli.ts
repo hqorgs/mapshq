@@ -9,21 +9,71 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createClient, MapsHQError } from '../../sdk/src/index'
-import type { ResponseFormat } from '../../sdk/src/types'
+import type { BulkGeocodeItem, PlaceFeatureCollection, PlacesResponse, ResponseFormat, VerifiedAddress, VerifyParams } from '../../sdk/src/types'
 
 const KEYLESS_COMMANDS = new Set(['suggest', 'retrieve'])
 
-function formatResultLine(item: unknown): string {
-  const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
-  const label = typeof r.text === 'string' ? r.text : typeof r.label === 'string' ? r.label : ''
-  const id = typeof r.id === 'string' ? r.id : ''
-  const coords = r.coordinates as { lat?: number, lng?: number } | undefined
-  const center = Array.isArray(r.center) && r.center.length >= 2 ? r.center as [number, number] : undefined
-  const lat = coords?.lat ?? center?.[1]
-  const lng = coords?.lng ?? center?.[0]
-  const coordPart = typeof lat === 'number' && typeof lng === 'number' ? ` (${lat}, ${lng})` : ''
-  const idPart = id ? ` [${id}]` : ''
-  return `${label || id || JSON.stringify(r)}${coordPart}${idPart}`
+function printPlaces(res: PlacesResponse | PlaceFeatureCollection, stdout: (line: string) => void): void {
+  // `--format=geojson` is printed whole, before this is reached.
+  if (!('results' in res)) return
+  for (const place of res.results) {
+    const at = place.center ? ` (${place.center.lat}, ${place.center.lng})` : ''
+    // `--fields` can leave any of these out.
+    stdout(`${place.text ?? place.id ?? JSON.stringify(place)}${at}${place.id && place.text ? ` [${place.id}]` : ''}`)
+  }
+}
+
+function formatVerified(address: VerifiedAddress): string {
+  const parts = [[address.line, address.unit].filter(Boolean).join(' '), address.city, address.region, address.postalCode, address.country]
+  return `${parts.filter(Boolean).join(', ')} (${address.latitude}, ${address.longitude}) ${address.confidence}`
+}
+
+/** The columns of a CSV file that a row of a batch may have, by lower-case header. */
+const CSV_COLUMNS: Record<string, string> = {
+  address: 'q', query: 'q', q: 'q', line: 'line', street: 'line', unit: 'unit', city: 'city', region: 'region', state: 'region',
+  postalcode: 'postalCode', postal_code: 'postalCode', postcode: 'postalCode', zip: 'postalCode', country: 'country',
+}
+
+/** The records of a CSV text: quoted fields may hold commas, line breaks and doubled quotes. */
+function parseCsv(text: string): string[][] {
+  const records: string[][] = []
+  let record: string[] = []
+  let field = ''
+  let quoted = false
+  const end = () => {
+    record.push(field.trim())
+    if (record.some(Boolean)) records.push(record)
+    record = []
+    field = ''
+  }
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
+    if (quoted) {
+      if (c !== '"') field += c
+      else if (text[i + 1] === '"') field += text[++i]
+      else quoted = false
+    }
+    else if (c === '"') { quoted = true }
+    else if (c === ',') {
+      record.push(field.trim())
+      field = ''
+    }
+    else if (c === '\n') { end() }
+    else if (c !== '\r') { field += c }
+  }
+  end()
+  return records
+}
+
+/** A CSV file's rows by its header, or one address a line when it has none. */
+function readCsvRows(text: string): Array<Record<string, string>> {
+  const records = parseCsv(text)
+  const columns = (records[0] ?? []).map(name => CSV_COLUMNS[name.toLowerCase()])
+  if (!columns.some(Boolean))
+    return records.map(record => ({ q: record.join(', ') }))
+  return records.slice(1).map(record => Object.fromEntries(
+    record.flatMap((value, i) => (columns[i] && value ? [[columns[i], value]] : [])),
+  ))
 }
 
 export interface CliIo {
@@ -174,8 +224,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.stdout(JSON.stringify(res, null, 2))
       }
       else {
-        for (const r of res.results ?? [])
-          io.stdout(formatResultLine(r))
+        printPlaces(res, io.stdout)
       }
       return 0
     }
@@ -200,8 +249,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.stdout(JSON.stringify(res, null, 2))
       }
       else {
-        for (const s of res.results ?? [])
-          io.stdout(formatResultLine(s))
+        printPlaces(res, io.stdout)
       }
       return 0
     }
@@ -217,9 +265,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.stdout(JSON.stringify(res, null, 2))
       }
       else {
-        const items = res.results ?? (res.result ? [res.result] : [])
-        for (const r of items)
-          io.stdout(formatResultLine(r))
+        printPlaces(res, io.stdout)
       }
       return 0
     }
@@ -247,8 +293,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.stdout(JSON.stringify(res, null, 2))
       }
       else {
-        for (const r of res.results ?? [])
-          io.stdout(formatResultLine(r))
+        printPlaces(res, io.stdout)
       }
       return 0
     }
@@ -270,14 +315,13 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         ?? (typeof flags.postal_code === 'string' ? flags.postal_code : undefined)
         ?? (typeof flags.postcode === 'string' ? flags.postcode : undefined)
 
-      if (!address && !street && !postalCode && !city) {
+      const line = address ?? ([houseNumber, street].filter(Boolean).join(' ') || undefined)
+      if (!line || !city || !postalCode) {
         io.stderr('Usage: mapshq verify --line="..." --city="..." --postal-code="..." --country=US')
         return 1
       }
       const res = await client.verify({
-        line: address,
-        street,
-        house_number: houseNumber,
+        line,
         unit,
         city,
         region: state,
@@ -289,12 +333,9 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.stdout(JSON.stringify(res, null, 2))
       }
       else {
-        const verdict = res.deliverability?.verdict ?? res.status ?? (res.result ? 'matched' : 'unmatched')
-        const corrected = res.deliverability?.corrected_fields?.length
-          ? ` (corrected: ${res.deliverability.corrected_fields.join(', ')})`
-          : ''
-        io.stdout(`Verdict: ${verdict}${corrected}`)
-        if (res.result) io.stdout(formatResultLine(res.result))
+        const { verdict, corrected_fields: corrected } = res.deliverability
+        io.stdout(`Verdict: ${verdict}${corrected.length ? ` (corrected: ${corrected.join(', ')})` : ''}`)
+        if (res.result) io.stdout(formatVerified(res.result))
       }
       return 0
     }
@@ -317,17 +358,14 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
               : []
       }
       else {
-        const lines = raw.split(/\r?\n/).filter(Boolean)
-        const start = lines[0]?.toLowerCase().includes('address') || lines[0]?.toLowerCase().includes('query') ? 1 : 0
-        const cleaned = lines.slice(start).map(l => l.replace(/^"|"$/g, '').trim()).filter(Boolean)
-        items = mode === 'verify' ? cleaned.map(line => ({ line })) : cleaned
+        items = readCsvRows(raw).map(({ country, ...row }) => (mode === 'verify' || !country ? { ...row, ...(country ? { country } : {}) } : { ...row, countries: country }))
       }
       const countries = typeof flags.countries === 'string' ? flags.countries : undefined
       const limit = typeof flags.limit === 'string' ? Number(flags.limit) : undefined
 
       const res = mode === 'verify'
-        ? await client.bulkVerify({ items: items as Array<Record<string, unknown>>, countries, language }, reqOpts)
-        : await client.bulkGeocode({ items: items as Array<string | Record<string, unknown>>, countries, language, limit }, reqOpts)
+        ? await client.bulkVerify({ items: items as VerifyParams[], countries, language }, reqOpts)
+        : await client.bulkGeocode({ items: items as Array<string | BulkGeocodeItem>, countries, language, limit }, reqOpts)
 
       if (typeof flags.out === 'string') {
         writeFileSync(flags.out, `${JSON.stringify(res, null, 2)}\n`)
@@ -377,12 +415,10 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     if (cmd === 'batch') {
       const file = positional[0]
       if (!file || !existsSync(file)) {
-        io.stderr('Usage: mapshq batch <file.csv> [--out results.ndjson]')
+        io.stderr('Usage: mapshq batch <file.csv> [--out job.json]')
         return 1
       }
-      const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean)
-      const start = lines[0]?.toLowerCase().includes('address') || lines[0]?.toLowerCase().includes('query') ? 1 : 0
-      const rows = lines.slice(start).map(l => ({ q: l.replace(/^"|"$/g, '').trim() })).filter(r => r.q)
+      const rows = readCsvRows(readFileSync(file, 'utf8'))
       const countries = typeof flags.countries === 'string'
         ? flags.countries.split(',').map(s => s.trim()).filter(Boolean)
         : undefined
