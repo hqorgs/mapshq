@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assertNoBuildCollisions, BuildIdCollisionError, conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { sourceTable } from '../../app/Data/SourcePriority'
+import { COPY_OF, sourceTable, supersededSources } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { streetId } from '../../app/Data/StreetKey'
 
@@ -135,5 +135,42 @@ describe('conflation (#33)', () => {
 
   it('refuses a source without a priority', () => {
     expect(() => sourceTable([{ slug: 'x', provider: 'mystery' }])).toThrow('No source priority')
+  })
+
+  it('leaves out a copy of a source that is staged itself: a parcel point stays one, a retired address stays gone (#23)', async () => {
+    const stageUs = async (dir: string, rows: Array<[string, string, string, number, string]>) => {
+      const stage = join(dir, 'stage', 'country=US')
+      mkdirSync(stage, { recursive: true })
+      const values = rows.map(([slug, id, num, lat, placement]) =>
+        `(${lit(slug)}, ${lit(id)}, 'US', 'TX', NULL::VARCHAR, 'Austin', NULL::VARCHAR, '78701', ${lit(slug === 'overture-us-nad' && num === '9' ? 'Old Ln' : 'Congress Ave')}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, -97.7431::DOUBLE, ${lit(placement)}, false, NULL::VARCHAR)`).join(', ')
+      await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+    }
+    const sources = sourceTable([{ slug: 'overture-us-nad', provider: 'overture' }, { slug: 'nad-us', provider: 'nad' }, { slug: 'overture-us-cc-by', provider: 'overture' }])
+    const copy: Array<[string, string, string, number, string]> = [
+      ['overture-us-nad', 'c1', '301', 30.26541, 'unknown'],
+      // Retired by USDOT since: staging dropped it from the direct file.
+      ['overture-us-nad', 'c9', '9', 30.27, 'unknown'],
+      ['overture-us-cc-by', 'k1', '500', 30.268, 'unknown'],
+    ]
+    const both = join(root, 'us-both')
+    await stageUs(both, [...copy, ['nad-us', 'n1', '301', 30.26540, 'parcel']])
+    const { report } = await conflateCountry({ buildDir: both, country: 'US', sources })
+    expect(report).toMatchObject({ rowsIn: 2, superseded: { 'overture-us-nad': 2 }, duplicatesRemoved: 0, addresses: 2, interpolated: 1, streets: 1 })
+    const kept = await Array.fromAsync(duckdbRows<{ source_id: string, placement: string }>(`SELECT source_id, placement FROM '${conflatedFile(both, 'US')}' ORDER BY source_id`))
+    expect(kept).toEqual([{ source_id: 'k1', placement: 'unknown' }, { source_id: 'n1', placement: 'parcel' }])
+    // No street of the copy's own is keyed either.
+    expect(await Array.fromAsync(duckdbRows(`SELECT street_id FROM '${streetKeysFile(both, 'US')}'`))).toHaveLength(1)
+
+    // Without the direct file the copy is what there is.
+    const alone = join(root, 'us-alone')
+    await stageUs(alone, copy)
+    expect((await conflateCountry({ buildDir: alone, country: 'US', sources })).report).toMatchObject({ rowsIn: 3, superseded: {}, addresses: 3 })
+  })
+
+  it('names as copies only sources the coverage matrix has', async () => {
+    const matrix = await Bun.file('database/data/coverage-matrix.json').text()
+    for (const slug of Object.entries(COPY_OF).flat())
+      expect(matrix).toContain(`"${slug}"`)
+    expect(supersededSources(['nad-us', 'tiger-us'])).toEqual([])
   })
 })

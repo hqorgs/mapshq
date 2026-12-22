@@ -87,6 +87,22 @@ const SAMPLE_NAD_CSV = [
     Latitude: '42.3410',
     Longitude: '-71.0750',
   }),
+  nadRow({
+    OID_: '5',
+    UUID: 'nad-uuid-5',
+    State: 'WA',
+    County: 'King',
+    Inc_Muni: 'Seattle',
+    Post_City: 'Seattle',
+    Zip_Code: '98101',
+    St_Name: 'Pine',
+    St_PosTyp: 'St',
+    Add_Number: '502',
+    Placement: 'Property Access',
+    DateUpdate: '2026-01-10',
+    Latitude: '47.6120',
+    Longitude: '-122.3366',
+  }),
 ].join('\n')
 
 let root: string
@@ -150,7 +166,7 @@ describe('USDOT NAD direct ingest (#23)', () => {
       blockedSlugs: [],
     })
 
-    expect(report.rowsStaged).toBe(3)
+    expect(report.rowsStaged).toBe(4)
     expect(report.dropped.retired).toBe(1)
 
     const rows = await Array.fromAsync(duckdbRows<{
@@ -164,7 +180,7 @@ describe('USDOT NAD direct ingest (#23)', () => {
       retired: boolean
     }>(`SELECT source_slug, source_id, region, street, number, unit, placement, retired FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) ORDER BY source_id`))
 
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(4)
     expect(rows[0]).toMatchObject({
       source_slug: 'nad-us',
       source_id: 'nad-uuid-1',
@@ -191,6 +207,8 @@ describe('USDOT NAD direct ingest (#23)', () => {
       street: 'Pine St',
       placement: 'entrance',
     })
+    // Where the drive meets the road is not the building's entrance.
+    expect(rows[3]).toMatchObject({ source_id: 'nad-uuid-5', placement: 'parcel' })
 
     const coverage = await analyzeUsStateCoverage(stagedFile(buildDir, 'US', 'us-nad'))
     expect(coverage.length).toBeGreaterThanOrEqual(50)

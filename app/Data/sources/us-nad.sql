@@ -58,9 +58,9 @@ SELECT
   CAST(Latitude AS DOUBLE) AS lat,
   CAST(Longitude AS DOUBLE) AS lon,
   CASE
-    WHEN lower(coalesce(Placement, '')) LIKE '%entrance%' OR lower(coalesce(Placement, '')) LIKE '%access%' THEN 'entrance'
+    WHEN lower(coalesce(Placement, '')) LIKE '%entrance%' THEN 'entrance'
     WHEN lower(coalesce(Placement, '')) LIKE 'structure%' THEN 'rooftop'
-    WHEN lower(coalesce(Placement, '')) LIKE '%parcel%' OR lower(trim(coalesce(Placement, ''))) = 'site' THEN 'parcel'
+    WHEN lower(coalesce(Placement, '')) LIKE '%parcel%' OR lower(trim(coalesce(Placement, ''))) IN ('site', 'property access') THEN 'parcel'
     WHEN lower(coalesce(Placement, '')) LIKE '%linear%' OR lower(coalesce(Placement, '')) LIKE '%geocod%' OR lower(coalesce(Placement, '')) LIKE '%interpolat%' THEN 'range'
     ELSE 'unknown'
   END AS placement,

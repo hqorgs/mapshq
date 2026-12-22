@@ -28,13 +28,13 @@ USDOT publishes the NAD as one data.transportation.gov dataset (`fc2s-wawr`, "Na
 The mapping keeps:
 
 - **Placement precision:**
-  - `Rooftop`, `Structure`, `Building` → `rooftop`
-  - `Entrance`, `Access`, `Driveway`, `Door` → `entrance`
-  - `Parcel`, `Parcel Centroid`, `Property`, `Property Access` → `parcel` (never promoted to `rooftop`)
-  - `Range`, `Interpolated`, `Street`, `Geocoding` → `range`
+  - `Structure - Entrance` → `entrance`
+  - `Structure - Rooftop` and other `Structure` values → `rooftop`
+  - `Parcel - …`, `Site`, `Property Access` → `parcel` (never promoted to `rooftop`)
+  - `Linear Geocode` and interpolated values → `range`
   - Anything else → `unknown`
-- **Lifecycle filtering:** any row with a non-empty `Retired` column sets `retired = true` and is dropped at staging under the `retired` drop reason.
-- **Conflation priority:** `nad` sits alongside Overture in `app/Data/SourcePriority.ts`, so direct NAD records fill states/counties omitted from Overture (including areas where S06/S07 local county files were dropped) without duplicating existing Overture points (75 m collapse rule in #33).
+- **Lifecycle filtering:** a row whose `Lifecycle` is `Retired`, or whose `Expire` date had passed at the compile, sets `retired = true` and is dropped at staging under the `retired` drop reason.
+- **Conflation:** Overture's `overture-us-nad` rows are an earlier copy of the same file without its placement or lifecycle, so where `nad-us` is staged conflation leaves the copy out (`COPY_OF` in `app/Data/SourcePriority.ts`) and reports how many rows that was. Overture's county and city registers still take part, and rank above the direct NAD where both state the same placement.
 
 ## Measuring per-state shortfalls
 

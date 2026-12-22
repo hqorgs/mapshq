@@ -24,20 +24,27 @@
  * two stretches of road, not a doubtful address. `cut` is `merged` for ordinary sources and the slug itself
  * for a separate layer (the OSM gap layer), so such a layer never
  * contributes to a merged record.
+ *
+ * Copies. A source that only republishes another staged one (`COPY_OF`) is
+ * left out before any of this, and its rows are counted in the report.
  */
 
 import type { SourceTable } from './SourcePriority'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
-import { placementRankSql, sourceTableSql } from './SourcePriority'
+import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import { foldText } from '../Search/normalize'
 import { freshWriter } from './sink'
 
-/** Bump when conflated output changes for the same staged input (2: carries `street_alt`, counts street-only rows apart, #26). */
-export const CONFLATION_VERSION = 2
+/**
+ * Bump when conflated output changes for the same staged input (2: carries
+ * `street_alt`, counts street-only rows apart, #26; 3: leaves out a copy of a
+ * source that is staged itself, #23).
+ */
+export const CONFLATION_VERSION = 3
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -55,14 +62,20 @@ export function stagedGlob(buildDir: string, country: string): string {
   return join(buildDir, 'stage', `country=${assertCountry(country)}`, '*.parquet')
 }
 
+/** The staged rows conflation reads: every file, without the `superseded` sources. */
+export function stagedRowsSql(staged: string, superseded: readonly string[] = []): string {
+  const rows = `read_parquet(${quoteSql(staged)})`
+  return superseded.length ? `(SELECT * FROM ${rows} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : rows
+}
+
 /** Street-key locality of a staged row: the locality, else the postal city. */
 const KEY_LOCALITY = `coalesce(locality, postal_city, '')`
 
 /** Distinct raw key tuples, numbered, for keying in Bun. */
-export function keyTuplesSql(staged: string, out: string): string {
+export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = []): string {
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
-  FROM (SELECT DISTINCT coalesce(region, '') AS region, ${KEY_LOCALITY} AS locality, coalesce(street, '') AS street FROM read_parquet(${quoteSql(staged)}))
+  FROM (SELECT DISTINCT coalesce(region, '') AS region, ${KEY_LOCALITY} AS locality, coalesce(street, '') AS street FROM ${stagedRowsSql(staged, superseded)})
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
@@ -74,13 +87,13 @@ const compact = (col: string): string => `lower(replace(coalesce(${col}, ''), ' 
  * NDJSON Bun wrote: `{ k, id, sf, lf }` (street id, folded street, folded
  * locality).
  */
-export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string }): string {
+export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string, superseded?: readonly string[] }): string {
   return `COPY (
 WITH src AS (${sourceTableSql(input.sources)}),
 ids AS (SELECT k, CAST(id AS BIGINT) AS street_id, sf AS street_fold, lf AS locality_fold FROM read_json(${quoteSql(input.ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})),
 keyed AS (
   SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
-  FROM read_parquet(${quoteSql(input.staged)}) s
+  FROM ${stagedRowsSql(input.staged, input.superseded)} s
   JOIN read_parquet(${quoteSql(input.keys)}) t
     ON t.region = coalesce(s.region, '') AND t.locality = coalesce(s.locality, s.postal_city, '') AND t.street = coalesce(s.street, '')
   JOIN ids i ON i.k = t.k
@@ -129,6 +142,8 @@ export interface ConflateReport {
   country: string
   stagedSha256: Record<string, string>
   rowsIn: number
+  /** Staged rows left out because their source copies another staged one, per slug. Absent in reports before conflation version 3. */
+  superseded?: Record<string, number>
   duplicatesRemoved: number
   duplicateRate: number
   ambiguous: number
@@ -193,9 +208,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   if (Object.keys(stagedSha256).length === 0)
     throw new Error(`${country}: nothing staged under ${staged}`)
 
+  const perSource = await Array.fromAsync(duckdbRows<{ slug: string, rows: number }>(`SELECT source_slug AS slug, count(*) AS rows FROM read_parquet(${quoteSql(staged)}) GROUP BY source_slug`))
+  const copies = supersededSources(perSource.map(s => s.slug))
+  const superseded = Object.fromEntries(copies.map(slug => [slug, Number(perSource.find(s => s.slug === slug)!.rows)]))
+
   try {
     await progress(5, `${country}: listing street keys`)
-    await duckdbExec(`${keyTuplesSql(staged, keys)};`)
+    await duckdbExec(`${keyTuplesSql(staged, keys, copies)};`)
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
@@ -233,7 +252,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     }
 
     await progress(30, `${country}: deduplicating`)
-    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp })};`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies })};`)
     rmSync(keys, { force: true })
     rmSync(ids, { force: true })
     renameSync(keysTmp, keysOut)
@@ -257,6 +276,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     country,
     stagedSha256,
     rowsIn,
+    superseded,
     duplicatesRemoved,
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
     ambiguous: Number(totals!.amb),

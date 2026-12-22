@@ -46,6 +46,23 @@ export const PLACEMENT_RANK: Readonly<Record<string, number>> = {
  */
 export const SEPARATE_PROVIDERS: ReadonlySet<string> = new Set(['osm'])
 
+/**
+ * A source that is only a copy of another, and the original. Overture's US
+ * NAD rows are an earlier NAD compile without its placement or lifecycle, so
+ * beside the direct file they would call parcel points `unknown` (served as
+ * rooftop) and bring back addresses USDOT has retired. Where the original is
+ * staged, conflation leaves the copy out.
+ */
+export const COPY_OF: Readonly<Record<string, string>> = {
+  'overture-us-nad': 'nad-us',
+}
+
+/** The copies among the staged sources whose original is staged too. */
+export function supersededSources(staged: Iterable<string>): string[] {
+  const slugs = new Set(staged)
+  return [...slugs].filter(slug => COPY_OF[slug] !== undefined && slugs.has(COPY_OF[slug]!)).sort()
+}
+
 export interface SourceInfo {
   slug: string
   provider: string

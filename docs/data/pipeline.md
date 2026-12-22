@@ -162,6 +162,8 @@ The release's manifest, the release gate and publication to the artifacts bucket
   API fold alike. Locality is the staged locality, or the postal city when a source has none.
   The same inputs always give the same ids, and an unchanged street keeps its id across source
   releases because nothing but its own name and place enters the key.
+- **Copies.** A source that only republishes another staged one is left out first, and the report's
+  `superseded` counts its rows: Overture's `overture-us-nad` where the direct `nad-us` is staged (#23).
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`
   and within 75 m of the group's best row: one address. The best row is chosen by placement class
   (rooftop or entrance, unknown, parcel, range), then provider rank (national register and
