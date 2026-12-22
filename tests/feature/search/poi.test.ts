@@ -4,12 +4,12 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
-import { refreshDatabase } from '@stacksjs/testing/database'
 import { flushUsage } from '../../../app/Billing/meter'
 import { toSearchDocument } from '../../../app/Data/StreetDocument'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { forgetResults } from '../../../app/Search/ResultCache'
+import { freshBillingState } from '../../fixtures/billing'
 import { POIS } from '../../fixtures/pois'
 import { sampleDocuments } from '../../fixtures/sample'
 import { testKey, testProject } from '../../fixtures/keys'
@@ -30,7 +30,8 @@ describe('points of interest on /v1', () => {
   let previous: string | undefined
 
   beforeAll(async () => {
-    await refreshDatabase()
+    // Key ids start again here: usage an earlier file left in memory must not count for this one's.
+    await freshBillingState('poi-base')
     before = { enabled: config.mapshq.poi.enabled, inDefaultTypes: config.mapshq.poi.inDefaultTypes }
     config.mapshq.poi.enabled = true
     config.mapshq.poi.inDefaultTypes = false
