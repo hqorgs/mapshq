@@ -10,6 +10,11 @@
   Directive names are spelled without their at sign in this comment on
   purpose: stx reads directives inside comments too. --}}
 <script server>
+import { pageTeamId } from '~/app/Support/page-team'
+
+// Tags this page's browser errors with the team (#101); Stacks' reporter reads the meta tag.
+const monitoringTeam = await pageTeamId(typeof requestContext === 'undefined' ? undefined : requestContext)
+
 /** What the pages this layout wraps may declare in their own server script. */
 interface InheritedContext {
   navActive?: string
@@ -26,6 +31,9 @@ interface InheritedContext {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('head', { noindex: true })
+    @if(monitoringTeam)
+      <meta name="monitoring:tag:team" content="{{ monitoringTeam }}">
+    @endif
   </head>
   <body class="min-h-screen antialiased text-fg bg-page">
     <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">Skip to content</a>
