@@ -1,10 +1,11 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, signOutStudio } from '../functions/native/session'
-import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedTheme } from './desktop/appearance'
+import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedSidebarIconMode, selectedTheme, sidebarIcon } from './desktop/appearance'
 
 const scheme = state(desktopScheme())
 const lightThemeId = state(selectedTheme('light'))
 const darkThemeId = state(selectedTheme('dark'))
+const iconMode = state(selectedSidebarIconMode())
 const theme = derived(() => {
   const s = scheme()
   return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
@@ -106,6 +107,7 @@ onMount(async () => {
     if (msg.type === 'mapshq:theme') {
       lightThemeId.set(selectedTheme('light'))
       darkThemeId.set(selectedTheme('dark'))
+      iconMode.set(selectedSidebarIconMode())
     }
   })
 
@@ -136,7 +138,7 @@ onMount(async () => {
           >
             <Image
               :testID="'sidebar-icon-' + s.id.toLowerCase()"
-              :source="'bundle://sidebar/' + s.id.toLowerCase() + '.svg'"
+              :source="sidebarIcon(s.id.toLowerCase(), scheme(), scheme() === 'dark' ? darkThemeId() : lightThemeId(), iconMode(), activeSection() === s.id)"
               class="shrink-0 h-[17px] w-[20px] rounded-[5px]"
               :style="theme().sidebarIcon"
               :accessibilityHidden="true"
