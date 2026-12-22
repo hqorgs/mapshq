@@ -3105,411 +3105,6 @@ Review security settings: <app>/dashboard/settings/security"
 }
 `;
 
-exports[`the customer emails (#105) renders "batch-completed" in the MapsHQ frame, as HTML and text 1`] = `
-{
-  "html": 
-"<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="stx-build" content="<build>">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
-  <title>Batch b_01 finished: 987 of 1,000 rows matched</title>
-  <style>
-table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
-@media only screen and (max-width: 620px) {
-  .email-outer { padding: 16px 10px !important; }
-  .email-pad { padding: 24px 20px !important; }
-  .email-brand { padding: 22px 20px 0 !important; }
-  .email-card-footer { padding: 18px 20px !important; }
-  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
-  .email-kv-label { width: 100px !important; }
-}
-@media (prefers-color-scheme: dark) {
-  .email-body, .email-outer { background-color: #09090b !important; }
-  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
-  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
-  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
-  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
-  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
-  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
-  .email-divider { background-color: #27272a !important; }
-  .email-kv-row, .email-border-top { border-color: #27272a !important; }
-  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
-  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
-  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
-  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
-  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
-  .email-callout-title { color: #f4f4f5 !important; }
-  .email-callout-body { color: #d4d4d8 !important; }
-  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
-  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
-  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
-  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
-  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
-}
-[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
-[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
-[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
-</style>
-
-</head>
-<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-  
-    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address. Download the results from the dashboard, or f&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-  
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
-    <tr>
-      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
-        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
-
-            <tr>
-              <td class="email-brand" style="padding:28px 40px 0;">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
-                  <tr>
-                    <td style="vertical-align:middle;">
-                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
-                      
-                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
-                      
-                    </td>
-                    
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-          <tr><td class="email-pad" style="padding:28px 40px 36px;">
-
-<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
-  Batch b_01 finished: 987 of 1,000 rows matched
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address.
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  Download the results from the dashboard, or from GET /v1/batch/b_01/results with a secret key of the project. They are kept for the retention period shown there, then deleted.
-</p>
-
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
-  <tr>
-    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
-      <a class="email-button" href="<app>/dashboard/batches#b_01" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
-        Download the results
-      </a>
-    </td>
-  </tr>
-</table>
-
-          </td></tr>
-          <tr>
-      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
-        
-          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
-        
-        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
-        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
-      </td>
-    </tr>
-        </table>
-        
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"
-,
-  "subject": "Batch b_01 finished: 987 of 1,000 rows matched",
-  "text": 
-"The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address.
-
-Download the results from the dashboard, or from GET /v1/batch/b_01/results with a secret key of the project. They are kept for the retention period shown there, then deleted.
-
-Download the results: <app>/dashboard/batches#b_01"
-,
-}
-`;
-
-exports[`the customer emails (#105) renders "batch-failed" in the MapsHQ frame, as HTML and text 1`] = `
-{
-  "html": 
-"<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="stx-build" content="<build>">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
-  <title>Batch b_02 failed after 400 of 1,000 rows</title>
-  <style>
-table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
-@media only screen and (max-width: 620px) {
-  .email-outer { padding: 16px 10px !important; }
-  .email-pad { padding: 24px 20px !important; }
-  .email-brand { padding: 22px 20px 0 !important; }
-  .email-card-footer { padding: 18px 20px !important; }
-  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
-  .email-kv-label { width: 100px !important; }
-}
-@media (prefers-color-scheme: dark) {
-  .email-body, .email-outer { background-color: #09090b !important; }
-  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
-  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
-  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
-  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
-  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
-  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
-  .email-divider { background-color: #27272a !important; }
-  .email-kv-row, .email-border-top { border-color: #27272a !important; }
-  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
-  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
-  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
-  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
-  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
-  .email-callout-title { color: #f4f4f5 !important; }
-  .email-callout-body { color: #d4d4d8 !important; }
-  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
-  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
-  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
-  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
-  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
-}
-[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
-[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
-[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
-</style>
-
-</head>
-<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-  
-    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried. The 600 rows it never ran went ba&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-  
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
-    <tr>
-      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
-        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
-
-            <tr>
-              <td class="email-brand" style="padding:28px 40px 0;">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
-                  <tr>
-                    <td style="vertical-align:middle;">
-                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
-                      
-                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
-                      
-                    </td>
-                    
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-          <tr><td class="email-pad" style="padding:28px 40px 36px;">
-
-<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
-  Batch b_02 failed after 400 of 1,000 rows
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried.
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  The 600 rows it never ran went back to this month&#39;s allowance. The rows it did run are in its results file, and you can submit the rest as a new batch.
-</p>
-
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
-  <tr>
-    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
-      <a class="email-button" href="<app>/dashboard/batches#b_02" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
-        View the batch
-      </a>
-    </td>
-  </tr>
-</table>
-
-          </td></tr>
-          <tr>
-      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
-        
-          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
-        
-        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
-        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
-      </td>
-    </tr>
-        </table>
-        
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"
-,
-  "subject": "Batch b_02 failed after 400 of 1,000 rows",
-  "text": 
-"The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried.
-
-The 600 rows it never ran went back to this month's allowance. The rows it did run are in its results file, and you can submit the rest as a new batch.
-
-View the batch: <app>/dashboard/batches#b_02"
-,
-}
-`;
-
-exports[`the customer emails (#105) renders "webhook-endpoint-switched-off" in the MapsHQ frame, as HTML and text 1`] = `
-{
-  "html": 
-"<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="stx-build" content="<build>">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
-  <title>A MapsHQ webhook endpoint was switched off</title>
-  <style>
-table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
-@media only screen and (max-width: 620px) {
-  .email-outer { padding: 16px 10px !important; }
-  .email-pad { padding: 24px 20px !important; }
-  .email-brand { padding: 22px 20px 0 !important; }
-  .email-card-footer { padding: 18px 20px !important; }
-  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
-  .email-kv-label { width: 100px !important; }
-}
-@media (prefers-color-scheme: dark) {
-  .email-body, .email-outer { background-color: #09090b !important; }
-  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
-  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
-  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
-  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
-  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
-  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
-  .email-divider { background-color: #27272a !important; }
-  .email-kv-row, .email-border-top { border-color: #27272a !important; }
-  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
-  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
-  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
-  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
-  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
-  .email-callout-title { color: #f4f4f5 !important; }
-  .email-callout-body { color: #d4d4d8 !important; }
-  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
-  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
-  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
-  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
-  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
-}
-[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
-[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
-[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
-[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
-[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
-</style>
-
-</head>
-<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-  
-    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">MapsHQ stopped sending events to https://example.test/hooks after 20 failed deliveries in a row. While it is off, new events are not sent to&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-  
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
-    <tr>
-      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
-        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
-
-            <tr>
-              <td class="email-brand" style="padding:28px 40px 0;">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
-                  <tr>
-                    <td style="vertical-align:middle;">
-                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
-                      
-                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
-                      
-                    </td>
-                    
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-          <tr><td class="email-pad" style="padding:28px 40px 36px;">
-
-<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
-  A MapsHQ webhook endpoint was switched off
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  MapsHQ stopped sending events to <a href="https://example.test/hooks" style="color:#3b82f6;text-decoration:underline;word-break:break-all;">https://example.test/hooks</a> after 20 failed deliveries in a row.
-</p>
-
-<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  While it is off, new events are not sent to it. Fix the receiver at example.test, switch the endpoint back on, and send any events it missed again from its delivery log.
-</p>
-
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
-  <tr>
-    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
-      <a class="email-button" href="<app>/dashboard/webhooks" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
-        Review webhook endpoints
-      </a>
-    </td>
-  </tr>
-</table>
-
-          </td></tr>
-          <tr>
-      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
-        
-          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
-        
-        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
-        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
-      </td>
-    </tr>
-        </table>
-        
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"
-,
-  "subject": "A MapsHQ webhook endpoint was switched off",
-  "text": 
-"MapsHQ stopped sending events to https://example.test/hooks after 20 failed deliveries in a row.
-
-While it is off, new events are not sent to it. Fix the receiver at example.test, switch the endpoint back on, and send any events it missed again from its delivery log.
-
-Review webhook endpoints: <app>/dashboard/webhooks"
-,
-}
-`;
-
 exports[`the customer emails (#105) renders "member-joined" in the MapsHQ frame, as HTML and text 1`] = `
 {
   "html": 
@@ -3704,7 +3299,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 </head>
 <body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   
-    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team. If they created keys only they used, review the&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">Ada Lovelace left Acme Maps. Their API keys and projects stay with the team. If they created keys only they used, review them on the keys pa&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
   
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
     <tr>
@@ -3734,7 +3329,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 </p>
 
 <p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
-  Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team.
+  Ada Lovelace left Acme Maps. Their API keys and projects stay with the team.
 </p>
 
 <p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
@@ -3771,7 +3366,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 ,
   "subject": "Ada Lovelace left Acme Maps",
   "text": 
-"Ada Lovelace, who was Admin, left Acme Maps. Their API keys and projects stay with the team.
+"Ada Lovelace left Acme Maps. Their API keys and projects stay with the team.
 
 If they created keys only they used, review them on the keys page.
 
@@ -4304,6 +3899,411 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 If you did not do this, change your password and contact support at once.
 
 See the team's members: <app>/dashboard/members"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "batch-completed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Batch b_01 finished: 987 of 1,000 rows matched</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address. Download the results from the dashboard, or f&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Batch b_01 finished: 987 of 1,000 rows matched
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  Download the results from the dashboard, or from GET /v1/batch/b_01/results with a secret key of the project. They are kept for the retention period shown there, then deleted.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/batches#b_01" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        Download the results
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Batch b_01 finished: 987 of 1,000 rows matched",
+  "text": 
+"The batch geocoding job b_01 in Storefront finished. 987 of its 1,000 rows matched an address.
+
+Download the results from the dashboard, or from GET /v1/batch/b_01/results with a secret key of the project. They are kept for the retention period shown there, then deleted.
+
+Download the results: <app>/dashboard/batches#b_01"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "batch-failed" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Batch b_02 failed after 400 of 1,000 rows</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried. The 600 rows it never ran went ba&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  Batch b_02 failed after 400 of 1,000 rows
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  The 600 rows it never ran went back to this month&#39;s allowance. The rows it did run are in its results file, and you can submit the rest as a new batch.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/batches#b_02" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        View the batch
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "Batch b_02 failed after 400 of 1,000 rows",
+  "text": 
+"The batch verification job b_02 in Storefront stopped after 400 of its 1,000 rows and will not be retried.
+
+The 600 rows it never ran went back to this month's allowance. The rows it did run are in its results file, and you can submit the rest as a new batch.
+
+View the batch: <app>/dashboard/batches#b_02"
+,
+}
+`;
+
+exports[`the customer emails (#105) renders "webhook-endpoint-switched-off" in the MapsHQ frame, as HTML and text 1`] = `
+{
+  "html": 
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="stx-build" content="<build>">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>A MapsHQ webhook endpoint was switched off</title>
+  <style>
+table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+@media only screen and (max-width: 620px) {
+  .email-outer { padding: 16px 10px !important; }
+  .email-pad { padding: 24px 20px !important; }
+  .email-brand { padding: 22px 20px 0 !important; }
+  .email-card-footer { padding: 18px 20px !important; }
+  .email-code { font-size: 18px !important; letter-spacing: 0.04em !important; }
+  .email-kv-label { width: 100px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .email-body, .email-outer { background-color: #09090b !important; }
+  .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+  .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+  .email-heading, .email-brand-name, .email-kv-value, .email-summary-total { color: #f4f4f5 !important; }
+  .email-text, .email-list, .email-summary-row { color: #d4d4d8 !important; }
+  .email-muted, .email-eyebrow, .email-kv-label { color: #a1a1aa !important; }
+  .email-code, .email-codeblock { background-color: #1c1c21 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+  .email-codeblock-error { background-color: #1f1417 !important; border-color: #4c1d24 !important; color: #fecdd3 !important; }
+  .email-inline-code { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .email-divider { background-color: #27272a !important; }
+  .email-kv-row, .email-border-top { border-color: #27272a !important; }
+  .email-callout-neutral { background-color: #1c1c21 !important; border-color: #3f3f46 !important; }
+  .email-callout-info { background-color: #131c2e !important; border-color: #2563eb !important; }
+  .email-callout-success { background-color: #0f241c !important; border-color: #10b981 !important; }
+  .email-callout-warning { background-color: #261d0d !important; border-color: #f59e0b !important; }
+  .email-callout-error { background-color: #261316 !important; border-color: #ef4444 !important; }
+  .email-callout-title { color: #f4f4f5 !important; }
+  .email-callout-body { color: #d4d4d8 !important; }
+  .email-badge-neutral { background-color: #27272a !important; border-color: #3f3f46 !important; color: #e4e4e7 !important; }
+  .email-badge-info { background-color: #172554 !important; border-color: #1e40af !important; color: #93c5fd !important; }
+  .email-badge-success { background-color: #064e3b !important; border-color: #065f46 !important; color: #6ee7b7 !important; }
+  .email-badge-warning { background-color: #451a03 !important; border-color: #78350f !important; color: #fcd34d !important; }
+  .email-badge-error { background-color: #450a0a !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+}
+[data-ogsc] .email-card { background-color: #141417 !important; border-color: #27272a !important; }
+[data-ogsc] .email-card-footer { background-color: #111114 !important; border-top-color: #27272a !important; }
+[data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
+[data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
+[data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+</style>
+
+</head>
+<body class="email-body" style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f4f4f5;">MapsHQ stopped sending events to https://example.test/hooks after 20 failed deliveries in a row. While it is off, new events are not sent to&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#f4f4f5;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:40px 20px;background-color:#f4f4f5;">
+        <table class="email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;border-collapse:separate;">
+
+            <tr>
+              <td class="email-brand" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:5px;background-color:#3b82f6;vertical-align:middle;margin-right:9px;"></span>
+                      
+                        <a class="email-brand-name" href="mapshq.localhost" style="color:#18181b;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">MapsHQ</a>
+                      
+                    </td>
+                    
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+          <tr><td class="email-pad" style="padding:28px 40px 36px;">
+
+<p class="email-heading" style="margin:0 0 16px 0;text-align:left;color:#18181b;font-size:21px;line-height:1.35;font-weight:600;letter-spacing:-0.015em;">
+  A MapsHQ webhook endpoint was switched off
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  MapsHQ stopped sending events to <a href="https://example.test/hooks" style="color:#3b82f6;text-decoration:underline;word-break:break-all;">https://example.test/hooks</a> after 20 failed deliveries in a row.
+</p>
+
+<p class="email-text" style="margin:0 0 16px 0;text-align:left;color:#3f3f46;font-size:15px;line-height:1.65;">
+  While it is off, new events are not sent to it. Fix the receiver at example.test, switch the endpoint back on, and send any events it missed again from its delivery log.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate;">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#3b82f6;mso-padding-alt:0;">
+      <a class="email-button" href="<app>/dashboard/webhooks" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;line-height:1.25;letter-spacing:-0.005em;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-align:center;mso-padding-alt:14px 32px;">
+        Review webhook endpoints
+      </a>
+    </td>
+  </tr>
+</table>
+
+          </td></tr>
+          <tr>
+      <td class="email-card-footer" style="padding:20px 40px;background-color:#fafafa;border-top:1px solid #e4e4e7;">
+        
+          <p class="email-muted" style="margin:0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;">This is an automated message from MapsHQ. Please do not reply to this email.</p>
+        
+        <p class="email-muted" data-mapshq-footer style="margin:8px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;text-align:center;"><a href="<app>/dashboard/settings/notifications" style="color:#71717a;text-decoration:underline;">Email settings</a> &middot; <a href="<app>/support" style="color:#71717a;text-decoration:underline;">Support</a></p>
+        <p class="email-muted" style="margin:8px 0 0 0;color:#a1a1aa;font-size:11px;line-height:1.5;text-align:center;">&copy; <year> MapsHQ. All rights reserved.</p>
+      </td>
+    </tr>
+        </table>
+        
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"
+,
+  "subject": "A MapsHQ webhook endpoint was switched off",
+  "text": 
+"MapsHQ stopped sending events to https://example.test/hooks after 20 failed deliveries in a row.
+
+While it is off, new events are not sent to it. Fix the receiver at example.test, switch the endpoint back on, and send any events it missed again from its delivery log.
+
+Review webhook endpoints: <app>/dashboard/webhooks"
 ,
 }
 `;
