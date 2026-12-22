@@ -340,6 +340,10 @@ describe('admin: customers and support (#127)', () => {
     expect(html).toContain('data-meter="requests"')
     expect(html).toContain('data-type="support.suspended"')
     expect(html).toContain('data-admin="grant-form"')
+    // Units by day and endpoint: today's row, with the calls the tests above made.
+    const daily = html.slice(html.indexOf('data-admin="usage-days"'), html.indexOf('data-admin="usage-keys"'))
+    expect(daily).toContain(new Date().toISOString().slice(0, 10))
+    expect(daily).toMatch(/<th[^>]*>\s*geocode_requests\s*<\/th>/)
     const answers = html.slice(html.indexOf('data-admin="answers"'))
     expect(answers).toContain('data-admin="statuses"')
     expect(answers).toContain('data-admin="countries"')

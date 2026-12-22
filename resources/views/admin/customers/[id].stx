@@ -31,6 +31,8 @@ const busiestDay = usage ? Math.max(1, ...usage.days.map(d => usage.meters.reduc
 /** Units of `meter` that grants add to this period's allowance. */
 const grantedOf = (meter: string): number => account ? account.billing.granted[meter === 'sessions' ? 'sessions' : 'requests'] : 0
 const dayTotals = usage ? usage.days.map(d => ({ day: d.day, total: usage.meters.reduce((sum, m) => sum + Number(d[m] ?? 0), 0) })) : []
+/** Days with traffic, newest first, for the table by endpoint. */
+const busyDays = usage ? usage.days.filter(d => usage.meters.some(m => Number(d[m] ?? 0) > 0)).reverse() : []
 
 defineClientPayload({ teamId: account?.team.id ?? 0 })
 </script>
@@ -111,6 +113,19 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <div class="flex-1 bg-accent/60 rounded-t-sm" style="height: {{ Math.max(2, Math.round(d.total / busiestDay * 100)) }}%" title="{{ d.day }}: {{ count(d.total) }}"></div>
       @endforeach
     </div>
+    <details class="mt-2 text-sm" data-admin="usage-days">
+      <summary class="text-fg cursor-pointer">Units by day and endpoint</summary>
+      <table class="mt-2 w-full text-left">
+        <caption class="sr-only">Units by day and endpoint over 30 days, newest first</caption>
+        <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Day</th>@foreach(usage.meters as m)<th class="pr-4 py-2 font-medium text-right">{{ m }}</th>@endforeach</tr></thead>
+        <tbody>
+          @foreach(busyDays as d)
+            <tr class="border-b border-line"><td class="pr-4 py-2 tabular-nums">{{ d.day }}</td>@foreach(usage.meters as m)<td class="pr-4 py-2 tabular-nums text-right">{{ count(Number(d[m] ?? 0)) }}</td>@endforeach</tr>
+          @endforeach
+        </tbody>
+      </table>
+      @if(busyDays.length === 0)<p class="mt-2 text-fg-muted">No traffic in these 30 days.</p>@endif
+    </details>
     <table class="mt-4 w-full text-left text-sm" data-admin="usage-keys">
       <caption class="sr-only">Units by key over 30 days</caption>
       <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Key</th>@foreach(usage.meters as m)<th class="pr-4 py-2 font-medium text-right">{{ m }}</th>@endforeach</tr></thead>
