@@ -5,6 +5,10 @@ cache, each volume, each release on disk, and suggest latency over the last day.
 triggers below and exits non-zero when one is reached. A trigger whose source cannot be read is
 reported as unknown.
 
+`RemindCapacityReviewJob` mails the same reading to ops on the first of January, April, July and
+October, with what to review: the real cost from the bill, the memory against the budget, and any
+trigger reached.
+
 **Not yet measured:** the figures for the loaded production box, and the cost from a real bill. The
 costs below are list-price estimates; the memory budget they are compared with is ADR 0001's.
 

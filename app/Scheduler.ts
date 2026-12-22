@@ -115,6 +115,10 @@ export default function (): void {
   // competitor facts fall due, then weekly until lastVerified moves forward.
   schedule.job('RemindCompareReviewJob').dailyAt('09:00')
 
+  // The quarterly capacity and cost review (#98), with the box's live reading:
+  // 09:15 on the 1st of January, April, July and October.
+  schedule.job('RemindCapacityReviewJob').cron('15 9 1 1,4,7,10 *')
+
   // Postgres backups (#95, config/database.ts `backups`, docs/runbooks/restore.md).
   // Every dump is encrypted with DB_BACKUP_KEY and copied to the mapshq-backups
   // bucket, whose prefixes expire by rule: daily for 14 days, weekly for 8 weeks.

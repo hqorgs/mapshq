@@ -4,11 +4,9 @@
 import { writeFileSync } from 'node:fs'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
-import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
-import { windowStart } from '../Billing/request-stats'
-import { sloSettings, suggestLatency } from '../Slo/slo'
-import { collectCapacitySnapshot, formatCapacityMarkdown } from '../Support/capacity'
+import { formatCapacityMarkdown } from '../Support/capacity'
+import { readCapacity } from '../Support/capacityReview'
 
 interface Options {
   typesenseUrl?: string
@@ -28,19 +26,10 @@ export default defineCommand((cli) => {
     .option('--json', 'Print snapshot as JSON')
     .action(async (options: Options) => {
       try {
-        const ts = config.searchEngine?.typesense
-        const defaultUrl = ts?.host ? `${ts.protocol || 'http'}://${ts.host}:${ts.port || 8108}` : undefined
-        const snapshot = await collectCapacitySnapshot({
-          artifactsPath: config.mapshq.artifacts.path,
-          storePath: config.mapshq.store.path,
-          typesenseUrl: options.typesenseUrl || defaultUrl,
-          typesenseApiKey: options.typesenseKey || ts?.apiKey || undefined,
-          suggest: async () => {
-            const to = new Date()
-            const from = new Date(to.getTime() - Number(options.hours) * 3_600_000)
-            const latency = await suggestLatency(windowStart(from), windowStart(to))
-            return { ...latency, budgetMs: sloSettings().suggestP95Ms }
-          },
+        const snapshot = await readCapacity({
+          typesenseUrl: options.typesenseUrl,
+          typesenseApiKey: options.typesenseKey,
+          hours: Number(options.hours),
         })
 
         const markdown = formatCapacityMarkdown(snapshot)

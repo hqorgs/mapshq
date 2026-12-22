@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { collectCapacitySnapshot, componentMemory, directorySizeBytes, evaluateCapacityTriggers, formatCapacityMarkdown, hostMemory } from '../../app/Support/capacity'
+import { capacityReviewMail } from '../../app/Support/capacityReview'
 
 let root: string
 
@@ -97,5 +98,23 @@ describe('capacity report (#98)', () => {
     expect(md).toContain('| Typesense index (active) | 1.50 GB |')
     expect(md).toContain('| Release r1 |')
     expect(md).toContain('**[UNKNOWN]** `suggest-p95`')
+  })
+
+  it('is reviewed every quarter, with the reading, what was reached and what could not be read', async () => {
+    const scheduler = await Bun.file(join(import.meta.dir, '../../app/Scheduler.ts')).text()
+    expect(scheduler).toContain('schedule.job(\'RemindCapacityReviewJob\').cron(\'15 9 1 1,4,7,10 *\')')
+
+    const snapshot = await collectCapacitySnapshot({ artifactsPath: join(root, 'artifacts'), storePath: join(root, 'store') })
+    const trigger = (id: string, level: string) => ({ id, level, detail: 'read', next: 'twice the memory' })
+    const quiet = capacityReviewMail({ ...snapshot, triggers: [trigger('data-disk', 'ok')] } as never)
+    expect(quiet.subject).toBe('MapsHQ capacity review: no scaling trigger reached')
+    expect(quiet.body).not.toContain('could not be read')
+
+    const mail = capacityReviewMail({ ...snapshot, triggers: [trigger('memory-headroom', 'action'), trigger('suggest-p95', 'unknown')] } as never)
+    expect(mail.subject).toBe('MapsHQ capacity review: 1 scaling trigger reached')
+    expect(mail.body).toContain('could not be read: suggest-p95')
+    expect(mail.body).toContain('from the AWS bill by tag')
+    expect(mail.body).toContain(formatCapacityMarkdown({ ...snapshot, triggers: [trigger('memory-headroom', 'action'), trigger('suggest-p95', 'unknown')] } as never))
+    expect(mail.data).toEqual({ reached: ['memory-headroom'], unknown: ['suggest-p95'] })
   })
 })

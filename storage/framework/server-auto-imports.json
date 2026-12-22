@@ -209,6 +209,7 @@
     "RelayOutboxJob": true,
     "Release": true,
     "ReleaseExpiredHoldsJob": true,
+    "RemindCapacityReviewJob": true,
     "RemindCompareReviewJob": true,
     "ReportOverageJob": true,
     "RequestStat": true,
