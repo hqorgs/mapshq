@@ -17,8 +17,8 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 5 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 34 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
-| Blocked | 8 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Approved with conditions | 36 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Blocked | 7 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
 Headline decisions:
@@ -28,7 +28,8 @@ Headline decisions:
    in Overture is ODbL. Ingest must keep the Overture per-row source so blocked sources can be
    filtered out and attribution can be produced per result.
 2. **OpenStreetMap** is used only as a separate, never-merged layer for the United Kingdom,
-   Ireland, Sweden, Hungary, Romania, Greece and Bavaria (owner decision, 2026-12-01). Individual
+   Ireland, Sweden, Hungary, Romania and Bavaria (owner decision, 2026-12-01; it also named Greece,
+   which no longer needs the layer since an open address source was found, S49). Individual
    API results from that layer carry the OSM credit and do not trigger share-alike; the OSM layer
    itself is an ODbL Derivative Database that we must be ready to publish under the ODbL. Bavaria
    does not meet the OSMF "at least a country" size for a regional cut. See
@@ -41,7 +42,7 @@ Headline decisions:
    own "temporary use" terms may conflict with CC BY 4.0's ban on extra restrictions. That is
    question 3 for counsel.
 5. Blocked: Michigan county sources (Kent, Allegan, Muskegon), US local sources whose terms could
-   not be read, Yukon, Liechtenstein, Portugal (no licence found), Northern Ireland postcodes,
+   not be read, Yukon, Portugal (no licence found), Northern Ireland postcodes,
    Overture divisions and the other ODbL Overture themes for the search index.
 
 ## Status definitions and columns
@@ -61,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S48) are stable so ingest issues can cite them.
+Row ids (S01 to S49) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -96,7 +97,7 @@ Row ids (S01 to S48) are stable so ingest issues can cite them.
 | S22 | Serbia (Republički geodetski zavod via data.gov.rs) | Serbian Open Data Portal data licence. Proposed `LicenseRef-RS-Open-Data` | Name of the publishing body, the download date, the address where the data can be obtained, and any changes clearly indicated. Response (body, date, URL), docs | Yes, commercial use, adaptation and merging allowed | Yes, credit travels | Approved with conditions |
 | S23 | Croatia (Državna geodetska uprava) | Croatian Open Licence (Otvorena dozvola). Proposed `LicenseRef-HR-Open-Licence` | The provider's attribution statement **and the date of its last update**, a link to the dataset URI, and any changes indicated. Default text if the provider gives none: "Contains public sector information licensed under the Open Data Licence" with a link. Response, docs | Yes: reproduce, distribute, combine, integrate into products | Yes, credit travels | Approved with conditions |
 | S24 | Iceland: addresses (Staðfangaskrá, HMS) and postal city names (Byggðastofnun) | Icelandic re-use guidelines under Information Act 140/2012 (modelled on UK OGL v3). Proposed `LicenseRef-IS-Reuse-Guidelines` | State the source, suggested form "Byggir á upplýsingum frá *rights holder*". Byggðastofnun's line: "Byggt á gögnum frá Byggðastofnun". Response, docs | Yes, use "including for profit", copy, distribute, adapt | Yes, credit travels | Approved with conditions (the Byggðastofnun record itself was not read) |
-| S25 | Liechtenstein (OGD v2) | Licence PDF returned 404; not read | Unknown | Unknown | Unknown | Blocked (unread) |
+| S25 | Liechtenstein (official addresses, Landesverwaltung) | ABI/OGD licence, version 2 (5 February 2021). Proposed `LicenseRef-LI-OGD-2.0`. The national open data portal states `CC-BY-4.0` for its data | "Liechtensteinische Landesverwaltung". Response, docs, with a link to the licence terms | Yes: commercial use, editing, combining and free redistribution allowed; no warranty | Yes, the credit and the terms (attached or linked) travel with redistributed data | Approved with conditions |
 | S26 | Faroe Islands (Umhvørvisstovan) | Faroese Environment Agency terms. Proposed `LicenseRef-FO-Umhvorvisstovan` | "Data from the Faroese Environment Agency, Umhvørvisstovan", dataset name and download date or webservice; agency on the front page if other sources are named there; copy of or link to the terms for third parties. Response, docs | Yes, commercial use and redistribution allowed | Yes, terms travel | Approved with conditions |
 | S27 | Greenland (Asiaq, Greenland Survey) | Asiaq geodata terms. Proposed `LicenseRef-GL-Asiaq` | "Contains data from Asiaq, Greenland Survey", dataset name and date or data service; Asiaq on the front page if other sources are named there; copy of or link to the terms for third parties. Response, docs | Yes, commercial use and redistribution allowed | Yes, terms travel | Approved with conditions |
 
@@ -132,6 +133,7 @@ Row ids (S01 to S48) are stable so ingest issues can cite them.
 | Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
 |---|---|---|---|---|---|---|
 | S35 | OpenAddresses as a distributor | OpenAddresses does not relicense: "Individual sources will have their own licenses". Source definitions are `CC0-1.0`, the code `BSD-3-Clause` | Per source; OpenAddresses' licence summaries in the source JSON are best effort and are not authoritative | Per source | Per source | Approved with conditions: a source fetched through OpenAddresses is admitted only with its own row in this table (or a later addition), its licence read at the publisher. Any source flagged share-alike is blocked from conflation (#24, #33) |
+| S49 | Greece (Hellenic Cadastre addresses on data.gov.gr, fetched through OpenAddresses as `gr/countrywide`) | `CC-BY-4.0` | "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ": the licence asks for the credit, a link to it and a notice of changes. Response, docs. OpenAddresses joined the municipality names from the Ministry of Environment and Energy's boundaries | Yes | Yes, credit travels | Approved with conditions |
 
 ### United Kingdom open data
 
@@ -239,12 +241,13 @@ OSMF's published view and are not binding on a court. It is the main item for co
    CC BY 4.0 and CC BY-ND 4.0 open data, and a 2026 Munich appeal court ruling went against the
    state in a dispute over reuse of central house-coordinate data, but I found no clear statement
    that Bavarian house coordinates are open. If they are, OSM is not needed there.
-5. **EU gap countries.** Before using OSM in Ireland, Sweden, Hungary, Romania or Greece, #27 should
+5. **EU gap countries.** Before using OSM in Ireland, Sweden, Hungary or Romania, #27 should
    check whether the national address register is now published as an EU high-value dataset
    (Implementing Regulation (EU) 2023/138 applies from 9 June 2024 and covers geospatial data). I
    could not read the regulation text (EUR-Lex refused automated access), so I have not confirmed
    whether it requires a CC BY 4.0-compatible licence for addresses; my understanding is that it
-   does. An open national register would be preferable to OSM in every case.
+   does. An open national register would be preferable to OSM in every case. Greece now has one
+   (S49), so it is out of the OSM layer.
 6. **What the paid API must do for the OSM layer:** credit OSM on every response that contains an
    OSM-layer result and in docs; require customers (in #87) to show the OSM credit where they
    display such results; publish the ODbL extract; keep the layer unmerged; exclude OSM-layer
@@ -359,10 +362,10 @@ Mitigations and fallback:
 | Issue | Rows it may use | Notes |
 |---|---|---|
 | #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S07 blocked; NAD mailing-list rule into #87 |
-| #24 OpenAddresses, European gaps | S12 to S27 where the same publisher appears, S35 | Each OpenAddresses source still needs its own row; S21 and S25 blocked |
+| #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row; S21 blocked |
 | #25 Germany and Bavaria | S12, S14, S15, S31 (Bavaria only, after the open-data check) | Research Bavarian house coordinates first |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
-| #27 IE, SE, HU, RO, GR | S31, unless a national register is found under an approved licence | Check EU high-value address datasets first |
+| #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
 | #33 Conflation | All except S31 | S31 is never matched or merged |
 | #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
@@ -449,6 +452,15 @@ OpenStreetMap:
 - Trivial Transformations guideline: https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline
 - Attribution guidelines (adopted 2021-06-25): https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
 
+Liechtenstein and Greece (S25, S49; read 2026-12-22):
+
+- Liechtenstein, ABI/OGD licence version 2 of 5 February 2021 (`AbiOGDLizenz.pdf` inside the official
+  address download): https://service.geo.llv.li/download//getfile.php?theme=officialAdress
+- Liechtenstein, open data portal terms: https://www.opendata.li/en/terms-of-use
+- Greece, Hellenic Cadastre address dataset, licence CC BY 4.0:
+  https://data.gov.gr/dataset/16068541-970c-4d1a-8047-b95fd4d261ba
+- Greece, data.gov.gr terms of use: https://data.gov.gr/en/pages/terms-of-use
+
 Points of interest (S48; read 2026-12-07):
 
 - Overture attribution and licensing (places): https://docs.overturemaps.org/attribution/
@@ -466,7 +478,7 @@ IP geolocation (S44 to S47; read 2026-12-01, IP2Location's terms re-read 2026-12
 - CC BY-SA 4.0 legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
-(https://open.yukon.ca/open-government-licence-yukon, 403), Liechtenstein OGD v2 PDF (404), Kent
+(https://open.yukon.ca/open-government-licence-yukon, 403), Kent
 and Allegan County licences (403), NYC Open Data terms, Oregon GeoHub terms, the TIGER/Line legal
 chapter (PDF not extractable; secondary copies only), EUR-Lex text of Regulation (EU) 2023/138.
 Secondary sources used only for context: the LDBV open-data leaflet and netzpolitik.org's 2026

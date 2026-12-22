@@ -61,11 +61,11 @@ const englishOnly = true
   <p>Our sources' licences put conditions on everyone who receives their data, including you. By using results you agree to the following.</p>
   <ul>
     <li><strong>Credits.</strong> Each result names its source in <code>properties.source</code>, and <code>GET /v1/attribution</code> and our <a href="/attributions">data sources page</a> give the credit line, licence and link for every source. Where you show results, show the credit lines for the sources they came from, or a link labelled "Data sources" to a page that lists them. Do not remove or alter credits or licence notices.</li>
-    <li><strong>OpenStreetMap.</strong> Results from our OpenStreetMap layer (currently the United Kingdom, Ireland, Sweden, Hungary, Romania, Greece and Bavaria) must be shown with "© OpenStreetMap contributors" linked to <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>.</li>
+    <li><strong>OpenStreetMap.</strong> Results from our OpenStreetMap layer (currently the United Kingdom, Ireland, Sweden, Hungary, Romania and Bavaria) must be shown with "© OpenStreetMap contributors" linked to <a href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</a>.</li>
     <li><strong>Spain.</strong> Results from the Spanish national register must be shown with its credit visible together with the data.</li>
     <li><strong>United States National Address Database.</strong> This data is not intended for use as a mailing list and is subject to state laws that prohibit that use. Do not use it to build or enrich a mailing list.</li>
     <li><strong>Statistics Canada.</strong> Do not merge or link results from Statistics Canada with other data to identify individuals, businesses or organisations.</li>
-    <li><strong>Denmark, the Faroe Islands and Greenland.</strong> These sources' terms bind anyone the data is passed to; they are linked from the data sources page and apply to your use.</li>
+    <li><strong>Denmark, the Faroe Islands, Greenland and Liechtenstein.</strong> These sources' terms bind anyone the data is passed to; they are linked from the data sources page and apply to your use.</li>
     <li><strong>Disclaimers.</strong> The disclaimers of the US Department of Transportation, MnGeo and INEGI, linked from the data sources page, apply to results from those sources. Results from INEGI have been transformed by MapsHQ and are not presented as INEGI's own.</li>
   </ul>
   <p>If you pass results on to your own customers, pass these conditions on with them.</p>

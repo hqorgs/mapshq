@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
-import { OPENADDRESSES_BATCH_BASE, OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry } from './openaddresses'
+import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry, prepareOpenAddresses } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OSM_GAP_INPUT_COLUMNS, OSM_GAP_SLUGS, OSM_GAP_VERSION_KEY, osmGapRulesForCountry } from './osm-gap'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
@@ -184,10 +184,12 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
   openaddresses: {
     name: 'openaddresses',
     providers: ['openaddresses'],
-    input: version => `${OPENADDRESSES_BATCH_BASE}/collections?release=${encodeURIComponent(version)}`,
+    // One source today; a second one needs its own release row, and so its own mapping.
+    input: () => OPENADDRESSES_SOURCES[0]!.url,
+    prepare: (version, dir, onProgress) => prepareOpenAddresses({ version, dir, onProgress }),
     s3: false,
     inputColumns: OPENADDRESSES_INPUT_COLUMNS,
-    sourceSlugs: openAddressesRulesForCountry,
+    sourceSlugs: country => openAddressesRulesForCountry(country),
     checkSchemaVersion: (metadata) => {
       const version = metadata[OPENADDRESSES_VERSION_KEY]
       if (!version)

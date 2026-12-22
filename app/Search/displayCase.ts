@@ -25,6 +25,7 @@ const JOINING_WORDS: Partial<Record<Language, readonly string[]>> = {
   pt: ['de', 'da', 'do', 'das', 'dos', 'e'],
   it: ['di', 'del', 'della', 'dei', 'delle', 'degli', 'e'],
   nl: ['van', 'de', 'der', 'den', 'het', 'en', 'op', 'aan'],
+  el: ['και', 'του', 'της', 'των'],
   de: ['am', 'an', 'der', 'den', 'dem', 'des', 'im', 'in', 'zum', 'zur', 'bei', 'auf', 'und', 'von'],
 }
 
@@ -40,13 +41,15 @@ const ROMAN = /^(?=[IVX]{2,})X{0,3}(?:IX|IV|V?I{0,3})$/
 const ORDINALS: Partial<Record<Language, readonly string[]>> = {
   en: ['ST', 'ND', 'RD', 'TH'],
   fr: ['ER', 'RE', 'E', 'EME', 'ÈME'],
+  el: ['Η', 'ΗΣ', 'ΟΥ', 'ΑΣ'],
 }
 const HAS_LOWER = /\p{Ll}/u
 const HAS_LETTER = /\p{L}/u
 
 function capitalise(word: string): string {
-  const [first = '', ...rest] = [...word]
-  return first.toUpperCase() + rest.join('').toLowerCase()
+  // Lower-cased whole, so a Greek final sigma is written as one (`ΑΣ` to `Ας`).
+  const [first = '', ...rest] = [...word.toLowerCase()]
+  return first.toUpperCase() + rest.join('')
 }
 
 function caseWord(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>): string {

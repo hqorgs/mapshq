@@ -1,211 +1,213 @@
 /**
- * OpenAddresses European gap staging (#24, licence row S35).
+ * OpenAddresses sources for countries Overture has no addresses in (#24, #27).
  *
- * OpenAddresses aggregates public address files under each publisher's own
- * licence. Under S35 (docs/legal/data-licences.md):
- *  - No source is ingested on OpenAddresses' metadata alone; each entry must
- *    cite an approved/conditional publisher licence row.
- *  - Share-alike sources (`shareAlike: true`) are strictly excluded so they
- *    never enter conflation (#33).
- *  - Blocked countries (PT under S21, LI under S25) are never admitted.
+ * OpenAddresses is a distributor: each file keeps its publisher's own licence
+ * (licence row S35, docs/legal/data-licences.md). So a source is staged only
+ * when it is listed here with
+ *
+ *  - a licence row of its own, read at the publisher, that is approved or
+ *    conditional and carries no share-alike (which must never enter
+ *    conflation, #33);
+ *  - one pinned file and its SHA-256, so a build reads the bytes that were
+ *    reviewed and measured, or fails;
+ *  - its own cleaning step: publishers' files differ too much for one.
+ *
+ * Sources that were looked at and refused are in docs/data/openaddresses-europe.md.
  */
 
 import type { SourceRule } from './index'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { duckdbExec } from '../duckdb'
+import municipalities from '../../../database/data/gr-municipalities.json'
+import { duckdbExec, duckdbRows } from '../duckdb'
+import { findZipEntry, zipEntryStream } from '../ZipEntry'
 
 export const OPENADDRESSES_FILE = 'openaddresses.parquet'
 export const OPENADDRESSES_VERSION_KEY = 'mapshq.openaddresses.version'
-export const OPENADDRESSES_BATCH_BASE = 'https://batch.openaddresses.io/api'
-
-export const OPENADDRESSES_COLUMNS = [
-  'source_key',
-  'country',
-  'LON',
-  'LAT',
-  'NUMBER',
-  'STREET',
-  'UNIT',
-  'CITY',
-  'DISTRICT',
-  'REGION',
-  'POSTCODE',
-  'ID',
-  'HASH',
-] as const
-
-export const OPENADDRESSES_INPUT_COLUMNS: Readonly<Record<string, string>> = Object.fromEntries(
-  OPENADDRESSES_COLUMNS.map(col => [col, col === 'LAT' || col === 'LON' ? 'DOUBLE' : 'VARCHAR']),
-)
-
-export interface OpenAddressesSourceEntry {
-  /** OpenAddresses source path, e.g. `es/countrywide` or `de/bw/statewide`. */
-  sourceKey: string
-  /** ISO 3166-1 alpha-2 country code. */
-  country: string
-  /** Reviewed MapsHQ DataSource slug matching the publisher licence row. */
-  slug: string
-  /** Licence table row in docs/legal/data-licences.md (e.g. `S12`..`S27`). */
-  licenceRow: string
-  /** Whether the publisher licence carries a share-alike obligation (must be false for conflation). */
-  shareAlike: boolean
-  /** Approval status from docs/legal/data-licences.md. */
-  status: 'approved' | 'conditional' | 'blocked'
-  /** Why this source is admitted or skipped relative to Overture. */
-  note: string
-}
 
 /**
- * Reviewed European OpenAddresses sources matching the same publisher licences
- * approved in docs/legal/data-licences.md (S12–S27). Blocked sources (PT S21,
- * LI S25) and any share-alike sources are listed explicitly as `blocked` so
- * the licence filter rejects them deterministically.
+ * The release a build pins: the newest upload among the sources below. It
+ * changes only together with their pinned files, so it is not configuration.
  */
-export const OPENADDRESSES_EUROPEAN_SOURCES: readonly OpenAddressesSourceEntry[] = [
-  {
-    sourceKey: 'es/cat-countrywide',
-    country: 'ES',
-    slug: 'overture-es-ign',
-    licenceRow: 'S13',
-    shareAlike: false,
-    status: 'conditional',
-    note: 'Spanish regional cadastral/CartoCiudad gap fill published under IGN CC BY 4.0 (S13).',
-  },
-  {
-    sourceKey: 'it/anncsu-gap',
-    country: 'IT',
-    slug: 'overture-it-anncsu',
-    licenceRow: 'S12',
-    shareAlike: false,
-    status: 'conditional',
-    note: 'Italian municipal address gap fill published under CC BY 4.0 matching ANNCSU (S12).',
-  },
-  {
-    sourceKey: 'pl/countrywide-gap',
-    country: 'PL',
-    slug: 'overture-pl',
-    licenceRow: 'S20',
-    shareAlike: false,
-    status: 'approved',
-    note: 'Polish national PRG address gap fill under INSPIRE no-conditions (S20).',
-  },
-  {
-    sourceKey: 'pt/countrywide',
-    country: 'PT',
-    slug: 'overture-pt-ine',
-    licenceRow: 'S21',
-    shareAlike: false,
-    status: 'blocked',
-    note: 'Blocked under S21: INE Portugal licence has not been verified.',
-  },
-  {
-    sourceKey: 'li/countrywide',
-    country: 'LI',
-    slug: 'overture-li-ogd',
-    licenceRow: 'S25',
-    shareAlike: false,
-    status: 'blocked',
-    note: 'Blocked under S25: Liechtenstein OGD v2 licence text unavailable.',
-  },
-]
+export const OPENADDRESSES_VERSION = '2026-09-29'
 
-/** Returns true only when an OpenAddresses source entry passes licence and non-share-alike gates. */
-export function isAdmissibleOpenAddressesSource(entry: OpenAddressesSourceEntry): boolean {
-  if (entry.shareAlike)
-    return false
-  return entry.status === 'approved' || entry.status === 'conditional'
+/** The columns `prepareOpenAddresses` writes and `openaddresses.sql` reads. */
+export const OPENADDRESSES_INPUT_COLUMNS: Readonly<Record<string, string>> = {
+  source_key: 'VARCHAR',
+  source_id: 'VARCHAR',
+  country: 'VARCHAR',
+  locality: 'VARCHAR',
+  postal_city: 'VARCHAR',
+  street: 'VARCHAR',
+  number: 'VARCHAR',
+  lat: 'DOUBLE',
+  lon: 'DOUBLE',
 }
 
-/** Source rules for `SOURCE_MAPPINGS['openaddresses']`, admitting only non-share-alike approved entries. */
-export function openAddressesRulesForCountry(country: string): SourceRule[] {
-  const cc = country.toUpperCase()
-  return OPENADDRESSES_EUROPEAN_SOURCES
-    .filter(e => e.country === cc && isAdmissibleOpenAddressesSource(e))
-    .map(e => ({ pattern: e.sourceKey, slug: e.slug }))
+export interface OpenAddressesSource {
+  /** OpenAddresses' path of the source, e.g. `gr/countrywide`. */
+  sourceKey: string
+  /** ISO 3166-1 alpha-2. */
+  country: string
+  /** The `DataSource` slug of its licence row. */
+  slug: string
+  /** The publisher's row in docs/legal/data-licences.md. */
+  licenceRow: string
+  shareAlike: boolean
+  url: string
+  sha256: string
+  /** The CSV columns the cleaning step reads. */
+  columns: readonly string[]
+  /** A SELECT over `input` (a quoted CSV path) giving `OPENADDRESSES_INPUT_COLUMNS` but the first and third. */
+  cleanSql: (input: string) => string
 }
 
 const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
-export interface PrepareOpenAddressesInput {
-  /** Reviewed `sourceKey` from `OPENADDRESSES_EUROPEAN_SOURCES`. */
-  sourceKey: string
-  /** ISO alpha-2 country code. */
-  country: string
-  /** Local CSV file path for this OpenAddresses source. */
-  csvPath: string
+/**
+ * A street name as the Greek register's owners type it: `&` for "and", runs
+ * of spaces, a stray full stop at either end.
+ */
+const greekStreet = `trim(regexp_replace(replace(STREET, '&', ' ΚΑΙ '), '\\s+', ' ', 'g'))`
+
+/** A house number: 1 to 999, a letter, a second number (`12`, `2Α`, `1-3`); `0` and longer codes are not one. */
+const GREEK_NUMBER = '[1-9]\\d{0,2} ?\\p{L}?( ?[-/] ?[1-9]\\d{0,2} ?\\p{L}?)?'
+
+/** Rural land named by its distribution or plot, not a street: `ΦΕΡΕΣ ΑΝΑΔΑΣΜΟΣ ΑΓΡ 1994`, `ΑΤ 155`. */
+const GREEK_PLOT = '(^|\\s)(ΑΓΡ|ΑΓΡΟΤ\\S*|ΑΓΡΟΣ|ΟΤ|Ο\\.? ?Τ\\.?|ΑΤ|Α\\. ?Τ\\.?|ΤΕΜ\\S*|ΚΗΠ|ΣΥΝ|ΟΙΚ|ΟΙΚΟΠ\\S*|ΔΙΑΝΟΜΗ\\S*|ΑΝΑΔΑΣΜΟ\\S*|ΑΝΑΝΑΔΑΣΜΟ\\S*|ΠΡΑΞΗ|ΚΤΗΜΑΤ\\S*)(\\s|\\d|$)'
+
+/** A name may lead with a date or a small number (`28ΗΣ ΟΚΤΩΒΡΙΟΥ`, `40 ΕΚΚΛΗΣΙΩΝ`); any other digit is a code. */
+const GREEK_DATE = '^(.*\\s)?\\d{1,3} ?(ΗΣ|Η|ΟΥ|ΑΣ|Α|ΟΣ|ΩΝ)?\\.? \\p{L}{3,}[^\\d]*$'
+
+/** A name joining two streets is one street when this many house numbers use it, a corner otherwise. */
+const GREEK_JOINED_NUMBERS = 3
+
+/**
+ * The Hellenic Cadastre's addresses: what property owners declared, in
+ * capitals without accents. About a third have no usable house number (land,
+ * plots, corners) and are left out, as is anything whose street is a plot or
+ * a code. The municipality's genitive (`ΔΗΜΟΣ ΚΟΜΟΤΗΝΗΣ`) becomes the name it
+ * goes by (`Κομοτηνή`), with its seat as the postal city where that is
+ * another town (`Πέλλα`, seat `Γιαννιτσά`).
+ */
+export function greekCadastreSql(input: string): string {
+  const names = Object.entries(municipalities as Record<string, { register: string, name: string, town?: string }>)
+    .map(([code, m]) => `(${quoteSql(code)}, ${quoteSql(m.name)}, ${m.town ? quoteSql(m.town) : 'NULL'})`)
+  return `
+WITH municipality(code, name, town) AS (VALUES ${names.join(', ')}),
+raw AS (
+  SELECT MUN_CODE, ${greekStreet} AS street,
+    upper(regexp_replace(trim(NUMBER, ' ,.-_\`'), '\\s+', ' ', 'g')) AS number,
+    TRY_CAST(LAT AS DOUBLE) AS lat, TRY_CAST(LON AS DOUBLE) AS lon
+  FROM read_csv(${input}, header = true, all_varchar = true, quote = '"', escape = '"', delim = ',')
+),
+usable AS (
+  SELECT DISTINCT * FROM raw
+  WHERE lat IS NOT NULL AND lon IS NOT NULL
+    AND regexp_full_match(number, ${quoteSql(GREEK_NUMBER)})
+    AND regexp_matches(street, '\\p{L}{3}')
+    AND NOT regexp_matches(street, ${quoteSql(GREEK_PLOT)})
+    AND (NOT regexp_matches(street, '\\d') OR regexp_matches(street, ${quoteSql(GREEK_DATE)}))
+),
+joined AS (
+  SELECT MUN_CODE, street FROM usable
+  WHERE regexp_matches(street, '\\sΚΑΙ\\s|,')
+  GROUP BY ALL HAVING count(DISTINCT number) < ${GREEK_JOINED_NUMBERS}
+)
+SELECT
+  concat_ws(':', u.MUN_CODE, u.street, u.number, round(u.lat, 6), round(u.lon, 6)) AS source_id,
+  -- A municipality missing from the table stops the build instead of staging streets without a town.
+  coalesce(m.name, error('Greek municipality ' || coalesce(u.MUN_CODE, 'without a code') || ' is not in database/data/gr-municipalities.json')) AS locality,
+  m.town AS postal_city, u.street, u.number, u.lat, u.lon
+FROM usable u
+LEFT JOIN municipality m ON m.code = u.MUN_CODE
+ANTI JOIN joined j ON j.MUN_CODE = u.MUN_CODE AND j.street = u.street`
+}
+
+export const OPENADDRESSES_SOURCES: readonly OpenAddressesSource[] = [
+  {
+    sourceKey: 'gr/countrywide',
+    country: 'GR',
+    slug: 'openaddresses-gr',
+    licenceRow: 'S49',
+    shareAlike: false,
+    url: 'https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-09-29-jcosp/gr_countrywide_addresses.csv.zip',
+    sha256: '0df3fa4bbc3c17ff545397307672c0a26279c9d46c41af0b9aa33e0ec4e5fcdb',
+    columns: ['STREET', 'NUMBER', 'MUN_CODE', 'LON', 'LAT'],
+    cleanSql: greekCadastreSql,
+  },
+]
+
+/** The rules from `source_key` to `DataSource` slug for one country. */
+export function openAddressesRulesForCountry(country: string, sources: readonly OpenAddressesSource[] = OPENADDRESSES_SOURCES): SourceRule[] {
+  return sources
+    .filter(s => s.country === country.toUpperCase() && !s.shareAlike)
+    .map(s => ({ pattern: s.sourceKey, slug: s.slug }))
 }
 
 export interface PrepareOpenAddressesOptions {
+  /** Must be `OPENADDRESSES_VERSION`: another release has other files. */
   version: string
   dir: string
-  inputs: readonly PrepareOpenAddressesInput[]
-  /** Optional custom registry for testing. Defaults to `OPENADDRESSES_EUROPEAN_SOURCES`. */
-  registry?: readonly OpenAddressesSourceEntry[]
+  /** Replaces the pinned sources (tests). */
+  sources?: readonly OpenAddressesSource[]
+  fetch?: typeof fetch
+  onProgress?: (message: string) => void | Promise<void>
 }
 
-/**
- * Validates every input against the licence-filtered registry (rejecting any
- * unknown, blocked, or share-alike entry) and writes a single Parquet file
- * ready for `stageCountry()`.
- */
+async function sha256Of(file: string): Promise<string> {
+  const hasher = new Bun.CryptoHasher('sha256')
+  for await (const chunk of Bun.file(file).stream()) hasher.update(chunk)
+  return hasher.digest('hex')
+}
+
+/** Downloads every pinned source, checks it, cleans it, and writes the one Parquet file staging reads. */
 export async function prepareOpenAddresses(options: PrepareOpenAddressesOptions): Promise<string> {
+  if (options.version !== OPENADDRESSES_VERSION)
+    throw new Error(`OpenAddresses is pinned to ${OPENADDRESSES_VERSION} (app/Data/sources/openaddresses.ts), not ${options.version}`)
   const out = join(options.dir, OPENADDRESSES_FILE)
   if (existsSync(out))
     return out
 
-  const registry = options.registry ?? OPENADDRESSES_EUROPEAN_SOURCES
-  const byKey = new Map(registry.map(e => [e.sourceKey, e]))
-
-  if (options.inputs.length === 0)
-    throw new Error('prepareOpenAddresses requires at least one approved input file')
-
-  const unions: string[] = []
-  for (const input of options.inputs) {
-    const entry = byKey.get(input.sourceKey)
-    if (!entry)
-      throw new Error(`OpenAddresses source "${input.sourceKey}" is not in the licence-reviewed registry (S35)`)
-    if (entry.shareAlike)
-      throw new Error(`OpenAddresses source "${input.sourceKey}" is share-alike and cannot enter conflation (S35)`)
-    if (!isAdmissibleOpenAddressesSource(entry))
-      throw new Error(`OpenAddresses source "${input.sourceKey}" is blocked under licence row ${entry.licenceRow}`)
-    if (entry.country !== input.country.toUpperCase())
-      throw new Error(`OpenAddresses source "${input.sourceKey}" belongs to ${entry.country}, not ${input.country}`)
-
-    unions.push(`
-      SELECT
-        ${quoteSql(input.sourceKey)} AS source_key,
-        ${quoteSql(entry.country)} AS country,
-        TRY_CAST("LON" AS DOUBLE) AS "LON",
-        TRY_CAST("LAT" AS DOUBLE) AS "LAT",
-        CAST("NUMBER" AS VARCHAR) AS "NUMBER",
-        CAST("STREET" AS VARCHAR) AS "STREET",
-        CAST("UNIT" AS VARCHAR) AS "UNIT",
-        CAST("CITY" AS VARCHAR) AS "CITY",
-        CAST("DISTRICT" AS VARCHAR) AS "DISTRICT",
-        CAST("REGION" AS VARCHAR) AS "REGION",
-        CAST("POSTCODE" AS VARCHAR) AS "POSTCODE",
-        CAST("ID" AS VARCHAR) AS "ID",
-        CAST("HASH" AS VARCHAR) AS "HASH"
-      FROM read_csv(${quoteSql(input.csvPath)}, header = true, all_varchar = true, ignore_errors = true, null_padding = true)
-      WHERE TRY_CAST("LAT" AS DOUBLE) IS NOT NULL
-        AND TRY_CAST("LON" AS DOUBLE) IS NOT NULL
-    `)
+  const sources = options.sources ?? OPENADDRESSES_SOURCES
+  for (const s of sources) {
+    if (s.shareAlike)
+      throw new Error(`OpenAddresses source ${s.sourceKey} is share-alike and cannot enter conflation (licence row S35)`)
   }
 
-  mkdirSync(options.dir, { recursive: true })
+  const doFetch = options.fetch ?? fetch
   const workDir = join(options.dir, '.work')
+  rmSync(workDir, { recursive: true, force: true })
   mkdirSync(workDir, { recursive: true })
   try {
-    await duckdbExec(`
-      COPY (
-        ${unions.join('\nUNION ALL\n')}
-      ) TO ${quoteSql(out)} (
-        FORMAT PARQUET,
-        COMPRESSION ZSTD,
-        KV_METADATA { ${quoteSql(OPENADDRESSES_VERSION_KEY)}: ${quoteSql(options.version)} }
-      )
-    `)
+    const selects: string[] = []
+    for (const [i, source] of sources.entries()) {
+      await options.onProgress?.(`downloading OpenAddresses ${source.sourceKey}`)
+      const res = await doFetch(source.url)
+      if (!res.ok || !res.body)
+        throw new Error(`OpenAddresses ${source.sourceKey}: ${source.url} returned HTTP ${res.status}`)
+      const zip = join(workDir, `${i}.zip`)
+      await Bun.write(zip, res)
+      const sha256 = await sha256Of(zip)
+      if (sha256 !== source.sha256)
+        throw new Error(`OpenAddresses ${source.sourceKey}: ${source.url} has SHA-256 ${sha256}, not the reviewed ${source.sha256}`)
+      const entry = findZipEntry(zip, /\.csv$/i)
+      if (!entry)
+        throw new Error(`OpenAddresses ${source.sourceKey}: the archive holds no CSV file`)
+      const csv = join(workDir, `${i}.csv`)
+      await Bun.write(csv, new Response(zipEntryStream(zip, entry)))
+      rmSync(zip)
+
+      const header = await Array.fromAsync(duckdbRows<{ column_name: string }>(`DESCRIBE SELECT * FROM read_csv(${quoteSql(csv)}, header = true, all_varchar = true, quote = '"', escape = '"', delim = ',', sample_size = 1000)`))
+      const missing = source.columns.filter(c => !header.some(h => h.column_name === c))
+      if (missing.length)
+        throw new Error(`OpenAddresses ${source.sourceKey} has no ${missing.join(', ')} column`)
+      selects.push(`SELECT ${quoteSql(source.sourceKey)} AS source_key, source_id, ${quoteSql(source.country)} AS country, locality, postal_city, street, number, lat, lon FROM (${source.cleanSql(quoteSql(csv))})`)
+    }
+    await options.onProgress?.('converting OpenAddresses to Parquet')
+    const part = join(workDir, OPENADDRESSES_FILE)
+    await duckdbExec(`COPY (${selects.join('\nUNION ALL\n')}) TO ${quoteSql(part)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(OPENADDRESSES_VERSION_KEY)}: ${quoteSql(options.version)} })`)
+    renameSync(part, out)
     return out
   }
   finally {

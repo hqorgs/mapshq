@@ -18,6 +18,7 @@ import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { buildConfig } from './BuildProgress'
 import { mappingForSource, SOURCE_MAPPINGS } from './sources'
+import { OPENADDRESSES_VERSION } from './sources/openaddresses'
 
 /** A country's steps in `IndexBuild.steps`, in the order `BuildCountryJob` runs them. */
 export const COUNTRY_STEPS = ['staging', 'conflating', 'localities', 'clustering', 'postcodes', 'ranges', 'addresses'] as const
@@ -51,9 +52,9 @@ function addressSources(sources: readonly Source[], country: string): Source[] {
   return sources.filter(s => s.country === country && STAGED_TIERS.includes(String(s.tier ?? 'address')) && mappingOf(s) !== undefined)
 }
 
-/** The release each staging mapping is pinned to: Overture's, and OS Open Names' (#26). */
+/** The release each staging mapping is pinned to. */
 export function stagingVersions(overture: string = buildConfig().overtureRelease): Record<string, string> {
-  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion }
+  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion, 'openaddresses': OPENADDRESSES_VERSION }
 }
 
 /** Countries of `candidates` that have at least one approved or conditional address or street source, in order. */

@@ -83,7 +83,6 @@ describe('Overture dataset rules (#22)', () => {
     const blocked = (dataset: string, country: string): string | undefined => addressRows.get(resolveSourceSlug(OVERTURE_DATASETS[country]!, dataset)!)?.status
     expect(blocked('ca/yt/province', 'CA')).toBe('blocked')
     expect(blocked('pt/countrywide', 'PT')).toBe('blocked')
-    expect(blocked('li/countrywide', 'LI')).toBe('blocked')
     expect(blocked('us/mi/allegan', 'US')).toBe('blocked')
     expect(blocked('us/or/statewide', 'US')).toBe('blocked')
     for (const country of matrix.countries) {

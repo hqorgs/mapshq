@@ -19,12 +19,12 @@ describe('Europe gap countries & isolated OSM gap layer (#27)', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('registers osm-gap for all six S31 country slugs and documents all eight gap countries', () => {
+  it('registers osm-gap for the five S31 country slugs and documents the seven countries without an open source', () => {
     for (const slug of OSM_GAP_SLUGS)
       expect(mappingForSource({ slug, provider: 'osm' })?.name).toBe('osm-gap')
 
     const codes = EUROPE_GAP_COUNTRIES.map(c => c.country).sort()
-    expect(codes).toEqual(['BG', 'CY', 'GR', 'HU', 'IE', 'MT', 'RO', 'SE'])
+    expect(codes).toEqual(['BG', 'CY', 'HU', 'IE', 'MT', 'RO', 'SE'])
   })
 
   it('drops rows when blocked by S31 counsel gate and stages isolated rows once cleared', async () => {

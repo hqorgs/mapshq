@@ -13,8 +13,8 @@
 
 MapsHQ launches in North America and Europe. Coverage is uneven: Overture addresses covers 29 of
 the launch countries (some source by source, some only partly), five EU members and the United
-Kingdom have no Overture source at all, and five Overture sources are blocked by the licence
-review, including the only ones for Portugal and Liechtenstein. Customers will ask what MapsHQ can and cannot resolve in each country, and the seeder, the
+Kingdom have no Overture source at all, and four Overture sources are blocked by the licence
+review, including the only one for Portugal. Customers will ask what MapsHQ can and cannot resolve in each country, and the seeder, the
 attribution output and the coverage page all need one list of sources to agree on.
 
 ## Decision
@@ -28,18 +28,19 @@ attribution output and the coverage page all need one list of sources to agree o
    `approved`, approved with conditions → `conditional`, blocked → `blocked`, needs counsel →
    `pending`. The test reads the licence review and fails if a status drifts.
 3. **Overture is the primary address feed**, admitted source by source. Blocked Overture sources
-   (Michigan counties S06, unread US local sources S07, Yukon S10, Portugal S21, Liechtenstein S25)
+   (Michigan counties S06, unread US local sources S07, Yukon S10, Portugal S21)
    stay in the matrix as `blockedSources` so staging can filter their rows out; they are never a
    tier source.
 4. **Germany is recorded per Land.** Overture has sources for 15 Länder; Bavaria has none and is a
    gap (see [Germany by Land](#germany-by-land)).
 5. **Gap countries use the OpenStreetMap gap layer (S31)** for the United Kingdom, Ireland,
-   Sweden, Hungary, Romania, Greece and Bavaria: a separate layer that is never merged, matched or
+   Sweden, Hungary, Romania and Bavaria: a separate layer that is never merged, matched or
    deduplicated against other sources (licence review, OpenStreetMap section). Its rows are
    `pending` until counsel signs off. Because that review may go against us, the **expected level
    for these areas is the level reachable without OSM**: street for the United Kingdom (OS Open
    Names), place (GeoNames) elsewhere. OSM raises the level where it has address tags; #27 and #25
-   measure how much.
+   measure how much. Greece was on this list until #27 found the Hellenic Cadastre's open addresses
+   (S49, 2026-12-22), which replace the layer there.
 6. **Bulgaria, Cyprus and Malta** are absent from Overture's address list for the pinned release
    (confirmed against the attribution page), and the OSM decision does not cover them. They are
    place-level (GeoNames) until #27 finds an approved source.
@@ -102,7 +103,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | Iceland (IS) | `overture-is` S24 | `overture-is` S24 | `geonames-is` S30 | `overture-is` S24, `overture-is-postal-cities` S24 | CC-BY-4.0, LicenseRef-IS-Reuse-Guidelines (S24, S30) | Byggir á upplýsingum frá Húsnæðis-, mannvirkja- og skipulagsstofnun (HMS) | `rooftop` | None known | #22, #29, #30 |
 | Italy (IT) | `overture-it` S12 | `overture-it` S12 | `geonames-it` S30 | `overture-it` S12 | CC-BY-4.0 (S12, S30) | Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU), licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | Latvia (LV) | `overture-lv` S12 | `overture-lv` S12 | `geonames-lv` S30 | `overture-lv` S12 | CC-BY-4.0 (S12, S30) | Valsts zemes dienests, licensed under CC BY 4.0 | `rooftop` | 0.23M of 0.55M rows have no street (B0). | #22, #29, #30 |
-| Liechtenstein (LI) | Not available: The only source is blocked in the licence review. | Not available: The only source is blocked in the licence review. | `geonames-li` S30 | Not available: The only source is blocked in the licence review. | CC-BY-4.0 (S30) | GeoNames only | `place` | The only address source (OGD v2) is blocked until its licence is read; places only. | #22, #24, #29 |
+| Liechtenstein (LI) | `overture-li` S25 | `overture-li` S25 | `geonames-li` S30 | `overture-li` S25 | CC-BY-4.0, LicenseRef-LI-OGD-2.0 (S25, S30) | Liechtensteinische Landesverwaltung | `rooftop` | None known | #22, #24, #29 |
 | Lithuania (LT) | `overture-lt` S12 | `overture-lt` S12 | `geonames-lt` S30 | `overture-lt` S12 | CC-BY-4.0 (S12, S30) | State Enterprise Centre of Registers, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | Luxembourg (LU) | `overture-lu` S17 | `overture-lu` S17 | `geonames-lu` S30 | `overture-lu` S17 | CC-BY-4.0, CC0-1.0 (S17, S30) | The Luxembourg open data platform (data.public.lu) | `rooftop` | None known | #22, #29, #30 |
 | Netherlands (NL) | `overture-nl` S17 | `overture-nl` S17 | `geonames-nl` S30 | `overture-nl` S17 | CC-BY-4.0, CC0-1.0 (S17, S30) | BAG (Basisregistratie Adressen en Gebouwen) from PDOK, sourced from Kadaster | `rooftop` | None known | #22, #29, #30 |
@@ -121,7 +122,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 |---|---|---|---|---|---|---|---|---|---|
 | Bulgaria (BG) | Not available: Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source. | Not available: No approved street source. | `geonames-bg` S30 | Not available: No approved postcode source. | CC-BY-4.0 (S30) | GeoNames only | `place` | EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it. | #27, #29 |
 | Cyprus (CY) | Not available: Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source. | Not available: No approved street source. | `geonames-cy` S30 | Not available: No approved postcode source. | CC-BY-4.0 (S30) | GeoNames only | `place` | EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it. | #27, #29 |
-| Greece (GR) | `osm-gr` S31 (pending counsel) | `osm-gr` S31 (pending counsel) | `geonames-gr` S30 | `osm-gr` S31 (pending counsel) | CC-BY-4.0, ODbL-1.0 (S30, S31) | © OpenStreetMap contributors (openstreetmap.org/copyright) | `place` | Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27. An open national register published as an EU high-value dataset would replace OSM; #27 checks first. | #27, #29, #30 |
+| Greece (GR) | `openaddresses-gr` S49 | `openaddresses-gr` S49 | `geonames-gr` S30 | Not available: The Hellenic Cadastre publishes no postcodes with its addresses. | CC-BY-4.0 (S30, S49) | Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ | `street` | House numbers are those property owners declared, about 1.2 million of about 6 million; no postcodes; several islands and rural municipalities have few or none. | #24, #27, #29 |
 | Hungary (HU) | `osm-hu` S31 (pending counsel) | `osm-hu` S31 (pending counsel) | `geonames-hu` S30 | `osm-hu` S31 (pending counsel) | CC-BY-4.0, ODbL-1.0 (S30, S31) | © OpenStreetMap contributors (openstreetmap.org/copyright) | `place` | Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27. An open national register published as an EU high-value dataset would replace OSM; #27 checks first. | #27, #29, #30 |
 | Ireland (IE) | `osm-ie` S31 (pending counsel) | `osm-ie` S31 (pending counsel) | `geonames-ie` S30 | Not available: Eircode is not open and no approved postcode source exists. | CC-BY-4.0, ODbL-1.0 (S30, S31) | © OpenStreetMap contributors (openstreetmap.org/copyright) | `place` | Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27. An open national register published as an EU high-value dataset would replace OSM; #27 checks first. Eircode (the national postcode database) is not open; postcodes are not available. | #27, #29, #30 |
 | Malta (MT) | Not available: Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source. | Not available: No approved street source. | `geonames-mt` S30 | Not available: No approved postcode source. | CC-BY-4.0 (S30) | GeoNames only | `place` | EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it. | #27, #29 |
@@ -207,7 +208,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-hr` | S23 | overture | address | LicenseRef-HR-Open-Licence | conditional | Državna geodetska uprava, last updated {updated}, Open Licence (data.gov.hr/otvorena-dozvola), modified by MapsHQ |
 | `overture-is` | S24 | overture | address | LicenseRef-IS-Reuse-Guidelines | conditional | Byggir á upplýsingum frá Húsnæðis-, mannvirkja- og skipulagsstofnun (HMS) |
 | `overture-is-postal-cities` | S24 | overture | postcode | LicenseRef-IS-Reuse-Guidelines | conditional | Byggt á gögnum frá Byggðastofnun |
-| `overture-li` | S25 | overture | address | OGD v2 (licence PDF returned 404; not read) | blocked | Liechtensteinische Landesverwaltung |
+| `overture-li` | S25 | overture | address | LicenseRef-LI-OGD-2.0 | conditional | Liechtensteinische Landesverwaltung |
 | `overture-fo` | S26 | overture | address | LicenseRef-FO-Umhvorvisstovan | conditional | Data from the Faroese Environment Agency, Umhvørvisstovan, address data, {downloaded} |
 | `overture-gl` | S27 | overture | address | LicenseRef-GL-Asiaq | conditional | Contains data from Asiaq, Greenland Survey, address data, {downloaded} |
 | `osm-gb` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
@@ -215,7 +216,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `osm-se` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
 | `osm-hu` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
 | `osm-ro` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
-| `osm-gr` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
+| `openaddresses-gr` | S49 | openaddresses | address | CC-BY-4.0 | conditional | Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ |
 | `osm-de-by` | S31 | osm | address | ODbL-1.0 | pending | © OpenStreetMap contributors (openstreetmap.org/copyright) |
 | `os-open-names-gb` | S36 | national | street | OGL-UK-3.0 | conditional | Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}. |
 | `os-code-point-open-gb` | S37 | national | postcode | OGL-UK-3.0 | conditional | Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}. Contains National Statistics data © Crown copyright and database right {year}. |

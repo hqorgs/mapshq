@@ -1216,9 +1216,7 @@
       ]
     },
     {
-      "blockedSources": [
-        "overture-li"
-      ],
+      "blockedSources": [],
       "place": {
         "sources": [
           "geonames-li"
@@ -1229,26 +1227,27 @@
       "group": "europe-overture",
       "inOverture": true,
       "address": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-li"
+        ]
       },
       "street": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-li"
+        ]
       },
       "postcode": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-li"
+        ]
       },
       "poi": {
         "sources": [
           "overture-places-li"
         ]
       },
-      "expectedLevel": "place",
-      "knownGaps": [
-        "The only address source (OGD v2) is blocked until its licence is read; places only."
-      ],
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
       "owners": [
         "M22",
         "M24",
@@ -1262,9 +1261,11 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CDLA-Permissive-2.0"
+        "CDLA-Permissive-2.0",
+        "LicenseRef-LI-OGD-2.0"
       ],
       "licenceRows": [
+        "S25",
         "S30",
         "S48"
       ]
@@ -1978,33 +1979,33 @@
       "inOverture": false,
       "address": {
         "sources": [
-          "osm-gr"
+          "openaddresses-gr"
         ]
       },
       "street": {
         "sources": [
-          "osm-gr"
+          "openaddresses-gr"
         ]
       },
       "postcode": {
-        "sources": [
-          "osm-gr"
-        ]
+        "sources": [],
+        "notAvailable": "The Hellenic Cadastre publishes no postcodes with its addresses."
       },
       "poi": {
         "sources": [
           "overture-places-gr"
         ]
       },
-      "expectedLevel": "place",
+      "expectedLevel": "street",
       "knownGaps": [
-        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
-        "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
+        "House numbers come from what property owners declared to the Hellenic Cadastre, so a street has the numbers its owners gave, not all of them; about 1.2 million addresses against about 6 million.",
+        "No postcodes, and street names are written without accents, as the source has them.",
+        "Coverage is thin where declarations are: several islands and rural municipalities have few or no addresses."
       ],
       "owners": [
+        "M24",
         "M27",
         "M29",
-        "M30",
         "M145"
       ],
       "b0": {
@@ -2014,13 +2015,12 @@
       },
       "licences": [
         "CC-BY-4.0",
-        "CDLA-Permissive-2.0",
-        "ODbL-1.0"
+        "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S30",
-        "S31",
-        "S48"
+        "S48",
+        "S49"
       ]
     },
     {
@@ -3163,11 +3163,12 @@
       "provider": "overture",
       "tier": "address",
       "licenceRow": "S25",
-      "status": "blocked",
-      "licenseName": "OGD v2 (licence PDF returned 404; not read)",
-      "licenseUrl": "https://service.geo.llv.li/download//officialAdress/AbiOGDLizenz.pdf",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-LI-OGD-2.0",
+      "licenseName": "ABI/OGD licence, version 2 (Liechtenstein National Administration)",
+      "licenseUrl": "https://service.geo.llv.li/download//getfile.php?theme=officialAdress",
       "attributionText": "Liechtensteinische Landesverwaltung",
-      "notes": "Blocked until the licence is read. Must be filtered out of Overture rows at staging."
+      "notes": "Credit, and the licence terms attached or linked when the data is passed on. Read 2026-12-22 in the official address download."
     },
     {
       "shareAlike": false,
@@ -3276,21 +3277,6 @@
     },
     {
       "shareAlike": true,
-      "slug": "osm-gr",
-      "name": "OpenStreetMap gap layer: Greece",
-      "country": "GR",
-      "provider": "osm",
-      "tier": "address",
-      "licenceRow": "S31",
-      "status": "pending",
-      "licenseSpdx": "ODbL-1.0",
-      "licenseName": "Open Database License 1.0",
-      "licenseUrl": "https://www.openstreetmap.org/copyright",
-      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
-      "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
-    },
-    {
-      "shareAlike": true,
       "slug": "osm-de-by",
       "name": "OpenStreetMap gap layer: Germany, Bavaria",
       "country": "DE",
@@ -3304,6 +3290,21 @@
       "licenseUrl": "https://www.openstreetmap.org/copyright",
       "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
       "notes": "Separate OSM gap layer: never merged, matched or deduplicated against other sources; excluded from bulk export. Owner decision 2026-12-01 to proceed; counsel must review before launch (licence review S31)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "openaddresses-gr",
+      "name": "Hellenic Cadastre addresses (Greece, through OpenAddresses)",
+      "country": "GR",
+      "provider": "openaddresses",
+      "tier": "address",
+      "licenceRow": "S49",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ",
+      "notes": "Addresses as property owners declared them; no postcodes. Published on data.gov.gr, fetched as one pinned OpenAddresses file."
     },
     {
       "shareAlike": false,

@@ -17,7 +17,6 @@ export const OSM_GAP_SLUGS = [
   'osm-se',
   'osm-hu',
   'osm-ro',
-  'osm-gr',
 ] as const
 
 export const OSM_GAP_COUNTRIES: Readonly<Record<string, string>> = {
@@ -26,7 +25,6 @@ export const OSM_GAP_COUNTRIES: Readonly<Record<string, string>> = {
   SE: 'osm-se',
   HU: 'osm-hu',
   RO: 'osm-ro',
-  GR: 'osm-gr',
 }
 
 export const OSM_GAP_INPUT_COLUMNS: Readonly<Record<string, string>> = {
@@ -58,7 +56,7 @@ export interface EuropeGapCountryStatus {
   currentLevel: 'place' | 'street'
 }
 
-/** Research summary of European launch countries absent from Overture 2026-11-18.0 (#27). */
+/** Research summary of European launch countries absent from Overture 2026-11-18.0 with no open source yet (#27). Greece has one: app/Data/sources/openaddresses.ts. */
 export const EUROPE_GAP_COUNTRIES: readonly EuropeGapCountryStatus[] = [
   {
     country: 'IE',
@@ -90,14 +88,6 @@ export const EUROPE_GAP_COUNTRIES: readonly EuropeGapCountryStatus[] = [
     nationalRegister: 'RENNS (ANCPI National Electronic Register of Street Nomenclature)',
     registerStatus: 'view-only-or-fragmented',
     fallbackLayer: 'osm-ro (S31, counsel pending)',
-    currentLevel: 'place',
-  },
-  {
-    country: 'GR',
-    name: 'Greece',
-    nationalRegister: 'Hellenic Cadastre / ELSTAT municipal street lists',
-    registerStatus: 'view-only-or-fragmented',
-    fallbackLayer: 'osm-gr (S31, counsel pending)',
     currentLevel: 'place',
   },
   {

@@ -2,7 +2,7 @@
 -- staging schema (#21, docs/data/staging-schema.md).
 --
 -- Covers GB, IE, SE, HU, RO and GR (`osm-gb`, `osm-ie`, `osm-se`, `osm-hu`,
--- `osm-ro`, `osm-gr`). Every row stays behind the S31 counsel gate until
+-- `osm-ro`). Every row stays behind the S31 counsel gate until
 -- cleared; conflation (#33) never merges OSM rows with non-OSM sources.
 SELECT
   lower(concat('osm-', upper(trim(country)))) AS source_key,

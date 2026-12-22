@@ -35,6 +35,14 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('3E AVENUE', en)).toBe('3E Avenue')
   })
 
+  it('writes Greek capitals with final sigmas, joining words and ordinals', () => {
+    const el = ['el'] as const
+    expect(displayCase('ΚΑΡΑΟΛΗ ΚΑΙ ΔΗΜΗΤΡΙΟΥ', el)).toBe('Καραολη και Δημητριου')
+    expect(displayCase('28ΗΣ ΟΚΤΩΒΡΙΟΥ', el)).toBe('28ης Οκτωβριου')
+    expect(displayCase('ΚΑΝΑΡΗ Κ.', el)).toBe('Καναρη Κ.')
+    expect(displayCase('ΑΣ ΠΑΡΟΔΟΣ', el)).toBe('Ας Παροδος')
+  })
+
   it('handles Mc, O\' and elided articles', () => {
     expect(displayCase('MCDONALD STREET', en)).toBe('McDonald Street')
     expect(displayCase('O\'BRIEN HIGHWAY', en)).toBe('O\'Brien Highway')
