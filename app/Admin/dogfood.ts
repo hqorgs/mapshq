@@ -18,6 +18,9 @@ export interface DogfoodTeamRow {
   errors5xx30d: number
   errorRate: number
   medianLatencyMs: number | null
+  p95LatencyMs: number | null
+  /** The p95 is past the last latency bucket, so `p95LatencyMs` is a lower bound. */
+  p95Over: boolean
 }
 
 /** Returns all teams flagged `internal-account` with their projects and 30-day request stats. */
@@ -53,6 +56,8 @@ export async function listDogfoodAccounts(now: Date = new Date()): Promise<Dogfo
       errors5xx30d: stats.serverErrors,
       errorRate: stats.total > 0 ? Number((stats.serverErrors / stats.total).toFixed(4)) : 0,
       medianLatencyMs: stats.medianMs,
+      p95LatencyMs: stats.p95Ms,
+      p95Over: stats.p95Over,
     })
   }
 

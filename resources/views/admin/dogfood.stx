@@ -29,6 +29,7 @@ const accounts = await listDogfoodAccounts()
             <th scope="col" class="px-4 py-3 font-medium text-right">Requests (30d)</th>
             <th scope="col" class="px-4 py-3 font-medium text-right">5xx rate</th>
             <th scope="col" class="px-4 py-3 font-medium text-right">Median latency</th>
+            <th scope="col" class="px-4 py-3 font-medium text-right">p95 latency</th>
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
@@ -41,6 +42,7 @@ const accounts = await listDogfoodAccounts()
               <td class="px-4 py-3 tabular-nums text-fg text-right">{{ account.requests30d.toLocaleString('en-US') }}</td>
               <td class="px-4 py-3 tabular-nums text-fg text-right">{{ (account.errorRate * 100).toFixed(2) }}%</td>
               <td class="px-4 py-3 tabular-nums text-fg-muted text-right">{{ account.medianLatencyMs !== null ? `${account.medianLatencyMs} ms` : 'n/a' }}</td>
+              <td class="px-4 py-3 tabular-nums text-fg-muted text-right">{{ account.p95LatencyMs !== null ? `${account.p95Over ? 'over ' : ''}${account.p95LatencyMs} ms` : 'n/a' }}</td>
             </tr>
           @endforeach
         </tbody>

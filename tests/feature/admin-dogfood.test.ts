@@ -72,6 +72,8 @@ describe('admin dogfood tracking (#113)', () => {
         errors5xx30d: number
         errorRate: number
         medianLatencyMs: number | null
+        p95LatencyMs: number | null
+        p95Over: boolean
       }>
     }
     expect(body.accounts).toHaveLength(1)
@@ -82,5 +84,8 @@ describe('admin dogfood tracking (#113)', () => {
     expect(body.accounts[0]!.errorRate).toBe(0.1)
     expect(body.accounts[0]!.medianLatencyMs).toBeGreaterThan(10)
     expect(body.accounts[0]!.medianLatencyMs).toBeLessThanOrEqual(25)
+    // Nine answers took 20 ms and one 120 ms, so the p95 is in the slow one's bucket.
+    expect(body.accounts[0]!.p95LatencyMs).toBeGreaterThan(100)
+    expect(body.accounts[0]!.p95Over).toBe(false)
   })
 })

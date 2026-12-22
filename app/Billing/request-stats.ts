@@ -235,6 +235,10 @@ export interface RequestStatsReport {
   medianMs: number | null
   /** True when the median lies past the last bucket, so `medianMs` is that bound and the real one is higher. */
   medianOver: boolean
+  /** The time 95 in 100 answers were inside, read the same way; `null` with no requests. */
+  p95Ms: number | null
+  /** True when the p95 lies past the last bucket. */
+  p95Over: boolean
   /** Most common first. */
   byStatus: Array<{ status: number, count: number }>
   /** Most requests first; `XX` is unknown. */
@@ -345,6 +349,7 @@ export async function requestStatsReport(teamId: number, filters: RequestStatsFi
     byDay.set(row.day, day)
   }
   const median = medianFromBuckets(buckets)
+  const p95 = quantileFromBuckets(buckets, 0.95)
   return {
     from: filters.from,
     to: filters.to,
@@ -356,6 +361,8 @@ export async function requestStatsReport(teamId: number, filters: RequestStatsFi
     edgeHitRatio: succeeded === 0 ? null : edgeHits / succeeded,
     medianMs: median.ms,
     medianOver: median.over,
+    p95Ms: p95.ms,
+    p95Over: p95.over,
     byStatus: [...byStatus].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status - b.status),
     byCountry: [...byCountry].map(([country, v]) => ({ country, ...v })).sort((a, b) => b.count - a.count || a.country.localeCompare(b.country)),
     daily: [...byDay].map(([day, v]) => ({ day, ...v })).sort((a, b) => a.day.localeCompare(b.day)),
