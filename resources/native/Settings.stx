@@ -181,7 +181,7 @@ async function handleSignOut(): Promise<void> {
     <SettingsGroup header="Account">
       <SettingsRow label="Signed-in account" :description="apiHostLabel()" setting="account">
         <View class="flex-row items-center gap-[8px]">
-          <Text testID="settings-title" class="text-[12px] font-medium" style="color: label" :text="accountEmail()" />
+          <Text testID="settings-title" class="text-[12px] font-medium" :style="theme().text" :text="accountEmail()" />
           <Text testID="settings-email" class="text-[11px]" :style="theme().secondary" :text="accountEmail()" />
           <Text testID="settings-api-url" class="text-[11px]" :style="theme().secondary" :text="apiHostLabel()" />
           <Button testID="settings-signout" title="Sign Out" @press="handleSignOut()" />
