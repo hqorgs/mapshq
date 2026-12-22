@@ -10,7 +10,7 @@ import { siteUrl } from '../Support/seo'
  */
 export type TeamChange =
   | { kind: 'joined', team: string, member: string, role: string }
-  | { kind: 'left', team: string, member: string, role: string }
+  | { kind: 'left', team: string, member: string }
   | { kind: 'removed', team: string }
   | { kind: 'role_changed', team: string, from: string, to: string }
   | { kind: 'ownership_received', team: string, from: string }
@@ -38,9 +38,9 @@ export function teamChanged(change: TeamChange): NotificationPayload {
     case 'left':
       return {
         subject: `${change.member} left ${change.team}`,
-        body: `${change.member}, who was ${roleName(change.role)}, left ${change.team}. Their API keys and projects stay with the team.\n\nIf they created keys only they used, review them on the keys page.`,
+        body: `${change.member} left ${change.team}. Their API keys and projects stay with the team.\n\nIf they created keys only they used, review them on the keys page.`,
         action: members,
-        data: { change: change.kind, team: change.team, role: change.role },
+        data: { change: change.kind, team: change.team },
       }
     case 'removed':
       return {

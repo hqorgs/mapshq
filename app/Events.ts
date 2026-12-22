@@ -62,6 +62,7 @@ export default defineEvents({
   // Also app/Listeners/Legal/RecordSignupTerms.ts (#87) and
   // app/Listeners/Projects/CreateDefaultProject.ts (#71), each declaring its own `listensTo`.
   // Product events for AnalyticsHQ (#103) come from app/Listeners/Analytics/.
+  // Team membership emails (#105) listen to the framework's `team:*` events from app/Listeners/Teams/.
   'user:registered': ['SendWelcomeEmail'],
   // Customer webhooks (#86) listen to the events below from app/Listeners/Webhooks/,
   // and batch mail (#143) from app/Listeners/Batch/, each declaring its own `listensTo`.

@@ -135,10 +135,7 @@ describe('billing emails from Stripe\'s webhooks (#105)', () => {
     expect(subjects('mailowner')).toEqual(subjects('mailbiller'))
   })
 
-  // The dashboard's cancel and resume write the row directly, so no
-  // onSubscriptionSynced handler hears them and Stripe's webhook after finds
-  // nothing new: stacksjs/stacks#3731. Runs with `--todo` until it is merged.
-  it.todo('tells them when the dashboard schedules a cancellation, and takes it back', async () => {
+  it('tells them when the dashboard schedules a cancellation, and takes it back', async () => {
     await actingAs(owner).post('/api/billing/cancel')
     await actingAs(owner).post('/api/billing/resume')
     const [scheduled, resumed] = subjects('mailbiller')

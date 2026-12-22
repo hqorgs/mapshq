@@ -47,7 +47,7 @@ export const EMAIL_PREVIEWS: Record<string, () => NotificationPayload> = {
   'passkey-added': () => securityChanged('passkey-added', at),
   'passkey-removed': () => securityChanged('passkey-removed', at),
   'member-joined': () => teamChanged({ kind: 'joined', team: 'Acme Maps', member: 'Ada Lovelace', role: 'member' }),
-  'member-left': () => teamChanged({ kind: 'left', team: 'Acme Maps', member: 'Ada Lovelace', role: 'admin' }),
+  'member-left': () => teamChanged({ kind: 'left', team: 'Acme Maps', member: 'Ada Lovelace' }),
   'removed-from-team': () => teamChanged({ kind: 'removed', team: 'Acme Maps' }),
   'role-changed': () => teamChanged({ kind: 'role_changed', team: 'Acme Maps', from: 'member', to: 'admin' }),
   'ownership-received': () => teamChanged({ kind: 'ownership_received', team: 'Acme Maps', from: 'Grace Hopper' }),
