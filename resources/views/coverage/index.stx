@@ -147,8 +147,8 @@ function escape(text: string): string {
     @endif
     <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm" aria-label="{{ tr.t('coverage.map.legend') }}" data-coverage="legend">
       @foreach(legend as item)
-        <li class="flex gap-2 items-center">
-          <span class="inline-block h-3 w-3 rounded-sm" style="background: {{ item.color }}"></span>
+        <li class="flex gap-2 items-start sm:items-center">
+          <span class="inline-block mt-1 h-3 w-3 rounded-sm shrink-0 sm:mt-0" style="background: {{ item.color }}"></span>
           <span class="text-fg">{{ item.label }}</span>
           <span class="text-fg-muted">{{ item.description }}</span>
         </li>

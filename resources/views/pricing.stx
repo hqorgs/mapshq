@@ -114,7 +114,7 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
   @endif
 
   <Section id="calculator" :title="tr.t('pricing.calculator.title')" :description="tr.t('pricing.calculator.description')">
-    <div class="grid gap-8 lg:grid-cols-5" data-pricing="calculator">
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-5" data-pricing="calculator">
       <form class="flex flex-col gap-4 lg:col-span-2" onsubmit="return false">
         <div>
           <label for="calc-sessions" class="block font-medium text-fg text-sm">{{ tr.t('pricing.calculator.sessions') }}</label>
@@ -133,25 +133,27 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
           <p :if="best()" class="mt-1 font-semibold tabular-nums text-3xl text-fg">{{ money(best()?.total ?? 0) }}<span class="font-normal text-fg-muted text-sm"> {{ tr.t('pricing.calculator.a_month') }}</span></p>
           <p :if="!best()" class="text-fg text-sm">{!! noPlanHtml !!}</p>
         </div>
-        <table class="mt-4 w-full text-sm" data-pricing="estimates">
-          <caption class="sr-only">{{ tr.t('pricing.calculator.caption') }}</caption>
-          <thead>
-            <tr class="text-fg-muted text-left border-b border-line">
-              <th scope="col" class="pr-4 py-2 font-medium">{{ tr.t('pricing.calculator.plan') }}</th>
-              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('pricing.calculator.plan_price') }}</th>
-              <th scope="col" class="pr-4 py-2 font-medium text-right">{{ tr.t('pricing.calculator.overage') }}</th>
-              <th scope="col" class="py-2 font-medium text-right">{{ tr.t('pricing.calculator.month') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for="row in rows()" :key="`${row.name}-${row.interval}`" class="border-b border-line">
-              <th scope="row" class="pr-4 py-2 font-normal text-fg">{{ row.name }} <span class="text-fg-muted">({{ intervalLabel(row.interval) }})</span></th>
-              <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ money(row.base) }}</td>
-              <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ row.fits ? money(row.overage.sessions + row.overage.requests) : '—' }}</td>
-              <td class="py-2 tabular-nums text-fg text-right">{{ row.fits ? money(row.total) : calculatorWords.overAllowance }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="overflow-x-auto relative mt-4">
+          <table class="w-full text-sm" data-pricing="estimates">
+            <caption class="sr-only">{{ tr.t('pricing.calculator.caption') }}</caption>
+            <thead>
+              <tr class="text-fg-muted text-left border-b border-line">
+                <th scope="col" class="pr-2 py-2 sm:pr-4 font-medium">{{ tr.t('pricing.calculator.plan') }}</th>
+                <th scope="col" class="pr-2 py-2 sm:pr-4 font-medium text-right">{{ tr.t('pricing.calculator.plan_price') }}</th>
+                <th scope="col" class="pr-2 py-2 sm:pr-4 font-medium text-right">{{ tr.t('pricing.calculator.overage') }}</th>
+                <th scope="col" class="py-2 font-medium text-right">{{ tr.t('pricing.calculator.month') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for="row in rows()" :key="`${row.name}-${row.interval}`" class="border-b border-line">
+                <th scope="row" class="pr-2 py-2 sm:pr-4 font-normal text-fg">{{ row.name }} <span class="text-fg-muted">({{ intervalLabel(row.interval) }})</span></th>
+                <td class="pr-2 py-2 sm:pr-4 tabular-nums text-fg text-right">{{ money(row.base) }}</td>
+                <td class="pr-2 py-2 sm:pr-4 tabular-nums text-fg text-right">{{ row.fits ? money(row.overage.sessions + row.overage.requests) : '—' }}</td>
+                <td class="py-2 tabular-nums text-fg text-right">{{ row.fits ? money(row.total) : calculatorWords.overAllowance }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p class="mt-2 text-fg-muted text-xs">{{ tr.t('pricing.calculator.note') }}</p>
       </div>
     </div>
