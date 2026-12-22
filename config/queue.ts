@@ -133,9 +133,10 @@ export default {
     prefix: String(env.QUEUE_FAILED_PREFIX || 'mapshq:failed'),
   },
 
-  // Batching configuration
+  // Batches are tracked where the jobs are: in Redis only when the queue runs
+  // on Redis, so no other setup needs a Redis server to finish a batch.
   batching: {
-    driver: 'redis',
+    driver: (queueDriver === 'redis' ? 'redis' : 'database') as 'database' | 'redis',
     prefix: String(env.QUEUE_BATCH_PREFIX || 'mapshq:batches'),
   },
 

@@ -8,20 +8,19 @@
 // `index_builds.steps` per country and step, and in the build's job progress.
 // `--resume` continues a build, skipping every country that is done.
 // `--only <step>` runs one step for the countries in this process instead.
-import type { BatchableJob } from '@stacksjs/queue'
 import type { OptionalPart } from '../Data/Assemble'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
-import { Batch } from '@stacksjs/queue'
+import { Batch, batchable } from '@stacksjs/queue'
 import { ExitCode } from '@stacksjs/types'
 import { OPTIONAL_PARTS } from '../Data/Assemble'
 import { buildConfig, buildDir, parseSteps } from '../Data/BuildProgress'
 import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries, pendingCountries, pinSources, stagingVersions } from '../Data/Orchestration'
 import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
-import BuildCountryJob, { type BuildCountryPayload } from '../Jobs/BuildCountryJob'
+import BuildCountryJob from '../Jobs/BuildCountryJob'
 import BuildLocalitiesJob from '../Jobs/BuildLocalitiesJob'
 import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
@@ -115,17 +114,11 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
     return { buildId, countries, dispatched: [], batchId: null }
   }
 
-  // Stacks 0.75.800 types batch entries as `Job<unknown>`, which no typed job is;
-  // stacksjs/stacks@8d05edd3df takes typed jobs (and adds `batchable()`). Drop the
-  // cast when MapsHQ moves to the Stacks release that carries it.
-  const jobs = pending.map(country => ({
-    job: BuildCountryJob,
-    payload: {
-      indexBuildId: buildId,
-      country,
-      stages: stages.filter(s => s.country === country).map(s => ({ sourceReleaseId: s.sourceReleaseId, ...(options.inputs?.[s.mapping] ? { input: options.inputs[s.mapping] } : {}) })),
-    } satisfies BuildCountryPayload,
-  })) as unknown as BatchableJob[]
+  const jobs = pending.map(country => batchable(BuildCountryJob, {
+    indexBuildId: buildId,
+    country,
+    stages: stages.filter(s => s.country === country).map(s => ({ sourceReleaseId: s.sourceReleaseId, ...(options.inputs?.[s.mapping] ? { input: options.inputs[s.mapping] } : {}) })),
+  }))
   const batch = await Batch.create(jobs)
     .name(`maps:build ${options.release}`)
     .onQueue('builds')
