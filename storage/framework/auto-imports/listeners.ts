@@ -25,6 +25,8 @@ export const listeners = {
   'Security/PasskeyAdded': '../../../app/Listeners/Security/PasskeyAdded.ts',
   'Security/PasskeyRemoved': '../../../app/Listeners/Security/PasskeyRemoved.ts',
   'Security/RecoveryCodesRegenerated': '../../../app/Listeners/Security/RecoveryCodesRegenerated.ts',
+  'Security/SocialLinked': '../../../app/Listeners/Security/SocialLinked.ts',
+  'Security/SocialUnlinked': '../../../app/Listeners/Security/SocialUnlinked.ts',
   'Security/TwoFactorDisabled': '../../../app/Listeners/Security/TwoFactorDisabled.ts',
   'Security/TwoFactorEnabled': '../../../app/Listeners/Security/TwoFactorEnabled.ts',
   'Teams/MailInvitationAccepted': '../../../app/Listeners/Teams/MailInvitationAccepted.ts',

@@ -46,6 +46,8 @@ export const EMAIL_PREVIEWS: Record<string, () => NotificationPayload> = {
   'recovery-codes': () => securityChanged('recovery-codes-regenerated', at),
   'passkey-added': () => securityChanged('passkey-added', at),
   'passkey-removed': () => securityChanged('passkey-removed', at),
+  'social-linked': () => securityChanged('social-linked', at, 'github'),
+  'social-unlinked': () => securityChanged('social-unlinked', at, 'google'),
   'member-joined': () => teamChanged({ kind: 'joined', team: 'Acme Maps', member: 'Ada Lovelace', role: 'member' }),
   'member-left': () => teamChanged({ kind: 'left', team: 'Acme Maps', member: 'Ada Lovelace' }),
   'removed-from-team': () => teamChanged({ kind: 'removed', team: 'Acme Maps' }),

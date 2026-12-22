@@ -8,7 +8,7 @@ import { bootAppListeners } from '@stacksjs/events'
 import { resetRateLimiters } from '@stacksjs/router'
 import { configuredSocialProviders } from '@stacksjs/socials'
 import { loadStxConfig, renderTemplate } from '@stacksjs/stx'
-import { actingAs, emailsTo, http, mailFake, restoreMail } from '@stacksjs/testing'
+import { actingAs, emailsTo, http, mailFake, restoreMail, sentEmails } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { DEFAULT_PROJECT_NAME } from '../../../app/Listeners/Projects/CreateDefaultProject'
 import Project from '../../../app/Models/Project'
@@ -211,6 +211,19 @@ describe('signing in with GitHub (#73)', () => {
     expect(redeemed?.status).toBe(200)
     expect(Number(((await redeemed!.json()) as { user: { id: number } }).user.id)).toBe(Number(owner.id))
     expect((await socialAccountsOf(Number(owner.id))).map(link => link.provider)).toEqual(['github'])
+    // Nobody pressed "Connect": the holder hears that a new way in was added.
+    const told = await eventually(() => emailsTo('lin@social.test').find(mail => String(mail.subject).includes('connected')), Boolean)
+    expect(told?.subject).toBe('MapsHQ: GitHub sign-in was connected')
+    expect(String(told?.text ?? '') + String(told?.html ?? '')).toContain('/dashboard/settings/security')
+  })
+
+  it('sends no such alert for a later sign-in, or for the account a GitHub sign-up creates', async () => {
+    profile = { id: 9002, login: 'lin', name: 'Lin', email: 'lin@social.test', verified: true }
+    expect((await signInWithGitHub()).redeemed?.status).toBe(200)
+    profile = { id: 9010, login: 'nia', name: 'Nia', email: 'nia@social.test', verified: true }
+    expect((await signInWithGitHub()).redeemed?.status).toBe(200)
+    await Bun.sleep(200)
+    expect(sentEmails().filter(mail => String(mail.subject).includes('sign-in was'))).toEqual([])
   })
 
   it('refuses to link onto an account here that never verified its address', async () => {
@@ -291,5 +304,7 @@ describe('connected accounts in settings (#73)', () => {
     const removed = await actingAs(lin).delete(`/me/social-accounts/${link!.id}`)
     expect(removed.status).toBeLessThan(300)
     expect(await socialAccountsOf(Number(lin.id))).toEqual([])
+    const told = await eventually(() => emailsTo('lin@social.test').find(mail => String(mail.subject).includes('disconnected')), Boolean)
+    expect(told?.subject).toBe('MapsHQ: GitHub sign-in was disconnected')
   })
 })
