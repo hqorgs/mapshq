@@ -1,207 +1,173 @@
 <script client>
-interface NativeSuggestion {
-  id: string
-  title: string
-  subtitle?: string
+// The publishable key and API address come from this sample's `.env`, written
+// into the screen when it is built. A publishable key is meant to be public.
+const apiKey = String(import.meta.env.STX_PUBLIC_MAPSHQ_KEY ?? '').trim()
+const apiUrl = String(import.meta.env.STX_PUBLIC_MAPSHQ_API_URL || 'https://api.mapshq.org').replace(/\/+$/, '')
+
+// A publishable key works for the origins it allows. A web page's browser sends
+// its origin; a native app has none, so it names the one its key was made with.
+const origin = String(import.meta.env.STX_PUBLIC_MAPSHQ_ORIGIN || 'http://localhost').replace(/\/+$/, '')
+
+const NO_KEY = 'Missing STX_PUBLIC_MAPSHQ_KEY. Copy .env.example to .env, set your publishable MapsHQ key, and build again.'
+const SECRET_KEY = 'STX_PUBLIC_MAPSHQ_KEY is a secret key, and anyone can read a key out of an app. Use a publishable key (mapshq_pk_...).'
+const keyProblem = !apiKey ? NO_KEY : apiKey.startsWith('mapshq_sk_') ? SECRET_KEY : ''
+
+interface Craft {
+  platform?: string
+  crypto?: { randomUUID: () => Promise<string> }
+  location?: { getCurrentPosition: (options?: { enableHighAccuracy?: boolean, timeout?: number }) => Promise<{ latitude: number, longitude: number }> }
 }
 
-interface CraftGlobal {
-  app?: { url?: string }
-  route?: { params?: Record<string, unknown> }
-  storage?: { getSync?: <T = unknown>(key: string) => T | null }
-  location?: {
-    getCurrentPosition: (options?: { enableHighAccuracy?: boolean, timeout?: number }) => Promise<{ latitude: number, longitude: number }>
+interface Place {
+  id: string
+  text: string
+  properties: {
+    house_number: string | null
+    street: string | null
+    unit: string | null
+    postcode: string | null
+    city: string | null
+    state: string | null
+    country_code: string | null
   }
 }
 
-function getCraft(): CraftGlobal | undefined {
-  return (globalThis as unknown as { craft?: CraftGlobal }).craft
-}
-
-function inputText(ev: unknown): string {
-  if (typeof ev === 'string')
-    return ev
-  const e = (ev ?? {}) as { text?: unknown, value?: unknown, target?: { value?: unknown }, nativeEvent?: { text?: unknown, value?: unknown } }
-  return String(e.text ?? e.value ?? e.target?.value ?? e.nativeEvent?.text ?? e.nativeEvent?.value ?? '')
-}
-
-function makeSessionToken(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `sample-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
-
-function resolveApiKey(): string {
-  const craft = getCraft()
-  const fromParam = craft?.route?.params?.apiKey
-  if (typeof fromParam === 'string' && fromParam.trim())
-    return fromParam.trim()
-  const fromStorage = craft?.storage?.getSync?.<string>('MAPSHQ_KEY')
-  if (typeof fromStorage === 'string' && fromStorage.trim())
-    return fromStorage.trim()
-  const fromGlobal = (globalThis as unknown as { MAPSHQ_KEY?: string }).MAPSHQ_KEY
-  return typeof fromGlobal === 'string' ? fromGlobal.trim() : ''
-}
-
-function apiBase(): string {
-  const url = String(getCraft()?.app?.url || 'https://api.mapshq.org').replace(/\/+$/, '')
-  return url || 'https://api.mapshq.org'
-}
+const craft = (globalThis as unknown as { craft?: Craft }).craft
+// The macOS host has no location service; iOS and Android ask for permission.
+const canLocate = Boolean(craft?.location) && craft?.platform !== 'macos'
 
 const query = state('')
-const sessionToken = state(makeSessionToken())
-const suggestions = state<NativeSuggestion[]>([])
+const suggestions = state<Array<{ id: string, title: string, subtitle?: string }>>([])
 const loading = state(false)
-const proximity = state('')
+const near = state<{ latitude: number, longitude: number } | null>(null)
 const statusMessage = state('')
-const errorMessage = state('')
+const errorMessage = state(keyProblem)
 
-// Checkout address fields populated on suggestion select
-const street = state('')
 const houseNumber = state('')
+const street = state('')
 const unit = state('')
 const city = state('')
 const region = state('')
 const postcode = state('')
 const country = state('')
 
-let timer: ReturnType<typeof setTimeout> | null = null
-let activeAbort: AbortController | null = null
+// One session token (a UUID v4) covers every keystroke and the retrieve that
+// ends the search, so the whole search is billed once.
+let session: Promise<string> | undefined
+function sessionToken(): Promise<string> {
+  session ??= craft?.crypto ? craft.crypto.randomUUID() : Promise.resolve(crypto.randomUUID())
+  return session
+}
 
-async function runSuggest(text: string): Promise<void> {
-  const apiKey = resolveApiKey()
-  if (!apiKey) {
-    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
-    suggestions.set([])
-    return
-  }
+function inputText(event: unknown): string {
+  const e = event as { value?: unknown, text?: unknown, nativeEvent?: { text?: unknown, value?: unknown } } | string | null
+  return typeof e === 'string' ? e : String(e?.value ?? e?.text ?? e?.nativeEvent?.text ?? e?.nativeEvent?.value ?? '')
+}
 
-  activeAbort?.abort()
-  const trimmed = text.trim()
-  if (trimmed.length < 2) {
-    suggestions.set([])
-    loading.set(false)
-    return
-  }
+async function get(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<Place[]> {
+  const res = await fetch(`${apiUrl}${path}?${new URLSearchParams(params)}`, { headers: { 'X-MapsHQ-Key': apiKey, 'Origin': origin, 'Accept': 'application/json' }, signal })
+  // An error is a problem document whose `detail` says what to do about it.
+  const body = await res.json().catch(() => ({})) as { results?: Place[], detail?: string }
+  if (!res.ok)
+    throw new Error(body.detail || `MapsHQ answered ${res.status}.`)
+  return body.results ?? []
+}
 
+let timer: ReturnType<typeof setTimeout> | undefined
+let active: AbortController | undefined
+let turn = 0
+
+/** Drop the pending search and any answer still on its way. */
+function stopSearch(): void {
+  turn++
+  clearTimeout(timer)
+  active?.abort()
+  loading.set(false)
+}
+
+async function suggest(text: string): Promise<void> {
+  const mine = turn
   const controller = new AbortController()
-  activeAbort = controller
+  active = controller
   loading.set(true)
-  errorMessage.set('')
-
-  const params = new URLSearchParams({
-    q: trimmed,
-    session_token: sessionToken(),
-    limit: '5',
-  })
-  if (proximity())
-    params.set('proximity', proximity())
-
   try {
-    const res = await fetch(`${apiBase()}/v1/suggest?${params.toString()}`, {
-      headers: { 'X-MapsHQ-Key': apiKey, 'Accept': 'application/json' },
-      signal: controller.signal,
-    })
-    if (!res.ok)
-      throw new Error(`Suggest failed (${res.status})`)
-    const data = await res.json() as { features?: Array<Record<string, any>>, suggestions?: Array<Record<string, any>> }
-    const rows = data.features ?? data.suggestions ?? []
-    suggestions.set(rows.map((item) => {
-      const props = (item.properties ?? item) as Record<string, any>
-      const id = String(item.id ?? props.id ?? '')
-      const title = String(props.name ?? props.label ?? props.full_address ?? id)
-      const subtitle = String(props.place_formatted ?? props.locality ?? props.country ?? '')
-      return subtitle ? { id, title, subtitle } : { id, title }
+    const here = near()
+    const places = await get('/v1/suggest', {
+      q: text,
+      limit: '5',
+      session_token: await sessionToken(),
+      ...(here ? { lat: String(here.latitude), lng: String(here.longitude) } : {}),
+    }, controller.signal)
+    if (mine !== turn)
+      return
+    errorMessage.set('')
+    suggestions.set(places.map(({ id, text: label }) => {
+      const [title = label, ...rest] = label.split(', ')
+      return rest.length ? { id, title, subtitle: rest.join(', ') } : { id, title }
     }))
   }
-  catch (err) {
-    if ((err as { name?: string })?.name === 'AbortError')
-      return
-    errorMessage.set(err instanceof Error ? err.message : 'Unable to fetch address suggestions.')
+  catch (error) {
+    if (mine === turn)
+      errorMessage.set(error instanceof Error ? error.message : 'MapsHQ could not be reached.')
   }
   finally {
-    loading.set(false)
+    if (mine === turn)
+      loading.set(false)
   }
 }
 
-function handleQueryInput(ev: unknown): void {
-  const next = inputText(ev)
-  query.set(next)
-  if (timer)
-    clearTimeout(timer)
-  timer = setTimeout(() => {
-    void runSuggest(next)
-  }, 120)
-}
-
-async function handleSelect(ev: unknown): Promise<void> {
-  const apiKey = resolveApiKey()
-  if (!apiKey) {
-    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
+function handleQueryInput(event: unknown): void {
+  const text = inputText(event)
+  query.set(text)
+  stopSearch()
+  if (keyProblem || text.trim().length < 2) {
+    suggestions.set([])
     return
   }
-  const id = typeof ev === 'string'
-    ? ev
-    : String((ev as { id?: unknown, nativeEvent?: { id?: unknown } })?.id ?? (ev as { nativeEvent?: { id?: unknown } })?.nativeEvent?.id ?? '')
+  timer = setTimeout(() => void suggest(text.trim()), 120)
+}
+
+async function handleSelect(event: unknown): Promise<void> {
+  const e = event as { id?: unknown, nativeEvent?: { id?: unknown } } | null
+  const id = String(e?.id ?? e?.nativeEvent?.id ?? '')
   if (!id)
     return
-
+  stopSearch()
   suggestions.set([])
-  errorMessage.set('')
   try {
-    const params = new URLSearchParams({ session_token: sessionToken() })
-    const res = await fetch(`${apiBase()}/v1/retrieve/${encodeURIComponent(id)}?${params.toString()}`, {
-      headers: { 'X-MapsHQ-Key': apiKey, 'Accept': 'application/json' },
-    })
-    if (!res.ok)
-      throw new Error(`Retrieve failed (${res.status})`)
-    const data = await res.json() as { feature?: Record<string, any>, features?: Array<Record<string, any>> } & Record<string, any>
-    const feat = data.feature ?? data.features?.[0] ?? data
-    const props = (feat.properties ?? {}) as Record<string, any>
-    const ctx = (props.context ?? {}) as Record<string, any>
-
-    query.set(String(props.full_address ?? props.label ?? props.name ?? query()))
-    street.set(String(props.street ?? props.street_name ?? ctx.street?.name ?? ''))
-    houseNumber.set(String(props.house_number ?? props.address_number ?? ''))
-    unit.set(String(props.unit ?? props.secondary_unit ?? ''))
-    city.set(String(props.city ?? props.locality ?? ctx.place?.name ?? ''))
-    region.set(String(props.region ?? props.state ?? ctx.region?.name ?? ''))
-    postcode.set(String(props.postcode ?? ctx.postcode?.name ?? ''))
-    country.set(String(props.country_code ?? props.country ?? ctx.country?.country_code ?? ''))
+    const [place] = await get(`/v1/retrieve/${encodeURIComponent(id)}`, { session_token: await sessionToken() })
+    session = undefined
+    if (!place)
+      throw new Error('That address is no longer available. Search again.')
+    const found = place.properties
+    query.set(place.text)
+    houseNumber.set(found.house_number ?? '')
+    street.set(found.street ?? '')
+    unit.set(found.unit ?? '')
+    city.set(found.city ?? '')
+    region.set(found.state ?? '')
+    postcode.set(found.postcode ?? '')
+    country.set((found.country_code ?? '').toUpperCase())
+    errorMessage.set('')
     statusMessage.set('Address filled from MapsHQ.')
-    sessionToken.set(makeSessionToken())
   }
-  catch (err) {
-    errorMessage.set(err instanceof Error ? err.message : 'Unable to retrieve address details.')
+  catch (error) {
+    errorMessage.set(error instanceof Error ? error.message : 'MapsHQ could not be reached.')
   }
 }
 
 async function useCurrentLocation(): Promise<void> {
-  const loc = getCraft()?.location
-  if (!loc) {
-    statusMessage.set('Location services are unavailable on this host.')
-    return
-  }
   try {
-    const pos = await loc.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000 })
-    proximity.set(`${pos.latitude.toFixed(5)},${pos.longitude.toFixed(5)}`)
-    statusMessage.set(`Biasing suggestions near ${proximity()}`)
+    const { latitude, longitude } = await craft!.location!.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000 })
+    near.set({ latitude, longitude })
+    statusMessage.set('Suggesting addresses near you first.')
   }
   catch {
-    statusMessage.set('Could not read current location.')
+    statusMessage.set('Your location could not be read, so suggestions are not sorted by distance.')
   }
 }
 
-onMount(() => {
-  if (!resolveApiKey())
-    errorMessage.set('Missing MAPSHQ_KEY. Copy .env.example to .env and set your publishable MapsHQ API key.')
-})
-
-onDestroy(() => {
-  if (timer)
-    clearTimeout(timer)
-  activeAbort?.abort()
-})
+onDestroy(stopSearch)
 </script>
 
 <div data-native="ScrollView" class="flex flex-1 p-6">
@@ -213,7 +179,7 @@ onDestroy(() => {
     <div data-native="View" class="gap-1">
       <div data-native="View" class="flex flex-row items-center justify-between">
         <span data-native="Text" class="font-medium text-xs">Search address</span>
-        <button data-native="Button" type="button" testID="sample-near-me" @press="useCurrentLocation()">Near me</button>
+        <button data-native="Button" type="button" testID="sample-near-me" :if="canLocate" @press="useCurrentLocation()">Near me</button>
       </div>
       <input
         data-native="TextInput"

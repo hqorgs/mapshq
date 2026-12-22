@@ -1,17 +1,25 @@
-# Native Address Verification Sample (Craft + stx)
+# Native address verification (Craft + stx)
 
-Verifies a structured shipping address against MapsHQ `POST /v1/verify` (#141)
-and displays the deliverability verdict, confidence (`rooftop`, `interpolated`,
-or `street`), and normalized address.
+Sends a structured address to `POST /v1/verify` and shows the deliverability
+verdict, the confidence, the corrected address, and what was corrected, missing or
+not confirmed.
 
-## Setup
+## Run it on macOS
+
+From the repository root, after `bun install`:
 
 ```bash
-cp .env.example .env
-# Set MAPSHQ_KEY in .env
+./buddy dev:desktop --root examples/native/address-verify
 ```
 
-Compile the screen bundle with `@stacksjs/stx/native`, or run
-`./buddy test tests/native/native-samples.test.ts` from the repository root.
-`buddy dev:desktop` cannot run it as its own app yet: it builds the repository's
-own app instead ([stacksjs/stacks#3714](https://github.com/stacksjs/stacks/issues/3714)).
+The app asks for a **secret** key with the `verify` scope (create one in the
+MapsHQ dashboard) and keeps it in this Mac's Keychain. **Forget key** removes it.
+
+To call another API than production, copy `.env.example` to `.env` beside this
+file, change `STX_PUBLIC_MAPSHQ_API_URL` and build again.
+
+## Before you ship something like this
+
+Verification takes a secret key, and anyone can read a key out of an app. Send
+the address to your own server and call MapsHQ from there; this sample asks you
+for the key only because it is yours and stays on your Mac.

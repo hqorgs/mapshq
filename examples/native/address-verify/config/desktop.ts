@@ -1,7 +1,7 @@
 import type { DesktopConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 
-const apiUrl = String(env.MAPSHQ_API_URL || 'https://api.mapshq.org').replace(/\/+$/, '')
+const apiUrl = String(env.STX_PUBLIC_MAPSHQ_API_URL || 'https://api.mapshq.org').replace(/\/+$/, '')
 
 /** Native address-verification sample (#138, backed by POST /v1/verify from #141). */
 export default {
