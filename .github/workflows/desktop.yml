@@ -1,0 +1,66 @@
+name: Desktop apps (macOS)
+
+# MapsHQ Studio (#132) and the two sample apps (#138) built as real AppKit
+# apps on a Mac: the native tests in ci.yml compile the screens, and this
+# compiles the host around them, bundles it and checks the signature.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - config/desktop.ts
+      - resources/native/**
+      - resources/functions/native/**
+      - resources/desktop/**
+      - examples/native/**
+      - package.json
+      - bun.lock
+      - .github/workflows/desktop.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: MapsHQ Studio, root: . }
+          - { name: Address form sample, root: examples/native/address-form }
+          - { name: Address verify sample, root: examples/native/address-verify }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build the app
+        env:
+          ROOT: ${{ matrix.root }}
+          APP_URL: https://mapshq.org
+        run: |
+          if [ "$ROOT" = . ]; then ./buddy build:desktop; else ./buddy build:desktop --root "$ROOT"; fi
+
+      - name: Check the bundle
+        env:
+          ROOT: ${{ matrix.root }}
+        run: |
+          app=$(find "$ROOT/storage/framework/desktop/macos" -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app" || { echo '::error::No app was built.'; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$app"
+          plutil -lint "$app/Contents/Info.plist"
+          test -s "$app/Contents/Resources/native-screen.js"
