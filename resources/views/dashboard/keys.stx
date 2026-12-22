@@ -534,7 +534,7 @@ load()
       <div>
         <label for="key-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
         <select id="key-project" :value="projectId()" @change="pickProject($event)" class="px-3.5 py-2 min-w-64 text-fg text-sm bg-surface border border-border rounded-control" data-keys="project">
-          <option :for="project in projects()" :value="project.uuid" :selected="project.uuid === projectId()">{{ project.name }}</option>
+          <option :for="project in projects()" :key="project.uuid" :value="project.uuid" :selected="project.uuid === projectId()">{{ project.name }}</option>
         </select>
       </div>
       <div class="flex flex-wrap gap-3 items-center">
@@ -569,7 +569,7 @@ load()
             </tr>
           </thead>
           <tbody class="divide-line divide-y">
-            <tr :for="key in shownKeys()" :class="selectedId() === key.id ? 'bg-surface' : ''" :data-key="key.id">
+            <tr :for="key in shownKeys()" :key="key.id" :class="selectedId() === key.id ? 'bg-surface' : ''" :data-key="key.id">
               <td class="px-4 py-3 align-top">
                 <button type="button" @click="selectedId.set(selectedId() === key.id ? '' : key.id)" :aria-expanded="selectedId() === key.id" class="font-medium text-fg text-left hover:underline">{{ key.name }}</button>
                 <p class="mt-0.5 font-mono text-fg-muted text-xs">{{ key.hint }}</p>
@@ -577,7 +577,7 @@ load()
               </td>
               <td class="px-4 py-3 align-top">
                 <div class="flex flex-wrap gap-1">
-                  <span :for="scope in key.scopes" class="px-2 py-0.5 font-mono text-fg text-xs bg-surface border border-line rounded-pill">{{ scope }}</span>
+                  <span :for="scope in key.scopes" :key="scope" class="px-2 py-0.5 font-mono text-fg text-xs bg-surface border border-line rounded-pill">{{ scope }}</span>
                 </div>
               </td>
               <td class="px-4 py-3 max-w-64 text-xs align-top" :class="key.kind === 'publishable' && key.allowedOrigins.length === 0 ? 'text-warning' : 'text-fg'">
@@ -702,7 +702,7 @@ load()
     </DialogDescription>
     <label for="rotation-overlap" class="block mb-1.5 mt-4 font-medium text-fg-muted text-xs">Keep the current key working for</label>
     <select id="rotation-overlap" data-keys="overlap" @change="rotationOverlap.set(Number($event.target.value))" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-      <option :for="option in overlapOptions" :value="option.seconds" :selected="rotationOverlap() === option.seconds">{{ option.label }}</option>
+      <option :for="option in overlapOptions" :key="option.seconds" :value="option.seconds" :selected="rotationOverlap() === option.seconds">{{ option.label }}</option>
     </select>
     <div class="flex gap-3 justify-end mt-6">
       <button type="button" @click="rotating.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>

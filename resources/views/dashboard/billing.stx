@@ -45,7 +45,7 @@ defineClientPayload({ plans, meterLabels, gate, refusal })
 <script client>
 import type { BillingAccount } from '~/app/Billing/account'
 import type { InvoicePage, UpcomingInvoice } from '~/app/Billing/invoices'
-import type { MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
+import type { UsageReportBody } from '~/app/Billing/usage'
 import type { PlanOption } from '~/resources/data/billing'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
 
@@ -525,7 +525,7 @@ load().then(startRequestedPlan)
 
   <Section title="Usage this month" description="Measured against your plan's monthly allowance, with where this month is heading at today's rate.">
     <div class="grid gap-4 sm:grid-cols-2" data-billing="usage">
-      <div :for="meter in usage().meters" class="p-6 bg-panel border border-line rounded-panel">
+      <div :for="meter in usage().meters" :key="meter.meter" class="p-6 bg-panel border border-line rounded-panel">
         <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
         <p class="mt-2 text-fg text-sm"><span class="font-semibold text-2xl">{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
         <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
@@ -545,7 +545,7 @@ load().then(startRequestedPlan)
       <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Yearly</button>
     </div>
     <div class="grid gap-4 md:grid-cols-2" data-billing="plans">
-      <div :for="plan in plans.filter((p: PlanOption) => p.prices.length > 0)" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
+      <div :for="plan in plans.filter((p: PlanOption) => p.prices.length > 0)" :key="plan.key" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
         <p class="font-semibold text-fg text-lg">{{ plan.name }}</p>
         <p class="mt-1 text-fg-muted text-sm">{{ plan.description }}</p>
         <p class="mt-4 text-fg"><span class="font-semibold text-2xl">{{ money(priceFor(plan)?.amount) }}</span> a {{ interval() }}</p>
@@ -602,7 +602,7 @@ load().then(startRequestedPlan)
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="invoice in invoices()">
+          <tr :for="invoice in invoices()" :key="invoice.id">
             <td class="px-6 py-3 text-fg">{{ day(invoice.created) }}</td>
             <td class="px-6 py-3 font-mono text-fg text-xs">{{ invoice.number || '-' }}</td>
             <td class="px-6 py-3 capitalize" :class="invoice.status === 'open' ? 'text-warning' : 'text-fg-muted'">{{ invoice.status === 'open' ? 'Due' : invoice.status }}</td>

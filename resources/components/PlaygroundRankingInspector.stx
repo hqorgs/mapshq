@@ -180,7 +180,7 @@ function weightLine(share: { value: number, weight: string }): string {
       <dt class="text-fg-muted">Matched fields</dt>
       <dd class="text-fg">
         <span :if="matchedFields().length === 0" class="text-fg-muted">Not reported</span>
-        <span :for="field in matchedFields()" class="inline-block mr-1 px-1.5 py-0.5 font-mono text-xs bg-surface border border-line rounded-control">{{ field }}</span>
+        <span :for="field in matchedFields()" :key="field" class="inline-block mr-1 px-1.5 py-0.5 font-mono text-xs bg-surface border border-line rounded-control">{{ field }}</span>
       </dd>
       <dt class="text-fg-muted">Hypothesis</dt>
       <dd class="text-fg">{{ hypothesisText() || 'Not reported' }}</dd>
@@ -189,7 +189,7 @@ function weightLine(share: { value: number, weight: string }): string {
     <div>
       <p class="mb-2 font-medium text-fg-muted text-xs tracking-wide uppercase">Inside the tier</p>
       <ul class="flex flex-col gap-2">
-        <li :for="share in shares()" class="text-sm" :data-playground-share="share.part">
+        <li :for="share in shares()" :key="share.part" class="text-sm" :data-playground-share="share.part">
           <div class="flex gap-3 justify-between">
             <span class="text-fg">{{ share.label }}</span>
             <span class="font-mono text-fg-muted text-xs">{{ weightLine(share) }}</span>

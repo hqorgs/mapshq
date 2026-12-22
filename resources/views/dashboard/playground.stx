@@ -507,13 +507,13 @@ load().then(() => {
     <div>
       <label for="playground-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
       <select id="playground-project" :value="projectId()" @change="pickProject($event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control">
-        <option :for="p in projects()" :value="p.uuid">{{ p.name }}</option>
+        <option :for="p in projects()" :key="p.uuid" :value="p.uuid">{{ p.name }}</option>
       </select>
     </div>
     <div>
       <label for="playground-key" class="block mb-1.5 font-medium text-fg-muted text-xs">Run as key</label>
       <select id="playground-key" x-model="keyId" :disabled="keysLoading() || keys().length === 0" class="px-3 py-2 min-w-64 text-fg text-sm bg-surface border border-border rounded-control">
-        <option :for="k in keys()" :value="k.id">{{ keyLabel(k) }}</option>
+        <option :for="k in keys()" :key="k.id" :value="k.id">{{ keyLabel(k) }}</option>
       </select>
     </div>
     <p :if="!keysLoading() && projects().length === 0" class="text-fg-muted text-sm">You have no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4">Create one and a key</a>.</p>
@@ -647,7 +647,7 @@ load().then(() => {
       <div :if="results().length > 0" data-playground="results">
         <p :if="ranked() && entries().length > 0" class="mb-2 text-xs" :class="rankingCheck().consistent ? 'text-success' : 'text-danger'">{{ rankingCheck().consistent ? 'The score parts give every relevance and this order.' : rankingCheck().problems.join('; ') }}</p>
         <ol class="flex flex-col gap-2">
-          <li :for="(r, index) in results()">
+          <li :for="(r, index) in results()" :key="r.id ?? index">
             <button type="button" @click="choose(index)" class="px-3 py-2 w-full text-left border rounded-control" :class="resultClass(index)">
               <span class="block font-medium text-fg text-sm">{{ r.text }}</span>
               <span class="block text-fg-muted text-xs">{{ resultMeta(r) }}</span>

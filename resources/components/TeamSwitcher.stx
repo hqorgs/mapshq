@@ -89,7 +89,7 @@ load()
     </DropdownButton>
     <DropdownItems className="left-0 w-full">
       <div class="py-1" data-team-switcher="teams">
-        <div :for="item in list()" class="contents">
+        <div :for="item in list()" :key="item.id" class="contents">
           <DropdownItem as="button" type="button" @click="choose(item)" className="flex gap-2 items-center justify-between px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover">
             <span class="min-w-0">
               <span class="block truncate" :class="item.current ? 'font-medium' : ''">{{ item.name }}</span>

@@ -229,7 +229,7 @@ onMount(() => {
         <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="createSso()">Add SSO provider</button>
       </div>
       <div :if="ssoConnections().length" class="space-y-2">
-        <div :for="conn in ssoConnections()" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-field border border-line rounded-control">
+        <div :for="conn in ssoConnections()" :key="conn.id" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-field border border-line rounded-control">
           <div>
             <p class="font-mono text-fg text-xs">{{ conn.id }} · {{ conn.protocol.toUpperCase() }} · {{ conn.issuer }}</p>
             <p class="mt-0.5 text-fg-muted text-xs">SP metadata: <a :href="conn.metadata_url" class="underline">{{ conn.metadata_url }}</a></p>
@@ -255,7 +255,7 @@ onMount(() => {
         </tr>
       </thead>
       <tbody class="divide-line divide-y">
-        <tr :for="p in slaPeriods()">
+        <tr :for="p in slaPeriods()" :key="p.month">
           <td class="py-2 font-mono text-fg">{{ p.month }}</td>
           <td class="py-2 font-mono text-fg-muted">{{ p.target_availability }}%</td>
           <td class="py-2 font-mono text-fg">{{ p.measured_availability }}%</td>

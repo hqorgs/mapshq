@@ -190,7 +190,7 @@ onMount(() => {
     <p :if="loading()" class="p-6 text-fg-muted text-sm">Loading styles…</p>
     <p :if="!loading() && stylesList().length === 0" class="p-6 text-fg-muted text-sm">No custom styles yet. Create one above to open the editor.</p>
     <ul :if="!loading() && stylesList().length > 0" class="divide-line divide-y">
-      <li :for="item in stylesList()" class="flex flex-wrap gap-4 items-center justify-between p-4">
+      <li :for="item in stylesList()" :key="item.id" class="flex flex-wrap gap-4 items-center justify-between p-4">
         <div class="flex flex-col gap-1">
           <div class="flex gap-2 items-center">
             <a :href="`/dashboard/styles/${item.id}`" class="font-medium text-fg hover:underline">{{ item.name }}</a>
@@ -221,7 +221,7 @@ onMount(() => {
     </div>
 
     <ul :if="communityThemes().length > 0" class="divide-line divide-y mt-4 border-t border-line">
-      <li :for="t in communityThemes()" class="flex flex-wrap gap-3 items-center justify-between py-3">
+      <li :for="t in communityThemes()" :key="t.slug" class="flex flex-wrap gap-3 items-center justify-between py-3">
         <div class="flex gap-3 items-center">
           <div class="overflow-hidden grid grid-cols-5 w-16 h-6 border border-line rounded-control" aria-hidden="true">
             <div :style="`background:${t.palette.water}`"></div>

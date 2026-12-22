@@ -212,7 +212,7 @@ onMount(() => {
           </tr>
         </thead>
         <tbody>
-          <tr :for="item in places()" class="border-b border-line">
+          <tr :for="item in places()" :key="item.id" class="border-b border-line">
             <td class="pr-4 py-2 font-medium text-fg">{{ item.label }}</td>
             <td class="pr-4 py-2 font-mono text-fg-muted text-xs">{{ item.lat.toFixed(5) }}, {{ item.lng.toFixed(5) }}</td>
             <td class="pr-4 py-2 text-fg-muted">{{ item.country }}</td>

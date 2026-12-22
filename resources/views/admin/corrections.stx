@@ -126,7 +126,7 @@ onMount(() => {
   <p :if="!loading() && !items().length" class="text-fg-muted text-sm">No corrections in this queue.</p>
 
   <div :if="!loading() && items().length" class="flex flex-col gap-4">
-    <article :for="item in items()" class="p-5 bg-surface border border-line rounded-panel">
+    <article :for="item in items()" :key="item.id" class="p-5 bg-surface border border-line rounded-panel">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div class="flex flex-wrap gap-2 items-center">
           <span class="font-mono text-fg text-xs">{{ item.id }}</span>

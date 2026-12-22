@@ -174,7 +174,7 @@ describe()
         <div :if="teams().length > 1" class="mb-4">
           <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">{{ tr.t('cli_connect.team_label') }}</label>
           <select id="connect-team" name="team" :model="team" class="px-3.5 py-2.5 w-full text-fg text-sm bg-surface border border-border rounded-control">
-            <option :for="t in teams()" :value="String(t.id)">{{ t.name }}</option>
+            <option :for="t in teams()" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
           </select>
         </div>
         <p class="mb-4 text-fg-muted text-sm">

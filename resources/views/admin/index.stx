@@ -4,7 +4,7 @@
  * the coverage regressions of the latest build. Staff only.
  */
 import { coverageOverview, listBuilds, liveRelease } from '~/app/Admin/pipeline'
-import { badge, duration, when } from '~/resources/data/admin'
+import { badge, when } from '~/resources/data/admin'
 
 definePageMeta({ middleware: ['auth', 'can:access-admin'] })
 

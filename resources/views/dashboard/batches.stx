@@ -178,7 +178,7 @@ setInterval(() => {
     <EmptyState headingLevel="2" title="No batches yet" description="Submit up to 100,000 rows to POST /v1/batch with a secret key, and the job shows here while it runs." />
   </div>
 
-  <article :for="batch in batches()" :id="batch.id" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">
+  <article :for="batch in batches()" :key="batch.id" :id="batch.id" :data-batch="batch.id" class="p-5 bg-panel border border-line rounded-panel">
     <header class="flex flex-wrap gap-3 items-start justify-between">
       <div class="min-w-0">
         <p class="break-all font-mono text-fg text-sm">{{ batch.id }}</p>
@@ -231,7 +231,7 @@ setInterval(() => {
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="delivery in batch.deliveries" :data-delivery="delivery.id">
+          <tr :for="delivery in batch.deliveries" :key="delivery.id" :data-delivery="delivery.id">
             <td class="pr-3 py-1.5 font-mono text-fg">{{ delivery.event }}</td>
             <td class="pr-3 py-1.5 break-all text-fg">{{ delivery.url || '-' }}</td>
             <td class="pr-3 py-1.5 text-fg">{{ delivery.attempt }}</td>

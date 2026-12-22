@@ -221,7 +221,7 @@ onMount(() => {
       <div class="pt-4 border-line border-t">
         <h3 class="font-medium text-fg text-sm">Version history</h3>
         <ul class="flex flex-col gap-2 mt-2">
-          <li :for="ver in (style()?.versions || [])" class="flex gap-2 items-center justify-between text-xs">
+          <li :for="ver in (style()?.versions || [])" :key="ver.version" class="flex gap-2 items-center justify-between text-xs">
             <span class="font-mono text-fg">v{{ ver.version }}</span>
             <span class="text-fg-muted truncate">{{ ver.note || ver.contentHash.slice(0, 8) }}</span>
             <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-field border border-line rounded-control">Restore</button>

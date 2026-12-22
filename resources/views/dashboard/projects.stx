@@ -366,7 +366,7 @@ load()
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="project in shownProjects()" :data-project="project.uuid" :class="project.archived_at ? 'text-fg-muted' : ''">
+          <tr :for="project in shownProjects()" :key="project.uuid" :data-project="project.uuid" :class="project.archived_at ? 'text-fg-muted' : ''">
             <td class="px-4 py-3">
               <p class="font-medium text-fg">{{ project.name }}</p>
               <p class="font-mono text-fg-muted text-xs">{{ project.slug }}</p>

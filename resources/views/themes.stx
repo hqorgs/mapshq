@@ -925,6 +925,7 @@ onDestroy(() => {
         <div :if="selectedTheme().tags.length > 0" class="flex flex-wrap gap-1.5 mt-3">
           <button
             :for="tag in selectedTheme().tags"
+            :key="tag"
             type="button"
             @click="applyTagFilter(tag)"
             class="px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg bg-surface hover:bg-surface-hover border border-line rounded-pill transition-colors"
@@ -944,6 +945,7 @@ onDestroy(() => {
         <div class="grid gap-1.5 grid-cols-2">
           <button
             :for="swatch in INSPECTOR_SWATCHES"
+            :key="swatch.key"
             type="button"
             @click="copySwatchHex(swatch.key, swatchColor(swatch.key))"
             class="flex gap-2 items-center px-2.5 py-1.5 text-left bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
@@ -1114,7 +1116,7 @@ onDestroy(() => {
               class="px-2.5 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
               data-studio-base
             >
-              <option :for="preset in builtinPresets()" :value="preset.slug">{{ preset.name }}</option>
+              <option :for="preset in builtinPresets()" :key="preset.slug" :value="preset.slug">{{ preset.name }}</option>
             </select>
           </div>
           <div class="col-span-5">
@@ -1163,11 +1165,12 @@ onDestroy(() => {
 
         {{-- Grouped Palette Controls (color picker + editable hex input) --}}
         <div class="flex flex-col gap-3 max-h-[260px] overflow-y-auto pr-1">
-          <div :for="section in STUDIO_SECTIONS" class="flex flex-col gap-1.5">
+          <div :for="section in STUDIO_SECTIONS" :key="section.title" class="flex flex-col gap-1.5">
             <p class="font-semibold text-[11px] text-fg-muted tracking-wider uppercase">{{ section.title }}</p>
             <div class="grid gap-1.5 grid-cols-2">
               <div
                 :for="tok in section.tokens"
+                :key="tok.key"
                 class="flex gap-1.5 items-center px-2 py-1.5 bg-surface border border-line rounded-control"
               >
                 <input
@@ -1385,6 +1388,7 @@ onDestroy(() => {
   <div :if="filteredThemes().length > 0" class="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3" data-theme-grid>
     <article
       :for="item in filteredThemes()"
+      :key="item.slug"
       class="flex flex-col justify-between p-4 bg-panel border rounded-panel transition-colors cursor-pointer"
       :class="selectedSlug() === item.slug ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong'"
       @click="selectTheme(item, true)"

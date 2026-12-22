@@ -269,7 +269,7 @@ load()
     <EmptyState headingLevel="2" title="No endpoints" description="Add an HTTPS endpoint to hear when a batch finishes, a usage threshold is crossed or a key changes, instead of polling." />
   </div>
 
-  <article :for="endpoint in endpoints()" :data-endpoint="endpoint.id" class="p-5 bg-panel border border-line rounded-panel">
+  <article :for="endpoint in endpoints()" :key="endpoint.id" :data-endpoint="endpoint.id" class="p-5 bg-panel border border-line rounded-panel">
     <header class="flex flex-wrap gap-3 items-start justify-between">
       <div class="min-w-0">
         <p class="break-all font-mono text-fg text-sm">{{ endpoint.url }}</p>
@@ -304,7 +304,7 @@ load()
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="delivery in deliveries()" :data-delivery="delivery.id">
+          <tr :for="delivery in deliveries()" :key="delivery.id" :data-delivery="delivery.id">
             <td class="pr-3 py-1.5 font-mono text-fg">{{ delivery.event }}</td>
             <td class="pr-3 py-1.5 text-fg">{{ delivery.attempt }}</td>
             <td class="pr-3 py-1.5 text-fg">{{ delivery.status }}{{ delivery.status_code === null ? '' : ` ${delivery.status_code}` }}{{ delivery.duration_ms === null ? '' : ` · ${delivery.duration_ms} ms` }}</td>

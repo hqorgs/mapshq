@@ -115,7 +115,7 @@ load()
     <div :if="saved()" role="status" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ saved() }}</div>
 
     <ul class="flex flex-col bg-panel border border-line divide-line divide-y rounded-panel" data-notifications="list">
-      <li :for="notice in notices()" class="flex gap-6 items-start justify-between p-5" :class="notice.applies ? '' : 'opacity-60'" :data-notice="notice.notice" :data-applies="notice.applies ? 'true' : 'false'" :data-locked="notice.locked ? 'true' : 'false'">
+      <li :for="notice in notices()" :key="notice.notice" class="flex gap-6 items-start justify-between p-5" :class="notice.applies ? '' : 'opacity-60'" :data-notice="notice.notice" :data-applies="notice.applies ? 'true' : 'false'" :data-locked="notice.locked ? 'true' : 'false'">
         <div class="min-w-0">
           <p class="font-medium text-fg text-sm">{{ notice.label }}</p>
           <p class="mt-1 text-fg-muted text-sm">{{ notice.description }}</p>

@@ -424,21 +424,21 @@ load()
         <label for="usage-endpoint" class="block mb-1.5 font-medium text-fg-muted text-xs">Endpoint</label>
         <select id="usage-endpoint" :value="endpoint()" @change="chooseEndpoint($event)" class="px-3 py-2 text-fg text-sm bg-surface border border-border rounded-control" data-usage="endpoint-filter">
           <option value="all">All endpoints</option>
-          <option :for="e in ENDPOINTS" :value="e.value">{{ e.label }}</option>
+          <option :for="e in ENDPOINTS" :key="e.value" :value="e.value">{{ e.label }}</option>
         </select>
       </div>
       <div :if="projectOptions().length > 1 || projectFilter()">
         <label for="usage-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
         <select id="usage-project" :value="projectFilter()" @change="chooseProject($event)" class="px-3 py-2 text-fg text-sm bg-surface border border-border rounded-control" data-usage="project-filter">
           <option value="">All projects</option>
-          <option :for="p in projectOptions()" :value="p.value">{{ p.label }}</option>
+          <option :for="p in projectOptions()" :key="p.value" :value="p.value">{{ p.label }}</option>
         </select>
       </div>
       <div :if="keyOptions().length > 0 || keyFilter()">
         <label for="usage-key" class="block mb-1.5 font-medium text-fg-muted text-xs">Key</label>
         <select id="usage-key" :value="keyFilter()" @change="chooseKey($event)" class="px-3 py-2 text-fg text-sm bg-surface border border-border rounded-control" data-usage="key-filter">
           <option value="">All keys</option>
-          <option :for="k in keyOptions()" :value="k.value">{{ k.label }}</option>
+          <option :for="k in keyOptions()" :key="k.value" :value="k.value">{{ k.label }}</option>
         </select>
       </div>
     </div>
@@ -464,7 +464,7 @@ load()
     </dl>
     <p class="mt-3 text-fg-muted text-xs">
       {{ periodChoice() === 'previous' ? 'That period, for the whole team:' : 'This period so far, for the whole team:' }}
-      <span :for="meter in report()?.meters ?? []" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : meter.meter === 'geocode_permanent' ? 'Permanent requests' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
+      <span :for="meter in report()?.meters ?? []" :key="meter.meter" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : meter.meter === 'geocode_permanent' ? 'Permanent requests' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
       <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Plan and billing</a>
     </p>
   </Section>
@@ -481,7 +481,7 @@ load()
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="row in endpointTotals()">
+          <tr :for="row in endpointTotals()" :key="row.value">
             <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ row.label }}</th>
             <td class="px-6 py-3 text-fg-muted">{{ row.billedAs }}</td>
             <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
@@ -522,7 +522,7 @@ load()
               </tr>
             </thead>
             <tbody class="divide-line divide-y">
-              <tr :for="row in stats()?.byStatus ?? []">
+              <tr :for="row in stats()?.byStatus ?? []" :key="row.status">
                 <th scope="row" class="px-6 py-3 font-normal text-left" :class="row.status >= 400 ? 'text-danger' : 'text-fg'">{{ statusLabel(row.status) }}</th>
                 <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
                 <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ share(row.count, stats()?.total ?? 0) }}</td>
@@ -541,7 +541,7 @@ load()
               </tr>
             </thead>
             <tbody class="divide-line divide-y">
-              <tr :for="row in stats()?.byCountry ?? []">
+              <tr :for="row in stats()?.byCountry ?? []" :key="row.country">
                 <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ countryLabel(row.country) }}</th>
                 <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
                 <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ count(row.errors) }}</td>

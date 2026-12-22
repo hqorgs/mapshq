@@ -144,7 +144,7 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
             </tr>
           </thead>
           <tbody>
-            <tr :for="row in rows()" class="border-b border-line">
+            <tr :for="row in rows()" :key="`${row.name}-${row.interval}`" class="border-b border-line">
               <th scope="row" class="pr-4 py-2 font-normal text-fg">{{ row.name }} <span class="text-fg-muted">({{ intervalLabel(row.interval) }})</span></th>
               <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ money(row.base) }}</td>
               <td class="pr-4 py-2 tabular-nums text-fg text-right">{{ row.fits ? money(row.overage.sessions + row.overage.requests) : '—' }}</td>

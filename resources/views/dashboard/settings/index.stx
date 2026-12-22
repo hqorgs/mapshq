@@ -353,7 +353,7 @@ load()
         <label for="default-project" class="sr-only">Default project</label>
         <select id="default-project" :disabled="busy() !== ''" @change="pickDefaultProject($event)" class="px-3.5 py-2 min-w-72 text-fg text-sm bg-surface border border-border rounded-control">
           <option value="" :selected="!settings().default_project">None: the first project</option>
-          <option :for="project in settings().projects" :value="project.uuid" :selected="project.uuid === settings().default_project">{{ project.name }}</option>
+          <option :for="project in settings().projects" :key="project.uuid" :value="project.uuid" :selected="project.uuid === settings().default_project">{{ project.name }}</option>
         </select>
       </div>
       <p :if="settings().projects.length > 0 && !canManage()" class="mt-4 font-medium text-fg text-sm">{{ projectName(settings().default_project) || 'None: the first project' }}</p>
@@ -418,7 +418,7 @@ load()
         <label for="transfer-to" class="block mb-1.5 font-medium text-fg-muted text-xs">New owner</label>
         <select id="transfer-to" required :model="transferTo" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
           <option value="">Choose a member</option>
-          <option :for="person in candidates()" :value="String(person.userId)">{{ person.name }} ({{ person.email }}), {{ roleLabel(person.role) }}</option>
+          <option :for="person in candidates()" :key="person.userId" :value="String(person.userId)">{{ person.name }} ({{ person.email }}), {{ roleLabel(person.role) }}</option>
         </select>
       </div>
       <div>

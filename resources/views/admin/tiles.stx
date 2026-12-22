@@ -116,7 +116,7 @@ onMount(() => {
         </tr>
       </thead>
       <tbody class="divide-line divide-y">
-        <tr :for="row in checks()">
+        <tr :for="row in checks()" :key="row.id">
           <td class="py-2 font-mono text-fg-muted text-xs">{{ row.checked_at ?? '—' }}</td>
           <td class="py-2 font-mono text-fg text-xs uppercase">{{ row.status }}</td>
           <td class="py-2 font-mono text-fg text-xs">{{ row.planet_date ?? '—' }}</td>
@@ -142,7 +142,7 @@ onMount(() => {
         </tr>
       </thead>
       <tbody class="divide-line divide-y">
-        <tr :for="inst in instances()">
+        <tr :for="inst in instances()" :key="inst.id">
           <td class="py-2 font-mono text-fg text-xs">{{ inst.id }}</td>
           <td class="py-2 font-mono text-fg text-xs">{{ inst.hostname }}</td>
           <td class="py-2 text-fg-muted text-xs">{{ inst.region }}</td>

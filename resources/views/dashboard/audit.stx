@@ -308,14 +308,14 @@ load()
         <select id="audit-actor" :value="filters().actor" @change="setFilter('actor', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="actor-filter">
           <option value="">Everyone</option>
           <option value="system" :selected="filters().actor === 'system'">System (Stripe and scheduled jobs)</option>
-          <option :for="actor in actors()" :value="String(actor.id)" :selected="filters().actor === String(actor.id)">{{ actor.name }}</option>
+          <option :for="actor in actors()" :key="actor.id" :value="String(actor.id)" :selected="filters().actor === String(actor.id)">{{ actor.name }}</option>
         </select>
       </div>
       <div>
         <label for="audit-action" class="block mb-1.5 font-medium text-fg-muted text-xs">Action</label>
         <select id="audit-action" :value="filters().action" @change="setFilter('action', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="action-filter">
           <option value="">All actions</option>
-          <option :for="family in actionOptions()" :value="family.value" :selected="filters().action === family.value">{{ family.label }}</option>
+          <option :for="family in actionOptions()" :key="family.value" :value="family.value" :selected="filters().action === family.value">{{ family.label }}</option>
         </select>
       </div>
       <div>
@@ -351,7 +351,7 @@ load()
           </tr>
         </thead>
         <tbody class="divide-line divide-y">
-          <tr :for="entry in entries()" :data-entry="entry.id">
+          <tr :for="entry in entries()" :key="entry.id" :data-entry="entry.id">
             <td class="px-4 py-3 text-fg whitespace-nowrap align-top"><time :datetime="entry.created_at">{{ moment(entry.created_at) }}</time></td>
             <td class="px-4 py-3 align-top">
               <p class="text-fg">{{ actorName(entry) }}</p>
@@ -364,7 +364,7 @@ load()
             <td class="px-4 py-3 text-fg text-xs align-top">{{ targetLabel(entry) }}</td>
             <td class="px-4 py-3 text-xs align-top">
               <p :if="changeLines(entry).length === 0" class="text-fg-soft">-</p>
-              <p :for="line in changeLines(entry)" class="break-all font-mono text-fg">{{ line }}</p>
+              <p :for="line in changeLines(entry)" :key="line" class="break-all font-mono text-fg">{{ line }}</p>
             </td>
           </tr>
         </tbody>

@@ -304,7 +304,7 @@ loadChecklist()
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col" data-overview="ready">
-  <div :for="meter in alerts()" :role="meter.state === 'over' ? 'alert' : 'status'" class="mt-6 px-4 py-3 text-sm border rounded-panel" :class="meter.state === 'over' ? 'text-danger-soft-ink bg-danger-soft border-danger-line' : 'text-fg bg-surface border-line'" :data-overview-quota="meter.state">
+  <div :for="meter in alerts()" :key="meter.meter" :role="meter.state === 'over' ? 'alert' : 'status'" class="mt-6 px-4 py-3 text-sm border rounded-panel" :class="meter.state === 'over' ? 'text-danger-soft-ink bg-danger-soft border-danger-line' : 'text-fg bg-surface border-line'" :data-overview-quota="meter.state">
     <p class="font-medium">
       <span :if="meter.state === 'over'">You have used all of this period's {{ meterLabel(meter.meter).toLowerCase() }}: {{ count(meter.used) }} of {{ count(meter.limit) }}.</span>
       <span :if="meter.state === 'warn'">You have used {{ percent(meter.used, meter.limit) }}% of this period's {{ meterLabel(meter.meter).toLowerCase() }}: {{ count(meter.used) }} of {{ count(meter.limit) }}.</span>
@@ -327,7 +327,7 @@ loadChecklist()
       </div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">
-      <div :for="meter in report()?.meters ?? []" class="p-6 bg-panel border border-line rounded-panel" :data-overview-meter="meter.meter">
+      <div :for="meter in report()?.meters ?? []" :key="meter.meter" class="p-6 bg-panel border border-line rounded-panel" :data-overview-meter="meter.meter">
         <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
         <p class="mt-2 text-fg text-sm"><span class="font-semibold tabular-nums text-2xl" data-overview-used>{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
         <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
@@ -387,7 +387,7 @@ loadChecklist()
                 </tr>
               </thead>
               <tbody class="divide-line divide-y">
-                <tr :for="row in stats()?.byStatus ?? []">
+                <tr :for="row in stats()?.byStatus ?? []" :key="row.status">
                   <th scope="row" class="px-6 py-3 font-normal text-left" :class="row.status >= 400 ? 'text-danger' : 'text-fg'">{{ statusLabel(row.status) }}</th>
                   <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
                   <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ share(row.count, stats()?.total ?? 0) }}</td>
@@ -406,7 +406,7 @@ loadChecklist()
                 </tr>
               </thead>
               <tbody class="divide-line divide-y">
-                <tr :for="row in (stats()?.byCountry ?? []).slice(0, 10)">
+                <tr :for="row in (stats()?.byCountry ?? []).slice(0, 10)" :key="row.country">
                   <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ countryLabel(row.country) }}</th>
                   <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
                   <td class="px-6 py-3 tabular-nums text-fg-muted text-right">{{ count(row.errors) }}</td>
@@ -433,7 +433,7 @@ loadChecklist()
             </tr>
           </thead>
           <tbody class="divide-line divide-y">
-            <tr :for="row in endpointTotals()">
+            <tr :for="row in endpointTotals()" :key="row.label">
               <th scope="row" class="px-6 py-3 font-normal text-fg text-left">{{ row.label }}</th>
               <td class="px-6 py-3 text-fg-muted">{{ row.billedAs }}</td>
               <td class="px-6 py-3 tabular-nums text-fg text-right">{{ count(row.count) }}</td>
@@ -448,7 +448,7 @@ loadChecklist()
   <div :if="checklistLoaded() && (!hasTraffic() || !checklistDone())" data-overview="checklist">
     <Section title="Get set up" description="Each step ticks itself off once your account shows it is done.">
       <ol class="flex flex-col bg-panel border border-line divide-line divide-y rounded-panel">
-        <li :for="step in steps()" class="flex gap-4 items-start px-6 py-4" :data-overview-step="step.id" :data-state="step.state">
+        <li :for="step in steps()" :key="step.id" class="flex gap-4 items-start px-6 py-4" :data-overview-step="step.id" :data-state="step.state">
           <span class="flex items-center justify-center shrink-0 mt-0.5 h-5 w-5 text-xs rounded-full" :class="step.state === 'done' ? 'bg-accent-solid text-accent-ink' : 'border border-border text-fg-muted'" aria-hidden="true">{{ step.state === 'done' ? '✓' : '' }}</span>
           <div class="min-w-0">
             <p class="font-medium text-fg text-sm"><span class="sr-only">{{ stepStateLabel(step.state) }}: </span>{{ step.title }}</p>

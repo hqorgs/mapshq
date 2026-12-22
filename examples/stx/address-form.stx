@@ -39,7 +39,7 @@
     class="px-3 py-2 w-full border rounded"
   />
   <ul :if="suggestions().length > 0" role="listbox" class="border divide-y rounded">
-    <li :for="item in suggestions()">
+    <li :for="item in suggestions()" :key="item.id">
       <button type="button" @click="pickSuggestion(item)" class="px-3 py-2 w-full text-left text-sm">
         {{ item.label }}
       </button>

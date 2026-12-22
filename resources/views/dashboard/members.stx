@@ -412,7 +412,7 @@ load()
         <div>
           <label for="invite-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
           <select id="invite-role" :value="inviteRole()" @change="pickInviteRole($event)" class="px-3.5 py-2 min-w-40 text-fg text-sm bg-surface border border-border rounded-control" data-members="invite-role">
-            <option :for="role in assignableRoles" :value="role" :selected="role === inviteRole()">{{ roleName(role) }}</option>
+            <option :for="role in assignableRoles" :key="role" :value="role" :selected="role === inviteRole()">{{ roleName(role) }}</option>
           </select>
         </div>
         <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Send invitation</button>
@@ -441,7 +441,7 @@ load()
               </tr>
             </thead>
             <tbody class="divide-line divide-y">
-              <tr :for="invitation in invitations()" :data-invitation="invitation.id">
+              <tr :for="invitation in invitations()" :key="invitation.id" :data-invitation="invitation.id">
                 <td class="px-4 py-3 text-fg">{{ invitation.email }}</td>
                 <td class="px-4 py-3"><Badge size="sm" :variant="roleVariant(invitation.role)">{{ roleName(invitation.role) }}</Badge></td>
                 <td class="px-4 py-3 whitespace-nowrap">
@@ -474,7 +474,7 @@ load()
               </tr>
             </thead>
             <tbody class="divide-line divide-y">
-              <tr :for="member in members()" :data-member="member.id">
+              <tr :for="member in members()" :key="member.id" :data-member="member.id">
                 <td class="px-4 py-3">
                   <p class="font-medium text-fg">{{ member.name }}</p>
                   <p class="text-fg-muted text-xs">{{ member.email }}</p>
@@ -541,13 +541,13 @@ load()
       <div>
         <label for="member-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
         <select id="member-role" :value="newRole()" @change="pickRole($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
-          <option :for="role in assignableRoles" :value="role" :selected="role === newRole()">{{ roleName(role) }}</option>
+          <option :for="role in assignableRoles" :key="role" :value="role" :selected="role === newRole()">{{ roleName(role) }}</option>
         </select>
       </div>
       <div class="text-sm">
         <p class="font-medium text-fg">{{ roleName(newRole()) }} can:</p>
         <ul class="mt-1 pl-5 list-disc text-fg-muted">
-          <li :for="ability in roleAbilities[newRole()] || []">{{ ability }}</li>
+          <li :for="ability in roleAbilities[newRole()] || []" :key="ability">{{ ability }}</li>
         </ul>
       </div>
     </div>
