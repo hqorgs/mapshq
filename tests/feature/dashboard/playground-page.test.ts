@@ -35,7 +35,7 @@ describe('playground page (#124)', () => {
       expect(html).toContain(`data-playground="${marker}"`)
     for (const id of ['playground-project', 'playground-key', 'playground-q', 'playground-point', 'playground-line', 'playground-city', 'playground-postal', 'playground-region', 'playground-country', 'playground-countries', 'playground-proximity', 'playground-bbox', 'playground-language', 'playground-limit', 'playground-session'])
       expect(html).toContain(`id="${id}"`)
-    for (const type of ['address', 'street', 'place', 'postcode'])
+    for (const type of ['address', 'street', 'place', 'district', 'region', 'country', 'postcode'])
       expect(html).toContain(`value="${type}" x-model="types"`)
     for (const label of ['Suggest', 'Forward search', 'Reverse', 'Verify'])
       expect(html).toContain(label)

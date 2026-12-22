@@ -14,7 +14,8 @@ export type StreetField = typeof STREET_FIELDS[number]
 /** Default per-field weights (ADR: query_by_weights 8,6,4,4,2). */
 export const DEFAULT_FIELD_WEIGHTS: Record<StreetField, number> = { name: 8, name_alt: 6, locality: 4, postcodes: 4, region: 2 }
 
-export type StreetKind = 'street' | 'place' | 'postcode' | 'poi'
+export const STREET_KINDS = ['street', 'place', 'district', 'region', 'country', 'postcode', 'poi'] as const
+export type StreetKind = typeof STREET_KINDS[number]
 
 export interface LatLng { lat: number, lng: number }
 

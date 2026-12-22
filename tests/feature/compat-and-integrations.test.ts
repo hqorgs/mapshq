@@ -44,6 +44,10 @@ describe('Compatibility layers (#190 Mapbox, #191 Google) & E-Commerce Integrati
     expect(mapped.get('proximity')).toBe('52.52,13.405')
     expect(mapped.get('countries')).toBe('DE')
     expect(mapped.get('types')).toBe('address,poi')
+    // Each division is its own type (#29), and a locality is a place.
+    expect(mapMapboxParams(new URLSearchParams('q=Bayern&types=region,country,locality,place'), 'suggest').get('types')).toBe('region,country,place')
+    expect(mapGoogleAutocompleteParams(new URLSearchParams('input=Bayern&types=(cities)')).get('types')).toBe('place')
+    expect(mapGoogleAutocompleteParams(new URLSearchParams('input=Bayern&types=(regions)')).get('types')).toBe('place,district,region,country,postcode')
 
     const token = crypto.randomUUID()
     const sugRes = await http.get(`/compat/mapbox/search/searchbox/v1/suggest?q=Friedrich&country=DE&session_token=${token}&access_token=${compatKey}`)

@@ -19,7 +19,7 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
-import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -120,7 +120,7 @@ export interface SuggestOutcome {
 }
 
 /** Every kind but points of interest: what a request without `types` searches while they are opt-in (#145). */
-const KINDS_WITHOUT_POI: StreetKind[] = ['street', 'place', 'postcode']
+const KINDS_WITHOUT_POI: StreetKind[] = STREET_KINDS.filter(kind => kind !== 'poi')
 
 /**
  * `types` to Tier 1 kinds: addresses and streets are both street documents.

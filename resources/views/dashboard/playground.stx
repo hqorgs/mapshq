@@ -615,6 +615,9 @@ load().then(() => {
           <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="address" x-model="types"> address</label>
           <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="street" x-model="types"> street</label>
           <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="place" x-model="types"> place</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="district" x-model="types"> district</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="region" x-model="types"> region</label>
+          <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="country" x-model="types"> country</label>
           <label class="flex gap-1.5 items-center text-fg text-sm"><input type="checkbox" value="postcode" x-model="types"> postcode</label>
         </div>
       </fieldset>

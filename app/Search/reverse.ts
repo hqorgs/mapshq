@@ -8,6 +8,8 @@
  *    by geo sort for addresses.
  * 2. Nearest street centroid within `max(radiusMeters, streetFallbackMeters)`
  *    when no address point is inside the radius (or when `types` omits `address`).
+ *    A district, region or country is never the nearest thing to a point: it is what the point lies in,
+ *    which `include=boundaries` answers. Asking for only those types finds nothing.
  * 3. Nearest postcode when `types` explicitly asks for `postcode`.
  * 4. Nearest populated place within `maxMeters` (default 25 km, #56 fallback).
  *
@@ -25,7 +27,7 @@ import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { toDegrees } from './tier2/codec'
 
-export type ReversePrecision = 'address' | 'street' | 'postcode' | 'place' | 'poi'
+export type ReversePrecision = ResultType
 
 export const REVERSE_PRECISION: ReversePrecision = 'place'
 

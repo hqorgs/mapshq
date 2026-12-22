@@ -108,6 +108,17 @@ export function placeLanguages(country: string): string[] {
   return [...new Set([...(profileFor(country)?.languages ?? []), 'en'])]
 }
 
+/** The populated places of `countries` (`['*']` for every country). */
+export function placesOf(places: readonly GeoNamesPlace[], countries: readonly string[]): GeoNamesPlace[] {
+  const wanted = new Set(countries.map(c => c.toUpperCase()))
+  return places.filter(p => (wanted.has('*') || wanted.has(p.country)) && /^[A-Z]{2}$/.test(p.country) && /^PPL/.test(p.feature))
+}
+
+/** In id order, as every Tier 1 file is written. */
+export function sortById<T extends { id: string }>(documents: T[]): T[] {
+  return documents.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0))
+}
+
 export interface PlacesResult {
   documents: StreetImportDocument[]
   /** Places kept per country. */
@@ -129,14 +140,11 @@ export function placeDocuments(
   sourceFor: (country: string) => string | undefined,
   names?: ReadonlyMap<number, PlaceNames>,
 ): PlacesResult {
-  const wanted = new Set(countries.map(c => c.toUpperCase()))
-  const includeAll = wanted.has('*')
   const documents: StreetImportDocument[] = []
   const counts: Record<string, number> = {}
   const sourcesByCountry: Record<string, string> = {}
   const seen = new Set<string>()
-  for (const place of places) {
-    if ((!includeAll && !wanted.has(place.country)) || !/^[A-Z]{2}$/.test(place.country) || !/^PPL/.test(place.feature)) continue
+  for (const place of placesOf(places, countries)) {
     const source = sourceFor(place.country)
     if (!source) continue
     const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id))
@@ -146,6 +154,6 @@ export function placeDocuments(
     counts[place.country] = (counts[place.country] ?? 0) + 1
     sourcesByCountry[place.country] = source
   }
-  documents.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0))
+  sortById(documents)
   return { documents, counts, sourcesByCountry }
 }

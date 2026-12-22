@@ -63,7 +63,7 @@ describe('points of interest in search (#145)', () => {
 
   it('maps types to kinds, opting points of interest in only when asked', () => {
     expect(kindsFor(undefined)).toBeUndefined()
-    expect(kindsFor(undefined, { poi: true })).toEqual(['street', 'place', 'postcode'])
+    expect(kindsFor(undefined, { poi: true })).toEqual(['street', 'place', 'district', 'region', 'country', 'postcode'])
     expect(kindsFor(['address', 'street', 'poi'], { poi: true })).toEqual(['street', 'poi'])
   })
 
@@ -80,7 +80,7 @@ describe('points of interest in search (#145)', () => {
       }
     })()
     expect(refused).toBeInstanceOf(ApiError)
-    expect((refused as ApiError).message).toBe('types must be a subset of address,street,place,postcode')
+    expect((refused as ApiError).message).toBe('types must be a subset of address,street,place,district,region,country,postcode')
   })
 
   it('reverse geocodes to the nearest points of interest when types names them, and never otherwise', async () => {

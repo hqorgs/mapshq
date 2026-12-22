@@ -141,7 +141,7 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "description": "Comma-separated: address,street,place,district,region,country,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
             "schema": {
               "type": "string"
             }
@@ -468,7 +468,7 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "description": "Comma-separated: address,street,place,district,region,country,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
             "schema": {
               "type": "string"
             }
@@ -577,7 +577,7 @@
             "name": "types",
             "in": "query",
             "required": false,
-            "description": "Comma-separated: address,street,place,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
+            "description": "Comma-separated: address,street,place,district,region,country,postcode, plus poi where points of interest are served (Pro and Business; `docs/api/pois.md`). Free asking for poi gets 403 `plan_not_entitled`.",
             "schema": {
               "type": "string"
             }

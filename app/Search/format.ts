@@ -82,11 +82,14 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     return null
 
   const isPoi = doc.kind === 'poi'
+  // A division (#29) is not a city: a form filled from `Bavaria` gets a state, and none from `Germany`.
+  const isDivision = doc.kind === 'district' || doc.kind === 'region' || doc.kind === 'country'
+  const ownName = names.locality ?? doc.display?.locality ?? doc.name
   // A point of interest's address is its own (#145): number and street as the source gave them.
   const houseNumber = doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : isPoi ? (doc.display?.number ?? '') : ''
   const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : isPoi ? (doc.display?.street ?? '') : ''
-  const city = names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
-  const state = doc.display?.region ?? doc.region?.[0] ?? ''
+  const city = isDivision ? '' : names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
+  const state = doc.kind === 'region' ? ownName : doc.display?.region ?? doc.region?.[0] ?? ''
   const rawPostcode = candidate.postcode ?? doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
   const postcode = rawPostcode ? (isPostcode(profile.code, rawPostcode) ? formatPostcode(profile.code, rawPostcode) : rawPostcode.trim()) : ''
   const unit = candidate.unit?.trim() || null
@@ -116,9 +119,9 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     text = formatAddress({ postcode: postcode || doc.name, city, state }, profile)
   }
   else {
-    placeType = candidate.placeType ?? 'place'
+    placeType = candidate.placeType ?? doc.kind
     type = placeType === 'place' ? 'city' : placeType
-    name = names.locality ?? doc.display?.locality ?? doc.name
+    name = ownName
     text = [name, placeType === 'region' || placeType === 'country' ? '' : state].filter(Boolean).join(', ')
   }
   if (!text.trim())

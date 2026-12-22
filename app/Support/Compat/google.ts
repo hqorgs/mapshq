@@ -24,9 +24,9 @@ export const GOOGLE_COMPAT_TABLE: readonly CompatEntry[] = [
 
 const GOOGLE_TYPE_MAP: Record<string, string> = {
   address: 'address',
-  geocode: 'address,street,place,postcode',
+  geocode: 'address,street,place,district,region,country,postcode',
   establishment: 'poi',
-  '(regions)': 'place,postcode',
+  '(regions)': 'place,district,region,country,postcode',
   '(cities)': 'place',
 }
 
@@ -98,6 +98,9 @@ function googleTypesFor(type?: string): string[] {
     case 'street': return ['route', 'geocode']
     case 'postcode': return ['postal_code', 'geocode']
     case 'poi': return ['point_of_interest', 'establishment']
+    case 'district': return ['administrative_area_level_2', 'political', 'geocode']
+    case 'region': return ['administrative_area_level_1', 'political', 'geocode']
+    case 'country': return ['country', 'political', 'geocode']
     default: return ['locality', 'political', 'geocode']
   }
 }

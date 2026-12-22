@@ -11,8 +11,10 @@
  * - `countries`: ISO 3166-1 alpha-2 codes in any case, returned upper case,
  *   at most `maxCountries`, each a covered country.
  * - `language`: a BCP 47 tag, for the display name in bilingual regions.
- * - `types`: a subset of `address,street,place,postcode`, plus `poi` where
- *   the active release serves points of interest (#145, `options.poi`).
+ * - `types`: a subset of
+ *   `address,street,place,district,region,country,postcode`, plus `poi`
+ *   where the active release serves points of interest (#145, `options.poi`).
+ *   `place` is a town or city; the divisions above it (#29) are their own types.
  * - `limit`: 1 to `maxLimit`, default `defaultLimit`.
  * - With neither `countries` nor a proximity point, `CF-IPCountry` gives a
  *   soft bias (`biasCountry`, never a filter), and only when the request
@@ -23,7 +25,7 @@ import type { LatLng } from './StreetIndex'
 import { invalidParameter } from '../Support/ApiError'
 import { categoryById } from './Query/CategoryDetector'
 
-export const RESULT_TYPES = ['address', 'street', 'place', 'postcode', 'poi'] as const
+export const RESULT_TYPES = ['address', 'street', 'place', 'district', 'region', 'country', 'postcode', 'poi'] as const
 export type ResultType = typeof RESULT_TYPES[number]
 
 export interface GeoParams {

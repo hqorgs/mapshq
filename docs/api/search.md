@@ -12,6 +12,10 @@ never as a session.
 `/v1/retrieve/{id}` (see `timezone.md`); `include=boundaries` adds `properties.boundaries`, the
 administrative areas there (see `boundaries.md`). Both together: `include=timezone,boundaries`.
 
+`types` narrows the answer to a comma-separated subset of `address`, `street`, `place` (a town or
+city), `district`, `region`, `country` and `postcode`. Without it every one of these can answer.
+A district, region or country has a `bbox` around its towns, and `properties.city` is null.
+
 `types=poi` adds points of interest (businesses, landmarks, stations) on Pro and Business; see
 `pois.md`. Without `types` they are left out, so address search answers as before.
 `categories=coffee,bakery` narrows them to public categories from `GET /v1/categories`.

@@ -7,7 +7,9 @@ import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
 import { GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
-import { placeDocuments, placeLanguages } from '../Data/Places'
+import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
+import type { DivisionKind } from '../Data/Divisions'
+import { placeDocuments, placeId, placeLanguages, placesOf, sortById } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -33,6 +35,8 @@ export interface PlacesReport {
   file: string
   places: number
   counts: Record<string, number>
+  /** Countries, regions and districts written beside the places (#29); not in `counts`. */
+  divisions: Record<DivisionKind, number>
   sourcesByCountry: Record<string, string>
   sha256: string
   builtAt: string
@@ -46,20 +50,40 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     .filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string))
     .map(s => s.slug as string))
   const cities = parseGeoNamesCities(tables.cities)
+  const wanted = placesOf(cities, payload.countries)
+  const inScope = new Set(wanted.map(place => place.country))
+  const divisions = {
+    countries: parseCountries(tables.countries ?? '').filter(d => inScope.has(d.country)),
+    regions: parseDivisions(tables.admin1 ?? '', 'region').filter(d => inScope.has(d.country)),
+    districts: parseDivisions(await downloadAdmin2(payload.cacheDir), 'district').filter(d => inScope.has(d.country)),
+  }
+  const named = [...cities, ...divisions.countries, ...divisions.regions, ...divisions.districts]
   const names = payload.languageNames === false
     ? undefined
-    : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(cities.map(place => [place.id, placeLanguages(place.country)])))
-  const { documents, counts, sourcesByCountry } = placeDocuments(
+    : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(named.map(place => [place.id, placeLanguages(place.country)])))
+  const sourceFor = (country: string): string | undefined => geonamesSourceFor(country, approved)
+  const { documents: places, counts, sourcesByCountry } = placeDocuments(
     cities,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
-    country => geonamesSourceFor(country, approved),
+    sourceFor,
     names,
   )
+  const importance = new Map(places.map(doc => [doc.id, doc.importance]))
+  const { documents: above, counts: divisionCounts } = divisionDocuments({
+    ...divisions,
+    places: wanted,
+    placeDistricts: parsePlaceDistricts(tables.cities),
+    importance: place => importance.get(placeId(place.id)) ?? 0,
+    sourceFor,
+    names,
+  })
+  // One GeoNames id can be both a place and a division; the place keeps it.
+  const documents = sortById([...places, ...above.filter(doc => !importance.has(doc.id))])
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
-  const report: PlacesReport = { dataset, file, places: documents.length, counts, sourcesByCountry, sha256, builtAt: new Date().toISOString() }
+  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
   if (payload.indexBuildId !== undefined)
     await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry)
@@ -108,6 +132,6 @@ export default new Job({
   async handle(payload: BuildPlacesPayload) {
     const started = performance.now()
     const report = await buildPlaces(payload)
-    log.info(`[job] BuildPlacesJob wrote ${report.file}: ${report.places.toLocaleString()} places (${Object.entries(report.counts).map(([c, n]) => `${c} ${n}`).join(', ')}) in ${((performance.now() - started) / 1000).toFixed(1)} s`)
+    log.info(`[job] BuildPlacesJob wrote ${report.file}: ${report.places.toLocaleString()} places (${Object.entries(report.counts).map(([c, n]) => `${c} ${n}`).join(', ')}) and ${Object.entries(report.divisions).map(([kind, n]) => `${n} ${kind}`).join(', ')} documents in ${((performance.now() - started) / 1000).toFixed(1)} s`)
   },
 })

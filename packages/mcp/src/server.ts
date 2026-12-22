@@ -60,7 +60,7 @@ export const MCP_TOOLS = [
       properties: {
         query: { type: 'string', description: 'Address or place query string' },
         countries: { type: 'array', items: { type: 'string' }, description: 'Optional ISO 3166-1 alpha-2 country codes' },
-        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (e.g. address, street, locality, poi)' },
+        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (address, street, place, district, region, country, postcode, poi)' },
         categories: { type: 'array', items: { type: 'string' }, description: 'Optional POI category filter (e.g. coffee, pharmacy)' },
         limit: { type: 'integer', minimum: 1, maximum: 10 },
         language: { type: 'string' },
@@ -111,7 +111,7 @@ export const MCP_TOOLS = [
       properties: {
         prefix: { type: 'string', description: 'Partial address input' },
         countries: { type: 'array', items: { type: 'string' } },
-        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (e.g. address, street, locality, poi)' },
+        types: { type: 'array', items: { type: 'string' }, description: 'Optional place types filter (address, street, place, district, region, country, postcode, poi)' },
         categories: { type: 'array', items: { type: 'string' }, description: 'Optional POI category filter (e.g. coffee, pharmacy)' },
         limit: { type: 'integer', minimum: 1, maximum: 10 },
         language: { type: 'string' },

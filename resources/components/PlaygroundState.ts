@@ -14,7 +14,7 @@ export const PLAYGROUND_MODES = ['suggest', 'search', 'reverse', 'verify'] as co
 export type PlaygroundMode = typeof PLAYGROUND_MODES[number]
 
 /** The `types` filter (#57, `RESULT_TYPES` in app/Search/params.ts). */
-export const PLAYGROUND_TYPES = ['address', 'street', 'place', 'postcode'] as const
+export const PLAYGROUND_TYPES = ['address', 'street', 'place', 'district', 'region', 'country', 'postcode'] as const
 
 /** ts-maps' own default (`MAPSHQ_API_URL`), which the request panel writes URLs against. */
 export const PUBLIC_API_URL = 'https://api.mapshq.org'

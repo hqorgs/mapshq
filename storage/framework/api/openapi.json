@@ -20870,7 +20870,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {
@@ -21638,7 +21638,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {
@@ -22476,7 +22476,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {
@@ -68003,7 +68003,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {
@@ -68771,7 +68771,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {
@@ -70650,7 +70650,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
+            "description": "Only these result types: a comma-separated subset of `address`, `street`, `place`, `district`, `region`, `country`, `postcode`, `poi`. `poi` is accepted only where the active release serves points of interest.",
             "example": "address,street"
           },
           {

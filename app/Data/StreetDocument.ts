@@ -9,13 +9,14 @@
  * a line into the engine-neutral `StreetDocument` of app/Search/StreetIndex.ts.
  */
 
-import type { StreetDocument as SearchDocument } from '../Search/StreetIndex'
+import type { StreetDocument as SearchDocument, StreetKind } from '../Search/StreetIndex'
+import { STREET_KINDS } from '../Search/StreetIndex'
 
 export interface StreetImportDocument {
   /** Street id (63-bit, app/Data/StreetKey.ts) as a decimal string; also the Tier 2 key. */
   id: string
-  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts); `postcode` for a postcode area (#30, app/Data/Postcodes.ts); `poi` for a point of interest (#145, app/Data/Pois.ts). */
-  kind?: 'street' | 'place' | 'postcode' | 'poi'
+  /** `street` when absent; `place` for a locality (#29, app/Data/Places.ts); `district`, `region` or `country` for a division (#29, app/Data/Divisions.ts); `postcode` for a postcode area (#30, app/Data/Postcodes.ts); `poi` for a point of interest (#145, app/Data/Pois.ts). */
+  kind?: StreetKind
   name: string
   name_alt: string[]
   /** Postal city, municipality, district: folded, distinct. */
@@ -109,7 +110,7 @@ export function streetDocumentProblems(doc: unknown): string[] {
       }
     }
   }
-  if (d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place' && d.kind !== 'postcode' && d.kind !== 'poi') p.push('kind is not street, place, postcode or poi')
+  if (d.kind !== undefined && !(STREET_KINDS as readonly unknown[]).includes(d.kind)) p.push(`kind is not one of ${STREET_KINDS.join(', ')}`)
   if (d.kind === 'poi') {
     if (typeof d.category !== 'string' || !/^[a-z0-9_]+$/.test(d.category)) p.push('category is not a category key')
     if (typeof d.d_name !== 'string' || d.d_name === '') p.push('d_name is empty')

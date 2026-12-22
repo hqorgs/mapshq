@@ -1,6 +1,6 @@
 # Reverse geocoding
 
-`GET /v1/reverse?lat=<lat>&lng=<lng>[&limit=<1-10>][&radius=<1-1000>][&types=<address,street,place,postcode,poi>][&language=<bcp47>][&include=<timezone,boundaries>]`
+`GET /v1/reverse?lat=<lat>&lng=<lng>[&limit=<1-10>][&radius=<1-1000>][&types=<address,street,place,district,region,country,postcode,poi>][&language=<bcp47>][&include=<timezone,boundaries>]`
 
 Returns the features nearest the coordinate, closest first, as `{ results, attribution }` with
 ts-maps `GeocodingResult` items. It keeps the Gazetteer contract so ts-maps'
@@ -33,7 +33,7 @@ A point more than 25 km from any place (the open sea) answers `{ "results": [] }
 | `lat`, `lng` | Required WGS84 coordinate (`-90..90`, `-180..180`). |
 | `limit` | Maximum results (`1..10`, default `5`). |
 | `radius` | Address search radius in metres (`1..1000`, default `75`). |
-| `types` | Optional comma-separated subset of `address,street,place,postcode`, plus `poi` where points of interest are served (`pois.md`). |
+| `types` | Optional comma-separated subset of `address,street,place,district,region,country,postcode`, plus `poi` where points of interest are served (`pois.md`). A `district`, `region` or `country` is never the nearest thing to a point, so a request for only those finds nothing: `include=boundaries` says which ones the point lies in. |
 | `categories` | Optional comma-separated public categories from `GET /v1/categories`: only points of interest of those categories. Implies `types=poi`. |
 | `language` | Optional BCP 47 language tag for alternate display names. |
 | `include` | `timezone` adds `properties.timezone` (#154); `boundaries` adds `properties.boundaries` (#155). |

@@ -23,7 +23,7 @@ export const MAPBOX_COMPAT_TABLE: readonly CompatEntry[] = [
   { parameter: 'country', status: 'supported', notes: 'Mapped to MapsHQ `countries`' },
   { parameter: 'language', status: 'supported', notes: 'Mapped directly to MapsHQ `language`' },
   { parameter: 'limit', status: 'supported', notes: 'Mapped directly to MapsHQ `limit` (1–10)' },
-  { parameter: 'types', status: 'approximated', notes: 'Mapbox types (`address,street,place,postcode,poi`) mapped to MapsHQ result types' },
+  { parameter: 'types', status: 'approximated', notes: 'Mapbox types (`address,street,place,district,region,country,postcode,poi`) mapped to MapsHQ result types' },
   { parameter: 'poi_category', status: 'supported', notes: 'Mapped to MapsHQ `categories`' },
   { parameter: 'eta_type / navigation_profile', status: 'unsupported', notes: 'Ignored; ETA fields are omitted rather than fabricated' },
   { parameter: 'origin', status: 'unsupported', notes: 'Ignored; distance is computed from proximity when supplied' },
@@ -36,9 +36,9 @@ const MAPBOX_TYPE_MAP: Record<string, string> = {
   place: 'place',
   locality: 'place',
   neighborhood: 'place',
-  district: 'place',
-  region: 'place',
-  country: 'place',
+  district: 'district',
+  region: 'region',
+  country: 'country',
   poi: 'poi',
 }
 

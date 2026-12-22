@@ -293,6 +293,28 @@ transliterations, so `münchen` finds Munich and `bruxelles` Brussels, and the p
 language is what an answer in that language shows. `buddy maps:sample` skips the download and uses
 the untagged names.
 
+## Countries, regions and districts (#29)
+
+`app/Data/Divisions.ts` writes GeoNames' countries, first-level divisions (`admin1CodesASCII`) and
+second-level ones (`admin2Codes`) into `places.jsonl.zst` beside the places, as documents of kind
+`country`, `region` and `district`. Overture's divisions are ODbL and stay out of search (licence
+rows S28 and S42).
+
+- **Point, box and population.** GeoNames gives a division none of these, so they come from its
+  populated places: their population-weighted middle, the box around them and the sum of their
+  populations. The box is that of the towns, not the legal border, which `/v1/boundaries` has. A
+  section of a city and a numbered arrondissement count in their city. A country's population is
+  the country table's. A division without a populated place is left out.
+- **Same name as a city.** A region or district whose city has at least half its people is left
+  out, because the city answers for it: Berlin, Wien, Paris. Any other keeps its place just below
+  the city: New York state under New York City, Los Angeles County under Los Angeles.
+- **Districts** are written for the countries with an address profile.
+- **Counts.** `places.report.json` counts them under `divisions`, apart from the place counts that
+  a country's coverage records.
+- **In answers** `placeType` is the kind and `types` takes it. `properties.city` is null, and a
+  region is its own `state`. They are never the nearest thing to a point, so reverse geocoding
+  and the locality lookups ask for kind `place` alone.
+
 ## Importance
 
 Formula version 1, documented at the top of `app/Data/Importance.ts`: capped-log address count,

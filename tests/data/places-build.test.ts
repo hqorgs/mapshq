@@ -1,0 +1,64 @@
+import type { StreetImportDocument } from '../../app/Data/StreetDocument'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
+import { refreshDatabase } from '@stacksjs/testing/database'
+import { buildPlaces } from '../../app/Jobs/BuildPlacesJob'
+import DataSource from '../../app/Models/DataSource'
+import { zipBytes } from '../fixtures/ip'
+
+setDefaultTimeout(60_000)
+
+const city = (id: number, name: string, feature: string, country: string, admin1: string, admin2: string, population: number, lat: number, lng: number): string =>
+  [id, name, name, '', lat, lng, 'P', feature, country, '', admin1, admin2, '', '', population, '', '', 'Europe/Berlin', '2026-01-01'].join('\t')
+const info = (code: string, name: string, population: number, id: number): string =>
+  [code, '', '', '', name, '', '', population, '', '', '', '', '', '', '', '', id, '', ''].join('\t')
+
+describe('the place build with its divisions (#29)', () => {
+  let dir: string
+  beforeAll(async () => {
+    await refreshDatabase()
+    await DataSource.create({ slug: 'geonames-de', name: 'GeoNames: Germany', country: 'DE', provider: 'geonames', tier: 'place', status: 'approved' })
+    dir = mkdtempSync(join(tmpdir(), 'mapshq-places-'))
+    // The three downloads, as the build caches them.
+    writeFileSync(join(dir, 'cities500.json'), JSON.stringify({
+      cities: [
+        city(1, 'Munich', 'PPLA', 'DE', '02', '091', 1_500_000, 48.14, 11.58),
+        city(2, 'Nuremberg', 'PPLA2', 'DE', '02', '095', 520_000, 49.45, 11.08),
+        city(3, 'Berlin', 'PPLC', 'DE', '16', '00', 3_400_000, 52.52, 13.41),
+        city(4, 'Oslo', 'PPLC', 'NO', '12', '', 700_000, 59.91, 10.75),
+      ].join('\n'),
+      admin1: 'DE.02\tBavaria\tBavaria\t2951839\nDE.16\tBerlin\tBerlin\t2950157\nNO.12\tOslo\tOslo\t3143242',
+      countries: [info('DE', 'Germany', 82_927_922, 2921044), info('NO', 'Norway', 5_314_336, 3144096)].join('\n'),
+    }))
+    writeFileSync(join(dir, 'admin2Codes.txt'), 'DE.02.091\tUpper Bavaria\tUpper Bavaria\t2861322\nDE.02.095\tMiddle Franconia\tMiddle Franconia\t2870736')
+    writeFileSync(join(dir, 'alternateNamesV2.zip'), zipBytes([{
+      name: 'alternateNamesV2.txt',
+      text: [
+        [1, 2951839, 'de', 'Bayern', '1', '', '', ''],
+        [2, 2951839, 'en', 'Bavaria', '', '', '', ''],
+        [3, 2921044, 'de', 'Deutschland', '1', '', '', ''],
+        [4, 2861322, 'de', 'Oberbayern', '1', '', '', ''],
+      ].map(l => l.join('\t')).join('\n'),
+    }]))
+  })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('writes places and divisions to one file, in id order, and counts them apart', async () => {
+    const report = await buildPlaces({ countries: ['DE'], outDir: join(dir, 'out'), cacheDir: dir })
+    const docs = zstdDecompressSync(readFileSync(report.file)).toString().trim().split('\n').map(l => JSON.parse(l) as StreetImportDocument)
+
+    expect(report.counts).toEqual({ DE: 3 })
+    // Berlin the state is Berlin the city; Norway was not asked for.
+    expect(report.divisions).toEqual({ country: 1, region: 1, district: 2 })
+    expect(report.places).toBe(docs.length)
+    expect(docs.map(d => `${d.kind} ${d.d_street}`).sort()).toEqual(['country Germany', 'district Middle Franconia', 'district Upper Bavaria', 'place Berlin', 'place Munich', 'place Nuremberg', 'region Bavaria'])
+    expect(docs.map(d => BigInt(d.id))).toEqual(docs.map(d => BigInt(d.id)).sort((a, b) => (a < b ? -1 : 1)))
+    const named = (name: string): StreetImportDocument => docs.find(d => d.d_street === name)!
+    expect(named('Germany')).toMatchObject({ name_alt: ['deutschland'], source: 'geonames-de', bbox: [11.08, 48.14, 13.41, 52.52] })
+    expect(named('Bavaria').d_names?.de?.locality).toBe('Bayern')
+    expect(named('Upper Bavaria').name_alt).toEqual(['oberbayern'])
+  })
+})
