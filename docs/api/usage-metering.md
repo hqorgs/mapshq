@@ -98,7 +98,8 @@ allowance on a paid plan), `projected` (this month's pace carried to its end) an
 `projectedOverage`. `daily=1` adds one row per day and endpoint meter, `{ day, meter, count, playground }`, where
 `playground` is the part of `count` spent in the dashboard playground; `project_id` and `key_id`
 narrow it to one project or key of the team. `period=previous` reports last month instead, projected at
-what it used (it is over). The numbers come from `app/Billing/usage.ts`, the same
+what it used (it is over). With `daily=1`, `from` and `to` (UTC days, inclusive, at most 92 apart) give
+the daily series its own days, echoed as `range`; `meters` and `period` stay this month's. The numbers come from `app/Billing/usage.ts`, the same
 function the dashboard (#121) and the HQ usage route (#109) read, and include units not yet
 written. A report is reused for `usage.cacheSeconds` (5).
 

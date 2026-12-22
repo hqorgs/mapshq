@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
+import { db } from '@stacksjs/database'
 import { isPeriod } from '@stacksjs/hq'
 import { parseUsageHeader } from '@stacksjs/hq/meter'
 import { invalidateEntitlements } from '@stacksjs/payments'
@@ -193,6 +194,29 @@ describe('usage endpoint (#83)', () => {
     finally {
       pro.limits.requests = before
       invalidateEntitlements()
+    }
+  })
+
+  it('gives the daily series the days asked for, whatever month they are in (#133)', async () => {
+    const t = await team()
+    const at = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+    for (const ago of [0, 40, 41]) {
+      await db.insertInto('usage_daily').values({ team_id: t.teamId, project_id: t.projectId, api_key_id: 900_000 + seq, meter: 'geocode_requests', day: at(ago), source: 'api', count: ago + 1 } as never).execute()
+    }
+    const read = async (query: Record<string, string>) => await http.get('/v1/usage', { query, headers: t.read })
+    const body = await (await read({ daily: '1', from: at(40), to: at(0) })).json() as { range: unknown, daily: Array<{ day: string, count: number }>, period: { key: string } }
+    expect(body.range).toEqual({ from: at(40), to: at(0) })
+    expect(body.daily.map(r => [r.day, r.count])).toEqual([[at(40), 41], [at(0), 1]])
+    expect(body.period.key).toBe(at(0).slice(0, 7))
+    // The same team without a range reads its own answer, not the cached one.
+    const month = await (await read({ daily: '1' })).json() as { range?: unknown, daily: unknown[] }
+    expect(month.range).toBeUndefined()
+    expect(month.daily).toHaveLength(1)
+
+    for (const [query, param] of [[{ from: at(3) }, 'from'], [{ daily: '1', period: 'previous', from: at(3) }, 'period'], [{ daily: '1', from: 'soon' }, 'from'], [{ daily: '1', from: at(100), to: at(0) }, 'to']] as Array<[Record<string, string>, string]>) {
+      const refused = await read(query)
+      expect(refused.status).toBe(400)
+      expect((await refused.json() as { param: string }).param).toBe(param)
     }
   })
 })

@@ -66,6 +66,8 @@ export interface UsageReportBody {
   tiles: TileUsageReport
   /** Present with `daily`: one row per day and endpoint meter with any use, oldest first. */
   daily?: DailyUsage[]
+  /** The days `daily` covers, when `from` and `to` set them; `meters` and `period` are still this month's. */
+  range?: { from: string, to: string }
   /** The filters the daily series was narrowed to, as given. */
   filters?: { project_id?: string, key_id?: string }
 }
@@ -73,6 +75,8 @@ export interface UsageReportBody {
 export interface UsageReportOptions {
   /** Add the per-day series. */
   daily?: boolean
+  /** The UTC days the daily series covers, inclusive; the period's when absent. */
+  range?: { from: string, to: string }
   /** Narrow the daily series to one project of the team (its id). */
   projectId?: number
   /** Narrow the daily series to one key of the team (its id). */
@@ -111,7 +115,7 @@ function elapsedDays(start: Date, now: Date): number {
 /** A team's usage this month. */
 export async function usageReport(teamId: number, options: UsageReportOptions = {}): Promise<UsageReportBody> {
   const now = options.now ?? new Date()
-  const cacheKey = `${teamId}:${options.daily ? 1 : 0}:${options.projectId ?? ''}:${options.keyId ?? ''}:${periodFor('month', now)}`
+  const cacheKey = `${teamId}:${options.daily ? 1 : 0}:${options.projectId ?? ''}:${options.keyId ?? ''}:${options.range ? `${options.range.from}..${options.range.to}` : ''}:${periodFor('month', now)}`
   const ttl = Math.max(0, Number(config.mapshq.usage.cacheSeconds)) * 1000
   const hit = cache.get(cacheKey)
   if (!options.now && hit && hit.until > Date.now())
@@ -151,9 +155,12 @@ export async function usageReport(teamId: number, options: UsageReportOptions = 
     tiles: await tileReport(teamId, start, end),
   }
   if (options.daily) {
-    body.daily = await dailySeries(teamId, period, options)
-    body.tiles.daily = (await tileUsageByDay(teamId, isoDay(start), isoDay(end), { projectId: options.projectId, keyId: options.keyId }))
+    const series = options.range ?? { from: isoDay(start), to: isoDay(new Date(end.getTime() - 1)) }
+    body.daily = await dailySeries(teamId, series, options)
+    body.tiles.daily = (await tileUsageByDay(teamId, series.from, isoDay(new Date(Date.parse(`${series.to}T00:00:00Z`) + 86_400_000)), { projectId: options.projectId, keyId: options.keyId }))
       .map(day => ({ day: day.day, requests: day.tiles, tilejson: day.tilejson, bytes: day.bytes }))
+    if (options.range)
+      body.range = options.range
     if (options.filters && (options.filters.project_id || options.filters.key_id))
       body.filters = options.filters
   }
@@ -177,13 +184,13 @@ async function tileReport(teamId: number, start: Date, end: Date): Promise<TileU
   }
 }
 
-/** Stored daily rows for the month, plus what this process has not written yet. */
-async function dailySeries(teamId: number, period: string, options: UsageReportOptions): Promise<DailyUsage[]> {
+/** Stored daily rows for the days given, plus what this process has not written yet. */
+async function dailySeries(teamId: number, days: { from: string, to: string }, options: UsageReportOptions): Promise<DailyUsage[]> {
   let query = db.selectFrom('usage_daily')
     .select(['day', 'meter', 'project_id', 'api_key_id', 'source', 'count'])
     .where('team_id', '=', teamId)
-    .where('day', '>=', `${period}-01`)
-    .where('day', '<=', `${period}-31`)
+    .where('day', '>=', days.from)
+    .where('day', '<=', days.to)
   if (options.projectId !== undefined)
     query = query.where('project_id', '=', options.projectId)
   if (options.keyId !== undefined)
@@ -204,7 +211,7 @@ async function dailySeries(teamId: number, period: string, options: UsageReportO
     add(String(row.day), String(row.meter), row.source, Number(row.count))
   for (const delta of dailyCounter.buffered(`${teamId}:`)) {
     const owner = parseDailyOwner(delta.owner)
-    if (!owner || !delta.period.startsWith(`${period}-`))
+    if (!owner || delta.period < days.from || delta.period > days.to)
       continue
     if (options.projectId !== undefined && owner.projectId !== options.projectId)
       continue

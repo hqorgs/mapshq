@@ -11,7 +11,8 @@ import { readUsageFilters, UsageFilterError } from '../../Support/usage-filters'
  * `over`), the overage so far and projected to the period's end; `daily=1`
  * adds the per-day series by endpoint meter, which `project_id` and `key_id`
  * narrow to one project or key of the team; `period=previous` reports last
- * month instead. (`key` is taken: it carries a publishable key in tile and
+ * month instead; `from` and `to` (UTC days, at most 92) set the days the
+ * series covers. (`key` is taken: it carries a publishable key in tile and
  * embed URLs.)
  *
  * Needs a secret key with the `usage:read` scope; publishable keys cannot
@@ -24,7 +25,7 @@ export default new Action({
   method: 'GET',
 
   responses: {
-    200: { description: '`{ plan, status, period, meters, daily? }`; each meter `{ meter, used, limit, period, state, upgradeUrl, overage, projected, projectedOverage }`; each daily row `{ day, meter, count, playground }`' },
+    200: { description: '`{ plan, status, period, meters, daily?, range? }`; each meter `{ meter, used, limit, period, state, upgradeUrl, overage, projected, projectedOverage }`; each daily row `{ day, meter, count, playground }`' },
     ...problemResponses('invalid_parameter', 'internal_error'),
   },
 

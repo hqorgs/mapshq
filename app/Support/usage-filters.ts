@@ -3,9 +3,10 @@
  * report (#83), read the same way for `GET /v1/usage` and the dashboard's
  * `GET /api/usage` (#121): `project_id` and `key_id` are uuids of the team's
  * own project or key and narrow the daily series, so they need `daily=1`;
- * `period=previous` reports the month before this one.
+ * `period=previous` reports the month before this one. `from` and `to` give the
+ * daily series its own range of days instead of the period's (#133).
  *
- * Also the `from`/`to` day range the dashboard's range reports read (#121).
+ * `from`/`to` are read the same way by the dashboard's range reports (#121).
  */
 
 import { listApiKeys } from '@stacksjs/auth'
@@ -17,6 +18,8 @@ export interface UsageFilters {
   daily: boolean
   /** Set for `period=previous`: a moment inside the period to report. Absent for this one. */
   now?: Date
+  /** The days the daily series covers, when not the period's. */
+  range?: { from: string, to: string }
   projectId?: number
   keyId?: number
   filters: { project_id?: string, key_id?: string }
@@ -38,10 +41,15 @@ export async function readUsageFilters(teamId: number, get: (name: string) => st
   const period = get('period')
   if (period && period !== 'current' && period !== 'previous')
     throw new UsageFilterError('period', 'period must be current or previous')
+  const ranged = Boolean(get('from') || get('to'))
+  if (ranged && !daily)
+    throw new UsageFilterError(get('from') ? 'from' : 'to', 'from and to set the days of the daily series; add daily=1')
+  if (ranged && period)
+    throw new UsageFilterError('period', 'give either period, or from and to')
   const scope = await readScopeFilters(teamId, get)
   if ((scope.filters.project_id || scope.filters.key_id) && !daily)
     throw new UsageFilterError(scope.filters.project_id ? 'project_id' : 'key_id', 'project_id and key_id narrow the daily series; add daily=1')
-  return { daily, ...(period === 'previous' ? { now: previousPeriodMoment() } : {}), ...scope }
+  return { daily, ...(period === 'previous' ? { now: previousPeriodMoment() } : {}), ...(ranged ? { range: readDayRange(get) } : {}), ...scope }
 }
 
 /** The last millisecond of the month before this one, UTC: the moment `period=previous` is reported at. */

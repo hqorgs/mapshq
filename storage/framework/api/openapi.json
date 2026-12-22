@@ -75043,7 +75043,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "`{ plan, status, period, meters, daily? }`; each meter `{ meter, used, limit, period, state, upgradeUrl, overage, projected, projectedOverage }`; each daily row `{ day, meter, count, playground }`"
+            "description": "`{ plan, status, period, meters, daily?, range? }`; each meter `{ meter, used, limit, period, state, upgradeUrl, overage, projected, projectedOverage }`; each daily row `{ day, meter, count, playground }`"
           },
           "400": {
             "description": "Invalid parameter (invalid_parameter)",

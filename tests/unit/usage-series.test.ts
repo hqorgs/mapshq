@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { buildEndpointBars, buildLinePath, shapeUsageOverview } from '../../resources/functions/usage/series'
+import { BILLING_METER_OF } from '../../app/Billing/meter'
+import { buildEndpointBars, buildLinePath, SESSION_METERS, shapeUsageOverview, usagePeriodQuery } from '../../resources/functions/usage/series'
 
 describe('shared usage series shaping (#133)', () => {
   it('computes exact period totals, quota percentage, daily series, and endpoint bars', () => {
@@ -29,11 +30,12 @@ describe('shared usage series shaping (#133)', () => {
       { day: '2026-12-02', requests: 15_000, sessions: 2_500 },
     ])
     expect(shaped.endpoints).toEqual([
-      { key: 'suggest', label: 'Suggest', count: 4_000 },
-      { key: 'retrieve', label: 'Retrieve', count: 10_000 },
+      { key: 'suggest', label: 'Suggest + retrieve', count: 4_000 },
       { key: 'search', label: 'Search', count: 8_000 },
       { key: 'reverse', label: 'Reverse', count: 2_000 },
       { key: 'verify', label: 'Verify', count: 5_000 },
+      { key: 'permanent', label: 'Permanent', count: 10_000 },
+      { key: 'other', label: 'Other', count: 0 },
     ])
 
     const path = buildLinePath(shaped.daily.map(d => d.requests))
@@ -41,8 +43,8 @@ describe('shared usage series shaping (#133)', () => {
     expect(path).toContain(' L')
 
     const bars = buildEndpointBars(shaped.endpoints)
-    expect(bars).toHaveLength(5)
-    expect(bars.find(b => b.key === 'retrieve')!.height).toBeGreaterThan(bars.find(b => b.key === 'reverse')!.height)
+    expect(bars).toHaveLength(6)
+    expect(bars.find(b => b.key === 'permanent')!.height).toBeGreaterThan(bars.find(b => b.key === 'reverse')!.height)
   })
 
   it('marks zero-usage accounts as empty', () => {
@@ -56,5 +58,34 @@ describe('shared usage series shaping (#133)', () => {
     })
     expect(shaped.isEmpty).toBe(true)
     expect(buildLinePath([])).toBe('')
+  })
+
+  it('reads as sessions exactly the meters billing does', () => {
+    expect([...SESSION_METERS].sort()).toEqual(Object.entries(BILLING_METER_OF).filter(([, billing]) => billing === 'sessions').map(([meter]) => meter).sort())
+  })
+
+  it('counts every unit in some bar, and draws quiet days as zero', () => {
+    const shaped = shapeUsageOverview({
+      period: { key: '2026-12', start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+      daily: [{ day: '2026-12-02', meter: 'navigation', count: 2 }, { day: '2026-12-04', meter: 'batch_rows', count: 5 }],
+    }, new Date('2026-12-05T10:00:00Z'))
+    expect(shaped.endpoints.reduce((n, e) => n + e.count, 0)).toBe(7)
+    expect(shaped.daily).toEqual([
+      { day: '2026-12-01', requests: 0, sessions: 0 },
+      { day: '2026-12-02', requests: 0, sessions: 2 },
+      { day: '2026-12-03', requests: 0, sessions: 0 },
+      { day: '2026-12-04', requests: 5, sessions: 0 },
+      { day: '2026-12-05', requests: 0, sessions: 0 },
+    ])
+  })
+
+  it('adds up a chosen range from its days, across months', () => {
+    expect(usagePeriodQuery('last_30_days', new Date('2027-03-01T12:00:00Z'))).toEqual({ daily: '1', from: '2027-01-31', to: '2027-03-01' })
+    const shaped = shapeUsageOverview({
+      meters: [{ meter: 'requests', used: 1, limit: 10 }],
+      range: { from: '2027-01-31', to: '2027-03-01' },
+      daily: [{ day: '2027-01-31', meter: 'geocode_requests', count: 4 }, { day: '2027-03-01', meter: 'suggest_sessions', count: 3 }],
+    })
+    expect([shaped.requests, shaped.sessions, shaped.quotaPercent, shaped.daily.length]).toEqual([4, 3, 10, 30])
   })
 })

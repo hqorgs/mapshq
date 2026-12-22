@@ -48,6 +48,8 @@ defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1', endpoint
 import type { EndpointOption } from '~/app/Billing/labels'
 import type { RequestStatsReport } from '~/app/Billing/request-stats'
 import type { MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
+import type { DailySeriesPoint } from '~/resources/functions/usage/series'
+import { dailyTotals } from '~/resources/functions/usage/series'
 
 // done | todo | unknown (the member's role cannot see what the step depends on)
 type StepState = 'done' | 'todo' | 'unknown'
@@ -154,18 +156,8 @@ function endpointTotals(): Array<{ label: string, billedAs: string, count: numbe
 }
 
 /** One row per day of the period with any use: sessions (typeahead, navigation) and the requests of every other endpoint. */
-function dailyRows(): Array<{ day: string, sessions: number, requests: number }> {
-  const sessionMeters = new Set(ENDPOINTS.filter(e => e.billing === 'sessions').map(e => e.value as string))
-  const days = new Map<string, { day: string, sessions: number, requests: number }>()
-  for (const row of report()?.daily ?? []) {
-    const day = days.get(row.day) ?? { day: row.day, sessions: 0, requests: 0 }
-    if (sessionMeters.has(row.meter))
-      day.sessions += row.count
-    else
-      day.requests += row.count
-    days.set(row.day, day)
-  }
-  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day))
+function dailyRows(): DailySeriesPoint[] {
+  return dailyTotals(report()?.daily ?? [], ENDPOINTS.filter(e => e.billing === 'sessions').map(e => e.value))
 }
 
 /** A status as "200 OK": the code and what it means to a caller. */

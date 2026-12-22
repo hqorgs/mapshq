@@ -9,7 +9,7 @@ import { readUsageFilters, UsageFilterError } from '../../Support/usage-filters'
 /**
  * This month's usage for the signed-in member's current team: the same report
  * as GET /v1/usage (#83), for the dashboard (#121, #123) rather than a key,
- * with the same `daily`, `project_id` and `key_id` parameters.
+ * with the same parameters.
  */
 export default new Action({
   name: 'TeamUsageAction',

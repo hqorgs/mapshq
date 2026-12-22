@@ -46,7 +46,7 @@ describe('MapsHQ Studio native Overview screen (#133)', () => {
       native: keychainBridge(keychain),
       api: (path) => {
         requestedPaths.push(path)
-        if (path.includes('period=last_period')) {
+        if (path.includes('period=previous')) {
           return {
             plan: 'pro',
             meters: [
@@ -78,7 +78,7 @@ describe('MapsHQ Studio native Overview screen (#133)', () => {
     expect(screen.ofType('WebView')).toEqual([])
     expect(screen.ofType('Svg').length).toBeGreaterThanOrEqual(2)
     expect(screen.ofType('Path').length).toBeGreaterThanOrEqual(2)
-    expect(screen.ofType('Rect').length).toBe(5)
+    expect(screen.ofType('Rect').length).toBe(6)
     expect(screen.texts()).toContain('25,000')
     expect(screen.texts()).toContain('4,000')
     expect(screen.texts()).toContain('40%')
@@ -87,7 +87,7 @@ describe('MapsHQ Studio native Overview screen (#133)', () => {
     // Switching period re-fetches and redraws without restarting
     screen.press(screen.byTestID('overview-period')!, 'onValueChange', { value: 'last_period' })
     await screen.waitFor(() => screen.texts().includes('1,200'), 'Overview updates after period switch')
-    expect(requestedPaths.some(p => p.includes('period=last_period'))).toBe(true)
+    expect(requestedPaths.some(p => p.includes('period=previous'))).toBe(true)
   }, 30_000)
 
   it('shows empty state when usage is zero and error state on network failure', async () => {

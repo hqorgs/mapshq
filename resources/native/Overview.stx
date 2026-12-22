@@ -1,7 +1,8 @@
 <script client>
 import type { ShapedUsageOverview, SvgBarRect, UsagePeriodOption, UsageReportInput } from '../functions/usage/series'
+import { apiErrorText } from '../functions/native/geocoding'
 import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../functions/native/session'
-import { buildEndpointBars, buildLinePath, shapeUsageOverview } from '../functions/usage/series'
+import { buildEndpointBars, buildLinePath, shapeUsageOverview, usagePeriodQuery } from '../functions/usage/series'
 
 const session = createStudioSession()
 const api = createStudioApi(session, {
@@ -30,13 +31,17 @@ const sessionsStat = derived(() => overview().sessions.toLocaleString())
 const quotaStat = derived(() => `${overview().quotaPercent}%`)
 const planStat = derived(() => overview().planName)
 
+let turn = 0
+
+/** Load a period; only the newest choice may draw, however the answers arrive. */
 async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> {
+  const mine = ++turn
   statusView.set('loading')
   errorText.set('')
   try {
-    const data = await api.get<UsageReportInput>('/api/usage', {
-      query: { daily: 1, period: selected },
-    })
+    const data = await api.get<UsageReportInput>('/api/usage', { query: usagePeriodQuery(selected) })
+    if (mine !== turn)
+      return
     const shaped = shapeUsageOverview(data)
     overview.set(shaped)
     if (shaped.isEmpty) {
@@ -52,7 +57,9 @@ async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> 
     statusView.set('ready')
   }
   catch (err) {
-    errorText.set(err instanceof Error ? err.message : 'Unable to load usage data.')
+    if (mine !== turn)
+      return
+    errorText.set(apiErrorText(err, 'Unable to load usage data.'))
     statusView.set('error')
   }
 }
