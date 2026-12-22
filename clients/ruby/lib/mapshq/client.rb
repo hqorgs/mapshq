@@ -1,4 +1,4 @@
-# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:fb28bfa84e03)
+# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:613f46dfc50e)
 require "json"
 require "net/http"
 require "securerandom"
