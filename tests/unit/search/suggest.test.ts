@@ -40,6 +40,24 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties!.confidence).toBe('rooftop')
   })
 
+  it('10 downing steet london: a typo in the street type still finds the address (#59)', async () => {
+    const top = (await run('10 downing steet london')).body.results[0]!
+    expect(top.text).toContain('10 Downing Street')
+    expect(top.properties!.confidence).toBe('rooftop')
+  })
+
+  it('finds a street whose type is too short to be allowed a typo, below one really named that (#59)', async () => {
+    const streets = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, name: string, alt: string[]) => ({ ...base, id, name, name_alt: alt, locality: ['marshfield'], postcodes: [], display: { ...base.display, name: alt[0] ?? name, locality: 'Marshfield' } })
+    await streets.createRelease('typos')
+    await streets.import('typos', [street('9001', 'woodfield cl', ['woodfield close']), street('9002', 'cloe walk', []), street('9003', 'woodfield rd', ['woodfield road'])])
+    await streets.activate('typos')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['GB'] }) }, { index: streets, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('woodfield cloe marshfield'))[0]).toBe('mhq:street:9001')
+    expect((await find('cloe walk marshfield'))[0]).toBe('mhq:street:9002')
+  })
+
   it('10 downing st near London: number 10 at rooftop', async () => {
     const top = (await run('10 downing st', { proximity: { lat: 51.5, lng: -0.12 } })).body.results[0]!
     expect(top.text).toContain('10 Downing Street')

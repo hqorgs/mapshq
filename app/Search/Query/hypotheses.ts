@@ -15,6 +15,7 @@ import type { CountryProfile } from '../CountryProfile'
 import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
+import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
 import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
 import { classify } from './classify'
@@ -60,10 +61,11 @@ export interface Hypothesis {
   regionCode?: string
   /**
    * Why this reading exists: the `primary` one, the leading number read as
-   * a postcode instead (`postcode-not-number`), or a second profile that
-   * reads the query differently (`other-profile`).
+   * a postcode instead (`postcode-not-number`), a second profile that reads
+   * the query differently (`other-profile`), or a mistyped street type
+   * corrected (`street-type-typo`).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo'
   classified: ClassifiedQuery
 }
 
@@ -358,6 +360,47 @@ function hypothesisFrom(
   return hypothesis
 }
 
+/** Shortest street type a typo is corrected to: below this, one edit turns too many words into another. */
+const MIN_CORRECTED_TYPE = 5
+
+/**
+ * The query with its mistyped street type corrected (`woodfield cloe` to
+ * `woodfield close`), or undefined. The index stores street types shortened
+ * (`cl`), and a four-letter word is allowed no typo, so the engine cannot
+ * bridge this one. Only when no street type was recognised, for a finished
+ * word one edit away from a single type that starts with the same letter.
+ */
+export function correctStreetType(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile): TokenizedQuery | undefined {
+  if (classified.tokens.some(t => t.candidates.some(c => c.class === 'streetType')))
+    return undefined
+  let index = -1
+  let written = ''
+  for (const token of classified.tokens) {
+    const word = token.text
+    if (token.partial || token.shape !== 'word' || token.span[0] !== token.span[1] || top(token) !== 'word' || word.length < MIN_CORRECTED_TYPE - 1)
+      continue
+    let form: string | undefined
+    let ambiguous = false
+    for (const [candidate, canonical] of profile.streetTypes) {
+      if (candidate.length < MIN_CORRECTED_TYPE || candidate[0] !== word[0] || editDistance(word, candidate, 1) !== 1)
+        continue
+      if (form !== undefined && profile.streetTypes.get(form) !== canonical)
+        ambiguous = true
+      form ??= candidate
+    }
+    if (form === undefined || ambiguous)
+      continue
+    // Two words that could each be the type: no telling which one is.
+    if (index >= 0)
+      return undefined
+    index = token.span[0]
+    written = form
+  }
+  if (index < 0)
+    return undefined
+  return { ...query, tokens: query.tokens.map(t => t.index === index ? { ...t, text: written } : t) }
+}
+
 function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
   if (a.search.text !== b.search.text || a.postcode !== b.postcode)
     return false
@@ -370,8 +413,9 @@ function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
 
 /**
  * One or two hypotheses for a query. The second exists only when the first
- * is ambiguous: a leading number that could be the postcode, or a second
- * profile that reads the query differently. Never more than two.
+ * is ambiguous: a leading number that could be the postcode, a second
+ * profile that reads the query differently, or a street type with a typo in
+ * it. Never more than two.
  */
 export function buildHypotheses(input: TokenizedQuery | string, context: HypothesisContext = {}): Hypothesis[] {
   const query = typeof input === 'string' ? tokenize(input) : input
@@ -415,6 +459,14 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
     if (gb) {
       const other = classify(query, gb)
       add(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context))
+    }
+  }
+
+  if (out.length < MAX_HYPOTHESES) {
+    const corrected = correctStreetType(classified, query, primary!.profile)
+    if (corrected) {
+      const again = classify(corrected, primary!.profile)
+      add(hypothesisFrom(again, primary!.profile, read(again, primary!.profile), primary!, 'street-type-typo', context))
     }
   }
   return out

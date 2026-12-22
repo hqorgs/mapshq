@@ -75,7 +75,7 @@ export default defineCommand((cli) => {
           for (const r of reports) {
             const parts = Object.entries(r.byClass).map(([cls, s]) => `${cls} ${(s!.recallAt1 * 100).toFixed(1)}% @1, ${(s!.recallAt5 * 100).toFixed(1)}% @5 (${s!.rows})`)
             log.info(`${r.country}: ${parts.join('; ')}; median keystrokes ${r.medianKeystrokes ?? 'n/a'}`)
-            for (const f of r.failures.slice(0, 10)) log.info(`  miss [${f.class}] ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}`)
+            for (const f of r.failures.slice(0, 10)) log.info(`  miss [${f.class}] ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}, expected ${f.expected ?? '-'}, got ${JSON.stringify(f.got?.map(h => h.text) ?? [])}`)
           }
           for (const reason of verdict.reasons) log.error(reason)
         }

@@ -54,6 +54,7 @@ const REASON: Record<string, string> = {
   'primary': 'Primary reading',
   'postcode-not-number': 'Leading number read as a postcode',
   'other-profile': 'Read with another country\'s profile',
+  'street-type-typo': 'Street type spelling corrected',
 }
 
 /** The blend's parts, with the weight each carried for this result when the answer says. */

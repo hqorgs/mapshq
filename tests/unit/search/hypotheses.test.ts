@@ -201,6 +201,26 @@ describe('ambiguity rules', () => {
     expect(buildHypotheses('baker road finchley')).toHaveLength(1)
   })
 
+  it('adds a reading with a mistyped street type corrected, keeping the words as typed first (#59)', () => {
+    const readings = (q: string, country: string) => buildHypotheses(q, { countries: [country] }).map(h => [h.reason, h.search.text])
+    expect(readings('woodfield cloe marshfield', 'GB')).toEqual([['primary', 'woodfield cloe marshfield'], ['street-type-typo', 'woodfield cl marshfield']])
+    expect(readings('28 randolph steet boston', 'US')).toEqual([['primary', 'randolph steet boston'], ['street-type-typo', 'randolph st boston']])
+    expect(readings('16 plce du havre paris', 'FR')).toEqual([['primary', 'plce du havre paris'], ['street-type-typo', 'pl du havre paris']])
+    // Without a country too, and the house number is still read.
+    const [, corrected] = buildHypotheses('100 chandler stretet boston')
+    expect(corrected).toMatchObject({ reason: 'street-type-typo', houseNumber: { number: '100', suffix: '' }, search: { text: 'chandler st boston', prefix: true } })
+  })
+
+  it('leaves the street type alone when one was recognised, is still being typed, or could be two', () => {
+    const reasons = (q: string, country = 'GB') => buildHypotheses(q, { countries: [country] }).map(h => h.reason)
+    expect(reasons('cloe street marshfield')).toEqual(['primary'])
+    expect(reasons('woodfield cloe')).toEqual(['primary'])
+    expect(reasons('woodfield marshfield bath')).toEqual(['primary'])
+    // Another first letter is another word, and two candidates do not say which is the type.
+    expect(reasons('10 rose hill marshfield')).toEqual(['primary'])
+    expect(reasons('cloe plce marshfield')).toEqual(['primary'])
+  })
+
   it('returns nothing for an empty query', () => {
     expect(buildHypotheses('')).toEqual([])
     expect(buildHypotheses('  , ')).toEqual([])
