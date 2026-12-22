@@ -1,6 +1,6 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen, verifyStudioCode } from '../functions/native/session'
-import { desktopScheme, desktopTheme, onDesktopScheme, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconTile } from './desktop/appearance'
+import { desktopScheme, desktopTheme, onDesktopScheme, selectedTheme } from './desktop/appearance'
 
 const scheme = state(desktopScheme())
 const lightThemeId = state(selectedTheme('light'))
@@ -114,12 +114,9 @@ function openWebSignup(): void {
 <div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8" :style="theme().canvas">
   <div data-native="View" class="flex flex-col gap-4 max-w-[400px] w-full p-7 rounded-[18px] border" :style="theme().card">
     <div data-native="View" class="flex flex-row items-center gap-3">
-      <svg viewBox="0 0 40 34" class="shrink-0 h-[28px] w-[33px]">
-        <rect :if="scheme() === 'light'" x="1.25" y="1.25" width="37.5" height="31.5" rx="9.25" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.9" />
-        <rect x="2" y="2" width="36" height="30" rx="8.5" :fill="sidebarIconTile(scheme())" :fill-opacity="scheme() === 'dark' ? 0.85 : 0.92" stroke="#000000" :stroke-opacity="scheme() === 'dark' ? 0.45 : 0.24" stroke-width="0.85" />
-        <rect x="2.7" y="2.7" width="34.6" height="28.6" rx="7.9" fill="none" stroke="#ffffff" :stroke-opacity="scheme() === 'dark' ? 0.22 : 0.38" stroke-width="0.85" />
-        <path :d="sidebarIconPath('playground')" fill="none" :stroke="sidebarIconStroke(scheme(), (scheme() === 'dark' ? darkThemeId() : lightThemeId()), 'theme')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <div data-native="View" class="shrink-0 h-[34px] w-[34px] rounded-[9px] border items-center justify-center" :style="theme().primary">
+        <span data-native="Icon" symbol="map.fill" class="h-[18px] w-[18px]" :style="theme().onPrimary"></span>
+      </div>
       <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :style="theme().text" :text="appTitle"></span>
     </div>
     <span data-native="Text" class="text-sm" :style="theme().secondary">Sign in with your MapsHQ account. Your session is stored securely on this device.</span>
