@@ -114,6 +114,9 @@ saves 2 to 6%). Above 10 GB reopens the engine choice, with Meilisearch first, b
 - **SQLite FTS5 for everything.** No typo tolerance and no top-k with proximity; very common prefixes
   match millions of rows. Kept as the degraded-mode index (ADR 0002), where those limits are
   acceptable for a short window.
+  Reopened by [#224](https://github.com/hqorgs/mapshq/issues/224): `SqliteStreetIndex` now corrects
+  typos, ranks by proximity and passes the same engine contract as Typesense. Production still runs
+  Typesense, and changing that is a decision for a new ADR.
 - **A tantivy or Lucene sidecar (or Photon).** Technically a good fit (memory-mapped, instant open),
   but a second runtime to own outside the Stacks ecosystem, against the project's rules.
 - **Postgres with pg_trgm, or Nominatim.** Trigram search is poor for one- to three-letter prefixes,

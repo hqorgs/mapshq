@@ -25,6 +25,7 @@ Every item below carries the exact command used to verify it on the production h
 
 ## Application & Repository Controls
 
+- [x] **Security headers, CSRF and CORS:** every kind of answer carries the security headers, the framework's own 404, 405 and health answers included (`tests/feature/security/headers.test.ts`); unmatched routes send no CORS policy (`tests/feature/security/cors.test.ts`); session routes refuse a request without a CSRF token (the auth and settings feature tests).
 - [x] **Vulnerability disclosure policy published:** [SECURITY.md](../../SECURITY.md) committed at repository root.
 - [x] **CI plaintext-secret guard:** `scripts/check-plaintext-secrets.ts` runs on every push/PR in `.github/workflows/ci.yml` (#94).
 - [x] **CI dependency vulnerability audit:** `bun audit --audit-level=critical` runs in `.github/workflows/ci.yml`.
