@@ -365,7 +365,7 @@
           },
           "regions": {
             "type": "array",
-            "description": "Addresses against homes (housing units or households) per US state or German Land, least covered first.",
+            "description": "Addresses against homes (housing units or households) per US state or German Land, lowest first.",
             "items": {
               "type": "object",
               "additionalProperties": false,

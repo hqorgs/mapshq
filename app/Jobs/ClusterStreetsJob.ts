@@ -3,13 +3,13 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { coverageLevel } from '../Coverage/level'
 import { measureRegions } from '../Coverage/regions'
+import { b0Counts } from '../Data/b0'
 import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, emitShards } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
 import { stagedSources } from '../Data/Staging'
 import BuildArtifact from '../Models/BuildArtifact'
 import CountryCoverage from '../Models/CountryCoverage'
-import matrix from '../../database/data/coverage-matrix.json'
 
 export interface ClusterStreetsPayload {
   indexBuildId: number
@@ -18,12 +18,6 @@ export interface ClusterStreetsPayload {
   emitCountries?: string[]
   /** Skip shard emission until the final country in a multi-country batch finishes clustering. */
   skipEmit?: boolean
-}
-
-/** B0 street keys per country (docs/benchmarks/b0.md) from the coverage matrix. */
-function b0StreetKeys(country: string): number | undefined {
-  const c = (matrix as { countries: Array<{ code: string, b0?: { streetKeys: number, estimated: boolean } }> }).countries.find(x => x.code === country)
-  return c?.b0 && !c.b0.estimated ? c.b0.streetKeys : undefined
 }
 
 /**
@@ -56,7 +50,7 @@ export default new Job({
       const ids = await assertNoBuildCollisions(dir, [join(dir, 'cluster', 'country=*', 'split-keys.parquet')])
       await markStep(build, country, 'clustering', 'done')
 
-      const b0 = b0StreetKeys(country)
+      const b0 = b0Counts(country)?.streetKeys
       const vsB0 = b0 ? `, ${((report.documents / b0 - 1) * 100).toFixed(1)}% against B0's ${b0.toLocaleString()} street keys` : ''
       log.info(`[job] ClusterStreetsJob ${country}${skipped ? ' (already clustered, skipped)' : ''}: ${report.documents.toLocaleString()} documents from ${report.streetKeys.toLocaleString()} street keys (${report.splitStreets.toLocaleString()} split, ${report.villageDocuments.toLocaleString()} villages)${vsB0}; ${report.addresses.toLocaleString()} addresses; ${ids.toLocaleString()} ids in the build, no collision`)
 
@@ -74,7 +68,7 @@ export default new Job({
       }
       const regions = await measureRegions(dir, country)
       if (regions)
-        log.info(`[job] ClusterStreetsJob ${country} addresses per home, least covered first: ${regions.slice(0, 5).map(r => `${r.name} ${r.ratio}`).join(', ')}`)
+        log.info(`[job] ClusterStreetsJob ${country} addresses per home, lowest first: ${regions.slice(0, 5).map(r => `${r.name} ${r.ratio}`).join(', ')}`)
       const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(staged, existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)

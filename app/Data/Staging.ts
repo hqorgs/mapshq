@@ -24,9 +24,10 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
 
 /**
  * Bump when the staged output changes for the same input (2: the optional
- * `street_alt` column, #26; 3: a name with no letter or digit is no name).
+ * `street_alt` column, #26; 3: a name with no letter or digit is no name; 4: a US, Canadian or German
+ * record's only address level is its region, not its city, #22).
  */
-export const STAGING_VERSION = 3
+export const STAGING_VERSION = 4
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -101,7 +102,7 @@ SELECT
   CASE
     WHEN m.retired THEN 'retired'
     WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'
-    WHEN ${blank('m.street')} AND ${blank('m.locality')} THEN 'no_street_or_locality'
+    WHEN ${blank('m.street')} AND ${blank('m.locality')} AND ${blank('m.postal_city')} THEN 'no_street_or_locality'
   END AS drop_reason
 FROM mapped m`
 }

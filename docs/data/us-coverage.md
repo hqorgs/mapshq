@@ -41,8 +41,80 @@ The mapping keeps:
 Every build measures each state, DC and Puerto Rico: its conflated addresses with a house number
 against its housing units (`US_STATE_HOUSING_UNITS`, US Census ACS), in `app/Coverage/regions.ts`. The
 figures are kept on the build's `CountryCoverage` row (`regions`), written to `coverage.json`, and shown
-least covered first on the public [US coverage page](https://mapshq.org/coverage/us) and in
+lowest first on the public [US coverage page](https://mapshq.org/coverage/us) and in
 `GET /api/coverage/us` (`regionCoverage`).
+
+### What Overture gives, release `2026-11-18.0`
+
+Counted on 2026-12-22 straight from the release: rows with a house number, before the licence filter
+and conflation, so a build's own figures are lower where a source is blocked and higher where the
+direct NAD adds addresses. Unit rows are why some states are above 1.
+
+| State | Name | Addresses | Housing units | Addresses per unit |
+|---|---|---:|---:|---:|
+| `US-WY` | Wyoming | 233,314 | 277,000 | 0.84 |
+| `US-AK` | Alaska | 325,347 | 329,000 | 0.99 |
+| `US-VT` | Vermont | 333,610 | 340,000 | 0.98 |
+| `US-DC` | District of Columbia | 429,638 | 365,000 | 1.18 |
+| `US-ND` | North Dakota | 432,693 | 380,000 | 1.14 |
+| `US-SD` | South Dakota | 85,942 | 410,000 | 0.21 |
+| `US-DE` | Delaware | 562,288 | 465,000 | 1.21 |
+| `US-RI` | Rhode Island | 391,461 | 485,000 | 0.81 |
+| `US-MT` | Montana | 644,107 | 530,000 | 1.22 |
+| `US-HI` | Hawaii | 0 | 568,000 | 0.00 |
+| `US-NH` | New Hampshire | 0 | 650,000 | 0.00 |
+| `US-ME` | Maine | 772,684 | 750,000 | 1.03 |
+| `US-ID` | Idaho | 363,961 | 805,000 | 0.45 |
+| `US-WV` | West Virginia | 1,020,080 | 860,000 | 1.19 |
+| `US-NE` | Nebraska | 862,230 | 865,000 | 1.00 |
+| `US-NM` | New Mexico | 1,042,194 | 955,000 | 1.09 |
+| `US-UT` | Utah | 1,477,180 | 1,230,000 | 1.20 |
+| `US-KS` | Kansas | 1,013,293 | 1,295,000 | 0.78 |
+| `US-MS` | Mississippi | 1,153,832 | 1,330,000 | 0.87 |
+| `US-NV` | Nevada | 28,401 | 1,330,000 | 0.02 |
+| `US-AR` | Arkansas | 1,775,957 | 1,390,000 | 1.28 |
+| `US-IA` | Iowa | 1,585,872 | 1,440,000 | 1.10 |
+| `US-CT` | Connecticut | 1,188,645 | 1,540,000 | 0.77 |
+| `US-PR` | Puerto Rico | 0 | 1,595,000 | 0.00 |
+| `US-OK` | Oklahoma | 1,483,119 | 1,780,000 | 0.83 |
+| `US-OR` | Oregon | 1,941,920 | 1,860,000 | 1.04 |
+| `US-KY` | Kentucky | 2,446,675 | 2,030,000 | 1.21 |
+| `US-LA` | Louisiana | 539,237 | 2,110,000 | 0.26 |
+| `US-AL` | Alabama | 2,937,524 | 2,330,000 | 1.26 |
+| `US-SC` | South Carolina | 212,291 | 2,450,000 | 0.09 |
+| `US-MN` | Minnesota | 2,273,467 | 2,550,000 | 0.89 |
+| `US-MD` | Maryland | 2,608,910 | 2,560,000 | 1.02 |
+| `US-CO` | Colorado | 2,750,402 | 2,610,000 | 1.05 |
+| `US-WI` | Wisconsin | 2,395,155 | 2,770,000 | 0.86 |
+| `US-MO` | Missouri | 1,692,795 | 2,820,000 | 0.60 |
+| `US-IN` | Indiana | 3,211,256 | 2,980,000 | 1.08 |
+| `US-MA` | Massachusetts | 3,654,445 | 3,040,000 | 1.20 |
+| `US-TN` | Tennessee | 3,928,492 | 3,150,000 | 1.25 |
+| `US-AZ` | Arizona | 3,708,938 | 3,190,000 | 1.16 |
+| `US-WA` | Washington | 3,036,650 | 3,320,000 | 0.91 |
+| `US-VA` | Virginia | 3,867,510 | 3,690,000 | 1.05 |
+| `US-NJ` | New Jersey | 3,753,595 | 3,810,000 | 0.99 |
+| `US-GA` | Georgia | 651,281 | 4,540,000 | 0.14 |
+| `US-MI` | Michigan | 859,075 | 4,620,000 | 0.19 |
+| `US-NC` | North Carolina | 6,098,284 | 4,870,000 | 1.25 |
+| `US-OH` | Ohio | 5,543,918 | 5,290,000 | 1.05 |
+| `US-IL` | Illinois | 4,859,575 | 5,460,000 | 0.89 |
+| `US-PA` | Pennsylvania | 1,163,148 | 5,810,000 | 0.20 |
+| `US-NY` | New York | 6,471,387 | 8,580,000 | 0.75 |
+| `US-FL` | Florida | 12,237,284 | 10,320,000 | 1.19 |
+| `US-TX` | Texas | 12,089,901 | 12,150,000 | 1.00 |
+| `US-CA` | California | 13,611,953 | 14,750,000 | 0.92 |
+
+18 of 52 are under 0.85. New Hampshire, Hawaii and Puerto Rico have no rows at all; Nevada, South Carolina,
+Georgia, Michigan, Pennsylvania, South Dakota and Louisiana are under 0.35. Those are where the direct NAD
+and approved state or county registers matter most.
+
+### Rows that name only a state
+
+24.0M of the 126.2M US rows (all 1.7M of Missouri's but 17,000, and 2.5M of North Carolina's 6.1M) carry a
+single address level, the state. Staging takes it for the region; the city is the row's postal city,
+which 18.7M of them have. A street with neither is keyed by its postcode's area or a map cell and shows
+the municipality its addresses lie in ([pipeline.md](pipeline.md)).
 
 Any additional state or county source added beyond `nad-us` must:
 

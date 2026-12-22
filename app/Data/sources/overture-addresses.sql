@@ -7,6 +7,10 @@
 -- on the country (France has one, the commune). The last level is the locality; with two or more,
 -- the first is the region; with three or more, the second is the district.
 --
+-- In the United States, Canada and Germany the first level is always the state, province or Land, and
+-- a record can stop there: 24.0M of the 126.2M US rows of 2026-11-18.0 name only the state (#22). Such
+-- a level is the region, never the city; the city is the postal city, which most of those rows carry.
+--
 -- Per-record source: schema 2.0 made `sources` a list of per-property entries carrying the
 -- provider, dataset and licence. The entry for the whole feature (empty or NULL `property`) names
 -- the dataset; staging maps it to a DataSource slug (app/Data/sources/overture.ts).
@@ -19,9 +23,9 @@ SELECT
   ) AS source_key,
   id AS source_id,
   country,
-  CASE WHEN len(address_levels) >= 2 THEN nullif(trim(address_levels[1].value), '') END AS region,
+  CASE WHEN len(address_levels) >= 2 OR country IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[1].value), '') END AS region,
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
-  nullif(trim(address_levels[len(address_levels)].value), '') AS locality,
+  CASE WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   nullif(trim(street), '') AS street,

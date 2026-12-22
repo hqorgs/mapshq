@@ -465,7 +465,7 @@ coverage:
     regions_title: 'Regions'
     regions_description: 'Parts of the country whose data differs from the rest.'
     region_coverage_title: 'Coverage by region'
-    region_coverage_description: 'Addresses in the live release against the homes the census counts, least covered first. Above 1, the sources also list businesses or units.'
+    region_coverage_description: 'Addresses in the live release for each home in the official count, lowest first. An apartment building can be one address, so dense cities read low without gaps. Above 1, the sources also list businesses or units.'
     region_name: 'Region'
     region_homes: 'Homes'
     region_ratio: 'Addresses per home'

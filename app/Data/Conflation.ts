@@ -42,9 +42,10 @@ import { freshWriter } from './sink'
 /**
  * Bump when conflated output changes for the same staged input (2: carries
  * `street_alt`, counts street-only rows apart, #26; 3: leaves out a copy of a
- * source that is staged itself, #23).
+ * source that is staged itself, #23; 4: a row without a city is keyed by its
+ * postcode's area or a map cell, #22).
  */
-export const CONFLATION_VERSION = 3
+export const CONFLATION_VERSION = 4
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -68,14 +69,22 @@ export function stagedRowsSql(staged: string, superseded: readonly string[] = []
   return superseded.length ? `(SELECT * FROM ${rows} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : rows
 }
 
-/** Street-key locality of a staged row: the locality, else the postal city. */
-const KEY_LOCALITY = `coalesce(locality, postal_city, '')`
+/** The area a postcode names, without a ZIP's +4 or a Canadian code's block, which one street has many of. */
+const postcodeArea = (postcode: string): string => `regexp_replace(regexp_replace(trim(${postcode}), '^(\\d{5})-?\\d{4}$', '\\1'), '^([A-Za-z]\\d[A-Za-z]) ?\\d[A-Za-z]\\d$', '\\1')`
+
+/**
+ * Street-key locality of a staged row: the locality, else the postal city.
+ * A row with neither (5.3M US rows in Overture 2026-11-18.0) is keyed by its
+ * postcode's area, and without that (1.6M of them) by a cell of a twentieth of a
+ * degree (about 5 km), or every "Main St" of a state would be one street.
+ */
+const keyLocality = (row: string): string => `coalesce(${row}.locality, ${row}.postal_city, ${postcodeArea(`${row}.postcode`)}, 'cell ' || CAST(round(${row}.lat * 20) AS INTEGER) || ' ' || CAST(round(${row}.lon * 20) AS INTEGER), '')`
 
 /** Distinct raw key tuples, numbered, for keying in Bun. */
 export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = []): string {
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
-  FROM (SELECT DISTINCT coalesce(region, '') AS region, ${KEY_LOCALITY} AS locality, coalesce(street, '') AS street FROM ${stagedRowsSql(staged, superseded)})
+  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded)} s)
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
@@ -95,7 +104,7 @@ keyed AS (
   SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
   FROM ${stagedRowsSql(input.staged, input.superseded)} s
   JOIN read_parquet(${quoteSql(input.keys)}) t
-    ON t.region = coalesce(s.region, '') AND t.locality = coalesce(s.locality, s.postal_city, '') AND t.street = coalesce(s.street, '')
+    ON t.region = coalesce(s.region, '') AND t.locality = ${keyLocality('s')} AND t.street = coalesce(s.street, '')
   JOIN ids i ON i.k = t.k
   JOIN src ON src.source_slug = s.source_slug
 ),

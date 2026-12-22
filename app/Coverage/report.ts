@@ -75,7 +75,7 @@ export interface CountryReport {
   adminLevels: string[]
   /** Regions the matrix records separately (German Länder), with their expected level. */
   regions: Array<{ code: string, name: string, expectedLevel: string, note: string | null }>
-  /** The live release's addresses against homes per US state or German Land, least covered first; empty for other countries (#23, #25). */
+  /** The live release's addresses against homes per US state or German Land, lowest first; empty for other countries (#23, #25). */
   regionCoverage: RegionCoverage[]
   /**
    * The coverage round trip of the live release (#43): how many sampled

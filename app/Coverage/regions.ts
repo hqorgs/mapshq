@@ -49,7 +49,7 @@ const BASELINES: Readonly<Record<string, RegionBaseline>> = {
 /** The countries measured by region. */
 export const REGION_COUNTRIES = Object.keys(BASELINES)
 
-/** Every region of `country`, the least covered first; null for a country without baselines. */
+/** Every region of `country`, the lowest first; null for a country without baselines. */
 export function regionCoverage(country: string, counts: Readonly<Record<string, number>>): RegionCoverage[] | null {
   const baseline = BASELINES[country.toUpperCase()]
   if (!baseline)

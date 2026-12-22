@@ -150,6 +150,22 @@ describe('staging schema (#21)', () => {
     expect(row).toEqual({ region: 'Berlin', district: 'Mitte', locality: 'Berlin' })
   })
 
+  it('takes a US record\'s only address level for its state, never its city', async () => {
+    const file = join(root, 'us-levels.parquet')
+    await writeOverture(file, [
+      ['u1', 'US', 'Main St', '1', ['NC'], 'us/test', -79.05, 35.91],
+      ['u2', 'US', 'Main St', '2', ['NC', 'CARRBORO'], 'us/test', -79.07, 35.91],
+      ['f1', 'FR', 'Rue de la Paix', '1', ['Paris'], 'fr/75/statewide', 2.3315, 48.869],
+    ])
+    const us: SourceMapping = { ...overture, sourceSlugs: country => [{ pattern: '*', slug: country === 'US' ? 'overture-us-nad' : 'overture-fr' }] }
+    const levels = async (country: string) => {
+      const { report } = await stageCountry({ mapping: us, country, version: '2026-11-18.0', blockedSlugs: [], buildDir: join(root, 'build-levels'), input: file })
+      return await Array.fromAsync(duckdbRows(`SELECT region, locality FROM '${report.file}' ORDER BY source_id`))
+    }
+    expect(await levels('US')).toEqual([{ region: 'NC', locality: null }, { region: 'NC', locality: 'CARRBORO' }])
+    expect(await levels('FR')).toEqual([{ region: null, locality: 'Paris' }])
+  })
+
   it('is resumable: a staged country is skipped on rerun', async () => {
     const dir = join(root, 'build-c')
     const first = await stageCountry({ ...base, buildDir: dir, input })

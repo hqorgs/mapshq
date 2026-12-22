@@ -465,7 +465,7 @@ coverage:
     regions_title: 'Regionen'
     regions_description: 'Landesteile, deren Daten sich vom Rest unterscheiden.'
     region_coverage_title: 'Abdeckung nach Region'
-    region_coverage_description: 'Adressen im aktiven Release im Verhältnis zu den amtlich gezählten Wohnungen oder Haushalten, die geringste Abdeckung zuerst. Über 1 führen die Quellen auch Geschäfte oder Einheiten.'
+    region_coverage_description: 'Adressen im aktiven Release je amtlich gezähltem Haushalt, der niedrigste Wert zuerst. Ein Mehrfamilienhaus kann eine einzige Adresse sein, daher liegen dichte Städte niedrig, ohne dass etwas fehlt. Über 1 führen die Quellen auch Geschäfte oder Einheiten.'
     region_name: 'Region'
     region_homes: 'Haushalte'
     region_ratio: 'Adressen je Haushalt'

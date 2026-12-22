@@ -52,8 +52,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26). */
-export const CLUSTERING_VERSION = 7
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22). */
+export const CLUSTERING_VERSION = 8
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -350,7 +350,8 @@ export function toDocument(row: DocumentRow): StreetImportDocument {
   const profile = profileFor(row.country)
   const display = (row.street ?? '').trim()
   const village = display === ''
-  const dLocality = row.locality ?? row.postal_cities?.[0] ?? ''
+  // A source that names no city at all: the municipality the street's points lie in (#29).
+  const dLocality = row.locality ?? row.postal_cities?.[0] ?? row.municipalities?.[0] ?? ''
   let name: string
   let alt: string[]
   if (village) {

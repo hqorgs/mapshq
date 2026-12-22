@@ -84,7 +84,7 @@ TO '${join(shpDir, `${name}.shp`)}' (FORMAT GDAL, DRIVER 'ESRI Shapefile');`)
 }
 
 /** (id, region, locality, postcode, street, number, lat, lon) */
-type Row = [string, string, string, string, string, string, number, number]
+type Row = [string, string, string | null, string | null, string, string, number, number]
 
 const ROWS: Row[] = [
   // Dorchester, a postal community inside Boston.
@@ -99,6 +99,12 @@ const ROWS: Row[] = [
   // Harvard St: one address in ten over the line (10%), too few to name Boston.
   ...Array.from({ length: 9 }, (_, i): Row => [`h${i}`, 'MA', 'BROOKLINE', '02446', 'Harvard St', String(100 + 2 * i), 42.3200 + i * 0.0002, -71.1200]),
   ['h9', 'MA', 'BROOKLINE', '02446', 'Harvard St', '300', 42.3200, -71.0990],
+  // A source that names no city (#22): one street per ZIP code, whatever its +4, not one per state.
+  ['m1', 'MA', null, '02122-1001', 'Elm St', '1', 42.3010, -71.0600],
+  ['m2', 'MA', null, '02122', 'Elm St', '3', 42.3012, -71.0602],
+  ['m3', 'MA', null, '02446', 'Elm St', '1', 42.3400, -71.1200],
+  ['m4', 'MA', null, null, 'Oak St', '1', 42.3400, -71.1200],
+  ['m5', 'MA', null, null, 'Oak St', '1', 42.3010, -71.0600],
   // Outside every place.
   ['r1', 'MA', 'PLAINFIELD', '01070', 'Rural Rd', '5', 42.5000, -72.9000],
   // Inside the balance of Nashville, and inside a county-only government.
@@ -168,7 +174,7 @@ describe('the locality table and clustering (#29)', () => {
   })
 
   it('reports what it read and placed', () => {
-    expect(report).toMatchObject({ country: 'US', source: 'tiger-us', version: '2026', areas: 4, named: 3, addresses: ROWS.length, inArea: ROWS.length - 2, streets: 6, streetsNamed: 4 })
+    expect(report).toMatchObject({ country: 'US', source: 'tiger-us', version: '2026', areas: 4, named: 3, addresses: ROWS.length, inArea: ROWS.length - 2, streets: 10, streetsNamed: 8 })
     expect(report.conflatedSha256).toMatch(/^[0-9a-f]{64}$/)
     expect(JSON.parse(readFileSync(localityReportFile(root, 'US'), 'utf8'))).toEqual(report)
   })
@@ -185,6 +191,14 @@ describe('the locality table and clustering (#29)', () => {
     expect(docs.find(d => d.d_street === 'Beacon St')!.locality).toEqual(expect.arrayContaining(['brookline', 'boston']))
     expect(docs.find(d => d.d_street === 'Harvard St')!.locality).not.toContain('boston')
     expect(docs.find(d => d.d_street === 'Rural Rd')!.locality).toEqual(['plainfield'])
+  })
+
+  it('names a street its source gives no city for by the municipality it lies in', async () => {
+    const elms = readDocs(countryDocsFile(root, 'US')).filter(d => d.d_street === 'Elm St')
+    expect(elms.map(d => [d.d_locality, d.n_addr, d.region]).sort()).toEqual([['Boston', 2, ['ma']], ['Brookline', 1, ['ma']]])
+    const oaks = readDocs(countryDocsFile(root, 'US')).filter(d => d.d_street === 'Oak St')
+    expect(oaks.map(d => d.d_locality).sort()).toEqual(['Boston', 'Brookline'])
+    expect(elms.find(d => d.d_locality === 'Boston')!.locality).toContain('boston')
   })
 
   it('reclusters when the table changes, and only then', async () => {

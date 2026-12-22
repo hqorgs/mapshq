@@ -159,7 +159,9 @@ The release's manifest, the release gate and publication to the artifacts bucket
 
 - **Street id.** `COUNTRY|region|locality|street`, each part folded by `foldText`, hashed with
   XXH64 to 63 bits (`app/Data/StreetKey.ts`). The key is built in Bun, never in SQL, so build and
-  API fold alike. Locality is the staged locality, or the postal city when a source has none.
+  API fold alike. Locality is the staged locality, or the postal city when a source has none,
+  or the postcode's area (a ZIP without its +4) when it has neither, or a map cell of a twentieth of a
+  degree when it has no postcode either.
   The same inputs always give the same ids, and an unchanged street keeps its id across source
   releases because nothing but its own name and place enters the key.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's

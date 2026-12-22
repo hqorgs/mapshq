@@ -1,6 +1,7 @@
 import type { StageReport } from '../Data/Staging'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
+import { B0_TOLERANCE, rowsAgainstB0 } from '../Data/b0'
 import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress, sourceCacheDir } from '../Data/BuildProgress'
 import { requireMappingForSource } from '../Data/sources'
 import { stageCountry } from '../Data/Staging'
@@ -75,6 +76,9 @@ export default new Job({
         reports.push(report)
         const drops = Object.entries(report.dropped).map(([reason, n]) => `${reason} ${n.toLocaleString()}`).join(', ')
         log.info(`[job] StageSourceJob ${mapping.name} ${country}${skipped ? ' (already staged, skipped)' : ''}: ${report.rowsBefore.toLocaleString()} rows before filtering, ${report.rowsStaged.toLocaleString()} staged; dropped ${drops}`)
+        const drift = rowsAgainstB0(report)
+        if (drift !== undefined && Math.abs(drift) > B0_TOLERANCE)
+          log.warn(`[job] StageSourceJob ${country} read ${(drift * 100).toFixed(1)}% ${drift < 0 ? 'fewer' : 'more'} rows than B0 counted in the same Overture release (docs/benchmarks/b0.md); within ${B0_TOLERANCE * 100}% is expected (#22)`.replace('read -', 'read '))
       }
     }
     catch (error) {
