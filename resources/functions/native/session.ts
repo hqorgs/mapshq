@@ -83,6 +83,7 @@ export function createStudioApi(
   return nativeApi<StudioSession>({
     baseUrl: options.baseUrl ?? studioBaseUrl(),
     session,
+    csrf: '/api/csrf-token',
     onUnauthorized: options.onUnauthorized,
   })
 }

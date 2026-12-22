@@ -121,7 +121,12 @@ describe('MapsHQ mobile companion app (#137)', () => {
       appURL: 'https://mapshq.org',
       apiBase: 'https://mapshq.org',
       api: (path, init) => {
+        if (path === '/api/csrf-token')
+          return { token: 'csrf-1' }
         if (path === '/login' && init.method === 'POST') {
+          // The server refuses a write that arrives without the token it handed out.
+          if (new Headers(init.headers as Record<string, string>).get('X-CSRF-Token') !== 'csrf-1')
+            return status(403, { error: 'CSRF token mismatch' })
           return { token: 'tok-mob-2', user: { email: 'dev@mapshq.test' } }
         }
         return status(404)

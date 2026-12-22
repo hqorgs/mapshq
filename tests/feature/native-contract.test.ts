@@ -1,8 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { generateTwoFactorToken } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
+import { actingAs } from '@stacksjs/testing'
 import { flushUsage } from '../../app/Billing/meter'
 import { clearUsageCache } from '../../app/Billing/usage'
 import { MAX_RESULTS } from '../../resources/functions/playground/request'
@@ -26,7 +28,7 @@ describe('Studio search screens on the real API', () => {
   }
 
   beforeAll(async () => {
-    const bundle = await compileStudio('Playground', 'QuickGeocode', 'Overview', 'SignIn')
+    const bundle = await compileStudio('Playground', 'QuickGeocode', 'Overview', 'SignIn', 'Main')
     expect(bundle.errors).toEqual([])
     code = bundle.code
     team = await studioTeam('native-contract')
@@ -159,6 +161,55 @@ describe('Studio search screens on the real API', () => {
     view.resume()
     await view.waitFor(() => view.requests.length > before, 'refreshed on focus')
   }, 30_000)
+
+  it('SignIn: signs in, says why it cannot, and asks a two-factor account for its code', async () => {
+    const PASSWORD = 'correct horse battery staple'
+    const signIn = async () => {
+      const { view } = mountStudio(code, 'SignIn', team.user, { signedOut: true })
+      await view.settle()
+      return view
+    }
+    const fill = (view: Awaited<ReturnType<typeof signIn>>, password: string) => {
+      view.type(view.byTestID('signin-email')!, 'studio@native-contract.test')
+      view.type(view.byTestID('signin-password')!, password)
+      view.press(view.byTestID('signin-submit')!)
+    }
+    const stored = (view: Awaited<ReturnType<typeof signIn>>) => JSON.parse(view.secureStorage['mapshq.session'] ?? 'null') as { token: string, email: string } | null
+
+    const plain = await signIn()
+    fill(plain, 'not the password')
+    await plain.waitFor(() => plain.byTestID('signin-error') !== undefined, 'wrong password explained')
+    expect(plain.texts()).toContain('Invalid email or password.')
+    expect(stored(plain)).toBeNull()
+    fill(plain, PASSWORD)
+    await plain.waitFor(() => plain.replaced.includes('Main'), 'signed in')
+    expect(stored(plain)).toMatchObject({ email: 'studio@native-contract.test' })
+    plain.unmount()
+
+    const { secret } = await (await actingAs(team.user).post('/generate-two-factor-secret', {})).json() as { secret: string }
+    const enabled = await actingAs(team.user).post('/enable-two-factor', { code: await generateTwoFactorToken(secret) })
+    const { recoveryCodes } = await enabled.json() as { recoveryCodes: string[] }
+
+    const protectedView = await signIn()
+    fill(protectedView, PASSWORD)
+    await protectedView.waitFor(() => protectedView.byTestID('signin-code') !== undefined, 'code asked for')
+    expect(protectedView.replaced).toEqual([])
+    expect(stored(protectedView)).toBeNull()
+    expect(protectedView.byTestID('signin-password')).toBeUndefined()
+
+    // A refused code uses up its challenge: back to the password, saying so.
+    protectedView.type(protectedView.byTestID('signin-code')!, 'wrong-code-0000')
+    protectedView.press(protectedView.byTestID('signin-submit')!)
+    await protectedView.waitFor(() => protectedView.byTestID('signin-password') !== undefined, 'back to the password')
+    expect(protectedView.texts()).toContain('That code was not accepted. Sign in again to get a new try.')
+
+    fill(protectedView, PASSWORD)
+    await protectedView.waitFor(() => protectedView.byTestID('signin-code') !== undefined, 'code asked for again')
+    protectedView.type(protectedView.byTestID('signin-code')!, recoveryCodes[0]!)
+    protectedView.press(protectedView.byTestID('signin-submit')!)
+    await protectedView.waitFor(() => protectedView.replaced.includes('Main'), 'signed in with the code')
+    expect(stored(protectedView)?.token).toBeTruthy()
+  }, 60_000)
 
   it('says what the server said when it refuses, and what to do without a key', async () => {
     await db.updateTable('teams').set({ terms_version: null, terms_accepted_at: null } as never).where('id', '=', team.teamId).execute()

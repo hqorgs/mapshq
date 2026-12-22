@@ -42,7 +42,8 @@ Output lands in `storage/framework/desktop/macos/`.
 - `resources/native/QuickGeocode.stx`: Menu-bar status item popover summoned by a configurable global hotkey (`cmd+shift+space`)
 - `resources/native/Settings.stx`: Software updates, account summary, API base URL, sign-out, and Quick Geocode preferences
 
-Accounts whose only second factor is a passkey need to add an authenticator app
+Signing in needs a CSRF token, which the app fetches from `/api/csrf-token`. Every later request carries the
+bearer token and no cookies. Accounts whose only second factor is a passkey need to add an authenticator app
 on the web first.
 
 ## Releases
