@@ -10,6 +10,7 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
 import Team from '../../../app/Models/Team'
+import { teamHeaders } from '../../fixtures/team'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -282,7 +283,7 @@ describe('a team that requires two-factor authentication (#72)', () => {
     }
 
     // The overview's usage, and the framework's people routes for this team.
-    const inTeam = () => actingAs(eve).withHeaders({ Cookie: `active_team=${teamId}` })
+    const inTeam = () => actingAs(eve).withHeaders(teamHeaders(teamId))
     for (const path of ['/api/usage', '/api/team/settings', `/api/teams/${teamId}/people`]) {
       const refused = await inTeam().get(path)
       expect(refused.status).toBe(403)
@@ -299,7 +300,7 @@ describe('a team that requires two-factor authentication (#72)', () => {
 
     // Switching to another team that does not require it changes nothing for this one.
     const other = await teamOf({ owner: eve })
-    const inOther = () => actingAs(eve).withHeaders({ Cookie: `active_team=${other}` })
+    const inOther = () => actingAs(eve).withHeaders(teamHeaders(other))
     expect((await inOther().get(`/api/teams/${teamId}/people`)).status).toBe(403)
     // ...while the other team's own people, and its usage, are hers to see.
     expect((await inOther().get(`/api/teams/${other}/people`)).status).toBe(200)
@@ -314,7 +315,7 @@ describe('a team that requires two-factor authentication (#72)', () => {
 
     await addPasskey(eve)
     expect((await actingAs(eve).get(`/api/teams/${teamId}/people`)).status).toBe(200)
-    expect((await actingAs(eve).withHeaders({ Cookie: `active_team=${teamId}` }).get('/api/usage')).status).toBe(200)
+    expect((await actingAs(eve).withHeaders(teamHeaders(teamId)).get('/api/usage')).status).toBe(200)
   })
 
   it('can be turned off again', async () => {

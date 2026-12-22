@@ -22,6 +22,7 @@ import {
   transferCandidates,
 } from '../../../resources/components/SettingsApi'
 import { clientData } from './client-data'
+import { teamHeaders } from '../../fixtures/team'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -417,7 +418,7 @@ describe('settings pages (#125): the MapsHQ endpoints behind them, per role', ()
 
     // Seen from the other team, where they own it: the same choice, and the two
     // service-stopping notices locked on.
-    const there = await (await actingAs(both).withHeaders({ Cookie: `active_team=${globex.id}` }).get('/api/account/notifications')).json() as { data: any[] }
+    const there = await (await actingAs(both).withHeaders(teamHeaders(globex.id)).get('/api/account/notifications')).json() as { data: any[] }
     expect(there.data.find(n => n.notice === 'usage_warning')).toMatchObject({ enabled: false, applies: true, locked: false })
     expect(there.data.find(n => n.notice === 'payment_failed')).toMatchObject({ locked: true })
 

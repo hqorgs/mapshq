@@ -9,6 +9,7 @@ import { clearUsageCache } from '../../../app/Billing/usage'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import { freshBillingState } from '../../fixtures/billing'
 import { startFakeStripe } from '../../fixtures/stripe'
+import { teamHeaders } from '../../fixtures/team'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -130,7 +131,7 @@ describe('billing page (#123)', () => {
     await TeamMember.create({ team_id: second.id, user_id: acme.owner.id, role: 'owner', status: 'active' })
     await recordTermsAcceptance(second.id, currentTermsVersion())
     invalidateEntitlements({ type: 'team', id: second.id })
-    const asSecond = () => actingAs(acme.owner).withHeaders({ Cookie: `active_team=${second.id}` })
+    const asSecond = () => actingAs(acme.owner).withHeaders(teamHeaders(second.id))
 
     const started = await (await asSecond().post('/api/billing/checkout', { plan: 'mapshq_pro_monthly' })).json() as { data: { id: string } }
     const theirs = String(stripeFake.sessions.get(started.data.id)!.customer)

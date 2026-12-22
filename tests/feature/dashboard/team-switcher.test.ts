@@ -56,7 +56,7 @@ describe('team switcher (#125): rendering', () => {
   })
 
   it('lists each team with the role held in it and marks the current one', () => {
-    expect(component).toContain('<div :for="item in list()" class="contents">')
+    expect(component).toContain('<div :for="item in list()" :key="item.id" class="contents">')
     expect(component).toContain('{{ roleLabel(item.role) }}')
     expect(component).toContain('<span :if="item.current" class="shrink-0 size-4 text-accent i-hugeicons-tick-02" aria-label="Current team"></span>')
     expect(component).toContain('if (item.current || switching())')

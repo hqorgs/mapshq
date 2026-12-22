@@ -3,6 +3,7 @@ import { actingAs, featureTest } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { currentTermsVersion, recordTermsAcceptance } from '../../../app/Legal/terms'
 import Project from '../../../app/Models/Project'
+import { teamHeaders } from '../../fixtures/team'
 
 // Framework models, as shipped (#69 uses them unchanged).
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
@@ -103,9 +104,11 @@ describe('projects (#69)', () => {
     await TeamMember.create({ team_id: bobTeam.team_id, user_id: alice.id, role: 'member', status: 'active' })
     const switched = await actingAs(alice).post(`/api/teams/${bobTeam.team_id}/switch`)
     expect(switched.status).toBe(200)
-    const cookie = switched.headers.get('set-cookie') ?? ''
-    expect(cookie).toContain('=')
-    const created = await actingAs(alice).withHeaders({ cookie: cookie.split(';')[0]! }).post('/api/projects', { name: 'Shared' })
+    // The switch pins the team in a cookie, which the browser sends back.
+    const pinned = switched.headers.getSetCookie().find(c => c.startsWith('active_team='))
+    expect(pinned).toBeDefined()
+    const headers = teamHeaders(pinned!.split(';')[0]!.slice('active_team='.length))
+    const created = await actingAs(alice).withHeaders(headers).post('/api/projects', { name: 'Shared' })
     expect(created.status).toBe(201)
     expect((await Project.where('slug', 'shared').first())?.team_id).toBe(bobTeam.team_id)
     // A team she is not in cannot be switched to.
