@@ -19,6 +19,7 @@ export default {
     nativeScreensDir: 'resources/native',
     nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings', 'QuickGeocode'],
     initialScreen: 'Main',
+    nativeApp: 'resources/native/app.ts',
     assets: { sidebar: 'resources/desktop/sidebar' },
     maps: true,
     shareStorage: { auth_token: 'auth.token' },

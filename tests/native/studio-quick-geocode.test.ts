@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
+import studioApp from '../../resources/native/app'
 
 const ROOT = join(import.meta.dir, '..', '..')
 
@@ -53,6 +54,7 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
     const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-qg-2', email: 'ops@mapshq.org' }) }
     const registered: Array<[string, string]> = []
     const unregistered: string[] = []
+    let taken = false
 
     const settings = mountNativeScreen(bundleCode, 'Settings', {
       platform: 'macos',
@@ -67,7 +69,12 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
         desktop: {
           shortcuts: {
             unregister: async (id: string) => { unregistered.push(id); return true },
-            register: async (id: string, accel: string) => { registered.push([id, accel]); return { id, accelerator: accel } },
+            register: async (id: string, accel: string) => {
+              if (taken)
+                throw new Error(`${accel} is already used by another app.`)
+              registered.push([id, accel])
+              return { id, accelerator: accel }
+            },
           },
         },
       },
@@ -77,8 +84,14 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
     settings.type(settings.byTestID('settings-hotkey')!, 'cmd+alt+g')
     settings.press(settings.byTestID('settings-save')!)
     await settings.waitFor(() => registered.length > 0, 'Global hotkey re-registered live')
-    expect(unregistered).toContain('summon-quick-geocode')
-    expect(registered[0]).toEqual(['summon-quick-geocode', 'cmd+alt+g'])
+    expect(registered).toEqual([['summon-quick-geocode', 'cmd+alt+g']])
+
+    // A combination another app holds is refused, and the working one is never given up for it.
+    taken = true
+    settings.type(settings.byTestID('settings-hotkey')!, 'cmd+space')
+    settings.press(settings.byTestID('settings-save')!)
+    await settings.waitFor(() => String(settings.byTestID('settings-notice')?.children[0] ?? '').includes('already used'), 'refusal shown')
+    expect(unregistered).toEqual([])
   }, 30_000)
 
   it('shows the system launch-at-login state and applies a change on save', async () => {
@@ -124,4 +137,99 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
     await settings.waitFor(() => String(settings.byTestID('settings-notice')?.children[0] ?? '').includes('Login Items'), 'approval note shown')
     settings.unmount()
   }, 30_000)
+})
+
+/** The parts of `craft.desktop` the app script uses, behaving as Craft's host does. */
+function fakeHost(options: { hotkey?: string, taken?: boolean } = {}) {
+  const calls: string[] = []
+  const posted: unknown[] = []
+  let shown = false
+  let accelerator = 'cmd+shift+space'
+  let onShortcut: ((event: { id: string, accelerator: string }) => void) | undefined
+  let onCommand: ((id: string) => void) | undefined
+  const craft = {
+    storage: { get: async () => options.hotkey ? { hotkey: options.hotkey } : null },
+    desktop: {
+      quit: async () => { calls.push('quit'); return true },
+      closeWindow: async () => { calls.push('closeWindow') },
+      openWindow: async (window: { name: string, route: string }) => { calls.push(`open ${window.name} ${window.route}`); return { name: window.name } },
+      post: async (message: unknown) => { posted.push(message); return true },
+      onCommand: (callback: (id: string) => void) => { onCommand = callback; return () => { onCommand = undefined } },
+      onGlobalShortcut: (callback: typeof onShortcut) => { onShortcut = callback; return () => { onShortcut = undefined } },
+      shortcuts: {
+        register: async (id: string, next: string) => {
+          if (options.taken)
+            throw new Error(`${next} is already used by another app.`)
+          accelerator = next
+          return { id, accelerator }
+        },
+      },
+      statusItem: {
+        list: async () => [{ id: 'quick-geocode', shown }],
+        show: async () => { shown = true; return true },
+        hide: async () => { shown = false; return true },
+      },
+    },
+  }
+  return {
+    craft: craft as unknown as Parameters<typeof studioApp>[0],
+    calls,
+    posted,
+    isShown: () => shown,
+    accelerator: () => accelerator,
+    listening: () => Boolean(onShortcut || onCommand),
+    press: async (id: string) => { onShortcut?.({ id, accelerator }); await Bun.sleep(0) },
+    command: async (id: string) => { onCommand?.(id); await Bun.sleep(0) },
+  }
+}
+
+describe('MapsHQ Studio app script (#132, #136)', () => {
+  it('is the app the build runs for its whole life', async () => {
+    expect(desktopConfig.macos?.nativeApp).toBe('resources/native/app.ts')
+    const bundle = await compileNativeBundle({
+      screens: { SignIn: join(ROOT, 'resources/native/SignIn.stx') },
+      initialScreen: 'SignIn',
+      app: join(ROOT, desktopConfig.macos!.nativeApp!),
+    })
+    expect(bundle.diagnostics.filter((d: { level?: string }) => d.level === 'error')).toEqual([])
+    expect(bundle.code).toContain('mapshq:open-section')
+  }, 30_000)
+
+  it('opens Quick Geocode on the hotkey and closes it on the next press', async () => {
+    const host = fakeHost()
+    await studioApp(host.craft)
+    await host.press('summon-quick-geocode')
+    expect(host.isShown()).toBe(true)
+    await host.press('summon-quick-geocode')
+    expect(host.isShown()).toBe(false)
+    await host.press('some-other-shortcut')
+    expect(host.isShown()).toBe(false)
+  })
+
+  it('registers the saved hotkey at launch, and keeps the default when it is taken', async () => {
+    const saved = fakeHost({ hotkey: 'cmd+alt+g' })
+    await studioApp(saved.craft)
+    expect(saved.accelerator()).toBe('cmd+alt+g')
+
+    const taken = fakeHost({ hotkey: 'cmd+alt+g', taken: true })
+    const stop = await studioApp(taken.craft)
+    expect(taken.accelerator()).toBe('cmd+shift+space')
+    await taken.press('summon-quick-geocode')
+    expect(taken.isShown()).toBe(true)
+
+    stop?.()
+    expect(taken.listening()).toBe(false)
+  })
+
+  it('answers every entry of the menu-bar item\'s menu', async () => {
+    const ids = desktopConfig.macos!.statusItems![0]!.menu!.flatMap(item => 'id' in item && item.id ? [item.id] : [])
+    expect(ids).toEqual(['open-studio', 'settings', 'quit'])
+    const host = fakeHost()
+    await studioApp(host.craft)
+    for (const id of ids)
+      await host.command(id)
+    // Quit ends the app; closing the window would leave it running in the menu bar.
+    expect(host.calls).toEqual(['open main Main', 'open main Main', 'quit'])
+    expect(host.posted).toEqual([{ type: 'mapshq:open-section', section: 'Settings' }])
+  })
 })

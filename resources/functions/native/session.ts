@@ -32,6 +32,9 @@ export const DEFAULT_QUICK_GEOCODE_PREFS: QuickGeocodePrefs = {
 
 const PREFS_KEY = 'mapshq.studio.quick_geocode_prefs'
 
+/** The global shortcut's id in `config/desktop.ts`. */
+export const QUICK_GEOCODE_SHORTCUT = 'summon-quick-geocode'
+
 /** Returns the Craft bridge when inside a native screen, or null in tests/web. */
 export function getStudioCraft(): NativeCraft | null {
   return isNativeScreen() ? nativeCraft('MapsHQ Studio') : null
@@ -84,13 +87,30 @@ export function createStudioApi(
   })
 }
 
-export interface SignInResult {
-  session: StudioSession
+/** A finished sign-in, or the challenge an account with two-factor sign-in answers with a code. */
+export type SignInResult = { session: StudioSession } | { challenge: string }
+
+interface TokenAnswer {
+  token?: string
+  access_token?: string
+  user?: { email?: string, name?: string }
+  requires_two_factor?: boolean
+  challenge_token?: string
+}
+
+async function storeSignIn(answer: TokenAnswer, email: string, session: KeychainSession<StudioSession>): Promise<StudioSession> {
+  const token = answer.access_token || answer.token
+  if (!token)
+    throw new Error('The server did not return a session token.')
+  const stored: StudioSession = { token, email: answer.user?.email ?? email.trim(), name: answer.user?.name ?? undefined }
+  await session.set(stored)
+  return stored
 }
 
 /**
- * Signs in against the existing Stacks `/login` token endpoint, persists the
- * session in the macOS Keychain, and returns the stored session.
+ * Signs in at Stacks' `/login` and stores the session in the Keychain. An
+ * account with two-factor sign-in gets a challenge instead, for
+ * `verifyStudioCode`; nothing is stored until that succeeds.
  */
 export async function signInStudio(
   email: string,
@@ -98,25 +118,25 @@ export async function signInStudio(
   session: KeychainSession<StudioSession> = createStudioSession(),
   api: NativeApi = createStudioApi(session),
 ): Promise<SignInResult> {
-  const payload = await api.post<{
-    token?: string
-    access_token?: string
-    data?: { token?: string, user?: { email?: string, name?: string } }
-    user?: { email?: string, name?: string }
-  }>('/login', { email: email.trim(), password }, { anonymous: true })
+  const answer = await api.post<TokenAnswer>('/login', { email: email.trim(), password }, { anonymous: true })
+  if (answer.requires_two_factor && answer.challenge_token)
+    return { challenge: answer.challenge_token }
+  return { session: await storeSignIn(answer, email, session) }
+}
 
-  const token = payload.token || payload.access_token || payload.data?.token
-  if (!token)
-    throw new Error('The server did not return a session token.')
-
-  const user = payload.user ?? payload.data?.user
-  const stored: StudioSession = {
-    token,
-    email: user?.email ?? email.trim(),
-    name: user?.name ?? undefined,
-  }
-  await session.set(stored)
-  return { session: stored }
+/**
+ * Finishes a two-factor sign-in with an authenticator or recovery code. The
+ * challenge works once: after a wrong code, sign in with the password again.
+ */
+export async function verifyStudioCode(
+  challenge: string,
+  code: string,
+  email: string,
+  session: KeychainSession<StudioSession> = createStudioSession(),
+  api: NativeApi = createStudioApi(session),
+): Promise<StudioSession> {
+  const answer = await api.post<TokenAnswer>('/verify-two-factor-login', { challenge_token: challenge, code: code.trim() }, { anonymous: true })
+  return await storeSignIn(answer, email, session)
 }
 
 /** Clears the Keychain session and notifies the server when possible. */
@@ -134,8 +154,7 @@ export async function signOutStudio(
 }
 
 /** Loads Quick Geocode preferences from native storage. */
-export async function loadQuickGeocodePrefs(): Promise<QuickGeocodePrefs> {
-  const craft = getStudioCraft()
+export async function loadQuickGeocodePrefs(craft: Pick<NativeCraft, 'storage'> | null = getStudioCraft()): Promise<QuickGeocodePrefs> {
   const saved = await craft?.storage?.get<Partial<QuickGeocodePrefs>>(PREFS_KEY)
   return { ...DEFAULT_QUICK_GEOCODE_PREFS, ...(saved ?? {}) }
 }
@@ -144,6 +163,19 @@ export async function loadQuickGeocodePrefs(): Promise<QuickGeocodePrefs> {
 export async function saveQuickGeocodePrefs(prefs: QuickGeocodePrefs): Promise<void> {
   const craft = getStudioCraft()
   await craft?.storage?.set(PREFS_KEY, prefs)
+}
+
+/**
+ * Registers the Quick Geocode hotkey, replacing the current one. Rejects with
+ * a readable message when macOS or another app holds the combination, and the
+ * hotkey that was active stays active. False where the host has no shortcuts.
+ */
+export async function registerQuickGeocodeHotkey(craft: NativeCraft | null, hotkey: string): Promise<boolean> {
+  const shortcuts = craft?.desktop?.shortcuts
+  if (!shortcuts)
+    return false
+  await shortcuts.register(QUICK_GEOCODE_SHORTCUT, hotkey)
+  return true
 }
 
 /** Extracts string text from a native TextInput event or raw value. */

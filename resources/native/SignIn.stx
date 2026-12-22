@@ -1,5 +1,5 @@
 <script client>
-import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen } from '../functions/native/session'
+import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen, verifyStudioCode } from '../functions/native/session'
 
 const session = createStudioSession()
 const api = createStudioApi(session)
@@ -8,6 +8,46 @@ const email = state('')
 const password = state('')
 const submitting = state(false)
 const errorMessage = state('')
+// Set while an account with two-factor sign-in owes its code.
+const challenge = state('')
+const code = state('')
+
+function enterStudio(): void {
+  password.set('')
+  getStudioCraft()?.navigation.replace(studioHomeScreen())
+}
+
+function backToPassword(message = ''): void {
+  challenge.set('')
+  code.set('')
+  password.set('')
+  errorMessage.set(message)
+}
+
+async function handleVerifyCode(): Promise<void> {
+  if (code().trim().length < 6) {
+    errorMessage.set('Enter the 6-digit code from your authenticator app, or a recovery code.')
+    return
+  }
+  submitting.set(true)
+  errorMessage.set('')
+  try {
+    await verifyStudioCode(challenge(), code(), email(), session, api)
+    enterStudio()
+  }
+  catch (err) {
+    // A challenge works once, so a refused code starts again from the password.
+    if (err instanceof NativeApiError && err.status === 401)
+      backToPassword('That code was not accepted. Sign in again to get a new try.')
+    else if (err instanceof NativeApiError && err.status === 429)
+      errorMessage.set('Too many sign-in attempts. Please wait a moment and try again.')
+    else
+      errorMessage.set(err instanceof Error ? err.message : 'Unable to sign in.')
+  }
+  finally {
+    submitting.set(false)
+  }
+}
 
 async function handleSignIn(): Promise<void> {
   if (!email().trim() || !password()) {
@@ -17,12 +57,17 @@ async function handleSignIn(): Promise<void> {
   submitting.set(true)
   errorMessage.set('')
   try {
-    await signInStudio(email(), password(), session, api)
-    getStudioCraft()?.navigation.replace(studioHomeScreen())
+    const answer = await signInStudio(email(), password(), session, api)
+    if ('challenge' in answer)
+      challenge.set(answer.challenge)
+    else
+      enterStudio()
   }
   catch (err) {
     if (err instanceof NativeApiError && err.status === 401)
       errorMessage.set('Invalid email or password.')
+    else if (err instanceof NativeApiError && (err.body as { requires_passkey?: boolean } | null)?.requires_passkey)
+      errorMessage.set('This account signs in with a passkey, which the app cannot use yet. Add an authenticator app in your security settings on the web, then sign in here.')
     else if (err instanceof NativeApiError && err.status === 429)
       errorMessage.set('Too many sign-in attempts. Please wait a moment and try again.')
     else
@@ -54,7 +99,7 @@ function openWebSignup(): void {
     <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :text="appTitle"></span>
     <span data-native="Text" class="text-sm opacity-75">Sign in with your MapsHQ account. Your session is stored securely on this device.</span>
 
-    <div data-native="View" class="gap-1">
+    <div data-native="View" :if="!challenge()" class="gap-1">
       <span data-native="Text" class="font-medium text-xs">Email</span>
       <input
         data-native="TextInput"
@@ -68,7 +113,7 @@ function openWebSignup(): void {
       />
     </div>
 
-    <div data-native="View" class="gap-1">
+    <div data-native="View" :if="!challenge()" class="gap-1">
       <span data-native="Text" class="font-medium text-xs">Password</span>
       <input
         data-native="TextInput"
@@ -82,6 +127,22 @@ function openWebSignup(): void {
       />
     </div>
 
+    <div data-native="View" :if="challenge()" class="gap-1">
+      <span data-native="Text" class="font-medium text-xs">Authentication code</span>
+      <input
+        data-native="TextInput"
+        testID="signin-code"
+        :value="code()"
+        placeholder="6-digit code or recovery code"
+        autoCapitalize="none"
+        :autoCorrect="false"
+        :autoFocus="true"
+        returnKeyType="go"
+        @input="code.set(nativeInputText($event))"
+        @submit="handleVerifyCode()"
+      />
+    </div>
+
     <span data-native="Text" :if="errorMessage()" testID="signin-error" class="text-red-600 text-sm" :text="errorMessage()"></span>
 
     <button
@@ -89,9 +150,19 @@ function openWebSignup(): void {
       type="button"
       testID="signin-submit"
       :disabled="submitting()"
-      :text="submitting() ? 'Signing in...' : 'Sign in'"
-      @press="handleSignIn()"
+      :text="submitting() ? 'Signing in...' : (challenge() ? 'Verify code' : 'Sign in')"
+      @press="challenge() ? handleVerifyCode() : handleSignIn()"
     >Sign in</button>
+
+    <button
+      data-native="Button"
+      type="button"
+      :if="challenge()"
+      testID="signin-back"
+      :disabled="submitting()"
+      text="Use a different account"
+      @press="backToPassword()"
+    >Use a different account</button>
 
     <a
       data-native="Link"

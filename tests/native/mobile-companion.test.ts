@@ -121,8 +121,9 @@ describe('MapsHQ mobile companion app (#137)', () => {
       appURL: 'https://mapshq.org',
       apiBase: 'https://mapshq.org',
       api: (path, init) => {
-        if (path === '/login' && init.method === 'POST')
+        if (path === '/login' && init.method === 'POST') {
           return { token: 'tok-mob-2', user: { email: 'dev@mapshq.test' } }
+        }
         return status(404)
       },
     })

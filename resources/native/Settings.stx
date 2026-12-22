@@ -1,4 +1,5 @@
 <script client>
+import type { NativeUpdateStatus } from '@stacksjs/stx/native/runtime/craft'
 import type { QuickGeocodePrefs } from '../functions/native/session'
 import {
   createStudioApi,
@@ -7,6 +8,7 @@ import {
   getStudioCraft,
   loadQuickGeocodePrefs,
   nativeInputText,
+  registerQuickGeocodeHotkey,
   saveQuickGeocodePrefs,
   signOutStudio,
   studioBaseUrl,
@@ -131,21 +133,28 @@ async function handleSavePrefs(): Promise<void> {
   }
   await saveQuickGeocodePrefs(next)
 
-  const craft = getStudioCraft()
   let message = 'Preferences saved.'
-  if (craft?.desktop?.shortcuts) {
-    try {
-      await craft.desktop.shortcuts.unregister('summon-quick-geocode')
-      await craft.desktop.shortcuts.register('summon-quick-geocode', next.hotkey)
+  try {
+    if (await registerQuickGeocodeHotkey(getStudioCraft(), next.hotkey))
       message = `Saved preferences. Hotkey active: ${next.hotkey}`
-    }
-    catch (err) {
-      message = err instanceof Error ? err.message : 'Preferences saved, but hotkey could not be registered.'
-    }
+  }
+  catch (err) {
+    message = `Preferences saved, but the hotkey was not changed. ${(err as { message?: string } | null)?.message ?? ''}`.trim()
   }
   const loginNote = await applyLaunchAtLogin(next.launchAtLogin)
   notice.set(loginNote ? `${message} ${loginNote}` : message)
 }
+
+// In-app updates (#139): the host checks at launch and once a day; this shows where it stands.
+const updateStatus = state<NativeUpdateStatus | null>(null)
+
+onMount(async () => {
+  const updater = getStudioCraft()?.updater
+  if (!updater)
+    return
+  onDestroy(updater.onChange(status => updateStatus.set(status)))
+  updateStatus.set(await updater.status())
+})
 
 async function handleSignOut(): Promise<void> {
   await signOutStudio(session, api)
@@ -187,6 +196,16 @@ async function handleSignOut(): Promise<void> {
           <Button testID="settings-signout" title="Sign Out" @press="handleSignOut()" />
         </View>
       </SettingsRow>
+    </SettingsGroup>
+
+    <SettingsGroup header="Updates">
+      <SettingsUpdateRow
+        appName="MapsHQ Studio"
+        :status="updateStatus()"
+        @check="getStudioCraft()?.updater?.check()"
+        @install="getStudioCraft()?.updater?.install()"
+        @relaunch="getStudioCraft()?.updater?.relaunch()"
+      />
     </SettingsGroup>
   </SettingsPane>
 

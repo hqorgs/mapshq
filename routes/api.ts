@@ -297,15 +297,16 @@ route.group({ prefix: '/alerts', middleware: ['auth'] }, () => {
   route.post('/{id}/read', 'Actions/Alerts/MarkAlertReadAction')
 })
 
+// Where the native apps get the CSRF token a sign-in needs (#132): they have
+// no page to have set the cookie. A signed-in request needs none, since it
+// carries the bearer token and no cookies.
+route.get('/csrf-token', 'Actions/Auth/CsrfTokenAction').rateLimit(30, 'minute')
+
 route.group({ prefix: '/devices', middleware: ['auth', 'team', 'terms'] }, () => {
   route.get('/', 'Actions/Device/RegisterDeviceAction')
   route.post('/', 'Actions/Device/RegisterDeviceAction')
   route.delete('/{id}', 'Actions/Device/RegisterDeviceAction')
 })
-
-// MapsHQ Studio signed update feed and download redirect (#139).
-route.get('/desktop/updates.json', 'Actions/Desktop/UpdateFeedAction')
-route.get('/desktop/download', 'Actions/Desktop/UpdateFeedAction')
 
 // Public Theme Gallery: browse built-in, Snazzy Maps, and community themes,
 // submit custom palettes or Snazzy Maps JSON, and upvote favourite themes.

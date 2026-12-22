@@ -92,7 +92,8 @@ describe('MapsHQ Studio native shell (#132)', () => {
     signIn.unmount()
 
     // Simulated restart: mount Main with the persisted Keychain
-    const menusSet: unknown[] = []
+    const menusSet: Array<Array<{ label: string, items: Array<{ id?: string }> }>> = []
+    const listeners: Array<(message: unknown) => void> = []
     const main = mountNativeScreen(bundleCode, 'Main', {
       platform: 'macos',
       secureStorage: persistedKeychain,
@@ -101,9 +102,9 @@ describe('MapsHQ Studio native shell (#132)', () => {
       native: testNativeBridge(persistedKeychain),
       craft: {
         desktop: {
-          setMenus: async (menus: unknown) => { menusSet.push(menus); return true },
+          setMenus: async (menus: (typeof menusSet)[number]) => { menusSet.push(menus); return true },
           onCommand: () => () => {},
-          closeWindow: async () => {},
+          onMessage: (callback: (message: unknown) => void) => { listeners.push(callback); return () => {} },
         },
       },
       api: (path, init) => {
@@ -116,7 +117,10 @@ describe('MapsHQ Studio native shell (#132)', () => {
     expect(main.mutationErrors).toEqual([])
     expect(main.replaced).toEqual([])
     expect(main.texts()).toContain('dev@mapshq.test')
-    expect(menusSet.length).toBeGreaterThan(0)
+    // Craft skips a menu named after the app, which it draws itself: Sign Out has to be in another.
+    expect(menusSet).toHaveLength(1)
+    expect(menusSet[0]!.map(menu => menu.label)).toEqual(['Account', 'Navigate'])
+    expect(menusSet[0]![0]!.items.map(item => item.id)).toEqual(['sign-out'])
 
     // The sidebar lists every section with its own icon, the open one selected
     const sections = ['overview', 'keys', 'playground', 'settings']
@@ -130,6 +134,13 @@ describe('MapsHQ Studio native shell (#132)', () => {
     main.press(main.byTestID('nav-settings')!)
     await main.waitFor(() => main.texts().includes(openSection), 'sidebar selects Settings')
     expect(main.messages.some(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings')).toBe(true)
+
+    // The app script asks for Settings when it is chosen from the app menu or the menu-bar item
+    const opened = () => main.messages.filter(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings').length
+    const before = opened()
+    for (const listener of listeners)
+      listener({ type: 'mapshq:open-section', section: 'Settings' })
+    await main.waitFor(() => opened() === before + 1, 'Settings opened on request')
 
     // Sign out clears Keychain and returns to SignIn
     main.press(main.byTestID('studio-signout')!)

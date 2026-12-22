@@ -63,16 +63,10 @@ onMount(async () => {
   checking.set(false)
 
   await craft?.desktop?.setMenus([
+    // About, Settings and Quit are in the app menu, which Craft draws itself.
     {
-      label: 'MapsHQ Studio',
-      items: [
-        { id: 'about', label: 'About MapsHQ Studio' },
-        { separator: true },
-        { id: 'settings', label: 'Settings...', shortcut: 'cmd+,' },
-        { id: 'sign-out', label: 'Sign Out', shortcut: 'cmd+shift+l' },
-        { separator: true },
-        { id: 'quit', label: 'Quit MapsHQ Studio', shortcut: 'cmd+q' },
-      ],
+      label: 'Account',
+      items: [{ id: 'sign-out', label: 'Sign Out', shortcut: 'cmd+shift+l' }],
     },
     {
       label: 'Navigate',
@@ -85,14 +79,8 @@ onMount(async () => {
   ])
 
   const stopCommand = craft?.desktop?.onCommand((id: string) => {
-    if (id === 'about')
-      void craft.dialog?.alert({ title: 'MapsHQ Studio', message: `Version ${craft.app.version || '0.1.0'}` })
-    else if (id === 'settings')
-      openSectionScreen('Settings')
-    else if (id === 'sign-out')
+    if (id === 'sign-out')
       void handleSignOut()
-    else if (id === 'quit')
-      void craft.desktop?.closeWindow()
     else if (id === 'nav-overview')
       selectSection('Overview')
     else if (id === 'nav-keys')
@@ -101,9 +89,11 @@ onMount(async () => {
       selectSection('Playground')
   })
 
-  const stopShortcut = craft?.desktop?.onGlobalShortcut?.((ev: { id: string }) => {
-    if (ev.id === 'summon-quick-geocode')
-      void craft.desktop?.statusItem?.show('quick-geocode')
+  // The app script (app.ts) answers Settings, from the app menu or the menu-bar item, by asking for the section.
+  const stopSection = craft?.desktop?.onMessage((message) => {
+    const { type, section } = (message ?? {}) as { type?: string, section?: Section }
+    if (type === 'mapshq:open-section' && section && sections.some(s => s.id === section))
+      openSectionScreen(section)
   })
 
   const stopScheme = onDesktopScheme((next) => {
@@ -123,7 +113,7 @@ onMount(async () => {
     stopScheme()
     stopThemeMsg()
     stopCommand?.()
-    stopShortcut?.()
+    stopSection?.()
   })
 })
 </script>

@@ -1,7 +1,7 @@
 import { clearApiKeyCache, createApiKey } from '@stacksjs/auth'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status } from '@stacksjs/stx/native/testing'
-import { actingAs } from '@stacksjs/testing'
+import { actingAs, http } from '@stacksjs/testing'
 import { join } from 'node:path'
 import { currentTermsVersion, recordTermsAcceptance } from '../../app/Legal/terms'
 import Project from '../../app/Models/Project'
@@ -49,7 +49,7 @@ export async function compileStudio(...screens: string[]): Promise<{ code: strin
 export function mountStudio(code: string, screen: string, user: { id: number }, options: Record<string, any> = {}) {
   const clipboard: string[] = []
   const storage: Record<string, unknown> = options.storage ?? {}
-  const keychain: Record<string, string> = { 'mapshq.session': JSON.stringify({ token: 'studio-session', email: 'studio@mapshq.test' }) }
+  const keychain: Record<string, string> = options.signedOut ? {} : { 'mapshq.session': JSON.stringify({ token: 'studio-session', email: 'studio@mapshq.test' }) }
   const view = mountNativeScreen(code, screen, {
     platform: 'macos',
     appURL: 'https://mapshq.org',
@@ -71,8 +71,13 @@ export function mountStudio(code: string, screen: string, user: { id: number }, 
       return undefined
     },
     api: async (path, init) => {
+      // Signed out, the server sees exactly the headers the app sent: no session, and no cookie it did not name.
+      const post = init.method && init.method !== 'GET'
+      const headers = (init.headers ?? {}) as Record<string, string>
       const as = actingAs(user)
-      const res = init.method && init.method !== 'GET' ? await as.post(path, JSON.parse(String(init.body ?? '{}'))) : await as.get(path)
+      const res = options.signedOut
+        ? await (post ? http.post(path, { body: String(init.body ?? '{}'), headers }) : http.get(path, { headers }))
+        : await (post ? as.post(path, JSON.parse(String(init.body ?? '{}'))) : as.get(path))
       return status(res.status, await res.json())
     },
   })
