@@ -126,12 +126,10 @@ describe('Typesense adapter (#46)', () => {
     const index = new TypesenseStreetIndex(slow.driver, { release: 'r1' })
     const first = index.search([{ text: 'one' }])
     const second = index.search([{ text: 'two' }])
-    // Both time out at once: awaited one after the other, the second could reject
-    // before anything listened for it, an unhandled rejection on a busy runner.
-    await Promise.all([
-      expect(first).rejects.toBeInstanceOf(IndexTimeoutError),
-      expect(second).rejects.toBeInstanceOf(IndexTimeoutError),
-    ])
+    // Both time out at once. `expect(first).rejects` waits for `first` where it stands,
+    // and `second` could reject meanwhile with nothing listening: listen to both first.
+    const outcomes = await Promise.allSettled([first, second])
+    expect(outcomes.map(o => o.status === 'rejected' && o.reason instanceof IndexTimeoutError)).toEqual([true, true])
     // The first still holds the only slot (Typesense is working on it), so the second was never sent.
     expect(slow.calls.map(c => c[0]!.q)).toEqual(['one'])
   })
