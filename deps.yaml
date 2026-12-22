@@ -9,7 +9,7 @@ dependencies:
   curl: ^8.23.0.2
   git: ^2.56.1
   sqlite: ^3.47.2
-  github.com/mail-os/mail: ^0.3.2
+  github.com/mail-os/mail: ^0.3.10
   github.com/p7zip-project/p7zip: ^17.5.0
   duckdb.org: ^1.4.0
-  typesense.org: ^30.2.0
+  typesense.org: ^30.2
