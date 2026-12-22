@@ -2,8 +2,9 @@ import type { ErrorReport, LogRecord } from '@stacksjs/types'
 import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
+import { errorContext as errorTags } from '@stacksjs/error-handling'
 import { registerErrorReporter } from '@stacksjs/error-handling/reporters'
-import { REDACTED_VALUE, registerTransport, report } from '@stacksjs/logging'
+import { log, REDACTED_VALUE, registerTransport, report } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { errorContext } from '../../app/Support/mapsKeyContext'
@@ -76,6 +77,18 @@ describe('error reporting (#100)', () => {
     expect(JSON.stringify(events[0])).not.toContain('Main Street 1')
   })
 
+  it('reports a logged error once, and a plain line not at all', async () => {
+    events.length = 0
+    const error = new Error('logged, not reported')
+    log.error('the queue is unhappy')
+    log.error('could not write the export', error)
+    report(error)
+    const until = Date.now() + 2000
+    while (!events.length && Date.now() < until)
+      await new Promise(resolve => setTimeout(resolve, 10))
+    expect(events.map(event => event.error.message)).toEqual(['logged, not reported'])
+  })
+
   it('tags BugHQ with the deployed commit Stacks loads from .stacks-release, unless BUGHQ_RELEASE overrides it', async () => {
     const saved = { app: process.env.APP_RELEASE, bughq: process.env.BUGHQ_RELEASE }
     const sha = 'a'.repeat(40)
@@ -135,7 +148,10 @@ describe('error reporting (#100)', () => {
 
   it('reports a failing /v1 request without its key, its query text or the address it named', async () => {
     const { key, headers } = await testKey()
+    const { teamId } = await featureProject()
     events.length = 0
+    const tags: Array<Record<string, string>> = []
+    detach.push(registerErrorReporter({ name: 'tags-test', report: () => { tags.push(errorTags.getTags()) } }))
     const search = spyOn(MemoryStreetIndex.prototype, 'search').mockImplementation(() => {
       throw new Error('engine down for the report check')
     })
@@ -149,6 +165,9 @@ describe('error reporting (#100)', () => {
     const until = Date.now() + 3000
     while (!events.length && Date.now() < until)
       await new Promise(resolve => setTimeout(resolve, 10))
+    // BugHQ indexes the tag, so an account's errors can be listed (#127).
+    expect(tags[0]).toMatchObject({ team: String(teamId) })
+    expect(errorTags.getTags()).toEqual({})
     expect(events.length).toBeGreaterThan(0)
     // Everything a reporter is handed: the error's message and stack, and the context.
     const payload = events.map(e => `${e.error.message}\n${e.error.stack ?? ''}\n${JSON.stringify(e.context ?? {})}`).join('\n')

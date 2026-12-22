@@ -1,7 +1,8 @@
-import type { BugHqMonitoringOptions, MonitoringConfig } from '@stacksjs/types'
+import type { BrowserBugHqMonitoringOptions, BugHqMonitoringOptions, MonitoringConfig } from '@stacksjs/types'
 import { createDatabaseErrorReporter } from '@stacksjs/database/error-reporter'
 import { createBugHqReporter } from '@stacksjs/error-handling/bughq'
 import { env, initializeIntegration, REMOTE_TELEMETRY_ENVIRONMENTS } from '@stacksjs/env'
+import { FORBIDDEN_FIELDS } from '../app/Support/privacy'
 import services from './services'
 
 const bughq = {
@@ -19,6 +20,26 @@ const bughq = {
   release: env.BUGHQ_RELEASE || env.APP_RELEASE || undefined,
   environments: REMOTE_TELEMETRY_ENVIRONMENTS,
 } satisfies BugHqMonitoringOptions
+
+/**
+ * Uncaught errors and rejections in the browser (#101), from every page the
+ * site serves, in production and staging. The key is a browser ingest key of
+ * its own: it is public, so the server's `BUGHQ_KEY` is never used here.
+ * Unset, no page loads a reporter.
+ */
+const browser = {
+  key: env.BUGHQ_BROWSER_KEY || undefined,
+  host: services.bughq.url,
+  project: bughq.project,
+  release: bughq.release,
+  environments: REMOTE_TELEMETRY_ENVIRONMENTS,
+  // A suggestion's button is an address and a console line can quote a query
+  // (#112): neither clicks nor console output become breadcrumbs.
+  autoInstrument: { console: false, dom: false, fetch: true, xhr: true, navigation: true },
+  captureConsole: false,
+  scrubKeys: FORBIDDEN_FIELDS.map(field => new RegExp(`^${field}$`, 'i')),
+  heartbeat: false,
+} satisfies BrowserBugHqMonitoringOptions
 
 const bughqInitialization = bughq.key || bughq.dsn
   ? initializeIntegration(bughq, ({ environment }) => createBugHqReporter({ ...bughq, environment }))
@@ -41,5 +62,6 @@ const remoteReporter = bughqInitialization?.initialized
 export default {
   enabled: true,
   bughq,
+  browser: { bughq: browser },
   reporters: [createDatabaseErrorReporter(), ...(remoteReporter ? [remoteReporter] : [])],
 } satisfies MonitoringConfig

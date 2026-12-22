@@ -125,8 +125,7 @@ async function loggedRequestHits(q: string): Promise<CustomerHit[]> {
   const loghq = config.services.loghq as { url?: string, readKey?: string, project?: string } | undefined
   if (!loghq?.url || !loghq.readKey || !loghq.project || !REQUEST_ID.test(q))
     return []
-  const allowPrivateHosts = ['local', 'development', 'test', 'testing'].includes(String(config.app.env || ''))
-  const client = createHqClient({ services: { loghq: { url: loghq.url, readKey: loghq.readKey, project: loghq.project } }, timeoutMs: 3000, allowPrivateHosts })
+  const client = hqClient({ loghq: { url: loghq.url, readKey: loghq.readKey, project: loghq.project } })
   const page = await client.logs.list({ request: q, channel: 'mapshq', limit: 5 })
   if (!page.ok)
     return []
@@ -246,6 +245,59 @@ export interface CustomerAccount {
   internal: boolean
   /** LogHQ and BugHQ, where this account's request logs and errors are; null when not configured. */
   links: { logs: string | null, errors: string | null, stripe: string | null }
+  /** What this account's requests and pages failed on lately (#100); null when BugHQ is not connected or does not answer. */
+  errors: CustomerError[] | null
+}
+
+/** An issue in BugHQ with events tagged `team:<id>`. */
+export interface CustomerError {
+  id: string
+  title: string
+  culprit: string | null
+  status: string
+  /** Events of the issue in all, other accounts' included. */
+  count: number
+  lastSeen: string | null
+  url: string
+}
+
+/** Days of errors the account page lists, and at most how many issues. */
+export const ERROR_DAYS = 30
+const ERROR_LIMIT = 10
+
+/** The HQ services' reader, given a moment to answer; a reader never throws into the page. */
+function hqClient(services: NonNullable<Parameters<typeof createHqClient>[0]>['services']): ReturnType<typeof createHqClient> {
+  const allowPrivateHosts = ['local', 'development', 'test', 'testing'].includes(String(config.app.env || ''))
+  return createHqClient({ services, timeoutMs: 3000, allowPrivateHosts })
+}
+
+/** The account's recent errors, by the `team` tag its reports carry (app/Support/mapsKeyContext.ts). */
+export async function customerErrors(teamId: number): Promise<CustomerError[] | null> {
+  const bughq = config.services.bughq as { url?: string, readKey?: string, project?: string } | undefined
+  if (!bughq?.url || !bughq.readKey || !bughq.project)
+    return null
+  const { url, readKey, project } = bughq
+  const issues = await hqClient({ bughq: { url, readKey, project } }).issues.list({ tag: `team:${teamId}`, since: `${ERROR_DAYS}d`, limit: ERROR_LIMIT })
+  if (!issues.ok)
+    return null
+  return issues.data.slice(0, ERROR_LIMIT).map(issue => ({
+    id: String(issue.id),
+    title: issue.title,
+    culprit: issue.culprit,
+    status: issue.status,
+    count: issue.count,
+    lastSeen: issue.lastSeen,
+    url: `${url.replace(/\/+$/, '')}/issue/${encodeURIComponent(String(issue.id))}`,
+  }))
+}
+
+/** The account's request lines in LogHQ: their message names the team (app/Support/requestLog.ts). */
+function customerLogsUrl(teamId: number): string | null {
+  const loghq = config.services.loghq as { url?: string, project?: string } | undefined
+  if (!loghq?.url)
+    return null
+  const query = new URLSearchParams({ ...(loghq.project ? { project: loghq.project } : {}), q: `(team ${teamId},` })
+  return `${loghq.url.replace(/\/+$/, '')}/dashboard?${query}`
 }
 
 /** Every quota grant of a team, newest first, marked active or not. */
@@ -286,7 +338,7 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
   if (!team)
     return null
 
-  const [members, granted, usage, grants, projects, abuse, support, suspension, flags] = await Promise.all([
+  const [members, granted, usage, grants, projects, abuse, support, suspension, flags, errors] = await Promise.all([
     db.selectFrom('team_members').select(['user_id', 'role', 'status']).where('team_id', '=', teamId).orderBy('id').execute(),
     entitlementsFor(teamId),
     usageReport(teamId),
@@ -296,6 +348,7 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
     supportLog(teamId),
     teamSuspension(teamId),
     teamFlags(teamId),
+    customerErrors(teamId),
   ])
 
   const users = members.length
@@ -362,8 +415,9 @@ export async function customerAccount(teamId: number): Promise<CustomerAccount |
     support,
     flags,
     internal: granted.internal,
+    errors,
     links: {
-      logs: config.services.loghq?.url ?? null,
+      logs: customerLogsUrl(Number(team.id)),
       errors: config.services.bughq?.url ?? null,
       stripe: subscription?.provider_id ? `https://dashboard.stripe.com/subscriptions/${encodeURIComponent(String(subscription.provider_id))}` : null,
     },

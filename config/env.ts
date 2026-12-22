@@ -75,6 +75,11 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  BUGHQ_BROWSER_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
   BUGHQ_READ_KEY: {
     validation: schema.string(),
     default: '',

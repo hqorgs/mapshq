@@ -98,6 +98,15 @@ export const loggingConfig = {
   transports: remoteTransport ? [remoteTransport] : [],
 
   /**
+   * **Error Lines**
+   *
+   * `log.error(...)` carrying an `Error` also goes to the error reporters in
+   * config/monitoring.ts (#100), scrubbed as `report()` scrubs. An error both
+   * reported and logged is one event.
+   */
+  reportErrors: true,
+
+  /**
    * **Scrubbing**
    *
    * Keys redacted from every log line's context and every error report, on

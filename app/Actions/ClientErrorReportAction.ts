@@ -1,6 +1,8 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
+import { resolveAuthenticatedTeamId } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
+import { errorContext } from '@stacksjs/error-handling'
 import { report } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
 import { scrubBrowserPayload, shouldDropBrowserError } from '../Support/browserErrors'
@@ -42,7 +44,10 @@ export default new Action({
     if (clean.stack)
       err.stack = clean.stack
 
-    const team = (request as { currentTeam?: { id?: number } }).currentTeam
+    // Signed in on the dashboard: the report names the team. Anonymous elsewhere.
+    const teamId = await resolveAuthenticatedTeamId(request as never).catch(() => null)
+    if (teamId)
+      errorContext.setTag('team', teamId)
     const release = String(config.monitoring?.bughq?.release ?? '').trim() || undefined
 
     report(err, {
@@ -52,7 +57,7 @@ export default new Action({
         route: clean.route || clean.url || 'unknown',
         component: clean.component,
         ...(release ? { release } : {}),
-        ...(team?.id ? { team_id: team.id } : {}),
+        ...(teamId ? { team_id: teamId } : {}),
       },
     })
 

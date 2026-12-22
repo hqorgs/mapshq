@@ -14,6 +14,7 @@ import type { EndpointMeter } from '../Billing/meter'
 import { noteFirstRequest } from '../Analytics/first-request'
 import { entitlementsFor } from '../Billing/entitlements'
 import { recordRequest } from '../Billing/request-stats'
+import { errorContext as errorTags } from '@stacksjs/error-handling'
 import { getTraceId } from '@stacksjs/router'
 import { Context } from '@stacksjs/utils'
 import { ENDPOINT_METERS } from '../Models/UsageDaily'
@@ -66,6 +67,8 @@ export function attachMapsKey(request: object, context: MapsKeyContext): void {
     _maps: context,
   })
   Context.add(errorContext(request as ObservableRequest, context))
+  // Indexed in BugHQ, so an account's errors can be listed (app/Admin/customers.ts).
+  errorTags.setTags({ team: context.teamId, plan: context.entitlements.plan })
   observeRequest(request as ObservableRequest, context)
 }
 

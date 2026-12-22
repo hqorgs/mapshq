@@ -153,6 +153,43 @@ describe('admin: customers and support (#127)', () => {
     expect((await search('client-req-7f3a9c')).filter(h => h.matched === 'request')).toEqual([])
   })
 
+  it('lists the account\'s recent errors from BugHQ by its team tag (#100)', async () => {
+    const asked: URL[] = []
+    let answer = 200
+    const bughq = Bun.serve({
+      port: 0,
+      fetch(req) {
+        asked.push(new URL(req.url))
+        return answer === 200
+          ? Response.json({ issues: [{ id: 'iss_7', title: 'TypeError: no street', culprit: '/v1/suggest', error_type: 'TypeError', level: 'error', status: 'unresolved', count: 12, first_seen: null, last_seen: '2026-12-20T10:00:00.000Z' }] })
+          : new Response('down', { status: answer })
+      },
+    })
+    const services = config.services as { bughq: Record<string, unknown> }
+    const before = { ...services.bughq }
+    const errors = async () => (await json(await actingAs(staff).get(`/api/admin/customers/${teamId}`))).errors
+    // Not connected: the page says so instead of claiming there are none.
+    expect(await errors()).toBeNull()
+    const url = `http://localhost:${bughq.port}`
+    Object.assign(services.bughq, { url, readKey: 'bughq_read_test', project: 'mapshq-test' })
+    try {
+      expect(await errors()).toEqual([{ id: 'iss_7', title: 'TypeError: no street', culprit: '/v1/suggest', status: 'unresolved', count: 12, lastSeen: '2026-12-20T10:00:00.000Z', url: `${url}/issue/iss_7` }])
+      expect(asked[0]!.pathname).toBe('/api/projects/mapshq-test/issues')
+      expect(asked[0]!.searchParams.get('tag')).toBe(`team:${teamId}`)
+      expect(asked[0]!.searchParams.get('since')).toBe('30d')
+      const { status, html } = await page('admin/customers/[id].stx', { params: { id: String(teamId) } })
+      expect(status).toBe(200)
+      expect(html).toContain('TypeError: no street')
+      expect(html).toContain(`${url}/issue/iss_7`)
+      answer = 503
+      expect(await errors()).toBeNull()
+    }
+    finally {
+      Object.assign(services.bughq, before)
+      bughq.stop(true)
+    }
+  })
+
   it('shows the account with the usage the customer sees, and keys by hint only', async () => {
     for (let i = 0; i < 2; i++)
       expect((await http.get('/v1/search', { query: { q: 'pennsylvania' }, headers })).status).toBe(200)

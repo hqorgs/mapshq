@@ -6,8 +6,9 @@ sent and nothing fails. `buddy hq:connect bughq` creates the project and writes 
 `BUGHQ_READ_KEY` and `BUGHQ_PROJECT_ID`.
 
 Every error leaves through one function, `report()` from `@stacksjs/logging`. It writes the error
-log line, which LogHQ receives like any other line, and hands the error to each reporter. No log
-transport turns error lines into BugHQ events: that would send every error twice.
+log line, which LogHQ receives like any other line, and hands the error to each reporter.
+`reportErrors` in `config/logging.ts` also sends `log.error(...)` lines that carry an `Error`; one
+that was both reported and logged is a single event.
 
 ## What reaches BugHQ
 
@@ -34,6 +35,10 @@ dispatches carries them too.
 | `plan` | The team's plan |
 | `source` | `api` or `playground` |
 
+Each event is also tagged `team:<id>` and `plan:<plan>`, which BugHQ indexes: the admin account page
+lists an account's issues of the last 30 days by that tag (#127, `customerErrors` in
+`app/Admin/customers.ts`). It needs `BUGHQ_READ_KEY` and `BUGHQ_PROJECT_ID`.
+
 ### What is never sent
 
 No report carries a field in `FORBIDDEN_FIELDS` (`app/Support/privacy.ts`): no query text, no
@@ -56,12 +61,19 @@ only the database reporter and exits 1, which is expected.
 
 ## Browser error reporting (#101)
 
+**Uncaught errors and unhandled rejections** are reported by Stacks' browser reporter, configured
+under `browser` in `config/monitoring.ts`. Set `BUGHQ_BROWSER_KEY`, a browser ingest key of the same
+project: it is public, so it must not be `BUGHQ_KEY`. Production and staging pages then load
+`/_stacks/monitoring/bughq.js` as a deferred same-origin module. URLs lose their query string, form
+input is never captured, and clicks and console output are not recorded, since a suggestion's button
+is an address. Unset, no page loads anything.
+
 Web UIs report caught client errors through `reportError()` (`resources/functions/reportError.ts`) to `POST /api/client-errors` (`app/Actions/ClientErrorReportAction.ts`), which forwards into `report()` server-side so no BugHQ ingest key is exposed to browsers and marketing pages pay zero third-party SDK weight.
 
 - **Noise filtering (`app/Support/browserErrors.ts`):** drops browser-extension stack traces (`chrome-extension://`, `moz-extension://`, `safari-extension://`), `AbortError` from cancelled typeahead requests, `ResizeObserver loop`, and opaque `Script error.`.
-- **Scrubbing:** strips MapsHQ API keys (`mhq_sk_*`, `mhq_pk_*`), `Bearer` tokens, card numbers, and sensitive query parameters (`key`, `q`, `token`, `password`) before transmission and again on the server.
+- **Scrubbing:** strips MapsHQ API keys (`mapshq_sk_*`, `mapshq_pk_*`), `Bearer` tokens, card numbers, and sensitive query parameters (`key`, `q`, `token`, `password`) before transmission and again on the server.
 - **Identity:** attaches `team_id` when signed in on the dashboard and stays anonymous on marketing and documentation pages.
-- **Source maps:** production builds do not serve `.map` files publicly (`404` on `/*.js.map`).
+- **Source maps:** `buddy deploy` uploads them to BugHQ with `BUGHQ_UPLOAD_TOKEN`, a deploy-only secret, and production answers `404` for every `.map`.
 
 ## Release tagging
 

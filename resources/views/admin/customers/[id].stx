@@ -6,7 +6,7 @@
  * actions, each with a required reason. Keys appear by name and hint only.
  * Staff only.
  */
-import { customerAccount, customerUsage } from '~/app/Admin/customers'
+import { customerAccount, customerUsage, ERROR_DAYS } from '~/app/Admin/customers'
 import { MAX_FLAG_DAYS } from '~/app/Admin/flags'
 import { MAX_GRANT_DAYS, MAX_TRIAL_DAYS } from '~/app/Admin/support'
 import { count, when } from '~/resources/data/admin'
@@ -296,6 +296,24 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     @endforeach
   </ul>
   @if(account.abuse.length)<p class="mt-2 text-sm"><a href="/admin/abuse" class="text-fg underline-offset-4 hover:underline">Reinstate a key or lift a throttle in Abuse review</a></p>@endif
+</Section>
+
+<Section id="errors" title="Recent errors" description="Issues in BugHQ this account ran into in the last {{ ERROR_DAYS }} days. The count is the issue's total, other accounts included.">
+  @if(account.errors === null)
+    <p class="text-fg-muted" data-admin="errors-unavailable">BugHQ is not connected, or did not answer.</p>
+  @elseif(account.errors.length === 0)
+    <p class="text-fg-muted">None.</p>
+  @else
+    <ul class="divide-line divide-y" data-admin="errors">
+      @foreach(account.errors as issue)
+        <li class="flex flex-wrap gap-3 py-2 text-sm" data-issue="{{ issue.id }}">
+          <a href="{{ issue.url }}" class="text-fg underline-offset-4 hover:underline" rel="noopener">{{ issue.title }}</a>
+          @if(issue.culprit)<span class="font-mono text-fg-muted text-xs">{{ issue.culprit }}</span>@endif
+          <span class="ml-auto text-fg-muted">{{ issue.status }} · {{ count(issue.count) }} events · last {{ when(issue.lastSeen) }}</span>
+        </li>
+      @endforeach
+    </ul>
+  @endif
 </Section>
 
 <Section id="support" title="Support history" description="Every support action on this account, with who took it and why.">
