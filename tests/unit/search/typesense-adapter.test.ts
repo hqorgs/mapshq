@@ -119,8 +119,34 @@ describe('Typesense adapter (#46)', () => {
     await second
   })
 
+  it('waits for a search already running longer than for a free slot (#115)', async () => {
+    config.mapshq.typesense.maxInFlight = 1
+    config.mapshq.typesense.queueTimeoutMs = 20
+    config.mapshq.typesense.timeoutMs = 2000
+    const sent: unknown[] = []
+    const driver = {
+      multiSearch: async (searches: Array<Record<string, unknown>>) => {
+        sent.push(searches[0]!.q)
+        await Bun.sleep(150)
+        return { results: searches.map(() => ({ hits: [] })) }
+      },
+    } as unknown as SearchEngineDriver
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const [broad, queued] = await Promise.allSettled([index.search([{ text: 'via' }]), index.search([{ text: 'main' }])])
+    expect(broad).toMatchObject({ status: 'fulfilled', value: [[]] })
+    expect(queued.status === 'rejected' && queued.reason).toBeInstanceOf(IndexTimeoutError)
+    expect(sent).toEqual(['via'])
+  })
+
+  it('asks Typesense to keep an answer for as long as the config says', async () => {
+    const { driver, calls } = fakeDriver()
+    await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'via' }])
+    expect(calls[0]![0]).toMatchObject({ use_cache: true, cache_ttl: config.mapshq.typesense.cacheTtlSeconds })
+  })
+
   it('sheds a call that waits past its time for a slot, without sending it (#6)', async () => {
     config.mapshq.typesense.maxInFlight = 1
+    config.mapshq.typesense.queueTimeoutMs = 20
     config.mapshq.typesense.timeoutMs = 20
     const slow = fakeDriver({ hang: true })
     const index = new TypesenseStreetIndex(slow.driver, { release: 'r1' })

@@ -910,7 +910,7 @@ const envSchema = defineEnv({
   // Suggest request budget (#53, config/mapshq.ts `suggest`).
   MAPS_SUGGEST_DEADLINE_MS: {
     validation: schema.number(),
-    default: 300,
+    default: 1500,
   },
 
   // Keyless public access to GET /v1/suggest (config/mapshq.ts `suggest.public`).
@@ -972,6 +972,10 @@ const envSchema = defineEnv({
     default: 4,
   },
   MAPS_TYPESENSE_TIMEOUT_MS: {
+    validation: schema.number(),
+    default: 1500,
+  },
+  MAPS_TYPESENSE_QUEUE_TIMEOUT_MS: {
     validation: schema.number(),
     default: 300,
   },

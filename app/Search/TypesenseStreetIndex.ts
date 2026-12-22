@@ -394,8 +394,10 @@ export class TypesenseStreetIndex implements StreetIndex {
   /**
    * Runs a driver call. An engine that cannot be reached becomes
    * `IndexUnavailableError` (degraded mode may answer); one that is up but
-   * did not answer within `timeoutMs`, counting the wait for a slot, becomes
-   * `IndexTimeoutError` (the request is shed). Five unreachable answers
+   * did not answer within `timeoutMs`, or had no slot free within
+   * `queueTimeoutMs`, becomes `IndexTimeoutError` (the request is shed). The
+   * two differ on purpose: a queue that long is overload, while a search
+   * already running is answered soon and costs the same if nobody waits. Five unreachable answers
    * running open the circuit for five seconds, failing fast. Timeouts never
    * open it: they come from a queue of costly queries, and opening it would
    * shed the cheap ones too.
@@ -404,13 +406,16 @@ export class TypesenseStreetIndex implements StreetIndex {
     const now = Date.now()
     if (this.circuitOpenUntil > now)
       throw new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
-    const timeout = AbortSignal.timeout(this.settings.timeoutMs)
-    const signal = AbortSignal.any([timeout, ...(outer ? [outer] : [])])
+    const { timeoutMs, queueTimeoutMs } = this.settings
+    const within = (ms: number): AbortSignal => AbortSignal.any([AbortSignal.timeout(ms), ...(outer ? [outer] : [])])
+    let queued = true
     try {
-      const release = await this.acquire(signal)
+      const release = await this.acquire(within(queueTimeoutMs))
+      queued = false
+      const signal = within(timeoutMs)
       // The connection gets longer than the caller: a call keeps its slot
       // until Typesense answers, and an engine that never does frees it.
-      const call = run(AbortSignal.timeout(this.settings.timeoutMs * 10)).finally(release)
+      const call = run(AbortSignal.timeout(timeoutMs * 10)).finally(release)
       call.catch(() => {})
       const value = await new Promise<T>((resolve, reject) => {
         const onAbort = (): void => reject(signal.reason ?? new DOMException('The operation timed out.', 'TimeoutError'))
@@ -426,9 +431,9 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (outer?.aborted) throw error
       const message = error instanceof Error ? error.message : String(error)
       const unreachable = /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
-      const timedOut = !unreachable && (timeout.aborted || signal.aborted || /timed? ?out/i.test(message))
+      const timedOut = !unreachable && ((error as Error)?.name === 'TimeoutError' || /timed? ?out/i.test(message))
       if (timedOut)
-        throw new IndexTimeoutError(`Typesense ${what} did not answer within ${this.settings.timeoutMs} ms`)
+        throw new IndexTimeoutError(queued ? `Typesense ${what} had no slot free within ${queueTimeoutMs} ms` : `Typesense ${what} did not answer within ${timeoutMs} ms`)
       if (unreachable) {
         this.consecutiveFailures++
         if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD)
@@ -496,7 +501,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       highlight_fields: 'none',
       exclude_fields: 'cell',
       use_cache: true,
-      cache_ttl: 60,
+      cache_ttl: s.cacheTtlSeconds,
       sort_by: sort.join(','),
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
     }

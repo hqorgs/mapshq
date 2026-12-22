@@ -253,9 +253,11 @@ const mapshq = {
      * not the latency target (ADR 0001: p50 under 20 ms, p95 under 60 ms,
      * checked nightly by `maps:loadtest`): a broad two-token prefix such as
      * "main st" takes 150 to 210 ms in Typesense 30.2 at 15.5M documents
-     * (#6), and a deadline under that answers it with 503.
+     * (#6), and the first person to type a common word alone ("via", "calle")
+     * waits longer still. Overload is shed sooner, by
+     * `typesense.queueTimeoutMs`.
      */
-    deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 300,
+    deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 1500,
     /** Tier 1 hits fetched per reading of the query, before ranking. */
     candidatesPerHypothesis: 20,
     /** Streets probed in Tier 2 per reading that carries a house number (ADR 0001 / B5). */
@@ -324,11 +326,23 @@ const mapshq = {
     buckets: 6,
     /** Distances within this many km of each other sort as equal, so importance can decide. */
     geoPrecisionKm: 3,
-    /** Budget for one request to Typesense before it is reported slow (`IndexTimeoutError`, shed with 503); see `suggest.deadlineMs`. */
-    timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 300,
+    /**
+     * The longest a call Typesense is working on is waited for before it is
+     * reported slow (`IndexTimeoutError`, shed with 503); see `suggest.deadlineMs`.
+     * Giving up sooner saves nothing: the engine finishes the search anyway.
+     */
+    timeoutMs: env.MAPS_TYPESENSE_TIMEOUT_MS ?? 1500,
+    /** The longest a call waits for its turn (`maxInFlight`). Past this the engine is overloaded, and the call is shed the same way. */
+    queueTimeoutMs: env.MAPS_TYPESENSE_QUEUE_TIMEOUT_MS ?? 300,
+    /**
+     * How long Typesense keeps an answer (it holds the 1,000 used last). A
+     * release never changes once it serves, and the next one is another
+     * collection, so an answer stays right for as long as it is asked for.
+     */
+    cacheTtlSeconds: 86_400,
     /**
      * Calls to Typesense at once from this process; past it they wait their
-     * turn within `timeoutMs` (#6). About the engine's cores: more at once
+     * turn within `queueTimeoutMs` (#6). About the engine's cores: more at once
      * answers fewer a second. 0 sends every call at once.
      */
     maxInFlight: env.MAPS_TYPESENSE_MAX_IN_FLIGHT ?? 4,
