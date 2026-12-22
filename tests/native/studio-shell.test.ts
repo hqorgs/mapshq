@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
-import { SIDEBAR_ICON_PATHS } from '../../resources/native/desktop/appearance'
+import { sidebarIconStroke } from '../../resources/native/desktop/appearance'
 
 const ROOT = join(import.meta.dir, '..', '..')
 
@@ -125,13 +125,15 @@ describe('MapsHQ Studio native shell (#132)', () => {
 
     // The sidebar lists every section with its own icon, the open one selected
     const sections = ['overview', 'keys', 'playground', 'settings']
+    const glyphs = new Set<string>()
     for (const id of sections) {
       expect(main.byTestID(`nav-${id}`)).toBeDefined()
-      const icon = String(main.byTestID(`sidebar-icon-${id}`)?.props.source)
-      expect(icon).toStartWith('data:image/svg+xml;base64,')
-      expect(atob(icon.split(',')[1]!)).toContain(SIDEBAR_ICON_PATHS[id]!)
+      const glyph = main.byTestID(`sidebar-icon-${id}`)?.children.find(child => child.type === 'Path')
+      expect(glyph?.props.stroke).toBe(sidebarIconStroke('light', 'glacier-mint'))
+      glyphs.add(JSON.stringify(glyph?.props.geometry))
       expect(existsSync(join(ROOT, `resources/desktop/sidebar/${id}.svg`))).toBe(true)
     }
+    expect(glyphs.size).toBe(sections.length)
     const openSection = 'Account details, API host, and Quick Geocode preferences.'
     expect(main.texts()).not.toContain(openSection)
     main.press(main.byTestID('nav-settings')!)

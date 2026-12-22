@@ -35,7 +35,7 @@ describe('MapsHQ desktop appearance', () => {
       expect(selectedTheme('dark')).toBe('basalt-shore')
       selectTheme('dark', 'ink-meridian')
       expect(selectedTheme('dark')).toBe('ink-meridian')
-      expect(posted[0]).toEqual({ type: 'mapshq:theme', scheme: 'dark', id: 'ink-meridian' })
+      expect(posted[0]).toEqual({ type: 'mapshq:theme', scheme: 'dark', id: 'ink-meridian', iconMode: 'theme' })
       expect(desktopTheme('dark', 'ink-meridian').pane.backgroundColor).toContain('color(display-p3')
     }
     finally {
