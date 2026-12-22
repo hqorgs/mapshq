@@ -111,7 +111,8 @@ export default defineCommand((cli) => {
         }
         const everyShard = Array.from({ length: shardCount }, (_, shard) => shard)
         const documents = (await Promise.all(everyShard.map(search))).reduce((sum, n) => sum + n, 0)
-        const answers = async (): Promise<boolean> => (await Promise.all(everyShard.map(search))).reduce((sum, n) => sum + n, 0) === documents
+        const counted = async (): Promise<number> => (await Promise.all(everyShard.map(shard => engine.documentCount(`${aliasPrefix}_s${shard}`)))).reduce((sum, n) => sum + n, 0)
+        const answers = async (): Promise<boolean> => await counted() === documents && (await Promise.all(everyShard.map(search))).reduce((sum, n) => sum + n, 0) === documents
         const restarts: B4RestartSample[] = []
         for (const kind of ['clean', 'crash'] as const) {
           const durationMs = Math.round(await engine.restart(kind, answers))

@@ -52,6 +52,19 @@ export interface LoadReport {
    * `MAPS_RESULT_CACHE_ENTRIES=0` to measure the pipeline alone.
    */
   cache: { hits: number, misses: number, hitRate: number }
+  /** Answered requests per band of the budgeted time (`server`, else `latency`), up to and including `leMs`; the last band has no end. */
+  histogram: LatencyBand[]
+}
+
+export interface LatencyBand { leMs: number | null, count: number }
+
+/** Upper ends of the histogram's bands, in milliseconds: the budget's 20 and 60 are two of them. */
+export const HISTOGRAM_BOUNDS_MS = [5, 10, 20, 40, 60, 100, 200, 500] as const
+
+function histogram(values: readonly number[]): LatencyBand[] {
+  const bands: LatencyBand[] = [...HISTOGRAM_BOUNDS_MS.map(leMs => ({ leMs, count: 0 })), { leMs: null, count: 0 }]
+  for (const ms of values) bands.find(b => b.leMs === null || ms <= b.leMs)!.count++
+  return bands
 }
 
 /**
@@ -157,15 +170,17 @@ export function summarize(samples: readonly LoadSample[], targetRps: number, ela
   const misses = samples.filter(s => s.cache === 'miss').length
   // Answers that went through search: refusals and failures say nothing of its time.
   const timed = samples.filter(s => s.status >= 200 && s.status < 400 && Object.keys(s.stages).length)
+  const serverMs = timed.map(s => Object.values(s.stages).reduce((a, b) => a + b, 0))
   return {
     requests: samples.length,
     rps: { target: targetRps, achieved: elapsedMs > 0 ? samples.length / (elapsedMs / 1000) : 0 },
     latency: percentiles(samples.map(s => s.ms)),
-    server: timed.length ? percentiles(timed.map(s => Object.values(s.stages).reduce((a, b) => a + b, 0))) : null,
+    server: timed.length ? percentiles(serverMs) : null,
     errorRate: samples.length ? samples.filter(s => s.status === 0 || s.status >= 500).length / samples.length : 0,
     refusedRate: samples.length ? samples.filter(s => s.status === 429).length / samples.length : 0,
     stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
     cache: { hits, misses, hitRate: hits + misses ? hits / (hits + misses) : 0 },
+    histogram: histogram(timed.length ? serverMs : samples.filter(s => s.status >= 200 && s.status < 400).map(s => s.ms)),
   }
 }
 

@@ -1,113 +1,163 @@
-// `buddy bench:latency`: Benchmark B2 (#6) single-cell and matrix latency harness.
-// Replays keystroke prefixes (3+ chars with ~7% single-char typos) against a running
-// API or Typesense search endpoint, measuring p50/p95/p99 and checking the ADR 0001
-// latency budget (p50 < 20 ms, p95 < 60 ms at 50 rps including during import).
-import type { B2State } from '../Data/bench/latency'
+// `buddy bench:latency`: Benchmark B2 (#6), suggest latency while people type.
+// Loads a release into a throwaway Typesense and runs the cells asked for
+// through the search pipeline, or with --base-url measures a running API.
+// One value each for --rps, --state and --context is one cell; lists are the matrix.
+import type { B2CellResult, B2QueryVariant, B2State } from '../Data/bench/latency'
 import type { LoadQuery } from '../Search/loadtest'
-import { readdirSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
-import { B2_STATES, buildB2Queries, formatB2Markdown, runB2Cell } from '../Data/bench/latency'
-import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
+import { B2_ADDRESSES, B2_RATES, B2_STATES, buildB2Queries, formatB2Markdown, runB2Cell, sampleB2Addresses } from '../Data/bench/latency'
+import { B2Target, benchDocuments, releaseProblem } from '../Data/bench/latencyTarget'
+import { BENCH_PORT } from '../Data/bench/localTypesense'
+
+const CONTEXTS: Record<string, B2QueryVariant> = {
+  none: { withProximity: false, withCountries: false },
+  proximity: { withProximity: true, withCountries: false },
+  countries: { withProximity: false, withCountries: true },
+  both: { withProximity: true, withCountries: true },
+}
 
 interface Options {
-  baseUrl: string
+  release?: string
+  docs: string
+  baseUrl?: string
+  key?: string
+  addresses: string
   rps: string
   state: string
+  context: string
   duration: string
+  warmup: string
   instance: string
-  key?: string
-  country?: string
-  proximity?: boolean
-  countries?: boolean
-  tier2?: boolean
   out?: string
   json?: boolean
 }
 
+const list = (value: string): string[] => String(value).split(',').map(v => v.trim()).filter(Boolean)
+
+function positive(value: string, name: string): number {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0)
+    throw new Error(`invalid --${name} ${value}`)
+  return n
+}
+
+function oneOf<T extends string>(values: string[], allowed: readonly T[], name: string): T[] {
+  const wrong = values.find(v => !allowed.includes(v as T))
+  if (wrong !== undefined || !values.length)
+    throw new Error(`invalid --${name} ${wrong ?? ''}; expected ${allowed.join(', ')}`)
+  return values as T[]
+}
+
+function httpSend(baseUrl: string, key?: string) {
+  const headers: Record<string, string> = key ? { 'X-MapsHQ-Key': key } : {}
+  return async (query: LoadQuery): Promise<{ status: number, serverTiming: string | null }> => {
+    const url = new URL('/v1/suggest', baseUrl)
+    url.searchParams.set('q', query.q)
+    if (query.proximity) url.searchParams.set('proximity', `${query.proximity.lat},${query.proximity.lng}`)
+    if (query.countries) url.searchParams.set('countries', query.countries.join(','))
+    const res = await fetch(url, { headers })
+    await res.arrayBuffer()
+    return { status: res.status, serverTiming: res.headers.get('server-timing') }
+  }
+}
+
 export default defineCommand((cli) => {
   cli
-    .command('bench:latency', 'Run Benchmark B2 typeahead latency matrix cell (#6)')
-    .option('--base-url <url>', 'Target API base URL', { default: 'http://127.0.0.1:3008' })
-    .option('--rps <n>', 'Target requests per second (20, 50, or 100)', { default: '50' })
-    .option('--state <state>', `Cache/import state: ${B2_STATES.join(', ')}`, { default: 'warm' })
-    .option('--duration <s>', 'Duration in seconds', { default: '60' })
-    .option('--instance <type>', 'Instance type label for the report', { default: 'local' })
-    .option('--key <key>', 'X-MapsHQ-Key header value')
-    .option('--country <code>', 'Restrict sampled addresses to one country')
-    .option('--proximity', 'Include proximity parameter on queries', { default: false })
-    .option('--countries', 'Include countries filter on queries', { default: false })
-    .option('--tier2', 'Mark Tier 2 house-number probe as active in the measured path', { default: true })
-    .option('--out <file>', 'Write Markdown summary table to a file')
-    .option('--json', 'Emit JSON report')
+    .command('bench:latency', 'Run Benchmark B2: typeahead latency by load, index state and query form (#6)')
+    .option('--release <dir>', 'A built release directory to load and take addresses from; without one, made-up streets')
+    .option('--docs <n>', 'How many made-up streets to load without --release', { default: '20000' })
+    .option('--base-url <url>', 'Measure this running API instead; its addresses come from --release or made-up streets, and only the warm state is possible')
+    .option('--key <key>', 'X-MapsHQ-Key to send with --base-url')
+    .option('--addresses <n>', 'Addresses to sample', { default: String(B2_ADDRESSES) })
+    .option('--rps <list>', `Requests per second; the matrix is ${B2_RATES.join(',')}`, { default: '50' })
+    .option('--state <list>', `Index states: ${B2_STATES.join(',')}`, { default: 'warm' })
+    .option('--context <list>', `What a query carries: ${Object.keys(CONTEXTS).join(',')}`, { default: 'none' })
+    .option('--duration <s>', 'Seconds per cell', { default: '60' })
+    .option('--warmup <s>', 'Seconds of unmeasured typing before a cell that is not cold', { default: '10' })
+    .option('--instance <type>', 'Instance type, for the report', { default: 'local' })
+    .option('--out <file>', 'Write the Markdown report to a file')
+    .option('--json', 'Print the cells as JSON')
     .action(async (options: Options) => {
+      let target: B2Target | null = null
       try {
-        const state = options.state as B2State
-        if (!B2_STATES.includes(state))
-          throw new Error(`invalid --state ${options.state}; expected one of ${B2_STATES.join(', ')}`)
-        const rps = Number(options.rps)
-        const durationSec = Number(options.duration)
-        if (!Number.isFinite(rps) || rps <= 0)
-          throw new Error(`invalid --rps ${options.rps}`)
-        if (!Number.isFinite(durationSec) || durationSec <= 0)
-          throw new Error(`invalid --duration ${options.duration}`)
+        const rates = list(options.rps).map(v => positive(v, 'rps'))
+        const states = oneOf<B2State>(list(options.state), B2_STATES, 'state')
+        const contexts = oneOf(list(options.context), Object.keys(CONTEXTS), 'context')
+        const durationSec = positive(options.duration, 'duration')
+        const warmupSec = positive(options.warmup, 'warmup')
+        const wanted = positive(options.addresses, 'addresses')
+        if (!rates.length)
+          throw new Error('no --rps given')
+        if (options.baseUrl && states.some(s => s !== 'warm'))
+          throw new Error('--base-url measures a server as it stands: only --state warm. Run without it, on the machine to measure, for cold and importing.')
+        const problem = options.release ? releaseProblem(options.release) : null
+        if (problem)
+          throw new Error(problem)
+        const source = options.release ? { release: options.release } : { docs: positive(options.docs, 'docs') }
 
-        const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!options.country || f === `${options.country.toLowerCase()}.jsonl`))
-        const addresses: LoadQuery[] = files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f)))
-          .filter(r => r.class === 'clean')
-          .map(r => ({ q: r.q, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) }))
+        const addresses = await sampleB2Addresses(benchDocuments(source), { count: wanted, dir: options.release })
         if (!addresses.length)
-          throw new Error(`no golden addresses found in ${GOLDEN_DIR}`)
+          throw new Error('no addresses could be sampled')
+        if (!options.baseUrl)
+          target = await B2Target.open(source, { dir: join(tmpdir(), `mapshq-b2-${Date.now()}`), port: BENCH_PORT + 4 })
+        const send = target?.send ?? httpSend(options.baseUrl!, options.key)
 
-        const queries = buildB2Queries(addresses, {
-          withProximity: Boolean(options.proximity),
-          withCountries: Boolean(options.countries),
-        })
-        const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
+        const results: B2CellResult[] = []
+        let from = 0
+        let typed = 0
+        const typing = (context: string, seconds: number, rps: number): LoadQuery[] => {
+          const built = buildB2Queries(addresses, CONTEXTS[context]!, { requests: Math.ceil(seconds * rps), from, seed: 1 + from })
+          from += built.addresses
+          return built.queries
+        }
+        for (const state of states) {
+          for (const rps of rates) {
+            for (const context of contexts) {
+              const warmup = { queries: typing(context, warmupSec, rps), rps, durationSec: warmupSec }
+              await target?.enter(state, warmup)
+              const before = from
+              const queries = typing(context, durationSec, rps)
+              typed += from - before
+              const result = await runB2Cell({
+                config: { instanceType: options.instance, rps, state, durationSec, variant: CONTEXTS[context]!, tier2Included: target ? target.tier2 : null },
+                queries,
+                send,
+                sampleSystem: target?.sampleSystem,
+              })
+              result.importedDocuments = await target?.leave() ?? null
+              results.push(result)
+              const latency = result.report.server ?? result.report.latency
+              if (!options.json)
+                log.info(`${state}, ${rps} requests a second, ${context}: p50 ${latency.p50.toFixed(1)} ms, p95 ${latency.p95.toFixed(1)} ms`)
+            }
+          }
+        }
 
-        const result = await runB2Cell({
-          config: {
-            instanceType: options.instance,
-            rps,
-            state,
-            durationSec,
-            variant: { withProximity: Boolean(options.proximity), withCountries: Boolean(options.countries) },
-            tier2Included: options.tier2 !== false,
-          },
-          queries,
-          send: async (query) => {
-            const url = new URL('/v1/suggest', options.baseUrl)
-            url.searchParams.set('q', query.q)
-            if (query.proximity) url.searchParams.set('proximity', `${query.proximity.lat},${query.proximity.lng}`)
-            if (query.countries) url.searchParams.set('countries', query.countries.join(','))
-            const res = await fetch(url, { headers })
-            await res.arrayBuffer()
-            return { status: res.status, serverTiming: res.headers.get('server-timing') }
-          },
-          sampleSystem: async () => ({
-            rssMb: process.memoryUsage.rss() / 1_048_576,
-            cpuPct: 0,
-          }),
-        })
-
+        const markdown = formatB2Markdown(results, [
+          `Machine: ${options.instance}, ${availableParallelism()} CPUs, ${(totalmem() / 2 ** 30).toFixed(0)} GiB of memory${options.baseUrl ? ' (the load generator; the server is elsewhere)' : ''}`,
+          `Index: ${target ? `${target.documents.toLocaleString('en-US')} documents, ${options.release ? 'a built release' : 'made-up streets'}, through the search pipeline in process, without the HTTP server or the result cache` : 'a running API'}`,
+          `Typing: ${addresses.length.toLocaleString('en-US')} addresses sampled, ${Math.min(typed, addresses.length).toLocaleString('en-US')} typed in the measured cells, every prefix from three characters, about 7% with one typo`,
+          `Each cell: ${durationSec} seconds. The budget is p50 under 20 ms and p95 under 60 ms.`,
+        ])
         if (options.out)
-          writeFileSync(options.out, `${formatB2Markdown([result])}\n`)
-
-        if (options.json) {
-          console.log(JSON.stringify(result, null, 2))
-        }
-        else {
-          log.info(formatB2Markdown([result]))
-          for (const f of result.failures)
-            log.error(f)
-        }
-        process.exitCode = result.passedTarget ? ExitCode.Success : ExitCode.FatalError
+          writeFileSync(options.out, `# Benchmark B2: typeahead latency\n\n${markdown}\n`)
+        if (options.json)
+          console.log(JSON.stringify(results, null, 2))
+        else
+          log.info(markdown)
+        process.exitCode = results.every(r => r.passedTarget) ? ExitCode.Success : ExitCode.FatalError
       }
       catch (error) {
         log.error(error instanceof Error ? error.message : String(error))
         process.exitCode = ExitCode.FatalError
+      }
+      finally {
+        await target?.close().catch(() => {})
       }
     })
 })

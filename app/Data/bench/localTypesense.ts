@@ -18,6 +18,9 @@ function binary(): string {
   return existsSync(local) ? local : Bun.which('typesense-server') ?? local
 }
 
+/** Whether there is a `typesense-server` to start. */
+export const hasLocalTypesense = (): boolean => existsSync(binary())
+
 export class LocalTypesense {
   private proc?: Subprocess
   constructor(private readonly dir: string, readonly port = BENCH_PORT) {}
@@ -72,9 +75,20 @@ export class LocalTypesense {
   }
 
   async call(method: string, url: string, body?: string): Promise<Response> {
-    const res = await fetch(`http://127.0.0.1:${this.port}${url}`, { method, body, headers: { 'X-TYPESENSE-API-KEY': KEY, 'Content-Type': 'application/json' } })
+    const res = await fetch(`http://127.0.0.1:${this.port}${url}`, { method, body, headers: { 'X-TYPESENSE-API-KEY': KEY, 'Content-Type': 'application/json' }, ...(method === 'GET' ? { signal: AbortSignal.timeout(60_000) } : {}) })
     if (!res.ok) throw new Error(`${method} ${url}: ${res.status} ${await res.text()}`)
     return res
+  }
+
+  /**
+   * Documents `collection` holds now. A restarted engine calls itself healthy
+   * while it still replays its log, so wait for this to reach what was loaded
+   * before the first search: in 30.2 a search takes a collection's read lock
+   * twice, and a replayed import that asks for the write lock in between
+   * stops both for good (seen on macOS).
+   */
+  async documentCount(collection: string): Promise<number> {
+    return Number((await (await this.call('GET', `/collections/${collection}`)).json() as { num_documents: number }).num_documents)
   }
 
   /** `typesense_memory_active_bytes`, read after the allocator settles. */
