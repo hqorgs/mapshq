@@ -857,13 +857,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/billing
-   */
-  getDashboardBilling(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/billing", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/blog
    */
   getDashboardBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -875,20 +868,6 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardBlog(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/blog", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/blog/{slug}
-   */
-  getDashboardBlogSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/blog/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/blog/{slug}
-   */
-  deleteDashboardBlogSlug(input: { "slug": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/blog/{slug}", input ?? {}, [{"name":"slug","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -1186,13 +1165,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/dashboard/event-metrics
-   */
-  postDashboardEventMetrics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/event-metrics", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/files
    */
   getDashboardFiles(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1249,13 +1221,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * PUT /api/dashboard/files/tags
-   */
-  putDashboardFilesTags(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PUT", "/api/dashboard/files/tags", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * POST /api/dashboard/files/transform
    */
   postDashboardFilesTransform(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1281,13 +1246,6 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardHealth(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/health", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/home
-   */
-  getDashboardHome(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/home", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -1417,13 +1375,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /api/dashboard/kanban/cards/{id}/comments
-   */
-  postDashboardKanbanCardsIdComments(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/kanban/cards/{id}/comments", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * POST /api/dashboard/kanban/cards/{id}/labels
    */
   postDashboardKanbanCardsIdLabels(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -1456,20 +1407,6 @@ export function createClient(config: ClientConfig) {
    */
   patchDashboardKanbanColumnsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "PATCH", "/api/dashboard/kanban/columns/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/kanban/comments/{id}
-   */
-  deleteDashboardKanbanCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/kanban/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * PATCH /api/dashboard/kanban/comments/{id}
-   */
-  patchDashboardKanbanCommentsId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "PATCH", "/api/dashboard/kanban/comments/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -2005,27 +1942,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/page-builder
-   */
-  getDashboardPageBuilder(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/page-builder", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * DELETE /api/dashboard/page-builder
-   */
-  deleteDashboardPageBuilder(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "DELETE", "/api/dashboard/page-builder", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /api/dashboard/page-builder/generate
-   */
-  postDashboardPageBuilderGenerate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/dashboard/page-builder/generate", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * POST /api/dashboard/page-builder/save
    */
   postDashboardPageBuilderSave(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2327,13 +2243,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/search
-   */
-  getDashboardSearch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/search", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/search-engine
    */
   getDashboardSearchEngine(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2443,13 +2352,6 @@ export function createClient(config: ClientConfig) {
    */
   postDashboardSourceCommandsRun(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/dashboard/source/commands/run", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /api/dashboard/stats
-   */
-  getDashboardStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/stats", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -2667,13 +2569,6 @@ export function createClient(config: ClientConfig) {
    */
   emailUnsubscribePost(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/api/email/unsubscribe", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * feedback.store
-   */
-  feedbackStore(input: { "token": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/feedback/{token}", input ?? {}, [{"name":"token","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -3790,13 +3685,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /dashboard/home
-   */
-  getDashboardHome2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/home", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /dashboard/services
    */
   getDashboardServices(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3808,13 +3696,6 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardSettings(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/dashboard/settings", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /dashboard/stats
-   */
-  getDashboardStats2(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/dashboard/stats", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -4287,24 +4168,10 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * POST /payments/checkout/{id}
-   */
-  postPaymentsCheckoutId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/payments/checkout/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
    * POST /payments/create-invoice-subscription/{id}
    */
   postPaymentsCreateInvoiceSubscriptionId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/payments/create-invoice-subscription/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * POST /payments/create-payment-intent/{id}
-   */
-  postPaymentsCreatePaymentIntentId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/payments/create-payment-intent/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4347,20 +4214,6 @@ export function createClient(config: ClientConfig) {
    */
   getPaymentsFetchCustomerId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/payments/fetch-customer/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /payments/fetch-product/{id}
-   */
-  getPaymentsFetchProductId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/payments/fetch-product/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /payments/fetch-transaction-history/{id}
-   */
-  getPaymentsFetchTransactionHistoryId(input: { "id": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/payments/fetch-transaction-history/{id}", input ?? {}, [{"name":"id","in":"path","required":true}], null, "application/json", [], options)
   },
 
   /**
@@ -4606,13 +4459,6 @@ export function createClient(config: ClientConfig) {
    */
   getRobotsTxt(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/robots.txt", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /sitemap.xml
-   */
-  getSitemapXml(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/sitemap.xml", {}, [], null, "application/json", [], options)
   },
 
   /**

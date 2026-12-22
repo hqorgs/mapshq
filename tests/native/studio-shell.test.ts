@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
@@ -118,13 +118,17 @@ describe('MapsHQ Studio native shell (#132)', () => {
     expect(main.texts()).toContain('dev@mapshq.test')
     expect(menusSet.length).toBeGreaterThan(0)
 
-    // Craft's Sidebar is an outline drawn from `sections`, not from child views
-    const sidebar = main.byTestID('studio-sidebar')!
-    expect(sidebar.props.sections[0].items.map((item: { id: string }) => item.id))
-      .toEqual(['Overview', 'Keys', 'Playground', 'Settings'])
-    expect(sidebar.props.selected).toBe('Overview')
-    main.press(sidebar, 'onValueChange', { value: 'Settings' })
-    await main.waitFor(() => main.byTestID('studio-sidebar')?.props.selected === 'Settings', 'sidebar selects Settings')
+    // The sidebar lists every section with its own icon, the open one selected
+    const sections = ['overview', 'keys', 'playground', 'settings']
+    for (const id of sections) {
+      expect(main.byTestID(`nav-${id}`)).toBeDefined()
+      expect(main.byTestID(`sidebar-icon-${id}`)?.props.source).toBe(`bundle://sidebar/${id}.svg`)
+      expect(existsSync(join(ROOT, `resources/desktop/sidebar/${id}.svg`))).toBe(true)
+    }
+    const openSection = 'Account details, API host, and Quick Geocode preferences.'
+    expect(main.texts()).not.toContain(openSection)
+    main.press(main.byTestID('nav-settings')!)
+    await main.waitFor(() => main.texts().includes(openSection), 'sidebar selects Settings')
     expect(main.messages.some(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings')).toBe(true)
 
     // Sign out clears Keychain and returns to SignIn
