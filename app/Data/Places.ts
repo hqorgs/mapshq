@@ -43,15 +43,20 @@ export function placeLevel(feature: string, population: number): AdminLevel {
   return 'village'
 }
 
-/** Folded alternate names in Latin script, distinct from the name, at most `MAX_ALTERNATES`, shortest first. */
-export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>): string[] {
+/** Every folded alternate name in Latin script, distinct from the name, shortest first. */
+export function foldedAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>): string[] {
   const name = foldText(place.name)
   const out = new Set<string>()
   for (const raw of [place.ascii, ...place.alternates]) {
     const f = foldText(raw)
     if (f && f !== name && f.length <= 40 && FOLDED.test(f)) out.add(f)
   }
-  return [...out].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, MAX_ALTERNATES)
+  return [...out].sort((a, b) => a.length - b.length || a.localeCompare(b))
+}
+
+/** The alternate names a place document keeps: at most `MAX_ALTERNATES`. */
+export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>): string[] {
+  return foldedAlternates(place).slice(0, MAX_ALTERNATES)
 }
 
 /** One place as a Tier 1 document. `region` is the display name of its first-level division. */

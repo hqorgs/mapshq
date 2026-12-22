@@ -1,9 +1,11 @@
 import type { StreetImportDocument } from '../../app/Data/StreetDocument'
+import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
+import { LocalityPopulations } from '../../app/Data/Populations'
 import { clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
 import { conflatedFile, conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
@@ -175,6 +177,15 @@ describe('street clustering (#34)', () => {
     expect(a!.contentHash).toBe(b!.contentHash)
     expect(a!.sha256).toBe(b!.sha256)
     expect(readDocs(a!.file).length).toBe(4)
+  })
+
+  it('clusters again when the locality populations change, and only then (#36)', async () => {
+    const populations = new LocalityPopulations('FR', [{ id: 1, name: 'Paris', ascii: 'Paris', alternates: [], lat: 48.85, lng: 2.35, feature: 'PPLC', country: 'FR', population: 2_138_551 } as unknown as GeoNamesPlace])
+    const first = await clusterCountry({ buildDir: join(root, 'a'), country: 'FR', populations })
+    expect(first.skipped).toBe(false)
+    expect(first.report.populationsSha256).toBe(populations.sha256)
+    expect((await clusterCountry({ buildDir: join(root, 'a'), country: 'FR', populations })).skipped).toBe(true)
+    expect((await clusterCountry({ buildDir: join(root, 'a'), country: 'FR' })).skipped).toBe(false)
   })
 
   it('skips a country it already clustered, and rebuilds one clustered by an older version', async () => {

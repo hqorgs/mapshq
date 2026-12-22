@@ -1,15 +1,20 @@
 import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
+import { parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { coverageLevel } from '../Coverage/level'
 import { measureRegions } from '../Coverage/regions'
 import { b0Counts } from '../Data/b0'
-import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
+import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, emitShards } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
+import { geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
+import { LocalityPopulations } from '../Data/Populations'
 import { stagedSources } from '../Data/Staging'
 import BuildArtifact from '../Models/BuildArtifact'
 import CountryCoverage from '../Models/CountryCoverage'
+import DataSource from '../Models/DataSource'
+import { INGESTED_STATUSES } from './StageSourceJob'
 
 export interface ClusterStreetsPayload {
   indexBuildId: number
@@ -18,6 +23,15 @@ export interface ClusterStreetsPayload {
   emitCountries?: string[]
   /** Skip shard emission until the final country in a multi-country batch finishes clustering. */
   skipEmit?: boolean
+}
+
+/** The country's GeoNames populations (#36), when it has a GeoNames source that may be ingested. */
+async function countryPopulations(country: string): Promise<LocalityPopulations | undefined> {
+  const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
+  if (!geonamesSourceFor(country, approved))
+    return undefined
+  const tables = await geonamesTables(join(buildConfig().dir, 'sources', 'geonames'))
+  return new LocalityPopulations(country, parseGeoNamesCities(tables.cities))
 }
 
 /**
@@ -45,6 +59,7 @@ export default new Job({
       const { report, skipped } = await clusterCountry({
         buildDir: dir,
         country,
+        populations: await countryPopulations(country),
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
       })
       const ids = await assertNoBuildCollisions(dir, [join(dir, 'cluster', 'country=*', 'split-keys.parquet')])

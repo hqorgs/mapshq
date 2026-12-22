@@ -1,10 +1,11 @@
 import type { GeoNamesDataset } from 'ts-maps/gazetteer'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
-import { downloadGeoNames, parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
+import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
+import { GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { placeDocuments } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
@@ -34,19 +35,9 @@ export interface PlacesReport {
   builtAt: string
 }
 
-/** GeoNames tables, from the cache when this dataset was fetched before. */
-async function geonames(cacheDir: string, dataset: GeoNamesDataset) {
-  const file = join(cacheDir, `${dataset}.json`)
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Awaited<ReturnType<typeof downloadGeoNames>>
-  const sources = await downloadGeoNames({ dataset })
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(sources))
-  return sources
-}
-
 export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesReport> {
-  const dataset = payload.dataset ?? 'cities500'
-  const tables = await geonames(payload.cacheDir, dataset)
+  const dataset = payload.dataset ?? GEONAMES_DATASET
+  const tables = await geonamesTables(payload.cacheDir, dataset)
   const allSources = await DataSource.all()
   const approved = new Set(allSources
     .filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string))
@@ -55,12 +46,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     parseGeoNamesCities(tables.cities),
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
-    (country) => {
-      const specific = `geonames-${country.toLowerCase()}`
-      if (approved.has(specific)) return specific
-      if (approved.has('geonames-global')) return 'geonames-global'
-      return undefined
-    },
+    country => geonamesSourceFor(country, approved),
   )
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
