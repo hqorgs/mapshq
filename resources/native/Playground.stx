@@ -1,25 +1,11 @@
 <script client>
-import type { PlaygroundSuggestionItem, RankingBreakdown } from '../functions/playground/request'
-import { createStudioApi, createStudioSession, getStudioCraft, nativeInputText, studioBaseUrl } from '../functions/native/session'
-import {
-  buildPlaygroundCurl,
-  buildRetrievePath,
-  buildSuggestPath,
-  buildSuggestQuery,
-  extractRankingBreakdown,
-  MAPSHQ_VECTOR_STYLE_URL,
-  toNativeSuggestions,
-} from '../functions/playground/request'
-
-interface RetrievedFeature {
-  id: string
-  label: string
-  confidence: string
-  latitude: number
-  longitude: number
-  country: string
-  postcode: string
-}
+import type { LatLng } from '../components/PlaygroundState'
+import type { StudioKey } from '../functions/native/geocoding'
+import type { GeocodeAnswer, GeocodeResult, InspectorRow, NativeSuggestionItem } from '../functions/playground/request'
+import { curlCommand, describeRequest, describeRetrieve } from '../components/PlaygroundState'
+import { apiErrorText, billingSession, listStudioKeys, NO_KEY_MESSAGE, preferredStudioKey, rememberStudioKey, selectedId, sendAs, typeahead } from '../functions/native/geocoding'
+import { createStudioApi, createStudioSession, getStudioCraft, nativeInputText } from '../functions/native/session'
+import { inspectorRows, MAPSHQ_VECTOR_STYLE_URL, resultPoint, suggestQuery, toMarkers, toNativeSuggestions } from '../functions/playground/request'
 
 const session = createStudioSession()
 const api = createStudioApi(session, {
@@ -29,189 +15,169 @@ const api = createStudioApi(session, {
   },
 })
 
-function newSessionToken(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `pg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
+const PARIS = { latitude: 48.8566, longitude: 2.3522 }
 
+const studioKeys = state<StudioKey[]>([])
+const activeKey = state<StudioKey | null>(null)
 const query = state('')
-const sessionToken = state(newSessionToken())
+const billing = billingSession()
 const countries = state('')
 const language = state('en')
 const limit = state('5')
 const types = state('')
 const useMapCenter = state(false)
-const mapCenter = state({ latitude: 48.8566, longitude: 2.3522 })
-const mapRegion = state({
-  center: { latitude: 48.8566, longitude: 2.3522 },
-  span: { latitudeDelta: 0.12, longitudeDelta: 0.12 },
-})
+const mapCenter = state(PARIS)
+const mapRegion = state({ center: PARIS, span: { latitudeDelta: 0.12, longitudeDelta: 0.12 } })
 
-const suggestions = state<PlaygroundSuggestionItem[]>([])
+const suggestions = state<NativeSuggestionItem[]>([])
 const suggestionsLoading = state(false)
-const rankings = state<RankingBreakdown[]>([])
-const selectedFeature = state<RetrievedFeature | null>(null)
+const rankings = state<InspectorRow[]>([])
+const selectedFeature = state<GeocodeResult | null>(null)
 const markers = state<Array<{ id: string, geometry: number[], title: string }>>([])
-const lastPath = state('/v1/suggest?q=')
+const retrievedId = state('')
 const notice = state('')
 const errorText = state('')
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-let activeAbort: AbortController | null = null
-let requestSeq = 0
+const keyOptions = derived(() => studioKeys().map(k => ({ label: k.label, value: k.key })))
+const selectedCoords = derived(() => {
+  const point = selectedFeature() ? resultPoint(selectedFeature()!) : null
+  return point ? `${point.lat}, ${point.lng}` : ''
+})
 
-function currentProximity(): string | undefined {
-  if (!useMapCenter())
-    return undefined
-  const c = mapCenter()
-  return `${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}`
+function currentQuery(sessionToken = '') {
+  const near: LatLng | null = useMapCenter() ? { lat: mapCenter().latitude, lng: mapCenter().longitude } : null
+  return suggestQuery({ q: query(), sessionToken, countries: countries(), near, language: language(), limit: limit(), types: types() })
 }
 
-async function runSuggest(text: string): Promise<void> {
-  const trimmed = text.trim()
-  if (activeAbort) {
-    activeAbort.abort()
-    activeAbort = null
-  }
-  if (!trimmed) {
-    suggestions.set([])
-    rankings.set([])
-    suggestionsLoading.set(false)
-    return
-  }
+let keysLoaded: Promise<void> | undefined
 
-  const seq = ++requestSeq
-  const controller = new AbortController()
-  activeAbort = controller
-  suggestionsLoading.set(true)
-  errorText.set('')
-
-  const opts = {
-    q: trimmed,
-    sessionToken: sessionToken(),
-    countries: countries(),
-    proximity: currentProximity(),
-    language: language(),
-    limit: Number(limit()) || 5,
-    types: types(),
-    debug: true,
-  }
-  lastPath.set(buildSuggestPath(opts))
-
-  try {
-    const res = await api.get<{ features?: Array<Record<string, any>>, suggestions?: Array<Record<string, any>> }>(
-      '/v1/suggest',
-      { query: buildSuggestQuery(opts), signal: controller.signal },
-    )
-    if (seq !== requestSeq)
-      return
-    const list = res.features ?? res.suggestions ?? []
-    suggestions.set(toNativeSuggestions(list))
-    rankings.set(list.map(extractRankingBreakdown))
-    markers.set(list.flatMap((f) => {
-      const coords = f.geometry?.coordinates
-      if (!Array.isArray(coords) || coords.length < 2)
-        return []
-      const label = String(f.properties?.name ?? f.properties?.label ?? f.id ?? '')
-      return [{ id: String(f.id ?? label), geometry: [Number(coords[1]), Number(coords[0])], title: label }]
-    }))
-  }
-  catch (err) {
-    if ((err as { name?: string })?.name === 'AbortError' || seq !== requestSeq)
-      return
-    errorText.set(err instanceof Error ? err.message : 'Suggest request failed.')
-  }
-  finally {
-    if (seq === requestSeq)
-      suggestionsLoading.set(false)
-  }
+/** Read the team's keys once; a failed read is tried again by the next search. */
+function loadKeys(): Promise<void> {
+  keysLoaded ??= (async () => {
+    const keys = await listStudioKeys(api)
+    studioKeys.set(keys)
+    activeKey.set(await preferredStudioKey(keys))
+  })().catch((error) => {
+    keysLoaded = undefined
+    throw error
+  })
+  return keysLoaded
 }
+
+/** The key to run as, once the keys are read; says why when there is none. */
+async function requireKey(): Promise<StudioKey> {
+  await loadKeys()
+  const key = activeKey()
+  if (!key)
+    throw new Error(NO_KEY_MESSAGE)
+  return key
+}
+
+const search = typeahead<GeocodeAnswer>({
+  delay: 150,
+  busy: busy => suggestionsLoading.set(busy),
+  fail: error => errorText.set(apiErrorText(error, 'Suggest request failed.')),
+  ask: async (_text, signal) => {
+    errorText.set('')
+    const key = await requireKey()
+    return await sendAs(api, key, describeRequest(currentQuery(await billing.token())), signal)
+  },
+  answer: (answer) => {
+    const results = answer?.results ?? []
+    suggestions.set(toNativeSuggestions(results))
+    rankings.set(inspectorRows(results, answer?.debug ?? []))
+    markers.set(toMarkers(results))
+  },
+})
 
 function handleQueryInput(ev: unknown): void {
-  const next = nativeInputText(ev)
-  query.set(next)
-  if (debounceTimer)
-    clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    void runSuggest(next)
-  }, 150)
+  query.set(nativeInputText(ev))
+  retrievedId.set('')
+  search.type(query())
 }
 
-async function handleSuggestionSelect(ev: unknown): Promise<void> {
-  const id = typeof ev === 'string'
-    ? ev
-    : String((ev as { id?: unknown, nativeEvent?: { id?: unknown } })?.id ?? (ev as { nativeEvent?: { id?: unknown } })?.nativeEvent?.id ?? '')
+/** A control changed: ask again with it, when there is something to ask. */
+function searchAgain(): void {
+  if (query().trim()) {
+    retrievedId.set('')
+    search.type(query())
+  }
+}
+
+async function retrieve(id: string): Promise<void> {
   if (!id)
     return
-
-  const token = sessionToken()
-  const path = buildRetrievePath(id, token)
-  lastPath.set(path)
+  search.cancel()
   suggestions.set([])
   errorText.set('')
-
   try {
-    const res = await api.get<{ feature?: Record<string, any>, features?: Array<Record<string, any>> } & Record<string, any>>(
-      `/v1/retrieve/${encodeURIComponent(id)}`,
-      { query: { session_token: token } },
-    )
-    const feat = res.feature ?? res.features?.[0] ?? res
-    const coords = feat.geometry?.coordinates ?? [0, 0]
-    const lng = Number(coords[0] ?? 0)
-    const lat = Number(coords[1] ?? 0)
-    const props = (feat.properties ?? {}) as Record<string, any>
-    const retrieved: RetrievedFeature = {
-      id: String(feat.id ?? id),
-      label: String(props.full_address ?? props.label ?? props.name ?? id),
-      confidence: String(props.confidence ?? 'unknown'),
-      latitude: lat,
-      longitude: lng,
-      country: String(props.country_code ?? props.country ?? ''),
-      postcode: String(props.postcode ?? ''),
-    }
-    selectedFeature.set(retrieved)
-    mapCenter.set({ latitude: lat, longitude: lng })
-    mapRegion.set({
-      center: { latitude: lat, longitude: lng },
-      span: { latitudeDelta: 0.01, longitudeDelta: 0.01 },
-    })
-    markers.set([{ id: retrieved.id, geometry: [lat, lng], title: retrieved.label }])
-    // Start a fresh session token for the next autocomplete interaction
-    sessionToken.set(newSessionToken())
+    const answer = await sendAs(api, await requireKey(), describeRetrieve(id, currentQuery(await billing.token())))
+    const result = answer.results?.[0]
+    const point = result ? resultPoint(result) : null
+    if (!result || !point)
+      throw new Error('That result is no longer available.')
+    retrievedId.set(id)
+    selectedFeature.set(result)
+    const center = { latitude: point.lat, longitude: point.lng }
+    mapCenter.set(center)
+    mapRegion.set({ center, span: { latitudeDelta: 0.01, longitudeDelta: 0.01 } })
+    markers.set(toMarkers([result]))
+    billing.end()
   }
-  catch (err) {
-    errorText.set(err instanceof Error ? err.message : 'Retrieve request failed.')
+  catch (error) {
+    errorText.set(apiErrorText(error, 'Retrieve request failed.'))
   }
 }
 
 function handleRegionChange(ev: unknown): void {
-  const center = (ev as { center?: { latitude: number, longitude: number }, nativeEvent?: { center?: { latitude: number, longitude: number } } })?.center
-    ?? (ev as { nativeEvent?: { center?: { latitude: number, longitude: number } } })?.nativeEvent?.center
+  type Center = { center?: { latitude: number, longitude: number } }
+  const center = (ev as Center)?.center ?? (ev as { nativeEvent?: Center })?.nativeEvent?.center
   if (center && Number.isFinite(center.latitude) && Number.isFinite(center.longitude))
     mapCenter.set({ latitude: center.latitude, longitude: center.longitude })
 }
 
+function toggleMapCenter(ev: unknown): void {
+  useMapCenter.set(typeof ev === 'boolean' ? ev : Boolean((ev as { value?: unknown })?.value))
+  searchAgain()
+}
+
+function chooseKey(ev: unknown): void {
+  const id = typeof ev === 'string' ? ev : String((ev as { value?: unknown })?.value ?? '')
+  const key = studioKeys().find(k => k.key === id)
+  if (!key)
+    return
+  activeKey.set(key)
+  void rememberStudioKey(key)
+  searchAgain()
+}
+
+/** The public `/v1` request on screen, with the key and the billing session left to whoever runs it. */
 async function copyAsCurl(): Promise<void> {
-  const cmd = buildPlaygroundCurl(studioBaseUrl(), lastPath())
-  await getStudioCraft()?.clipboard.write(cmd)
+  const current = currentQuery()
+  const request = retrievedId() ? describeRetrieve(retrievedId(), current) : describeRequest(current)
+  await getStudioCraft()?.clipboard.write(curlCommand(request))
   notice.set('Copied curl command to clipboard.')
 }
 
-function formatScoreParts(row: RankingBreakdown): string {
-  const bits: string[] = [`confidence: ${row.confidence}`]
-  if (row.textMatch !== null) bits.push(`text: ${row.textMatch}`)
-  if (row.distance !== null) bits.push(`dist: ${row.distance}`)
-  if (row.importance !== null) bits.push(`imp: ${row.importance}`)
-  if (row.houseNumber !== null) bits.push(`hn: ${row.houseNumber}`)
-  return bits.join(' · ')
-}
-
-onDestroy(() => {
-  if (debounceTimer)
-    clearTimeout(debounceTimer)
-  activeAbort?.abort()
+onMount(async () => {
+  try {
+    await requireKey()
+  }
+  catch (error) {
+    errorText.set(apiErrorText(error, 'Your API keys could not be loaded.'))
+    return
+  }
+  // Opened from Quick Geocode (#136): the search it ran, then its result.
+  const params = getStudioCraft()?.route?.params as { id?: unknown, q?: unknown } | undefined
+  if (typeof params?.q === 'string' && params.q) {
+    query.set(params.q)
+    await search.run(params.q)
+    if (typeof params.id === 'string')
+      await retrieve(params.id)
+  }
 })
+
+onDestroy(() => search.cancel())
 </script>
 
 <div data-native="View" class="flex flex-1 gap-4 p-6">
@@ -231,45 +197,53 @@ onDestroy(() => {
       suggestionsEmptyText="No matching addresses"
       :suggestionsMaxHeight="280"
       @input="handleQueryInput($event)"
-      @suggestion-select="handleSuggestionSelect($event)"
+      @suggestion-select="retrieve(selectedId($event))"
       @suggestions-dismiss="suggestions.set([])"
     />
 
     <div data-native="View" class="flex flex-row gap-2 items-center">
+      <div
+        data-native="Picker"
+        :if="studioKeys().length > 1"
+        testID="playground-key"
+        :items="keyOptions()"
+        :selectedValue="activeKey()?.key || ''"
+        @change="chooseKey($event)"
+      ></div>
       <input
         data-native="TextInput"
         testID="playground-countries"
         :value="countries()"
         placeholder="Countries (US,DE)"
-        @input="countries.set(nativeInputText($event))"
+        @input="countries.set(nativeInputText($event)); searchAgain()"
       />
       <input
         data-native="TextInput"
         testID="playground-language"
         :value="language()"
         placeholder="Lang (en)"
-        @input="language.set(nativeInputText($event))"
+        @input="language.set(nativeInputText($event)); searchAgain()"
       />
       <input
         data-native="TextInput"
         testID="playground-limit"
         :value="limit()"
         placeholder="Limit (5)"
-        @input="limit.set(nativeInputText($event))"
+        @input="limit.set(nativeInputText($event)); searchAgain()"
       />
       <input
         data-native="TextInput"
         testID="playground-types"
         :value="types()"
         placeholder="Types (address,place)"
-        @input="types.set(nativeInputText($event))"
+        @input="types.set(nativeInputText($event)); searchAgain()"
       />
       <div
         data-native="Switch"
         role="switch"
         testID="playground-use-center"
         :value="useMapCenter()"
-        @change="useMapCenter.set(Boolean($event))"
+        @change="toggleMapCenter($event)"
       ></div>
       <span data-native="Text" class="text-xs">Bias to map center</span>
     </div>
@@ -285,6 +259,7 @@ onDestroy(() => {
       class="flex-1 min-h-[360px]"
       :styleUrl="MAPSHQ_VECTOR_STYLE_URL"
       :region="mapRegion()"
+      :animated="true"
       :markers="markers()"
       @region-change-complete="handleRegionChange($event)"
     ></div>
@@ -292,15 +267,15 @@ onDestroy(() => {
     <div data-native="ScrollView" testID="playground-inspector" class="gap-3 w-[320px]">
       <div data-native="View" :if="selectedFeature()" testID="playground-selected" class="gap-1 p-3">
         <span data-native="Text" class="font-semibold text-sm">Selected feature</span>
-        <span data-native="Text" testID="playground-selected-label" class="font-medium text-sm" :text="selectedFeature()?.label || ''"></span>
-        <span data-native="Text" testID="playground-selected-coords" class="font-mono text-xs" :text="(selectedFeature()?.latitude ?? 0) + ', ' + (selectedFeature()?.longitude ?? 0)"></span>
-        <span data-native="Text" testID="playground-selected-confidence" class="text-xs opacity-75" :text="'Confidence: ' + (selectedFeature()?.confidence || '')"></span>
+        <span data-native="Text" testID="playground-selected-label" class="font-medium text-sm" :text="selectedFeature()?.text || ''"></span>
+        <span data-native="Text" testID="playground-selected-coords" class="font-mono text-xs" :text="selectedCoords()"></span>
+        <span data-native="Text" testID="playground-selected-confidence" class="text-xs opacity-75" :text="'Confidence: ' + (selectedFeature()?.properties?.confidence || 'unknown')"></span>
       </div>
 
       <span data-native="Text" class="font-semibold text-sm">Ranking inspector</span>
       <div data-native="View" :for="row in rankings()" :key="row.id" :testID="'rank-' + row.id" class="gap-1 p-2">
         <span data-native="Text" class="font-medium text-xs" :text="row.label"></span>
-        <span data-native="Text" class="text-xs opacity-75" :text="formatScoreParts(row)"></span>
+        <span data-native="Text" class="text-xs opacity-75" :text="row.parts"></span>
       </div>
     </div>
   </div>

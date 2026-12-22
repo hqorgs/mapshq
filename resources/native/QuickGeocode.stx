@@ -1,6 +1,9 @@
 <script client>
+import type { StudioKey } from '../functions/native/geocoding'
 import type { QuickGeocodePrefs } from '../functions/native/session'
-import type { PlaygroundSuggestionItem } from '../functions/playground/request'
+import type { GeocodeAnswer, GeocodeResult, NativeSuggestionItem } from '../functions/playground/request'
+import { describeRequest, describeRetrieve } from '../components/PlaygroundState'
+import { apiErrorText, billingSession, listStudioKeys, NO_KEY_MESSAGE, preferredStudioKey, selectedId, sendAs, typeahead } from '../functions/native/geocoding'
 import {
   createStudioApi,
   createStudioSession,
@@ -8,144 +11,93 @@ import {
   getStudioCraft,
   loadQuickGeocodePrefs,
   nativeInputText,
+  storedStudioSession,
 } from '../functions/native/session'
-import { buildSuggestQuery, toNativeSuggestions } from '../functions/playground/request'
-
-interface QuickResult {
-  id: string
-  formattedAddress: string
-  lat: number
-  lng: number
-  raw: Record<string, any>
-}
-
-const session = createStudioSession()
-const api = createStudioApi(session)
-
-function nextToken(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `qg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
+import { resultId, resultPoint, suggestQuery, toNativeSuggestions } from '../functions/playground/request'
 
 const signedIn = state(false)
 const checking = state(true)
+
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    signedIn.set(false)
+  },
+})
+
 const prefs = state<QuickGeocodePrefs>(DEFAULT_QUICK_GEOCODE_PREFS)
+const activeKey = state<StudioKey | null>(null)
 const query = state('')
-const sessionToken = state(nextToken())
-const suggestions = state<PlaygroundSuggestionItem[]>([])
+const billing = billingSession()
+const suggestions = state<NativeSuggestionItem[]>([])
 const suggestionsLoading = state(false)
-const result = state<QuickResult | null>(null)
+const result = state<GeocodeResult | null>(null)
 const statusText = state('')
 const errorText = state('')
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-let activeAbort: AbortController | null = null
-let seq = 0
-
-function formatForClipboard(item: QuickResult, format: QuickGeocodePrefs['copyFormat']): string {
-  if (format === 'latlng')
-    return `${item.lat.toFixed(6)},${item.lng.toFixed(6)}`
-  if (format === 'json')
-    return JSON.stringify(item.raw, null, 2)
-  return item.formattedAddress
-}
+const coords = derived(() => {
+  const point = result() ? resultPoint(result()!) : null
+  return point ? `${point.lat.toFixed(6)},${point.lng.toFixed(6)}` : ''
+})
 
 async function copyFormatValue(format: QuickGeocodePrefs['copyFormat']): Promise<void> {
   const item = result()
   if (!item)
     return
-  const text = formatForClipboard(item, format)
+  const text = format === 'latlng' ? coords() : format === 'json' ? JSON.stringify(item, null, 2) : String(item.text ?? '')
   await getStudioCraft()?.clipboard.write(text)
   statusText.set(`Copied (${format})`)
 }
 
-async function fetchSuggestions(text: string): Promise<void> {
-  const trimmed = text.trim()
-  activeAbort?.abort()
-  activeAbort = null
-  if (!trimmed) {
-    suggestions.set([])
-    suggestionsLoading.set(false)
-    return
-  }
-
-  const currentSeq = ++seq
-  const controller = new AbortController()
-  activeAbort = controller
-  suggestionsLoading.set(true)
-  errorText.set('')
-
-  try {
-    const res = await api.get<{ features?: Array<Record<string, any>>, suggestions?: Array<Record<string, any>> }>(
-      '/v1/suggest',
-      {
-        query: buildSuggestQuery({
-          q: trimmed,
-          sessionToken: sessionToken(),
-          countries: prefs().countryBias,
-          limit: 5,
-        }),
-        signal: controller.signal,
-      },
-    )
-    if (currentSeq !== seq)
-      return
-    suggestions.set(toNativeSuggestions(res.features ?? res.suggestions ?? []))
-  }
-  catch (err) {
-    if ((err as { name?: string })?.name === 'AbortError' || currentSeq !== seq)
-      return
-    errorText.set(err instanceof Error ? err.message : 'Suggest lookup failed.')
-  }
-  finally {
-    if (currentSeq === seq)
-      suggestionsLoading.set(false)
-  }
+/** The key to run as, read once per popover; says why when there is none. */
+async function requireKey(): Promise<StudioKey> {
+  const key = activeKey() ?? await preferredStudioKey(await listStudioKeys(api))
+  if (!key)
+    throw new Error(NO_KEY_MESSAGE)
+  activeKey.set(key)
+  return key
 }
 
+async function currentQuery(q: string) {
+  return suggestQuery({ q, sessionToken: await billing.token(), countries: prefs().countryBias, limit: 5 })
+}
+
+const search = typeahead<GeocodeAnswer>({
+  delay: 120,
+  busy: busy => suggestionsLoading.set(busy),
+  answer: answer => suggestions.set(toNativeSuggestions(answer?.results ?? [])),
+  fail: error => errorText.set(apiErrorText(error, 'Suggest lookup failed.')),
+  ask: async (text, signal) => {
+    errorText.set('')
+    const key = await requireKey()
+    return await sendAs(api, key, describeRequest(await currentQuery(text)), signal)
+  },
+})
+
 function onQueryInput(ev: unknown): void {
-  const next = nativeInputText(ev)
-  query.set(next)
-  if (debounceTimer)
-    clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    void fetchSuggestions(next)
-  }, 120)
+  query.set(nativeInputText(ev))
+  search.type(query())
 }
 
 async function onSelectSuggestion(ev: unknown): Promise<void> {
-  const id = typeof ev === 'string'
-    ? ev
-    : String((ev as { id?: unknown, nativeEvent?: { id?: unknown } })?.id ?? (ev as { nativeEvent?: { id?: unknown } })?.nativeEvent?.id ?? '')
+  const id = selectedId(ev)
   if (!id)
     return
-
-  const token = sessionToken()
+  search.cancel()
   suggestions.set([])
   errorText.set('')
-
   try {
-    const res = await api.get<{ feature?: Record<string, any>, features?: Array<Record<string, any>> } & Record<string, any>>(
-      `/v1/retrieve/${encodeURIComponent(id)}`,
-      { query: { session_token: token } },
-    )
-    const feat = res.feature ?? res.features?.[0] ?? res
-    const coords = feat.geometry?.coordinates ?? [0, 0]
-    const props = (feat.properties ?? {}) as Record<string, any>
-    const item: QuickResult = {
-      id: String(feat.id ?? id),
-      formattedAddress: String(props.full_address ?? props.label ?? props.name ?? id),
-      lat: Number(coords[1] ?? 0),
-      lng: Number(coords[0] ?? 0),
-      raw: feat,
-    }
+    const answer = await sendAs(api, await requireKey(), describeRetrieve(id, await currentQuery(query())))
+    const item = answer.results?.[0]
+    if (!item || !resultPoint(item))
+      throw new Error('That result is no longer available.')
     result.set(item)
+    billing.end()
     await copyFormatValue(prefs().copyFormat)
-    sessionToken.set(nextToken())
   }
-  catch (err) {
-    errorText.set(err instanceof Error ? err.message : 'Retrieve failed.')
+  catch (error) {
+    errorText.set(apiErrorText(error, 'Retrieve failed.'))
   }
 }
 
@@ -172,22 +124,17 @@ function openInPlayground(): void {
     title: 'MapsHQ Studio',
     width: 1180,
     height: 760,
-    params: item ? { id: item.id, q: item.formattedAddress } : {},
+    params: item ? { id: resultId(item), q: String(item.text ?? '') } : {},
   })
 }
 
 onMount(async () => {
-  const existing = await session.get()
-  signedIn.set(Boolean(existing?.token))
+  signedIn.set(Boolean(await storedStudioSession(session)))
   prefs.set(await loadQuickGeocodePrefs())
   checking.set(false)
 })
 
-onDestroy(() => {
-  if (debounceTimer)
-    clearTimeout(debounceTimer)
-  activeAbort?.abort()
-})
+onDestroy(() => search.cancel())
 </script>
 
 <div data-native="View" class="flex flex-1 gap-3 p-4">
@@ -220,8 +167,8 @@ onDestroy(() => {
     <span data-native="Text" :if="statusText()" testID="qg-status" class="text-xs opacity-75" :text="statusText()"></span>
 
     <div data-native="View" :if="result()" testID="qg-result" class="gap-2 p-3">
-      <span data-native="Text" testID="qg-result-address" class="font-medium text-sm" :text="result()?.formattedAddress || ''"></span>
-      <span data-native="Text" testID="qg-result-coords" class="font-mono text-xs opacity-75" :text="(result()?.lat ?? 0).toFixed(6) + ',' + (result()?.lng ?? 0).toFixed(6)"></span>
+      <span data-native="Text" testID="qg-result-address" class="font-medium text-sm" :text="result()?.text || ''"></span>
+      <span data-native="Text" testID="qg-result-coords" class="font-mono text-xs opacity-75" :text="coords()"></span>
 
       <div data-native="View" class="flex flex-row flex-wrap gap-2 pt-1">
         <button data-native="Button" type="button" testID="qg-copy-address" @press="copyFormatValue('address')">Copy Address</button>

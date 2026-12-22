@@ -1,108 +1,109 @@
 /**
- * Shared Playground request builder and ranking inspector helpers (#135).
- * Builds `/v1/suggest` and `/v1/retrieve/{id}` requests with session tokens,
- * generates copy-as-curl snippets, and extracts debug score parts.
+ * What the native Playground (#135) and Quick Geocode (#136) send and show.
+ *
+ * The requests, paths and curl text are the web playground's own
+ * (`resources/components/PlaygroundState.ts`), so both clients ask the same
+ * question; this file only turns the screens' text fields into that state and
+ * the API's answer (`{ results, debug }`) into rows a native screen can draw.
  */
+
+import type { DebugEntry, LatLng, PlaygroundQuery, PlaygroundResult } from '../../components/PlaygroundState'
+import { clampLimit, debugFor, emptyQuery, latLng, parseCountries, PLAYGROUND_TYPES } from '../../components/PlaygroundState'
 
 export const MAPSHQ_VECTOR_STYLE_URL = 'https://tiles.mapshq.org/style.json'
 
-export interface PlaygroundQueryOptions {
+/** The server's cap on `limit` (`config/mapshq.ts` `params.maxLimit`); a test keeps the two equal. */
+export const MAX_RESULTS = 10
+
+/** One result as `/v1` returns it: the id sits beside the ts-maps shape. */
+export type GeocodeResult = PlaygroundResult & { id?: string }
+
+/** The body of suggest, search and retrieve. */
+export interface GeocodeAnswer {
+  results?: GeocodeResult[]
+  debug?: DebugEntry[]
+}
+
+/** The screens' controls, as typed. */
+export interface SearchFields {
   q: string
   sessionToken: string
   countries?: string
-  proximity?: string
+  near?: LatLng | null
   language?: string
-  limit?: number
+  limit?: string | number
   types?: string
-  debug?: boolean
 }
 
-export interface PlaygroundSuggestionItem {
+export interface NativeSuggestionItem {
   id: string
   title: string
   subtitle?: string
-  icon?: string
 }
 
-export interface RankingBreakdown {
+/** One result in the ranking inspector. */
+export interface InspectorRow {
   id: string
   label: string
-  confidence: string
-  textMatch: number | null
-  distance: number | null
-  importance: number | null
-  houseNumber: number | null
-  total: number | null
+  parts: string
 }
 
-/** Formats `/v1/suggest` query parameters cleanly, omitting blank optional filters. */
-export function buildSuggestQuery(opts: PlaygroundQueryOptions): Record<string, string | number | boolean> {
-  const query: Record<string, string | number | boolean> = {
-    q: opts.q.trim(),
-    session_token: opts.sessionToken,
-  }
-  if (opts.countries?.trim())
-    query.countries = opts.countries.trim().toUpperCase()
-  if (opts.proximity?.trim())
-    query.proximity = opts.proximity.trim()
-  if (opts.language?.trim())
-    query.language = opts.language.trim().toLowerCase()
-  if (typeof opts.limit === 'number' && Number.isFinite(opts.limit) && opts.limit > 0)
-    query.limit = Math.min(20, Math.max(1, Math.trunc(opts.limit)))
-  if (opts.types?.trim())
-    query.types = opts.types.trim().toLowerCase()
-  if (opts.debug)
-    query.debug = 1
-  return query
-}
-
-/** Builds a relative path + query string for suggest. */
-export function buildSuggestPath(opts: PlaygroundQueryOptions, endpoint = '/v1/suggest'): string {
-  const params = new URLSearchParams()
-  for (const [k, v] of Object.entries(buildSuggestQuery(opts)))
-    params.set(k, String(v))
-  return `${endpoint}?${params.toString()}`
-}
-
-/** Builds a relative path + query string for retrieve, carrying the session token. */
-export function buildRetrievePath(id: string, sessionToken: string, endpoint = '/v1/retrieve'): string {
-  const params = new URLSearchParams({ session_token: sessionToken })
-  return `${endpoint}/${encodeURIComponent(id)}?${params.toString()}`
-}
-
-/** Produces a copyable curl command for the current playground request. */
-export function buildPlaygroundCurl(baseUrl: string, path: string, apiKeyPlaceholder = '$MAPSHQ_KEY'): string {
-  const cleanBase = baseUrl.replace(/\/+$/, '')
-  const url = `${cleanBase}${path.startsWith('/') ? path : `/${path}`}`
-  const safeUrl = url.replace(/'/g, "'\\''")
-  return `curl -H "X-MapsHQ-Key: ${apiKeyPlaceholder}" '${safeUrl}'`
-}
-
-/** Normalizes a GeoJSON feature or suggestion object into a ranking inspector row. */
-export function extractRankingBreakdown(feature: Record<string, any>): RankingBreakdown {
-  const props = (feature.properties ?? feature) as Record<string, any>
-  const debug = (props.debug ?? props._debug ?? feature.debug ?? {}) as Record<string, any>
-  const parts = (debug.parts ?? debug.scores ?? debug) as Record<string, any>
-  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null)
+/** The suggest request the controls stand for; anything the API would refuse is left out. */
+export function suggestQuery(fields: SearchFields): PlaygroundQuery {
+  const known = PLAYGROUND_TYPES as readonly string[]
   return {
-    id: String(feature.id ?? props.id ?? ''),
-    label: String(props.full_address ?? props.label ?? props.name ?? feature.label ?? ''),
-    confidence: String(props.confidence ?? debug.confidence ?? 'unknown'),
-    textMatch: num(parts.text_match ?? parts.textMatch ?? parts.match),
-    distance: num(parts.distance ?? parts.proximity),
-    importance: num(parts.importance),
-    houseNumber: num(parts.house_number ?? parts.houseNumber),
-    total: num(debug.score ?? debug.total ?? parts.total),
+    ...emptyQuery('suggest'),
+    q: fields.q.trim(),
+    sessionToken: fields.sessionToken,
+    countries: parseCountries(fields.countries ?? ''),
+    proximity: fields.near ?? null,
+    language: (fields.language ?? '').trim(),
+    limit: clampLimit(fields.limit, MAX_RESULTS),
+    types: [...new Set((fields.types ?? '').split(',').map(t => t.trim().toLowerCase()).filter(t => known.includes(t)))],
   }
 }
 
-/** Maps raw suggest results into native TextInput popover items (`{ id, title, subtitle }`). */
-export function toNativeSuggestions(features: readonly Record<string, any>[]): PlaygroundSuggestionItem[] {
-  return features.map((f) => {
-    const props = (f.properties ?? f) as Record<string, any>
-    const id = String(f.id ?? props.id ?? '')
-    const title = String(props.name ?? props.label ?? props.full_address ?? id)
-    const subtitle = String(props.place_formatted ?? props.context_line ?? props.locality ?? props.country ?? '')
-    return subtitle ? { id, title, subtitle } : { id, title }
+export function resultId(result: GeocodeResult): string {
+  return String(result.id ?? result.properties?.id ?? '')
+}
+
+/** Where a result is, or null when the answer has no usable point. */
+export function resultPoint(result: GeocodeResult): LatLng | null {
+  return latLng(result.center?.lat, result.center?.lng)
+}
+
+/** Popover rows: the formatted text, split after its first part (`street, rest`). */
+export function toNativeSuggestions(results: readonly GeocodeResult[]): NativeSuggestionItem[] {
+  return results.filter(resultId).map((result) => {
+    const [title = '', ...rest] = String(result.text ?? '').split(', ')
+    const id = resultId(result)
+    return rest.length ? { id, title, subtitle: rest.join(', ') } : { id, title: title || id }
+  })
+}
+
+/** Map markers, `[latitude, longitude]` as Craft's `Map` reads them. */
+export function toMarkers(results: readonly GeocodeResult[]): Array<{ id: string, geometry: number[], title: string }> {
+  return results.flatMap((result) => {
+    const point = resultPoint(result)
+    return point ? [{ id: resultId(result), geometry: [point.lat, point.lng], title: String(result.text ?? '') }] : []
+  })
+}
+
+function share(value: number | undefined): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : '–'
+}
+
+/** The score parts of every listed result, in ranked order. */
+export function inspectorRows(results: readonly GeocodeResult[], debug: readonly DebugEntry[]): InspectorRow[] {
+  return results.map((result) => {
+    const entry = debugFor(result, debug)
+    const confidence = `confidence: ${String(result.properties?.confidence ?? 'unknown')}`
+    return {
+      id: resultId(result),
+      label: String(result.text ?? ''),
+      parts: entry
+        ? [confidence, `text band: ${entry.bucket}`, `distance: ${share(entry.distance)}`, `importance: ${share(entry.importance)}`, `house number: ${share(entry.number)}`].join(' · ')
+        : `${confidence} · no score parts`,
+    }
   })
 }

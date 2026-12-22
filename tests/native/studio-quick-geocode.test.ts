@@ -27,6 +27,7 @@ beforeAll(async () => {
 
 afterEach(unmountAllNativeScreens)
 
+// Searching and copying run against the real API in tests/feature/native-contract.test.ts.
 describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
   it('declares native status item and global hotkey in config/desktop.ts', () => {
     expect(bundleIssues).toEqual([])
@@ -46,77 +47,6 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
     })
     await screen.waitFor(() => screen.byTestID('qg-signed-out') !== undefined, 'Signed-out prompt rendered')
     expect(screen.byTestID('qg-search')).toBeUndefined()
-  }, 30_000)
-
-  it('searches with a single session token and copies address, lat,lng, and JSON to clipboard', async () => {
-    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-qg-1' }) }
-    const storage: Record<string, unknown> = {
-      'mapshq.studio.quick_geocode_prefs': { hotkey: 'cmd+shift+space', copyFormat: 'address', countryBias: 'US', launchAtLogin: false },
-    }
-    const clipboard: string[] = []
-    let suggestToken = ''
-    let retrieveToken = ''
-
-    const screen = mountNativeScreen(bundleCode, 'QuickGeocode', {
-      platform: 'macos',
-      appURL: 'https://mapshq.org',
-      apiBase: 'https://mapshq.org',
-      secureStorage: keychain,
-      storage,
-      native: (module, method, args) => {
-        if (module === 'SecureStorage' && method === 'get')
-          return keychain[String(args[0])] ?? null
-        if (module === 'Storage' && method === 'get')
-          return storage[String(args[0])] ?? null
-        if (module === 'Clipboard' && method === 'write') {
-          clipboard.push(String(args[0]))
-          return true
-        }
-        return undefined
-      },
-      api: (path) => {
-        if (path.startsWith('/v1/suggest')) {
-          const params = new URLSearchParams(path.split('?')[1] ?? '')
-          suggestToken = params.get('session_token') ?? ''
-          return {
-            features: [{
-              id: 'us:dc:1600-penn',
-              properties: { name: '1600 Pennsylvania Avenue NW', place_formatted: 'Washington, DC 20500' },
-            }],
-          }
-        }
-        if (path.startsWith('/v1/retrieve/')) {
-          const params = new URLSearchParams(path.split('?')[1] ?? '')
-          retrieveToken = params.get('session_token') ?? ''
-          return {
-            feature: {
-              id: 'us:dc:1600-penn',
-              geometry: { type: 'Point', coordinates: [-77.0365, 38.8977] },
-              properties: { full_address: '1600 Pennsylvania Avenue NW, Washington, DC 20500, US' },
-            },
-          }
-        }
-        return {}
-      },
-    })
-
-    await screen.waitFor(() => screen.byTestID('qg-search') !== undefined, 'Quick Geocode search ready')
-    const search = screen.byTestID('qg-search')!
-    screen.type(search, '1600 pennsylvania')
-    await screen.waitFor(() => suggestToken.length > 0, 'Suggest fired with session token')
-
-    screen.press(search, 'onSuggestionSelect', { id: 'us:dc:1600-penn' })
-    await screen.waitFor(() => screen.byTestID('qg-result') !== undefined, 'Result displayed')
-    expect(retrieveToken).toBe(suggestToken)
-    expect(clipboard[0]).toBe('1600 Pennsylvania Avenue NW, Washington, DC 20500, US')
-
-    screen.press(screen.byTestID('qg-copy-latlng')!)
-    await screen.waitFor(() => clipboard.length >= 2, 'lat,lng copied')
-    expect(clipboard[1]).toBe('38.897700,-77.036500')
-
-    screen.press(screen.byTestID('qg-copy-json')!)
-    await screen.waitFor(() => clipboard.length >= 3, 'JSON copied')
-    expect(JSON.parse(clipboard[2]!).id).toBe('us:dc:1600-penn')
   }, 30_000)
 
   it('re-registers the global hotkey live when saved in Settings', async () => {

@@ -14,6 +14,15 @@ declare global {
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset
   const count: typeof autoImports.count
+  const listStudioKeys: typeof autoImports.listStudioKeys
+  const preferredStudioKey: typeof autoImports.preferredStudioKey
+  const rememberStudioKey: typeof autoImports.rememberStudioKey
+  const sendAs: typeof autoImports.sendAs
+  const billingSession: typeof autoImports.billingSession
+  const apiErrorText: typeof autoImports.apiErrorText
+  const selectedId: typeof autoImports.selectedId
+  const typeahead: typeof autoImports.typeahead
+  const NO_KEY_MESSAGE: typeof autoImports.NO_KEY_MESSAGE
   const storedStudioSession: typeof autoImports.storedStudioSession
   const signInStudio: typeof autoImports.signInStudio
   const signOutStudio: typeof autoImports.signOutStudio
@@ -31,18 +40,23 @@ declare global {
   const nativeApi: typeof autoImports.nativeApi
   const NativeApiError: typeof autoImports.NativeApiError
   const nativeCraft: typeof autoImports.nativeCraft
-  const buildSuggestQuery: typeof autoImports.buildSuggestQuery
-  const buildSuggestPath: typeof autoImports.buildSuggestPath
-  const buildRetrievePath: typeof autoImports.buildRetrievePath
-  const buildPlaygroundCurl: typeof autoImports.buildPlaygroundCurl
-  const extractRankingBreakdown: typeof autoImports.extractRankingBreakdown
+  const suggestQuery: typeof autoImports.suggestQuery
+  const resultId: typeof autoImports.resultId
+  const resultPoint: typeof autoImports.resultPoint
   const toNativeSuggestions: typeof autoImports.toNativeSuggestions
+  const toMarkers: typeof autoImports.toMarkers
+  const inspectorRows: typeof autoImports.inspectorRows
   const MAPSHQ_VECTOR_STYLE_URL: typeof autoImports.MAPSHQ_VECTOR_STYLE_URL
+  const MAX_RESULTS: typeof autoImports.MAX_RESULTS
   const reportBrowserError: typeof autoImports.reportBrowserError
+  const usagePeriodQuery: typeof autoImports.usagePeriodQuery
+  const dailyTotals: typeof autoImports.dailyTotals
+  const everyDay: typeof autoImports.everyDay
   const formatPlanLabel: typeof autoImports.formatPlanLabel
   const shapeUsageOverview: typeof autoImports.shapeUsageOverview
   const buildLinePath: typeof autoImports.buildLinePath
   const buildEndpointBars: typeof autoImports.buildEndpointBars
+  const SESSION_METERS: typeof autoImports.SESSION_METERS
 }
 
 export {}
