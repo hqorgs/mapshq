@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
+import { SIDEBAR_ICON_PATHS } from '../../resources/native/desktop/appearance'
 
 const ROOT = join(import.meta.dir, '..', '..')
 
@@ -126,7 +127,9 @@ describe('MapsHQ Studio native shell (#132)', () => {
     const sections = ['overview', 'keys', 'playground', 'settings']
     for (const id of sections) {
       expect(main.byTestID(`nav-${id}`)).toBeDefined()
-      expect(main.byTestID(`sidebar-icon-${id}`)?.props.source).toBe(`bundle://sidebar/${id}.svg`)
+      const icon = String(main.byTestID(`sidebar-icon-${id}`)?.props.source)
+      expect(icon).toStartWith('data:image/svg+xml;base64,')
+      expect(atob(icon.split(',')[1]!)).toContain(SIDEBAR_ICON_PATHS[id]!)
       expect(existsSync(join(ROOT, `resources/desktop/sidebar/${id}.svg`))).toBe(true)
     }
     const openSection = 'Account details, API host, and Quick Geocode preferences.'
