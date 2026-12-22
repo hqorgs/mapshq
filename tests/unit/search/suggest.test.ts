@@ -49,9 +49,9 @@ describe('suggest pipeline (#53)', () => {
   it('finds a street whose type is too short to be allowed a typo, below one really named that (#59)', async () => {
     const streets = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
-    const street = (id: string, name: string, alt: string[]) => ({ ...base, id, name, name_alt: alt, locality: ['marshfield'], postcodes: [], display: { ...base.display, name: alt[0] ?? name, locality: 'Marshfield' } })
+    const street = (id: string, name: string, alt: string[], town = 'Marshfield', importance = 1) => ({ ...base, id, name, name_alt: alt, locality: [town.toLowerCase()], postcodes: [], importance, display: { ...base.display, street: alt[0] ?? name, locality: town } })
     await streets.createRelease('typos')
-    await streets.import('typos', [street('9001', 'woodfield cl', ['woodfield close']), street('9002', 'cloe walk', []), street('9003', 'woodfield rd', ['woodfield road'])])
+    await streets.import('typos', [street('9001', 'woodfield cl', ['woodfield close']), street('9002', 'cloe walk', []), street('9003', 'woodfield rd', ['woodfield road'], 'Leeds', 9000), street('9004', 'woodfield ave', ['woodfield avenue'], 'Marshfield', 9000)])
     await streets.activate('typos')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['GB'] }) }, { index: streets, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('woodfield cloe marshfield'))[0]).toBe('mhq:street:9001')
