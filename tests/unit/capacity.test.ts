@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { collectCapacitySnapshot, directorySizeBytes, evaluateCapacityTriggers, formatCapacityMarkdown } from '../../app/Support/capacity'
+import { collectCapacitySnapshot, componentMemory, directorySizeBytes, evaluateCapacityTriggers, formatCapacityMarkdown, hostMemory } from '../../app/Support/capacity'
 
 let root: string
 
@@ -24,41 +24,78 @@ describe('capacity report (#98)', () => {
     expect(directorySizeBytes(join(root, 'nonexistent'))).toBe(0)
   })
 
-  it('evaluates Typesense RAM and disk scaling triggers', () => {
-    const ok = evaluateCapacityTriggers({
-      totalMemoryBytes: 16_000_000_000,
-      typesenseActiveBytes: 2_500_000_000,
-      artifactsBytes: 5_000_000_000,
-      storeBytes: 2_800_000_000,
-    })
-    expect(ok.every(t => t.level === 'ok')).toBe(true)
+  const calm = {
+    totalMemoryBytes: 16e9,
+    availableMemoryBytes: 6e9,
+    typesenseActiveBytes: 2.5e9,
+    volumes: [{ resource: '/', percent: 40, threshold: 80, detail: '' }, { resource: '/data', percent: 55, threshold: 80, detail: '' }],
+    suggest: { count: 5000, p95Ms: 35, p95Over: false, budgetMs: 60 },
+  }
+  const levels = (input: typeof calm | Record<string, unknown>) => Object.fromEntries(evaluateCapacityTriggers({ ...calm, ...input }).map(t => [t.id, t.level]))
 
-    const action = evaluateCapacityTriggers({
-      totalMemoryBytes: 16_000_000_000,
-      typesenseActiveBytes: 12_500_000_000, // > 75% of 16 GB
-      artifactsBytes: 85_000_000_000,
-      storeBytes: 3_000_000_000,
-    })
-    expect(action.find(t => t.id === 'typesense-ram')?.level).toBe('action')
-    expect(action.find(t => t.id === 'data-disk')?.level).toBe('warn')
+  it('reaches each trigger at its own threshold, and names what to do', () => {
+    expect(levels({})).toEqual({ 'memory-headroom': 'ok', 'typesense-memory': 'ok', 'data-disk': 'ok', 'suggest-p95': 'ok' })
+    expect(levels({ availableMemoryBytes: 2.3e9 })['memory-headroom']).toBe('action')
+    expect(levels({ availableMemoryBytes: 2.5e9 })['memory-headroom']).toBe('ok')
+    expect(levels({ typesenseActiveBytes: 3.5e9 })['typesense-memory']).toBe('warn')
+    expect(levels({ typesenseActiveBytes: 12.5e9 })['typesense-memory']).toBe('action')
+    expect(levels({ volumes: [calm.volumes[0], { ...calm.volumes[1], percent: 70 }] })['data-disk']).toBe('action')
+    expect(levels({ suggest: { ...calm.suggest, p95Ms: 60 } })['suggest-p95']).toBe('action')
+    expect(evaluateCapacityTriggers(calm).every(t => t.next.length > 20)).toBe(true)
   })
 
-  it('collects a snapshot with mocked Typesense metrics and renders Markdown', async () => {
+  it('says unknown, not fine, when a source could not be read or says too little', () => {
+    expect(levels({ typesenseActiveBytes: null, volumes: [], suggest: null })).toEqual({ 'memory-headroom': 'ok', 'typesense-memory': 'unknown', 'data-disk': 'unknown', 'suggest-p95': 'unknown' })
+    expect(levels({ suggest: { ...calm.suggest, count: 12, p95Ms: 400 } })['suggest-p95']).toBe('unknown')
+  })
+
+  it('sums memory by component, and counts only this app\'s Bun processes as MapsHQ', () => {
+    const cwd: Record<number, string> = { 20: '/var/www/mapshq/releases/abc', 21: '/var/www/loghq/releases/def', 22: '/var/www/mapshq-old' }
+    const memory = componentMemory([
+      '   10 2000000 /opt/typesense/typesense-server --data-dir=/data',
+      '   11   50000 postgres: checkpointer',
+      '   12   70000 /usr/lib/postgresql/17/bin/postgres -D /data/pg',
+      '   13    9000 /usr/bin/redis-server 127.0.0.1:6379',
+      '   20  300000 bun run api.ts',
+      '   21  400000 /usr/local/bin/bun serve',
+      '   22  100000 bun serve',
+      '   30   10000 /usr/bin/bash -c typesense-server',
+      '',
+    ].join('\n'), { root: '/var/www/mapshq', cwd: pid => cwd[pid] ?? null })
+    expect(memory).toEqual([
+      { component: 'typesense', processes: 1, residentBytes: 2000000 * 1024 },
+      { component: 'other bun', processes: 2, residentBytes: 500000 * 1024 },
+      { component: 'mapshq', processes: 1, residentBytes: 300000 * 1024 },
+      { component: 'postgres', processes: 2, residentBytes: 120000 * 1024 },
+      { component: 'redis', processes: 1, residentBytes: 9000 * 1024 },
+    ])
+  })
+
+  it('reads available memory and page cache as the kernel counts them', () => {
+    expect(hostMemory('MemTotal:       16000000 kB\nMemFree:  100000 kB\nMemAvailable:    6000000 kB\nCached:   5000000 kB\nSwapCached: 1 kB\n'))
+      .toEqual({ total: 16000000 * 1024, available: 6000000 * 1024, pageCache: 5000000 * 1024 })
+    expect(hostMemory(null)).toMatchObject({ pageCache: null })
+    expect(hostMemory(null).total).toBeGreaterThan(0)
+  })
+
+  it('collects a snapshot of this machine and renders it', async () => {
     const snap = await collectCapacitySnapshot({
       artifactsPath: join(root, 'artifacts'),
       storePath: join(root, 'store'),
       typesenseUrl: 'http://127.0.0.1:8108',
       typesenseApiKey: 'test-key',
+      suggest: async () => { throw new Error('no database') },
       fetch: (async () => Response.json({ typesense_memory_active_bytes: '1500000000' })) as unknown as typeof fetch,
     })
-
-    expect(snap.typesense.reachable).toBe(true)
-    expect(snap.typesense.activeMemoryBytes).toBe(1_500_000_000)
-    expect(snap.storage.artifactsBytes).toBe(2048)
+    expect(snap.typesense).toEqual({ reachable: true, activeMemoryBytes: 1_500_000_000 })
+    expect(snap.storage.releases).toEqual([{ release: 'r1', bytes: 2048 }])
+    // This very process, wherever it runs.
+    expect(snap.components.some(c => c.component === 'mapshq' && c.residentBytes > 0)).toBe(true)
+    expect(snap.suggest).toBeNull()
 
     const md = formatCapacityMarkdown(snap)
-    expect(md).toContain('# Capacity Snapshot')
-    expect(md).toContain('1.50 GB')
-    expect(md).toContain('typesense-ram')
+    expect(md).toContain('| Typesense index (active) | 1.50 GB |')
+    expect(md).toContain('| Release r1 |')
+    expect(md).toContain('**[UNKNOWN]** `suggest-p95`')
   })
 })
