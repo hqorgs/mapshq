@@ -14,11 +14,13 @@ declare global {
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset
   const count: typeof autoImports.count
+  const storedStudioSession: typeof autoImports.storedStudioSession
   const signInStudio: typeof autoImports.signInStudio
   const signOutStudio: typeof autoImports.signOutStudio
   const loadQuickGeocodePrefs: typeof autoImports.loadQuickGeocodePrefs
   const saveQuickGeocodePrefs: typeof autoImports.saveQuickGeocodePrefs
   const getStudioCraft: typeof autoImports.getStudioCraft
+  const studioHomeScreen: typeof autoImports.studioHomeScreen
   const createStudioSession: typeof autoImports.createStudioSession
   const studioBaseUrl: typeof autoImports.studioBaseUrl
   const createStudioApi: typeof autoImports.createStudioApi
