@@ -1,29 +1,5 @@
 <script client>
 import type { QuickGeocodePrefs } from '../functions/native/session'
-import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedTheme, selectTheme, themeOptions } from './desktop/appearance'
-
-const scheme = state(desktopScheme())
-const lightThemeId = state(selectedTheme('light'))
-const darkThemeId = state(selectedTheme('dark'))
-const lightThemes = themeOptions('light')
-const darkThemes = themeOptions('dark')
-const theme = derived(() => {
-  const s = scheme()
-  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
-})
-
-function pickTheme(mode: 'light' | 'dark', event: unknown): void {
-  const raw = (event && typeof event === 'object' && 'value' in event)
-    ? String((event as { value?: unknown }).value ?? '')
-    : String(event ?? '')
-  if (!raw)
-    return
-  selectTheme(mode, raw)
-  if (mode === 'dark')
-    darkThemeId.set(selectedTheme('dark'))
-  else
-    lightThemeId.set(selectedTheme('light'))
-}
 import {
   createStudioApi,
   createStudioSession,
@@ -206,8 +182,8 @@ async function handleSignOut(): Promise<void> {
       <SettingsRow label="Signed-in account" :description="apiHostLabel()" setting="account">
         <View class="flex-row items-center gap-[8px]">
           <Text testID="settings-title" class="text-[12px] font-medium" style="color: label" :text="accountEmail()" />
-          <Text testID="settings-email" class="text-[11px]" style="color: secondaryLabel" :text="accountEmail()" />
-          <Text testID="settings-api-url" class="text-[11px]" style="color: secondaryLabel" :text="apiHostLabel()" />
+          <Text testID="settings-email" class="text-[11px]" :style="theme().secondary" :text="accountEmail()" />
+          <Text testID="settings-api-url" class="text-[11px]" :style="theme().secondary" :text="apiHostLabel()" />
           <Button testID="settings-signout" title="Sign Out" @press="handleSignOut()" />
         </View>
       </SettingsRow>
@@ -227,7 +203,7 @@ async function handleSignOut(): Promise<void> {
         <TextInput
           testID="settings-hotkey"
           class="w-[200px] h-[28px] px-[8px] rounded-[6px] border text-[12px]"
-          style="border-color: separator"
+          :style="theme().line"
           :value="hotkey()"
           placeholder="cmd+shift+space"
           @input="hotkey.set(nativeInputText($event))"
@@ -245,7 +221,7 @@ async function handleSignOut(): Promise<void> {
         <TextInput
           testID="settings-country-bias"
           class="w-[200px] h-[28px] px-[8px] rounded-[6px] border text-[12px]"
-          style="border-color: separator"
+          :style="theme().line"
           :value="countryBias()"
           placeholder="US,GB,DE"
           @input="countryBias.set(nativeInputText($event))"
@@ -261,7 +237,7 @@ async function handleSignOut(): Promise<void> {
       </SettingsRow>
       <SettingsRow label="Save" :description="notice()" setting="save">
         <View class="flex-row items-center gap-[8px]">
-          <Text :if="notice()" testID="settings-notice" class="text-[11px]" style="color: secondaryLabel" :text="notice()" />
+          <Text :if="notice()" testID="settings-notice" class="text-[11px]" :style="theme().secondary" :text="notice()" />
           <Button testID="settings-save" variant="primary" title="Save Preferences" @press="handleSavePrefs()" />
         </View>
       </SettingsRow>
