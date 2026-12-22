@@ -18,6 +18,9 @@ export interface BrowserErrorPayload {
   breadcrumbs?: Array<{ message?: string, url?: string, data?: Record<string, unknown> }>
 }
 
+/** Our API keys (config/auth.ts `apiKeys.prefixes`), wherever they turn up in a message, stack or URL. */
+export const API_KEY_PATTERN = /\bmapshq_(?:sk|pk)_[A-Za-z0-9_-]{8,}/g
+
 const EXTENSION_URL = /^(?:chrome|moz|safari|safari-web|edge)-extension:\/\//i
 const NOISE_MESSAGES = [
   /^Script error\.?$/i,
@@ -27,7 +30,6 @@ const NOISE_MESSAGES = [
   /Load failed/i,
 ]
 
-const API_KEY_PATTERN = /\bmhq_(?:sk|pk)_[A-Za-z0-9_-]{8,}\b/g
 const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi
 const CARD_PATTERN = /\b(?:\d[ -]*?){13,19}\b/g
 const SENSITIVE_QUERY_PARAM = /([?&](?:key|api_key|access_token|token|q|query|password|secret)=)[^&#]*/gi

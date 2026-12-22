@@ -59,7 +59,7 @@ export default new Action({
       const callerKey = request.headers.get('x-mapshq-key')
         ?? (request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim() || undefined)
         ?? (request.get('key') as string | undefined)
-      const embedKey = maps?.key?.kind === 'publishable' || callerKey?.startsWith('mhq_pk_') ? callerKey : undefined
+      const embedKey = maps?.key?.kind === 'publishable' || callerKey?.startsWith('mapshq_pk_') ? callerKey : undefined
       const styleCfg = config.mapshq.styles
       const personalized = personalizeStyleDocument(rawDoc, {
         key: embedKey,

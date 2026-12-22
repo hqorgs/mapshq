@@ -10,7 +10,7 @@ and `GET /v1/retrieve/{id}` with session tokens.
 
 ```bash
 cp .env.example .env
-# Edit .env and set MAPSHQ_KEY=mhq_pk_...
+# Edit .env and set MAPSHQ_KEY=mapshq_pk_...
 ```
 
 2. Check that the screen compiles and fills the form, from the repository root:

@@ -57,7 +57,7 @@ export function AddressInput({ apiKey, onSelect }: { apiKey: string, onSelect: (
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) with `geocode` scope |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) with `geocode` scope |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional device GPS bias coordinates |
 | `onSelect` | `(place: GeocodingResult) => void` | Invoked when a suggestion is selected and retrieved |

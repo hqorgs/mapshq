@@ -1,6 +1,6 @@
 # Vue address autocomplete (#120)
 
-Add MapsHQ address typeahead to a Vue 3 application using a publishable key (`mhq_pk_*`).
+Add MapsHQ address typeahead to a Vue 3 application using a publishable key (`mapshq_pk_*`).
 
 ## Install
 
@@ -47,12 +47,12 @@ async function pick(id: string) {
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) with `geocode` scope and origin allowlist |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) with `geocode` scope and origin allowlist |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `@select` | `(place: GeocodingResult) => void` | Emitted after `GET /v1/retrieve/{id}` completes the session |
 
 ## Key & session rules
 
-- Never embed a secret key (`mhq_sk_*`) in client-side Vue components.
+- Never embed a secret key (`mapshq_sk_*`) in client-side Vue components.
 - Rotate `sessionToken` after each `retrieve` call so every selection bills cleanly as one typeahead session.

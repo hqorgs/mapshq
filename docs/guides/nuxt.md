@@ -1,6 +1,6 @@
 # Nuxt address autocomplete (#120)
 
-Use MapsHQ in Nuxt 3 via a composable backed by `useRuntimeConfig().public.mapshqKey` (publishable key `mhq_pk_*`) on the client and a private secret key on Nitro server routes.
+Use MapsHQ in Nuxt 3 via a composable backed by `useRuntimeConfig().public.mapshqKey` (publishable key `mapshq_pk_*`) on the client and a private secret key on Nitro server routes.
 
 ## Install
 
@@ -45,7 +45,7 @@ export function useMapsHQAddress() {
 
 | Name | Type | Description |
 |---|---|---|
-| `runtimeConfig.public.mapshqKey` | `string` | Publishable key (`mhq_pk_*`) restricted to your Nuxt app origin |
+| `runtimeConfig.public.mapshqKey` | `string` | Publishable key (`mapshq_pk_*`) restricted to your Nuxt app origin |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `select(id)` | `Promise<GeocodingResult>` | Closes the session and rotates `sessionToken` |

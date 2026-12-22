@@ -1,6 +1,6 @@
 # Server-side geocoding & batch processing (#120)
 
-Call MapsHQ from Bun, Node.js, or any backend service using a **secret key** (`mhq_sk_*`) stored in environment variables.
+Call MapsHQ from Bun, Node.js, or any backend service using a **secret key** (`mapshq_sk_*`) stored in environment variables.
 
 ## Install
 
@@ -42,4 +42,4 @@ const verified = await maps.verify({
 | `maps.verify()` | `POST /v1/verify` | 1 request |
 | `maps.batch()` | `POST /v1/batch` | 1 request per input row |
 
-Never expose secret keys (`mhq_sk_*`) to browser bundles; use publishable keys (`mhq_pk_*`) with origin allowlists for client-side autocomplete.
+Never expose secret keys (`mapshq_sk_*`) to browser bundles; use publishable keys (`mapshq_pk_*`) with origin allowlists for client-side autocomplete.

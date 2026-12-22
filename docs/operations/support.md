@@ -16,7 +16,7 @@ MapsHQ uses **HQ.support** (`config/services.ts` → `supporthq`) for customer s
 
 ## Saved replies
 
-1. **API key setup & browser origin allowlist:** explain the difference between secret keys (`mhq_sk_*`, server-side only) and publishable keys (`mhq_pk_*`, browser-side with explicit origin allowlist), linking to `/docs/quickstart`.
+1. **API key setup & browser origin allowlist:** explain the difference between secret keys (`mapshq_sk_*`, server-side only) and publishable keys (`mapshq_pk_*`, browser-side with explicit origin allowlist), linking to `/docs/quickstart`.
 2. **Quota exceeded (`429`) & upgrading:** explain that Free stops at its monthly cap while paid plans continue into metered overage, and link to `/dashboard/billing`.
 3. **Country coverage & missing house numbers:** link to `/coverage` to explain `rooftop`, `interpolated`, `street`, and `place` coverage levels and how to report an address correction via `POST /v1/corrections`.
 4. **Attribution & permanent storage:** link to `GET /v1/attribution`, `/legal/terms`, and `docs/legal/data-licences.md` for required source credits and `permanent=true` rules.

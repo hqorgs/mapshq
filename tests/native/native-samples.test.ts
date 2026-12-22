@@ -28,7 +28,7 @@ describe('native sample apps (#138)', () => {
     for (const file of files) {
       const content = readFileSync(file, 'utf8')
       expect(content).not.toMatch(/mapshq_(?:pk|sk)_[A-Za-z0-9]{12,}/)
-      expect(content).not.toMatch(/mhq_(?:pk|sk)_[A-Za-z0-9]{12,}/)
+      expect(content).not.toMatch(/mapshq_(?:pk|sk)_[A-Za-z0-9]{12,}/)
     }
   })
 

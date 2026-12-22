@@ -1,6 +1,6 @@
 # stx address autocomplete (#120)
 
-Integrate MapsHQ into an stx template using stx signals (`state`, `@input`, `@click`) and a publishable key (`mhq_pk_*`).
+Integrate MapsHQ into an stx template using stx signals (`state`, `@input`, `@click`) and a publishable key (`mapshq_pk_*`).
 
 ## Example template
 
@@ -10,7 +10,7 @@ See the full runnable example at [`examples/stx/address-form.stx`](../../example
 <script client>
 import { MapsHQ } from '@mapshq/sdk'
 
-const client = new MapsHQ({ apiKey: 'mhq_pk_your_publishable_key' })
+const client = new MapsHQ({ apiKey: 'mapshq_pk_your_publishable_key' })
 const query = state('')
 const sessionToken = state(crypto.randomUUID())
 const suggestions = state<Array<{ id: string, text: string }>>([])
@@ -39,7 +39,7 @@ async function pick(id: string) {
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) restricted to your origin |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) restricted to your origin |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `pick(id)` | `Promise<void>` | Retrieves coordinates/components and starts a fresh session token |

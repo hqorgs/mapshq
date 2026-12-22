@@ -1,6 +1,6 @@
 # SolidJS address autocomplete (#120)
 
-Add MapsHQ address typeahead to a SolidJS application with fine-grained signals and a publishable key (`mhq_pk_*`).
+Add MapsHQ address typeahead to a SolidJS application with fine-grained signals and a publishable key (`mapshq_pk_*`).
 
 ## Install
 
@@ -52,7 +52,7 @@ export function AddressAutocomplete(props: { apiKey: string, countries?: string[
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) with `geocode` scope |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) with `geocode` scope |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `onSelect` | `(place: GeocodingResult) => void` | Called with the resolved address after `retrieve` |

@@ -26,8 +26,8 @@ describe('framework integration & migration guides (#120)', () => {
       expect(docsConfig).toContain(`link: '${linkPath}'`)
 
       if (entry.browser) {
-        expect(content).toContain('mhq_pk_')
-        expect(content).not.toContain('mhq_sk_live')
+        expect(content).toContain('mapshq_pk_')
+        expect(content).not.toContain('mapshq_sk_live')
       }
     }
   })

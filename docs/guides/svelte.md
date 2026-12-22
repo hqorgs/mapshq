@@ -1,6 +1,6 @@
 # Svelte address autocomplete (#120)
 
-Add MapsHQ address typeahead to a Svelte or SvelteKit form using a publishable key (`mhq_pk_*`).
+Add MapsHQ address typeahead to a Svelte or SvelteKit form using a publishable key (`mapshq_pk_*`).
 
 ## Install
 
@@ -47,7 +47,7 @@ See the full runnable example at [`examples/svelte/AddressAutocomplete.svelte`](
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) restricted to your browser origin |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) restricted to your browser origin |
 | `countries` | `string[]` | Optional ISO-2 country filter |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `onSelect` | `(place: GeocodingResult) => void` | Invoked when `retrieve` returns the chosen address |

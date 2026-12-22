@@ -45,7 +45,7 @@ export default new Action({
         ?? (request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim() || undefined)
         ?? (request.get('key') as string | undefined)
       const maps = (request as { _maps?: MapsKeyContext })._maps
-      const embedKey = maps?.key?.kind === 'publishable' || callerKey?.startsWith('mhq_pk_') ? callerKey : undefined
+      const embedKey = maps?.key?.kind === 'publishable' || callerKey?.startsWith('mapshq_pk_') ? callerKey : undefined
 
       let baseDoc: Record<string, unknown>
       let version = 1

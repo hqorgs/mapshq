@@ -1,6 +1,6 @@
 # React address autocomplete (#120)
 
-Add MapsHQ address typeahead to a React checkout or profile form with a publishable key (`mhq_pk_*`) restricted to your app's origin.
+Add MapsHQ address typeahead to a React checkout or profile form with a publishable key (`mapshq_pk_*`) restricted to your app's origin.
 
 ## Install
 
@@ -54,12 +54,12 @@ export function AddressAutocomplete({ apiKey, onSelect }: { apiKey: string, onSe
 
 | Name | Type | Description |
 |---|---|---|
-| `apiKey` | `string` | Publishable key (`mhq_pk_*`) with `geocode` scope and origin allowlist |
+| `apiKey` | `string` | Publishable key (`mapshq_pk_*`) with `geocode` scope and origin allowlist |
 | `countries` | `string[]` | Optional ISO-2 filter (e.g. `['US', 'CA']`) |
 | `proximity` | `{ lat: number, lng: number }` | Optional bias coordinates |
 | `onSelect` | `(place: GeocodingResult) => void` | Fired after `GET /v1/retrieve/{id}` completes the session |
 
 ## Key & session rules
 
-- Always use a **publishable** key in React client bundles; secret keys (`mhq_sk_*`) are rejected with `403 secret_key_in_browser`.
+- Always use a **publishable** key in React client bundles; secret keys (`mapshq_sk_*`) are rejected with `403 secret_key_in_browser`.
 - Pass the same `session_token` across `suggest` and the closing `retrieve`, then rotate the token so up to 50 keystrokes bill as one session.

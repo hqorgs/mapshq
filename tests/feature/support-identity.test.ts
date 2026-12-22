@@ -54,7 +54,7 @@ describe('HQ.support signed identity (#108)', () => {
       expect(body.data.enabled).toBe(true)
       expect(body.data.identity.email).toBe('ada@support.test')
       expect(body.data.identity.lastErrorRequestId).toBe('req-998877')
-      expect(JSON.stringify(body)).not.toContain('mhq_sk_')
+      expect(JSON.stringify(body)).not.toContain('mapshq_sk_')
       expect(verifySupportIdentity(body.data.identity as never, body.data.signature, 'test-support-secret')).toBe(true)
     }
     finally {

@@ -23,7 +23,7 @@ See the full runnable example at [`examples/html-form/index.html`](../../example
 
 <script
   src="https://mapshq.org/js/autocomplete.js"
-  data-mapshq-key="mhq_pk_your_publishable_key"
+  data-mapshq-key="mapshq_pk_your_publishable_key"
   defer
 ></script>
 ```
@@ -32,7 +32,7 @@ See the full runnable example at [`examples/html-form/index.html`](../../example
 
 | Attribute / event | Description |
 |---|---|
-| `data-mapshq-key` | Publishable key (`mhq_pk_*`) restricted to your site's origin |
+| `data-mapshq-key` | Publishable key (`mapshq_pk_*`) restricted to your site's origin |
 | `data-mapshq-autocomplete` | Marks the `<input>` to enhance with typeahead |
 | `data-mapshq-countries` | Optional comma-separated ISO-2 country filter |
 | `data-mapshq-field` | Auto-fills sibling fields (`street`, `locality`, `region`, `postcode`, `country`) on selection |
