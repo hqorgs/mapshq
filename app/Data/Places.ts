@@ -9,15 +9,17 @@
  *
  * - Ids are 63-bit hashes of `place|geonames|<id>`, in the same space as
  *   street ids and stable across releases.
- * - `name_alt` keeps the alternate names that fold to Latin script, so
- *   bilingual places (Bruxelles / Brussel, Biel / Bienne) answer to both;
- *   capped, since a capital can have hundreds of names in other scripts.
+ * - `name_alt` keeps the names that fold to Latin script, those in the
+ *   country's languages and English first, so bilingual places (Bruxelles /
+ *   Brussel, Biel / Bienne) answer to both; capped, since a capital can have
+ *   hundreds of names in other scripts.
  * - Importance comes from population and the GeoNames feature code
  *   (capital, seat of a division, other place) through `placeImportance`.
  */
 
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import type { AdminLevel } from './Importance'
+import type { PlaceNames } from './PlaceNames'
 import type { StreetImportDocument } from './StreetDocument'
 import { nameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
@@ -54,9 +56,15 @@ export function foldedAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | '
   return [...out].sort((a, b) => a.length - b.length || a.localeCompare(b))
 }
 
-/** The alternate names a place document keeps: at most `MAX_ALTERNATES`. */
-export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>): string[] {
-  return foldedAlternates(place).slice(0, MAX_ALTERNATES)
+/**
+ * The alternate names a place document keeps, at most `MAX_ALTERNATES`: those
+ * known to be in its languages first (`names`, app/Data/PlaceNames.ts), then
+ * the shortest of the rest.
+ */
+export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'alternates'>, names: readonly string[] = []): string[] {
+  const own = foldText(place.name)
+  const known = names.map(name => foldText(name)).filter(f => f && f !== own && FOLDED.test(f))
+  return [...new Set([...known, ...foldedAlternates(place)])].slice(0, MAX_ALTERNATES)
 }
 
 /** One place as a Tier 1 document. `region` is the display name of its first-level division. */
@@ -64,7 +72,7 @@ export function toPlaceDocument(
   place: GeoNamesPlace,
   region: string | undefined,
   source: string,
-  namesByLanguage?: Readonly<Record<string, string>>,
+  names?: PlaceNames,
 ): StreetImportDocument {
   // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
   const profile = profileFor(place.country)
@@ -77,7 +85,7 @@ export function toPlaceDocument(
     id: placeId(place.id),
     kind: 'place',
     name,
-    name_alt: [...new Set([...forms.slice(1), ...placeAlternates(place)])].filter(a => a !== name),
+    name_alt: [...new Set([...forms.slice(1), ...placeAlternates(place, names?.names)])].filter(a => a !== name),
     locality: forms.length ? forms : [name],
     region: regionFolded ? [regionFolded] : [],
     postcodes: [],
@@ -92,7 +100,12 @@ export function toPlaceDocument(
     d_postcode: '',
     source,
   }
-  return attachPlaceLanguageNames(doc, namesByLanguage, profile)
+  return attachPlaceLanguageNames(doc, names?.display, profile)
+}
+
+/** The languages whose names a country's places keep: its own and English. */
+export function placeLanguages(country: string): string[] {
+  return [...new Set([...(profileFor(country)?.languages ?? []), 'en'])]
 }
 
 export interface PlacesResult {
@@ -114,7 +127,7 @@ export function placeDocuments(
   admin1: ReadonlyMap<string, string>,
   countries: readonly string[],
   sourceFor: (country: string) => string | undefined,
-  alternatesByLang?: ReadonlyMap<number, Record<string, string>>,
+  names?: ReadonlyMap<number, PlaceNames>,
 ): PlacesResult {
   const wanted = new Set(countries.map(c => c.toUpperCase()))
   const includeAll = wanted.has('*')
@@ -126,7 +139,7 @@ export function placeDocuments(
     if ((!includeAll && !wanted.has(place.country)) || !/^[A-Z]{2}$/.test(place.country) || !/^PPL/.test(place.feature)) continue
     const source = sourceFor(place.country)
     if (!source) continue
-    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, alternatesByLang?.get(place.id))
+    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id))
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)

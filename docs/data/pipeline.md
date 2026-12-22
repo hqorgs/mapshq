@@ -128,7 +128,7 @@ time:
 | `streets-<shard>.jsonl.zst` | every country's clustered documents, emitted once per region | `app/Data/Clustering.ts` (`SHARDS`) |
 | `postcodes-cc.jsonl.zst` | the country's postcode areas | `app/Data/Postcodes.ts` |
 | `addr-cc.sqlite`, `addr-cc.manifest.json` | the country's Tier 2 store | [tier2-format.md](tier2-format.md) |
-| `places.jsonl.zst` (#29) | GeoNames, downloaded once into `sources/geonames` | `app/Jobs/BuildPlacesJob.ts` |
+| `places.jsonl.zst` (#29) | GeoNames `cities500` and `alternateNamesV2` (205 MB, names per language), downloaded once into `sources/geonames` | `app/Jobs/BuildPlacesJob.ts` |
 | `pois.jsonl.zst` (#145) | the Overture places theme, while `config.mapshq.poi.enabled` is set | see below |
 | `timezones.sqlite` (#154) | Timezone Boundary Builder, downloaded once into `sources/timezones` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
 | `boundaries.sqlite` (#155) | Overture divisions for the build's countries, staged once into `sources/boundaries` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |
@@ -282,6 +282,16 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   share of ranges with points that conflict (`conflictRate`), and how many are `served`, with the
   SHA-256 of the clustered addresses it was joined against. Only ranges staged for every state are
   reused by a build.
+
+## Place names (#29, #149)
+
+GeoNames' main table names a place in English and lists its other names without saying which
+language they are in. `app/Data/PlaceNames.ts` reads the languages from `alternateNamesV2`: for each
+place, its current names in the country's languages (`CountryProfile`) and English. Historic and
+colloquial names are left out. Those names always make the place's 12 alternates, ahead of the
+transliterations, so `münchen` finds Munich and `bruxelles` Brussels, and the preferred one per
+language is what an answer in that language shows. `buddy maps:sample` skips the download and uses
+the untagged names.
 
 ## Importance
 

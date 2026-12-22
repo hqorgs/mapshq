@@ -6,7 +6,8 @@ import { Job } from '@stacksjs/queue'
 import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
 import { GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
-import { placeDocuments } from '../Data/Places'
+import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
+import { placeDocuments, placeLanguages } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -21,6 +22,8 @@ export interface BuildPlacesPayload {
   /** Where the GeoNames downloads are kept between builds. */
   cacheDir: string
   dataset?: GeoNamesDataset
+  /** Read each place's names per language (GeoNames' 205 MB alternate names table); on unless false. */
+  languageNames?: boolean
   /** The build whose `CountryCoverage` rows get each country's place count (#128); none when absent. */
   indexBuildId?: number
 }
@@ -42,11 +45,16 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const approved = new Set(allSources
     .filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string))
     .map(s => s.slug as string))
+  const cities = parseGeoNamesCities(tables.cities)
+  const names = payload.languageNames === false
+    ? undefined
+    : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(cities.map(place => [place.id, placeLanguages(place.country)])))
   const { documents, counts, sourcesByCountry } = placeDocuments(
-    parseGeoNamesCities(tables.cities),
+    cities,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
     country => geonamesSourceFor(country, approved),
+    names,
   )
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')

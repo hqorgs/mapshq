@@ -288,7 +288,7 @@ describe('multilingual and bilingual street & place names (#149)', () => {
       { id: 2800866, name: 'Brussels', ascii: 'Brussels', alternates: ['Bruxelles', 'Brussel'], lat: 50.85045, lng: 4.34878, feature: 'PPLC', country: 'BE', admin1: 'BRU', population: 1_019_022 },
       'Brussels-Capital',
       'geonames-be',
-      { fr: 'Bruxelles', nl: 'Brussel', de: 'Brüssel', en: 'Brussels' },
+      { display: { fr: 'Bruxelles', nl: 'Brussel', de: 'Brüssel', en: 'Brussels' }, names: ['Bruxelles', 'Brussel', 'Brüssel', 'Brussels'] },
     )
     expect(streetDocumentProblems(place)).toEqual([])
     expect(place.d_names?.fr?.locality).toBe('Bruxelles')
