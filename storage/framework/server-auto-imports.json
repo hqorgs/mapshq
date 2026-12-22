@@ -28,6 +28,7 @@
     "BuildPlacesJob": true,
     "BuildPoisJob": true,
     "BuildPostcodesJob": true,
+    "BuildRangesJob": true,
     "BuildStreetGeometryJob": true,
     "BuildTilesetJob": true,
     "BuildTimezoneIndexJob": true,

@@ -42,7 +42,7 @@ export async function releaseIds(dir: string): Promise<IdSet> {
     try {
       for (const row of store.db.query('SELECT id, hn FROM street').iterate() as Iterable<{ id: bigint, hn: Uint8Array }>) {
         for (const e of decodeStreet(row.hn).entries) {
-          if (e.isAddress && e.houseNumber) addresses.add(`${row.id}:${e.houseNumber}`)
+          if (e.isAddress && !e.range && e.houseNumber) addresses.add(`${row.id}:${e.houseNumber}`)
         }
       }
     }
@@ -93,7 +93,7 @@ export async function buildRedirects(fromDir: string, toDir: string, meta: { rel
 function streetHouseNumbers(hn: Uint8Array): Set<string> {
   const nums = new Set<string>()
   for (const e of decodeStreet(hn).entries) {
-    if (e.isAddress && e.houseNumber) nums.add(e.houseNumber)
+    if (e.isAddress && !e.range && e.houseNumber) nums.add(e.houseNumber)
   }
   return nums
 }

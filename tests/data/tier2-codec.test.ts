@@ -255,7 +255,9 @@ describe('address store builder', () => {
     expect(result.manifest.quickCheck).toBe('ok')
     expect(result.manifest.formatVersion).toBe(TIER2_FORMAT_VERSION)
     expect(result.manifest.streets).toBe(400)
-    expect(result.verified).toBe(result.manifest.addresses)
+    // Every entry is verified; a range is an entry, not an address.
+    expect(result.manifest.ranges).toBe(streets.flatMap(s => s.addresses).filter(a => a.range).length)
+    expect(result.verified).toBe(result.manifest.addresses + result.manifest.ranges)
     const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8'))
     expect(manifest.sha256).toBe(new Bun.CryptoHasher('sha256').update(readFileSync(result.path)).digest('hex'))
 

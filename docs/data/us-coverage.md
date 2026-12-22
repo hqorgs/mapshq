@@ -124,4 +124,13 @@ Any additional state or county source added beyond `nad-us` must:
 
 ## Interpolated fallback
 
-Where neither Overture nor direct NAD carries a house point, `buddy maps:tiger` (#28) joins TIGER/Line `ADDRFEAT` address ranges onto conflated US streets so `/v1/suggest` and `/v1/search` return interpolated coordinates marked with `confidence: 'interpolated'`.
+Where neither Overture nor direct NAD carries a house point, the build's `ranges` step (#28) joins TIGER/Line `ADDRFEAT` address ranges to the US streets and writes the ones that fill a gap into the address store, so `/v1/suggest` and `/v1/search` return interpolated coordinates marked with `confidence: 'interpolated'`.
+
+Measured on Washington DC (Overture 2026-11-18.0, TIGER/Line 2026, addresses hidden from the store and then looked up):
+
+| Hidden | Looked up | Placed without ranges | Placed with ranges | Range error, median and p95 |
+|---|---:|---:|---:|---:|
+| One number in five | 28,142 | 90.3% | 98.4% | 44 m, 104 m |
+| The top fifth of each street's numbers | 27,210 | 0% | 89.2% | 46 m, 102 m |
+
+"Placed" means better than the street's centre. 97.2% of the ranges with a ZIP code joined a street, 2.4% of those with address points conflicted with them, and the 12,730 served ranges made the store 10% larger. Points the store does have still place their neighbours far better (2 m median), which is why a range is used only where they do not reach.

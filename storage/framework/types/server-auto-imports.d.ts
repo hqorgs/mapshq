@@ -258,6 +258,7 @@ declare global {
   const BuildPlacesJob: typeof import('../../../app/Jobs/BuildPlacesJob')['default']
   const BuildPoisJob: typeof import('../../../app/Jobs/BuildPoisJob')['default']
   const BuildPostcodesJob: typeof import('../../../app/Jobs/BuildPostcodesJob')['default']
+  const BuildRangesJob: typeof import('../../../app/Jobs/BuildRangesJob')['default']
   const BuildStreetGeometryJob: typeof import('../../../app/Jobs/BuildStreetGeometryJob')['default']
   const BuildTilesetJob: typeof import('../../../app/Jobs/BuildTilesetJob')['default']
   const BuildTimezoneIndexJob: typeof import('../../../app/Jobs/BuildTimezoneIndexJob')['default']

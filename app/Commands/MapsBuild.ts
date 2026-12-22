@@ -24,6 +24,7 @@ import BuildCountryJob from '../Jobs/BuildCountryJob'
 import BuildLocalitiesJob from '../Jobs/BuildLocalitiesJob'
 import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
+import BuildRangesJob from '../Jobs/BuildRangesJob'
 import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
 import ConflateCountryJob from '../Jobs/ConflateCountryJob'
@@ -31,7 +32,7 @@ import StageSourceJob from '../Jobs/StageSourceJob'
 import IndexBuild from '../Models/IndexBuild'
 
 /** Steps `--only` runs on their own, in this process. */
-export const BUILD_STEPS = ['stage', 'conflate', 'localities', 'cluster', 'postcodes', 'timezones', 'boundaries', 'pois'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'localities', 'cluster', 'postcodes', 'ranges', 'timezones', 'boundaries', 'pois'] as const
 type Step = typeof BUILD_STEPS[number]
 
 /** Build statuses a build cannot be resumed from: its release has been handed on. */
@@ -154,6 +155,9 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
   }
   if (step === 'postcodes') {
     for (const country of countries) await BuildPostcodesJob.dispatchNow({ indexBuildId: id, country })
+  }
+  if (step === 'ranges') {
+    for (const country of countries) await BuildRangesJob.dispatchNow({ indexBuildId: id, country })
   }
   if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
   if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture, countries })

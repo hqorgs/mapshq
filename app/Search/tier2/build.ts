@@ -20,6 +20,7 @@ import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { unitPostcodeKey } from '../../Data/PostcodePatterns'
+import { TIGER_SOURCE_SLUG } from '../../Data/sources/tiger'
 import { NORMALIZATION_VERSION } from '../normalize'
 import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses, toDegrees } from './codec'
 import { encodeCellBlob, latLngToQuadkey } from './CellReader'
@@ -103,6 +104,8 @@ export interface AddressStoreManifest {
   pageSize: number
   streets: number
   addresses: number
+  /** Address ranges (#28), which place numbers without being addresses. */
+  ranges: number
   /** Rows of the `postcode` table; 0 when the shard has none. */
   postcodes: number
   /** Rows of the `postcode_street` table (unit postcode and street pairs); 0 when the shard has none. */
@@ -198,6 +201,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
 
   let streetCount = 0
   let addressCount = 0
+  let rangeCount = 0
   let postcodeCount = 0
   let postcodeStreetCount = 0
   let streetKeyCount = 0
@@ -313,7 +317,10 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
       }
       blobBytes += blob.length
       streetCount++
-      addressCount += input.length
+      for (const a of input) {
+        if (a.range) rangeCount++
+        else addressCount++
+      }
       if (++batch === 20_000) {
         db.run('COMMIT')
         db.run('BEGIN')
@@ -425,6 +432,7 @@ ON CONFLICT (code) DO UPDATE SET
         release: options.release ?? '',
         streets: String(streetCount),
         addresses: String(addressCount),
+        ranges: String(rangeCount),
         postcodes: String(postcodeCount),
         postcode_streets: String(postcodeStreetCount),
         street_keys: String(streetKeyCount),
@@ -467,6 +475,7 @@ ON CONFLICT (code) DO UPDATE SET
     pageSize: TIER2_PAGE_SIZE,
     streets: streetCount,
     addresses: addressCount,
+    ranges: rangeCount,
     postcodes: postcodeCount,
     postcodeStreets: postcodeStreetCount,
     streetKeys: streetKeyCount,
@@ -695,11 +704,19 @@ const quote = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
 /**
  * The query that streams a staging Parquet (`street_id BIGINT` plus the
- * `StagedAddressRow` columns) in street id order.
+ * `StagedAddressRow` columns) in street id order. `ranges` adds the served
+ * address ranges of `app/Data/TigerRanges.ts` to the streets they joined.
  */
-export function stagedRowsSql(input: string): string {
+export function stagedRowsSql(input: string, ranges?: string): string {
+  const rangeRows = ranges
+    ? `
+UNION ALL BY NAME
+SELECT street_id, CAST(from_hn AS VARCHAR) AS house_number, zip AS postcode, start_lat_e6 AS lat_e6, start_lng_e6 AS lng_e6, 'range' AS placement, ${quote(TIGER_SOURCE_SLUG)} AS source,
+  CAST(to_hn AS INTEGER) AS range_end, parity AS range_parity, end_lat_e6 AS range_end_lat_e6, end_lng_e6 AS range_end_lng_e6
+FROM read_parquet(${quote(ranges)}) WHERE served`
+    : ''
   // Ordered by the BIGINT column, not the VARCHAR alias the rows carry.
   return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street
-FROM read_parquet(${quote(input)}) s
+FROM (SELECT street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street FROM read_parquet(${quote(input)})${rangeRows}) s
 ORDER BY s.street_id`
 }

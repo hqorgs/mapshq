@@ -1,6 +1,6 @@
 // `buddy maps:tiger`: stage the US Census TIGER/Line address ranges (#28) into
-// a build and, once the build has conflated US addresses, join them to its
-// streets. The county files are kept under <build dir>/sources/tiger/<vintage>/addrfeat
+// a build and, once the build has clustered US addresses, join them to its
+// streets. A build does this itself (BuildRangesJob); this runs it alone. The county files are kept under <build dir>/sources/tiger/<vintage>/addrfeat
 // between builds; the vintage is recorded as a release of the `tiger-us` source.
 import { existsSync } from 'node:fs'
 import process from 'node:process'
@@ -8,7 +8,7 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { path } from '@stacksjs/path'
 import { ExitCode } from '@stacksjs/types'
 import { buildConfig, buildDir } from '../Data/BuildProgress'
-import { conflatedFile } from '../Data/Conflation'
+import { tier2InputFile } from '../Data/Clustering'
 import { downloadTigerLayer, tigerCacheDir } from '../Data/sources/tiger'
 import { tigerSourceRelease } from '../Data/TigerRelease'
 import { CONFLICT_RADIUS_M, joinTigerRanges, rangesFile, stageTigerRanges, tigerReportFile } from '../Data/TigerRanges'
@@ -47,18 +47,19 @@ export default defineCommand((cli) => {
             },
           })
           log.info(`TIGER ${vintage}: ${downloads.files.length} county files (${downloads.fetched} fetched now) in ${cache}`)
-          const report = await stageTigerRanges({ buildDir: dir, vintage, files: downloads.files.map(file => ({ county: file.code, path: file.path })) })
+          const report = await stageTigerRanges({ buildDir: dir, vintage, states, files: downloads.files.map(file => ({ county: file.code, path: file.path })) })
           log.success(`Staged ${report.staged.toLocaleString()} of ${report.sides.toLocaleString()} numbered sides from ${report.counties} counties (source release ${releaseId})`)
           for (const [reason, n] of Object.entries(report.dropped)) if (n) log.info(`  dropped, ${reason}: ${n.toLocaleString()}`)
         }
-        if (!existsSync(conflatedFile(dir, 'US'))) {
-          log.warn(`No conflated US addresses in ${dir} yet: rerun with --join-only once the build has conflated the US (#33)`)
+        if (!existsSync(tier2InputFile(dir, 'US'))) {
+          log.warn(`No clustered US addresses in ${dir} yet: rerun with --join-only once the build has clustered the US (#34)`)
         }
         else {
           const joined = (await joinTigerRanges(dir)).join
           if (joined) {
             log.success(`Joined ${joined.joined.toLocaleString()} of ${joined.joinable.toLocaleString()} ranges with a ZIP code (${(joined.joinRate * 100).toFixed(1)}%) into ${rangesFile(dir)}`)
             log.info(`  ${joined.conflicted.toLocaleString()} of ${joined.withPoints.toLocaleString()} ranges with address points put them more than ${CONFLICT_RADIUS_M} m off (${(joined.conflictRate * 100).toFixed(1)}%)`)
+            log.info(`  ${joined.served.toLocaleString()} ranges fill numbers the address points leave open, for the address store`)
           }
         }
         log.info(`Report: ${tigerReportFile(dir)}`)

@@ -149,7 +149,7 @@ unit     := string:varint dLat:zigzag dLng:zigzag
   entry of that parity came before; the first entry is relative to (0, 0).
 - **Postcode.** Each entry has the postcode of the previous entry unless the flag is set; then the
   varint is 0 for none or a string-table index plus 1.
-- **Range.** A TIGER address range (#28) for a street without points: `rangeSpan` is
+- **Range.** A TIGER address range (#28) for numbers a street has no points for: `rangeSpan` is
   `(end - number) * 4 + parity` with parity 0 all, 1 odd, 2 even; the range runs from the entry's
   point to the end point, given as a delta from the entry's point. A span is at most 10,000.
 - **Units.** Secondary addresses at one number hang off a base entry. `unitHeader` is

@@ -129,6 +129,18 @@ describe('house-number interpolation (#146)', () => {
       expect(haversineMeters(straight!.location, evenMid!.location)).toBeGreaterThan(35)
     })
 
+    it('follows a range\'s own line where the centreline stops short of it', () => {
+      // The centreline ends at the corner's east leg; the block runs on for another 170 m.
+      const range = { ...entry(100, 40.0010, -73.9985), placement: 'range' as const, range: { end: 198, parity: 'even' as const, endLatE6: 40_001_000, endLngE6: -73_996_500 } }
+      const placed = interpolateHouseNumber({ number: 150, range, geometry: corner, streetBbox: [-74, 40, -73.9987, 40.001], maxGapMeters: 300 })
+      expect(placed).toMatchObject({ accuracy: 'range', usedGeometry: false })
+      expect(placed!.location.lng).toBeCloseTo(-73.99748, 4)
+
+      // A block on the centreline still follows it.
+      const onLine = { ...range, latE6: 40_001_000, lngE6: -74_000_000, range: { ...range.range, endLngE6: -73_998_700 } }
+      expect(interpolateHouseNumber({ number: 150, range: onLine, geometry: corner, maxGapMeters: 300 })).toMatchObject({ usedGeometry: true })
+    })
+
     it('projects and samples points along polylines accurately', () => {
       const proj = projectOntoPolyline({ lat: 40.0010, lng: -74.0000 }, corner)
       expect(proj.offsetMeters).toBeLessThan(0.5)

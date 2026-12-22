@@ -17,10 +17,10 @@ export default new Job({
   tries: 1,
   timeout: 4 * 60 * 60,
 
-  /** `postcodes`: the country's `units.ndjson` from BuildPostcodesJob (#30), for the store's `postcode` table. */
-  async handle(payload: { input: string, outDir: string, shard: string, release?: string, verify?: boolean, postcodes?: string }) {
+  /** `postcodes`: the country's `units.ndjson` from BuildPostcodesJob (#30), for the store's `postcode` table; `ranges`: its joined address ranges (#28). */
+  async handle(payload: { input: string, outDir: string, shard: string, release?: string, verify?: boolean, postcodes?: string, ranges?: string }) {
     const started = performance.now()
-    const rows = duckdbRows<StagedAddressRow>(stagedRowsSql(payload.input))
+    const rows = duckdbRows<StagedAddressRow>(stagedRowsSql(payload.input, payload.ranges))
     const { manifest, path } = await buildAddressStore(groupStagedRows(rows), {
       outDir: payload.outDir,
       shard: payload.shard,

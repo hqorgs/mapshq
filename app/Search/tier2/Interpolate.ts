@@ -277,6 +277,19 @@ function placeLinear(a: LatLng, b: LatLng, t: number, sideOffsetMeters: number):
   }
 }
 
+/** How far a range's end may lie from the street centreline and still be placed along it, in metres. */
+const MAX_RANGE_OFFSET_METERS = 30
+
+type Bbox = readonly [number, number, number, number]
+
+/** `bbox` grown to hold `points` (left alone across the antimeridian, where `clampToBbox` does not bound longitude). */
+function including(bbox: Bbox, ...points: LatLng[]): Bbox {
+  const [west, south, east, north] = bbox
+  const lngs = west <= east ? points.map(p => p.lng) : []
+  const lats = points.map(p => p.lat)
+  return [Math.min(west, ...lngs), Math.min(south, ...lats), Math.max(east, ...lngs), Math.max(north, ...lats)]
+}
+
 /**
  * Interpolate a missing house number: same-parity neighbours first, then
  * covering range records, following street centreline geometry when available.
@@ -337,25 +350,31 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
 
   // 2. Covering TIGER / address range within `maxGapMeters`.
   if (range?.range && range.range.end > range.number && number >= range.number && number <= range.range.end) {
+    // The range's own ends bound the answer too: it is there for numbers beyond the street's known points.
     const parityOk = range.range.parity === 'all' || (range.range.parity === 'odd') === (number % 2 === 1)
     if (parityOk) {
       const a = entryPoint(range)
       const b = { lat: toDegrees(range.range.endLatE6), lng: toDegrees(range.range.endLngE6) }
-      let gap: number
+      let gap = haversineMeters(a, b)
       let paAlong = 0
       let pbAlong = 0
+      let alongGeom = false
       if (hasGeom) {
         sharedCum ??= cumulativeLengths(geometry!)
-        paAlong = projectAlongWithCum(a, geometry!, sharedCum).distanceAlongMeters
-        pbAlong = projectAlongWithCum(b, geometry!, sharedCum).distanceAlongMeters
-        gap = Math.abs(pbAlong - paAlong)
-      }
-      else {
-        gap = haversineMeters(a, b)
+        const pa = projectAlongWithCum(a, geometry!, sharedCum)
+        const pb = projectAlongWithCum(b, geometry!, sharedCum)
+        // A centreline that stops short of the block would fold it onto its last point: follow the block's own line then.
+        alongGeom = haversineMeters(a, { lat: pa.projLat, lng: pa.projLng }) <= MAX_RANGE_OFFSET_METERS
+          && haversineMeters(b, { lat: pb.projLat, lng: pb.projLng }) <= MAX_RANGE_OFFSET_METERS
+        if (alongGeom) {
+          paAlong = pa.distanceAlongMeters
+          pbAlong = pb.distanceAlongMeters
+          gap = Math.abs(pbAlong - paAlong)
+        }
       }
       if (gap <= maxGapMeters) {
         const t = (number - range.number) / (range.range.end - range.number)
-        const placed = hasGeom
+        const placed = alongGeom
           ? {
               location: pointAtDistanceWithCum(
                 geometry!,
@@ -366,7 +385,7 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
               usedGeometry: true,
             }
           : placeLinear(a, b, t, sideOffset)
-        const location = streetBbox ? clampToBbox(placed.location, streetBbox) : placed.location
+        const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
         return {
           location,
           confidence: 'interpolated',

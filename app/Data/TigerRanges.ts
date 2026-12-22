@@ -18,33 +18,36 @@
  * A side whose numbers are not whole numbers (Queens' `12-34`), or that has
  * no street name or no line, is counted and dropped.
  *
- * **Join.** A range belongs to the street whose conflated address points
- * (#33) share its match key and ZIP code. Where several streets do (one
- * name in two localities of a ZIP), the one whose points are nearest the
- * range's midpoint wins. An edge listed under several names keeps the name
+ * **Join.** A range belongs to the street document whose addresses (#34's
+ * Tier 2 input, so split and merged streets keep their final ids) share its
+ * match key and ZIP code. Where several do (one name in two localities of a
+ * ZIP), the one whose points are nearest the range's midpoint wins. An edge listed under several names keeps the name
  * that joins, so each edge side appears once.
  *
  * **Conflicts.** A range conflicts with the address points it covers (same
  * street, a number inside the span, the side's parity) when a point lies
  * more than `CONFLICT_RADIUS_M` from where the range puts that number.
- * Conflicting ranges are kept, flagged and counted: whether such a range is
- * used is the interpolation's decision (#146), not this stage's.
+ * Conflicting ranges are flagged and counted, and never served.
  *
- * Writing ranges into Tier 2 is #35; this stage only prepares them.
+ * **Served.** The address store (#35) takes the ranges marked `served`: joined,
+ * no conflict, short enough for interpolation (#146) to use, and covering
+ * numbers the street's own points do not already bracket.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles/index'
-import { conflatedFile } from './Conflation'
+import { MAX_RANGE_SPAN } from '../Search/tier2/codec'
+import { tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
 import { STATE_BY_FIPS } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 1
+export const TIGER_RANGES_VERSION = 2
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -216,6 +219,8 @@ export function usStreetMatcher(): (street: string) => string {
 export interface TigerReport {
   tigerRangesVersion: number
   vintage: string
+  /** USPS codes staged; empty for every state and territory. */
+  states: string[]
   counties: number
   /** Numbered sides read, one per name of an edge. */
   sides: number
@@ -226,7 +231,10 @@ export interface TigerReport {
 }
 
 export interface TigerJoinReport {
-  conflatedSha256: string
+  /** The clustered addresses the ranges were joined to. */
+  addressesSha256: string
+  /** The widest gap interpolation bridges, which decides what is served. */
+  maxGapMeters: number
   /** Edge sides, each once whatever its names. */
   ranges: number
   /** Ranges with a five-digit ZIP code, the ones a street can be found for. */
@@ -239,11 +247,15 @@ export interface TigerJoinReport {
   conflicted: number
   /** conflicted / withPoints. */
   conflictRate: number
+  /** Ranges the address store takes. */
+  served: number
 }
 
 export interface StageTigerOptions {
   buildDir: string
   vintage: string
+  /** The USPS codes `files` cover; empty (the default) for all of them. */
+  states?: readonly string[]
   files: readonly TigerCountyFile[]
   onProgress?: (fraction: number, message: string) => void | Promise<void>
 }
@@ -283,7 +295,7 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
   renameSync(tmp, out)
   rmSync(ndjson, { force: true })
   rmSync(rangesFile(options.buildDir), { force: true })
-  const report: TigerReport = { tigerRangesVersion: TIGER_RANGES_VERSION, vintage: options.vintage, counties: options.files.length, sides, staged, dropped }
+  const report: TigerReport = { tigerRangesVersion: TIGER_RANGES_VERSION, vintage: options.vintage, states: [...options.states ?? []].sort(), counties: options.files.length, sides, staged, dropped }
   await Bun.write(tigerReportFile(options.buildDir), `${JSON.stringify(report, null, 2)}\n`)
   return report
 }
@@ -292,8 +304,8 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
 const metresSql = (lat1: string, lng1: string, lat2: string, lng2: string): string =>
   `111320.0 * sqrt(pow(${lat1} - ${lat2}, 2) + pow((${lng1} - ${lng2}) * cos(radians((${lat1} + ${lat2}) / 2)), 2))`
 
-/** The statements that join staged ranges to conflated streets and write `out`. */
-export function joinRangesSql(input: { staged: string, conflated: string, matches: string, out: string }): string {
+/** The statements that join staged ranges to the clustered streets and write `out`. */
+export function joinRangesSql(input: { staged: string, addresses: string, matches: string, out: string, maxGapMeters: number }): string {
   const deg = (column: string): string => `(${column} / 1e6)`
   const midLat = `((${deg('r.start_lat_e6')} + ${deg('r.end_lat_e6')}) / 2)`
   const midLng = `((${deg('r.start_lng_e6')} + ${deg('r.end_lng_e6')}) / 2)`
@@ -302,11 +314,10 @@ export function joinRangesSql(input: { staged: string, conflated: string, matche
   const expectedLat = `(${deg('b.start_lat_e6')} + ${t} * (${deg('b.end_lat_e6')} - ${deg('b.start_lat_e6')}))`
   const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
   return `
-CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street_fold: 'VARCHAR', street_match: 'VARCHAR'});
+CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
 CREATE TEMP TABLE a AS
-  SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.number, c.lat, c.lon
-  FROM read_parquet(${quoteSql(input.conflated)}) c JOIN m ON m.street_fold = c.street_fold
-  WHERE c.country = 'US' AND NOT c.duplicate AND c.street_id IS NOT NULL;
+  SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
+  FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
 CREATE TEMP TABLE s AS
   SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon FROM a WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
 CREATE TEMP TABLE best AS
@@ -327,36 +338,62 @@ CREATE TEMP TABLE conf AS
     AND ${n} BETWEEN b.from_hn AND b.to_hn
     AND (b.parity = 'all' OR (b.parity = 'odd') = (${n} % 2 = 1))
   GROUP BY b.tlid, b.side;
+-- What each side of a street lacks: the numbers before its first point, after
+-- its last, and between two points interpolation may not bridge. A chord of
+-- half the limit counts as unbridgeable, since the street may bend.
+CREATE TEMP TABLE p AS
+  SELECT street_id, ${n} % 2 AS odd, ${n} AS n, avg(lat) AS lat, avg(lon) AS lon
+  FROM a WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]{1,15}') AND ${n} > 0
+  GROUP BY ALL;
+CREATE TEMP TABLE gaps AS
+  SELECT street_id, odd, lo, n AS hi FROM (
+    SELECT street_id, odd, n, lag(n) OVER w AS lo,
+      ${metresSql('lat', 'lon', 'lag(lat) OVER w', 'lag(lon) OVER w')} AS apart
+    FROM p WINDOW w AS (PARTITION BY street_id, odd ORDER BY n)
+  ) WHERE lo IS NULL OR apart > ${input.maxGapMeters / 2}
+  UNION ALL
+  SELECT street_id, odd, max(n), NULL FROM p GROUP BY street_id, odd;
+CREATE TEMP TABLE fills AS
+  SELECT DISTINCT b.tlid, b.side
+  FROM best b
+  JOIN (VALUES (0), (1)) parity(odd) ON b.parity = 'all' OR (b.parity = 'odd') = (parity.odd = 1)
+  LEFT JOIN gaps g ON g.street_id = b.street_id AND g.odd = parity.odd
+  WHERE b.street_id IS NOT NULL
+    AND (g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (
-  SELECT b.* EXCLUDE (street_match), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict
-  FROM best b LEFT JOIN conf c USING (tlid, side)
+  SELECT b.* EXCLUDE (street_match), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
+    f.tlid IS NOT NULL AND coalesce(c.conflicts, 0) = 0
+      AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN}
+      AND ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} <= ${input.maxGapMeters} AS served
+  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side)
   ORDER BY b.street_id NULLS LAST, b.from_hn, b.tlid, b.side
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 
 /**
- * Joins the staged ranges to the conflated US streets of the same build and
+ * Joins the staged ranges to the clustered US streets of the same build and
  * writes `ranges.parquet`, adding the join's counts to the report.
  */
-export async function joinTigerRanges(buildDir: string): Promise<TigerReport> {
+export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?: number } = {}): Promise<TigerReport> {
   const reportPath = tigerReportFile(buildDir)
   const staged = stagedRangesFile(buildDir)
   if (!existsSync(staged) || !existsSync(reportPath))
     throw new Error(`No staged TIGER ranges in ${tigerDir(buildDir)}: stage them first`)
-  const conflated = conflatedFile(buildDir, 'US')
-  if (!existsSync(conflated))
-    throw new Error(`No conflated US addresses at ${conflated}: conflate the US first (#33)`)
+  const addresses = tier2InputFile(buildDir, 'US')
+  if (!existsSync(addresses))
+    throw new Error(`No clustered US addresses at ${addresses}: cluster the US first (#34)`)
+  const maxGapMeters = options.maxGapMeters ?? Number(config.mapshq.resolve.maxInterpolationGapMeters)
   const report = await Bun.file(reportPath).json() as TigerReport
   const dir = tigerDir(buildDir)
 
   // The fold is Bun's, never a SQL imitation: DuckDB lists the distinct
-  // folded streets, Bun gives each its match key, DuckDB joins them back.
+  // street names, Bun gives each its match key, DuckDB joins them back.
   const matches = join(dir, 'street-matches.ndjson')
   const matchKey = usStreetMatcher()
   const writer = freshWriter(matches)
   try {
-    for await (const row of duckdbRows<{ street_fold: string }>(`SELECT DISTINCT street_fold FROM read_parquet(${quoteSql(conflated)}) WHERE country = 'US' AND street_fold IS NOT NULL AND street_fold <> ''`))
-      writer.write(`${JSON.stringify({ street_fold: row.street_fold, street_match: matchKey(row.street_fold) })}\n`)
+    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(addresses)}) WHERE street IS NOT NULL AND street <> ''`))
+      writer.write(`${JSON.stringify({ street: row.street, street_match: matchKey(row.street) })}\n`)
   }
   finally {
     await writer.end()
@@ -365,17 +402,18 @@ export async function joinTigerRanges(buildDir: string): Promise<TigerReport> {
   const out = rangesFile(buildDir)
   const tmp = `${out}.tmp`
   rmSync(tmp, { force: true })
-  await duckdbExec(joinRangesSql({ staged, conflated, matches, out: tmp }))
+  await duckdbExec(joinRangesSql({ staged, addresses, matches, out: tmp, maxGapMeters }))
   renameSync(tmp, out)
   rmSync(matches, { force: true })
 
-  let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number } | undefined
-  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted FROM read_parquet(${quoteSql(out)})`))
+  let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number, served: number } | undefined
+  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served FROM read_parquet(${quoteSql(out)})`))
     counts = row
-  const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0 }
+  const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0, served: 0 }
   const ratio = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 10_000) / 10_000 : 0)
   report.join = {
-    conflatedSha256: await sha256File(conflated),
+    addressesSha256: await sha256File(addresses),
+    maxGapMeters,
     ranges: Number(c.ranges),
     joinable: Number(c.joinable),
     joined: Number(c.joined),
@@ -383,7 +421,20 @@ export async function joinTigerRanges(buildDir: string): Promise<TigerReport> {
     withPoints: Number(c.with_points),
     conflicted: Number(c.conflicted),
     conflictRate: ratio(Number(c.conflicted), Number(c.with_points)),
+    served: Number(c.served),
   }
   await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`)
   return report
+}
+
+/** What a build's ranges must have been made from to be kept: the same code, vintage, addresses and gap, for every state. */
+export async function currentTigerRanges(buildDir: string, vintage: string): Promise<{ staged: boolean, joined: boolean, report: TigerReport | null }> {
+  const path = tigerReportFile(buildDir)
+  const report = existsSync(path) ? await Bun.file(path).json() as TigerReport : null
+  const staged = !!report && report.tigerRangesVersion === TIGER_RANGES_VERSION && report.vintage === vintage
+    && report.states.length === 0 && existsSync(stagedRangesFile(buildDir))
+  const joined = staged && !!report.join && existsSync(rangesFile(buildDir))
+    && report.join.maxGapMeters === Number(config.mapshq.resolve.maxInterpolationGapMeters)
+    && report.join.addressesSha256 === await sha256File(tier2InputFile(buildDir, 'US'))
+  return { staged, joined, report }
 }

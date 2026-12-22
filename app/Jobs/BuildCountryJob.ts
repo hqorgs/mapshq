@@ -7,11 +7,13 @@ import { tier2InputFile } from '../Data/Clustering'
 import { duckdbRows } from '../Data/duckdb'
 import { hashFile } from '../Data/Manifest'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
+import { rangesFile } from '../Data/TigerRanges'
 import { buildAddressStore, groupStagedRows, manifestFileName, stagedRowsSql, storeFileName } from '../Search/tier2/build'
 import BuildLocalitiesJob from './BuildLocalitiesJob'
 import ClusterStreetsJob from './ClusterStreetsJob'
 import ConflateCountryJob from './ConflateCountryJob'
 import BuildPostcodesJob from './BuildPostcodesJob'
+import BuildRangesJob from './BuildRangesJob'
 import StageSourceJob from './StageSourceJob'
 
 export interface BuildCountryPayload {
@@ -30,16 +32,16 @@ export function tier2Dir(dir: string): string {
   return join(dir, 'tier2')
 }
 
-/** What a country's Tier 2 store was built from: a store is rebuilt when either input changes. */
-interface StoreInputs { release: string, addresses: string, units: string | null }
+/** What a country's Tier 2 store was built from: a store is rebuilt when any input changes. */
+interface StoreInputs { release: string, addresses: string, units: string | null, ranges: string | null }
 
 function storeInputsFile(dir: string, shard: string): string {
   return join(tier2Dir(dir), `addr-${shard}.inputs.json`)
 }
 
 /**
- * Builds `addr-<cc>.sqlite` (#35) from the country's clustered addresses and
- * unit postcodes into the build's `tier2/` directory, unless a store built
+ * Builds `addr-<cc>.sqlite` (#35) from the country's clustered addresses,
+ * address ranges (#28) and unit postcodes into the build's `tier2/` directory, unless a store built
  * from the same inputs is already there.
  */
 async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: string): Promise<{ skipped: boolean, addresses: number }> {
@@ -47,18 +49,20 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
   const shard = country.toLowerCase()
   const out = tier2Dir(dir)
   const { report: postcodes } = await buildCountryPostcodes({ buildDir: dir, country })
+  const ranges = country === 'US' && existsSync(rangesFile(dir)) ? rangesFile(dir) : undefined
   const inputs: StoreInputs = {
     release: String(build.release),
     addresses: (await hashFile(tier2InputFile(dir, country))).sha256,
     units: postcodes.unitsFile ? (await hashFile(postcodes.unitsFile)).sha256 : null,
+    ranges: ranges ? (await hashFile(ranges)).sha256 : null,
   }
   const manifestPath = join(out, manifestFileName(shard))
   const recorded = existsSync(storeInputsFile(dir, shard)) ? JSON.parse(readFileSync(storeInputsFile(dir, shard), 'utf8')) as StoreInputs : null
   if (recorded && existsSync(join(out, storeFileName(shard))) && existsSync(manifestPath)
-    && recorded.release === inputs.release && recorded.addresses === inputs.addresses && recorded.units === inputs.units)
+    && recorded.release === inputs.release && recorded.addresses === inputs.addresses && recorded.units === inputs.units && (recorded.ranges ?? null) === inputs.ranges)
     return { skipped: true, addresses: Number((JSON.parse(readFileSync(manifestPath, 'utf8')) as { addresses: number }).addresses) }
 
-  const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(dir, country)))), {
+  const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(dir, country), ranges))), {
     outDir: out,
     shard,
     release: String(build.release),
@@ -74,7 +78,7 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
 /**
  * One country of an orchestrated build (#37): stage each pinned source,
  * conflate, find each street's municipalities (#29), cluster (shards are emitted once, when the release is
- * assembled), postcodes, then the Tier 2 store. Every step writes its own
+ * assembled), postcodes, address ranges (#28), then the Tier 2 store. Every step writes its own
  * output and skips itself when that output is current, so a retry or a
  * `maps:build --resume` picks up where the country stopped. Each step
  * records its state in `IndexBuild.steps`; a failure marks the step and the
@@ -110,6 +114,8 @@ export default new Job({
     await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, skipEmit: true })
     assertNotCancelled(id)
     await BuildPostcodesJob.dispatchNow({ indexBuildId: id, country })
+    assertNotCancelled(id)
+    await BuildRangesJob.dispatchNow({ indexBuildId: id, country })
 
     assertNotCancelled(id)
     const prior = parseSteps(loadBuild(id).steps)[country]?.addresses

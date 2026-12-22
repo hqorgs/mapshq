@@ -10,6 +10,7 @@ export { default as BuildLocalitiesJob } from '../../../app/Jobs/BuildLocalities
 export { default as BuildPlacesJob } from '../../../app/Jobs/BuildPlacesJob'
 export { default as BuildPoisJob } from '../../../app/Jobs/BuildPoisJob'
 export { default as BuildPostcodesJob } from '../../../app/Jobs/BuildPostcodesJob'
+export { default as BuildRangesJob } from '../../../app/Jobs/BuildRangesJob'
 export { default as BuildStreetGeometryJob } from '../../../app/Jobs/BuildStreetGeometryJob'
 export { default as BuildTilesetJob } from '../../../app/Jobs/BuildTilesetJob'
 export { default as BuildTimezoneIndexJob } from '../../../app/Jobs/BuildTimezoneIndexJob'

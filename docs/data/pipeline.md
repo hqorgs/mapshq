@@ -10,7 +10,7 @@ has already finished, and deletes its intermediate files as soon as the next que
 ```sh
 buddy maps:build --release 2026-11-18.0 --countries FR,LU   # the whole pipeline, then the release gate
 buddy maps:build --release 2026-11-18.0 --resume            # continue it: finished countries are skipped
-buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, localities, cluster, postcodes, timezones, boundaries, pois
+buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, localities, cluster, postcodes, ranges, timezones, boundaries, pois
 ```
 
 Without `--countries`, a build covers every launch country (`config.mapshq.countries`) that has an
@@ -26,7 +26,7 @@ approved or conditional address source in `DataSource`. Before any work starts t
 
 The work is a Stacks queue batch on the `builds` queue (`app/Commands/MapsBuild.ts`):
 
-1. One `BuildCountryJob` per country runs stage, conflate, localities, cluster, postcodes and the Tier 2 store
+1. One `BuildCountryJob` per country runs stage, conflate, localities, cluster, postcodes, ranges and the Tier 2 store
    in order. Failures are allowed, so one country failing does not stop the others. Each step skips
    itself when its output is current, so a retry or a resumed build picks up where the country
    stopped. The job's timeout is sized to the largest country (the US), and the queue renews its
@@ -114,7 +114,8 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
-| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
+| Ranges (#28) | `BuildRangesJob` | the Tier 2 input, TIGER/Line ADDRFEAT (US only) | `tiger/country=US/ranges.parquet` | `app/Data/TigerRanges.ts`; see [US address ranges](#us-address-ranges-28) |
+| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes, the served ranges | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
 
 ## Release assembly
 
@@ -240,10 +241,14 @@ number, a parity and a ZIP code for each side. They are what interpolation (#146
 no address point exists. Licence row S34: a US federal work. Credit "U.S. Census Bureau,
 TIGER/Line"; interpolated results must say so; "TIGER" never names a MapsHQ product or plan.
 
+A build runs this itself: the `ranges` step (`BuildRangesJob`), after a country is clustered and
+before its address store. Only the United States have a range source; other countries pass the step
+at once. The command runs the same work alone:
+
 ```bash
 buddy maps:tiger --release 2026-11-18.0 --states DC,MD   # one or more states
 buddy maps:tiger --release 2026-11-18.0                  # every state and territory, 3,227 counties
-buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the US is reconflated
+buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the US is reclustered
 ```
 
 - **Vintage.** `config.mapshq.build.tigerVintage` (`MAPS_TIGER_VINTAGE`, default `2026`) or
@@ -259,18 +264,24 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   `start` point. The match key is `canonicalText` under the US profile, so `N Main St` meets
   `North Main Street`. Dropped and counted in the report: sides with no street name, sides whose
   numbers are not plain integers (the hyphenated Queens style), and sides without a line.
-- **Join** (`tiger/country=US/ranges.parquet`). Needs the build's conflated US addresses. Each edge
-  side is kept once, whatever its names, and joined to the conflated street with the same match key
-  and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. The
-  folded street names are keyed in Bun and handed to DuckDB, never folded in SQL.
+- **Join** (`tiger/country=US/ranges.parquet`). Needs the build's clustered US addresses, whose
+  street ids are final. Each edge side is kept once, whatever its names, and joined to the street
+  with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. The
+  street names are keyed in Bun and handed to DuckDB, never folded in SQL.
 - **Conflicts.** For each joined range, the address points it covers (in the range, same parity)
   are compared with where interpolation along the edge would put them. A range with a point more
   than 150 m off (`CONFLICT_RADIUS_M`) is flagged `conflict`, with its `points` and `conflicts`
-  counts, so interpolation (#146) can prefer the points to a range that disagrees with them.
+  counts, and is never served.
+- **Served.** The address store takes a range (`served`) when it joined a street without a conflict,
+  is no longer than `config.mapshq.resolve.maxInterpolationGapMeters`, and covers numbers the
+  street's own points leave open: before the first point of its parity, after the last, or between
+  two points too far apart to interpolate. A served range places a number as `interpolated` with
+  `accuracy: 'range'` and credits `tiger-us`; it is never counted or listed as an address.
 - **Report.** `tiger/country=US/report.json`: counties, sides read, staged and dropped by reason,
   then for the join the share of ranges with a ZIP code that found a street (`joinRate`) and the
-  share of ranges with points that conflict (`conflictRate`), with the SHA-256 of the conflated
-  file it was joined against.
+  share of ranges with points that conflict (`conflictRate`), and how many are `served`, with the
+  SHA-256 of the clustered addresses it was joined against. Only ranges staged for every state are
+  reused by a build.
 
 ## Importance
 

@@ -63,7 +63,7 @@ function lookup(release: number, streets: Array<{ id: string, country?: string, 
       }
       const { count, match } = scanHouseNumberWithCount(row.hn, houseNumber, shard.sources)
       let geometry
-      if (!match.exact.length && shard.geometry) {
+      if (!match.exact.some(e => !e.range) && shard.geometry) {
         const geoRow = shard.geometry.get(key) as { line: Uint8Array } | null
         if (geoRow) geometry = decodePolyline(geoRow.line)
       }
@@ -109,7 +109,7 @@ function postcodeAddresses(release: number, code: string, country: string, limit
       if (!row) continue
       const streetId = String(street_id)
       for (const entry of decodeStreet(row.hn, shard.sources).entries) {
-        if (!entry.postcode || keyOf(entry.postcode) !== normalized) continue
+        if (entry.range || !entry.postcode || keyOf(entry.postcode) !== normalized) continue
         const base = { streetId, houseNumber: entry.houseNumber, placement: entry.placement, source: entry.source ?? shard.sources[entry.sourceId] ?? '' }
         if (entry.isAddress) all.push({ ...base, unit: null, latE6: entry.latE6, lngE6: entry.lngE6 })
         for (const u of entry.units ?? []) all.push({ ...base, unit: u.unit, latE6: u.latE6, lngE6: u.lngE6 })
