@@ -1,5 +1,14 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen, verifyStudioCode } from '../functions/native/session'
+import { desktopScheme, desktopTheme, onDesktopScheme, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconTile } from './desktop/appearance'
+
+const scheme = state(desktopScheme())
+const lightThemeId = state(selectedTheme('light'))
+const darkThemeId = state(selectedTheme('dark'))
+const theme = derived(() => {
+  const s = scheme()
+  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
+})
 
 const session = createStudioSession()
 const api = createStudioApi(session)
@@ -85,6 +94,14 @@ const appTitle = onMac ? 'MapsHQ Studio' : 'MapsHQ'
 onMount(() => {
   if (!onMac)
     getStudioCraft()?.navigation.setOptions({ title: 'Sign in', tabBarHidden: true })
+  const stopScheme = onDesktopScheme((next) => {
+    scheme.set(next)
+    lightThemeId.set(selectedTheme('light'))
+    darkThemeId.set(selectedTheme('dark'))
+  })
+  onDestroy(() => {
+    stopScheme()
+  })
 })
 
 function openWebSignup(): void {
@@ -94,16 +111,26 @@ function openWebSignup(): void {
 }
 </script>
 
-<div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8">
-  <div data-native="View" class="gap-4 max-w-[380px] w-full">
-    <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :text="appTitle"></span>
-    <span data-native="Text" class="text-sm opacity-75">Sign in with your MapsHQ account. Your session is stored securely on this device.</span>
+<div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8" :style="theme().canvas">
+  <div data-native="View" class="flex flex-col gap-4 max-w-[400px] w-full p-7 rounded-[18px] border" :style="theme().card">
+    <div data-native="View" class="flex flex-row items-center gap-3">
+      <svg viewBox="0 0 40 34" class="shrink-0 h-[28px] w-[33px]">
+        <rect :if="scheme() === 'light'" x="1.25" y="1.25" width="37.5" height="31.5" rx="9.25" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.9" />
+        <rect x="2" y="2" width="36" height="30" rx="8.5" :fill="sidebarIconTile(scheme())" :fill-opacity="scheme() === 'dark' ? 0.85 : 0.92" stroke="#000000" :stroke-opacity="scheme() === 'dark' ? 0.45 : 0.24" stroke-width="0.85" />
+        <rect x="2.7" y="2.7" width="34.6" height="28.6" rx="7.9" fill="none" stroke="#ffffff" :stroke-opacity="scheme() === 'dark' ? 0.22 : 0.38" stroke-width="0.85" />
+        <path :d="sidebarIconPath('playground')" fill="none" :stroke="sidebarIconStroke(scheme(), (scheme() === 'dark' ? darkThemeId() : lightThemeId()), 'theme')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :style="theme().text" :text="appTitle"></span>
+    </div>
+    <span data-native="Text" class="text-sm" :style="theme().secondary">Sign in with your MapsHQ account. Your session is stored securely on this device.</span>
 
-    <div data-native="View" :if="!challenge()" class="gap-1">
-      <span data-native="Text" class="font-medium text-xs">Email</span>
+    <div data-native="View" :if="!challenge()" class="flex flex-col gap-1.5">
+      <span data-native="Text" class="font-medium text-xs" :style="theme().text">Email</span>
       <input
         data-native="TextInput"
         testID="signin-email"
+        class="h-[36px] px-3 rounded-[8px] border text-sm"
+        :style="theme().field"
         :value="email()"
         placeholder="you@company.com"
         keyboardType="email-address"
@@ -113,11 +140,13 @@ function openWebSignup(): void {
       />
     </div>
 
-    <div data-native="View" :if="!challenge()" class="gap-1">
-      <span data-native="Text" class="font-medium text-xs">Password</span>
+    <div data-native="View" :if="!challenge()" class="flex flex-col gap-1.5">
+      <span data-native="Text" class="font-medium text-xs" :style="theme().text">Password</span>
       <input
         data-native="TextInput"
         testID="signin-password"
+        class="h-[36px] px-3 rounded-[8px] border text-sm"
+        :style="theme().field"
         :value="password()"
         placeholder="Password"
         :secureTextEntry="true"
@@ -127,11 +156,13 @@ function openWebSignup(): void {
       />
     </div>
 
-    <div data-native="View" :if="challenge()" class="gap-1">
-      <span data-native="Text" class="font-medium text-xs">Authentication code</span>
+    <div data-native="View" :if="challenge()" class="flex flex-col gap-1.5">
+      <span data-native="Text" class="font-medium text-xs" :style="theme().text">Authentication code</span>
       <input
         data-native="TextInput"
         testID="signin-code"
+        class="h-[36px] px-3 rounded-[8px] border text-sm"
+        :style="theme().field"
         :value="code()"
         placeholder="6-digit code or recovery code"
         autoCapitalize="none"
@@ -143,12 +174,14 @@ function openWebSignup(): void {
       />
     </div>
 
-    <span data-native="Text" :if="errorMessage()" testID="signin-error" class="text-red-600 text-sm" :text="errorMessage()"></span>
+    <span data-native="Text" :if="errorMessage()" testID="signin-error" class="text-sm" :style="{ color: theme().danger }" :text="errorMessage()"></span>
 
     <button
       data-native="Button"
       type="button"
       testID="signin-submit"
+      class="h-[38px] rounded-[9px] font-semibold text-sm items-center justify-center"
+      :style="{ ...theme().primary, ...theme().onPrimary }"
       :disabled="submitting()"
       :text="submitting() ? 'Signing in...' : (challenge() ? 'Verify code' : 'Sign in')"
       @press="challenge() ? handleVerifyCode() : handleSignIn()"
@@ -159,6 +192,8 @@ function openWebSignup(): void {
       type="button"
       :if="challenge()"
       testID="signin-back"
+      class="h-[34px] rounded-[8px] border text-sm items-center justify-center"
+      :style="theme().button"
       :disabled="submitting()"
       text="Use a different account"
       @press="backToPassword()"
@@ -167,6 +202,8 @@ function openWebSignup(): void {
     <a
       data-native="Link"
       testID="signin-signup-link"
+      class="text-xs self-center"
+      :style="theme().link"
       href="https://mapshq.org/register"
       @press="openWebSignup()"
     >Create a MapsHQ account on the web</a>
