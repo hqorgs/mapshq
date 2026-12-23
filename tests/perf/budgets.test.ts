@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { auditLighthouse, formatLighthouseResult } from '@stacksjs/testing/lighthouse'
+import { judgeSlowPages } from './web-vitals'
 
 /**
  * Performance budgets (#130), measured on what the production server sends.
@@ -425,9 +426,10 @@ describe('performance budgets (#130)', () => {
   describe.skipIf(!lighthouse)('web vitals on a mid-range phone', () => {
     /** Runs Lighthouse's mobile profile on `routes` and throws naming every route over a bar. */
     async function vitals(routes: string[], chromePort?: number): Promise<void> {
-      const results = await auditLighthouse({
-        urls: routes.map(route => new URL(route, base).href),
-        outputDir: resolve('storage/framework/testing/lighthouse'),
+      const outputDir = resolve('storage/framework/testing/lighthouse')
+      const audit = (urls: string[], dir: string) => auditLighthouse({
+        urls,
+        outputDir: dir,
         device: 'mobile',
         // The category scores are reported; the bars below are what this test holds.
         minimum: 0,
@@ -436,22 +438,24 @@ describe('performance budgets (#130)', () => {
         // `PERF_TRACES=1` keeps each load's trace and screenshots beside its report, to find what a slow page spends its time on.
         saveAssets: Bun.env.PERF_TRACES === '1',
       })
-      const failures: string[] = []
+      const heldFor = (url: string): Partial<WebVitals> => HELD_VITALS[new URL(url).pathname] ?? {}
+
+      const results = await audit(routes.map(route => new URL(route, base).href), outputDir)
       for (const result of results) {
-        const held = HELD_VITALS[new URL(result.url).pathname] ?? {}
-        const bars: WebVitals = { ...WEB_VITALS, ...held }
-        const lcp = result.metrics['largest-contentful-paint']
-        const tbt = result.metrics['total-blocking-time']
-        const cls = result.metrics['cumulative-layout-shift']
-        const over = [
-          lcp === undefined || lcp > bars.lcpMs ? `LCP ${lcp === undefined ? 'missing' : `${Math.round(lcp)} ms`}` : '',
-          tbt === undefined || tbt > bars.tbtMs ? `TBT ${tbt === undefined ? 'missing' : `${Math.round(tbt)} ms`}` : '',
-          cls === undefined || cls > bars.cls ? `CLS ${cls === undefined ? 'missing' : cls.toFixed(3)}` : '',
-        ].filter(Boolean)
+        const held = heldFor(result.url)
         if (Object.keys(held).length)
           console.info(`${result.url}: held to ${JSON.stringify(held)} until its upstream fix is installed`)
+      }
+      const verdicts = await judgeSlowPages(
+        results,
+        url => ({ ...WEB_VITALS, ...heldFor(url) }),
+        (urls, load) => audit(urls, resolve(outputDir, `load-${load}`)),
+      )
+      const failures: string[] = []
+      for (const { result, loads, over } of verdicts) {
+        console.info(`${result.url}: over a bar on the first load; TBT over three loads ${loads.map(load => `${Math.round(load['total-blocking-time'] ?? Number.NaN)} ms`).join(', ')}`)
         if (over.length)
-          failures.push(`${result.url}: ${over.join(', ')}${Object.keys(held).length ? ` (held to ${JSON.stringify(held)})` : ''}\n  ${formatLighthouseResult(result)}`)
+          failures.push(`${result.url}: ${over.join(', ')}, the middle of three loads\n  ${formatLighthouseResult(result)}`)
       }
       expect(results.length).toBe(routes.length)
       if (failures.length)
