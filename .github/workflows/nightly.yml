@@ -42,6 +42,11 @@ jobs:
       - name: Install Dependencies
         run: bun install --frozen-lockfile
 
+      # The data tests run DuckDB as the build does, from pantry/.bin/duckdb
+      # (app/Data/duckdb.ts); `install: 'false'` above leaves it out.
+      - name: Install DuckDB
+        run: pantry install duckdb.org
+
       - name: Set Application Key
         run: bun buddy key:generate
 
