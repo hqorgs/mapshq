@@ -114,10 +114,6 @@ jobs:
           # The exact commit CI approved, not whatever main points at now.
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
-      - name: Setup Bun
-        if: steps.check.outputs.configured == 'true'
-        uses: oven-sh/setup-bun@v2
-
       - name: Setup Pantry
         if: steps.check.outputs.configured == 'true'
         uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236

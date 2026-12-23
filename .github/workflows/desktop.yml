@@ -42,9 +42,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
       # Craft installs the Zig that builds the AppKit host through Pantry.
       - name: Setup Pantry
         uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236

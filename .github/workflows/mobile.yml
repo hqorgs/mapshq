@@ -57,9 +57,6 @@ jobs:
           test -d "/Applications/$XCODE_APP" || { echo "::error::No /Applications/$XCODE_APP on this runner: $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"; exit 1; }
           echo "DEVELOPER_DIR=/Applications/$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
       - name: Setup Pantry
         uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
         with:
@@ -137,8 +134,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
+        with:
+          version: '0.11.231'
 
       - name: Setup Java
         uses: actions/setup-java@v4
