@@ -201,7 +201,7 @@ describe('Typesense adapter (#46)', () => {
     expect(typed!.map(h => h.document.name)).toEqual(['Westfield', 'Westfield Drive'])
 
     // Unless the first page already fills the answer with names it starts a word of (#230):
-    // one call, and a town that lends the letter comes after the names that have it.
+    // one call, and a street that only borrows the letter from its town is left out.
     const town = { ...doc('0', '28th Court'), locality: ['Seattle'] }
     const streets = Array.from({ length: 6 }, (_, i) => doc(String(i + 1), '28th Street'))
     const filled = fakeDriver({ hits: [town, ...streets, doc('9', '28th Avenue')], found: 4000 })
@@ -213,7 +213,7 @@ describe('Typesense adapter (#46)', () => {
     const second = fakeDriver({ hits: [town, ...streets], found: 4000 })
     const [paged] = await new TypesenseStreetIndex(second.driver, { release: 'r1' }).search([{ text: '28th s', limit: 7 }])
     expect(second.calls.map(c => c.map(s => [s.q, s.offset]))).toEqual([[['28th', undefined]], [['28th', 50], ['28th', 100], ['28th', 150]]])
-    expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6', '0'])
+    expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
 
     // A letter only towns have, on any page: as typed.
     const none230 = fakeDriver({ hits: [town, doc('9', '28th Avenue')], found: 4000 })
