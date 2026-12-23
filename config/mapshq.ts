@@ -873,6 +873,8 @@ const mapshq = {
     maxConcurrent: 2,
     /** The wait and the drawing together; past it the answer is 503. */
     timeoutMs: 10_000,
+    /** Finished images kept in memory (app/Static/cache.ts). */
+    cache: { entries: 2000, bytes: 64 * 1024 * 1024, ttlSeconds: 86_400 },
   },
 
   /** Tile freshness and build-failure monitoring (#170, app/Tiles/freshness.ts). */

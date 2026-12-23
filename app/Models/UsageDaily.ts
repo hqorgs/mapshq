@@ -12,6 +12,7 @@ export const ENDPOINT_METERS = [
   'timezone_requests',
   'boundary_requests',
   'tilequery_requests',
+  'static_maps',
   'directions',
   'matrix_elements',
   'isochrone_contours',

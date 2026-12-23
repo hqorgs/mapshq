@@ -3364,6 +3364,7 @@
               "timezone_requests",
               "boundary_requests",
               "tilequery_requests",
+              "static_maps",
               "directions",
               "matrix_elements",
               "isochrone_contours",
@@ -5723,6 +5724,7 @@
               "timezone_requests",
               "boundary_requests",
               "tilequery_requests",
+              "static_maps",
               "directions",
               "matrix_elements",
               "isochrone_contours",
@@ -7123,7 +7125,7 @@
       }
     ]
   },
-  "hash": "9c4004bd5a60d13bc70c28f7f61ef7f02d60c003c59320ee8920031945d91f9d",
+  "hash": "ef5fe0d13fd052952fed408991ca9fdef70112a80a943714afcb4b5c8e31df4e",
   "dialect": "postgres",
-  "updatedAt": "2026-12-22T21:11:52.152Z"
+  "updatedAt": "2026-12-23T20:45:14.599Z"
 }

@@ -8,6 +8,7 @@ import { http } from '@stacksjs/testing'
 import png from '@stacksjs/ts-png'
 import { flushUsage } from '../../app/Billing/meter'
 import { tileKeyOptions } from '../../app/Commands/MapsTileKey'
+import { forgetStaticMaps } from '../../app/Static/cache'
 import { creditLayout } from '../../app/Static/draw'
 import { lettering } from '../../app/Static/lettering'
 import { parseMarkers, parsePaths, parseSizeSpec, projectToPixel, renderStaticPng } from '../../app/Static/Renderer'
@@ -73,7 +74,7 @@ async function differs(png: Uint8Array, name: string): Promise<number> {
 
 async function counted(): Promise<number> {
   await flushUsage()
-  const rows = await db.selectFrom('usage_daily').select(['count']).where('api_key_id', '=', keyId).where('meter', '=', 'tilequery_requests').execute() as Array<{ count: number }>
+  const rows = await db.selectFrom('usage_daily').select(['count']).where('api_key_id', '=', keyId).where('meter', '=', 'static_maps').execute() as Array<{ count: number }>
   return rows.reduce((sum, row) => sum + Number(row.count), 0)
 }
 
@@ -102,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = realFetch
   forgetEdgeTileJson()
+  forgetStaticMaps()
 })
 
 afterAll(async () => {
@@ -205,6 +207,24 @@ describe('GET /v1/static/{style}/{position}/{size}', () => {
     expect((await ask(`${PLACE}/100x100%402x`)).status).toBe(200)
   })
 
+  it('draws a map once, and bills every request for it', async () => {
+    const before = await counted()
+    const together = await Promise.all([1, 2, 3].map(() => ask(`${PLACE}/220x160.png`)))
+    expect(together.map(res => res.status)).toEqual([200, 200, 200])
+    expect(new Set(together.map(res => res.headers.get('etag'))).size).toBe(1)
+
+    // The tiles are gone, so only a kept image can answer, however it is written.
+    tileStatus = 500
+    for (const path of [`${PLACE}/220x160.png`, 'LIGHT/-122.25850,37.80250,11.0/220x160']) {
+      const again = await ask(path)
+      expect(again.status).toBe(200)
+      expect(again.headers.get('server-timing')).toContain('static;desc=hit')
+      expect(again.headers.get('etag')).toBe(together[0]!.headers.get('etag'))
+    }
+    expect((await ask(`${PLACE.replace('light', 'dark')}/220x160.png`)).status).toBe(503)
+    expect(await counted()).toBe(before + 5)
+  })
+
   it('refuses a size, style or position it cannot draw', async () => {
     for (const path of [`${PLACE}/4000x4000.png`, 'light/auto/400x300.png', 'streets/-122.2585,37.8025,11/400x300.png']) {
       const res = await ask(path)
@@ -219,7 +239,7 @@ describe('GET /v1/static/{style}/{position}/{size}', () => {
     expect(await counted()).toBe(before + 1)
 
     tileStatus = 500
-    const failed = await ask(`${PLACE}/200x200.png`)
+    const failed = await ask(`${PLACE}/200x201.png`)
     expect(failed.status).toBe(503)
     expect((await failed.json() as { code: string }).code).toBe('unavailable')
     config.mapshq.tiles.query.key = ''

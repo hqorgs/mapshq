@@ -35,6 +35,7 @@ const ENDPOINT_LABELS: Readonly<Record<EndpointMeter, string>> = Object.freeze({
   timezone_requests: 'Timezone lookups',
   boundary_requests: 'Boundary lookups',
   tilequery_requests: 'Tilequery',
+  static_maps: 'Static maps',
   directions: 'Directions',
   matrix_elements: 'Matrix elements',
   isochrone_contours: 'Isochrone contours',

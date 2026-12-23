@@ -54,6 +54,7 @@ export const BILLING_METER_OF: Readonly<Record<EndpointMeter, BillingMeter>> = O
   timezone_requests: 'requests',
   boundary_requests: 'requests',
   tilequery_requests: 'requests',
+  static_maps: 'requests',
   directions: 'requests',
   matrix_elements: 'requests',
   isochrone_contours: 'requests',

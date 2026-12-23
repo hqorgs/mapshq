@@ -67,7 +67,7 @@ route.group({ middleware: ['cors', 'mapsKey:tiles', 'region', 'throttle:v1'] }, 
   route.get('/styles', 'Actions/Styles/ListStylesAction').monitor({ expect: [401] })
   route.get('/styles/{spec}', 'Actions/Styles/ShowStyleAction')
   route.get('/styles/{owner}/{spec}', 'Actions/Styles/ShowCustomStyleAction')
-  route.get('/static/{style}/{position}/{size}', 'Actions/Static/RenderStaticMapAction').middleware(['meter:tilequery_requests'])
+  route.get('/static/{style}/{position}/{size}', 'Actions/Static/RenderStaticMapAction').middleware(['meter:static_maps'])
   route.post('/extracts', 'Actions/Extract/CreateExtractAction').middleware(['idempotent']).skipCsrf()
   route.get('/extracts/{id}', 'Actions/Extract/ShowExtractAction')
 })

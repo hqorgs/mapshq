@@ -1824,6 +1824,7 @@
               "timezone_requests",
               "boundary_requests",
               "tilequery_requests",
+              "static_maps",
               "directions",
               "matrix_elements",
               "isochrone_contours",
@@ -2620,6 +2621,7 @@
               "timezone_requests",
               "boundary_requests",
               "tilequery_requests",
+              "static_maps",
               "directions",
               "matrix_elements",
               "isochrone_contours",
@@ -7077,7 +7079,7 @@
       }
     ]
   },
-  "hash": "94612ccce7a1d013d15e64a911df2db1fd906f708128318085bf2af28515c605",
+  "hash": "8113e869f6795ff073499f340544af17493311339d155aeb2674b6898924257c",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-22T21:11:51.881Z"
+  "updatedAt": "2026-12-23T20:45:09.064Z"
 }

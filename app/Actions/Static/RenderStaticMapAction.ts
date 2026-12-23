@@ -1,7 +1,8 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
-import { parseMarkers, parsePaths, parsePositionSpec, parseSizeSpec, renderStaticPng } from '../../Static/Renderer'
+import { staticMap } from '../../Static/cache'
+import { parseMarkers, parsePaths, parsePositionSpec, parseSizeSpec } from '../../Static/Renderer'
 import { invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
 
 /**
@@ -49,7 +50,8 @@ export default new Action({
       if (pos.auto && markers.length === 0 && paths.length === 0)
         throw invalidParameter('position', 'position=auto requires at least one marker or path')
 
-      const rendered = await renderStaticPng({
+      const started = performance.now()
+      const { map: rendered, cache } = await staticMap({
         style: styleRaw,
         ...(pos.auto ? {} : { center: { lng: pos.lng, lat: pos.lat }, zoom: pos.zoom }),
         width: size.width,
@@ -58,6 +60,7 @@ export default new Action({
         markers,
         paths,
       })
+      const timing = `static;desc=${cache};dur=${(performance.now() - started).toFixed(1)}`
 
       if (request.headers.get('if-none-match') === rendered.etag) {
         return new Response(null, {
@@ -65,6 +68,7 @@ export default new Action({
           headers: {
             'ETag': rendered.etag,
             'Cache-Control': 'public, max-age=86400',
+            'Server-Timing': timing,
           },
         })
       }
@@ -76,6 +80,7 @@ export default new Action({
           'Content-Length': String(rendered.png.byteLength),
           'Cache-Control': 'public, max-age=86400',
           'ETag': rendered.etag,
+          'Server-Timing': timing,
           'X-MapsHQ-Attribution': 'MapsHQ, OpenMapTiles, OpenStreetMap contributors',
         },
       })
