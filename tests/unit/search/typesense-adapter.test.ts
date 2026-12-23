@@ -199,6 +199,22 @@ describe('Typesense adapter (#46)', () => {
     expect(many.calls.map(c => [c[0]!.q, c[0]!.prefix])).toEqual([['westfield', 'false,false,false,false,false'], ['westfield d', 'true,true,true,true,false']])
     expect(typed!.map(h => h.document.name)).toEqual(['Westfield', 'Westfield Drive'])
 
+    // Unless the first page already fills the answer with names it starts a word of (#230):
+    // one call, and a town that lends the letter comes after the names that have it.
+    const town = { ...doc('0', '28th Court'), locality: ['Seattle'] }
+    const streets = Array.from({ length: 6 }, (_, i) => doc(String(i + 1), '28th Street'))
+    const filled = fakeDriver({ hits: [town, ...streets, doc('9', '28th Avenue')], found: 4000 })
+    const [quick] = await new TypesenseStreetIndex(filled.driver, { release: 'r1' }).search([{ text: '28th s', limit: 6 }])
+    expect(filled.calls.map(c => c.map(s => s.q))).toEqual([['28th']])
+    expect(quick!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
+
+    // One name short, or a letter only towns have: as typed.
+    for (const search of [{ text: '28th s', limit: 7 }, { text: '28th h', limit: 6 }]) {
+      const short = fakeDriver({ hits: [town, ...streets, doc('9', '28th Avenue')], found: 4000 })
+      await new TypesenseStreetIndex(short.driver, { release: 'r1' }).search([search])
+      expect(short.calls.map(c => c[0]!.q)).toEqual(['28th', search.text])
+    }
+
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main st' }, { text: 'r' }])
     expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main st', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])

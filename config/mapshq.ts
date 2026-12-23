@@ -309,7 +309,9 @@ const mapshq = {
      * whole words (1 to 15 ms a page), and the hits with a word starting with
      * the letter are kept. Pages of `letterHintDepth` hits (at most 50, the
      * most a page of this Typesense answers), up to `letterHintPages` of them;
-     * when the words match more than that ("westfield", 5,031), the query is
+     * when the words match more than that ("westfield", 5,031), the first page
+     * is used if it fills the answer with names the letter starts a word of
+     * ("28th s" and its 28th Streets, #230), and otherwise the query is
      * searched as typed.
      */
     letterHintDepth: 50,

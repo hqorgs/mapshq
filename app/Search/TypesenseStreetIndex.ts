@@ -526,7 +526,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesFirst?: boolean }> = []
     // A trailing letter's search as typed, by search index: sent only when the
     // words before the letter match more than `letterHintDepth` (#6).
     const asTyped = new Map<number, SearchEngineMultiSearchQuery>()
@@ -562,8 +562,20 @@ export class TypesenseStreetIndex implements StreetIndex {
     ), options.signal)).results]
 
     // The words before a trailing letter matched more than one page: up to
-    // `letterHintPages` pages, fetch the rest and look through them all; past
-    // that, search the query as typed.
+    // `letterHintPages` pages, fetch the rest and look through them all. Past
+    // that ("28th s": thousands of streets are called 28th), the first page is
+    // enough when it fills the answer with names the letter starts a word of,
+    // as it does for the letters people type most ("s" for street, "a" for
+    // avenue); otherwise search the query as typed, which is slow (#230).
+    const named = (hit: StreetHit, letter: string): boolean => startsAWord(hit.document, ['name', 'name_alt'], letter)
+    const fillsAnswer = (entry: typeof plan[number], i: number): boolean => {
+      const hits = (results[i]?.hits ?? []) as Array<Record<string, any>>
+      if (totalHits(results[i]) <= hits.length) return true
+      const { h, tokens, hint } = entry.p
+      return this.toHits(hits, h, tokens, 1, false)
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && named(hit, hint!))
+        .length >= (h.limit ?? this.settings.perPage)
+    }
     const depth = this.settings.letterHintDepth
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
     for (const entry of plan) {
@@ -571,6 +583,11 @@ export class TypesenseStreetIndex implements StreetIndex {
       const found = Math.max(...entry.indices.map(i => totalHits(results[i])))
       if (found <= depth) continue
       if (found > depth * this.settings.letterHintPages) {
+        const nameable = !entry.p.h.fields || entry.p.h.fields.includes('name')
+        if (nameable && entry.indices.every(i => !results[i]?.error && fillsAnswer(entry, i))) {
+          entry.namesFirst = true
+          continue
+        }
         entry.hinted = false
         for (const i of entry.indices)
           followUps.push({ search: asTyped.get(i)!, apply: (r) => { results[i] = r } })
@@ -629,6 +646,9 @@ export class TypesenseStreetIndex implements StreetIndex {
         const fields = PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f))
         const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, letter))
         hits = full.length || !entry.p.h.dropTokens ? full : hits
+        // Typed in full, a name with every word beats one that borrows the letter from its town.
+        if (entry.namesFirst)
+          hits = [...hits.filter(hit => named(hit, letter)), ...hits.filter(hit => !named(hit, letter))]
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
