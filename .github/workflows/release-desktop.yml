@@ -34,16 +34,11 @@ env:
 
 jobs:
   release:
-    name: Release (${{ matrix.arch }})
+    name: Release
     if: github.event_name == 'push'
-    strategy:
-      # One at a time: each adds its Mac to the same release record.
-      max-parallel: 1
-      matrix:
-        include:
-          - { arch: arm64, runner: macos-15 }
-          - { arch: x64, runner: macos-15-intel }
-    runs-on: ${{ matrix.runner }}
+    # Apple silicon only: Pantry, which supplies the build's tools, no longer
+    # builds for Intel Macs.
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:

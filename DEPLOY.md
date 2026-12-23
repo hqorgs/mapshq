@@ -126,11 +126,12 @@ Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plai
 ### MapsHQ Studio releases (#139)
 
 `.github/workflows/release-desktop.yml` releases Studio when a `studio-v1.2.3` tag is pushed. It
-runs `./buddy release:desktop` on an Apple silicon and an Intel Mac: build with the Developer ID
-certificate, notarize, staple, make the disk image, and publish both with a signed update manifest to
+runs `./buddy release:desktop` on an Apple silicon Mac: build with the Developer ID certificate,
+notarize, staple, make the disk image, and publish it with a signed update manifest to
 `s3://mapshq-artifacts/desktop-updates/`. The website reads that prefix: installed apps check
 `/api/updates/{platform}/{arch}` when they open and once a day, and `/download` shows the version,
-the files and their checksums.
+the file and its checksum. There is no Intel build: Pantry, which supplies the build's tools, has retired
+that platform.
 
 Its keys are in the committed `.env.production`, each encrypted like every other production value. The
 workflow opens that file with `DOTENV_PRIVATE_KEY_PRODUCTION`, names any key that is missing before it
