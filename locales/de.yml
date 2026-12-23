@@ -548,7 +548,7 @@ download:
   updates: 'Studio sucht beim Öffnen und einmal täglich nach neuen Versionen und installiert sie erst, wenn ihre Signatur geprüft ist.'
   none: 'Studio ist noch nicht erschienen. Die erste Version steht dann hier:'
   features_title: 'Das kann Studio'
-  requirements: 'Benötigt macOS 13 oder neuer und ein MapsHQ-Konto.'
+  requirements: 'Benötigt einen Mac mit Apple Chip, macOS 13 oder neuer und ein MapsHQ-Konto.'
   notes_title: 'Was sich geändert hat'
   arch:
     arm64: 'Apple-Chip'

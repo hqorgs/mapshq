@@ -548,7 +548,7 @@ download:
   updates: 'Studio checks for new versions when it opens and once a day, and installs one only after checking its signature.'
   none: 'Studio has not been released yet. Its first version will be announced in the'
   features_title: 'What it does'
-  requirements: 'Needs macOS 13 or later and a MapsHQ account.'
+  requirements: 'Needs a Mac with Apple silicon, macOS 13 or later and a MapsHQ account.'
   notes_title: 'What changed'
   arch:
     arm64: 'Apple silicon'
