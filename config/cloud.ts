@@ -535,8 +535,8 @@ tsCloud.infrastructure!.identities = {
       ...jobLauncherStatements({ project: APP_SLUG, region: 'us-west-2' }),
     ],
   },
-  // STUDIO_AWS_ACCESS_KEY_ID, a GitHub secret of the Studio release workflow
-  // (#139): publish and withdraw desktop releases, and nothing else.
+  // STUDIO_AWS_ACCESS_KEY_ID, read by the Studio release workflow and held back
+  // from the box (#139): publish and withdraw desktop releases, and nothing else.
   studio: {
     description: 'MapsHQ Studio releases, from release-desktop.yml',
     statements: s3ReadWriteStatements('mapshq-artifacts', 'desktop-updates/'),
@@ -549,12 +549,31 @@ tsCloud.infrastructure!.identities = {
   },
 }
 
+/**
+ * What signs, notarizes and uploads a Studio release (#139). The workflow reads
+ * them with scripts/studio-release-keys.ts, whose list a test holds to this one.
+ */
+const STUDIO_RELEASE_KEYS = [
+  'APPLE_CERTIFICATE_BASE64',
+  'APPLE_CERTIFICATE_PASSWORD',
+  'APPLE_TEAM_ID',
+  'APP_STORE_CONNECT_API_KEY_ID',
+  'APP_STORE_CONNECT_API_ISSUER_ID',
+  'APP_STORE_CONNECT_API_KEY',
+  'DESKTOP_UPDATE_PRIVATE_KEY',
+  'STUDIO_AWS_ACCESS_KEY_ID',
+  'STUDIO_AWS_SECRET_ACCESS_KEY',
+]
+
 const config: CloudConfig = {
   // The running app purges Cloudflare itself: on `release:activated` it drops
   // the previous release's cached answers by cache tag (#62). `buddy deploy`
   // keeps CLOUDFLARE_API_TOKEN off the box as a deploy-only key, which left
   // that purge with no token. One token serves the deploy and the purge.
-  deployOnlyEnv: { keep: ['CLOUDFLARE_API_TOKEN'] },
+  //
+  // The Studio release keys (#139) are read by release-desktop.yml alone. The
+  // website serves what a release published and never signs one.
+  deployOnlyEnv: { keep: ['CLOUDFLARE_API_TOKEN'], keys: STUDIO_RELEASE_KEYS },
 }
 
 export default config

@@ -9,7 +9,7 @@ const apiUrl = rawUrl
 /**
  * The public half of the key that signs Studio's updates (#139), as
  * `./buddy desktop:keygen` prints it. Installed apps trust only updates signed
- * with its private half, the DESKTOP_UPDATE_PRIVATE_KEY secret. Empty until
+ * with its private half, DESKTOP_UPDATE_PRIVATE_KEY in .env.production. Empty until
  * that pair exists: Studio then builds without an updater and has no feed.
  * DESKTOP_UPDATE_PUBLIC_KEY overrides it to rehearse a release (DEPLOY.md).
  */

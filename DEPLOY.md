@@ -132,27 +132,32 @@ certificate, notarize, staple, make the disk image, and publish both with a sign
 `/api/updates/{platform}/{arch}` when they open and once a day, and `/download` shows the version,
 the files and their checksums.
 
-Set it up once:
+Its keys are in the committed `.env.production`, each encrypted like every other production value. The
+workflow opens that file with `DOTENV_PRIVATE_KEY_PRODUCTION`, names any key that is missing before it
+builds, and masks them all in its log. They are in `deployOnlyEnv` (`config/cloud.ts`), so a deploy never
+sends them to the box.
 
-1. Make the key pair updates are signed with, and keep the private half in the password manager:
-
-   ```bash
-   ./buddy desktop:keygen
-   ```
-
-   Put the public half in `UPDATE_PUBLIC_KEY` in `config/desktop.ts`. Until it is there, Studio builds
-   without an updater and there is no feed. Losing the private half means no installed app can ever be
-   updated again, so back it up.
-2. Create the `studio` AWS identity, which can write only `desktop-updates/` (see "AWS account").
-3. Add these GitHub Actions secrets. The workflow names any that is missing before it builds.
-
-| Secret | |
+| Key | |
 |---|---|
-| `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD` | The Developer ID Application certificate, as a base64 `.p12`, and its password |
+| `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD` | The Developer ID Application certificate, as a base64 `.p12`, and its password. Expires 2028-01-22 |
 | `APPLE_TEAM_ID` | The Apple Developer team |
-| `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY` | An App Store Connect API key (the `.p8` text), for notarizing |
-| `DESKTOP_UPDATE_PRIVATE_KEY` | The private half from step 1 |
-| `STUDIO_AWS_ACCESS_KEY_ID`, `STUDIO_AWS_SECRET_ACCESS_KEY` | The `studio` identity's key |
+| `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY` | The App Store Connect API key "MapsHQ Studio notarization" (the `.p8` text), with Developer access |
+| `DESKTOP_UPDATE_PRIVATE_KEY` | Signs updates. Its public half is `UPDATE_PUBLIC_KEY` in `config/desktop.ts` |
+| `STUDIO_AWS_ACCESS_KEY_ID`, `STUDIO_AWS_SECRET_ACCESS_KEY` | The `studio` identity's key, which can write only `desktop-updates/` (see "AWS account") |
+
+To replace one, store the new value and commit the file:
+
+```bash
+./buddy env:set APPLE_CERTIFICATE_PASSWORD --stdin --file .env.production
+```
+
+- **Certificate:** make a signing request with a new private key, create a Developer ID Application
+  certificate from it in the Apple Developer portal, and bundle both as a `.p12`. A release already
+  notarized keeps opening after its certificate expires.
+- **Update key:** `./buddy desktop:keygen` prints a pair. Installed apps trust only the public half they
+  were built with, so losing the private half means none of them can be updated again. It can be recovered
+  only with `DOTENV_PRIVATE_KEY_PRODUCTION`: keep a copy of that in the password manager. While
+  `UPDATE_PUBLIC_KEY` is empty, Studio builds without an updater and there is no feed.
 
 Then release. The tag's message is what the app shows before it updates; add a changelog note tagged
 `Studio` too, which `/download` links to.
@@ -285,8 +290,8 @@ The identities, and what each key may do:
   `mapshq-artifacts`; read and write `mapshq-backups/postgres/`; launch, describe and reap the
   index builder in us-west-2, only with or on resources tagged `Project=mapshq`. Nothing else, no
   other bucket.
-- **`mapshq-studio`**, the `STUDIO_AWS_ACCESS_KEY_ID`/`STUDIO_AWS_SECRET_ACCESS_KEY` GitHub secrets of
-  the Studio release workflow: read and write `mapshq-artifacts/desktop-updates/`, and nothing else.
+- **`mapshq-studio`**, `STUDIO_AWS_ACCESS_KEY_ID`/`STUDIO_AWS_SECRET_ACCESS_KEY`, read by the
+  Studio release workflow and never sent to the host: read and write `mapshq-artifacts/desktop-updates/`, and nothing else.
 - **`mapshq-deploy`**, `DEPLOY_AWS_ACCESS_KEY_ID`/`DEPLOY_AWS_SECRET_ACCESS_KEY`, read by
   `buddy deploy` and never sent to the host: configure the two buckets, put and delete
   `mapshq-production-box-*` alarms, manage the `mapshq-production-alarms` topic, change
@@ -311,8 +316,8 @@ jq -j .box.accessKeyId "$keys" | ./buddy env:set AWS_ACCESS_KEY_ID --stdin --fil
 jq -j .box.secretAccessKey "$keys" | ./buddy env:set AWS_SECRET_ACCESS_KEY --stdin --file .env.production
 jq -j .deploy.accessKeyId "$keys" | ./buddy env:set DEPLOY_AWS_ACCESS_KEY_ID --stdin --file .env.production
 jq -j .deploy.secretAccessKey "$keys" | ./buddy env:set DEPLOY_AWS_SECRET_ACCESS_KEY --stdin --file .env.production
-jq -j .studio.accessKeyId "$keys" | gh secret set STUDIO_AWS_ACCESS_KEY_ID
-jq -j .studio.secretAccessKey "$keys" | gh secret set STUDIO_AWS_SECRET_ACCESS_KEY
+jq -j .studio.accessKeyId "$keys" | ./buddy env:set STUDIO_AWS_ACCESS_KEY_ID --stdin --file .env.production
+jq -j .studio.secretAccessKey "$keys" | ./buddy env:set STUDIO_AWS_SECRET_ACCESS_KEY --stdin --file .env.production
 rm -rf "$(dirname "$keys")"
 ./buddy db:backup-key | ./buddy env:set DB_BACKUP_KEY --stdin --file .env.production   # once
 ```

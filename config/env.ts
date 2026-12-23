@@ -824,6 +824,41 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  // What signs, notarizes and uploads a Studio release (#139). Only
+  // release-desktop.yml reads them: never sent to the box (config/cloud.ts).
+  APPLE_CERTIFICATE_BASE64: {
+    validation: schema.string(),
+    default: '',
+  },
+  APPLE_CERTIFICATE_PASSWORD: {
+    validation: schema.string(),
+    default: '',
+  },
+  APP_STORE_CONNECT_API_KEY_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  APP_STORE_CONNECT_API_ISSUER_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  APP_STORE_CONNECT_API_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+  DESKTOP_UPDATE_PRIVATE_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+  STUDIO_AWS_ACCESS_KEY_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+  STUDIO_AWS_SECRET_ACCESS_KEY: {
+    validation: schema.string(),
+    default: '',
+  },
+
   // The builder's writer key, limited to the artifacts bucket (`bunx cloud job:setup index-build`).
   MAPS_BUILDER_AWS_ACCESS_KEY_ID: {
     validation: schema.string(),
