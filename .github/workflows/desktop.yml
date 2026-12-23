@@ -47,7 +47,7 @@ jobs:
 
       # Craft installs the Zig that builds the AppKit host through Pantry.
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
         with:
           version: '0.11.231'
 
