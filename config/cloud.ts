@@ -541,6 +541,13 @@ tsCloud.infrastructure!.identities = {
     description: 'MapsHQ Studio releases, from release-desktop.yml',
     statements: s3ReadWriteStatements('mapshq-artifacts', 'desktop-updates/'),
   },
+  // TILES_AWS_ACCESS_KEY_ID in stacksjs/wildloop, whose weekly workflow rents the
+  // machine that builds the planet tiles both sites serve. Its own Project tag:
+  // neither launcher can touch the other's machines.
+  tiles: {
+    description: 'The weekly planet tile build, from stacksjs/wildloop',
+    statements: jobLauncherStatements({ project: `${APP_SLUG}-tiles`, region: 'us-west-2' }),
+  },
   // DEPLOY_AWS_ACCESS_KEY_ID, held back from the box: what a deploy
   // converges, derived from the declarations above.
   deploy: {

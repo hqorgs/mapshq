@@ -278,7 +278,7 @@ MapsHQ uses the Stacks AWS account (703490717390). Everything it has there is de
 | `mapshq-backups`: Postgres dumps, daily and weekly ([restore.md](docs/runbooks/restore.md)) | `infrastructure.storage.backups` | us-east-1, beside the host |
 | Alarms on the shared host and their SNS topic `mapshq-production-alarms` ([alerts.md](docs/runbooks/alerts.md)) | `compute.monitoring.alarms` | us-east-1 |
 | Budgets `ts-cloud-mapshq` ($50 a month) and `ts-cloud-mapshq.build-region` ($15 in us-west-2) | `budget`, `budgets` | account-wide |
-| IAM users `mapshq-box`, `mapshq-deploy` and `mapshq-studio`, each with one managed policy | `identities` (end of the file) | global |
+| IAM users `mapshq-box`, `mapshq-deploy`, `mapshq-studio` and `mapshq-tiles`, each with one managed policy | `identities` (end of the file) | global |
 | IAM user for the builder's writer key | `bunx cloud job:setup index-build` ([Index releases](#index-releases)) | global |
 
 Both buckets are private (every public-access block on), SSE-S3 encrypted, and refuse requests
@@ -292,6 +292,9 @@ The identities, and what each key may do:
   other bucket.
 - **`mapshq-studio`**, `STUDIO_AWS_ACCESS_KEY_ID`/`STUDIO_AWS_SECRET_ACCESS_KEY`, read by the
   Studio release workflow and never sent to the host: read and write `mapshq-artifacts/desktop-updates/`, and nothing else.
+- **`mapshq-tiles`**, `TILES_AWS_ACCESS_KEY_ID`/`TILES_AWS_SECRET_ACCESS_KEY` in the `.env.production`
+  of `stacksjs/wildloop`, whose `Tiles` workflow builds the planet: launch, describe and reap a
+  build machine in us-west-2, only with or on resources tagged `Project=mapshq-tiles`. Nothing else.
 - **`mapshq-deploy`**, `DEPLOY_AWS_ACCESS_KEY_ID`/`DEPLOY_AWS_SECRET_ACCESS_KEY`, read by
   `buddy deploy` and never sent to the host: configure the two buckets, put and delete
   `mapshq-production-box-*` alarms, manage the `mapshq-production-alarms` topic, change
