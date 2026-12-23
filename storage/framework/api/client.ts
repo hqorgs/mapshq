@@ -3328,6 +3328,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/updates/files/{channel}/{target}/{version}/{file}
+   */
+  getUpdatesFilesChannelTargetVersionFile(input: { "channel": string; "target": string; "version": string; "file": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/updates/files/{channel}/{target}/{version}/{file}", input ?? {}, [{"name":"channel","in":"path","required":true},{"name":"target","in":"path","required":true},{"name":"version","in":"path","required":true},{"name":"file","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/updates/{platform}/{arch}
+   */
+  getUpdatesPlatformArch(input: { "platform": string; "arch": string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/updates/{platform}/{arch}", input ?? {}, [{"name":"platform","in":"path","required":true},{"name":"arch","in":"path","required":true}], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/usage
    */
   getUsage(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -3654,6 +3668,13 @@ export function createClient(config: ClientConfig) {
    */
   getCompatMapboxSearchSearchboxV1Suggest(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/compat/mapbox/search/searchbox/v1/suggest", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /confirm-password
+   */
+  postConfirmPassword(input: { body: { "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/confirm-password", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**

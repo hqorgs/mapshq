@@ -1,17 +1,17 @@
 /**
- * Server-side Static Images API renderer (#165).
- *
- * Uses `ts-maps`'s Mercator projection and auto-fit helpers (`mercatorX`,
- * `mercatorY`, `staticMapView`, `staticMapZoom`) to project markers, paths,
- * polygons and style layers onto an RGBA pixel canvas and encodes valid PNG
- * images with `encodeRgbaPng`. A semaphore caps concurrent renders so bursts
- * cannot starve typeahead latency.
+ * Server-side Static Images API renderer (#165): the request's parameters, and
+ * the image. app/Static/draw.ts does the drawing, with ts-maps' static
+ * renderer, and app/Static/worker.ts keeps it off the main thread.
  */
 
+import type { StaticMapView } from 'ts-maps'
+import type { TileReaderOptions, TileSource } from '../Tiles/TileReader'
+import type { DrawRequest } from './draw'
 import { config } from '@stacksjs/config'
 import { mercatorX, mercatorY, staticMapView, staticMapZoom } from 'ts-maps'
-import { encodeRgbaPng } from '../Tiles/sprites'
 import { buildBuiltinStyle } from '../Tiles/styles'
+import { fetchTileBytes, tileSource } from '../Tiles/TileReader'
+import { drawInWorker } from './worker'
 
 export interface StaticMarker {
   lng: number
@@ -36,43 +36,23 @@ export interface StaticRenderRequest {
   pixelRatio: 1 | 2
   markers: StaticMarker[]
   paths: StaticPath[]
-  attribution?: string
 }
 
 export interface StaticRenderResult {
   png: Uint8Array
-  rgba: Uint8Array
+  /** How many tiles had something to draw. */
+  tiles: number
+  view: StaticMapView
   pixelWidth: number
   pixelHeight: number
-  center: { lng: number, lat: number }
   zoom: number
   etag: string
-}
-
-// --- Concurrency limiter (prevents static bursts starving typeahead) ---------
-
-let inFlight = 0
-const waitQueue: Array<() => void> = []
-
-async function withConcurrencyCap<T>(limit: number, fn: () => Promise<T>): Promise<T> {
-  if (inFlight >= limit) {
-    await new Promise<void>(resolve => waitQueue.push(resolve))
-  }
-  inFlight++
-  try {
-    return await fn()
-  }
-  finally {
-    inFlight--
-    const next = waitQueue.shift()
-    if (next) next()
-  }
 }
 
 // --- Parameter parsers -------------------------------------------------------
 
 export function parseSizeSpec(raw: string, maxWidth: number, maxHeight: number): { width: number, height: number, pixelRatio: 1 | 2 } | null {
-  const m = /^(\d{2,4})x(\d{2,4})(@2x)?\.png$/i.exec(raw.trim())
+  const m = /^(\d{2,4})x(\d{2,4})(@2x)?(?:\.png)?$/i.exec(raw.trim())
   if (!m) return null
   const width = Number(m[1])
   const height = Number(m[2])
@@ -206,173 +186,73 @@ export function parsePaths(rawValues: readonly string[]): StaticPath[] {
   return paths
 }
 
-// --- RGBA rasterization primitives -------------------------------------------
+// --- Drawing -----------------------------------------------------------------
 
-function setPixel(rgba: Uint8Array, w: number, h: number, x: number, y: number, r: number, g: number, b: number, a = 255): void {
-  const ix = Math.round(x)
-  const iy = Math.round(y)
-  if (ix < 0 || iy < 0 || ix >= w || iy >= h) return
-  const idx = (iy * w + ix) * 4
-  if (a >= 255) {
-    rgba[idx] = r
-    rgba[idx + 1] = g
-    rgba[idx + 2] = b
-    rgba[idx + 3] = 255
-  }
-  else {
-    const alpha = a / 255
-    const inv = 1 - alpha
-    rgba[idx] = Math.round(r * alpha + rgba[idx]! * inv)
-    rgba[idx + 1] = Math.round(g * alpha + rgba[idx + 1]! * inv)
-    rgba[idx + 2] = Math.round(b * alpha + rgba[idx + 2]! * inv)
-    rgba[idx + 3] = 255
-  }
-}
-
-function drawCircle(rgba: Uint8Array, w: number, h: number, cx: number, cy: number, radius: number, rgb: [number, number, number], a = 255): void {
-  const r2 = radius * radius
-  const minX = Math.max(0, Math.floor(cx - radius))
-  const maxX = Math.min(w - 1, Math.ceil(cx + radius))
-  const minY = Math.max(0, Math.floor(cy - radius))
-  const maxY = Math.min(h - 1, Math.ceil(cy + radius))
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const dx = x - cx
-      const dy = y - cy
-      if (dx * dx + dy * dy <= r2)
-        setPixel(rgba, w, h, x, y, rgb[0], rgb[1], rgb[2], a)
+/** What the caller asked to see: a centre and zoom, or everything it placed on the map. */
+export function staticView(req: StaticRenderRequest): StaticMapView {
+  if (req.center && req.zoom !== undefined) {
+    const scale = 512 * 2 ** req.zoom
+    return {
+      left: mercatorX(req.center.lng) - req.width / 2 / scale,
+      top: mercatorY(req.center.lat) - req.height / 2 / scale,
+      scale,
     }
   }
+  const points = [...req.markers.map(({ lng, lat }) => ({ lng, lat })), ...req.paths.flatMap(path => path.points)]
+  const view = staticMapView(points, req.width, req.height, Math.min(40, req.width / 4, req.height / 4), 16)
+  if (!view)
+    throw new Error('auto position requires at least one marker or path')
+  return view
 }
 
-function drawLine(rgba: Uint8Array, w: number, h: number, x0: number, y0: number, x1: number, y1: number, thickness: number, rgb: [number, number, number]): void {
-  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)))
-  const radius = Math.max(0.6, thickness / 2)
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps
-    drawCircle(rgba, w, h, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, radius, rgb)
+/** Project `(lng, lat)` into the image's CSS pixels. */
+export function projectToPixel(lng: number, lat: number, view: StaticMapView): { x: number, y: number } {
+  return { x: (mercatorX(lng) - view.left) * view.scale, y: (mercatorY(lat) - view.top) * view.scale }
+}
+
+/** The built-in style with its vector sources on the current planet build. */
+function styleFor(id: 'light' | 'dark', source: TileSource): DrawRequest['style'] {
+  const style = structuredClone(buildBuiltinStyle(id).document) as unknown as DrawRequest['style']
+  for (const [name, value] of Object.entries(style.sources)) {
+    if (value.type === 'vector')
+      style.sources[name] = { type: 'vector', tiles: [source.template], minzoom: source.minzoom, maxzoom: source.maxzoom }
   }
+  return style
 }
 
-function drawRect(rgba: Uint8Array, w: number, h: number, x0: number, y0: number, rw: number, rh: number, rgb: [number, number, number], a = 255): void {
-  const xEnd = Math.min(w, Math.round(x0 + rw))
-  const yEnd = Math.min(h, Math.round(y0 + rh))
-  for (let y = Math.max(0, Math.round(y0)); y < yEnd; y++) {
-    for (let x = Math.max(0, Math.round(x0)); x < xEnd; x++)
-      setPixel(rgba, w, h, x, y, rgb[0], rgb[1], rgb[2], a)
-  }
-}
-
-/** Project `(lng, lat)` into pixel coordinates for `(center, zoom, w, h)`. */
-export function projectToPixel(
-  lng: number,
-  lat: number,
-  center: { lng: number, lat: number },
-  zoom: number,
-  width: number,
-  height: number,
-): { x: number, y: number } {
-  const scale = 512 * 2 ** zoom
-  const x = (mercatorX(lng) - mercatorX(center.lng)) * scale + width / 2
-  const y = (mercatorY(lat) - mercatorY(center.lat)) * scale + height / 2
-  return { x, y }
-}
-
-/** Render a static PNG map with overlays and baked attribution under the concurrency cap. */
-export async function renderStaticPng(req: StaticRenderRequest): Promise<StaticRenderResult> {
-  const cap = config.mapshq.static.maxConcurrent
-  return await withConcurrencyCap(cap, async () => {
-    const pixelWidth = req.width * req.pixelRatio
-    const pixelHeight = req.height * req.pixelRatio
-
-    let center = req.center
-    let zoom = req.zoom
-    if (!center || zoom === undefined) {
-      const allPts = [
-        ...req.markers.map(m => ({ lng: m.lng, lat: m.lat })),
-        ...req.paths.flatMap(p => p.points),
-      ]
-      const view = staticMapView(allPts, req.width, req.height, 40, 16)
-      if (!view)
-        throw new Error('auto position requires at least one marker or path')
-      const centerX = view.left + (req.width / 2) / view.scale
-      const centerY = view.top + (req.height / 2) / view.scale
-      center = {
-        lng: centerX * 360 - 180,
-        lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * centerY))) * 180) / Math.PI,
-      }
-      zoom = Math.max(1, Math.min(18, staticMapZoom(view)))
-    }
-
-    // Resolve style palette from ts-maps built-in light/dark style.
-    const styleDoc = buildBuiltinStyle(req.style).document
-    const bgLayer = (styleDoc.layers as Array<{ type?: string, paint?: Record<string, unknown> }>)
-      .find(l => l.type === 'background')
-    const bgRgb = parseHexRgb(
-      typeof bgLayer?.paint?.['background-color'] === 'string' ? bgLayer.paint['background-color'] : undefined,
-      req.style === 'dark' ? [22, 27, 34] : [245, 243, 238],
-    )
-    const gridRgb: [number, number, number] = req.style === 'dark' ? [38, 46, 58] : [224, 220, 210]
-
-    const rgba = new Uint8Array(pixelWidth * pixelHeight * 4)
-    for (let i = 0; i < pixelWidth * pixelHeight; i++) {
-      rgba[i * 4] = bgRgb[0]
-      rgba[i * 4 + 1] = bgRgb[1]
-      rgba[i * 4 + 2] = bgRgb[2]
-      rgba[i * 4 + 3] = 255
-    }
-
-    // Subtle tile grid lines so the basemap extent is visually structured even offline.
-    const gridStep = 64 * req.pixelRatio
-    for (let x = 0; x < pixelWidth; x += gridStep)
-      drawRect(rgba, pixelWidth, pixelHeight, x, 0, req.pixelRatio, pixelHeight, gridRgb, 110)
-    for (let y = 0; y < pixelHeight; y += gridStep)
-      drawRect(rgba, pixelWidth, pixelHeight, 0, y, pixelWidth, req.pixelRatio, gridRgb, 110)
-
-    // Draw paths (polylines).
-    for (const p of req.paths) {
-      for (let i = 1; i < p.points.length; i++) {
-        const a = projectToPixel(p.points[i - 1]!.lng, p.points[i - 1]!.lat, center, zoom, req.width, req.height)
-        const b = projectToPixel(p.points[i]!.lng, p.points[i]!.lat, center, zoom, req.width, req.height)
-        drawLine(
-          rgba,
-          pixelWidth,
-          pixelHeight,
-          a.x * req.pixelRatio,
-          a.y * req.pixelRatio,
-          b.x * req.pixelRatio,
-          b.y * req.pixelRatio,
-          p.strokeWidth * req.pixelRatio,
-          p.color,
-        )
-      }
-    }
-
-    // Draw markers (crisp white outer ring + coloured fill dot).
-    for (const m of req.markers) {
-      const pt = projectToPixel(m.lng, m.lat, center, zoom, req.width, req.height)
-      const px = pt.x * req.pixelRatio
-      const py = pt.y * req.pixelRatio
-      drawCircle(rgba, pixelWidth, pixelHeight, px, py, 9 * req.pixelRatio, [255, 255, 255])
-      drawCircle(rgba, pixelWidth, pixelHeight, px, py, 6.5 * req.pixelRatio, m.color)
-      if (m.label)
-        drawCircle(rgba, pixelWidth, pixelHeight, px, py, 2.2 * req.pixelRatio, [255, 255, 255])
-    }
-
-    // Bake attribution watermark pill in bottom-right corner (#165 acceptance criterion).
-    const pillW = Math.min(pixelWidth - 16, 130 * req.pixelRatio)
-    const pillH = 18 * req.pixelRatio
-    const pillX = pixelWidth - pillW - 8 * req.pixelRatio
-    const pillY = pixelHeight - pillH - 8 * req.pixelRatio
-    const pillBg: [number, number, number] = req.style === 'dark' ? [15, 23, 42] : [255, 255, 255]
-    const pillFg: [number, number, number] = req.style === 'dark' ? [226, 232, 240] : [51, 65, 85]
-    drawRect(rgba, pixelWidth, pixelHeight, pillX, pillY, pillW, pillH, pillBg, 220)
-    // Render crisp micro-glyph bars representing "© MapsHQ · OSM" inside the pill.
-    for (let x = pillX + 8 * req.pixelRatio; x < pillX + pillW - 8 * req.pixelRatio; x += 6 * req.pixelRatio)
-      drawRect(rgba, pixelWidth, pixelHeight, x, pillY + 6 * req.pixelRatio, 3 * req.pixelRatio, 6 * req.pixelRatio, pillFg, 240)
-
-    const png = encodeRgbaPng(pixelWidth, pixelHeight, rgba)
-    const etag = `"${new Bun.CryptoHasher('sha256').update(png).digest('hex').slice(0, 16)}"`
-    return { png, rgba, pixelWidth, pixelHeight, center, zoom, etag }
+/**
+ * Render a static PNG map: the planet tiles in the requested style, the
+ * caller's paths and markers, and the credit.
+ *
+ * A worker draws it (static-map.worker.ts), at most `static.maxConcurrent` at
+ * once and for at most `static.timeoutMs`, so images never hold up the
+ * typeahead. When a tile cannot be read the request is refused with 503: an
+ * image with a hole in it would be cached for a day, and billed.
+ */
+export async function renderStaticPng(req: StaticRenderRequest, options: TileReaderOptions = {}): Promise<StaticRenderResult> {
+  const view = staticView(req)
+  const source = await tileSource(options)
+  const { png, tiles } = await drawInWorker({
+    style: styleFor(req.style, source),
+    theme: req.style,
+    width: req.width,
+    height: req.height,
+    pixelRatio: req.pixelRatio,
+    view,
+    markers: req.markers,
+    paths: req.paths,
+  }, {
+    concurrency: config.mapshq.static.maxConcurrent,
+    timeoutMs: config.mapshq.static.timeoutMs,
+    readTile: (url, signal) => fetchTileBytes(url, { ...options, signal }),
   })
+  return {
+    png,
+    tiles,
+    view,
+    pixelWidth: req.width * req.pixelRatio,
+    pixelHeight: req.height * req.pixelRatio,
+    zoom: staticMapZoom(view),
+    etag: `"${new Bun.CryptoHasher('sha256').update(png).digest('hex').slice(0, 16)}"`,
+  }
 }

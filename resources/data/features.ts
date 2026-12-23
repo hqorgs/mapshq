@@ -94,7 +94,7 @@ export function featuresFor(tr: Translator): Feature[] {
       slug: 'static-maps',
       family: 'maps',
       icon: 'i-hugeicons-image-01',
-      docs: '/api-reference',
+      docs: '/docs/api/static',
       request: 'GET https://api.mapshq.org/v1/static/light/2.35,48.86,12/600x400@2x.png?key=mapshq_pk_…',
       name: tr.t('feature_pages.items.static_maps.name'),
       tagline: tr.t('feature_pages.items.static_maps.tagline'),

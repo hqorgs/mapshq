@@ -63,11 +63,11 @@ export function queryTileCacheStats(): ReturnType<LruCacheStore['getStats']> {
   return tileCache().getStats()
 }
 
-/** The key tilequery reads tiles with; refuses with 503 when MapsHQ has none configured. */
+/** The key tilequery and static maps read tiles with; refuses with 503 when MapsHQ has none configured. */
 export function tilequeryKey(): string {
   const key = String(config.mapshq.tiles.query.key || '')
   if (!key)
-    throw new ApiError('unavailable', 'Tilequery is not configured on this server', { retryAfter: 300 })
+    throw new ApiError('unavailable', 'Map tiles are not configured on this server', { retryAfter: 300 })
   return key
 }
 
@@ -121,39 +121,50 @@ export async function readTile(source: TileSource, address: Pick<TileAddress, 'z
 }
 
 async function fetchTile(url: string, fetcher: typeof fetch): Promise<PreparedTile> {
-  const header = config.auth.apiKeys?.header ?? 'X-MapsHQ-Key'
-  let response: Response
-  try {
-    response = await fetcher(url, {
-      method: 'GET',
-      headers: { [header]: tilequeryKey(), Accept: 'application/x-protobuf' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-  }
-  catch (error) {
-    const reason = error instanceof Error && error.name === 'TimeoutError' ? `no answer within ${TIMEOUT_MS / 1000} s` : 'could not be reached'
-    throw new ApiError('unavailable', `The tile service ${reason}`, { retryAfter: 30 })
-  }
-
-  // The archive has no tile here (open ocean at high zoom, past the edge of the data).
-  if (response.status === 204 || response.status === 404)
+  const bytes = await fetchTileBytes(url, { fetch: fetcher })
+  if (!bytes)
     return EMPTY_TILE
-  if (response.status === 401 || response.status === 403)
-    throw new ApiError('unavailable', `The tile service refused tilequery's key (${response.status})`, { retryAfter: 60 })
-  if (!response.ok)
-    throw new ApiError('unavailable', `The tile service answered ${response.status}`, { retryAfter: 30 })
-
-  let bytes = new Uint8Array(await response.arrayBuffer())
-  // fetch undoes a `Content-Encoding: gzip`; a tile stored gzipped without one arrives as is.
-  if (bytes.length >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B)
-    bytes = new Uint8Array(gunzipSync(bytes))
-  if (bytes.length === 0)
-    return EMPTY_TILE
-
   try {
     return prepareTile(decodeVectorTile(bytes))
   }
   catch {
     throw new ApiError('unavailable', 'The tile service returned a tile that could not be decoded', { retryAfter: 30 })
   }
+}
+
+/**
+ * One tile's bytes, unzipped, or null where the archive has none (open ocean
+ * at high zoom, past the edge of the data). Refuses with 503 when the tile
+ * could not be read. Static maps (#165) draw from these.
+ */
+export async function fetchTileBytes(url: string, options: TileReaderOptions & { signal?: AbortSignal } = {}): Promise<Uint8Array | null> {
+  const header = config.auth.apiKeys?.header ?? 'X-MapsHQ-Key'
+  const deadline = AbortSignal.timeout(TIMEOUT_MS)
+  let response: Response
+  let bytes: Uint8Array
+  try {
+    response = await (options.fetch ?? fetch)(url, {
+      method: 'GET',
+      headers: { [header]: tilequeryKey(), Accept: 'application/x-protobuf' },
+      signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline,
+    })
+    if (response.status === 204 || response.status === 404)
+      return null
+    if (response.status === 401 || response.status === 403)
+      throw new ApiError('unavailable', `The tile service refused MapsHQ's own key (${response.status})`, { retryAfter: 60 })
+    if (!response.ok)
+      throw new ApiError('unavailable', `The tile service answered ${response.status}`, { retryAfter: 30 })
+    bytes = new Uint8Array(await response.arrayBuffer())
+  }
+  catch (error) {
+    if (error instanceof ApiError)
+      throw error
+    const reason = error instanceof Error && error.name === 'TimeoutError' ? `no answer within ${TIMEOUT_MS / 1000} s` : 'could not be reached'
+    throw new ApiError('unavailable', `The tile service ${reason}`, { retryAfter: 30 })
+  }
+
+  // fetch undoes a `Content-Encoding: gzip`; a tile stored gzipped without one arrives as is.
+  if (bytes.length >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B)
+    bytes = new Uint8Array(gunzipSync(bytes))
+  return bytes.length ? bytes : null
 }

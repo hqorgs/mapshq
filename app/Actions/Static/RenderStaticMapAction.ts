@@ -6,8 +6,9 @@ import { invalidParameter, problemResponse, problemResponses } from '../../Suppo
 
 /**
  * `GET /v1/static/{style}/{position}/{size}` (#165): server-side static map
- * image rendering to PNG with markers, paths, auto-fit, `@2x` retina scaling,
- * attribution watermark and bounded concurrency.
+ * images as PNG, drawn from the planet tiles in the light or dark style, with
+ * markers, paths, auto-fit, `@2x` and the data's credit. Answers 503, which
+ * bills nothing, when the tiles cannot be read.
  */
 export default new Action({
   name: 'RenderStaticMapAction',
@@ -30,11 +31,12 @@ export default new Action({
       if (!pos)
         throw invalidParameter('position', 'position must be "lng,lat,zoom" or "auto"')
 
-      const sizeRaw = String(request.getParam?.('size') ?? '')
+      // The SDK escapes the `@` of `@2x`, and leaves `.png` off.
+      const sizeRaw = decodeURIComponent(String(request.getParam?.('size') ?? ''))
       const staticCfg = config.mapshq.static
       const size = parseSizeSpec(sizeRaw, staticCfg.maxWidth, staticCfg.maxHeight)
       if (!size)
-        throw invalidParameter('size', `size must be {width}x{height}[@2x].png within 64..${staticCfg.maxWidth}x${staticCfg.maxHeight}`)
+        throw invalidParameter('size', `size must be {width}x{height}[@2x][.png] within 64..${staticCfg.maxWidth}x${staticCfg.maxHeight}`)
 
       const url = new URL(request.url, 'http://localhost')
       const markerParams = url.searchParams.getAll('marker').flatMap(v => v.split('|'))
@@ -74,7 +76,7 @@ export default new Action({
           'Content-Length': String(rendered.png.byteLength),
           'Cache-Control': 'public, max-age=86400',
           'ETag': rendered.etag,
-          'X-MapsHQ-Attribution': 'MapsHQ, OpenStreetMap contributors',
+          'X-MapsHQ-Attribution': 'MapsHQ, OpenMapTiles, OpenStreetMap contributors',
         },
       })
     }

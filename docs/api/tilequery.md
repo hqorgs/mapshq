@@ -89,7 +89,7 @@ front of the R2 archive (ADR 0005), with GET requests only; the Worker reads the
 PMTiles range requests and keeps tiles in its edge cache, so the API makes no request to the bucket
 and writes nothing. The tile URL and zoom range come from the Worker's own TileJSON. Tiles are
 read with `tiles.query.key` (`MAPS_TILEQUERY_KEY`), a publishable key with the `tiles` scope that
-MapsHQ keeps for its own team; the Worker counts those tiles against it, while the caller is billed
+MapsHQ keeps for its own team (`buddy maps:tile-key`), which static maps read with too; the Worker counts those tiles against it, while the caller is billed
 the tilequery request. Without it the endpoint answers 503.
 
 `app/Tiles/FeatureQuery.ts` reads every tile the radius reaches (the point's own, and its

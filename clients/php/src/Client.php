@@ -1,5 +1,5 @@
 <?php
-// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:613f46dfc50e)
+// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:e47000de4529)
 declare(strict_types=1);
 
 namespace MapsHQ;

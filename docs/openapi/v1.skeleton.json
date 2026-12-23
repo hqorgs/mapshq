@@ -2726,13 +2726,13 @@
     "/v1/static/{style}/{position}/{size}": {
       "get": {
         "operationId": "renderStaticMap",
-        "summary": "Render a static map image (PNG/SVG)",
+        "summary": "Render a static map image (PNG)",
         "parameters": [
           {
             "name": "style",
             "in": "path",
             "required": true,
-            "description": "Style slug",
+            "description": "light or dark",
             "schema": {
               "type": "string"
             }
@@ -2750,7 +2750,7 @@
             "name": "size",
             "in": "path",
             "required": true,
-            "description": "WxH[@2x]",
+            "description": "WxH[@2x][.png], from 64x64 to 1280x1280",
             "schema": {
               "type": "string"
             }

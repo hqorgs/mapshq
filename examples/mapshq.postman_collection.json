@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MapsHQ API v1.0.0-skeleton",
-    "description": "Generated from docs/openapi/v1.skeleton.json (sha:613f46dfc50e)",
+    "description": "Generated from docs/openapi/v1.skeleton.json (sha:e47000de4529)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -714,7 +714,7 @@
       }
     },
     {
-      "name": "GET /v1/static/{style}/{position}/{size} — Render a static map image (PNG/SVG)",
+      "name": "GET /v1/static/{style}/{position}/{size} — Render a static map image (PNG)",
       "request": {
         "method": "GET",
         "header": [

@@ -869,8 +869,10 @@ const mapshq = {
     maxWidth: 1280,
     maxHeight: 1280,
     maxOverlays: 50,
-    maxConcurrent: 4,
-    timeoutMs: 5000,
+    /** Images drawn at once, each in a worker; the rest wait their turn. */
+    maxConcurrent: 2,
+    /** The wait and the drawing together; past it the answer is 503. */
+    timeoutMs: 10_000,
   },
 
   /** Tile freshness and build-failure monitoring (#170, app/Tiles/freshness.ts). */

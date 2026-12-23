@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import TileHealthCheck from '../../app/Models/TileHealthCheck'
 import { checkTileFreshness, responseProblems, tileAlertMail } from '../../app/Tiles/freshness'
@@ -48,6 +48,14 @@ beforeAll(async () => {
 })
 
 describe('tile freshness and build-failure monitoring (#170)', () => {
+  const configured = config.mapshq.tiles.query.key
+  beforeAll(() => {
+    config.mapshq.tiles.query.key = 'mapshq_pk_query'
+  })
+  afterAll(() => {
+    config.mapshq.tiles.query.key = configured
+  })
+
   it('raises alerts on stale planet, missing layers, empty sample tiles, and build failures, and clears automatically on recovery', async () => {
     const alerts: Array<{ kind: 'raised' | 'cleared', status: string, reason: string }> = []
     const now = new Date('2026-12-07T12:00:00Z')
@@ -172,6 +180,18 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
     }
     finally {
       [query.key, demo.key] = before
+    }
+  })
+
+  it('reports the endpoints that read tiles as off while they have no key (#231)', async () => {
+    const check = () => checkTileFreshness({ fetchImpl: makeFetch({}), buildStatusUrl: 'https://tiles.test/build-status.json', now: new Date('2026-12-06T00:00:00Z'), onAlert: () => {} })
+    expect((await check()).status).toBe('ok')
+    config.mapshq.tiles.query.key = ''
+    try {
+      expect(await check()).toMatchObject({ status: 'degraded', reason: expect.stringContaining('MAPS_TILEQUERY_KEY is not set') })
+    }
+    finally {
+      config.mapshq.tiles.query.key = 'mapshq_pk_query'
     }
   })
 

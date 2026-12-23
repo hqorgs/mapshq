@@ -124,6 +124,13 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
   let buildStatus: string | null = null
   let status: TileHealthStatus = 'ok'
 
+  // The endpoints that read tiles on the server have only that key, and are off
+  // without it (#231).
+  if (!options.tileKey && !config.mapshq.tiles.query.key) {
+    reasons.push('MAPS_TILEQUERY_KEY is not set: tilequery and static maps answer 503')
+    status = 'degraded'
+  }
+
   const withKey = (url: string): string => {
     if (!key) return url
     const sep = url.includes('?') ? '&' : '?'

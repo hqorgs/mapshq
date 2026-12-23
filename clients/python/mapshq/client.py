@@ -1,4 +1,4 @@
-# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:613f46dfc50e)
+# Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:e47000de4529)
 from __future__ import annotations
 import json, urllib.parse, urllib.request, uuid
 from dataclasses import dataclass
