@@ -1,4 +1,6 @@
 <script client>
+import type { LaunchSplashFrame, LaunchSplashPhase } from '@stacksjs/stx/native/desktop'
+import { computeLaunchSplashVisuals, playLaunchSplash, takeLaunchSplash } from '@stacksjs/stx/native/desktop'
 import { createStudioApi, createStudioSession, getStudioCraft, signOutStudio } from '../functions/native/session'
 import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedSidebarIconMode, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconFrameStyle, sidebarIconScreenStyle } from './desktop/appearance'
 
@@ -51,6 +53,46 @@ async function handleSignOut(): Promise<void> {
   getStudioCraft()?.navigation.replace('SignIn')
 }
 
+
+const _initialLaunchSplash = takeLaunchSplash()
+const _splashPhase = state<LaunchSplashPhase>(_initialLaunchSplash ? 'full' : 'done')
+const _splashCollapse = state(_initialLaunchSplash ? 0 : 1)
+const _splashOpacity = state(_initialLaunchSplash ? 1 : 0)
+const _splashExit = state(_initialLaunchSplash ? 0 : 1)
+const _splashGlyphs = [
+  { char: "M", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 0, cx: 17.05 },
+  { char: "a", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 34.1, cx: 44.61 },
+  { char: "p", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 55.1, cx: 66.68 },
+  { char: "s", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 78.2, cx: 88.21 },
+  { char: "H", base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 98.2, cx: 112.46 },
+  { char: "Q", base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 126.7, cx: 141.72 },
+] as const
+const splash = derived(() => computeLaunchSplashVisuals({
+  phase: _splashPhase(),
+  collapse: _splashCollapse(),
+  opacity: _splashOpacity(),
+  exit: _splashExit(),
+  scheme: scheme(),
+  backgroundHex: theme().backgroundHex || '#121214',
+  cursorHex: theme().cursorHex,
+  darkStartRgb: [12, 40, 34],
+  lightStartRgb: [12, 40, 34],
+  glyphs: _splashGlyphs,
+  stageWidth: 249,
+}))
+const dashboardShellStyle = derived(() => splash().dashboardStyle(theme().canvas))
+onMount(() => {
+  if (_splashPhase() === 'done')
+    return
+  return playLaunchSplash((frame: LaunchSplashFrame) => {
+    batch(() => {
+      _splashPhase.set(frame.phase)
+      _splashCollapse.set(frame.collapse)
+      _splashOpacity.set(frame.opacity)
+      _splashExit.set(frame.exit)
+    })
+  })
+})
 onMount(async () => {
   const craft = getStudioCraft()
   const existing = await session.get()
@@ -121,7 +163,7 @@ onMount(async () => {
 </script>
 
 <DesktopWindow testID="mapshq-main">
-  <DesktopLayout :style="theme().canvas">
+  <DesktopLayout :style="dashboardShellStyle()">
     <DesktopSidebar testID="studio-sidebar" class="w-[220px] justify-between pb-[14px] pt-[44px] px-[12px]">
       <View class="flex-col">
         <View class="flex-row items-center justify-between mb-[12px] px-[8px]">
@@ -166,4 +208,5 @@ onMount(async () => {
       </div>
     </DesktopPane>
   </DesktopLayout>
+  <NativeLaunchSplash :splash="splash()" baseBgClass="bg-[#0c2822]" :stageWidth="249" :wordmarkWidth="163" />
 </DesktopWindow>

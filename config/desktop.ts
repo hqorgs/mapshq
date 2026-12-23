@@ -35,7 +35,7 @@ export default {
     nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings', 'QuickGeocode'],
     initialScreen: 'Main',
     nativeApp: 'resources/native/app.ts',
-    assets: { sidebar: 'resources/desktop/sidebar' },
+    assets: { sidebar: 'resources/desktop/sidebar', 'launch-lockup.png': 'resources/desktop/launch-lockup.png' },
     maps: true,
     shareStorage: { auth_token: 'auth.token' },
     statusItems: [
