@@ -106,6 +106,29 @@ function round4(v: number): number {
   return Math.round(v * 10_000) / 10_000
 }
 
+/** `28th`, as the numbered streets of North America are named. */
+function ordinal(n: number): string {
+  const suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
+  return `${n}${suffix}`
+}
+
+/**
+ * `rows` with a numbered street after every `every`-th one (`1201 28th st`).
+ * The golden rows have none, so a replay of them never typed "28th s": a word
+ * thousands of streets share and one letter, the costliest thing people type
+ * (#230). Spread out, so a short run meets them too. Deterministic.
+ */
+export function withNumberedStreets<T extends { q: string, country: string }>(rows: readonly T[], every = 10): Array<T | { q: string, country: string }> {
+  let n = 0
+  return rows.flatMap((row, i) => {
+    if (i % every !== 0)
+      return [row]
+    const street = ordinal(1 + (n * 37) % 99)
+    const q = `${100 + (n * 211) % 4900} ${street} ${['st', 'ave'][n++ % 2]}`
+    return [row, { q, country: 'US' }]
+  })
+}
+
 /** Every prefix of each address from three characters; `typoRate` of them carry one typo. */
 export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRate?: number, seed?: number, minLength?: number } = {}): LoadQuery[] {
   const typoRate = options.typoRate ?? 0.07

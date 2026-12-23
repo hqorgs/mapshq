@@ -12,7 +12,7 @@ import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { budgetFailures, prefixStreams, runLoad, withContexts } from '../Search/loadtest'
+import { budgetFailures, prefixStreams, runLoad, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -41,8 +41,9 @@ export async function loadAddresses(options: { release?: string, country?: strin
     return withContexts(sampled.filter(a => !only || a.country === only).map(a => ({ q: a.q, country: a.country })), REGION_EXTRACT_BBOXES)
   }
   const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!only || f === `${only.toLowerCase()}.jsonl`))
-  return withContexts(files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
-    .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) })), REGION_EXTRACT_BBOXES)
+  const rows = files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
+    .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) }))
+  return withContexts(!only || only === 'US' ? withNumberedStreets(rows) : rows, REGION_EXTRACT_BBOXES)
 }
 
 export default defineCommand((cli) => {

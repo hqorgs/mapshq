@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
-import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts } from '../../../app/Search/loadtest'
+import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -12,6 +13,20 @@ describe('load test (#61)', () => {
     expect(changed).toBeGreaterThan(0.05)
     expect(changed).toBeLessThan(0.15)
     expect(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 })).toEqual(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 }))
+  })
+
+  it('types numbered streets, whose one-letter prefix is the costliest search (#230)', async () => {
+    const rows = withNumberedStreets(Array.from({ length: 1000 }, (_, i) => ({ q: `row ${i}`, country: 'FR' })))
+    const streets = rows.filter(r => r.country === 'US').map(r => r.q)
+    expect(streets.length).toBe(100)
+    expect(rows[1]!.q).toBe('100 1st st')
+    expect(streets.every(q => /^\d+ \d*(1st|2nd|3rd|[04-9]th|1[123]th) (st|ave)$/.test(q))).toBe(true)
+    expect(new Set(streets.map(q => q.split(' ')[1])).size).toBe(99)
+    expect(prefixStreams([{ q: streets[0]! }], { typoRate: 0 }).map(q => q.q)).toContain('100 1st s')
+
+    const typed = async (country?: string) => (await loadAddresses(country ? { country } : {})).filter(a => /^\d+ \d+(st|nd|rd|th) /.test(a.q)).length
+    expect(await typed()).toBeGreaterThan(20)
+    expect(await typed('fr')).toBe(0)
   })
 
   it('spreads the corpus over no context, a country filter, a proximity and both, as typing in a real form does', () => {
