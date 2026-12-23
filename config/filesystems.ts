@@ -37,9 +37,13 @@ export default {
    * S3 Configuration (when driver is 's3')
    */
   s3: {
-    // MapsHQ's own bucket is the artifacts one, which also holds Studio's releases (#139).
-    bucket: env.AWS_S3_BUCKET || env.MAPS_ARTIFACTS_BUCKET || '',
-    region: (env.AWS_S3_BUCKET ? env.AWS_REGION : env.MAPS_ARTIFACTS_REGION) || 'us-east-1',
+    // The database backup reaches its own bucket, `mapshq-backups` in
+    // us-east-1, with this region (config/database.ts), and every deploy takes
+    // one first. The artifacts bucket is in us-west-2, so it must not be named
+    // here: app/Data/Artifacts.ts has a disk of its own for it, and the Studio
+    // release workflow sets AWS_S3_BUCKET and AWS_REGION for its own run.
+    bucket: env.AWS_S3_BUCKET || '',
+    region: env.AWS_REGION || 'us-east-1',
     prefix: env.AWS_S3_PREFIX || '',
     credentials: env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY
       ? {
