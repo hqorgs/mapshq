@@ -38,7 +38,9 @@ export default {
    * unreachable.
    */
   proxy: {
-    prefixes: ['/v1/', '/two-factor', '/auth/passkeys'],
+    // `/auth/`: passkeys, and the pages a browser opens on this origin for a
+    // social sign-in, `/auth/github` and the callback GitHub returns to (#73).
+    prefixes: ['/v1/', '/two-factor', '/auth/'],
     paths: ['/generate-two-factor-secret', '/enable-two-factor', '/disable-two-factor'],
   },
 
