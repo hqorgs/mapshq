@@ -1,5 +1,11 @@
 import type { DesktopScheme, DesktopSidebarIconMode } from '@stacksjs/stx/native/desktop'
-import { createDesktopAppearance, sidebarIconColor } from '@stacksjs/stx/native/desktop'
+import {
+  createDesktopAppearance,
+  sidebarIconColor,
+  sidebarIconFrameStyle as stxSidebarIconFrameStyle,
+  sidebarIconScreenStyle as stxSidebarIconScreenStyle,
+  sidebarIconTile as stxSidebarIconTile,
+} from '@stacksjs/stx/native/desktop'
 
 export type Scheme = DesktopScheme
 
@@ -110,6 +116,22 @@ export const selectedSidebarIconMode = appearance.selectedSidebarIconMode
 export const selectSidebarIconMode = appearance.selectSidebarIconMode
 export const sidebarIconUri = appearance.sidebarIconUri
 
+export const themeSwatches = appearance.themeSwatches
+export const interfaceOptions = appearance.interfaceOptions
+export const selectedAppearanceMode = appearance.selectedAppearanceMode
+export const selectAppearanceMode = appearance.selectAppearanceMode
+export const selectedExtendedPalette = appearance.selectedExtendedPalette
+export const selectExtendedPalette = appearance.selectExtendedPalette
+export const selectedShortcutHintMode = appearance.selectedShortcutHintMode
+export const selectShortcutHintMode = appearance.selectShortcutHintMode
+export const selectedTintWindow = appearance.selectedTintWindow
+export const selectTintWindow = appearance.selectTintWindow
+export const selectedCompactSidebar = appearance.selectedCompactSidebar
+export const selectCompactSidebar = appearance.selectCompactSidebar
+export const selectedSidebarPosition = appearance.selectedSidebarPosition
+export const selectSidebarPosition = appearance.selectSidebarPosition
+
+
 export const SIDEBAR_ICON_PATHS: Readonly<Record<string, string>> = {
   "keys": "M21 17a5 5 0 1 1 3 2l-6 6h-5v-4l4-4z M25 13h.1",
   "overview": "M12 10h6v5h-6z M22 10h6v5h-6z M12 19h6v5h-6z M22 19h6v5h-6z",
@@ -134,14 +156,58 @@ export function sidebarIconPath(id: string): string {
   return SIDEBAR_ICON_PATHS[id] ?? ''
 }
 
+const BRAND_TINT_HEX = '#059669'
+const DEFAULT_LIGHT_ID = 'glacier-mint'
+const DEFAULT_DARK_ID = 'basalt-shore'
+
+export function sidebarIconFrameStyle(
+  scheme: DesktopScheme,
+  _themeId?: string,
+  _mode?: DesktopSidebarIconMode,
+  active = false,
+): Record<string, unknown> {
+  return stxSidebarIconFrameStyle(scheme, active)
+}
+
+export function sidebarIconScreenStyle(
+  scheme: DesktopScheme,
+  themeId: string,
+  mode?: DesktopSidebarIconMode,
+  active = false,
+): Record<string, unknown> {
+  const resolvedMode = mode ?? appearance.selectedSidebarIconMode()
+  const palette = appearance.paletteFor(scheme, themeId)
+  const isDefault = palette.id === DEFAULT_LIGHT_ID || palette.id === DEFAULT_DARK_ID
+  return stxSidebarIconScreenStyle(scheme, palette, {
+    mode: resolvedMode,
+    active,
+    tintHex: resolvedMode === 'theme' && isDefault ? BRAND_TINT_HEX : undefined,
+  })
+}
+
 export function sidebarIconStroke(
   scheme: DesktopScheme,
   themeId: string,
   mode?: DesktopSidebarIconMode,
+  _active = false,
 ): string {
-  return sidebarIconColor(appearance.paletteFor(scheme, themeId), mode ?? appearance.selectedSidebarIconMode())
+  const resolvedMode = mode ?? appearance.selectedSidebarIconMode()
+  if (resolvedMode === 'rex-green')
+    return '#a3efa1'
+  if (resolvedMode === 'monochrome')
+    return '#f1f5f9'
+  const palette = appearance.paletteFor(scheme, themeId)
+  if (palette.id === DEFAULT_LIGHT_ID || palette.id === DEFAULT_DARK_ID)
+    return '#ffffff'
+  return sidebarIconColor(palette, resolvedMode)
 }
 
-export function sidebarIconTile(scheme: DesktopScheme): string {
-  return scheme === 'dark' ? '#282b30' : '#656970'
+export function sidebarIconTile(scheme: DesktopScheme, themeId?: string): string {
+  const resolvedMode = appearance.selectedSidebarIconMode()
+  if (resolvedMode === 'rex-green' || resolvedMode === 'monochrome')
+    return '#3b3e45'
+  const palette = themeId ? appearance.paletteFor(scheme, themeId) : undefined
+  if (palette && (palette.id === DEFAULT_LIGHT_ID || palette.id === DEFAULT_DARK_ID))
+    return BRAND_TINT_HEX
+  return stxSidebarIconTile(scheme, palette)
 }

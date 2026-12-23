@@ -115,7 +115,7 @@ function openWebSignup(): void {
   <div data-native="View" class="flex flex-col gap-4 max-w-[400px] w-full p-7 rounded-[18px] border" :style="theme().card">
     <div data-native="View" class="flex flex-row items-center gap-3">
       <div data-native="View" class="shrink-0 h-[34px] w-[34px] rounded-[9px] border items-center justify-center" :style="theme().primary">
-        <Icon symbol="map.fill" class="h-[18px] w-[18px]" :style="theme().onPrimary" />
+        <span data-native="Text" class="h-[22px] w-[22px] font-bold text-[18px] text-center" :style="theme().onPrimary">M</span>
       </div>
       <span data-native="Text" testID="signin-title" class="font-bold text-2xl" :style="theme().text" :text="appTitle"></span>
     </div>
