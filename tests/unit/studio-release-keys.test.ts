@@ -13,9 +13,9 @@ describe('the Studio release keys (#139)', () => {
       expect(file).toMatch(new RegExp(`^${name}="?encrypted:`, 'm'))
   })
 
-  test('none is sent to the box', () => {
+  test('none is sent to the box, except the team id, which is public', () => {
     const held = (cloud as { deployOnlyEnv: { keys: string[] } }).deployOnlyEnv.keys
-    expect([...held].sort()).toEqual([...RELEASE_KEYS].sort())
+    expect([...held].sort()).toEqual(RELEASE_KEYS.filter(name => name !== 'APPLE_TEAM_ID').sort())
   })
 
   test('the workflow takes only the decryption key from GitHub, and every release key from the file', () => {

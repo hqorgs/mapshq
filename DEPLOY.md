@@ -134,8 +134,8 @@ the files and their checksums.
 
 Its keys are in the committed `.env.production`, each encrypted like every other production value. The
 workflow opens that file with `DOTENV_PRIVATE_KEY_PRODUCTION`, names any key that is missing before it
-builds, and masks them all in its log. They are in `deployOnlyEnv` (`config/cloud.ts`), so a deploy never
-sends them to the box.
+builds, and masks them all in its log. All but the team id, which is public, are in
+`deployOnlyEnv` (`config/cloud.ts`), so a deploy never sends them to the box.
 
 | Key | |
 |---|---|

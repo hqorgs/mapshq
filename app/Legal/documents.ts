@@ -21,10 +21,10 @@ export interface LegalDocument {
 
 export const LEGAL_DOCUMENTS: LegalDocument[] = [
   { slug: 'terms', title: 'Terms of service', version: currentTermsVersion(), effective: null, updated: '2026-12-01' },
-  { slug: 'privacy', title: 'Privacy policy', version: '0.1-draft', effective: null, updated: '2026-12-01' },
+  { slug: 'privacy', title: 'Privacy policy', version: '0.1-draft', effective: null, updated: '2026-12-22' },
   { slug: 'dpa', title: 'Data processing addendum', version: '0.1-draft', effective: null, updated: '2026-12-01' },
   { slug: 'acceptable-use', title: 'Acceptable use policy', version: '0.1-draft', effective: null, updated: '2026-12-01' },
-  { slug: 'subprocessors', title: 'Subprocessors', version: '0.1-draft', effective: null, updated: '2026-12-01' },
+  { slug: 'subprocessors', title: 'Subprocessors', version: '0.1-draft', effective: null, updated: '2026-12-22' },
 ]
 
 export function legalDocument(slug: LegalDocument['slug']): LegalDocument {
@@ -47,7 +47,7 @@ export interface Subprocessor {
  * Who processes personal data for MapsHQ, shown on /legal/subprocessors and
  * referenced by the DPA. Matches DEPLOY.md (AWS us-east-1 behind Cloudflare,
  * tiles on Cloudflare R2), config/payment.ts (Stripe), config/analytics.ts
- * (AnalyticsHQ) and config/monitoring.ts (BugHQ).
+ * (AnalyticsHQ), config/monitoring.ts (BugHQ) and config/logging.ts (LogHQ).
  */
 export const SUBPROCESSORS: Subprocessor[] = [
   { name: 'Amazon Web Services, Inc.', purpose: 'Hosting: the API, dashboard, database and backups', data: 'Everything the Service stores', location: 'United States (us-east-1)' },
@@ -55,5 +55,6 @@ export const SUBPROCESSORS: Subprocessor[] = [
   { name: 'Stripe, Inc.', purpose: 'Payments, invoices and tax calculation', data: 'Billing contact, payment method, invoices', location: 'United States' },
   { name: 'CommsHQ (Stacks)', purpose: 'Transactional email', data: 'Account email addresses and the content of service email', location: 'United States', confirm: 'operator, entity and location' },
   { name: 'BugHQ (Stacks)', purpose: 'Error reporting', data: 'Error reports with request data redacted (no search text, shortened IP addresses)', location: 'United States', confirm: 'operator, entity and location' },
+  { name: 'LogHQ (Stacks)', purpose: 'Request logs, for finding and fixing faults', data: 'A sample of API requests and every failed or slow one: account, project and key ids, endpoint, country and timing (no search text, no IP addresses, unless a customer agrees to debug logging for a support case)', location: 'United States', confirm: 'operator, entity and location' },
   { name: 'AnalyticsHQ (Stacks)', purpose: 'Cookie-free website analytics', data: 'Page views on mapshq.org without cookies, search text or account identifiers', location: 'United States', confirm: 'operator, entity and location' },
 ]

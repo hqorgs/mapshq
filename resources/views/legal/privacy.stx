@@ -63,7 +63,7 @@ const englishOnly = true
   <ul>
     <li><strong>Analytics without cookies.</strong> We count page views with AnalyticsHQ, which sets no cookies, honours Do Not Track and records no search text and no account identifiers. Our servers also count a few product steps there (an account created, a key created, a first API call, an upgrade) with nothing that identifies who took them.</li>
     <li><strong>Cookies.</strong> The dashboard uses only cookies needed to keep you signed in and to protect forms (a session cookie and a CSRF cookie). Your light or dark theme choice is kept in your browser's local storage and never sent to us. We use no advertising or tracking cookies, so we show no cookie banner.</li>
-    <li><strong>Fonts and assets</strong> are served from our own domain; loading our pages makes no requests to third-party font or tracking services.</li>
+    <li><strong>Fonts and assets</strong> are served from our own domain. The one script our pages load from elsewhere is AnalyticsHQ's page counter, described above.</li>
   </ul>
 
   <h2 id="email">5. Email</h2>
@@ -71,6 +71,7 @@ const englishOnly = true
 
   <h2 id="errors">6. Error reports and logs</h2>
   <p>When something fails we send an error report to BugHQ, with request data reduced to the same fields as the request log (no search text, shortened IP addresses). Error reports are kept for <mark>[BugHQ's retention period]</mark>.</p>
+  <p>We keep the request log in LogHQ for 30 days. It holds every failed or slow request and a sample of the rest, with ids for the account, project and key, the endpoint, the caller's country and how long the answer took. It holds no search text and no IP addresses. If you ask us for help with a case and agree to it, we can log your team's searches as typed until a date we set with you.</p>
 
   <h2 id="recipients">7. Who receives data</h2>
   <p>Our staff who operate the Service, and the subprocessors on the <a href="/legal/subprocessors">subprocessors page</a>, which says what each one receives and where. We do not sell personal data and do not share it for advertising. We disclose data to authorities only when the law requires it, and tell the affected customer unless the law forbids that.</p>

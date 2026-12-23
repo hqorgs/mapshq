@@ -143,8 +143,10 @@ function freePort(): number {
 
 function spawnServer(entry: string, env: Record<string, string>): ReturnType<typeof Bun.spawn> {
   // Its own process group, so the server and anything it spawns go together.
+  // Pages carry the analytics tag, as production's do, whatever this machine's
+  // .env says, and nothing here is reported to LogHQ or BugHQ.
   const server = Bun.spawn(['bun', entry], {
-    env: { ...Bun.env, NODE_ENV: 'production', APP_ENV: 'staging', APP_DEBUG: 'false', ...env },
+    env: { ...Bun.env, NODE_ENV: 'production', APP_ENV: 'staging', APP_DEBUG: 'false', ANALYTICSHQ_SITE_ID: 'performance-budgets', LOGHQ_KEY: '', BUGHQ_KEY: '', ...env },
     stdout: 'ignore',
     stderr: 'pipe',
     detached: true,
@@ -216,6 +218,9 @@ function gzippedSize(url: string): Promise<number> {
 
 const INERT = /\btype\s*=\s*["']?(?:application\/(?:ld\+)?json|stx\/island|application\/stx-pending|speculationrules)/i
 
+/** The page counter production loads (#103), the one script from another origin. It is weighed with the rest. */
+const ANALYTICS_SCRIPT = 'https://analyticshq.org/script.js'
+
 interface RouteWeight {
   blocking: number
   total: number
@@ -247,7 +252,7 @@ async function weigh(route: string, headers: Record<string, string> = {}): Promi
       continue
     }
     const url = new URL(src, base)
-    if (url.origin !== new URL(base).origin)
+    if (url.origin !== new URL(base).origin && url.href !== ANALYTICS_SCRIPT)
       throw new Error(`${route} loads a script from another origin: ${url.href}`)
     const size = await gzippedSize(url.href)
     weight.total += size

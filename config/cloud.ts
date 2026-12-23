@@ -552,11 +552,12 @@ tsCloud.infrastructure!.identities = {
 /**
  * What signs, notarizes and uploads a Studio release (#139). The workflow reads
  * them with scripts/studio-release-keys.ts, whose list a test holds to this one.
+ * APPLE_TEAM_ID is left out: it is in every signed app, and sign in with Apple
+ * would need it on the box (config/services.ts).
  */
 const STUDIO_RELEASE_KEYS = [
   'APPLE_CERTIFICATE_BASE64',
   'APPLE_CERTIFICATE_PASSWORD',
-  'APPLE_TEAM_ID',
   'APP_STORE_CONNECT_API_KEY_ID',
   'APP_STORE_CONNECT_API_ISSUER_ID',
   'APP_STORE_CONNECT_API_KEY',
