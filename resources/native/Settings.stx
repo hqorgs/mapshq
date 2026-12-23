@@ -222,6 +222,7 @@ async function handleSignOut(): Promise<void> {
 
   <SettingsPane id="general" title="General" :active="true" keywords="appearance theme light dark account">
     <SettingsPaneHeader
+      appIcon="bundle://AppIcon"
       symbol="map.fill"
       tone="teal"
       title="MapsHQ Studio"
