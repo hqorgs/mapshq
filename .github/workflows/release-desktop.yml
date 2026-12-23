@@ -27,11 +27,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The `artifacts` disk Studio's releases go to (config/desktop.ts `updates.disk`).
   MAPS_ARTIFACTS_BUCKET: mapshq-artifacts
   MAPS_ARTIFACTS_REGION: us-west-2
-  # The `s3` disk Studio's releases go to (config/desktop.ts `updates.disk`).
-  AWS_S3_BUCKET: mapshq-artifacts
-  AWS_REGION: us-west-2
   APP_URL: https://mapshq.org
 
 jobs:

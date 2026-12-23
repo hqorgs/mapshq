@@ -23,7 +23,13 @@ describe('the region database backups are sent to (#95)', () => {
     expect(s3With({ ...artifacts, AWS_REGION: 'us-east-1' }).region).toBe('us-east-1')
   })
 
-  it('still lets the Studio release workflow name its own bucket', () => {
-    expect(s3With({ AWS_S3_BUCKET: 'mapshq-artifacts', AWS_REGION: 'us-west-2' })).toEqual({ bucket: 'mapshq-artifacts', region: 'us-west-2' })
+  it('leaves the artifacts bucket a disk of its own, in its own region', () => {
+    const run = Bun.spawnSync({
+      cmd: [process.execPath, '-e', 'const { disks } = (await import("./config/filesystems.ts")).default; const { disk } = (await import("./config/desktop.ts")).default.macos.updates; console.log("DISK " + JSON.stringify({ disk, ...disks[disk] }))'],
+      cwd: ROOT,
+      env: { ...process.env, MAPS_ARTIFACTS_BUCKET: 'mapshq-artifacts', MAPS_ARTIFACTS_REGION: 'us-west-2', MAPS_ARTIFACTS_ENDPOINT: '', AWS_REGION: 'us-east-1' },
+    })
+    const line = run.stdout.toString().split('\n').find(text => text.startsWith('DISK '))
+    expect(JSON.parse(line!.slice(5))).toEqual({ disk: 'artifacts', driver: 's3', bucket: 'mapshq-artifacts', region: 'us-west-2', visibility: 'private' })
   })
 })

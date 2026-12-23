@@ -9,11 +9,10 @@ const apiUrl = rawUrl
 /**
  * The public half of the key that signs Studio's updates (#139), as
  * `./buddy desktop:keygen` prints it. Installed apps trust only updates signed
- * with its private half, DESKTOP_UPDATE_PRIVATE_KEY in .env.production. Empty until
- * that pair exists: Studio then builds without an updater and has no feed.
+ * with its private half, DESKTOP_UPDATE_PRIVATE_KEY in .env.production.
  * DESKTOP_UPDATE_PUBLIC_KEY overrides it to rehearse a release (DEPLOY.md).
  */
-const UPDATE_PUBLIC_KEY = ''
+const UPDATE_PUBLIC_KEY = 'ed25519-public:MCowBQYDK2VwAyEAG4M_jEL9yRJ4qTwwSHnCx2341PipNzxyIUoYCFBrUnY'
 const updateKey = String(env.DESKTOP_UPDATE_PUBLIC_KEY || UPDATE_PUBLIC_KEY)
 
 /**
@@ -67,7 +66,8 @@ export default {
             feedUrl: 'https://mapshq.org/api/updates',
             publicKeys: { main: updateKey },
             channel: 'stable',
-            disk: 's3',
+            // A rehearsal without the bucket publishes to this machine.
+            disk: env.MAPS_ARTIFACTS_BUCKET ? 'artifacts' : 'local',
             checkEveryHours: 24,
           },
         }

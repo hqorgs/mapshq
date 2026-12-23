@@ -3,9 +3,8 @@
  * `latest.json` pointer, retention, checking a published release, and
  * fetching one back.
  *
- * The bucket is the `artifacts` Storage disk, built from
- * `config.mapshq.artifacts` (an S3 or S3-compatible bucket) the first time it
- * is needed. A release lives under `<prefix>/<release>/`, files named as in
+ * The bucket is the `artifacts` disk of config/filesystems.ts, S3 or
+ * S3-compatible. A release lives under `<prefix>/<release>/`, files named as in
  * its manifest (app/Data/Manifest.ts), `manifest.json` uploaded last: a prefix
  * that has a manifest is a complete upload.
  *
@@ -35,18 +34,8 @@ export class ArtifactError extends Error {
 
 /** The bucket releases are published to. */
 export function artifactDisk(): StorageAdapter {
-  if (!Storage.getConfiguredDisks().includes(ARTIFACT_DISK)) {
-    const { bucket, region, endpoint } = config.mapshq.artifacts
-    if (!bucket)
-      throw new ArtifactError('MAPS_ARTIFACTS_BUCKET is not set, so releases stay local: there is nowhere to publish them')
-    Storage.configure(ARTIFACT_DISK, {
-      driver: 's3',
-      bucket,
-      region,
-      ...(endpoint ? { endpoint, usePathStyleEndpoint: true } : {}),
-      visibility: 'private',
-    })
-  }
+  if (!Storage.getConfiguredDisks().includes(ARTIFACT_DISK))
+    throw new ArtifactError('MAPS_ARTIFACTS_BUCKET is not set, so releases stay local: there is nowhere to publish them')
   return Storage.disk(ARTIFACT_DISK)
 }
 

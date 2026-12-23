@@ -156,8 +156,7 @@ To replace one, store the new value and commit the file:
   notarized keeps opening after its certificate expires.
 - **Update key:** `./buddy desktop:keygen` prints a pair. Installed apps trust only the public half they
   were built with, so losing the private half means none of them can be updated again. It can be recovered
-  only with `DOTENV_PRIVATE_KEY_PRODUCTION`: keep a copy of that in the password manager. While
-  `UPDATE_PUBLIC_KEY` is empty, Studio builds without an updater and there is no feed.
+  only with `DOTENV_PRIVATE_KEY_PRODUCTION`: keep a copy of that in the password manager.
 
 Then release. The tag's message is what the app shows before it updates; add a changelog note tagged
 `Studio` too, which `/download` links to.

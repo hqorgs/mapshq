@@ -39,9 +39,8 @@ export default {
   s3: {
     // The database backup reaches its own bucket, `mapshq-backups` in
     // us-east-1, with this region (config/database.ts), and every deploy takes
-    // one first. The artifacts bucket is in us-west-2, so it must not be named
-    // here: app/Data/Artifacts.ts has a disk of its own for it, and the Studio
-    // release workflow sets AWS_S3_BUCKET and AWS_REGION for its own run.
+    // one first. The artifacts bucket is in us-west-2, so it is a disk of its
+    // own below.
     bucket: env.AWS_S3_BUCKET || '',
     region: env.AWS_REGION || 'us-east-1',
     prefix: env.AWS_S3_PREFIX || '',
@@ -59,6 +58,21 @@ export default {
     // style instead, so they need this off. `filebaseDisk()`, `r2Disk()` and
     // `gcsDisk()` from `@stacksjs/storage` set the whole disk up for you.
     // usePathStyleEndpoint: false,
+  },
+
+  disks: {
+    // Built index releases (#39, app/Data/Artifacts.ts) and MapsHQ Studio's
+    // updates (#139, config/desktop.ts). Absent without a bucket: releases then
+    // stay on this machine.
+    artifacts: env.MAPS_ARTIFACTS_BUCKET
+      ? {
+          driver: 's3',
+          bucket: String(env.MAPS_ARTIFACTS_BUCKET),
+          region: String(env.MAPS_ARTIFACTS_REGION || 'us-east-1'),
+          ...(env.MAPS_ARTIFACTS_ENDPOINT ? { endpoint: String(env.MAPS_ARTIFACTS_ENDPOINT), usePathStyleEndpoint: true } : {}),
+          visibility: 'private',
+        }
+      : undefined,
   },
 
   /**
