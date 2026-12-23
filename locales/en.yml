@@ -149,7 +149,7 @@ home:
     confidence_interpolated: 'interpolated'
     confidence_street: 'street'
     caption: 'Live, on the production API, with a key that works only on this site.'
-  status: 'MapsHQ is in development and has not launched. This page describes the API as it is specified and built so far, and its samples are illustrative.'
+  status: 'MapsHQ is live. The address search on this page runs on the production API; the code samples show example results.'
   api:
     title: 'One call per keystroke. One result shape for every endpoint.'
     lead: 'Suggestions arrive while the address is still a prefix, and a typed house number resolves to its point.'

@@ -9,8 +9,8 @@
  *
  * Every figure comes from resources/data/home.ts, which reads the plans of
  * ADR 0005, the coverage matrix of ADR 0003 and the result shape of ADR 0004.
- * MapsHQ has not launched, so the samples are marked as illustrative and the
- * coverage is the level the matrix expects, not a measured one.
+ * The samples are marked as examples, and the coverage is the level the matrix
+ * expects, not a measured one.
  *
  * The words are `home.*` in locales/*.yml (#130), in the locale `buddy serve`
  * routed this request to; `/de/` is German.

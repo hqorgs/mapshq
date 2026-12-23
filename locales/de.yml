@@ -149,7 +149,7 @@ home:
     confidence_interpolated: 'interpoliert'
     confidence_street: 'Straße'
     caption: 'Live über die Produktions-API, mit einem Schlüssel, der nur auf dieser Website funktioniert.'
-  status: 'MapsHQ ist in Entwicklung und noch nicht gestartet. Diese Seite beschreibt die API so, wie sie bisher spezifiziert und gebaut ist; die Beispiele dienen der Veranschaulichung.'
+  status: 'MapsHQ ist live. Die Adresssuche auf dieser Seite läuft über die Produktions-API; die Codebeispiele zeigen Beispielergebnisse.'
   api:
     title: 'Ein Aufruf pro Tastendruck. Eine Ergebnisform für jeden Endpunkt.'
     lead: 'Vorschläge kommen, solange die Adresse erst angefangen ist, und eine getippte Hausnummer führt zu ihrem Punkt.'
