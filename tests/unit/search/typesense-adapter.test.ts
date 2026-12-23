@@ -196,7 +196,8 @@ describe('Typesense adapter (#46)', () => {
     // More than letterHintPages pages: the query is searched as typed.
     const many = fakeDriver({ hits: [doc('1', 'Westfield'), doc('2', 'Westfield Drive')], found: 5031 })
     const [typed] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'westfield d' }])
-    expect(many.calls.map(c => [c[0]!.q, c[0]!.prefix])).toEqual([['westfield', 'false,false,false,false,false'], ['westfield d', 'true,true,true,true,false']])
+    expect(many.calls.map(c => [c[0]!.q, c[0]!.prefix])).toEqual([['westfield', 'false,false,false,false,false'], ['westfield', 'false,false,false,false,false'], ['westfield d', 'true,true,true,true,false']])
+    expect(many.calls[1]!.map(c => c.offset)).toEqual([50, 100, 150])
     expect(typed!.map(h => h.document.name)).toEqual(['Westfield', 'Westfield Drive'])
 
     // Unless the first page already fills the answer with names it starts a word of (#230):
@@ -208,12 +209,16 @@ describe('Typesense adapter (#46)', () => {
     expect(filled.calls.map(c => c.map(s => s.q))).toEqual([['28th']])
     expect(quick!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
 
-    // One name short, or a letter only towns have: as typed.
-    for (const search of [{ text: '28th s', limit: 7 }, { text: '28th h', limit: 6 }]) {
-      const short = fakeDriver({ hits: [town, ...streets, doc('9', '28th Avenue')], found: 4000 })
-      await new TypesenseStreetIndex(short.driver, { release: 'r1' }).search([search])
-      expect(short.calls.map(c => c[0]!.q)).toEqual(['28th', search.text])
-    }
+    // One name short: the other pages are looked through, and fill it.
+    const second = fakeDriver({ hits: [town, ...streets], found: 4000 })
+    const [paged] = await new TypesenseStreetIndex(second.driver, { release: 'r1' }).search([{ text: '28th s', limit: 7 }])
+    expect(second.calls.map(c => c.map(s => [s.q, s.offset]))).toEqual([[['28th', undefined]], [['28th', 50], ['28th', 100], ['28th', 150]]])
+    expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6', '0'])
+
+    // A letter only towns have, on any page: as typed.
+    const none230 = fakeDriver({ hits: [town, doc('9', '28th Avenue')], found: 4000 })
+    await new TypesenseStreetIndex(none230.driver, { release: 'r1' }).search([{ text: '28th h', limit: 6 }])
+    expect(none230.calls.map(c => c[0]!.q)).toEqual(['28th', '28th', '28th h'])
 
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main st' }, { text: 'r' }])

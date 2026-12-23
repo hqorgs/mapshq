@@ -565,36 +565,34 @@ export class TypesenseStreetIndex implements StreetIndex {
     // `letterHintPages` pages, fetch the rest and look through them all. Past
     // that ("28th s": thousands of streets are called 28th), the first page is
     // enough when it fills the answer with names the letter starts a word of,
-    // as it does for the letters people type most ("s" for street, "a" for
-    // avenue); otherwise search the query as typed, which is slow (#230).
-    const named = (hit: StreetHit, letter: string): boolean => startsAWord(hit.document, ['name', 'name_alt'], letter)
+    // as it often does for the letters people type most ("s" for street, "a"
+    // for avenue). If not, the other pages are looked through too, and only
+    // then is the query searched as typed, which is slow (#230).
+    const named = (hit: StreetHit, h: StreetHypothesis, letter: string): boolean =>
+      startsAWord(hit.document, (['name', 'name_alt'] as const).filter(f => !h.fields || h.fields.includes(f)), letter)
     const fillsAnswer = (entry: typeof plan[number], i: number): boolean => {
       const hits = (results[i]?.hits ?? []) as Array<Record<string, any>>
       if (totalHits(results[i]) <= hits.length) return true
       const { h, tokens, hint } = entry.p
       return this.toHits(hits, h, tokens, 1, false)
-        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && named(hit, hint!))
-        .length >= (h.limit ?? this.settings.perPage)
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && named(hit, h, hint!))
+        .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
     }
     const depth = this.settings.letterHintDepth
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
+    const deeper: typeof plan = []
     for (const entry of plan) {
       if (!entry.hinted) continue
       const found = Math.max(...entry.indices.map(i => totalHits(results[i])))
       if (found <= depth) continue
       if (found > depth * this.settings.letterHintPages) {
-        const nameable = !entry.p.h.fields || entry.p.h.fields.includes('name')
-        if (nameable && entry.indices.every(i => !results[i]?.error && fillsAnswer(entry, i))) {
-          entry.namesFirst = true
-          continue
-        }
-        entry.hinted = false
-        for (const i of entry.indices)
-          followUps.push({ search: asTyped.get(i)!, apply: (r) => { results[i] = r } })
-        continue
+        entry.namesFirst = true
+        if (entry.indices.every(i => fillsAnswer(entry, i))) continue
+        deeper.push(entry)
       }
       for (const i of entry.indices) {
-        for (let page = 2; page <= Math.ceil(totalHits(results[i]) / depth); page++) {
+        if (entry.namesFirst && fillsAnswer(entry, i)) continue
+        for (let page = 2; page <= Math.min(this.settings.letterHintPages, Math.ceil(totalHits(results[i]) / depth)); page++) {
           followUps.push({
             search: { ...searches[i]!, offset: (page - 1) * depth },
             apply: (r) => {
@@ -614,6 +612,20 @@ export class TypesenseStreetIndex implements StreetIndex {
         { signal },
       ), options.signal)
       followUps.forEach((f, n) => f.apply(again.results[n]!))
+    }
+    const typed = deeper.filter(entry => !entry.indices.every(i => fillsAnswer(entry, i)))
+    if (typed.length) {
+      const indices = typed.flatMap(entry => entry.indices)
+      const last = await this.guarded('search', signal => this.driver.multiSearch(
+        indices.map(i => asTyped.get(i)!),
+        {},
+        { signal },
+      ), options.signal)
+      indices.forEach((i, n) => { results[i] = last.results[n]! })
+      for (const entry of typed) {
+        entry.hinted = false
+        entry.namesFirst = false
+      }
     }
 
     // Normalize textMatch across ALL hypotheses together so a weak match in one
@@ -648,7 +660,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         hits = full.length || !entry.p.h.dropTokens ? full : hits
         // Typed in full, a name with every word beats one that borrows the letter from its town.
         if (entry.namesFirst)
-          hits = [...hits.filter(hit => named(hit, letter)), ...hits.filter(hit => !named(hit, letter))]
+          hits = [...hits.filter(hit => named(hit, entry.p.h, letter)), ...hits.filter(hit => !named(hit, entry.p.h, letter))]
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
