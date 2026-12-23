@@ -36,10 +36,9 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Select release tag
         id: tag
@@ -81,10 +80,9 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
@@ -126,10 +124,9 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Fetch durable release receipts
         if: needs.accept.outputs.accepted == 'true'

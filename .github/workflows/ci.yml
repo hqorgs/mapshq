@@ -38,10 +38,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
@@ -76,10 +75,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
@@ -120,10 +118,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
           # The StreetIndex contract runs against a real Typesense (#46); the service
           # exports TYPESENSE_HOST, _PORT, _PROTOCOL and _API_KEY for config/search-engine.ts.
           services: 'typesense@30.2'
@@ -143,11 +140,6 @@ jobs:
 
       - name: Set Application Key
         run: bun buddy key:generate
-
-      # The data tests run DuckDB as the build does, from pantry/.bin/duckdb
-      # (config/deps.ts); a fresh checkout has no project packages installed.
-      - name: Install DuckDB
-        run: pantry install duckdb.org
 
       # Feature tests query real tables, and a fresh checkout has no database
       # file at all: it is gitignored, being machine-local state. Without this
@@ -189,10 +181,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
@@ -244,10 +235,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
@@ -273,10 +263,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Use cached node_modules
         uses: actions/cache@v4
@@ -309,10 +298,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
           # Exports POSTGRES_URL, and TYPESENSE_* as in the Test job.
           services: 'typesense@30.2 postgres@17.11'
 
@@ -329,9 +317,6 @@ jobs:
 
       - name: Set Application Key
         run: bun buddy key:generate
-
-      - name: Install DuckDB
-        run: pantry install duckdb.org
 
       # config/database.ts reads DB_*, so split the service's URL into them. The
       # database name carries "test": the suite's refreshDatabase() truncates

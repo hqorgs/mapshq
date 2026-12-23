@@ -34,18 +34,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        uses: pantry-pm/pantry/packages/action@c0dcd3c277b1dcaeb60f149d0b7200ef89cb76c4 # main, after v0.11.236
         with:
           version: '0.11.231'
-          install: 'false'
 
       - name: Install Dependencies
         run: bun install --frozen-lockfile
-
-      # The data tests run DuckDB as the build does, from pantry/.bin/duckdb
-      # (app/Data/duckdb.ts); `install: 'false'` above leaves it out.
-      - name: Install DuckDB
-        run: pantry install duckdb.org
 
       - name: Set Application Key
         run: bun buddy key:generate
@@ -79,5 +73,5 @@ jobs:
           if [ -n "$existing" ]; then
             gh issue comment "$existing" -R "$GITHUB_REPOSITORY" -b "Failed again: $RUN_URL"
           else
-            gh issue create -R "$GITHUB_REPOSITORY" --title "Nightly run failing" --label bug -b "The nightly engine-backed run failed: $RUN_URL"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Nightly run failing" -b "The nightly engine-backed run failed: $RUN_URL"
           fi
