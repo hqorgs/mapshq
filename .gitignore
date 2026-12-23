@@ -228,3 +228,6 @@ docs/erd.md
 
 # Source mappings are SQL files (#21); keep them even where a global ignore drops *.sql
 !app/Data/sources/*.sql
+
+# Test fixtures are committed whatever a machine ignores globally (*.gz often is).
+!tests/fixtures/**
