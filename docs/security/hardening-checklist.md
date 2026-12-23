@@ -16,11 +16,13 @@ Every item below carries the exact command used to verify it on the production h
 
 - [ ] **Internal services bound to localhost with authentication:** Typesense (`127.0.0.1:8108`), PostgreSQL (`127.0.0.1:5432`), and Redis (`127.0.0.1:6379`) listen on loopback only and require auth.
   - Verify: `ss -tlnp | grep -E '3000|3008|5432|6379|8002|8108'`
-- [ ] **IMDSv2 required & EBS volumes encrypted (AWS hosts):** confirm `HttpTokens=required` and `Encrypted=true` on root and `/data` volumes.
+- [x] **IMDSv2 required:** a metadata request without a token is refused.
+  - Verify, on the host: `curl -s -o /dev/null -w '%{http_code}\n' http://169.254.169.254/latest/meta-data/` answers `401`.
+- [ ] **EBS volumes encrypted (AWS hosts):** confirm `Encrypted=true` on the root and `/data` volumes.
   - Verify: `aws ec2 describe-instances --instance-ids <id> --query 'Reservations[0].Instances[0].{Imds:MetadataOptions.HttpTokens,Volumes:BlockDeviceMappings[*].Ebs.VolumeId}'`
-- [ ] **Unattended security updates enabled:** `unattended-upgrades` active for security patches.
+- [x] **Unattended security updates enabled:** `unattended-upgrades` active for security patches.
   - Verify: `systemctl is-active unattended-upgrades`
-- [ ] **Secrets encrypted at rest & root-only runtime env:** `.env.production` holds only `encrypted:` secret values (enforced by CI via `scripts/check-plaintext-secrets.ts`, #94); no secrets appear in `ps aux` command lines; runtime env files are `0600` owned by root/service user.
+- [x] **Secrets encrypted at rest & root-only runtime env:** `.env.production` holds only `encrypted:` secret values (enforced by CI via `scripts/check-plaintext-secrets.ts`, #94); no secrets appear in `ps aux` command lines; runtime env files are `0600` owned by root/service user.
   - Verify: `stat -c '%a %U:%G %n' /var/www/mapshq-*/.env*` and `ps aux | grep -E 'TYPESENSE|STRIPE|DB_PASSWORD'`
 
 ## Application & Repository Controls
@@ -36,4 +38,20 @@ Every item below carries the exact command used to verify it on the production h
 
 | Date | Reviewer | Host / Commit | Result |
 |---|---|---|---|
-| _pending launch check_ | | | |
+| 2026-12-23 | Claude, for Chris | Production, f4327b6 | Partial pass, see below |
+
+### 2026-12-23
+
+Read-only checks on the host, and a connection test from outside AWS and Cloudflare.
+
+| Check | Seen |
+|---|---|
+| Reaching the site around Cloudflare | HTTPS does not answer, and neither do the app and data store ports |
+| Password sign-in over SSH | Off, and so is keyboard-interactive |
+| Typesense, PostgreSQL, Redis | Loopback only |
+| Instance metadata without a token | 401 |
+| Security updates | `unattended-upgrades` enabled, daily |
+| Runtime `.env` files | `600 root:root` |
+| Secrets in process arguments | None |
+
+Lines without a tick are not signed off yet.
