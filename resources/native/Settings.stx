@@ -2,8 +2,21 @@
 import type { NativeUpdateStatus } from '@stacksjs/stx/native/runtime/craft'
 import type { QuickGeocodePrefs } from '../functions/native/session'
 import {
+  createStudioApi,
+  createStudioSession,
+  DEFAULT_QUICK_GEOCODE_PREFS,
+  getStudioCraft,
+  loadQuickGeocodePrefs,
+  nativeInputText,
+  registerQuickGeocodeHotkey,
+  saveQuickGeocodePrefs,
+  signOutStudio,
+  studioBaseUrl,
+} from '../functions/native/session'
+import {
   desktopScheme,
   onDesktopScheme,
+  onDesktopThemeMessage,
   desktopTheme,
   interfaceOptions,
   selectedAppearanceMode,
@@ -150,9 +163,13 @@ function setCopyFormat(v: string): void {
     copyFormat.set(v)
 }
 
-// The switch sends { value }; keep the boolean, not the event.
+// A switch sends { value }; keep the boolean, not the event.
+function readEventBoolean(event: unknown): boolean {
+  return typeof event === 'boolean' ? event : Boolean((event as { value?: unknown })?.value)
+}
+
 function setLaunchAtLogin(event: unknown): void {
-  launchAtLogin.set(typeof event === 'boolean' ? event : Boolean((event as { value?: unknown })?.value))
+  launchAtLogin.set(readEventBoolean(event))
 }
 
 async function handleSavePrefs(): Promise<void> {
@@ -325,7 +342,7 @@ async function handleSignOut(): Promise<void> {
         <Picker testID="sidebar-icon-mode" accessibilityLabel="Sidebar icons" class="h-[26px] w-[180px]" :options="iconModeOptions" :value="iconMode()" @change="iconMode.set(selectSidebarIconMode(readEventText($event)))" />
       </SettingsRow>
       <SettingsRow label="Tint window background" description="Harmonize the sidebar and workspace glass with the active Rex palette." symbol="drop.fill" setting="tint-window" keywords="tint vibrancy glass background">
-        <Switch variant="mac" :checked="tintWindow()" @change="tintWindow.set(selectTintWindow($event))" />
+        <Switch variant="mac" testID="tint-window" :checked="tintWindow()" @change="tintWindow.set(selectTintWindow(readEventBoolean($event)))" />
       </SettingsRow>
     </SettingsGroup>
     <SettingsGroup header="Sidebar & Shortcuts">
@@ -344,7 +361,7 @@ async function handleSignOut(): Promise<void> {
         </View>
       </SettingsRow>
       <SettingsRow label="Compact sidebar rows" description="Tighter row height for fitting more navigation items." symbol="list.bullet" setting="compact-sidebar" keywords="compact density row height">
-        <Switch variant="mac" :checked="compactSidebar()" @change="compactSidebar.set(selectCompactSidebar($event))" />
+        <Switch variant="mac" testID="compact-sidebar" :checked="compactSidebar()" @change="compactSidebar.set(selectCompactSidebar(readEventBoolean($event)))" />
       </SettingsRow>
       <SettingsRow label="Show shortcut hints" description="Display ⌘ badges beside sidebar items." symbol="command" setting="shortcut-hints" keywords="shortcut hints command key">
         <Picker testID="shortcut-hint-mode" accessibilityLabel="Show shortcut hints" class="h-[26px] w-[180px]" :options="interfaceOptions.shortcutHintModes" :value="shortcutHintMode()" @change="shortcutHintMode.set(selectShortcutHintMode(readEventText($event)))" />
@@ -362,14 +379,14 @@ async function handleSignOut(): Promise<void> {
               :key="sw.id"
               :testID="'swatch-' + sw.id"
               class="flex-col items-center gap-[5px] w-[108px]"
-              @click="lightId.set(selectTheme('light', sw.id))"
+              @click="lightThemeId.set(selectTheme('light', sw.id))"
             >
               <View
                 class="flex-col justify-between p-[8px] h-[64px] w-[104px] rounded-[11px]"
                 :style="{
                   backgroundColor: sw.backgroundHex,
-                  borderColor: lightId() === sw.id ? sw.accentSolid : theme().strokeSubtle,
-                  borderWidth: lightId() === sw.id ? 2.5 : 1,
+                  borderColor: lightThemeId() === sw.id ? sw.accentSolid : theme().strokeSubtle,
+                  borderWidth: lightThemeId() === sw.id ? 2.5 : 1,
                 }"
               >
                 <View class="flex-row items-center justify-between">
@@ -387,8 +404,8 @@ async function handleSignOut(): Promise<void> {
               </View>
               <Text
                 class="text-[11px] text-center"
-                :class="lightId() === sw.id ? 'font-semibold' : ''"
-                :style="lightId() === sw.id ? theme().text : theme().secondary"
+                :class="lightThemeId() === sw.id ? 'font-semibold' : ''"
+                :style="lightThemeId() === sw.id ? theme().text : theme().secondary"
                 :numberOfLines="1"
                 :text="sw.isDefault ? (sw.name + ' ★') : sw.name"
               />
@@ -397,7 +414,7 @@ async function handleSignOut(): Promise<void> {
         </ScrollView>
       </View>
       <SettingsRow label="Use extended theme palette" description="Apply accent and surface tokens across every panel and chart." setting="extended-palette-light" keywords="extended palette tokens">
-        <Switch variant="mac" :checked="extendedPalette()" @change="extendedPalette.set(selectExtendedPalette($event))" />
+        <Switch variant="mac" testID="extended-palette-light" :checked="extendedPalette()" @change="extendedPalette.set(selectExtendedPalette(readEventBoolean($event)))" />
       </SettingsRow>
     </SettingsGroup>
 
@@ -410,14 +427,14 @@ async function handleSignOut(): Promise<void> {
               :key="sw.id"
               :testID="'swatch-' + sw.id"
               class="flex-col items-center gap-[5px] w-[108px]"
-              @click="darkId.set(selectTheme('dark', sw.id))"
+              @click="darkThemeId.set(selectTheme('dark', sw.id))"
             >
               <View
                 class="flex-col justify-between p-[8px] h-[64px] w-[104px] rounded-[11px]"
                 :style="{
                   backgroundColor: sw.backgroundHex,
-                  borderColor: darkId() === sw.id ? sw.accentSolid : theme().strokeSubtle,
-                  borderWidth: darkId() === sw.id ? 2.5 : 1,
+                  borderColor: darkThemeId() === sw.id ? sw.accentSolid : theme().strokeSubtle,
+                  borderWidth: darkThemeId() === sw.id ? 2.5 : 1,
                 }"
               >
                 <View class="flex-row items-center justify-between">
@@ -435,8 +452,8 @@ async function handleSignOut(): Promise<void> {
               </View>
               <Text
                 class="text-[11px] text-center"
-                :class="darkId() === sw.id ? 'font-semibold' : ''"
-                :style="darkId() === sw.id ? theme().text : theme().secondary"
+                :class="darkThemeId() === sw.id ? 'font-semibold' : ''"
+                :style="darkThemeId() === sw.id ? theme().text : theme().secondary"
                 :numberOfLines="1"
                 :text="sw.isDefault ? (sw.name + ' ★') : sw.name"
               />
@@ -445,7 +462,7 @@ async function handleSignOut(): Promise<void> {
         </ScrollView>
       </View>
       <SettingsRow label="Use extended theme palette" description="Apply accent and surface tokens across every panel and chart." setting="extended-palette-dark" keywords="extended palette tokens">
-        <Switch variant="mac" :checked="extendedPalette()" @change="extendedPalette.set(selectExtendedPalette($event))" />
+        <Switch variant="mac" testID="extended-palette-dark" :checked="extendedPalette()" @change="extendedPalette.set(selectExtendedPalette(readEventBoolean($event)))" />
       </SettingsRow>
     </SettingsGroup>
   </SettingsPane>

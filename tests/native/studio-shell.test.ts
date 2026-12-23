@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
-import { sidebarIconStroke } from '../../resources/native/desktop/appearance'
+import { sidebarIconStroke, themeSwatches } from '../../resources/native/desktop/appearance'
 
 const ROOT = join(import.meta.dir, '..', '..')
 
@@ -168,5 +168,31 @@ describe('MapsHQ Studio native shell (#132)', () => {
     })
     await settings.waitFor(() => settings.texts().includes('ops@mapshq.org'), 'Settings loads account email')
     expect(settings.texts().some(t => t.includes('https://mapshq.org'))).toBe(true)
+  }, 30_000)
+
+  it('picks a theme and turns the Interface switches on and off in Settings', async () => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-3', email: 'ops@mapshq.org' }) }
+    const settings = mountNativeScreen(bundleCode, 'Settings', {
+      platform: 'macos',
+      appURL: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: testNativeBridge(keychain),
+    })
+    await settings.waitFor(() => settings.texts().includes('ops@mapshq.org'), 'Settings mounted')
+
+    for (const [scheme, other] of [['light', 'dark'], ['dark', 'light']] as const) {
+      const before = settings.byTestID(`${other}-theme`)!.props.value
+      const next = themeSwatches(scheme).find(s => s.id !== settings.byTestID(`${scheme}-theme`)!.props.value)!
+      settings.press(settings.byTestID(`swatch-${next.id}`)!)
+      await settings.waitFor(() => settings.byTestID(`${scheme}-theme`)!.props.value === next.id, `${scheme} theme picked`)
+      expect(settings.byTestID(`${other}-theme`)!.props.value).toBe(before)
+    }
+
+    for (const id of ['tint-window', 'compact-sidebar', 'extended-palette-light', 'extended-palette-dark']) {
+      for (const value of [true, false]) {
+        settings.press(settings.byTestID(id)!, 'onValueChange', { value })
+        await settings.waitFor(() => settings.byTestID(id)!.props.value === value, `${id} is ${value}`)
+      }
+    }
   }, 30_000)
 })
