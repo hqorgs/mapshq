@@ -7,6 +7,7 @@ import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import png from '@stacksjs/ts-png'
 import { flushUsage } from '../../app/Billing/meter'
+import { tileKeyOptions } from '../../app/Commands/MapsTileKey'
 import { creditLayout } from '../../app/Static/draw'
 import { lettering } from '../../app/Static/lettering'
 import { parseMarkers, parsePaths, parseSizeSpec, projectToPixel, renderStaticPng } from '../../app/Static/Renderer'
@@ -176,6 +177,14 @@ describe('drawing a static map (#165)', () => {
     }
     const next = await Promise.all([1, 2, 3, 4].map(() => renderStaticPng({ ...VIEW, style: 'light' })))
     expect(new Set(next.map(map => map.etag)).size).toBe(1)
+  })
+})
+
+describe('the key the server reads tiles with (#231)', () => {
+  it('can be made, and loads tiles and nothing else', async () => {
+    const { projectId } = await testProject('Tile key')
+    const { key: made } = await createApiKey(tileKeyOptions(projectId))
+    expect(made).toMatchObject({ kind: 'publishable', scopes: ['tiles'], allowedOrigins: ['https://mapshq.org', 'https://www.mapshq.org'] })
   })
 })
 

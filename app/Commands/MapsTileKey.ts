@@ -7,11 +7,26 @@
 import process from 'node:process'
 import { createApiKey } from '@stacksjs/auth'
 import { defineCommand, log } from '@stacksjs/cli'
+import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import Project from '../Models/Project'
 import { projectOwner } from '../Support/apiKeys'
 
 interface Options { project?: string }
+
+/**
+ * Tiles only. A publishable key names the origins a browser may use it from;
+ * the server sends none, which the tiles Worker allows.
+ */
+export function tileKeyOptions(projectId: number): Parameters<typeof createApiKey>[0] {
+  return {
+    owner: projectOwner(projectId),
+    name: 'Tilequery and static maps',
+    kind: 'publishable',
+    scopes: ['tiles'],
+    allowedOrigins: [...config.mapshq.demo.origins],
+  }
+}
 
 export default defineCommand((cli) => {
   cli
@@ -24,12 +39,7 @@ export default defineCommand((cli) => {
         const project = await Project.where('uuid', options.project).first()
         if (!project)
           throw new Error(`No project ${options.project}`)
-        const { plaintext, key } = await createApiKey({
-          owner: projectOwner(Number(project.id)),
-          name: 'Tilequery and static maps',
-          kind: 'publishable',
-          scopes: ['tiles'],
-        })
+        const { plaintext, key } = await createApiKey(tileKeyOptions(Number(project.id)))
         log.info(`Tile key ${key.hint} for ${String(project.name)}. Set it as MAPS_TILEQUERY_KEY; shown once:`)
         console.log(plaintext)
         process.exitCode = ExitCode.Success
