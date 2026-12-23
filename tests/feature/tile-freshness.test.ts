@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { config } from '@stacksjs/config'
 import TileHealthCheck from '../../app/Models/TileHealthCheck'
 import { checkTileFreshness, responseProblems, tileAlertMail } from '../../app/Tiles/freshness'
 import { freshBillingState } from '../fixtures/billing'
@@ -149,6 +150,29 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
 
     const protobuf = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ tileType: 'application/x-protobuf' }) })
     expect(protobuf.status).toBe('ok')
+  })
+
+  it('asks with the tilequery key, or the demo key when there is none', async () => {
+    const query = config.mapshq.tiles.query as { key: string }
+    const demo = config.mapshq.demo as { key: string }
+    const before = [query.key, demo.key] as const
+    const keysSent = async (): Promise<Set<string | null>> => {
+      const seen: Array<{ url: string, origin: string | null }> = []
+      await checkTileFreshness({ baseUrl: 'https://tiles.mapshq.org', now: new Date('2026-12-07T12:00:00Z'), fetchImpl: makeFetch({ seen }) })
+      const asked = seen.filter(({ url }) => !url.includes('build-status.json'))
+      expect(asked).toHaveLength(3)
+      return new Set(asked.map(({ url }) => new URL(url).searchParams.get('key')))
+    }
+    try {
+      demo.key = 'mapshq_pk_demo'
+      query.key = ''
+      expect(await keysSent()).toEqual(new Set(['mapshq_pk_demo']))
+      query.key = 'mapshq_pk_query'
+      expect(await keysSent()).toEqual(new Set(['mapshq_pk_query']))
+    }
+    finally {
+      [query.key, demo.key] = before
+    }
   })
 
   it('checks headers the way a browser would', () => {

@@ -104,7 +104,9 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
   const fetchFn = options.fetchImpl ?? ((u, init) => fetch(u, init))
   const cfg = config.mapshq.tileFreshness
   const baseUrl = (options.baseUrl ?? config.mapshq.tiles.baseUrl).replace(/\/$/, '')
-  const key = options.tileKey ?? config.mapshq.tiles.query.key
+  // MapsHQ's own tiles key, or else the home page's demo key: the Worker answers
+  // 401 without one, which says nothing about the tiles.
+  const key = options.tileKey ?? (config.mapshq.tiles.query.key || config.mapshq.demo.key)
   const maxAgeDays = options.maxAgeDays ?? cfg.maxAgeDays
   const expectedLayers = options.expectedLayers ?? cfg.expectedLayers
   const now = options.now ?? new Date()
