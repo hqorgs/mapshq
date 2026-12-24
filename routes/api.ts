@@ -78,8 +78,10 @@ route.group({ prefix: '/legal/terms', middleware: ['auth', 'team'] }, () => {
 route.get('/team', 'Actions/Team/TeamContextAction').middleware(['auth', 'team'])
 route.get('/team/settings', 'Actions/Team/TeamSettingsAction').middleware(['auth', 'team', 'twoFactor'])
 route.patch('/team/settings', 'Actions/Team/UpdateTeamSettingsAction').middleware(['auth', 'team', 'twoFactor', teamCan('members.manage')])
-// All of the team's data as JSON (#112, app/Support/team-export.ts). It reads every table the team touches.
-route.get('/team/export', 'Actions/Team/ExportTeamDataAction').middleware(['auth', 'team', 'twoFactor', teamCan('data.export')]).rateLimit(5, 'hour')
+// All of the team's data as JSON (#112, app/Support/team-export.ts). It reads every table the team touches,
+// so each person gets five an hour. `throttle` runs after `auth`; `.rateLimit()` runs before it and would let
+// signed-out requests, StatusHQ's route checks included, use up the hour for a whole address (#106).
+route.get('/team/export', 'Actions/Team/ExportTeamDataAction').middleware(['auth', 'team', 'twoFactor', teamCan('data.export'), 'throttle:5,1h'])
 
 // The framework's people routes for a team (storage/framework/defaults/routes/dashboard.ts),
 // registered here first so they also pass the team two-factor requirement (#125): a

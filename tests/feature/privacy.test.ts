@@ -174,6 +174,17 @@ describe('privacy (#112)', () => {
       expect((await http.get('/api/team/export')).status).toBe(401)
     })
 
+    it('is limited per person, and signed-out requests do not use the limit up (#106)', async () => {
+      for (let i = 0; i < 7; i++)
+        expect((await http.get('/api/team/export')).status).toBe(401)
+      const statuses: number[] = []
+      for (let i = 0; i < 6; i++)
+        statuses.push((await actingAs(acme.people.admin).get('/api/team/export')).status)
+      expect(statuses[0]).toBe(200)
+      expect(statuses.at(-1)).toBe(429)
+      expect((await actingAs(acme.people.owner).get('/api/team/export')).status).toBe(200)
+    })
+
     it('drops credential columns and parses JSON text', () => {
       expect(exportRow({ id: 1, key_hash: 'abc', secret: 's', previous_secret: 'p', client_secret: 'c', password: 'x', scopes: '["geocode"]', hint: 'a1b2' }))
         .toEqual({ id: 1, scopes: ['geocode'], hint: 'a1b2' })

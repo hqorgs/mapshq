@@ -10081,6 +10081,7 @@ export interface paths {
       "401": { content: never }
       "403": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
