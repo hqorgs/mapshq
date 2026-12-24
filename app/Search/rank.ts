@@ -6,7 +6,9 @@
  * 1. Text-match bucket (the engine's `textScore` cut into `buckets` bands),
  *    the same primary key the engines sort on (`compareHits`). Within one
  *    bucket a street sits above a place, so a place outranks a street only
- *    on a strictly stronger text bucket.
+ *    on a strictly stronger text bucket. The one exception is a big city or a
+ *    region whose name is the whole query ("london"): it sits with the
+ *    streets, and the blend decides (`isNamedCity`, #248).
  * 2. Inside that tier, a weighted blend of the house-number hit (exact over
  *    interpolated over none), closeness to the proximity point, importance,
  *    and agreement with what was typed: the document's name as a phrase of
@@ -25,6 +27,7 @@
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
 import { foldText } from './normalize'
+import { profileFor } from './profiles'
 import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
 export interface RankWeights {
@@ -194,6 +197,24 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
   return phraseInQuery(words, core.join(' '), 1) ? 'compass' : 'none'
 }
 
+/**
+ * Whether the query names the street in full but leaves out its type, as
+ * people do: "viru 4 tallinn" is Viru tänav (#247). Not when the query names
+ * a type of its own (then it has to be the street's: "durham road" is not
+ * Durham Street), and only with the rest of the name typed out: what is still
+ * being typed may be the city ("tallinn" begins Tallinna maantee).
+ */
+export function typeLeftOut(words: readonly string[], name: string, country: string): boolean {
+  const types = profileFor(country)?.streetTypes
+  const parts = name.split(' ')
+  if (!types || parts.length < 2)
+    return false
+  const core = types.has(parts[parts.length - 1]!) ? parts.slice(0, -1) : types.has(parts[0]!) ? parts.slice(1) : null
+  if (!core || words.some(w => types.has(w) && !core.includes(w)))
+    return false
+  return phraseInQuery(words, core.join(' '), core.length)
+}
+
 /** Whether the document's name, or an alternative name, is a phrase of the query as written. */
 function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt'>): boolean {
   return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
@@ -201,18 +222,22 @@ function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document']
 
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
- * (or an alternative name) as a phrase of the query (`nameInQuery`), half for the query
+ * (or an alternative name) as a phrase of the query (`nameInQuery`), its
+ * street type left out or not (`typeLeftOut`), half for the query
  * naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  * A place is its own locality, by any of its names: "new york" names New York
  * City as fully as York, Nebraska, which is also listed as New York, and
  * importance decides between them (#239).
  */
-export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'> & { kind?: StreetHit['document']['kind'] }): number {
+export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'> & { country?: string, kind?: StreetHit['document']['kind'] }): number {
   let score = 0
   if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n))) {
     if (doc.kind === 'place')
       return 1
+    score += 0.5
+  }
+  else if (doc.country && doc.kind !== 'place' && [doc.name, ...(doc.name_alt ?? [])].some(n => typeLeftOut(words, n, doc.country!))) {
     score += 0.5
   }
   const localities = doc.locality ?? []
@@ -223,6 +248,21 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   else if (localities.some(l => l !== own && phraseInQuery(words, l)))
     score += 0.25
   return score
+}
+
+/**
+ * How important a place must be to be what a person means by its bare name.
+ * Uppsala, Cork and Eger are above it; every town called Street, Union,
+ * Spring or Central is below, so "union" still offers streets.
+ */
+export const NAMED_CITY_IMPORTANCE = 600_000
+
+/** Whether the query is, in full, the name of a big city or region, alone or followed by its region ("london", "london england"). */
+export function isNamedCity(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'importance'>): boolean {
+  if ((doc.kind !== 'place' && doc.kind !== 'region') || doc.importance < NAMED_CITY_IMPORTANCE)
+    return false
+  return [doc.name, ...(doc.name_alt ?? [])].some(name => queryText === name
+    || (queryText.startsWith(`${name} `) && !!doc.region?.includes(queryText.slice(name.length + 1))))
 }
 
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
@@ -239,6 +279,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const { hasNumber, hasProximity, debug } = ctx
   const words = ctx.queryText ? ctx.queryText.split(' ').filter(Boolean) : []
   const hasQuery = words.length > 0
+  const queryText = words.join(' ')
   const wImportance = w.importance
   const wNumber = hasNumber ? w.number : 0
   const wDistance = hasProximity ? w.distance : 0
@@ -255,7 +296,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (bucket < 0) bucket = 0
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
-    const tier = bucket * 2 + (isPlace ? 0 : 1)
+    const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
     const number = hasNumber && !isPlace ? NUMBER_SCORE[c.resolution?.numberHit ?? 'none'] : 0
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
@@ -301,7 +342,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       if (bucket < 0) bucket = 0
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
-      const tier = bucket * 2 + (isPlace ? 0 : 1)
+      const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
       const number = hasNumber && !isPlace ? NUMBER_SCORE[entry.resolution?.numberHit ?? 'none'] : 0
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0

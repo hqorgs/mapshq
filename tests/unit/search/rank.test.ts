@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { agreementOf, nameInQuery, nameMatch, phraseInQuery, rank } from '../../../app/Search/rank'
+import { agreementOf, isNamedCity, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -178,5 +178,43 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     expect(phraseInQuery(['northampton'], 'north')).toBe(false)
     expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['dorchester', 'boston'], display: { locality: 'Dorchester' } })).toBe(0.75)
     expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['boston'], display: { locality: 'Boston' } })).toBe(1)
+  })
+})
+
+describe('a street named without its type (#247)', () => {
+  it('counts the name typed out in full, never the start of one or another type', () => {
+    expect(typeLeftOut(['viru', '4', 'tallinn'], 'viru tn', 'EE')).toBe(true)
+    expect(typeLeftOut(['viru', '4', 'tallinn'], 'tallinna mnt', 'EE')).toBe(false)
+    expect(typeLeftOut(['pilies', '10', 'vilnius'], 'pilies g', 'LT')).toBe(true)
+    expect(typeLeftOut(['ledra', '5'], 'odos ledra', 'CY')).toBe(true)
+    // "durham road" asks for a road; one word of a longer name is not the name.
+    expect(typeLeftOut(['durham', 'road'], 'durham st', 'GB')).toBe(false)
+    expect(typeLeftOut(['main', 'boston'], 'north main st', 'US')).toBe(false)
+  })
+
+  it('puts Viru tänav in Tallinn above Tallinna maantee in Ida-Viru', () => {
+    const narva = hit('narva', 1, { name: 'tallinna mnt', name_alt: [], country: 'EE', locality: ['narva linn'], display: { street: 'Tallinna maantee', locality: 'Narva linn' }, importance: 480_000 })
+    const viru = hit('viru', 1, { name: 'viru tn', name_alt: [], country: 'EE', locality: ['kesklinna linnaosa', 'tallinn'], display: { street: 'Viru tänav', locality: 'Kesklinna linnaosa' }, importance: 420_000 })
+    for (const queryText of ['viru 4 tallinn', 'viru tallinn'])
+      expect(rank([{ hit: narva }, { hit: viru }], { hasNumber: false, hasProximity: false, queryText, limit: 5 }).map(r => r.hit.document.id)).toEqual(['viru', 'narva'])
+  })
+})
+
+describe('a big city typed by its name (#248)', () => {
+  const city = hit('london', 1, { kind: 'place', name: 'london', name_alt: ['londres'], region: ['england'], country: 'GB', locality: ['london'], display: { street: 'London', locality: 'London' }, importance: 815_000 })
+  const hamlet = hit('main', 1, { kind: 'place', name: 'main', name_alt: [], region: ['bavaria'], country: 'DE', locality: ['main'], display: { street: 'Main', locality: 'Main' }, importance: 320_000 })
+  const street = (id: string, name: string, locality: string) => hit(id, 1, { name, name_alt: [], locality: [locality], display: { street: name, locality }, importance: 560_000 })
+  const order = (queryText: string, hits: StreetHit[]) => rank(hits.map(h => ({ hit: h })), { hasNumber: false, hasProximity: false, queryText, limit: 5 }).map(r => r.hit.document.id)
+
+  it('offers the city before the streets named after it', () => {
+    const streets = [street('parker', 'london', 'parker'), street('road', 'london rd', 'salem')]
+    for (const q of ['london', 'londres', 'london england'])
+      expect(order(q, [...streets, city])[0]).toBe('london')
+  })
+
+  it('keeps streets first for a small place, and for a query that is more than the city', () => {
+    expect(order('main', [hamlet, street('main-st', 'main st', 'boston')])).toEqual(['main-st', 'main'])
+    expect(order('london rd', [city, street('road', 'london rd', 'salem')])).toEqual(['road', 'london'])
+    expect(isNamedCity('london bridge', city.document)).toBe(false)
   })
 })
