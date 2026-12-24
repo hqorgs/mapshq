@@ -1,12 +1,12 @@
 # House-number interpolation accuracy benchmark (#146)
 
-Measured by `bun scripts/bench-interpolation.ts` against held-out interior address points from all 35 launch-country resolve fixtures (`tests/fixtures/resolve/*.jsonl`) plus a curved-street centreline suite (20 circular arcs, radius 80 m–250 m, sweep 60°–150°, 76 held-out interior addresses).
+Measured by `bun scripts/bench-interpolation.ts` against held-out interior address points from all 38 launch-country resolve fixtures (`tests/fixtures/resolve/*.jsonl`) plus a curved-street centreline suite (20 circular arcs, radius 80 m–250 m, sweep 60°–150°, 76 held-out interior addresses).
 
 ## Summary
 
 | Suite | Held-out samples | Median error | p95 error |
 |---|---:|---:|---:|
-| Launch-country fixtures (35 countries, straight blocks) | 105 | **0.06 m** | **3.73 m** |
+| Launch-country fixtures (38 countries, straight blocks) | 114 | **0.06 m** | **3.73 m** |
 | Curved streets — straight-line chord (no geometry) | 76 | 41.42 m | 114.63 m |
 | Curved streets — Tier 2 `geometry` centreline | 76 | **4.45 m** | **10.31 m** |
 
@@ -27,4 +27,4 @@ Adding the simplified street centreline in Tier 2's optional `geometry` table cu
 
 ## Launch-country coverage
 
-All 35 launch countries (`US`, `CA`, `MX`, `GL`, `DE`, `FR`, `GB`, `IT`, `ES`, `PL`, `NL`, `RO`, `PT`, `GR`, `CZ`, `HU`, `SE`, `BE`, `AT`, `CH`, `DK`, `FI`, `SK`, `NO`, `IE`, `HR`, `RS`, `LT`, `SI`, `LV`, `EE`, `LU`, `IS`, `FO`, `LI`) were evaluated with 3 held-out interior addresses each: **105/105 interpolated** (`0.06 m` median, `3.73 m` max/p95).
+All 38 launch countries (`US`, `CA`, `MX`, `GL`, `DE`, `FR`, `GB`, `IT`, `ES`, `PL`, `NL`, `RO`, `PT`, `GR`, `CZ`, `HU`, `SE`, `BE`, `AT`, `CH`, `DK`, `FI`, `SK`, `NO`, `IE`, `HR`, `RS`, `LT`, `SI`, `LV`, `EE`, `LU`, `IS`, `FO`, `LI`, `BG`, `CY`, `MT`) were evaluated with 3 held-out interior addresses each: **114/114 interpolated** (`0.06 m` median, `3.73 m` max/p95).

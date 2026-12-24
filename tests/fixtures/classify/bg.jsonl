@@ -1,0 +1,3 @@
+{"q": "ул. Граф Игнатиев 2, София 1000", "tokens": [["ul", "streetType", "ul"], ["graf", "word"], ["ignatiev", "word"], ["2", "number", "2|"], ["sofija", "word"], ["1000", "postcode", "1000"]]}
+{"q": "bul vitosha 12 et 3 ap 4 ", "tokens": [["bul", "streetType", "blvd"], ["vitosha", "word"], ["12", "number", "12|"], ["et", "unit", "3"], ["3", "unit", "3"], ["ap", "unit", "4"], ["4", "unit", "4"]]}
+{"q": "Велико Търново ", "tokens": [["veliko", "word"], ["trnovo", "word"]]}

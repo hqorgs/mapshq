@@ -1,0 +1,3 @@
+{"q": "12 Triq ir-Repubblika, Valletta VLT 1117", "tokens": [["12", "number", "12|"], ["triq", "streetType", "triq"], ["ir", "word"], ["repubblika", "word"], ["valletta", "word"], ["vlt 1117", "postcode", "vlt1117"]]}
+{"q": "flat 3, 40 tower road sliema ", "tokens": [["flat", "unit", "3"], ["3", "unit", "3"], ["40", "number", "40|"], ["tower", "word"], ["road", "streetType", "rd"], ["sliema", "word"]]}
+{"q": "pjazza san gorg vlt1117", "tokens": [["pjazza", "streetType", "pl"], ["san", "word"], ["gorg", "word"], ["vlt1117", "postcode", "vlt1117"]]}

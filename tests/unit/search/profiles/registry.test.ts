@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
+import { SHARDS } from '../../../../app/Data/Clustering'
 import { canonicalStreet, canonicalText } from '../../../../app/Search/CountryProfile'
 import { PROFILE_COUNTRIES, PROFILES, profileFor } from '../../../../app/Search/profiles'
 
 /** The launch countries (North America and Europe), from `config.mapshq.countries` (#16). */
 const LAUNCH = config.mapshq.countries
 
-const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU']
+const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU', 'MT']
 
 describe('country profile registry', () => {
   it('has exactly one profile per launch country', () => {
     expect([...PROFILE_COUNTRIES].sort()).toEqual([...LAUNCH].sort())
     expect(new Set(PROFILE_COUNTRIES).size).toBe(PROFILE_COUNTRIES.length)
+  })
+
+  it('covers every country the pipeline has a shard for (#244)', () => {
+    expect([...LAUNCH].sort()).toEqual(Object.values(SHARDS).flat().sort())
   })
 
   it('has a test table for every profile', async () => {

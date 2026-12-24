@@ -9,8 +9,10 @@
 import type { CountryProfile } from '../CountryProfile'
 import at from './at'
 import be from './be'
+import bg from './bg'
 import ca from './ca'
 import ch from './ch'
+import cy from './cy'
 import cz from './cz'
 import de from './de'
 import dk from './dk'
@@ -31,6 +33,7 @@ import li from './li'
 import lt from './lt'
 import lu from './lu'
 import lv from './lv'
+import mt from './mt'
 import mx from './mx'
 import nl from './nl'
 import no from './no'
@@ -81,6 +84,10 @@ export const PROFILES: readonly CountryProfile[] = [
   is,
   fo,
   li,
+  // Towns only (ADR 0003, decision 6)
+  bg,
+  cy,
+  mt,
 ]
 
 /** Launch country codes, upper case, in registry order. */

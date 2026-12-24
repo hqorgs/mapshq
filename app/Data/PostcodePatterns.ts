@@ -154,6 +154,17 @@ export const POSTCODE_PATTERNS: Readonly<Record<string, PostcodePattern>> = {
   HU: digits(4, { first: '[1-9]', prefixes: ['h', 'hu'], example: '1061' }),
   RO: digits(6, { prefixes: ['ro'], example: '030031' }),
   GR: digits(5, { first: '[1-8]', split: 3, prefixes: ['gr'], example: '106 71' }),
+  BG: digits(4, { first: '[1-9]', prefixes: ['bg'], example: '1000' }),
+  CY: digits(4, { first: '[1-9]', prefixes: ['cy'], example: '1010' }),
+  MT: {
+    full: /^[a-z]{3}\d{4}$/,
+    // Three letters alone are the start of a town as often as of a code.
+    partial: /^[a-z]{3}\d{1,4}$/,
+    parts: [/^[a-z]{3}$/, /^\d{4}$/],
+    prefixes: [],
+    format: c => upper(c.length === 7 ? `${c.slice(0, 3)} ${c.slice(3)}` : c),
+    example: 'VLT 1117',
+  },
 }
 
 /** Fold a postcode as written and drop spaces and hyphens. */

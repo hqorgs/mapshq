@@ -1,0 +1,254 @@
+{
+  "country": "BG",
+  "note": "Labelled verification cases (#141). The streets are the data the cases run against.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "бул. Витоша",
+      "locality": "София",
+      "postcode": "1000",
+      "lat": 42.6954,
+      "lng": 23.3219,
+      "numbers": [
+        [
+          "10",
+          "rooftop",
+          0
+        ],
+        [
+          "12",
+          "rooftop",
+          20
+        ],
+        [
+          "14",
+          "rooftop",
+          40
+        ],
+        [
+          "18",
+          "rooftop",
+          80
+        ],
+        [
+          "20",
+          "parcel",
+          100
+        ],
+        [
+          "11",
+          "entrance",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "ул. Васил Левски",
+      "locality": "Лозен",
+      "postcode": "1151",
+      "lat": 42.6,
+      "lng": 23.48,
+      "numbers": [
+        [
+          "1",
+          "rooftop",
+          0
+        ],
+        [
+          "3",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "ул. Васил Левски",
+      "locality": "Герман",
+      "postcode": "1151",
+      "lat": 42.6,
+      "lng": 23.42,
+      "numbers": [
+        [
+          "2",
+          "rooftop",
+          0
+        ],
+        [
+          "4",
+          "rooftop",
+          20
+        ],
+        [
+          "5",
+          "rooftop",
+          40
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "a number on the street, written short",
+      "input": {
+        "line": "бул. Витоша 12",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on the street, written out",
+      "input": {
+        "line": "булевард Витоша 14",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "14",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "an entrance point",
+      "input": {
+        "line": "бул. Витоша 11",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "11",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a parcel point is never rooftop",
+      "input": {
+        "line": "бул. Витоша 20",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "20",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number between two of the same side",
+      "input": {
+        "line": "бул. Витоша 16",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "16",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "a missing number far past the last one",
+      "input": {
+        "line": "бул. Витоша 900",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "900",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "no number",
+      "input": {
+        "line": "бул. Витоша",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "a wrong postcode, corrected",
+      "input": {
+        "line": "бул. Витоша 12",
+        "city": "София",
+        "postalCode": "1003"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "the city picks one of two streets with one key",
+      "input": {
+        "line": "ул. Васил Левски 3",
+        "city": "Лозен",
+        "postalCode": "1151"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "3",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on only one of two streets with one key",
+      "input": {
+        "line": "ул. Васил Левски 4",
+        "city": "Elsewhere",
+        "postalCode": "1151"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "4",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "a number on both streets with one key",
+      "input": {
+        "line": "ул. Васил Левски 5",
+        "city": "Elsewhere",
+        "postalCode": "1151"
+      },
+      "expect": null
+    },
+    {
+      "name": "two streets with one key and no number",
+      "input": {
+        "line": "ул. Васил Левски",
+        "city": "Elsewhere",
+        "postalCode": "1151"
+      },
+      "expect": null
+    },
+    {
+      "name": "a street the release does not have",
+      "input": {
+        "line": "Zzyzxq 7",
+        "city": "София",
+        "postalCode": "1000"
+      },
+      "expect": null
+    }
+  ]
+}

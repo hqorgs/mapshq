@@ -18,7 +18,7 @@ const mapshq = {
   countries: [
     'US', 'CA', 'MX', 'GL',
     'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'HR', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'PT', 'RS', 'SI', 'SK',
-    'GB', 'IE', 'SE', 'HU', 'RO', 'GR',
+    'GB', 'IE', 'SE', 'HU', 'RO', 'GR', 'BG', 'CY', 'MT',
   ] as string[],
 
   /**

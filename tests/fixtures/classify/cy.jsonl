@@ -1,0 +1,2 @@
+{"q": "Ledra Street 10, Nicosia 1010", "tokens": [["ledra", "word"], ["street", "streetType", "st"], ["10", "number", "10|"], ["nicosia", "word"], ["1010", "postcode", "1010"]]}
+{"q": "Λεωφόρος Μακαρίου 5 Λεμεσός ", "tokens": [["leoforos", "streetType", "ave"], ["makariou", "word"], ["5", "number", "5|"], ["lemesos", "word"]]}

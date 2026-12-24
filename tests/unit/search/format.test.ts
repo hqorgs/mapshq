@@ -42,6 +42,9 @@ const TEMPLATES: Record<string, [string, string, string, string, string | null, 
   HU: ['Andrássy út', '60', '1062', 'Budapest', null, 'Budapest, Andrássy út 60, 1062'],
   RO: ['Strada Lipscani', '5', '030031', 'București', null, 'Strada Lipscani 5, București 030031'],
   GR: ['Λεωφόρος Βασιλίσσης Σοφίας', '1', '10671', 'Αθήνα', null, 'Λεωφόρος Βασιλίσσης Σοφίας 1, 106 71 Αθήνα'],
+  BG: ['ул. Граф Игнатиев', '2', '1000', 'София', null, 'ул. Граф Игнатиев 2, 1000 София'],
+  CY: ['Λήδρας', '10', '1010', 'Λευκωσία', null, 'Λήδρας 10, 1010 Λευκωσία'],
+  MT: ['Triq ir-Repubblika', '12', 'VLT1117', 'Valletta', null, '12 Triq ir-Repubblika, Valletta VLT 1117'],
 }
 
 function street(country: string, overrides: Partial<StreetDocument> = {}): StreetDocument {

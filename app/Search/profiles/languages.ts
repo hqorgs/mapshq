@@ -10,9 +10,9 @@
  */
 
 export type Language =
-  | 'ca' | 'cs' | 'da' | 'de' | 'el' | 'en' | 'es' | 'et' | 'eu' | 'fi' | 'fo' | 'fr' | 'ga' | 'gl'
-  | 'hr' | 'hu' | 'is' | 'it' | 'lb' | 'lt' | 'lv' | 'nl' | 'no' | 'pl' | 'pt' | 'ro' | 'sk' | 'sl'
-  | 'sr' | 'sv'
+  | 'bg' | 'ca' | 'cs' | 'da' | 'de' | 'el' | 'en' | 'es' | 'et' | 'eu' | 'fi' | 'fo' | 'fr' | 'ga'
+  | 'gl' | 'hr' | 'hu' | 'is' | 'it' | 'lb' | 'lt' | 'lv' | 'mt' | 'nl' | 'no' | 'pl' | 'pt' | 'ro'
+  | 'sk' | 'sl' | 'sr' | 'sv' | 'tr'
 
 /**
  * One street type. `canonical` is what every form becomes on both the
@@ -84,6 +84,8 @@ export const STREET_TYPES: readonly StreetType[] = [
       sr: ['bulevar', 'bul'],
       hr: ['bulevar'],
       lv: ['bulvaris', 'bulv'],
+      bg: ['bulevard', 'bul'],
+      tr: ['bulvari', 'blv'],
     },
   },
   {
@@ -108,6 +110,10 @@ export const STREET_TYPES: readonly StreetType[] = [
       lv: ['laukums', 'lauk'],
       lb: ['plaz'],
       ga: ['plas'],
+      // `площад` folds to `ploscad`; the official Latin spelling is `ploshtad`.
+      bg: ['ploscad', 'ploshtad', 'pl'],
+      mt: ['pjazza'],
+      tr: ['meydani', 'meydan'],
     },
   },
   { canonical: 'rte', forms: { en: ['route', 'rte'], fr: ['route', 'rte', 'rt'] } },
@@ -129,7 +135,7 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'gata', forms: { da: ['gade', 'gaden'], no: ['gate', 'gata', 'gaten', 'gt'], sv: ['gatan', 'gata'], is: ['gata'], fo: ['gota'], fi: ['katu'] } },
   { canonical: 'vej', forms: { da: ['vej', 'vejen'], no: ['veien', 'vei', 'vegen', 'veg'], sv: ['vagen', 'vag'], is: ['vegur'], fo: ['vegur'], fi: ['tie'] } },
   { canonical: 'torg', forms: { sv: ['torget', 'torg'], no: ['torget', 'torg'], fi: ['tori'] } },
-  { canonical: 'ul', forms: { pl: ['ulica', 'ul'], sk: ['ulica', 'ul'], hr: ['ulica', 'ul'], sr: ['ulica', 'ul'], sl: ['ulica', 'ul'] } },
+  { canonical: 'ul', forms: { pl: ['ulica', 'ul'], sk: ['ulica', 'ul'], hr: ['ulica', 'ul'], sr: ['ulica', 'ul'], sl: ['ulica', 'ul'], bg: ['ulica', 'ulitsa', 'ul'] } },
   { canonical: 'trg', forms: { hr: ['trg'], sr: ['trg'], sl: ['trg'] } },
   { canonical: 'pr', forms: { lv: ['prospekts', 'pr'], lt: ['prospektas', 'pr'] } },
   { canonical: 'trva', forms: { es: ['travesia', 'trva', 'trav'], pt: ['travessa', 'tv', 'trav'] } },
@@ -185,6 +191,14 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'intr', forms: { ro: ['intrarea', 'intr'] } },
   { canonical: 'odos', forms: { el: ['odos', 'od'] } },
   { canonical: 'cesta', forms: { sl: ['cesta', 'c'], hr: ['cesta'] } },
+  { canonical: 'sose', forms: { bg: ['sose', 'shose'] } },
+
+  // Maltese and Turkish
+  { canonical: 'triq', forms: { mt: ['triq'] } },
+  { canonical: 'vjal', forms: { mt: ['vjal'] } },
+  { canonical: 'sqaq', forms: { mt: ['sqaq'] } },
+  { canonical: 'cad', forms: { tr: ['caddesi', 'cad', 'cd'] } },
+  { canonical: 'sok', forms: { tr: ['sokak', 'sokagi', 'sok', 'sk'] } },
 
   // Baltic
   { canonical: 'tn', forms: { et: ['tanav', 'tn'] } },
@@ -266,6 +280,8 @@ export const UNIT_DESIGNATORS: Partial<Record<Language, readonly string[]>> = {
   et: ['korter'],
   lv: ['dz', 'dzivoklis'],
   lt: ['but', 'butas'],
+  bg: ['ap', 'apartament', 'et', 'etaz', 'vhod', 'vh', 'bl', 'blok'],
+  tr: ['daire', 'kat'],
 }
 
 /** Words written before a house number (`Str. Lipscani nr. 5`, `Calle Mayor nº 3`). */
@@ -280,6 +296,8 @@ export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   pl: ['nr'],
   hu: ['szam'],
   cs: ['c'],
+  bg: ['no', 'nomer'],
+  tr: ['no'],
 }
 
 /** Words that extend a house number (`12 bis`, `3 ter`). */
