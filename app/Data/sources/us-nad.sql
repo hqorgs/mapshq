@@ -16,7 +16,10 @@
 -- passed by the compile (`Expired`, computed by prepareUsNad), sets `retired = true`, so staging drops the row and records it under
 -- the `retired` drop reason rather than serving demolished or reassigned addresses.
 --
--- Post_City is 'Not stated' where the publisher gave none: no value.
+-- Post_City is 'Not stated' where the publisher gave none: no value. Inc_Muni and
+-- Uninc_Comm also say 'Unincorporated' for an address in no municipality, and
+-- some states (all of New York City among them) write that on every row: neither
+-- is a city, so the locality is the first of the three that names one (#236).
 SELECT
   'nad-us' AS source_key,
   coalesce(
@@ -27,8 +30,8 @@ SELECT
   'US' AS country,
   nullif(upper(trim(State)), '') AS region,
   nullif(trim(County), '') AS district,
-  coalesce(nullif(trim(Inc_Muni), ''), nullif(trim(Uninc_Comm), ''), nullif(nullif(trim(Post_City), ''), 'Not stated')) AS locality,
-  nullif(nullif(trim(Post_City), ''), 'Not stated') AS postal_city,
+  list_filter([trim(Inc_Muni), trim(Uninc_Comm), trim(Post_City)], lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS locality,
+  list_filter([trim(Post_City)], lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS postal_city,
   nullif(trim(Zip_Code), '') AS postcode,
   nullif(trim(concat_ws(
     ' ',

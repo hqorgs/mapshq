@@ -53,8 +53,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22). */
-export const CLUSTERING_VERSION = 8
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236). */
+export const CLUSTERING_VERSION = 9
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -153,12 +153,41 @@ export function splitKey(streetKey: string, cluster: readonly Cell[]): string {
   return `${streetKey}#${cluster[0]!.cx}:${cluster[0]!.cy}`
 }
 
+/** Street names in capitals a place needs before its register is taken to write them that way. */
+const CAPITALS_MIN_STREETS = 3
+
+/**
+ * The places whose register writes street names in capitals beside a street
+ * type that is not (`MAIN Street`, #236): most of their streets that have a
+ * word long enough to tell. Numbered roads (`County Road 5`) say nothing about
+ * it, and neither does the street type, which is taken off first. One `NASA
+ * Parkway` among normally written names does not make a place one of these.
+ */
+export function capitalsSql(conflated: string, types: readonly string[], out: string): string {
+  const name = types.length ? `regexp_replace(street, ${quoteSql(`(?i)(^|\\s)(${types.join('|')})(\\s|$)`)}, ' ', 'g')` : 'street'
+  return `COPY (
+  SELECT region, locality_fold, true AS capitals
+  FROM (
+    SELECT region, locality_fold, regexp_matches(name, '(^|\\s)\\p{Lu}{4,}(\\s|$)') AS upper_word, regexp_matches(name, '\\p{Lu}\\p{Ll}{3,}') AS normal_word
+    FROM (
+      SELECT DISTINCT region, locality_fold, ${name} AS name
+      FROM read_parquet(${quoteSql(conflated)})
+      WHERE NOT duplicate AND street IS NOT NULL AND NOT regexp_matches(street, '\\d')
+    )
+  )
+  GROUP BY region, locality_fold
+  HAVING count(*) FILTER (WHERE upper_word) >= ${CAPITALS_MIN_STREETS}
+    AND count(*) FILTER (WHERE upper_word) > count(*) FILTER (WHERE NOT upper_word AND normal_word)
+) TO ${quoteSql(out)} (FORMAT parquet)`
+}
+
 /**
  * Per-document aggregates; `cellmap` maps split streets' cells to their
  * document ids, `municipalities` (the locality table, #29) each street's
- * municipalities when the country has one.
+ * municipalities when the country has one, `capitals` (`capitalsSql`) the
+ * places that write street names in capitals.
  */
-export function documentsSql(conflated: string, cellmap: string, municipalities?: string, range: DocumentRange = { from: 0n, to: null }): string {
+export function documentsSql(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, range: DocumentRange = { from: 0n, to: null }): string {
   const docId = 'coalesce(m.doc_id, c.street_id)'
   const inRange = `${range.from > 0n ? ` AND ${docId} >= ${range.from}` : ''}${range.to !== null ? ` AND ${docId} < ${range.to}` : ''}`
   const mu = municipalities
@@ -195,18 +224,20 @@ SELECT
   round(avg(a.lat), 7) AS lat, round(avg(a.lon), 7) AS lon,
   min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
   max(loc.n) AS locality_addresses,
+  coalesce(bool_or(caps.capitals), false) AS capitals,
   -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
   mode(a.source_slug ORDER BY a.source_slug) AS source
 FROM a
-JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}
+JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
+LEFT JOIN read_parquet(${quoteSql(capitals)}) caps ON caps.region IS NOT DISTINCT FROM a.region AND caps.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}
 GROUP BY a.doc_id
 ORDER BY a.doc_id`
 }
 
 /** Every document row of a country, sorted by id, aggregated in `documentPasses(documents, rows)`. */
-export async function* documentRows(conflated: string, cellmap: string, municipalities: string | undefined, documents: number, rows: number): AsyncGenerator<DocumentRow> {
+export async function* documentRows(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, documents: number, rows: number): AsyncGenerator<DocumentRow> {
   for (const range of documentPasses(documents, rows))
-    yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, range))
+    yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, capitals, range))
 }
 
 /** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
@@ -281,6 +312,8 @@ export interface DocumentRow {
   max_lon: number
   max_lat: number
   locality_addresses: number
+  /** Whether the street's place writes its street names in capitals (`capitalsSql`). */
+  capitals?: boolean | null
   source: string
 }
 
@@ -407,7 +440,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
     importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: populations?.of(locality, row.lat, row.lon), name: name || foldText(dLocality) }),
     n_addr: Number(row.n_addr),
-    d_street: displayCase(village ? dLocality : display, profile?.languages),
+    d_street: village ? displayCase(dLocality, profile?.languages) : displayCase(display, profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }),
     d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
@@ -515,6 +548,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   mkdirSync(join(buildDir, 'addresses'), { recursive: true })
   const cellmap = join(dir, 'cellmap.tmp.ndjson')
   const mergemap = join(dir, 'mergemap.tmp.ndjson')
+  const capitals = join(dir, 'capitals.tmp.parquet')
   const splitText = join(dir, 'split-keys.tmp.ndjson')
   const docsOut = countryDocsFile(buildDir, country)
   const docsTmp = `${docsOut}.tmp`
@@ -579,11 +613,12 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     rmSync(splitText, { force: true })
 
     await progress(35, `${country}: writing documents`)
+    await duckdbExec(capitalsSql(conflated, [...countryProfile?.streetTypes.keys() ?? []], capitals))
     let hasMergeMap = false
     let written: { sha256: string, lines: number, bytes: number }
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
-      for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
+      for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
         const doc = checkedDocument(row, options.populations)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
@@ -608,7 +643,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     }
     else {
       async function* lines(): AsyncGenerator<string> {
-        for await (const row of documentRows(conflated, cellmap, municipalities, streetKeys + splitDocuments, rowsIn)) {
+        for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
           const doc = checkedDocument(row, options.populations)
           documents++
           addresses += doc.n_addr
@@ -653,7 +688,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     return { report, skipped: false }
   }
   finally {
-    for (const f of [cellmap, mergemap, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
+    for (const f of [cellmap, mergemap, capitals, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
   }
 }
 

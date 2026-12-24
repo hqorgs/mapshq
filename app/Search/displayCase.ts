@@ -2,14 +2,18 @@
  * Display casing for names a source writes in capitals only (#52). Several
  * US registers (Massachusetts, many NAD contributors) publish `AGUADILLA
  * STREET`, `BOSTON`; a result line in capitals reads as a shout and matches
- * no other source. Names with any lower-case letter are the source's own
- * spelling and are left alone, so this only ever changes all-capitals text.
+ * no other source. A name with any lower-case letter is the source's own
+ * spelling and is left alone, with two exceptions (#236), both for registers
+ * that keep the parts of a name in separate columns: a street type in
+ * capitals (`Main ST`), and any word in capitals where the caller knows the
+ * place writes its names that way (`MAIN Street`, but not `JFK Drive`).
  *
  * The rules are the ones postal styles use for Latin-script names: each word
  * capitalised; joining words of the profile's languages in lower case except
  * first (`Avenue of the Americas`, `Rue de la Paix`); ordinals in lower case
  * after the digits (`1st`); compass points, single letters, Roman numerals
  * and anything holding a digit kept as written (`NW`, `E`, `II`, `US-1`);
+ * in English also route codes and a few initials (`FM 1960`, `Route EE`, `JFK`);
  * `Mc` and `O'` names in English (`McDonald`, `O'Brien`); elided articles in
  * French and Italian (`l'Église`, `d'Arc`).
  */
@@ -43,6 +47,12 @@ const ORDINALS: Partial<Record<Language, readonly string[]>> = {
   fr: ['ER', 'RE', 'E', 'EME', 'ÈME'],
   el: ['Η', 'ΗΣ', 'ΟΥ', 'ΑΣ'],
 }
+/** English initials that are said as letters or as one name, never as a word. */
+const INITIALS = new Set(['US', 'JFK', 'MLK', 'FDR', 'LBJ', 'VFW', 'NASA'])
+/** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
+const ROUTE_CODES = new Set(['FM', 'RM', 'CR', 'SR', 'SH', 'TR', 'IH'])
+/** Missouri and Wisconsin name roads by a letter or the letter doubled (`Highway EE`). */
+const LETTERED_ROUTE = /^(\p{Lu})\1$/u
 const HAS_LOWER = /\p{Ll}/u
 const HAS_LETTER = /\p{L}/u
 
@@ -52,13 +62,15 @@ function capitalise(word: string): string {
   return first.toUpperCase() + rest.join('')
 }
 
-function caseWord(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>): string {
+function caseWord(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>, next = ''): string {
   if (!HAS_LETTER.test(word))
     return word
   const ordinal = /^(\d+)(\p{Lu}+)$/u.exec(word)
   if (ordinal && languages.some(l => ORDINALS[l]?.includes(ordinal[2]!)))
     return ordinal[1]! + ordinal[2]!.toLowerCase()
   if (/\d/.test(word) || COMPASS.has(word) || ROMAN.test(word) || [...word].length === 1)
+    return word
+  if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next))))
     return word
   const lower = word.toLowerCase()
   if (!first && joining.has(lower))
@@ -75,24 +87,43 @@ function caseWord(word: string, first: boolean, languages: readonly Language[], 
   return capitalise(word)
 }
 
+export interface DisplayCaseOptions {
+  /** The country's street types (`CountryProfile.streetTypes`), recased inside a name written normally. */
+  types?: { has: (word: string) => boolean }
+  /** The place's register writes names in capitals, so its words in capitals are no initials. */
+  capitals?: boolean
+}
+
 /**
  * `text` in display case when it is written in capitals only; otherwise
- * `text` unchanged. `languages` are the country profile's.
+ * `text` with only the words `options` names recased. `languages` are the
+ * country profile's.
  */
-export function displayCase(text: string, languages: readonly Language[] = []): string {
-  if (!text || HAS_LOWER.test(text) || !HAS_LETTER.test(text))
+export function displayCase(text: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
+  if (!text || !HAS_LETTER.test(text))
     return text
+  const mixed = HAS_LOWER.test(text)
+  if (mixed && !options.capitals && !options.types)
+    return text
+  const kept = (word: string, first: boolean): boolean => mixed
+    && (HAS_LOWER.test(word) || !(options.capitals || (!first && options.types?.has(word.toLowerCase()))))
   const joining = new Set(languages.flatMap(l => JOINING_WORDS[l] ?? []))
   // Words are split on spaces and slashes, then hyphens; separators are kept.
   // A hyphenated token with a digit is one code (`US-1`, `I-95`).
   let seen = 0
-  return text.split(/([\s/]+)/).map((token, i) => {
+  const tokens = text.split(/([\s/]+)/)
+  return tokens.map((token, i) => {
     if (i % 2 === 1)
       return token
     if (/\d/.test(token) && token.includes('-')) {
       seen++
       return token
     }
-    return token.split(/(-+)/).map((part, j) => j % 2 === 1 ? part : caseWord(part, seen++ === 0, languages, joining)).join('')
+    return token.split(/(-+)/).map((part, j) => {
+      if (j % 2 === 1)
+        return part
+      const first = seen++ === 0
+      return kept(part, first) ? part : caseWord(part, first, languages, joining, tokens[i + 2])
+    }).join('')
   }).join('')
 }

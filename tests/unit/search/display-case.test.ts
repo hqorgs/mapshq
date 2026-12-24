@@ -27,6 +27,25 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('ROUTE 3A', en)).toBe('Route 3A')
   })
 
+  it('keeps route codes and initials, which are not words (#236)', () => {
+    expect(displayCase('US HIGHWAY 19 N', en)).toBe('US Highway 19 N')
+    expect(displayCase('FM 1960 WEST', en)).toBe('FM 1960 West')
+    expect(displayCase('STATE HWY EE', en)).toBe('State Hwy EE')
+    expect(displayCase('JFK MEMORIAL DRIVE', en)).toBe('JFK Memorial Drive')
+    expect(displayCase('RD 5', en)).toBe('Rd 5')
+  })
+
+  it('recases a street type, or words in capitals where the place writes names so (#236)', () => {
+    const types = new Set(['st', 'street', 'hwy'])
+    expect(displayCase('Main ST', en, { types })).toBe('Main St')
+    expect(displayCase('King ST W', en, { types })).toBe('King St W')
+    expect(displayCase('JFK Drive', en, { types })).toBe('JFK Drive')
+    expect(displayCase('ACME Way', en, { types })).toBe('ACME Way')
+    expect(displayCase('South OAK Street', en, { capitals: true })).toBe('South Oak Street')
+    expect(displayCase('McDONALD Street NW', en, { capitals: true })).toBe('McDONALD Street NW')
+    expect(displayCase('MCDONALD Street NW', en, { capitals: true })).toBe('McDonald Street NW')
+  })
+
   it('writes ordinals with the ending in lower case', () => {
     expect(displayCase('WEST 42ND STREET', en)).toBe('West 42nd Street')
     expect(displayCase('1ST AVENUE', en)).toBe('1st Avenue')

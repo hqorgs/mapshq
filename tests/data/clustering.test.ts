@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { LocalityPopulations } from '../../app/Data/Populations'
-import { clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
+import { capitalsSql, clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
 import { conflatedFile, conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { sourceTable } from '../../app/Data/SourcePriority'
@@ -40,13 +40,13 @@ const ROWS: Row[] = [
 
 const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
 
-async function prepare(dir: string, placement = 'unknown'): Promise<void> {
-  const stage = join(dir, 'stage', 'country=FR')
+async function prepare(dir: string, placement = 'unknown', input = ROWS, country = 'FR'): Promise<void> {
+  const stage = join(dir, 'stage', `country=${country}`)
   mkdirSync(stage, { recursive: true })
-  const values = ROWS.map(([id, loc, pc, street, num, lat, lon]) =>
-    `('reg-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false, NULL::VARCHAR)`).join(', ')
+  const values = input.map(([id, loc, pc, street, num, lat, lon]) =>
+    `('reg-fr', ${lit(id)}, ${lit(country)}, NULL::VARCHAR, NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, ${lit(placement)}, false, NULL::VARCHAR)`).join(', ')
   await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
-  await conflateCountry({ buildDir: dir, country: 'FR', sources: sourceTable([{ slug: 'reg-fr', provider: 'national' }]) })
+  await conflateCountry({ buildDir: dir, country, sources: sourceTable([{ slug: 'reg-fr', provider: 'national' }]) })
 }
 
 function readDocs(file: string): StreetImportDocument[] {
@@ -105,6 +105,20 @@ describe('street clustering (#34)', () => {
     for (const d of docs) expect(Number.isInteger(d.importance)).toBe(true)
   })
 
+  it('recases names in capitals where the place writes them that way, and only there (#236)', async () => {
+    const dir = join(root, 'capitals')
+    const at = (i: number): [number, number] => [38.78 + i * 0.001, -90.48]
+    const rows: Row[] = [
+      ...['MAIN Street', 'South OAK Street', 'JEFFERSON Street', 'CLAY Street', 'County Road 200', 'US HIGHWAY 94'].map((street, i): Row => [`s${i}`, 'Saint Charles', '63301', street, '10', ...at(i)]),
+      ...['JFK Drive', 'NASA Parkway', 'MARSHALL Drive', 'Main Street', 'Maple Avenue', 'Willow Lane', 'Church ST'].map((street, i): Row => [`h${i}`, 'Houston', '77058', street, '10', ...at(20 + i)]),
+    ]
+    await prepare(dir, 'unknown', rows, 'US')
+    const { report } = await clusterCountry({ buildDir: dir, country: 'US' })
+    const streets = (city: string): string[] => readDocs(report.docsFile).filter(d => d.d_locality === city).map(d => d.d_street).sort()
+    expect(streets('Saint Charles')).toEqual(['Clay Street', 'County Road 200', 'Jefferson Street', 'Main Street', 'South Oak Street', 'US Highway 94'])
+    expect(streets('Houston')).toEqual(['Church St', 'JFK Drive', 'MARSHALL Drive', 'Main Street', 'Maple Avenue', 'NASA Parkway', 'Willow Lane'])
+  })
+
   it('makes street-only documents from a street source: no addresses, the other-language name searchable (#26)', async () => {
     const dir = join(root, 'gb')
     const stage = join(dir, 'stage', 'country=GB')
@@ -145,8 +159,10 @@ describe('street clustering (#34)', () => {
     const cellmap = join(root, 'passes-cellmap.ndjson')
     await Bun.write(cellmap, `${JSON.stringify({ id: '0', cx: 0, cy: 0, doc: '0' })}\n`)
     const conflated = conflatedFile(dir, 'FR')
-    const one = await Array.fromAsync(documentRows(conflated, cellmap, undefined, 1, 1))
-    const many = await Array.fromAsync(documentRows(conflated, cellmap, undefined, DOCUMENTS_PER_PASS * 16, 0))
+    const capitals = join(root, 'passes-capitals.parquet')
+    await duckdbExec(capitalsSql(conflated, [], capitals))
+    const one = await Array.fromAsync(documentRows(conflated, cellmap, undefined, capitals, 1, 1))
+    const many = await Array.fromAsync(documentRows(conflated, cellmap, undefined, capitals, DOCUMENTS_PER_PASS * 16, 0))
     expect(one.length).toBeGreaterThan(1)
     expect(many).toEqual(one)
   })

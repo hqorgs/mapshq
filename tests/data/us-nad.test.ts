@@ -140,6 +140,28 @@ describe('USDOT NAD direct ingest (#23)', () => {
     await expect(prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'stale'), fetch: metadata })).rejects.toThrow('now holds the 2026-12-31 compile, not 2026-09-30; set MAPS_US_NAD_VERSION=2026-12-31')
   })
 
+  it('takes the first column that names a city: neither "Unincorporated" nor "Not stated" does (#236)', async () => {
+    const row = (OID_: string, fields: Parameters<typeof nadRow>[0]): string => nadRow({ OID_, UUID: `city-${OID_}`, State: 'NY', Zip_Code: '11367', St_Name: 'Main', St_PosTyp: 'Street', Add_Number: OID_, Latitude: '40.7300', Longitude: '-73.8240', ...fields })
+    const csv = join(root, 'cities.csv')
+    await Bun.write(csv, [
+      US_NAD_COLUMNS.join(','),
+      row('1', { Inc_Muni: 'Unincorporated', Uninc_Comm: 'Unincorporated', Post_City: 'Flushing' }),
+      row('2', { Inc_Muni: 'UNINCORPORATED', Uninc_Comm: 'Kew Gardens Hills', Post_City: 'Flushing' }),
+      row('3', { Inc_Muni: 'Not stated', Post_City: 'Not stated' }),
+      row('4', { Inc_Muni: 'Unincorporated', Post_City: 'Unincorporated' }),
+    ].join('\n'))
+    const input = await prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'cities'), localPath: csv })
+    const buildDir = join(root, 'cities')
+    await stageCountry({ buildDir, country: 'US', mapping: SOURCE_MAPPINGS['us-nad']!, input, version: '2026-09-30', knownSlugs: new Set(['nad-us']), blockedSlugs: [] })
+    const rows = await Array.fromAsync(duckdbRows<{ locality: string | null, postal_city: string | null }>(`SELECT locality, postal_city FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) ORDER BY source_id`))
+    expect(rows).toEqual([
+      { locality: 'Flushing', postal_city: 'Flushing' },
+      { locality: 'Kew Gardens Hills', postal_city: 'Flushing' },
+      { locality: null, postal_city: null },
+      { locality: null, postal_city: null },
+    ])
+  })
+
   it('prepares a NAD zip archive to Parquet and stages placement and retired lifecycle columns', async () => {
     const srcDir = join(root, 'src', '2026-09-30')
     const zip = zipBytes([{ name: 'NAD_r17.txt', text: SAMPLE_NAD_CSV }])
