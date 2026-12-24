@@ -696,6 +696,10 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  MAPS_BENCH_FROM: {
+    validation: schema.string().optional(),
+    default: '',
+  },
 
   MAPS_BUILDER_MARKET: {
     validation: schema.string(),

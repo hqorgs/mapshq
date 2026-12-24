@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Benchmarks B2 (#6) and B4 (#7) on a rented machine of the type to measure.
+# Benchmarks B2 (#6) and B4 (#7), and a refresh under load (#41), on a rented
+# machine of the type to measure.
 #
 # ts-cloud's job runner (`jobMachines.benchmark` in config/cloud.ts) runs this
 # as root on a fresh Ubuntu machine and uploads $JOB_ARTIFACT_DIR to
 # <bucket>/jobs/benchmark/<run>/ when it ends:
 #
 #   MAPS_BENCH_RUN       latency (B2: every load, state and query form),
-#                        refresh-sharded or refresh-whole (B4: ten cycles)
+#                        refresh-sharded or refresh-whole (B4: ten cycles),
+#                        swap (#41: publish, roll back and lose the engine
+#                        while requests keep arriving)
 #   MAPS_BENCH_RELEASE   the published release to measure
+#   MAPS_BENCH_FROM      swap only: the release it replaces
 #   MAPS_BUILDER_COMMIT  the commit to measure with (default: main)
 #
 # A missed budget is a result, not a failure: the run fails only when a report
@@ -26,7 +30,9 @@ step() { echo "[benchmark] $*"; }
 case "${MAPS_BENCH_RUN:-}" in
   latency) kinds=streets,addr,addr_manifest ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
-  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, refresh-sharded or refresh-whole"; exit 1 ;;
+  # maps:publish fetches what it needs, as it does in production.
+  swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
 token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
@@ -70,14 +76,16 @@ export AWS_SECRET_ACCESS_KEY="$JOB_SECRET_ACCESS_KEY"
 ./buddy key:generate
 ./buddy migrate
 
-step "release $MAPS_BENCH_RELEASE ($kinds)"
-./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir" --kinds "$kinds"
+if [ -n "$kinds" ]; then
+  step "release $MAPS_BENCH_RELEASE ($kinds)"
+  ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir" --kinds "$kinds"
+fi
 
 measure() { # report arguments...
   local out="$JOB_ARTIFACT_DIR/$1"
   shift
   step "buddy $*"
-  ./buddy "$@" --release "$release_dir" --out "$out" || true
+  ./buddy "$@" --out "$out" || true
   [ -s "$out" ] || { echo "[benchmark] no report at $out"; return 1; }
 }
 
@@ -86,12 +94,15 @@ case "$MAPS_BENCH_RUN" in
   latency)
     # Cold cells restart the engine on the whole index each time, so they come last.
     for state in warm importing cold; do
-      measure "b2-$instance-$state.md" bench:latency --instance "$instance" --state "$state" --rps 20,50,100 --context none,proximity,countries,both || status=1
+      measure "b2-$instance-$state.md" bench:latency --instance "$instance" --state "$state" --rps 20,50,100 --context none,proximity,countries,both --release "$release_dir" || status=1
     done
     ;;
   refresh-*)
     mode="${MAPS_BENCH_RUN#refresh-}"
-    measure "b4-$instance-$mode.md" bench:refresh --mode "$mode" --shards 4 --cycles 10 --settle-sec 300 || status=1
+    measure "b4-$instance-$mode.md" bench:refresh --mode "$mode" --shards 4 --cycles 10 --settle-sec 300 --release "$release_dir" || status=1
+    ;;
+  swap)
+    MAPS_ARTIFACTS_PATH="$release_dir" measure "swap-$instance.md" bench:swap --from "$MAPS_BENCH_FROM" --to "$MAPS_BENCH_RELEASE" --rps 20 --steady 120 --instance "$instance" || status=1
     ;;
 esac
 exit "$status"

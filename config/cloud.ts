@@ -161,7 +161,7 @@ export const tsCloud: TsCloudConfig = {
         MAPS_SQLITE_ARTIFACT: String(env.MAPS_SQLITE_ARTIFACT ?? 'true'),
       },
     },
-    // Benchmarks B2 (#6) and B4 (#7) on the instance type they are about, so
+    // Benchmarks B2 (#6), B4 (#7) and the refresh under load (#41) on the instance type they are about, so
     // there is no second type to fall back to: scripts/benchmark.sh.
     'benchmark': {
       script: 'scripts/benchmark.sh',
@@ -183,6 +183,7 @@ export const tsCloud: TsCloudConfig = {
         MAPS_BUILDER_COMMIT: String(env.MAPS_BUILDER_COMMIT ?? ''),
         MAPS_BENCH_RUN: String(env.MAPS_BENCH_RUN ?? ''),
         MAPS_BENCH_RELEASE: String(env.MAPS_BENCH_RELEASE ?? ''),
+        MAPS_BENCH_FROM: String(env.MAPS_BENCH_FROM ?? ''),
       },
     },
   },

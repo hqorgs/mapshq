@@ -39,9 +39,10 @@ export async function activateSampleRelease(index: MemoryStreetIndex, release: s
 /**
  * A complete release of the sample's German streets in `dir`: Tier 1 shard,
  * Tier 2 store and manifest, as the publish (#41) and multi-box publish (#99)
- * tests take live.
+ * tests take live. The manifest names `country`: one without golden queries
+ * gives a release the real canary lets through.
  */
-export async function makeSampleRelease(dir: string, id: string): Promise<string> {
+export async function makeSampleRelease(dir: string, id: string, country = 'DE'): Promise<string> {
   mkdirSync(dir, { recursive: true })
   const docs = sampleDocuments().filter(d => d.country === 'DE')
   const lines = docs.map(d => JSON.stringify({
@@ -56,7 +57,7 @@ export async function makeSampleRelease(dir: string, id: string): Promise<string
     addresses: s.numbers.map(([houseNumber, placement, north]) => ({ houseNumber, placement, latE6: fromDegrees(s.lat + north / 111_320), lngE6: fromDegrees(s.lng), postcode: s.postcode, source: 'sample' })),
   }))
   await buildAddressStore(streets, { outDir: dir, shard: 'de', release: id, verify: true })
-  const manifest = await buildManifest(dir, { release: id, countries: { DE: { addressPoints: 2, interpolated: 0, streets: docs.length, places: 0, postcodes: 0 } }, sources: [], commit: null })
+  const manifest = await buildManifest(dir, { release: id, countries: { [country]: { addressPoints: 2, interpolated: 0, streets: docs.length, places: 0, postcodes: 0 } }, sources: [], commit: null })
   writeManifest(dir, manifest)
   return dir
 }
