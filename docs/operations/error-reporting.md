@@ -14,7 +14,8 @@ that was both reported and logged is a single event.
 
 | Failure | Reported | Context |
 |---|---|---|
-| A request that answers 500 or above, or throws | Always | The request below |
+| A request that throws, unless the error is a 4xx | Always | The request below |
+| A request MapsHQ answers `503 unavailable` itself, because search is busy or did not answer in time | Never: nothing threw. It is logged as an error line, and the availability SLO counts it ([slo.md](slo.md)) | |
 | A request that answers 400 to 499 | Never: it is the caller's mistake, logged at debug | |
 | A queued job whose last attempt failed | Once, after its retries are spent. Needs the Stacks release with [stacksjs/stacks#3656](https://github.com/stacksjs/stacks/issues/3656) | Job name, id, queue, attempts, the dispatching request's id, and the request fields the job carries |
 | A scheduled task in `app/Scheduler.ts` that failed | Always. Needs the same Stacks release | Task name and its schedule |
