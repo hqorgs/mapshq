@@ -9,7 +9,7 @@ import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean, refuse?: boolean, hits?: Array<Record<string, unknown>>, found?: number } = {}) {
+function fakeDriver(options: { hang?: boolean | ((q: string) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>>, found?: number } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
@@ -17,7 +17,7 @@ function fakeDriver(options: { hang?: boolean, refuse?: boolean, hits?: Array<Re
       calls.push(searches)
       if (options.refuse)
         throw new Error('Unable to connect. Is the computer able to access the url? (ECONNREFUSED)')
-      if (options.hang) {
+      if (typeof options.hang === 'function' ? options.hang(String(searches[0]!.q)) : options.hang) {
         await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('The operation timed out.'))))
       }
       const hits = options.hits ?? []
@@ -223,6 +223,33 @@ describe('Typesense adapter (#46)', () => {
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main st' }, { text: 'r' }])
     expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main st', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
+  })
+
+  it('answers with what it has found when a trailing letter searched as typed runs out of time (#262)', async () => {
+    const doc = (id: string, name: string, town = 'Leeds') => ({ id, kind: 'street', name, locality: [town], country: 'GB', location: [53.8, -1.5], importance: 0.5, _meta: { textMatch: 100 } })
+    config.mapshq.typesense.timeoutMs = 20
+    const hang = (q: string): boolean => q.endsWith(' h')
+    const search = async (hits: Array<Record<string, unknown>>, signal?: AbortSignal) => {
+      const { driver, calls } = fakeDriver({ hits, found: 4000, hang })
+      let partial = 0
+      const answer = await new TypesenseStreetIndex(driver, { release: 'r1' })
+        .search([{ text: 'west h', dropTokens: true }], { onPartial: () => { partial++ }, ...(signal ? { signal } : {}) })
+        .then(lists => lists[0]!.map(h => h.document.name), (error: unknown) => error)
+      return { answer, partial, asked: calls.map(c => c[0]!.q) }
+    }
+
+    // A name and a town with the letter, and not West Road, which has it nowhere.
+    const found = [doc('1', 'West Hill'), doc('2', 'West Street', 'Halifax'), doc('3', 'West Road')]
+    expect(await search(found)).toEqual({ answer: ['West Hill', 'West Street'], partial: 1, asked: ['west', 'west', 'west h'] })
+    // The same when it is the caller's own deadline that passes first.
+    config.mapshq.typesense.timeoutMs = 5000
+    expect(await search(found, AbortSignal.timeout(20))).toMatchObject({ answer: ['West Hill', 'West Street'], partial: 1 })
+
+    // Nothing found yet: still a timeout, never an empty answer or streets without the letter.
+    config.mapshq.typesense.timeoutMs = 20
+    const nothing = await search([doc('3', 'West Road')])
+    expect(nothing.answer).toBeInstanceOf(IndexTimeoutError)
+    expect(nothing.partial).toBe(0)
   })
 
   it('narrows a bbox to the cells it overlaps, for streets that have no indexed geopoint', async () => {

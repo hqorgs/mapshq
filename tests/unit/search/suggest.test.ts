@@ -79,6 +79,14 @@ describe('suggest pipeline (#53)', () => {
     expect(outcome.body.results.every(r => r.properties!.confidence === 'street')).toBe(true)
   })
 
+  it('marks an answer the engine ran out of time on, so it is never cached (#262)', async () => {
+    const partly = { search: (h, o) => { o?.onPartial?.(); return index.search(h) } } as StreetIndex
+    const outcome = await suggest({ q: 'pennsy', params: params() }, { index: partly, store: null, attribution }, CONFIG)
+    expect(outcome.body.results.length).toBeGreaterThan(0)
+    expect(outcome.degraded).toBe(true)
+    expect((await run('pennsy')).degraded).toBe(false)
+  })
+
   it('answers empty and too-short queries with no results', async () => {
     expect((await run('')).body.results).toEqual([])
     expect((await run(' a ')).body.results).toEqual([])

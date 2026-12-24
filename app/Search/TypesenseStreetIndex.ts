@@ -526,7 +526,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean }> = []
     // A trailing letter's search as typed, by search index: sent only when the
     // words before the letter match more than `letterHintDepth` (#6).
     const asTyped = new Map<number, SearchEngineMultiSearchQuery>()
@@ -613,18 +613,32 @@ export class TypesenseStreetIndex implements StreetIndex {
       ), options.signal)
       followUps.forEach((f, n) => f.apply(again.results[n]!))
     }
+    let outOfTime: { error: unknown } | undefined
     const typed = deeper.filter(entry => !entry.indices.every(i => fillsAnswer(entry, i)))
     if (typed.length) {
       const indices = typed.flatMap(entry => entry.indices)
-      const last = await this.guarded('search', signal => this.driver.multiSearch(
-        indices.map(i => asTyped.get(i)!),
-        {},
-        { signal },
-      ), options.signal)
-      indices.forEach((i, n) => { results[i] = last.results[n]! })
-      for (const entry of typed) {
-        entry.hinted = false
-        entry.namesOnly = false
+      try {
+        const last = await this.guarded('search', signal => this.driver.multiSearch(
+          indices.map(i => asTyped.get(i)!),
+          {},
+          { signal },
+        ), options.signal)
+        indices.forEach((i, n) => { results[i] = last.results[n]! })
+        for (const entry of typed) {
+          entry.hinted = false
+          entry.namesOnly = false
+        }
+      }
+      catch (error) {
+        // Out of time ("25 west h", over 1.5 s on production, #262): the pages
+        // looked through may hold matches, so those are the answer. Below, the
+        // error is thrown after all when they hold none.
+        if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
+        outOfTime = { error }
+        for (const entry of typed) {
+          entry.namesOnly = false
+          entry.partial = true
+        }
       }
     }
 
@@ -657,7 +671,8 @@ export class TypesenseStreetIndex implements StreetIndex {
         const letter = entry.p.hint!
         const fields = PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f))
         const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, letter))
-        hits = full.length || !entry.p.h.dropTokens ? full : hits
+        // Out of time, nobody knows that none does.
+        hits = full.length || !entry.p.h.dropTokens || entry.partial ? full : hits
         // Names with the letter fill the answer, so a street that only borrows it from its
         // town ("9th Avenue, Sacramento" for "9th s") is left out: ranking would mix it in.
         if (entry.namesOnly)
@@ -671,6 +686,10 @@ export class TypesenseStreetIndex implements StreetIndex {
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
       byHypothesis.set(entry.p.h, hits)
+    }
+    if (outOfTime) {
+      if (![...byHypothesis.values()].some(hits => hits.length)) throw outOfTime.error
+      options.onPartial?.()
     }
     return hypotheses.map(h => byHypothesis.get(h) ?? [])
   }

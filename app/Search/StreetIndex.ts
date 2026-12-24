@@ -120,6 +120,12 @@ export interface SearchOptions {
    * Engines that match natively may skip working them out otherwise.
    */
   explain?: boolean
+  /**
+   * Called when the engine ran out of time after it had found some of the
+   * answer, which is then returned: right as far as it goes, and not to be
+   * cached. An engine that has found nothing throws `IndexTimeoutError`.
+   */
+  onPartial?: () => void
 }
 
 export interface IndexHealth {

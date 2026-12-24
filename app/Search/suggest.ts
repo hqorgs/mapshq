@@ -113,7 +113,7 @@ export interface SuggestOutcome {
   body: ResultEnvelope
   /** Milliseconds per stage, for `Server-Timing`. */
   timings: Partial<Record<SuggestStage, number>>
-  /** True when Tier 2 could not answer and house numbers were not resolved. */
+  /** True when Tier 2 could not answer and house numbers were not resolved, or Tier 1 answered in part. Never cached. */
   degraded: boolean
   /** Tier 2 release that answered, when it did. */
   release?: string
@@ -147,8 +147,9 @@ async function searchTier1(
   options: { signal: AbortSignal, cutoffMs: number, explain?: boolean },
 ): Promise<{ hitLists: StreetHit[][], degraded: boolean }> {
   try {
-    const hitLists = await deps.index.search(searches, options)
-    return { hitLists, degraded: false }
+    let partial = false
+    const hitLists = await deps.index.search(searches, { ...options, onPartial: () => { partial = true } })
+    return { hitLists, degraded: partial }
   }
   catch (error) {
     // Degraded mode (ADR 0002) is for an engine that is down, never for one

@@ -27,7 +27,7 @@ Response headers:
 | `X-MapsHQ-Billable` | `session` (this call started a billable session), `none` (part of one already counted, or a free keyless public request) or `request` (no `session_token`) |
 | `X-MapsHQ-Access` | `public` when served under the free unauthenticated hourly allowance; absent on keyed requests |
 | `X-MapsHQ-Session` | `new` when a token with history started a new session (past 50 suggests, or idle for 120 seconds) |
-| `X-MapsHQ-Degraded` | `1` when house numbers couldn't be looked up in time and results are at street level |
+| `X-MapsHQ-Degraded` | `1` when the answer is incomplete: house numbers couldn't be looked up in time and results are at street level, or a slow search returned only the matches it had found so far. Asking again may return more |
 | `X-MapsHQ-Release` | The data release that answered |
 | `Server-Timing` | How long each stage took |
 | `X-MapsHQ-Cache` | `edge` when Cloudflare's edge answered a repeat, `miss` when it looked and forwarded; absent when it didn't look |
