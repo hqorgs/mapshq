@@ -100,6 +100,8 @@ describe('MapsHQ mobile companion app (#137)', () => {
     // Marked read on the server, so it stays read on the next launch.
     screen.press(screen.byTestID('alert-read-7')!)
     await screen.waitFor(() => screen.texts().includes('Read'), 'Alert marked read')
+    // The screen shows it at once; the request follows.
+    await screen.waitFor(() => reads.length > 0, 'The server told')
     expect(reads).toEqual([7])
 
     // Register push token
