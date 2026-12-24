@@ -37,6 +37,8 @@ export interface GoldenRow {
   maxRank?: number
   /** Must pass regardless of thresholds (the ADR reference queries). */
   pinned?: boolean
+  /** Asked only as written: no prefix or typo row is made from it, so it does not weigh on a country's sampled recall. */
+  asWritten?: boolean
 }
 
 export interface GoldenHit { id?: string, text: string }
@@ -131,7 +133,7 @@ export function expandRows(clean: readonly GoldenRow[], seed = 1): GoldenRow[] {
   const out: GoldenRow[] = []
   clean.forEach((row, n) => {
     out.push(row)
-    if (row.class !== 'clean')
+    if (row.class !== 'clean' || row.asWritten)
       return
     const words = row.q.split(' ')
     if (words.length > 2)

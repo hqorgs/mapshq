@@ -204,11 +204,17 @@ function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document']
  * (or an alternative name) as a phrase of the query (`nameInQuery`), half for the query
  * naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
+ * A place is its own locality, by any of its names: "new york" names New York
+ * City as fully as York, Nebraska, which is also listed as New York, and
+ * importance decides between them (#239).
  */
-export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'>): number {
+export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'> & { kind?: StreetHit['document']['kind'] }): number {
   let score = 0
-  if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n)))
+  if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n))) {
+    if (doc.kind === 'place')
+      return 1
     score += 0.5
+  }
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]

@@ -1,1 +1,4 @@
 {"q":"unter den linden 1 berlin","class":"clean","country":"DE","countries":["DE"],"expectId":"mhq:address:5177301451275480134:1","pinned":true}
+{"q":"münchen","class":"clean","country":"DE","types":["place"],"expectText":"Bavaria","pinned":true,"asWritten":true}
+{"q":"munich","class":"clean","country":"DE","types":["place"],"expectText":"Bavaria","pinned":true,"asWritten":true}
+{"q":"cologne","class":"clean","country":"DE","types":["place"],"expectText":"North Rhine-Westphalia","pinned":true,"asWritten":true}

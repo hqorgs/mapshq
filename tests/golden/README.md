@@ -8,6 +8,10 @@ down to two places (2026-12-13.2, with the default `config.mapshq.rank` weights)
 when a class falls more than `golden.tolerance` (one point) below it. Raise it when a release
 measures higher; lowering it needs the reason in the commit.
 
+A row with `asWritten` is asked only as it stands, without prefix and typo variants, so a hand-picked
+query does not weigh on a country's sampled recall. A `pinned` row must pass for a new release to go
+live; a release that has served before is let back in without it (docs/runbooks/rollback.md).
+
 `--sample <n>` takes rows from the active release (`app/Search/goldenSampler.ts`); `--mode` says
 which: `address` (the default, one full address per street with house numbers), `street` (a street's
 name and locality, only when no other street of the country shares both), `postcode` (unit postcodes
@@ -29,8 +33,11 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   rows are pinned by hand from the full release (#40): `1600 pennsylvania ave nw washington` is the
   White House; without the quadrant the query means 1600 Pennsylvania Avenue NW or SE alike (the
   release has no landmark data to tell them apart), so that row lists both in `expectIds`.
+  Below them are addresses as people type them (#239), New York City's included: its register writes
+  `5 Avenue`, so a sampled row never asks for `5th ave`.
 - `de.jsonl`: hand-pinned rows from the full release (#51): a Berlin street found by the city's
-  name, since Berlin is a city-state and its streets list a district.
+  name, since Berlin is a city-state and its streets list a district; and Munich and Cologne by
+  their German and English names (#239).
 
 - `gb.jsonl`: Great Britain at street level (#26): 360 streets and 20 unit postcodes, sampled with
   `--mode street` and `--mode postcode` from a Great Britain build (`buddy maps:build --countries GB`)

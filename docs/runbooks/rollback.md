@@ -35,7 +35,8 @@ problem that showed up later.
 ./buddy maps:rollback
 ```
 
-The pointer remembers the release the live one replaced. That release stays loaded in Typesense
+The pointer remembers the release the live one replaced. A release that has served before is let
+back in even when it misses queries pinned since (`tests/golden`); the log names them. That release stays loaded in Typesense
 for `release.keepPreviousHours` (24) after the swap, so rolling back within that time is a
 pointer change: every API process switches within a second, Tier 1 and Tier 2 together. After
 that, `maps:rollback` loads it again from `/data/maps/releases/<id>` (fetching it from the

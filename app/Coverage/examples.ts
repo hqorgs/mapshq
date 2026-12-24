@@ -58,9 +58,9 @@ async function findExamples(rows: readonly GoldenRow[], search?: GoldenSearch): 
     return []
   const run = search ?? await localSearch()
   const out: CoverageExample[] = []
-  // A row that needs a proximity point or a country filter works only for a
-  // caller who sends them; the page offers what works typed on its own.
-  const plain = rows.filter(r => !r.proximity && !r.countries?.length)
+  // A row that needs a proximity point, a country filter or a result type works
+  // only for a caller who sends them; the page offers what works typed on its own.
+  const plain = rows.filter(r => !r.proximity && !r.countries?.length && !r.types?.length)
   for (const row of plain.slice(0, MAX_TRIED)) {
     const hits = await run({ q: row.q })
     if (rankOf(hits, row) === 1)

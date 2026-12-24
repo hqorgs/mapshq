@@ -73,7 +73,7 @@ export interface PublishResult {
   /** `imported`; `adopted` when the engine took the release's shipped SQLite file (#224); `reused` when it already held the whole release. */
   load: 'imported' | 'adopted' | 'reused'
   documents: number
-  canary: { rows: number, ok: boolean, reasons: string[] }
+  canary: { rows: number, ok: boolean, answered: boolean, reasons: string[] }
   confirmed: boolean
   dropped: string[]
 }
@@ -196,7 +196,7 @@ async function canary(index: StreetIndex, release: string, dir: string, manifest
   if (!rows.length && !probes.length) {
     log.warn(`[publish] no golden rows for the countries of ${release}; the canary only checks that the release answers`)
     const [hits] = await index.pin(release).search([{ text: 'a' }], {})
-    return { rows: 0, ok: true, reasons: hits?.length ? [] : ['the release answered nothing'] }
+    return { rows: 0, ok: true, answered: !!hits?.length, reasons: hits?.length ? [] : ['the release answered nothing'] }
   }
   const { workers, mmapBytes, timeoutMs } = config.mapshq.store
   const store = await AddressStore.open({ path: dir, workers, mmapBytes, timeoutMs })
@@ -205,8 +205,10 @@ async function canary(index: StreetIndex, release: string, dir: string, manifest
     const cfg = suggestConfig()
     const ask = (q: string, extra: Pick<GoldenRow, 'proximity' | 'countries' | 'types'>, config: SuggestConfig) =>
       suggest({ q, params: { limit: 5, ...(extra.proximity ? { proximity: extra.proximity } : {}), ...(extra.countries ? { countries: extra.countries } : {}), ...(extra.types ? { types: extra.types } : {}) } }, deps, config)
+    let answered = false
     const search = async ({ q, proximity, countries, types }: Pick<GoldenRow, 'q' | 'proximity' | 'countries' | 'types'>) => {
       const { body } = await ask(q, { proximity, countries, types }, cfg)
+      answered ||= body.results.length > 0
       return body.results.map(r => ({ id: (r as { id?: string }).id, text: r.text }))
     }
     // A just-imported collection is cold: its first reads come from disk and
@@ -219,7 +221,7 @@ async function canary(index: StreetIndex, release: string, dir: string, manifest
     // Judged one by one, not as a share: each is a check the status page shows.
     const probeFailures = (await evaluateGolden(probes, search)).flatMap(r => r.failures)
       .map(f => `status probe "${f.q}" did not return ${f.expected} in its top ${probes.find(p => p.q === f.q)?.maxRank ?? 3}`)
-    return { rows: rows.length + probes.length, ok: verdict.ok && !probeFailures.length, reasons: [...verdict.reasons, ...probeFailures] }
+    return { rows: rows.length + probes.length, ok: verdict.ok && !probeFailures.length, answered, reasons: [...verdict.reasons, ...probeFailures] }
   }
   finally {
     await store.close()
@@ -241,6 +243,14 @@ async function confirmServed(release: string, fetcher: typeof fetch, timeoutMs: 
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   return false
+}
+
+/** Whether `release` is, or was, the one the API served: here by the pointer, on any box by its build. */
+async function hasServed(release: string, pointer: ReturnType<typeof readPointer>): Promise<boolean> {
+  if (pointer?.release === release || pointer?.previous?.release === release)
+    return true
+  const row = await db.selectFrom('index_builds').select(['status']).where('release', '=', release).executeTakeFirst() as { status: string } | undefined
+  return row?.status === 'published' || row?.status === 'rolled_back'
 }
 
 async function setBuildStatus(release: string, to: 'published' | 'rolled_back'): Promise<void> {
@@ -341,7 +351,12 @@ export async function prepareRelease(release: string, options: PublishOptions = 
   const loadedAt = performance.now()
 
   const check = await canary(index, release, dir, manifest, options.canaryRows ?? Number(settings.canaryRows), options.goldenDir)
-  if (!check.ok) {
+  // The queries a release must answer grow over time. One that has served before
+  // is not refused for missing the newer ones, or there would be no way back.
+  if (!check.ok && check.answered && await hasServed(release, before)) {
+    log.warn(`[publish] ${release} has served before; going back to it although it misses ${check.reasons.join('; ')}`)
+  }
+  else if (!check.ok) {
     if (loaded.load !== 'reused' && before?.release !== release)
       await index.drop(release).catch(() => {})
     throw new PublishError(`release ${release} failed the canary, nothing was switched: ${check.reasons.join('; ')}`)
@@ -364,7 +379,7 @@ export async function preparedRelease(release: string, dir: string = releaseDir(
   if (!saved || saved.release !== release)
     return null
   const now = performance.now()
-  return { release, dir, manifest: readManifest(dir), load: saved.load ?? 'reused', documents: Number(saved.documents ?? 0), canary: saved.canary ?? { rows: 0, ok: true, reasons: [] }, timings: { started: now, loadedAt: now, checkedAt: now } }
+  return { release, dir, manifest: readManifest(dir), load: saved.load ?? 'reused', documents: Number(saved.documents ?? 0), canary: saved.canary ?? { rows: 0, ok: true, answered: true, reasons: [] }, timings: { started: now, loadedAt: now, checkedAt: now } }
 }
 
 /** Switch this box to a prepared release and confirm it is served: the second half of `maps:publish`. */

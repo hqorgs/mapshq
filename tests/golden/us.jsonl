@@ -142,3 +142,10 @@
 {"q":"40 berkeley street boston","class":"clean","country":"US","expectId":"mhq:address:1466968560812730624:40"}
 {"q":"1600 pennsylvania ave nw washington","class":"clean","country":"US","expectId":"mhq:address:4900844715253332406:1600","pinned":true}
 {"q":"1600 pennsylvania ave washington","class":"clean","country":"US","expectIds":["mhq:address:4900844715253332406:1600","mhq:address:6961729528117413274:1600"],"pinned":true}
+{"q":"350 5th ave new york","class":"clean","country":"US","expectText":"350 5 Avenue, New York","pinned":true,"asWritten":true}
+{"q":"350 fifth avenue new york ny","class":"clean","country":"US","expectText":"350 5 Avenue, New York","pinned":true,"asWritten":true}
+{"q":"11 wall street new york","class":"clean","country":"US","expectText":"11 Wall Street, New York","pinned":true,"asWritten":true}
+{"q":"20 w 34th st new york","class":"clean","country":"US","expectText":"34 Street, New York","pinned":true,"asWritten":true}
+{"q":"233 s wacker dr chicago","class":"clean","country":"US","expectText":"233 South Wacker Drive, Chicago","pinned":true,"asWritten":true}
+{"q":"1 apple park way cupertino","class":"clean","country":"US","expectText":"1 Apple Park Way, Cupertino","pinned":true,"asWritten":true}
+{"q":"new york","class":"clean","country":"US","types":["place"],"expectText":"New York City, New York","pinned":true,"asWritten":true}

@@ -149,6 +149,21 @@ describe('publishing a release on the serving host (#41)', () => {
     expect((await streetIndex().stats()).releases).toContain('pub-a')
   }, 30_000)
 
+  it('goes back to a release that has served, though it misses queries pinned since (#239)', async () => {
+    const newer = join(root, 'golden-newer')
+    mkdirSync(newer, { recursive: true })
+    writeFileSync(join(newer, 'de.jsonl'), `${[
+      { q: 'hauptstraße 12 berlin', class: 'clean', country: 'DE', expectText: 'Hauptstraße 12', pinned: true },
+      { q: 'hauptstraße 12 berlin mitte', class: 'clean', country: 'DE', expectText: 'Nowhere Lane 99', pinned: true },
+    ].map(row => JSON.stringify(row)).join('\n')}\n`)
+    // The live release, published again after the queries grew.
+    const again = await publishRelease('pub-a', { goldenDir: newer, dir: releaseDirOf('pub-a') })
+    expect(again).toMatchObject({ release: 'pub-a', canary: { ok: false, answered: true } })
+    // One that never served is still refused.
+    await expect(publishRelease('pub-d', { goldenDir: newer, dir: releaseDirOf('pub-d') })).rejects.toThrow(/failed the canary/)
+    expect(readPointer()?.release).toBe('pub-a')
+  }, 30_000)
+
   it('rolls back from the admin area through the same swap, filed on the build it left (#126)', async () => {
     const staff = await User.create({ name: 'ops', email: 'ops@mapshq.org', password: 'correct horse battery staple' })
     await db.updateTable('users').set({ email_verified_at: new Date().toISOString() } as never).where('id', '=', Number(staff.id)).execute()

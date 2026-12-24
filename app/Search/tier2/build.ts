@@ -26,7 +26,8 @@ import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses, toDegree
 import { encodeCellBlob, latLngToQuadkey } from './CellReader'
 import type { CellEntry } from './CellReader'
 import { encodePolyline } from './Interpolate'
-import { verifyKeyOf } from './verifyKey'
+import { verifyKeysOf } from './verifyKey'
+import type { VerifyKey } from './verifyKey'
 
 /** `PRAGMA application_id` of every Tier 2 file: 'MHQ2'. */
 export const TIER2_APPLICATION_ID = 0x4D485132
@@ -230,17 +231,16 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     const addStreetKey = db.prepare('INSERT OR IGNORE INTO street_key (postcode, name, street_id) VALUES (?, ?, ?)')
     const addCellPoint = buildCells ? db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, ?, ?, ?)') : undefined
     // A street repeats its spelling and postcode on most addresses: key each pair once.
-    const keyCache = new Map<string, string | null>()
-    const keyOf = (postcode: string, street: string): string | null => {
+    const keyCache = new Map<string, readonly VerifyKey[]>()
+    const keysOf = (postcode: string, street: string): readonly VerifyKey[] => {
       const raw = `${postcode}\u0000${street}`
-      let key = keyCache.get(raw)
-      if (key === undefined) {
-        const k = verifyKeyOf(country, postcode, street)
-        key = k ? `${k.postcode}\u0000${k.name}` : null
+      let keys = keyCache.get(raw)
+      if (keys === undefined) {
+        keys = verifyKeysOf(country, postcode, street)
         if (keyCache.size > 100_000) keyCache.clear()
-        keyCache.set(raw, key)
+        keyCache.set(raw, keys)
       }
-      return key
+      return keys
     }
     // Which streets each unit postcode has addresses on. Codes no unit row
     // names (a typo in the source) are dropped once the units are in.
@@ -288,8 +288,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
       const keys = new Set<string>()
       for (const a of street.addresses) {
         if (!a.postcode || !a.street) continue
-        const key = keyOf(a.postcode, a.street)
-        if (key) keys.add(key)
+        for (const key of keysOf(a.postcode, a.street)) keys.add(`${key.postcode}\u0000${key.name}`)
       }
       for (const key of keys) {
         const [postcode, name] = key.split('\u0000') as [string, string]

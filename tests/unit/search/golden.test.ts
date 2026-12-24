@@ -46,6 +46,7 @@ describe('golden-query suite (#59)', () => {
 
   it('expands clean rows into prefix and typo rows', () => {
     const rows = expandRows([{ q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', expectText: 'Miromesnil' }], 3)
+    expect(expandRows([{ q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', asWritten: true }])).toHaveLength(1)
     expect(rows.map(r => r.class)).toEqual(['clean', 'prefix', 'typo'])
     expect(rows[1]!.q).toBe('8 rue de miromesnil par')
     expect(rows[1]!.maxRank).toBe(5)

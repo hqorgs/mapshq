@@ -236,7 +236,10 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
 
   // A leading number: the house number in number-first countries, the postcode in
   // number-last ones and where a five-digit leading code cannot be a house number.
-  if (first && numberOf(first) && first.shape !== 'word') {
+  // `5th ave` starts with the street's own number, not a house's (#239).
+  const next = tokens[firstIndex + 1]
+  const numberedStreet = !!first && top(first) === 'word' && !!next && next.segment === first.segment && top(next) === 'streetType'
+  if (first && numberOf(first) && first.shape !== 'word' && !numberedStreet) {
     const postcode = isFullPostcode(first, profile) && first.shape === 'number'
     if (profile.numberPosition === 'first') {
       if (postcode && first.text.length >= 5 && profile.code !== 'US') {
