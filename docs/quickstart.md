@@ -63,8 +63,10 @@ bun add ts-maps
 
 <<< @/examples/quickstart/autocomplete.ts#widget
 
-Call `attachAddressAutocomplete('#address', 'mapshq_pk_…')` once the page has loaded. The same
-component exists for React, Vue, Svelte, Solid, Nuxt and React Native, with the same props and events.
+Call `attachAddressAutocomplete('#address', 'mapshq_pk_…')` once the page has loaded. The stylesheet
+lays the suggestions out as a list under the field; set its `--tsmap-ac-*` variables, such as
+`--tsmap-ac-bg` and `--tsmap-ac-radius`, to match your site. The same component exists for React,
+Vue, Svelte, Solid, Nuxt and React Native, with the same props and events.
 
 ## Without ts-maps
 

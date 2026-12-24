@@ -4,6 +4,7 @@
 // #region widget
 import { AddressAutocomplete } from 'ts-maps/autocomplete'
 import { MapsHQGeocoder } from 'ts-maps/services'
+import 'ts-maps/autocomplete.css'
 
 /**
  * Attach suggestions to an address input. Use a publishable key
