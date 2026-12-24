@@ -2,7 +2,8 @@ name: Desktop apps (macOS)
 
 # MapsHQ Studio (#132) and the two sample apps (#138) built as real AppKit
 # apps on a Mac: the native tests in ci.yml compile the screens, and this
-# compiles the host around them, bundles it and checks the signature.
+# compiles the host around them, bundles it and checks the signature. A sample
+# is built by its README's own commands, from a clean clone, and opened.
 
 on:
   push:
@@ -15,6 +16,7 @@ on:
       - examples/native/**
       - package.json
       - bun.lock
+      - scripts/follow-readme.ts
       - .github/workflows/desktop.yml
   workflow_dispatch:
 
@@ -48,15 +50,19 @@ jobs:
         with:
           version: '0.11.231'
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build the app
+      - name: Build MapsHQ Studio
+        if: matrix.root == '.'
         env:
-          ROOT: ${{ matrix.root }}
           APP_URL: https://mapshq.org
         run: |
-          if [ "$ROOT" = . ]; then ./buddy build:desktop; else ./buddy build:desktop --root "$ROOT"; fi
+          bun install --frozen-lockfile
+          ./buddy build:desktop
+
+      - name: Follow the README
+        if: matrix.root != '.'
+        env:
+          ROOT: ${{ matrix.root }}
+        run: bun scripts/follow-readme.ts "$ROOT/README.md" 'Run it on macOS'
 
       - name: Check the bundle
         env:
@@ -67,3 +73,21 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           plutil -lint "$app/Contents/Info.plist"
           test -s "$app/Contents/Resources/native-screen.js"
+
+      - name: Check that the sample opened and stays open
+        if: matrix.root != '.'
+        env:
+          ROOT: ${{ matrix.root }}
+        run: |
+          for i in $(seq 1 30); do pgrep -f "$ROOT/storage/framework/desktop/macos/.*/Contents/MacOS/" > /dev/null && break; sleep 1; done
+          sleep 10
+          pgrep -fl "$ROOT/storage/framework/desktop/macos/.*/Contents/MacOS/" || { echo '::error::The app is not running.'; exit 1; }
+          screencapture -x sample.png
+
+      - name: Keep a picture of the open sample
+        if: always() && matrix.root != '.'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: sample.png
+          if-no-files-found: ignore

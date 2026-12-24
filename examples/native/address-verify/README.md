@@ -6,9 +6,12 @@ not confirmed.
 
 ## Run it on macOS
 
-From the repository root, after `bun install`:
+You need a Mac with Xcode's command line tools, [Bun](https://bun.sh) and
+[Pantry](https://github.com/pantry-pm/pantry), which the first build installs its compiler with.
+From the root of this repository:
 
 ```bash
+bun install
 ./buddy dev:desktop --root examples/native/address-verify
 ```
 

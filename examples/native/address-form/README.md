@@ -6,17 +6,25 @@ suggestions popover with `GET /v1/suggest` and `GET /v1/retrieve/{id}`.
 
 ## Run it on macOS
 
-From the repository root, after `bun install`:
+You need a Mac with Xcode's command line tools, [Bun](https://bun.sh) and
+[Pantry](https://github.com/pantry-pm/pantry), which the first build installs its compiler with.
+From the root of this repository:
 
-1. In the MapsHQ dashboard, create a **publishable** key with the `geocode` scope
+1. Install the packages:
+
+   ```bash
+   bun install
+   ```
+
+2. In the MapsHQ dashboard, create a **publishable** key with the `geocode` scope
    and the allowed origin `http://localhost`.
-2. Copy the settings file and put the key in it:
+3. Copy the settings file and put the key in it:
 
    ```bash
    cp examples/native/address-form/.env.example examples/native/address-form/.env
    ```
 
-3. Build and open the app:
+4. Build and open the app:
 
    ```bash
    ./buddy dev:desktop --root examples/native/address-form
