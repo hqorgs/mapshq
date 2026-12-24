@@ -10,6 +10,9 @@
   without a retrieve is still one session.
 - **Every other endpoint** is billed per **request**: `/v1/search`, `/v1/reverse`, `/v1/verify`,
   and each row of a batch job.
+- **Routing** ([ADR 0006](0006-routing-engine.md)) draws on the same requests allowance:
+  directions, map matching and elevation count one per request, a matrix one per element (origins
+  times destinations), isochrones one per contour, and optimization one per stop.
 - **Tiles** are counted, not billed, at launch (#160). The unit is a **served tile**: a 200, 204
   (empty), 206 or 304 from tiles.mapshq.org, from any cache tier alike; refusals do not count and
   TileJSON documents are counted apart. Counts are Analytics Engine's sampled estimates. Billing

@@ -20,6 +20,12 @@ How MapsHQ counts what it bills (#75). Plans and prices are ADR 0005.
 | `GET /v1/boundaries` (#155) | one `boundary_requests` | `requests` |
 | `GET /v1/tilequery/{lng},{lat}` (#168) | one `tilequery_requests` | `requests` |
 | `GET /v1/static/{style}/{position}/{size}` (#165) | one `static_maps` | `requests` |
+| `GET` and `POST /v1/directions` (#173) | one `directions` | `requests` |
+| `POST /v1/matrix` (#174) | one `matrix_elements` per origin and destination pair | `requests` |
+| `GET /v1/isochrone` (#175) | one `isochrone_contours` per contour | `requests` |
+| `POST /v1/match` (#176) | one `match` | `requests` |
+| `POST /v1/optimize` (#177) | one `optimize_stops` per stop | `requests` |
+| `GET` and `POST /v1/elevation` (#178) | one `elevation` | `requests` |
 | `GET /v1/ip`, `GET /v1/ip/{address}` (#157; Pro and Business) | one `ip_requests` | `requests` |
 
 Only successful answers count: anything but a 2xx (a refusal, an error, a redirect) is never billed. Keys with the `internal` scope

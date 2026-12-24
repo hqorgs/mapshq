@@ -29,6 +29,31 @@
 Directions and map matching: per request. Matrix: per element (origins times destinations).
 Isochrones: per contour. Priced when milestone 10 ships.
 
+The units are listed with the others in [ADR 0005](0005-pricing.md#billing-units).
+
+## Cost
+
+On-demand Linux prices in us-east-1, from the AWS price list published 2026-12-24, over 730 hours a
+month. Storage is gp3 at $0.08 per GB-month.
+
+| Item | Price | Monthly |
+|---|---|---|
+| Serving, `m7g.large` (2 vCPU, 8 GiB) | $0.0816 an hour | $59.57 |
+| Serving, `r7g.medium` (1 vCPU, 8 GiB) | $0.0536 an hour | $39.13 |
+| Serving fallback, `r7g.large` (2 vCPU, 16 GiB) | $0.1071 an hour | $78.18 |
+| Graph volume, per 100 GB | $0.08 per GB-month | $8.00 |
+| Build machine, `r7g.4xlarge` (16 vCPU, 128 GiB), per hour of build | $0.8568 an hour | only while it builds |
+
+The size of the graph and the length of a build are not in the table because nobody has published
+them for North America and Europe that we could find (searched 2026-12-24). They come from the
+measurement below.
+
+## Still to decide
+
+- **Rebuild cadence.** Proposed: monthly, with the address index refresh (#42), and only after the
+  new graph answers a set of known routes. Weekly, like the map tiles, is possible but costs four
+  times the build hours. Not accepted yet.
+
 ## To measure before the box is declared
 
 - Tile tarball size and build time for NA + EU on the build machine.
