@@ -1,5 +1,6 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../functions/native/session'
+import { studioAppearance } from './desktop/appearance'
 
 interface AlertItem {
   id: number
@@ -10,6 +11,8 @@ interface AlertItem {
   read: boolean
 }
 
+const look = studioAppearance()
+const theme = look.theme
 const session = createStudioSession()
 const api = createStudioApi(session, {
   onUnauthorized: async () => {
@@ -117,6 +120,10 @@ async function loadAlerts(): Promise<void> {
   }
 }
 
+onMount(() => {
+  onDestroy(look.follow())
+})
+
 onMount(async () => {
   if (!await storedStudioSession(session)) {
     getStudioCraft()?.navigation.replace('SignIn')
@@ -126,36 +133,38 @@ onMount(async () => {
 })
 </script>
 
-<div data-native="ScrollView" class="flex flex-1 p-5">
+<div data-native="ScrollView" testID="alerts-page" class="flex-1 p-5" :style="{ backgroundColor: theme().paneBackground }">
   <div data-native="View" class="gap-5">
     <div data-native="View" class="flex flex-row items-center justify-between">
-      <span data-native="Text" testID="alerts-title" class="font-bold text-2xl">Alerts</span>
+      <span data-native="Text" testID="alerts-title" class="font-bold text-2xl" :style="theme().text">Alerts</span>
       <button data-native="Button" type="button" testID="alerts-enable-push" @press="enablePushNotifications()">Enable Push</button>
     </div>
 
-    <span data-native="Text" :if="errorText()" testID="alerts-error" class="text-red-600 text-sm" :text="errorText()"></span>
-    <span data-native="Text" :if="notice()" testID="alerts-notice" class="text-xs opacity-75" :text="notice()"></span>
+    <span data-native="Text" :if="errorText()" testID="alerts-error" class="text-sm" :style="theme().alert" :text="errorText()"></span>
+    <span data-native="Text" :if="notice()" testID="alerts-notice" class="text-xs" :style="theme().secondary" :text="notice()"></span>
 
-    <div data-native="View" class="gap-3 p-4">
-      <span data-native="Text" class="font-semibold text-base">Notification Preferences</span>
+    <div data-native="View" class="gap-3 p-4 border rounded-[10px]" :style="theme().card">
+      <span data-native="Text" class="font-semibold text-base" :style="theme().text">Notification Preferences</span>
 
       <div data-native="View" class="flex flex-row items-center justify-between">
-        <span data-native="Text" class="text-sm">Quota thresholds (80%, 100%)</span>
+        <span data-native="Text" class="text-sm" :style="theme().text">Quota thresholds (80%, 100%)</span>
         <div
           data-native="Switch"
           role="switch"
           testID="pref-quota-alerts"
+          accessibilityLabel="Quota thresholds"
           :value="alertsQuota()"
           @change="toggleQuotaAlerts($event)"
         ></div>
       </div>
 
       <div data-native="View" class="flex flex-row items-center justify-between">
-        <span data-native="Text" class="text-sm">StatusHQ service incidents</span>
+        <span data-native="Text" class="text-sm" :style="theme().text">StatusHQ service incidents</span>
         <div
           data-native="Switch"
           role="switch"
           testID="pref-incident-alerts"
+          accessibilityLabel="StatusHQ service incidents"
           :value="alertsIncidents()"
           @change="toggleIncidentAlerts($event)"
         ></div>
@@ -164,15 +173,15 @@ onMount(async () => {
 
     <div data-native="ActivityIndicator" :if="loading()" testID="alerts-loading" :animating="true"></div>
 
-    <div data-native="View" :if="!loading() && alerts().length === 0" testID="alerts-empty" class="gap-1 p-4">
-      <span data-native="Text" class="font-medium text-base">All clear</span>
-      <span data-native="Text" class="text-sm opacity-75">No quota warnings or service incidents yet.</span>
+    <div data-native="View" :if="!loading() && alerts().length === 0" testID="alerts-empty" class="gap-1 p-4 border rounded-[10px]" :style="theme().card">
+      <span data-native="Text" class="font-medium text-base" :style="theme().text">All clear</span>
+      <span data-native="Text" class="text-sm" :style="theme().secondary">No quota warnings or service incidents yet.</span>
     </div>
 
     <div data-native="View" :if="!loading() && alerts().length > 0" class="gap-3">
-      <div data-native="View" :for="item in alerts()" :key="item.id" :testID="'alert-' + item.id" class="gap-1 p-4">
-        <span data-native="Text" class="font-semibold text-sm" :text="item.title"></span>
-        <span data-native="Text" class="text-xs opacity-75" :text="item.body"></span>
+      <div data-native="View" :for="item in alerts()" :key="item.id" :testID="'alert-' + item.id" class="gap-1 p-4 border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="font-semibold text-sm" :style="theme().text" :text="item.title"></span>
+        <span data-native="Text" class="text-xs" :style="theme().secondary" :text="item.body"></span>
         <button
           data-native="Button"
           type="button"

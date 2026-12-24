@@ -100,6 +100,7 @@ describe('MapsHQ Studio native shell (#132)', () => {
     // Simulated restart: mount Main with the persisted Keychain
     const menusSet: Array<Array<{ label: string, items: Array<{ id?: string }> }>> = []
     const listeners: Array<(message: unknown) => void> = []
+    const windows: Array<{ name: string, route: string }> = []
     const main = mountNativeScreen(bundleCode, 'Main', {
       platform: 'macos',
       secureStorage: persistedKeychain,
@@ -110,6 +111,7 @@ describe('MapsHQ Studio native shell (#132)', () => {
         desktop: {
           setMenus: async (menus: (typeof menusSet)[number]) => { menusSet.push(menus); return true },
           onCommand: () => () => {},
+          openWindow: async (window: { name: string, route: string }) => { windows.push(window); return { name: window.name } },
           onMessage: (callback: (message: unknown) => void) => { listeners.push(callback); return () => {} },
         },
       },
@@ -139,18 +141,14 @@ describe('MapsHQ Studio native shell (#132)', () => {
       expect(existsSync(join(ROOT, `resources/desktop/sidebar/${id}.svg`))).toBe(true)
     }
     expect(glyphs.size).toBe(sections.length)
-    const openSection = 'Account details, API host, and Quick Geocode preferences.'
-    expect(main.texts()).not.toContain(openSection)
+    // Settings has a window of its own; signing out there signs this one out as well
     main.press(main.byTestID('nav-settings')!)
-    await main.waitFor(() => main.texts().includes(openSection), 'sidebar selects Settings')
-    expect(main.messages.some(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings')).toBe(true)
-
-    // The app script asks for Settings when it is chosen from the app menu or the menu-bar item
-    const opened = () => main.messages.filter(m => m.type === 'NAVIGATE' && m.payload?.screen === 'Settings').length
-    const before = opened()
+    expect(windows).toEqual([expect.objectContaining({ name: 'settings', route: 'Settings' })])
+    expect(main.replaced).toEqual([])
     for (const listener of listeners)
-      listener({ type: 'mapshq:open-section', section: 'Settings' })
-    await main.waitFor(() => opened() === before + 1, 'Settings opened on request')
+      listener({ type: 'mapshq:signed-out' })
+    await main.waitFor(() => main.replaced.includes('SignIn'), 'signed out from Settings')
+    main.replaced.length = 0
 
     // Sign out clears Keychain and returns to SignIn
     main.press(main.byTestID('studio-signout')!)
@@ -168,6 +166,26 @@ describe('MapsHQ Studio native shell (#132)', () => {
     })
     await settings.waitFor(() => settings.texts().includes('ops@mapshq.org'), 'Settings loads account email')
     expect(settings.texts().some(t => t.includes('https://mapshq.org'))).toBe(true)
+  }, 30_000)
+
+  it('signs out from Settings: clears the Keychain, tells the main window and closes', async () => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-4', email: 'ops@mapshq.org' }) }
+    const posted: unknown[] = []
+    let closed = 0
+    const settings = mountNativeScreen(bundleCode, 'Settings', {
+      platform: 'macos',
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: testNativeBridge(keychain),
+      craft: { desktop: { onMessage: () => () => {}, post: async (message: unknown) => { posted.push(message); return true }, closeWindow: async () => { closed++ } } },
+      api: () => ({ ok: true }),
+    })
+    await settings.waitFor(() => settings.texts().includes('ops@mapshq.org'), 'Settings mounted')
+    settings.press(settings.byTestID('settings-signout')!)
+    await settings.waitFor(() => closed === 1, 'Settings closes')
+    expect(posted).toEqual([{ type: 'mapshq:signed-out' }])
+    expect(Object.values(settings.secureStorage).some(v => v.includes('tok-4'))).toBe(false)
   }, 30_000)
 
   it('picks a theme and turns the Interface switches on and off in Settings', async () => {

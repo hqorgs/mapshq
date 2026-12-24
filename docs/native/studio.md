@@ -35,12 +35,35 @@ Output lands in `storage/framework/desktop/macos/`.
 
 - `resources/native/app.ts`: what belongs to the app rather than a window: the Quick Geocode hotkey, saved in Settings and registered at every launch, and the menu-bar item's menu
 - `resources/native/SignIn.stx`: sign-in against `/login`, with the code step for accounts that use two-factor sign-in; the session is kept in the Keychain
-- `resources/native/Main.stx`: Sidebar shell, navigation, global shortcut listener, and native app menus
-- `resources/native/Overview.stx`: Current-period usage stats and native SVG charts (`/api/usage`)
-- `resources/native/Keys.stx`: Selectable API key table, create-key modal with one-time copy, rotate, and revoke
-- `resources/native/Playground.stx`: Live address autocomplete popover, native vector map, ranking inspector, and copy-as-curl
+- `resources/native/Main.stx`: the shell: a sidebar with Overview, Keys and Playground beside the open section, the app menus, and Settings in a window of its own (`Cmd+,`)
+- `resources/native/components/UsagePanel.stx`: current-period usage, daily requests and sessions on one scale, and use by endpoint (`/api/usage`). `Overview.stx` is the same panel as a screen, for the companion app
+- `resources/native/components/KeysPanel.stx`: selectable API key table, create-key modal with one-time copy, rotate, and revoke (`Keys.stx` as a screen)
+- `resources/native/components/PlaygroundPanel.stx`: live address autocomplete, map, ranking inspector, and copy-as-curl (`Playground.stx` as a screen)
 - `resources/native/QuickGeocode.stx`: Menu-bar status item popover summoned by a configurable global hotkey (`cmd+shift+space`)
-- `resources/native/Settings.stx`: Software updates, account summary, API base URL, sign-out, and Quick Geocode preferences
+- `resources/native/Settings.stx`: account and sign-out, software updates, interface, themes, and Quick Geocode preferences
+
+## Appearance
+
+Studio follows macOS Light and Dark Mode while it runs, unless **Settings → Interface** pins one. It opens with
+Glacier Mint in light and Basalt Shore in dark; **Settings → Themes** offers 14 light and 27 dark themes. The same
+pane sets the window tint, compact sidebar rows, the sidebar's side and when shortcut hints show. A choice applies to
+every open window at once and is kept in `mapshq.desktop.*`.
+
+`studioAppearance()` in `resources/native/desktop/appearance.ts` holds all of it. A screen calls it once, styles
+itself from `look.theme()`, and stops following when it goes:
+
+```ts
+const look = studioAppearance()
+onMount(() => { onDestroy(look.follow()) })
+```
+
+Three rules the macOS host sets, which the tests cannot show in a picture:
+
+- A bare `flex` class is a row. Leave it out of a screen that stacks its content.
+- A table finds a row's cell by the column's `key`, which the cell names in `column`.
+- `toLocaleString` groups nothing. Use `formatCount` for a count.
+
+## Signing in
 
 Signing in needs a CSRF token, which the app fetches from `/api/csrf-token`. Every later request carries the
 bearer token and no cookies. Accounts whose only second factor is a passkey need to add an authenticator app

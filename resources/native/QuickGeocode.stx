@@ -14,7 +14,10 @@ import {
   storedStudioSession,
 } from '../functions/native/session'
 import { resultId, resultPoint, suggestQuery, toNativeSuggestions } from '../functions/playground/request'
+import { studioAppearance } from './desktop/appearance'
 
+const look = studioAppearance()
+const theme = look.theme
 const signedIn = state(false)
 const checking = state(true)
 
@@ -128,6 +131,10 @@ function openInPlayground(): void {
   })
 }
 
+onMount(() => {
+  onDestroy(look.follow())
+})
+
 onMount(async () => {
   signedIn.set(Boolean(await storedStudioSession(session)))
   prefs.set(await loadQuickGeocodePrefs())
@@ -137,13 +144,13 @@ onMount(async () => {
 onDestroy(() => search.cancel())
 </script>
 
-<div data-native="View" class="flex flex-1 gap-3 p-4">
-  <span data-native="Text" testID="qg-title" class="font-bold text-base">Quick Geocode</span>
+<div data-native="View" testID="qg-page" class="flex-1 gap-3 p-4" :style="{ backgroundColor: theme().paneBackground }">
+  <span data-native="Text" testID="qg-title" class="font-bold text-base" :style="theme().text">Quick Geocode</span>
 
   <div data-native="ActivityIndicator" :if="checking()" testID="qg-loading" :animating="true"></div>
 
   <div data-native="View" :if="!checking() && !signedIn()" testID="qg-signed-out" class="gap-3">
-    <span data-native="Text" class="text-sm opacity-75">Sign in to MapsHQ Studio to search and copy addresses from the menu bar.</span>
+    <span data-native="Text" class="text-sm" :style="theme().secondary">Sign in to MapsHQ Studio to search and copy addresses from the menu bar.</span>
     <button data-native="Button" type="button" testID="qg-open-signin" @press="openSignInWindow()">Open Sign In</button>
   </div>
 
@@ -151,6 +158,9 @@ onDestroy(() => search.cancel())
     <input
       data-native="TextInput"
       testID="qg-search"
+      accessibilityLabel="Search an address"
+      class="px-[10px] h-[32px] border rounded-[8px]"
+      :style="theme().field"
       :value="query()"
       :autoFocus="true"
       placeholder="Type an address..."
@@ -163,12 +173,12 @@ onDestroy(() => search.cancel())
       @suggestions-dismiss="handleDismiss()"
     />
 
-    <span data-native="Text" :if="errorText()" testID="qg-error" class="text-red-600 text-xs" :text="errorText()"></span>
-    <span data-native="Text" :if="statusText()" testID="qg-status" class="text-xs opacity-75" :text="statusText()"></span>
+    <span data-native="Text" :if="errorText()" testID="qg-error" class="text-xs" :style="theme().alert" :text="errorText()"></span>
+    <span data-native="Text" :if="statusText()" testID="qg-status" class="text-xs" :style="theme().secondary" :text="statusText()"></span>
 
-    <div data-native="View" :if="result()" testID="qg-result" class="gap-2 p-3">
-      <span data-native="Text" testID="qg-result-address" class="font-medium text-sm" :text="result()?.text || ''"></span>
-      <span data-native="Text" testID="qg-result-coords" class="font-mono text-xs opacity-75" :text="coords()"></span>
+    <div data-native="View" :if="result()" testID="qg-result" class="gap-2 p-3 border rounded-[10px]" :style="theme().card">
+      <span data-native="Text" testID="qg-result-address" class="font-medium text-sm" :style="theme().text" :text="result()?.text || ''"></span>
+      <span data-native="Text" testID="qg-result-coords" class="font-mono text-xs" :style="theme().secondary" :text="coords()"></span>
 
       <div data-native="View" class="flex flex-row flex-wrap gap-2 pt-1">
         <button data-native="Button" type="button" testID="qg-copy-address" @press="copyFormatValue('address')">Copy Address</button>

@@ -1,5 +1,5 @@
 import type { NativeCraft, NativeDesktop } from '@stacksjs/stx/native/runtime/craft'
-import { loadQuickGeocodePrefs, QUICK_GEOCODE_SHORTCUT, registerQuickGeocodeHotkey } from '../functions/native/session'
+import { loadQuickGeocodePrefs, openStudioSettings, QUICK_GEOCODE_SHORTCUT, registerQuickGeocodeHotkey } from '../functions/native/session'
 
 /**
  * MapsHQ Studio's app script (`macos.nativeApp`, #132, #136): what belongs to
@@ -38,8 +38,7 @@ export default async function studioApp(craft: NativeCraft): Promise<void | (() 
       void desktop.openWindow(MAIN_WINDOW)
     }
     else if (id === 'settings') {
-      // The main window holds Settings: bring it forward, then have it open them.
-      void desktop.openWindow(MAIN_WINDOW).then(() => desktop.post({ type: 'mapshq:open-section', section: 'Settings' }))
+      void openStudioSettings(craft)
     }
   })
 

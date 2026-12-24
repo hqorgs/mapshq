@@ -48,6 +48,23 @@ export function studioHomeScreen(): 'Main' | 'Overview' {
   return getStudioCraft()?.platform === 'macos' ? 'Main' : 'Overview'
 }
 
+/** What the Settings window posts once it has signed the account out. */
+export const SIGNED_OUT_MESSAGE = 'mapshq:signed-out'
+
+/** Opens Settings in a window of its own, or brings the open one forward. */
+export async function openStudioSettings(craft: NativeCraft | null = getStudioCraft()): Promise<void> {
+  await craft?.desktop?.openWindow({
+    name: 'settings',
+    route: 'Settings',
+    title: 'MapsHQ Settings',
+    titlebarStyle: 'transparent',
+    width: 800,
+    height: 560,
+    minWidth: 740,
+    minHeight: 460,
+  })
+}
+
 /** Keychain-backed session store scoped to MapsHQ Studio. */
 export function createStudioSession(): KeychainSession<StudioSession> {
   return keychainSession<StudioSession>({ namespace: 'mapshq', shareToken: true })

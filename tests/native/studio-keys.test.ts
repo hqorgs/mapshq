@@ -100,6 +100,10 @@ describe('MapsHQ Studio native API Keys screen (#134)', () => {
     expect(table.props.selectionMode).toBe('single')
     expect(Array.isArray(table.props.columns)).toBe(true)
     expect(table.props.columns.length).toBe(6)
+    // The host puts a cell under the column whose `key` its `column` names; any other cell is not drawn.
+    const row = screen.byTestID('key-row-key-1')!
+    expect(row.children.flatMap(cell => typeof cell === 'string' ? [] : [cell.props.column]))
+      .toEqual(table.props.columns.map((column: { key?: string }) => column.key))
     expect(screen.byTestID('keys-project-picker')).toBeDefined()
 
     // Create a new key and verify one-time reveal + clipboard copy + disappear on Done

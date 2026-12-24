@@ -1,14 +1,9 @@
 <script client>
 import { createStudioApi, createStudioSession, getStudioCraft, NativeApiError, nativeInputText, signInStudio, studioHomeScreen, verifyStudioCode } from '../functions/native/session'
-import { desktopScheme, desktopTheme, onDesktopScheme, selectedTheme } from './desktop/appearance'
+import { studioAppearance } from './desktop/appearance'
 
-const scheme = state(desktopScheme())
-const lightThemeId = state(selectedTheme('light'))
-const darkThemeId = state(selectedTheme('dark'))
-const theme = derived(() => {
-  const s = scheme()
-  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
-})
+const look = studioAppearance()
+const theme = look.theme
 
 const session = createStudioSession()
 const api = createStudioApi(session)
@@ -94,14 +89,7 @@ const appTitle = onMac ? 'MapsHQ Studio' : 'MapsHQ'
 onMount(() => {
   if (!onMac)
     getStudioCraft()?.navigation.setOptions({ title: 'Sign in', tabBarHidden: true })
-  const stopScheme = onDesktopScheme((next) => {
-    scheme.set(next)
-    lightThemeId.set(selectedTheme('light'))
-    darkThemeId.set(selectedTheme('dark'))
-  })
-  onDestroy(() => {
-    stopScheme()
-  })
+  onDestroy(look.follow())
 })
 
 function openWebSignup(): void {
@@ -111,7 +99,7 @@ function openWebSignup(): void {
 }
 </script>
 
-<div data-native="SafeAreaView" class="flex flex-1 items-center justify-center p-8" :style="theme().canvas">
+<div data-native="SafeAreaView" class="flex-1 items-center justify-center p-8" :style="theme().canvas">
   <div data-native="View" class="flex flex-col gap-4 max-w-[400px] w-full p-7 rounded-[18px] border" :style="theme().card">
     <div data-native="View" class="flex flex-row items-center gap-3">
       <div data-native="View" class="shrink-0 h-[34px] w-[34px] rounded-[9px] border items-center justify-center" :style="theme().primary">

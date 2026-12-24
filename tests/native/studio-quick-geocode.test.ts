@@ -142,7 +142,6 @@ describe('MapsHQ menu-bar Quick Geocode (#136)', () => {
 /** The parts of `craft.desktop` the app script uses, behaving as Craft's host does. */
 function fakeHost(options: { hotkey?: string, taken?: boolean } = {}) {
   const calls: string[] = []
-  const posted: unknown[] = []
   let shown = false
   let accelerator = 'cmd+shift+space'
   let onShortcut: ((event: { id: string, accelerator: string }) => void) | undefined
@@ -153,7 +152,6 @@ function fakeHost(options: { hotkey?: string, taken?: boolean } = {}) {
       quit: async () => { calls.push('quit'); return true },
       closeWindow: async () => { calls.push('closeWindow') },
       openWindow: async (window: { name: string, route: string }) => { calls.push(`open ${window.name} ${window.route}`); return { name: window.name } },
-      post: async (message: unknown) => { posted.push(message); return true },
       onCommand: (callback: (id: string) => void) => { onCommand = callback; return () => { onCommand = undefined } },
       onGlobalShortcut: (callback: typeof onShortcut) => { onShortcut = callback; return () => { onShortcut = undefined } },
       shortcuts: {
@@ -174,7 +172,6 @@ function fakeHost(options: { hotkey?: string, taken?: boolean } = {}) {
   return {
     craft: craft as unknown as Parameters<typeof studioApp>[0],
     calls,
-    posted,
     isShown: () => shown,
     accelerator: () => accelerator,
     listening: () => Boolean(onShortcut || onCommand),
@@ -192,7 +189,7 @@ describe('MapsHQ Studio app script (#132, #136)', () => {
       app: join(ROOT, desktopConfig.macos!.nativeApp!),
     })
     expect(bundle.diagnostics.filter((d: { level?: string }) => d.level === 'error')).toEqual([])
-    expect(bundle.code).toContain('mapshq:open-section')
+    expect(bundle.code).toContain('open-studio')
   }, 30_000)
 
   it('opens Quick Geocode on the hotkey and closes it on the next press', async () => {
@@ -229,7 +226,6 @@ describe('MapsHQ Studio app script (#132, #136)', () => {
     for (const id of ids)
       await host.command(id)
     // Quit ends the app; closing the window would leave it running in the menu bar.
-    expect(host.calls).toEqual(['open main Main', 'open main Main', 'quit'])
-    expect(host.posted).toEqual([{ type: 'mapshq:open-section', section: 'Settings' }])
+    expect(host.calls).toEqual(['open main Main', 'open settings Settings', 'quit'])
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { BILLING_METER_OF } from '../../app/Billing/meter'
-import { buildEndpointBars, buildLinePath, SESSION_METERS, shapeUsageOverview, usagePeriodQuery } from '../../resources/functions/usage/series'
+import { buildLinePath, endpointBars, formatCount, SESSION_METERS, shapeUsageOverview, usagePeriodQuery } from '../../resources/functions/usage/series'
 
 describe('shared usage series shaping (#133)', () => {
   it('computes exact period totals, quota percentage, daily series, and endpoint bars', () => {
@@ -42,9 +42,35 @@ describe('shared usage series shaping (#133)', () => {
     expect(path.startsWith('M')).toBe(true)
     expect(path).toContain(' L')
 
-    const bars = buildEndpointBars(shaped.endpoints)
-    expect(bars).toHaveLength(6)
-    expect(bars.find(b => b.key === 'permanent')!.height).toBeGreaterThan(bars.find(b => b.key === 'reverse')!.height)
+    const bars = endpointBars(shaped.endpoints)
+    expect(bars.map(b => [b.key, b.width])).toEqual([
+      ['suggest', '40%'],
+      ['search', '80%'],
+      ['reverse', '20%'],
+      ['verify', '50%'],
+      ['permanent', '100%'],
+      ['other', '0%'],
+    ])
+  })
+
+  it('draws two lines on one scale when they share a top', () => {
+    const lowest = (path: string): number => Math.min(...[...path.matchAll(/ ([\d.]+)(?= L|$)/g)].map(m => Number(m[1])))
+    // y runs downwards: the line at the top of the chart is at the 12px padding.
+    expect(lowest(buildLinePath([50, 100], 100))).toBe(12)
+    expect(lowest(buildLinePath([25, 50], 100))).toBe(70)
+  })
+
+  it('keeps a barely used endpoint apart from an unused one', () => {
+    const bars = endpointBars([
+      { key: 'search', label: 'Search', count: 1_000_000 },
+      { key: 'reverse', label: 'Reverse', count: 1 },
+      { key: 'verify', label: 'Verify', count: 0 },
+    ])
+    expect(bars.map(b => b.width)).toEqual(['100%', '1%', '0%'])
+  })
+
+  it('groups the thousands of a count', () => {
+    expect([0, 999, 38_412, 1_000_000].map(formatCount)).toEqual(['0', '999', '38,412', '1,000,000'])
   })
 
   it('marks zero-usage accounts as empty', () => {

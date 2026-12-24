@@ -1,0 +1,181 @@
+<script client>
+import type { EndpointBar, ShapedUsageOverview, UsagePeriodOption, UsageReportInput } from '../../functions/usage/series'
+import { apiErrorText } from '../../functions/native/geocoding'
+import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../../functions/native/session'
+import { buildLinePath, endpointBars, formatCount, shapeUsageOverview, usagePeriodQuery } from '../../functions/usage/series'
+import { studioAppearance } from '../desktop/appearance'
+
+const look = studioAppearance()
+const theme = look.theme
+const session = createStudioSession()
+const api = createStudioApi(session, {
+  onUnauthorized: async () => {
+    await session.clear()
+    getStudioCraft()?.navigation.replace('SignIn')
+  },
+})
+
+const period = state<UsagePeriodOption>('this_period')
+const statusView = state<'loading' | 'ready' | 'empty' | 'error'>('loading')
+const errorText = state('')
+const overview = state<ShapedUsageOverview>(shapeUsageOverview({}))
+const requestsPath = state('')
+const sessionsPath = state('')
+
+const periodOptions = [
+  { label: 'This period', value: 'this_period' },
+  { label: 'Last period', value: 'last_period' },
+  { label: 'Last 30 days', value: 'last_30_days' },
+]
+
+const requestsStat = derived(() => formatCount(overview().requests))
+const sessionsStat = derived(() => formatCount(overview().sessions))
+const quotaStat = derived(() => `${overview().quotaPercent}%`)
+const planStat = derived(() => overview().planName)
+const bars = derived<EndpointBar[]>(() => endpointBars(overview().endpoints))
+
+let turn = 0
+
+/** Load a period; only the newest choice may draw, however the answers arrive. */
+async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> {
+  const mine = ++turn
+  statusView.set('loading')
+  errorText.set('')
+  try {
+    const data = await api.get<UsageReportInput>('/api/usage', { query: usagePeriodQuery(selected) })
+    if (mine !== turn)
+      return
+    const shaped = shapeUsageOverview(data)
+    overview.set(shaped)
+    if (shaped.isEmpty) {
+      requestsPath.set('')
+      sessionsPath.set('')
+      statusView.set('empty')
+      return
+    }
+    const top = Math.max(...shaped.daily.map(d => Math.max(d.requests, d.sessions)))
+    requestsPath.set(buildLinePath(shaped.daily.map(d => d.requests), top))
+    sessionsPath.set(buildLinePath(shaped.daily.map(d => d.sessions), top))
+    statusView.set('ready')
+  }
+  catch (err) {
+    if (mine !== turn)
+      return
+    errorText.set(apiErrorText(err, 'Unable to load usage data.'))
+    statusView.set('error')
+  }
+}
+
+function changePeriod(next: unknown): void {
+  const val = typeof next === 'string'
+    ? next
+    : String((next as { value?: unknown })?.value ?? 'this_period')
+  if (val === 'this_period' || val === 'last_period' || val === 'last_30_days') {
+    period.set(val)
+    void loadUsage(val)
+  }
+}
+
+onMount(() => {
+  onDestroy(look.follow())
+})
+
+onMount(async () => {
+  const craft = getStudioCraft()
+  // The companion app starts here: with no session it signs in first.
+  if (!await storedStudioSession(session)) {
+    craft?.navigation.replace('SignIn')
+    return
+  }
+  void loadUsage(period())
+  const stopLifecycle = craft?.lifecycle?.onStateChange((nextState: string) => {
+    if (nextState === 'active')
+      void loadUsage(period())
+  })
+  onDestroy(() => {
+    stopLifecycle?.()
+  })
+})
+</script>
+
+<div data-native="View" class="gap-6">
+  <div data-native="View" class="flex flex-row flex-wrap gap-4 items-center justify-between">
+    <span data-native="Text" testID="overview-title" class="font-bold text-2xl" :style="theme().text">Overview</span>
+    <div data-native="View" class="flex flex-row gap-3 items-center">
+      <div
+        data-native="Picker"
+        testID="overview-period"
+        :items="periodOptions"
+        :selectedValue="period()"
+        @change="changePeriod($event)"
+      ></div>
+      <button data-native="Button" type="button" testID="overview-refresh" @press="loadUsage(period())">Refresh</button>
+    </div>
+  </div>
+
+  <div data-native="ActivityIndicator" :if="statusView() === 'loading'" testID="overview-loading" :animating="true"></div>
+
+  <div data-native="View" :if="statusView() === 'error'" testID="overview-error" class="gap-2 p-4 border rounded-[10px]" :style="theme().dangerTint">
+    <span data-native="Text" class="font-semibold" :style="theme().alert">Could not load usage</span>
+    <span data-native="Text" testID="overview-error-message" class="text-sm" :style="theme().text" :text="errorText()"></span>
+    <button data-native="Button" type="button" testID="overview-retry" @press="loadUsage(period())">Try again</button>
+  </div>
+
+  <div data-native="View" :if="statusView() === 'empty'" testID="overview-empty" class="gap-2 p-6 border rounded-[10px]" :style="theme().card">
+    <span data-native="Text" class="font-semibold text-lg" :style="theme().text">No usage recorded yet</span>
+    <span data-native="Text" class="text-sm" :style="theme().secondary">Make your first request with a MapsHQ API key to see period totals and charts here.</span>
+  </div>
+
+  <div data-native="View" :if="statusView() === 'ready'" testID="overview-ready" class="gap-6">
+    <div data-native="View" class="flex flex-row flex-wrap gap-4">
+      <div data-native="View" class="flex-1 gap-1 p-4 min-w-[140px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="text-xs" :style="theme().secondary">Requests</span>
+        <span data-native="Text" testID="stat-requests" class="font-bold text-2xl" :style="theme().text" :text="requestsStat()"></span>
+      </div>
+      <div data-native="View" class="flex-1 gap-1 p-4 min-w-[140px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="text-xs" :style="theme().secondary">Sessions</span>
+        <span data-native="Text" testID="stat-sessions" class="font-bold text-2xl" :style="theme().text" :text="sessionsStat()"></span>
+      </div>
+      <div data-native="View" class="flex-1 gap-1 p-4 min-w-[140px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="text-xs" :style="theme().secondary">Quota used</span>
+        <span data-native="Text" testID="stat-quota" class="font-bold text-2xl" :style="theme().text" :text="quotaStat()"></span>
+      </div>
+      <div data-native="View" class="flex-1 gap-1 p-4 min-w-[140px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="text-xs" :style="theme().secondary">Plan</span>
+        <span data-native="Text" testID="stat-plan" class="font-bold text-2xl" :style="theme().text" :text="planStat()"></span>
+      </div>
+    </div>
+
+    <div data-native="View" class="flex flex-row flex-wrap gap-4 items-stretch">
+      <div data-native="View" class="flex-1 gap-3 p-4 min-w-[300px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="font-semibold text-base" :style="theme().text">Daily requests and sessions</span>
+        <div data-native="View" class="flex flex-row gap-4 items-center">
+          <div data-native="View" class="flex flex-row gap-2 items-center">
+            <div data-native="View" class="h-[8px] w-[8px] rounded-full" :style="{ backgroundColor: look.chartColors().requests }"></div>
+            <span data-native="Text" class="text-xs" :style="theme().secondary">Requests</span>
+          </div>
+          <div data-native="View" class="flex flex-row gap-2 items-center">
+            <div data-native="View" class="h-[8px] w-[8px] rounded-full" :style="{ backgroundColor: look.chartColors().sessions }"></div>
+            <span data-native="Text" class="text-xs" :style="theme().secondary">Sessions</span>
+          </div>
+        </div>
+        <svg testID="overview-timeseries-chart" viewBox="0 0 480 140" class="h-[140px] w-full">
+          <line x1="12" y1="128" x2="468" y2="128" :stroke="theme().strokeSubtle" stroke-width="1" />
+          <path testID="series-requests" :if="requestsPath()" :d="requestsPath()" fill="none" :stroke="look.chartColors().requests" stroke-width="2" />
+          <path testID="series-sessions" :if="sessionsPath()" :d="sessionsPath()" fill="none" :stroke="look.chartColors().sessions" stroke-width="2" />
+        </svg>
+      </div>
+
+      <div data-native="View" testID="overview-endpoint-chart" class="flex-1 gap-3 p-4 min-w-[300px] border rounded-[10px]" :style="theme().card">
+        <span data-native="Text" class="font-semibold text-base" :style="theme().text">Use by endpoint</span>
+        <div data-native="View" :for="bar in bars()" :key="bar.key" class="flex flex-row gap-3 h-[20px] items-center">
+          <span data-native="Text" class="text-xs w-[110px]" :style="theme().secondary" :text="bar.label"></span>
+          <div data-native="View" class="flex-1 h-[8px]">
+            <div data-native="View" :testID="'endpoint-bar-' + bar.key" class="h-[8px] rounded-[4px]" :style="{ width: bar.width, backgroundColor: look.chartColors().requests }"></div>
+          </div>
+          <span data-native="Text" class="font-semibold text-right text-xs w-[56px]" :style="theme().text" :text="formatCount(bar.count)"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,58 +1,55 @@
 <script client>
 import type { LaunchSplashFrame, LaunchSplashPhase } from '@stacksjs/stx/native/desktop'
 import { computeLaunchSplashVisuals, playLaunchSplash, takeLaunchSplash } from '@stacksjs/stx/native/desktop'
-import { createStudioApi, createStudioSession, getStudioCraft, signOutStudio } from '../functions/native/session'
-import { desktopScheme, desktopTheme, onDesktopScheme, onDesktopThemeMessage, selectedSidebarIconMode, selectedTheme, sidebarIconPath, sidebarIconStroke, sidebarIconFrameStyle, sidebarIconScreenStyle } from './desktop/appearance'
+import { createStudioApi, createStudioSession, getStudioCraft, openStudioSettings, SIGNED_OUT_MESSAGE, signOutStudio } from '../functions/native/session'
+import { setNativeAppearance, studioAppearance } from './desktop/appearance'
 
-const scheme = state(desktopScheme())
-const lightThemeId = state(selectedTheme('light'))
-const darkThemeId = state(selectedTheme('dark'))
-const iconMode = state(selectedSidebarIconMode())
-const theme = derived(() => {
-  const s = scheme()
-  return desktopTheme(s, s === 'dark' ? darkThemeId() : lightThemeId())
-})
+const look = studioAppearance()
+const { scheme, theme, themeId, iconMode, compactSidebar, sidebarPosition, showShortcutHints } = look
 
-type Section = 'Overview' | 'Keys' | 'Playground' | 'Settings'
+type Section = 'overview' | 'keys' | 'playground'
 
 const session = createStudioSession()
-const api = createStudioApi(session, {
-  onUnauthorized: async () => {
-    await session.clear()
-    getStudioCraft()?.navigation.replace('SignIn')
-  },
-})
+const api = createStudioApi(session)
 
-const activeSection = state<Section>('Overview')
+const activeSection = state<Section>('overview')
 const accountEmail = state('')
 const checking = state(true)
-const statusMessage = state('')
 
-const sections: Array<{ id: Section, label: string, description: string }> = [
-  { id: 'Overview', label: 'Overview', description: 'Current-period usage, quotas, and endpoint breakdown.' },
-  { id: 'Keys', label: 'Keys', description: 'Manage publishable and secret API keys.' },
-  { id: 'Playground', label: 'Playground', description: 'Live address autocomplete, native map, and ranking inspector.' },
-  { id: 'Settings', label: 'Settings', description: 'Account details, API host, and Quick Geocode preferences.' },
+const sections: Array<{ id: Section, label: string, key: string }> = [
+  { id: 'overview', label: 'Overview', key: '1' },
+  { id: 'keys', label: 'Keys', key: '2' },
+  { id: 'playground', label: 'Playground', key: '3' },
 ]
 
-const activeDescription = derived(() => sections.find(s => s.id === activeSection())?.description || '')
+// The host lays boxes out in document order only, so the sidebar is pinned to
+// its side and the pane inset by its width.
+const SIDEBAR_WIDTH = 220
+const onRight = derived(() => sidebarPosition() === 'right')
+const sidebarStyle = derived(() => (onRight() ? { right: 0 } : { left: 0 }))
+const paneStyle = derived(() => ({
+  ...theme().pane,
+  marginLeft: onRight() ? 8 : SIDEBAR_WIDTH,
+  marginRight: onRight() ? SIDEBAR_WIDTH : 8,
+  // macOS keeps the window buttons at the top left, whatever is under them.
+  paddingTop: onRight() ? 44 : 20,
+}))
+const rowStyle = derived(() => ({ height: compactSidebar() ? 28 : 34 }))
 
-function selectSection(section: Section): void {
-  activeSection.set(section)
-  statusMessage.set('')
+function openSection(id: string): void {
+  const next = sections.find(section => section.id === id)
+  if (next)
+    activeSection.set(next.id)
 }
 
-function openSectionScreen(section: Section): void {
-  activeSection.set(section)
-  if (section === 'Overview' || section === 'Keys' || section === 'Playground' || section === 'Settings')
-    getStudioCraft()?.navigation.push(section)
+function showSignIn(): void {
+  getStudioCraft()?.navigation.replace('SignIn')
 }
 
 async function handleSignOut(): Promise<void> {
   await signOutStudio(session, api)
-  getStudioCraft()?.navigation.replace('SignIn')
+  showSignIn()
 }
-
 
 const _initialLaunchSplash = takeLaunchSplash()
 const _splashPhase = state<LaunchSplashPhase>(_initialLaunchSplash ? 'full' : 'done')
@@ -81,6 +78,7 @@ const splash = derived(() => computeLaunchSplashVisuals({
   stageWidth: 249,
 }))
 const dashboardShellStyle = derived(() => splash().dashboardStyle(theme().canvas))
+
 onMount(() => {
   if (_splashPhase() === 'done')
     return
@@ -93,12 +91,16 @@ onMount(() => {
     })
   })
 })
+
 onMount(async () => {
+  onDestroy(look.follow())
+  void setNativeAppearance(look.appearanceMode())
+
   const craft = getStudioCraft()
   const existing = await session.get()
   if (!existing?.token) {
     checking.set(false)
-    craft?.navigation.replace('SignIn')
+    showSignIn()
     return
   }
 
@@ -113,99 +115,79 @@ onMount(async () => {
     },
     {
       label: 'Navigate',
-      items: [
-        { id: 'nav-overview', label: 'Overview', shortcut: 'cmd+1' },
-        { id: 'nav-keys', label: 'Keys', shortcut: 'cmd+2' },
-        { id: 'nav-playground', label: 'Playground', shortcut: 'cmd+3' },
-      ],
+      items: sections.map(section => ({ id: `nav-${section.id}`, label: section.label, shortcut: `cmd+${section.key}` })),
     },
   ])
 
   const stopCommand = craft?.desktop?.onCommand((id: string) => {
     if (id === 'sign-out')
       void handleSignOut()
-    else if (id === 'nav-overview')
-      selectSection('Overview')
-    else if (id === 'nav-keys')
-      selectSection('Keys')
-    else if (id === 'nav-playground')
-      selectSection('Playground')
+    else if (id.startsWith('nav-'))
+      openSection(id.slice('nav-'.length))
   })
 
-  // The app script (app.ts) answers Settings, from the app menu or the menu-bar item, by asking for the section.
-  const stopSection = craft?.desktop?.onMessage((message) => {
-    const { type, section } = (message ?? {}) as { type?: string, section?: Section }
-    if (type === 'mapshq:open-section' && section && sections.some(s => s.id === section))
-      openSectionScreen(section)
-  })
-
-  const stopScheme = onDesktopScheme((next) => {
-    scheme.set(next)
-    lightThemeId.set(selectedTheme('light'))
-    darkThemeId.set(selectedTheme('dark'))
-  })
-
-  const stopThemeMsg = onDesktopThemeMessage((msg) => {
-    if (msg.type === 'mapshq:theme') {
-      lightThemeId.set(selectedTheme('light'))
-      darkThemeId.set(selectedTheme('dark'))
-      iconMode.set(selectedSidebarIconMode())
-    }
+  // Signed out from the Settings window: this one has nothing left to show either.
+  const stopSignedOut = craft?.desktop?.onMessage((message) => {
+    if ((message as { type?: string } | null)?.type === SIGNED_OUT_MESSAGE)
+      showSignIn()
   })
 
   onDestroy(() => {
-    stopScheme()
-    stopThemeMsg()
     stopCommand?.()
-    stopSection?.()
+    stopSignedOut?.()
   })
 })
 </script>
 
 <DesktopWindow testID="mapshq-main">
-  <DesktopLayout :style="dashboardShellStyle()">
-    <DesktopSidebar testID="studio-sidebar" class="w-[220px] justify-between pb-[14px] pt-[44px] px-[12px]">
-      <View class="flex-col">
-        <View class="flex-row items-center justify-between mb-[12px] px-[8px]">
-          <Text class="font-bold text-[15px]" :style="theme().text" :text="'MapsHQ'" />
-        </View>
-        <DesktopSidebarList>
-          <DesktopSidebarItem
-            :for="s in sections"
-            :key="s.id"
-            :testID="'nav-' + s.id.toLowerCase()"
-            class="h-[34px]"
-            :style="activeSection() === s.id ? theme().selection : theme().plain"
-            @click="openSectionScreen(s.id)"
-          >
-            <View class="items-center justify-center shrink-0 h-[18px] w-[22px] rounded-[5px]" :style="sidebarIconFrameStyle(scheme(), (scheme() === 'dark' ? darkThemeId() : lightThemeId()), iconMode(), (activeSection() === s.id))">
-  <View class="items-center justify-center h-[14px] w-[18px] rounded-[3px]" :style="sidebarIconScreenStyle(scheme(), (scheme() === 'dark' ? darkThemeId() : lightThemeId()), iconMode(), (activeSection() === s.id))">
-    <svg :testID="'sidebar-icon-' + s.id.toLowerCase()" viewBox="8 5 24 24" class="h-[11px] w-[11px]">
-      <path :d="sidebarIconPath(s.id.toLowerCase())" fill="none" :stroke="sidebarIconStroke(scheme(), (scheme() === 'dark' ? darkThemeId() : lightThemeId()), iconMode(), (activeSection() === s.id))" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  </View>
-</View>
-            <DesktopSidebarLabel :style="activeSection() === s.id ? theme().text : theme().sidebarText" :text="s.label" />
-          </DesktopSidebarItem>
-        </DesktopSidebarList>
-      </View>
+  <DesktopLayout testID="studio-shell" :style="dashboardShellStyle()">
+    <DesktopSidebar testID="studio-sidebar" class="absolute bottom-0 top-0 justify-between pb-[14px] pt-[44px] px-[12px] w-[220px]" :style="sidebarStyle()">
+      <DesktopSidebarList testID="studio-navigation">
+        <DesktopSidebarItem
+          :for="s in sections"
+          :key="s.id"
+          :testID="'nav-' + s.id"
+          :accessibilityLabel="s.label"
+          :accessibilityState="{ selected: activeSection() === s.id }"
+          :style="{ ...(activeSection() === s.id ? theme().selection : theme().plain), ...rowStyle() }"
+          @click="openSection(s.id)"
+        >
+          <SidebarIcon :id="s.id" :scheme="scheme()" :themeId="themeId()" :mode="iconMode()" :active="activeSection() === s.id" />
+          <DesktopSidebarLabel class="flex-1" :style="activeSection() === s.id ? theme().text : theme().sidebarText" :text="s.label" />
+          <Text :if="showShortcutHints()" :testID="'hint-' + s.id" class="text-[11px]" :style="theme().secondary" :text="'⌘' + s.key" />
+        </DesktopSidebarItem>
+      </DesktopSidebarList>
+
+      <DesktopSidebarItem
+        testID="nav-settings"
+        accessibilityLabel="Settings"
+        :style="{ ...theme().plain, ...rowStyle() }"
+        @click="openStudioSettings()"
+      >
+        <SidebarIcon id="settings" :scheme="scheme()" :themeId="themeId()" :mode="iconMode()" />
+        <DesktopSidebarLabel class="flex-1" :style="theme().sidebarText" :text="'Settings'" />
+        <Text :if="showShortcutHints()" testID="hint-settings" class="text-[11px]" :style="theme().secondary" :text="'⌘,'" />
+      </DesktopSidebarItem>
     </DesktopSidebar>
 
-    <DesktopPane testID="studio-workspace" class="flex flex-1 gap-4 p-6" :style="theme().pane">
-      <div data-native="View" class="flex flex-row gap-3 items-center">
-        <span data-native="Text" testID="studio-brand" class="flex-1 font-bold text-lg" :style="theme().text">MapsHQ Studio</span>
-        <span data-native="Text" :if="accountEmail()" testID="studio-account" class="text-xs" :style="theme().secondary" :text="accountEmail()"></span>
+    <DesktopPane testID="studio-workspace" class="gap-4 pb-6 px-6" :style="paneStyle()">
+      <View class="flex-row gap-3 items-center shrink-0">
+        <Text testID="studio-brand" class="flex-1 font-medium text-[13px]" :style="theme().text" :text="'MapsHQ Studio'" />
+        <Text :if="accountEmail()" testID="studio-account" class="text-xs" :style="theme().secondary" :text="accountEmail()" />
         <button data-native="Button" type="button" testID="studio-signout" @press="handleSignOut()">Sign Out</button>
-      </div>
+      </View>
 
-      <div data-native="ActivityIndicator" :if="checking()" testID="studio-loading" :animating="true"></div>
+      <ActivityIndicator :if="checking()" testID="studio-loading" :animating="true" />
 
-      <div data-native="View" :if="!checking()" class="flex flex-1 gap-3">
-        <span data-native="Text" testID="studio-active-heading" class="font-bold text-2xl" :style="theme().text" :text="activeSection()"></span>
-        <span data-native="Text" testID="studio-active-desc" class="text-sm" :style="theme().secondary" :text="activeDescription()"></span>
-        <span data-native="Text" :if="statusMessage()" testID="studio-status" class="text-sm" :style="theme().link" :text="statusMessage()"></span>
-        <button data-native="Button" type="button" testID="studio-open-section" :text="'Open ' + activeSection()" @press="openSectionScreen(activeSection())"></button>
-      </div>
+      <ScrollView :if="!checking() && activeSection() === 'overview'" class="flex-1">
+        <UsagePanel />
+      </ScrollView>
+      <View :if="!checking() && activeSection() === 'keys'" class="flex-1">
+        <KeysPanel />
+      </View>
+      <View :if="!checking() && activeSection() === 'playground'" class="flex-1">
+        <PlaygroundPanel />
+      </View>
     </DesktopPane>
   </DesktopLayout>
   <NativeLaunchSplash :splash="splash()" baseBgClass="bg-[#0c2822]" :stageWidth="249" :wordmarkWidth="163" />

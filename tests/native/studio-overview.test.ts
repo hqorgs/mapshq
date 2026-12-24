@@ -76,9 +76,10 @@ describe('MapsHQ Studio native Overview screen (#133)', () => {
 
     await screen.waitFor(() => screen.byTestID('overview-ready') !== undefined, 'Overview ready state')
     expect(screen.ofType('WebView')).toEqual([])
-    expect(screen.ofType('Svg').length).toBeGreaterThanOrEqual(2)
     expect(screen.ofType('Path').length).toBeGreaterThanOrEqual(2)
-    expect(screen.ofType('Rect').length).toBe(6)
+    // Each endpoint's bar is as wide as its share of the busiest one.
+    expect(screen.byTestID('endpoint-bar-search')!.style.width).toBe('100%')
+    expect(screen.byTestID('endpoint-bar-reverse')!.style.width).toBe('0%')
     expect(screen.texts()).toContain('25,000')
     expect(screen.texts()).toContain('4,000')
     expect(screen.texts()).toContain('40%')

@@ -1,6 +1,6 @@
 /**
  * Usage chart shaping (#133): the `/api/usage` or `GET /v1/usage` report as
- * stats, days, endpoint bars and SVG coordinates. The web overview and the
+ * stats, days, endpoint bars and SVG paths. The web overview and the
  * native one add up days with the same `dailyTotals`, so they show the same
  * numbers.
  */
@@ -51,14 +51,8 @@ export interface ShapedUsageOverview {
   endpoints: EndpointBarItem[]
 }
 
-export interface SvgBarRect {
-  key: string
-  label: string
-  count: number
-  x: number
-  y: number
-  width: number
-  height: number
+export interface EndpointBar extends EndpointBarItem {
+  width: string
 }
 
 /**
@@ -161,11 +155,14 @@ export function shapeUsageOverview(report: UsageReportInput, now = new Date()): 
   }
 }
 
-/** Builds an SVG `<path d="...">` string for a numeric series. */
-export function buildLinePath(values: readonly number[], width = 480, height = 140, pad = 12): string {
+/**
+ * Builds an SVG `<path d="...">` string for a numeric series. `top` is the
+ * value at the top of the chart: lines drawn together must share one.
+ */
+export function buildLinePath(values: readonly number[], top = Math.max(0, ...values), width = 480, height = 140, pad = 12): string {
   if (values.length === 0)
     return ''
-  const maxVal = Math.max(1, ...values)
+  const maxVal = Math.max(1, top)
   const plotW = Math.max(1, width - pad * 2)
   const plotH = Math.max(1, height - pad * 2)
   const stepX = values.length > 1 ? plotW / (values.length - 1) : 0
@@ -177,28 +174,14 @@ export function buildLinePath(values: readonly number[], width = 480, height = 1
   }).join(' ')
 }
 
-/** Computes SVG `<rect>` geometry for the per-endpoint bar chart. */
-export function buildEndpointBars(endpoints: readonly EndpointBarItem[], width = 480, height = 140, pad = 12): SvgBarRect[] {
-  if (endpoints.length === 0)
-    return []
-  const maxVal = Math.max(1, ...endpoints.map(e => e.count))
-  const plotW = Math.max(1, width - pad * 2)
-  const plotH = Math.max(1, height - pad * 2)
-  const slotW = plotW / endpoints.length
-  const barW = Math.max(8, Math.round(slotW * 0.6))
+/** A whole count with its thousands grouped. Done here because the native host's `toLocaleString` groups nothing. */
+export function formatCount(count: number): string {
+  return String(Math.round(count)).replace(/\B(?=(?:\d{3})+$)/g, ',')
+}
 
-  return endpoints.map((e, idx) => {
-    const barH = Math.max(e.count > 0 ? 4 : 0, Math.round((e.count / maxVal) * plotH))
-    const x = Math.round(pad + idx * slotW + (slotW - barW) / 2)
-    const y = Math.round(pad + plotH - barH)
-    return {
-      key: e.key,
-      label: e.label,
-      count: e.count,
-      x,
-      y,
-      width: barW,
-      height: barH,
-    }
-  })
+/** Each endpoint with its bar's width, as a percentage of the busiest one. */
+export function endpointBars(endpoints: readonly EndpointBarItem[]): EndpointBar[] {
+  const most = Math.max(1, ...endpoints.map(e => e.count))
+  // A used endpoint always shows a sliver, so it never looks like an unused one.
+  return endpoints.map(e => ({ ...e, width: `${e.count > 0 ? Math.max(1, Math.round(e.count / most * 100)) : 0}%` }))
 }
