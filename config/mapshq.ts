@@ -878,7 +878,13 @@ const mapshq = {
     maxOverlays: 50,
     /** Images drawn at once, each in a worker; the rest wait their turn. */
     maxConcurrent: 2,
-    /** The wait and the drawing together; past it the answer is 503. */
+    /**
+     * Requests that may wait for a turn, and for how long. One more, or longer, is answered 503.
+     * With the drawing it stays under the server's limits: `server.idleTimeout` and 30 s at the proxy.
+     */
+    maxWaiting: 8,
+    waitMs: 18_000,
+    /** One drawing, counted from its turn; past it the answer is 503. */
     timeoutMs: 10_000,
     /** Finished images kept in memory (app/Static/cache.ts). */
     cache: { entries: 2000, bytes: 64 * 1024 * 1024, ttlSeconds: 86_400 },

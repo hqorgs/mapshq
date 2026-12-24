@@ -225,8 +225,8 @@ function styleFor(id: 'light' | 'dark', source: TileSource): DrawRequest['style'
  * caller's paths and markers, and the credit.
  *
  * A worker draws it (static-map.worker.ts), at most `static.maxConcurrent` at
- * once and for at most `static.timeoutMs`, so images never hold up the
- * typeahead. When a tile cannot be read the request is refused with 503: an
+ * once and for at most `static.timeoutMs` each, so images never hold up the
+ * typeahead; the next few wait in line. When a tile cannot be read the request is refused with 503: an
  * image with a hole in it would be cached for a day, and billed.
  */
 export async function renderStaticPng(req: StaticRenderRequest, options: TileReaderOptions = {}): Promise<StaticRenderResult> {
@@ -243,6 +243,8 @@ export async function renderStaticPng(req: StaticRenderRequest, options: TileRea
     paths: req.paths,
   }, {
     concurrency: config.mapshq.static.maxConcurrent,
+    maxWaiting: config.mapshq.static.maxWaiting,
+    waitMs: config.mapshq.static.waitMs,
     timeoutMs: config.mapshq.static.timeoutMs,
     readTile: (url, signal) => fetchTileBytes(url, { ...options, signal }),
   })

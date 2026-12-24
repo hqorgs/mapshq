@@ -4,6 +4,7 @@ import { createApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
+import { resolveServerTimeouts } from '@stacksjs/server'
 import { http } from '@stacksjs/testing'
 import png from '@stacksjs/ts-png'
 import { flushUsage } from '../../app/Billing/meter'
@@ -179,6 +180,48 @@ describe('drawing a static map (#165)', () => {
     }
     const next = await Promise.all([1, 2, 3, 4].map(() => renderStaticPng({ ...VIEW, style: 'light' })))
     expect(new Set(next.map(map => map.etag)).size).toBe(1)
+  })
+
+  it('does not count the wait for a turn as drawing time', async () => {
+    const limits = { ...config.mapshq.static }
+    const draw = (width: number) => renderStaticPng({ ...VIEW, style: 'light', width })
+    const started = performance.now()
+    await draw(301)
+    // Room for one drawing after another, but not for all of them.
+    config.mapshq.static.timeoutMs = Math.max(400, Math.ceil(performance.now() - started) * 3)
+    config.mapshq.static.maxConcurrent = 1
+    config.mapshq.static.maxWaiting = 20
+    try {
+      const maps = await Promise.all(Array.from({ length: 12 }, (_, index) => draw(310 + index)))
+      expect(maps.map(map => map.pixelWidth)).toEqual(Array.from({ length: 12 }, (_, index) => 310 + index))
+    }
+    finally {
+      Object.assign(config.mapshq.static, limits)
+    }
+  })
+
+  it('answers before the server or its proxy would close the connection', () => {
+    const { idleTimeout, proxyTimeoutMs } = resolveServerTimeouts(config.server)
+    const longest = config.mapshq.static.waitMs + config.mapshq.static.timeoutMs
+    expect(longest).toBeLessThan(idleTimeout * 1000)
+    expect(longest).toBeLessThan(proxyTimeoutMs)
+  })
+
+  it('refuses at once when the line is full, and later when a turn does not come', async () => {
+    const limits = { ...config.mapshq.static }
+    Object.assign(config.mapshq.static, { maxConcurrent: 1, maxWaiting: 1, waitMs: 1 })
+    try {
+      const [first, second, third] = await Promise.allSettled([350, 351, 352].map(width => renderStaticPng({ ...VIEW, style: 'light', width })))
+      expect(first!.status).toBe('fulfilled')
+      for (const refused of [second!, third!]) {
+        expect(refused.status).toBe('rejected')
+        expect((refused as PromiseRejectedResult).reason).toMatchObject({ code: 'unavailable', message: 'Too many static maps are being drawn', retryAfter: 5 })
+      }
+    }
+    finally {
+      Object.assign(config.mapshq.static, limits)
+    }
+    expect((await renderStaticPng({ ...VIEW, style: 'light' })).tiles).toBe(1)
   })
 })
 

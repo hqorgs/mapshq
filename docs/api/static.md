@@ -26,8 +26,11 @@ https://api.mapshq.org/v1/static/light/-122.2585,37.8025,11/600x400@2x.png?marke
 - `200` with `image/png`, `Cache-Control: public, max-age=86400` and an `ETag`; a request that sends
   it back as `If-None-Match` gets `304`.
 - `400 invalid_parameter` for a style, position or size it cannot draw.
-- `503 unavailable` when the map tiles cannot be read, or the image took longer than 10 seconds. An
-  image is never returned with part of the map missing, and a refusal is not billed.
+- `503 unavailable` with `Retry-After` when the map tiles cannot be read, the image took longer than
+  10 seconds to draw, or too many images were asked for at once. An image is never returned with part
+  of the map missing, and a refusal is not billed.
+- A few images can be asked for together: the next ones wait in line for up to 18 seconds, so give a
+  request at least 30. An image drawn before comes back at once.
 - Keys need the `tiles` scope. Billed as one request (`usage-metering.md`).
 
 The data's credit (licence row S43) is drawn in the bottom right corner and must stay visible.
@@ -43,5 +46,5 @@ another script are left out.
 `app/Static/Renderer.ts` reads the request and fetches tiles through the tiles Worker with
 `tiles.query.key`, as tilequery does (`tilequery.md`). `app/Static/draw.ts` draws them with ts-maps'
 `renderStaticMap`, letters the names from Inter's outlines, and turns the SVG into a PNG with ts-svg.
-It runs in a worker (`static-map.worker.ts`), two images at once (`static.maxConcurrent`), so images
-do not hold up address search. Tests compare it with the images in `tests/fixtures/static`.
+It runs in a worker (`static-map.worker.ts`), two images at once (`static.maxConcurrent`) with
+eight more in line (`static.maxWaiting`), so images do not hold up address search. Tests compare it with the images in `tests/fixtures/static`.

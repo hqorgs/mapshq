@@ -12,6 +12,14 @@ import type { ServerConfig } from '@stacksjs/types'
 export default {
   // Opt in after publishing the native Request model and migrating its table.
   captureRequests: false,
+
+  /**
+   * Seconds without a byte before the server closes a connection, also while
+   * the answer is still being made. A static map may wait and draw for 28
+   * (`mapshq.static`), and Bun's 10 would cut it off without an answer.
+   */
+  idleTimeout: 35,
+
   /**
    * **API Proxy**
    *

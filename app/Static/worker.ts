@@ -1,6 +1,8 @@
 /**
  * The main thread's side of `static-map.worker.ts` (#165): a few workers kept
- * for reuse, a queue in front of them, and a deadline that covers the wait.
+ * for reuse, a short queue in front of them, and a limit on the drawing itself.
+ * Waiting has its own limit: maps asked for together would otherwise use up
+ * their drawing time in the queue and fail one after another.
  */
 import type { DrawRequest } from './draw'
 import type { StaticWorkerReply, StaticWorkerRequest } from './static-map.worker'
@@ -8,6 +10,11 @@ import { ApiError } from '../Support/ApiError'
 
 export interface DrawOptions {
   concurrency: number
+  /** How many requests may wait for a turn; one more is refused at once. */
+  maxWaiting: number
+  /** How long a request waits for its turn. */
+  waitMs: number
+  /** How long one drawing may take, counted from its turn. */
   timeoutMs: number
   readTile: (url: string, signal: AbortSignal) => Promise<Uint8Array | null>
 }
@@ -28,25 +35,27 @@ function start(): Worker {
 const tooSlow = (timeoutMs: number): ApiError =>
   new ApiError('unavailable', `The map could not be drawn within ${timeoutMs / 1000} s`, { retryAfter: 5 })
 
-/** Wait for a turn, but no longer than the deadline. */
-async function turn(limit: number, deadline: AbortSignal, timeoutMs: number): Promise<void> {
-  if (busy < limit) {
+const tooBusy = (): ApiError =>
+  new ApiError('unavailable', 'Too many static maps are being drawn', { retryAfter: 5 })
+
+/** Take a turn, or wait for one in line. */
+async function turn({ concurrency, maxWaiting, waitMs }: DrawOptions): Promise<void> {
+  if (busy < Math.max(1, concurrency)) {
     busy++
     return
   }
+  if (queue.length >= maxWaiting)
+    throw tooBusy()
   await new Promise<void>((resolve, reject) => {
-    const expired = (): void => {
-      const at = queue.indexOf(go)
-      if (at >= 0)
-        queue.splice(at, 1)
-      reject(tooSlow(timeoutMs))
-    }
     // The turn passes straight from the drawing that ends, so `busy` stands.
     const go = (): void => {
-      deadline.removeEventListener('abort', expired)
+      clearTimeout(expiry)
       resolve()
     }
-    deadline.addEventListener('abort', expired, { once: true })
+    const expiry = setTimeout(() => {
+      queue.splice(queue.indexOf(go), 1)
+      reject(tooBusy())
+    }, waitMs)
     queue.push(go)
   })
 }
@@ -61,8 +70,8 @@ function release(): void {
 
 /** Draw in a worker. A tile that cannot be read ends the drawing with that tile's error. */
 export async function drawInWorker(request: DrawRequest, options: DrawOptions): Promise<{ png: Uint8Array, tiles: number }> {
+  await turn(options)
   const deadline = AbortSignal.timeout(options.timeoutMs)
-  await turn(Math.max(1, options.concurrency), deadline, options.timeoutMs)
   const worker = idle.pop() ?? start()
   const stop = new AbortController()
   let reusable = false
