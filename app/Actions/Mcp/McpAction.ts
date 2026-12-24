@@ -75,6 +75,7 @@ export default new Action({
 
   responses: {
     200: { description: 'MCP JSON-RPC 2.0 response' },
+    202: { description: 'MCP notification accepted; no body' },
     ...problemResponses('missing_key', 'scope_not_allowed', 'plan_not_entitled', 'invalid_parameter', 'unprocessable', 'internal_error'),
   },
 
@@ -223,6 +224,11 @@ export default new Action({
       })
 
       const result = await handleMcpRequest(rpc, sdk)
+      // A notification has no answer: Streamable HTTP acknowledges it with an empty 202.
+      if (!result) {
+        req._billable = 'none'
+        return new Response(null, { status: 202, headers: { 'Cache-Control': 'no-store' } })
+      }
       // Failed JSON-RPC calls or tool errors are never billed.
       if (result.error || (result.result && typeof result.result === 'object' && (result.result as { isError?: boolean }).isError))
         req._billable = 'none'

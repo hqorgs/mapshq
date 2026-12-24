@@ -214,6 +214,14 @@ describe('@mapshq/sdk (#186), mapshq CLI (#188), MCP Server (#189), Multi-langua
     const called = await callRes.json() as { result: { structuredContent: { results: unknown[] } } }
     expect(Array.isArray(called.result.structuredContent.results)).toBe(true)
 
+    // What every MCP client sends once connected: a notification has no answer, and a ping an empty one.
+    const headers = { 'X-MapsHQ-Key': apiKey }
+    const notified = await http.post('/v1/mcp', { body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers })
+    expect(notified.status).toBe(202)
+    expect(await notified.text()).toBe('')
+    const pinged = await http.post('/v1/mcp', { body: { jsonrpc: '2.0', id: 3, method: 'ping' }, headers })
+    expect(await pinged.json()).toEqual({ jsonrpc: '2.0', id: 3, result: {} })
+
     const evalSummary = await runMcpEval()
     expect(evalSummary.failed).toEqual([])
     expect(evalSummary.passed).toBe(evalSummary.total)

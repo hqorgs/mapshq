@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.build.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "paths": { "@mapshq/sdk": ["../sdk/dist/index.d.ts"] }
+  },
+  "include": ["./src"]
+}

@@ -1,13 +1,14 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
  * Stdio transport entrypoint for `@mapshq/mcp` (#189).
  * Reads newline-delimited JSON-RPC 2.0 requests from stdin and writes responses to stdout.
  */
 
-import type { JsonRpcRequest } from './server'
+import type { JsonRpcRequest } from './server.ts'
+import process from 'node:process'
 import { createInterface } from 'node:readline'
-import { createClient } from '../../sdk/src/index'
-import { handleMcpRequest } from './server'
+import { createClient } from '@mapshq/sdk'
+import { handleMcpRequest } from './server.ts'
 
 const key = process.env.MAPSHQ_KEY
 if (!key) {
@@ -27,7 +28,7 @@ for await (const line of rl) {
   try {
     const req = JSON.parse(trimmed) as JsonRpcRequest
     const res = await handleMcpRequest(req, client)
-    process.stdout.write(`${JSON.stringify(res)}\n`)
+    if (res) process.stdout.write(`${JSON.stringify(res)}\n`)
   }
   catch (err) {
     process.stdout.write(`${JSON.stringify({

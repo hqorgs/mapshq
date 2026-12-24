@@ -27,8 +27,8 @@ with your MapsHQ API key (`X-MapsHQ-Key`):
 {
   "mcpServers": {
     "mapshq": {
-      "command": "bunx",
-      "args": ["@mapshq/mcp"],
+      "command": "npx",
+      "args": ["-y", "@mapshq/mcp"],
       "env": {
         "MAPSHQ_KEY": "mapshq_sk_your_key"
       }

@@ -3,9 +3,34 @@
   "version": "0.1.0",
   "description": "Model Context Protocol (MCP) server exposing MapsHQ geocoding tools for AI agents.",
   "type": "module",
-  "main": "./src/server.ts",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
   "bin": {
-    "mapshq-mcp": "./src/stdio.ts"
+    "mapshq-mcp": "dist/stdio.js"
   },
-  "license": "MIT"
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@mapshq/sdk": "^0.1.0"
+  },
+  "license": "MIT",
+  "homepage": "https://mapshq.org/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hqorgs/mapshq.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/hqorgs/mapshq/issues"
+  }
 }

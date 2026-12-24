@@ -63784,6 +63784,9 @@
           "200": {
             "description": "MCP JSON-RPC 2.0 response"
           },
+          "202": {
+            "description": "MCP notification accepted; no body"
+          },
           "400": {
             "description": "Invalid parameter (invalid_parameter)",
             "content": {

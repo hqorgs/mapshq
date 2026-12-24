@@ -36,11 +36,11 @@ import type {
   UsageResponse,
   VerifyParams,
   VerifyResponse,
-} from './types'
-import { MapsHQError } from './errors'
+} from './types.ts'
+import { MapsHQError } from './errors.ts'
 
-export { MapsHQError } from './errors'
-export type * from './types'
+export { MapsHQError } from './errors.ts'
+export type * from './types.ts'
 
 const DEFAULT_BASE_URL = 'https://api.mapshq.org'
 

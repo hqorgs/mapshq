@@ -5,7 +5,7 @@
  * tools over both stdio (local agent use) and hosted Streamable HTTP (`POST /v1/mcp`).
  */
 
-import type { MapsHQClient, VerifyParams } from '../../sdk/src/index'
+import type { MapsHQClient, VerifyParams } from '@mapshq/sdk'
 
 export interface JsonRpcRequest {
   jsonrpc: '2.0'
@@ -258,8 +258,14 @@ export const MCP_TOOLS = [
   },
 ] as const
 
-export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient): Promise<JsonRpcResponse> {
-  const id = rpc.id ?? null
+/** The answer to a message, or `null` for a notification, which must not be answered. */
+export async function handleMcpRequest(rpc: JsonRpcRequest, client: MapsHQClient): Promise<JsonRpcResponse | null> {
+  if (rpc.id === undefined)
+    return null
+  const id = rpc.id
+
+  if (rpc.method === 'ping')
+    return { jsonrpc: '2.0', id, result: {} }
 
   if (rpc.method === 'initialize') {
     return {

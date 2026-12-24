@@ -158,8 +158,8 @@ describe('mapshq CLI (#188) against the real routes', () => {
 
 describe('MCP tools (#189) against the real routes', () => {
   const call = async (name: string, args: Record<string, unknown>) => {
-    const { result } = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, maps)
-    return result as { isError?: boolean, content: Array<{ text: string }>, structuredContent?: Record<string, any> }
+    const answer = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, maps)
+    return answer!.result as { isError?: boolean, content: Array<{ text: string }>, structuredContent?: Record<string, any> }
   }
 
   it('verifies an address given as its schema says', async () => {

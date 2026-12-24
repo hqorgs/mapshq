@@ -5,7 +5,7 @@
  * error handling for invalid inputs.
  */
 
-import { createClient } from '../sdk/src/index'
+import { createClient } from '@mapshq/sdk'
 import { handleMcpRequest, MCP_TOOLS } from './src/server'
 
 export interface McpEvalCase {
@@ -56,7 +56,7 @@ export async function runMcpEval(): Promise<{ total: number, passed: number, fai
 
   const failed: string[] = []
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 0, method: 'tools/list' }, sdk)
-  const listed = (listRes.result as { tools?: unknown[] } | undefined)?.tools ?? []
+  const listed = (listRes?.result as { tools?: unknown[] } | undefined)?.tools ?? []
   if (listed.length !== MCP_TOOLS.length) {
     failed.push(`tools/list mismatch: expected ${MCP_TOOLS.length}, got ${listed.length}`)
   }
@@ -70,7 +70,7 @@ export async function runMcpEval(): Promise<{ total: number, passed: number, fai
       method: 'tools/call',
       params: { name: tc.tool, arguments: tc.args },
     }, sdk)
-    const body = res.result as { isError?: boolean, structuredContent?: { ok?: boolean } } | undefined
+    const body = res?.result as { isError?: boolean, structuredContent?: { ok?: boolean } } | undefined
     if (tc.expectError) {
       if (!body?.isError) failed.push(`${tc.name}: expected isError=true`)
     }

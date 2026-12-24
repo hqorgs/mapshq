@@ -1,4 +1,4 @@
-import type { ProblemDetails } from './types'
+import type { ProblemDetails } from './types.ts'
 
 /**
  * Typed error mirroring MapsHQ's RFC 9457 Problem Details model (#63, #186).

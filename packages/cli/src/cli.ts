@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * `mapshq` CLI (#188): geocode, suggest, reverse, batch CSV, login and usage
  * built directly on `@mapshq/sdk`. Compiles to a standalone binary via
@@ -8,8 +7,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { createClient, MapsHQError } from '../../sdk/src/index'
-import type { BulkGeocodeItem, PlaceFeatureCollection, PlacesResponse, ResponseFormat, VerifiedAddress, VerifyParams } from '../../sdk/src/types'
+import process from 'node:process'
+import { createClient, MapsHQError } from '@mapshq/sdk'
+import type { BulkGeocodeItem, PlaceFeatureCollection, PlacesResponse, ResponseFormat, VerifiedAddress, VerifyParams } from '@mapshq/sdk'
 
 const KEYLESS_COMMANDS = new Set(['suggest', 'retrieve'])
 
@@ -442,12 +442,4 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     io.stderr(err instanceof Error ? err.message : String(err))
     return 1
   }
-}
-
-if (import.meta.main) {
-  const code = await runCli(process.argv.slice(2), {
-    stdout: s => console.log(s),
-    stderr: s => console.error(s),
-  })
-  process.exit(code)
 }

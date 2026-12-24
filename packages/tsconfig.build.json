@@ -1,0 +1,17 @@
+{
+  // How `bun run build:packages` compiles each package: the JavaScript Node
+  // runs and its declarations, with `./x.ts` imports written out as `./x.js`.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node"],
+    "typeRoots": ["../node_modules/@types"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true
+  }
+}

@@ -14,3 +14,5 @@ jobs:
           version: '0.11.231'
       - run: bun install --frozen-lockfile
       - run: bun test tests/feature/sdk-cli-mcp.test.ts
+      # Packs the SDK, the CLI and the MCP server, and runs them in Node as a customer would (#235).
+      - run: bun test tests/packages/packed.test.ts
