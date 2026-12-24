@@ -169,7 +169,27 @@ async function keystrokesToTop5(row: GoldenRow, search: GoldenSearch): Promise<n
   return found
 }
 
-export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenSearch, options: { keystrokes?: boolean } = {}): Promise<GoldenReport[]> {
+export interface EvaluateOptions {
+  /** Also find how much of each clean row has to be typed. Several more searches a row. */
+  keystrokes?: boolean
+  /** Rows searched at once. Default 1; the report is the same for any number. */
+  concurrency?: number
+  /** Called with each country's report as soon as it is done. */
+  onReport?: (report: GoldenReport) => void
+}
+
+/** `work` over every item, at most `limit` at once, with the answers in the items' order. */
+async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out = Array.from<R>({ length: items.length })
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
+    for (let i = next++; i < items.length; i = next++)
+      out[i] = await work(items[i]!)
+  }))
+  return out
+}
+
+export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenSearch, options: EvaluateOptions = {}): Promise<GoldenReport[]> {
   const byCountry = new Map<string, GoldenRow[]>()
   for (const row of rows) byCountry.set(row.country, [...(byCountry.get(row.country) ?? []), row])
   const reports: GoldenReport[] = []
@@ -177,8 +197,12 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
     const tally: Partial<Record<GoldenClass, { rows: number, at1: number, at5: number }>> = {}
     const failures: GoldenReport['failures'] = []
     const keystrokes: number[] = []
-    for (const row of list) {
-      const hits = await search({ q: row.q, proximity: row.proximity, countries: row.countries, types: row.types })
+    const answers = await mapLimited(list, options.concurrency ?? 1, async row => ({
+      row,
+      hits: await search({ q: row.q, proximity: row.proximity, countries: row.countries, types: row.types }),
+      typed: options.keystrokes && row.class === 'clean' ? await keystrokesToTop5(row, search) : null,
+    }))
+    for (const { row, hits, typed } of answers) {
       const rank = rankOf(hits, row)
       const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
       t.rows++
@@ -186,22 +210,21 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
       if (rank !== null && rank <= 5) t.at5++
       if (rank === null || rank > (row.maxRank ?? 1))
         failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned, expected: row.expectId ?? row.expectIds?.join(' or ') ?? row.expectText, got: hits.slice(0, 3).map(h => ({ id: h.id, text: h.text })) })
-      if (options.keystrokes && row.class === 'clean') {
-        const k = await keystrokesToTop5(row, search)
-        if (k !== null) keystrokes.push(k)
-      }
+      if (typed !== null) keystrokes.push(typed)
     }
     const byClass: GoldenReport['byClass'] = {}
     for (const [cls, t] of Object.entries(tally) as Array<[GoldenClass, { rows: number, at1: number, at5: number }]>)
       byClass[cls] = { rows: t.rows, recallAt1: t.at1 / t.rows, recallAt5: t.at5 / t.rows }
     keystrokes.sort((a, b) => a - b)
-    reports.push({
+    const report: GoldenReport = {
       country,
       byClass,
       medianKeystrokes: keystrokes.length ? keystrokes[Math.floor((keystrokes.length - 1) / 2)]! : null,
       failures,
       pinnedFailures: failures.filter(f => f.pinned).length,
-    })
+    }
+    reports.push(report)
+    options.onReport?.(report)
   }
   return reports
 }

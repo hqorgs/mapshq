@@ -33,6 +33,25 @@ describe('golden-query suite (#59)', () => {
     expect(us.medianKeystrokes).toBeGreaterThan(0)
   })
 
+  it('reports the same with several searches at once, never more than asked for, a country at a time', async () => {
+    const rows = expandRows(ROWS, 1)
+    const alone = await evaluateGolden(rows, search, { keystrokes: true })
+    let running = 0
+    let most = 0
+    const seen: string[] = []
+    const together = await evaluateGolden(rows, async (request) => {
+      most = Math.max(most, ++running)
+      await Bun.sleep(1)
+      const hits = await search(request)
+      running--
+      return hits
+    }, { keystrokes: true, concurrency: 4, onReport: report => seen.push(report.country) })
+    expect(together).toEqual(alone)
+    expect(most).toBeGreaterThan(1)
+    expect(most).toBeLessThanOrEqual(4)
+    expect(seen).toEqual(alone.map(report => report.country))
+  })
+
   it('generates the same typo variants from the same seed, never in numbers or first letters', () => {
     const a = typoVariant('1600 pennsylvania avenue', 7)
     expect(a).toBe(typoVariant('1600 pennsylvania avenue', 7))

@@ -79,13 +79,14 @@ jobs:
             --key "$LOADTEST_API_KEY" \
             --notify
 
-  # What the golden suite (#59) finds in the release people are searching, one
-  # request at a time: CI runs it on fixtures, the release gate on the builder.
+  # What the golden suite (#59) finds in the release people are searching: CI
+  # runs it on fixtures, the release gate on the builder. Some 41,000 requests,
+  # four at a time, so far fewer at once than the latency budget above sends.
   relevance:
     name: Recall on the live release
     if: ${{ vars.LOADTEST_BASE_URL != '' && (github.event.schedule == '0 5 * * 0' || inputs.relevance) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout Code

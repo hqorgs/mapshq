@@ -14,6 +14,7 @@ import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
+import type { GoldenReport } from '../Search/golden'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { GOLDEN_SAMPLE_MODES, sampleGoldenRows } from '../Search/goldenSampler'
 import { GOLDEN_BASELINE, GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
@@ -23,7 +24,13 @@ import { closeRuntime } from '../Search/runtime'
 const POI_FILE = join(GOLDEN_DIR, 'poi.jsonl')
 const POI_BASELINE = join(GOLDEN_DIR, 'poi-baseline.json')
 
-interface Options { country?: string, baseUrl?: string, key?: string, json?: boolean, sample?: string, mode?: string, seed?: string, pois?: boolean }
+interface Options { country?: string, baseUrl?: string, key?: string, concurrency?: string, json?: boolean, sample?: string, mode?: string, seed?: string, pois?: boolean }
+
+function printReport(r: GoldenReport): void {
+  const parts = Object.entries(r.byClass).map(([cls, s]) => `${cls} ${(s!.recallAt1 * 100).toFixed(1)}% @1, ${(s!.recallAt5 * 100).toFixed(1)}% @5 (${s!.rows})`)
+  log.info(`${r.country}: ${parts.join('; ')}; median keystrokes ${r.medianKeystrokes ?? 'n/a'}`)
+  for (const f of r.failures.slice(0, 10)) log.info(`  miss [${f.class}] ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}, expected ${f.expected ?? '-'}, got ${JSON.stringify(f.got?.map(h => h.text) ?? [])}`)
+}
 
 export default defineCommand((cli) => {
   cli
@@ -31,6 +38,7 @@ export default defineCommand((cli) => {
     .option('--country <code>', 'Only this country (tests/golden/<cc>.jsonl)')
     .option('--base-url <url>', 'Query a running API instead of this process')
     .option('--key <key>', 'X-MapsHQ-Key to send with --base-url (an internal, non-billable key)')
+    .option('--concurrency <n>', 'Rows searched at once with --base-url', { default: '4' })
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
     .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode, place', { default: 'address' })
@@ -63,7 +71,10 @@ export default defineCommand((cli) => {
         const rows = expandRows(clean, seed)
 
         const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key }) : await localSearch()
-        const reports = await evaluateGolden(rows, search, { keystrokes: true })
+        const concurrency = options.baseUrl ? Number(options.concurrency ?? 4) : 1
+        if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('--concurrency must be a whole number from 1 to 16')
+        // Printed as each country is done, so a run that is cut short still says what it found.
+        const reports = await evaluateGolden(rows, search, { keystrokes: true, concurrency, onReport: options.json ? undefined : printReport })
         const baselineFile = options.pois ? POI_BASELINE : GOLDEN_BASELINE
         const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}
         const verdict = judgeGolden(reports, config.mapshq.golden.thresholds, baseline, config.mapshq.golden.tolerance)
@@ -72,11 +83,6 @@ export default defineCommand((cli) => {
           console.log(JSON.stringify({ reports, verdict }, null, 2))
         }
         else {
-          for (const r of reports) {
-            const parts = Object.entries(r.byClass).map(([cls, s]) => `${cls} ${(s!.recallAt1 * 100).toFixed(1)}% @1, ${(s!.recallAt5 * 100).toFixed(1)}% @5 (${s!.rows})`)
-            log.info(`${r.country}: ${parts.join('; ')}; median keystrokes ${r.medianKeystrokes ?? 'n/a'}`)
-            for (const f of r.failures.slice(0, 10)) log.info(`  miss [${f.class}] ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}, expected ${f.expected ?? '-'}, got ${JSON.stringify(f.got?.map(h => h.text) ?? [])}`)
-          }
           for (const reason of verdict.reasons) log.error(reason)
         }
         process.exitCode = verdict.ok ? ExitCode.Success : ExitCode.FatalError
