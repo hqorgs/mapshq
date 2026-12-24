@@ -23,6 +23,7 @@ declare global {
   const selectedId: typeof autoImports.selectedId
   const typeahead: typeof autoImports.typeahead
   const NO_KEY_MESSAGE: typeof autoImports.NO_KEY_MESSAGE
+  const openStudioSettings: typeof autoImports.openStudioSettings
   const storedStudioSession: typeof autoImports.storedStudioSession
   const signInStudio: typeof autoImports.signInStudio
   const verifyStudioCode: typeof autoImports.verifyStudioCode
@@ -38,6 +39,7 @@ declare global {
   const nativeInputText: typeof autoImports.nativeInputText
   const DEFAULT_QUICK_GEOCODE_PREFS: typeof autoImports.DEFAULT_QUICK_GEOCODE_PREFS
   const QUICK_GEOCODE_SHORTCUT: typeof autoImports.QUICK_GEOCODE_SHORTCUT
+  const SIGNED_OUT_MESSAGE: typeof autoImports.SIGNED_OUT_MESSAGE
   const isNativeScreen: typeof autoImports.isNativeScreen
   const keychainSession: typeof autoImports.keychainSession
   const nativeApi: typeof autoImports.nativeApi
@@ -58,7 +60,8 @@ declare global {
   const formatPlanLabel: typeof autoImports.formatPlanLabel
   const shapeUsageOverview: typeof autoImports.shapeUsageOverview
   const buildLinePath: typeof autoImports.buildLinePath
-  const buildEndpointBars: typeof autoImports.buildEndpointBars
+  const formatCount: typeof autoImports.formatCount
+  const endpointBars: typeof autoImports.endpointBars
   const SESSION_METERS: typeof autoImports.SESSION_METERS
 }
 
