@@ -12,7 +12,7 @@ import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { budgetFailures, prefixStreams, runLoad, withContexts, withNumberedStreets } from '../Search/loadtest'
+import { budgetFailures, errorsAllowed, prefixStreams, runLoad, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -75,6 +75,7 @@ export default defineCommand((cli) => {
           queries,
           rps,
           durationSec,
+          stopAfterErrors: errorsAllowed(rps, durationSec) + 1,
           send: async (query) => {
             const url = new URL('/v1/suggest', options.baseUrl)
             url.searchParams.set('q', query.q)

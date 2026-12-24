@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
-import { budgetFailures, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
+import { budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -128,6 +128,46 @@ describe('load test (#61)', () => {
     expect(report.requests).toBe(10)
     expect(report.stages.tier1!.p50).toBe(1)
     expect(report.cache).toEqual({ hits: 8, misses: 2, hitRate: 0.8 })
+  })
+
+  it('stops once it has failed too often to pass, so visitors get the engine back (#262)', async () => {
+    let clock = 0
+    let sent = 0
+    const run = (stopAfterErrors: number | undefined, failFrom: number) => {
+      clock = 0
+      sent = 0
+      return runLoad({
+        queries: [{ q: 'a' }],
+        rps: 50,
+        durationSec: 120,
+        ...(stopAfterErrors === undefined ? {} : { stopAfterErrors }),
+        now: () => clock,
+        sleep: async (ms) => { clock += ms },
+        send: async () => {
+          sent++
+          if (sent > failFrom && sent % 2) throw new Error('reset')
+          return { status: sent > failFrom ? 503 : 200, serverTiming: 'tier1;dur=5' }
+        },
+      })
+    }
+    // 0.1% of 6,000: six may fail, the seventh settles it.
+    expect(errorsAllowed(50, 120)).toBe(6)
+    const stopped = await run(errorsAllowed(50, 120) + 1, 1000)
+    expect(sent).toBeGreaterThanOrEqual(1007)
+    expect(sent).toBeLessThan(1015)
+    expect(stopped).toMatchObject({ requests: sent, stoppedOf: 6000 })
+    const failures = budgetFailures(stopped, { p50: 20, p95: 60 })
+    expect(failures).toHaveLength(2)
+    expect(failures[1]).toStartWith(`stopped after ${sent} of 6000 requests`)
+
+    // Six failures, the last six: it runs to the end and passes.
+    const passed = await run(errorsAllowed(50, 120) + 1, 5994)
+    expect(sent).toBe(6000)
+    expect(passed.stoppedOf).toBeUndefined()
+    expect(budgetFailures(passed, { p50: 20, p95: 60 })).toEqual([])
+    // Without the option it sends them all.
+    await run(undefined, 0)
+    expect(sent).toBe(6000)
   })
 
   it('formats a LatencyBudgetExceeded notification with violations and stage timings', () => {

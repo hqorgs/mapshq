@@ -52,6 +52,8 @@ export interface LoadReport {
    * `MAPS_RESULT_CACHE_ENTRIES=0` to measure the pipeline alone.
    */
   cache: { hits: number, misses: number, hitRate: number }
+  /** Set when the run ended early (`stopAfterErrors`): the requests it would have sent. */
+  stoppedOf?: number
   /** Answered requests per band of the budgeted time (`server`, else `latency`), up to and including `leMs`; the last band has no end. */
   histogram: LatencyBand[]
 }
@@ -187,6 +189,12 @@ function percentiles(values: number[]): Percentiles {
   return { p50: percentile(s, 0.5), p95: percentile(s, 0.95), p99: percentile(s, 0.99) }
 }
 
+/** The share of requests that may fail in a run that passes. */
+const ERROR_BUDGET = 0.001
+
+/** No answer, or a 5xx. */
+const isError = (status: number): boolean => status === 0 || status >= 500
+
 export function summarize(samples: readonly LoadSample[], targetRps: number, elapsedMs: number): LoadReport {
   const stageNames = [...new Set(samples.flatMap(s => Object.keys(s.stages)))]
   const hits = samples.filter(s => s.cache === 'hit').length
@@ -199,7 +207,7 @@ export function summarize(samples: readonly LoadSample[], targetRps: number, ela
     rps: { target: targetRps, achieved: elapsedMs > 0 ? samples.length / (elapsedMs / 1000) : 0 },
     latency: percentiles(samples.map(s => s.ms)),
     server: timed.length ? percentiles(serverMs) : null,
-    errorRate: samples.length ? samples.filter(s => s.status === 0 || s.status >= 500).length / samples.length : 0,
+    errorRate: samples.length ? samples.filter(s => isError(s.status)).length / samples.length : 0,
     refusedRate: samples.length ? samples.filter(s => s.status === 429).length / samples.length : 0,
     stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
     cache: { hits, misses, hitRate: hits + misses ? hits / (hits + misses) : 0 },
@@ -213,8 +221,19 @@ export interface RunOptions {
   durationSec: number
   /** Sends one query and answers status and the `Server-Timing` header; status 0 for a network failure. */
   send: (query: LoadQuery) => Promise<{ status: number, serverTiming: string | null }>
+  /**
+   * Send no more once this many requests have failed (no answer, or a 5xx).
+   * A server that refuses searches refuses its visitors' too, so a run against
+   * one people use ends as soon as its verdict is certain (#262).
+   */
+  stopAfterErrors?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
+}
+
+/** The errors a run of this length may have and still pass; one more settles it. */
+export function errorsAllowed(rps: number, durationSec: number, errorRate = ERROR_BUDGET): number {
+  return Math.floor(Math.max(1, Math.round(rps * durationSec)) * errorRate)
 }
 
 /** Open-loop run: one request every `1000 / rps` ms for `durationSec`, cycling through `queries`. */
@@ -226,22 +245,30 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
   const interval = 1000 / options.rps
   const start = now()
   const inFlight: Array<Promise<LoadSample>> = []
+  let errors = 0
+  const stop = (): boolean => options.stopAfterErrors !== undefined && errors >= options.stopAfterErrors
   for (let i = 0; i < total; i++) {
     const due = start + i * interval
     const wait = due - now()
     if (wait > 0) await sleep(wait)
+    if (stop()) break
     const query = options.queries[i % options.queries.length]!
     const sent = now()
     inFlight.push(options.send(query).then(
       (r) => {
         const cache = parseCacheOutcome(r.serverTiming)
+        if (isError(r.status)) errors++
         return { ms: now() - sent, status: r.status, stages: parseServerTiming(r.serverTiming), ...(cache ? { cache } : {}) }
       },
-      () => ({ ms: now() - sent, status: 0, stages: {} }),
+      () => {
+        errors++
+        return { ms: now() - sent, status: 0, stages: {} }
+      },
     ))
   }
   const samples = await Promise.all(inFlight)
-  return summarize(samples, options.rps, now() - start)
+  const report = summarize(samples, options.rps, now() - start)
+  return samples.length < total ? { ...report, stoppedOf: total } : report
 }
 
 /** Reasons the run misses the budget; empty when it holds. */
@@ -251,7 +278,10 @@ export function budgetFailures(report: LoadReport, budget: { p50: number, p95: n
   const label = report.server ? 'server ' : ''
   if (latency.p50 >= budget.p50) out.push(`${label}p50 ${latency.p50.toFixed(1)} ms >= ${budget.p50} ms`)
   if (latency.p95 >= budget.p95) out.push(`${label}p95 ${latency.p95.toFixed(1)} ms >= ${budget.p95} ms`)
-  if (report.errorRate > (budget.errorRate ?? 0.001)) out.push(`error rate ${(report.errorRate * 100).toFixed(2)}% > ${((budget.errorRate ?? 0.001) * 100).toFixed(2)}%`)
+  const errors = budget.errorRate ?? ERROR_BUDGET
+  if (report.errorRate > errors) out.push(`error rate ${(report.errorRate * 100).toFixed(2)}% > ${(errors * 100).toFixed(2)}%`)
+  if (report.stoppedOf)
+    out.push(`stopped after ${report.requests} of ${report.stoppedOf} requests: it had already failed too often to pass, and visitors search on the same engine`)
   const refused = budget.refusedRate ?? 0.01
   if (report.refusedRate > refused)
     out.push(`${(report.refusedRate * 100).toFixed(2)}% refused by the rate limiter (> ${(refused * 100).toFixed(2)}%): the key's limit is under the load, so the run measured the limiter; use a key from \`buddy maps:internal-key\``)
