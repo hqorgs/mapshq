@@ -205,6 +205,11 @@ export default {
     sendOnRegister: true,
   },
 
+  /** The link that confirms a changed address lands on the page the change was asked for on (#258). */
+  emailChange: {
+    redirectTo: '/dashboard/settings/profile',
+  },
+
   /**
    * Social sign-in (#73): GitHub and Google, offered on the sign-in and
    * sign-up pages once their credentials are in config/services.ts.

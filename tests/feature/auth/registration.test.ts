@@ -10,6 +10,7 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { DEFAULT_PROJECT_NAME } from '../../../app/Listeners/Projects/CreateDefaultProject'
 import Project from '../../../app/Models/Project'
 import Team from '../../../app/Models/Team'
+import server from '../../../config/server'
 
 const { default: User } = await import('@stacksjs/defaults/app/Models/User.ts' as string) as { default: any }
 const { default: TeamMember } = await import('@stacksjs/defaults/app/Models/TeamMember.ts' as string) as { default: any }
@@ -124,6 +125,8 @@ describe('signing up (#71)', () => {
     expect(mail).toBeTruthy()
     link = new RegExp(`/verify-email/${user.id}/[0-9a-f]{64}`).exec(mailText(mail))?.[0] ?? ''
     expect(link).not.toBe('')
+    // The mail names the site, which must pass the link on to the API (#258).
+    expect(server.proxy.prefixes.some(prefix => link.startsWith(prefix))).toBe(true)
   })
 
   it('signs up a second person with the same name, whose personal team has the same name', async () => {

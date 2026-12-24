@@ -48,7 +48,9 @@ export default {
   proxy: {
     // `/auth/`: passkeys, and the pages a browser opens on this origin for a
     // social sign-in, `/auth/github` and the callback GitHub returns to (#73).
-    prefixes: ['/v1/', '/two-factor', '/auth/'],
+    // `/verify-email/` and `/email/change/`: the links we email to confirm an
+    // address (#258). `/email/verify`, where the first one lands, is a page.
+    prefixes: ['/v1/', '/two-factor', '/auth/', '/verify-email/', '/email/change/'],
     paths: ['/generate-two-factor-secret', '/enable-two-factor', '/disable-two-factor'],
   },
 

@@ -9,6 +9,8 @@ tested.
 Sign up at [mapshq.org/register](https://mapshq.org/register). Your account starts on the Free plan
 with a project ready for keys. No card is needed.
 
+Open the link we email you to confirm your address: keys can be created once it is confirmed.
+
 ## 2. Create keys
 
 Open [Dashboard → API keys](https://mapshq.org/dashboard/keys) and create two:
