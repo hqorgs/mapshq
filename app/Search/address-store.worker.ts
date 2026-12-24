@@ -135,7 +135,7 @@ function streetKey(release: number, country: string, postcode: string, name: str
  * zoom-16 quadkey `cell` table (#140), resolved against `street.hn` in the
  * same worker turn.
  */
-function reverseCells(release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string): ReverseCellHits {
+function reverseCells(release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, distinctStreets = false): ReverseCellHits {
   const { all, byName } = shardsFor(release)
   const pool = (country ? byName.get(country.toLowerCase()) : undefined) ?? all
   const candidates = pool.filter(s => s.cell)
@@ -151,6 +151,8 @@ function reverseCells(release: number, lat: number, lng: number, radiusMeters: n
       { lat, lng },
       radiusMeters,
       limit,
+      undefined,
+      distinctStreets,
     )
     for (const hit of found) raw.push({ shard, ...hit })
   }
@@ -166,7 +168,8 @@ function reverseCells(release: number, lat: number, lng: number, radiusMeters: n
     let entries = streetCache.get(cacheKey)
     if (!entries) {
       const row = item.shard.street.get(BigInt(item.streetId)) as { hn: Uint8Array } | null
-      if (!row) continue
+      // The builder writes both tables from one street, so this file is damaged: say so instead of finding nothing (#240).
+      if (!row) throw new Error(`addr-${item.shard.name}.sqlite: a cell names street ${item.streetId}, which the store does not hold`)
       entries = decodeStreet(row.hn, item.shard.sources).entries
       streetCache.set(cacheKey, entries)
     }
@@ -256,7 +259,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
           break
         }
-        reply({ type: 'reverseCells', req: msg.req, ...reverseCells(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.country) })
+        reply({ type: 'reverseCells', req: msg.req, ...reverseCells(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.country, msg.distinctStreets) })
         break
       case 'redirect': {
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {

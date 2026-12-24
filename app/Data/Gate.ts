@@ -9,7 +9,8 @@
  *   A country the build was asked for that has no data fails.
  * - **structure**: the manifest is valid for this code (versions included),
  *   every file it lists is present with its sha256, each country has its
- *   streets shard and Tier 2 store, and no street id names two streets.
+ *   streets shard and Tier 2 store, a sample of each store's addresses is
+ *   found at its own coordinates (#240), and no street id names two streets.
  * - **relevance**: the golden queries of every country in the release, run
  *   through the real suggest pipeline against the release itself (its
  *   Tier 1 documents loaded into an index on the builder, its Tier 2 files
@@ -33,6 +34,8 @@ import { goldenRowsFor } from '../Search/goldenSearch'
 import { loadRelease } from '../Search/release'
 import { suggestConfig } from '../Search/runtime'
 import { suggest } from '../Search/suggest'
+import { storeFileName } from '../Search/tier2/build'
+import { cellProblem } from '../Search/tier2/checkCells'
 import { shardOf } from './Clustering'
 import { manifestProblems, verifyRelease } from './Manifest'
 
@@ -169,6 +172,18 @@ export async function checkStructure(dir: string, manifest: ReleaseManifest, exp
       problems.push(`${countryName(country)} has no streets shard (streets-${shardOf(country)}.jsonl.zst).`)
     if (!files.has(`addr:${country.toLowerCase()}`))
       problems.push(`${countryName(country)} has no Tier 2 store (addr-${country.toLowerCase()}.sqlite), so it would answer at street level only.`)
+  }
+  // Only a release whose files are what the manifest says is worth reading.
+  if (problems.length) return problems
+  for (const { kind, shard } of manifest.files) {
+    if (kind !== 'addr' || !shard) continue
+    try {
+      const problem = cellProblem(join(dir, storeFileName(shard)))
+      if (problem) problems.push(`${countryName(shard.toUpperCase())}: ${problem}`)
+    }
+    catch (error) {
+      problems.push(`${countryName(shard.toUpperCase())}: ${storeFileName(shard)} cannot be read (${error instanceof Error ? error.message : String(error)}).`)
+    }
   }
   return problems
 }

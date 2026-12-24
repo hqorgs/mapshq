@@ -174,6 +174,47 @@ async function sha256(file: string): Promise<string> {
   return hasher.digest('hex')
 }
 
+/**
+ * A store file open for writing. `safeIntegers`, because a street id is a full
+ * 63-bit integer: read back as a JavaScript number it is rounded to another
+ * street's id, or to none (#240).
+ */
+function openForWriting(path: string, create = false): Database {
+  return new Database(path, { create, readwrite: true, strict: true, safeIntegers: true })
+}
+
+/** Moves the points staged in `cell_stage` into `cell`, one packed blob per quadkey, and drops the staging table. Returns the number of cells. */
+function writeCells(db: Database): number {
+  const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
+  const staged = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
+  let cells = 0
+  let quadkey = -1
+  let bucket: CellEntry[] = []
+  const flush = (): void => {
+    if (!bucket.length) return
+    insertCell.run(quadkey, encodeCellBlob(quadkey, bucket))
+    bucket = []
+    if (++cells % 20_000 === 0) {
+      db.run('COMMIT')
+      db.run('BEGIN')
+    }
+  }
+  db.run('BEGIN')
+  for (const row of staged.iterate() as Iterable<{ quadkey: bigint, street_id: bigint, hn_index: bigint, lat_e6: bigint, lng_e6: bigint }>) {
+    if (Number(row.quadkey) !== quadkey) {
+      flush()
+      quadkey = Number(row.quadkey)
+    }
+    bucket.push({ streetId: row.street_id, hnIndex: Number(row.hn_index), latE6: Number(row.lat_e6), lngE6: Number(row.lng_e6) })
+  }
+  flush()
+  db.run('COMMIT')
+  insertCell.finalize()
+  staged.finalize()
+  db.run('DROP TABLE cell_stage')
+  return cells
+}
+
 /** Build one store file. Replaces an existing file of the same shard. */
 export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> | Iterable<StreetAddresses>, options: BuildAddressStoreOptions): Promise<BuildAddressStoreResult> {
   const verify = options.verify ?? true
@@ -187,7 +228,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     if (existsSync(f)) rmSync(f)
   }
 
-  const db = new Database(path, { create: true, readwrite: true, strict: true })
+  const db = openForWriting(path, true)
   const sources: string[] = []
   const sourceIds = new Map<string, number>()
   const sourceId = (slug: string): number => {
@@ -333,43 +374,8 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     addCellPoint?.finalize()
     streetKeyCount = Number((db.query('SELECT count(*) AS n FROM street_key').get() as { n: number | bigint }).n)
 
-    if (buildCells) {
-      const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
-      const stageRows = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
-      let currentQk = -1
-      let bucket: CellEntry[] = []
-      let pendingCells = 0
-      db.run('BEGIN')
-      for (const row of stageRows.iterate() as Iterable<{ quadkey: number | bigint, street_id: number | bigint, hn_index: number | bigint, lat_e6: number | bigint, lng_e6: number | bigint }>) {
-        const qk = Number(row.quadkey)
-        if (qk !== currentQk) {
-          if (bucket.length) {
-            insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
-            cellCount++
-            if (++pendingCells === 20_000) {
-              db.run('COMMIT')
-              db.run('BEGIN')
-              pendingCells = 0
-            }
-          }
-          currentQk = qk
-          bucket = []
-        }
-        bucket.push({
-          streetId: BigInt(row.street_id),
-          hnIndex: Number(row.hn_index),
-          latE6: Number(row.lat_e6),
-          lngE6: Number(row.lng_e6),
-        })
-      }
-      if (bucket.length) {
-        insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
-        cellCount++
-      }
-      db.run('COMMIT')
-      insertCell.finalize()
-      db.run('DROP TABLE cell_stage')
-    }
+    if (buildCells)
+      cellCount = writeCells(db)
 
     if (options.postcodes) {
       db.run(`CREATE TABLE postcode (
@@ -494,7 +500,7 @@ ON CONFLICT (code) DO UPDATE SET
  * building cells as a separate pipeline stage.
  */
 export async function populateCells(filePath: string): Promise<{ cells: number, points: number, bytes: number }> {
-  const db = new Database(filePath, { readwrite: true, strict: true })
+  const db = openForWriting(filePath)
   let cellCount = 0
   let pointCount = 0
   try {
@@ -510,8 +516,8 @@ export async function populateCells(filePath: string): Promise<{ cells: number, 
     const streetRows = db.query('SELECT id, hn FROM street ORDER BY id')
     let pending = 0
     db.run('BEGIN')
-    for (const row of streetRows.iterate() as Iterable<{ id: number | bigint, hn: Uint8Array }>) {
-      const sid = BigInt(row.id)
+    for (const row of streetRows.iterate() as Iterable<{ id: bigint, hn: Uint8Array }>) {
+      const sid = row.id
       const decoded = decodeStreet(row.hn)
       for (let hnIndex = 0; hnIndex < decoded.entries.length; hnIndex++) {
         const e = decoded.entries[hnIndex]!
@@ -529,41 +535,7 @@ export async function populateCells(filePath: string): Promise<{ cells: number, 
     db.run('COMMIT')
     addCellPoint.finalize()
 
-    const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
-    const stageRows = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
-    let currentQk = -1
-    let bucket: CellEntry[] = []
-    let pendingCells = 0
-    db.run('BEGIN')
-    for (const row of stageRows.iterate() as Iterable<{ quadkey: number | bigint, street_id: number | bigint, hn_index: number | bigint, lat_e6: number | bigint, lng_e6: number | bigint }>) {
-      const qk = Number(row.quadkey)
-      if (qk !== currentQk) {
-        if (bucket.length) {
-          insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
-          cellCount++
-          if (++pendingCells === 20_000) {
-            db.run('COMMIT')
-            db.run('BEGIN')
-            pendingCells = 0
-          }
-        }
-        currentQk = qk
-        bucket = []
-      }
-      bucket.push({
-        streetId: BigInt(row.street_id),
-        hnIndex: Number(row.hn_index),
-        latE6: Number(row.lat_e6),
-        lngE6: Number(row.lng_e6),
-      })
-    }
-    if (bucket.length) {
-      insertCell.run(currentQk, encodeCellBlob(currentQk, bucket))
-      cellCount++
-    }
-    db.run('COMMIT')
-    insertCell.finalize()
-    db.run('DROP TABLE cell_stage')
+    cellCount = writeCells(db)
     db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (\'cells\', ?)', [String(cellCount)])
     db.run('PRAGMA journal_mode = DELETE')
   }
@@ -602,7 +574,7 @@ export async function populateStreetGeometry(
   filePath: string,
   geometries: AsyncIterable<{ streetId: bigint, points: readonly LatLng[] }> | Iterable<{ streetId: bigint, points: readonly LatLng[] }>,
 ): Promise<{ geometries: number, bytes: number }> {
-  const db = new Database(filePath, { readwrite: true, strict: true })
+  const db = openForWriting(filePath)
   let count = 0
   try {
     db.run('PRAGMA journal_mode = OFF')

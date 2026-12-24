@@ -1,5 +1,6 @@
+import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { shardOf } from '../../app/Data/Clustering'
@@ -82,6 +83,38 @@ describe('release gate: structure (#40)', () => {
       expect.stringContaining('France (FR) has no streets shard'),
       expect.stringContaining('France (FR) has no Tier 2 store (addr-fr.sqlite)'),
     ])
+  })
+})
+
+describe('release gate: reverse geocoding (#240)', () => {
+  it('refuses a store whose addresses are not found at their own coordinates', async () => {
+    const file = join(dir, 'addr-de.sqlite')
+    const intact = readFileSync(file)
+    const db = new Database(file)
+    db.run('DELETE FROM cell')
+    db.close()
+    try {
+      expect(await checkStructure(dir, await manifestOf(), ['DE'])).toEqual([
+        expect.stringMatching(/^Germany \(DE\): (\d+) of \1 sampled addresses are not found at their own coordinates/),
+      ])
+    }
+    finally {
+      writeFileSync(file, intact)
+    }
+  })
+})
+
+describe('release gate: an unreadable store', () => {
+  it('is refused by name', async () => {
+    const file = join(dir, 'addr-de.sqlite')
+    const intact = readFileSync(file)
+    writeFileSync(file, 'not a database')
+    try {
+      expect(await checkStructure(dir, await manifestOf(), ['DE'])).toEqual([expect.stringContaining('Germany (DE): addr-de.sqlite cannot be read')])
+    }
+    finally {
+      writeFileSync(file, intact)
+    }
   })
 })
 

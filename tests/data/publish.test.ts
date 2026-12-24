@@ -43,7 +43,7 @@ async function assembled(release: string, addressPoints: number) {
   const dir = join(root, release)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `streets-${shardOf('LU')}.jsonl`), '{"id":"1"}\n{"id":"2"}\n')
-  writeFileSync(join(dir, 'addr-lu.sqlite'), `tier 2 of ${release}`)
+  await buildAddressStore([{ id: 6871826377820123061n, addresses: [{ houseNumber: '10', placement: 'rooftop', latE6: fromDegrees(49.6117), lngE6: fromDegrees(6.13), postcode: 'L-1660', source: 'overture-lu' }] }], { outDir: dir, shard: 'lu', release, verify: true })
   writeFileSync(join(dir, 'addr-lu.manifest.json'), JSON.stringify({ addresses: addressPoints }))
   const build = await IndexBuild.create({ release, status: 'emitting', startedAt: new Date().toISOString() })
   await CountryCoverage.create({ index_build_id: build.id, country: 'LU', addressPoints, interpolated: 0, streets: 2, places: 0, postcodes: 0, level: 'rooftop', sources: JSON.stringify(['overture-lu']) })

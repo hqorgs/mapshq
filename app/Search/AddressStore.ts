@@ -169,7 +169,7 @@ export type WorkerRequest =
   | { type: 'postcodeAddresses', req: number, release: number, code: string, country: string, limit: number, offset: number, deadlineEpochMs?: number }
   | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
   | { type: 'streetKey', req: number, release: number, country: string, postcode: string, name: string, deadlineEpochMs?: number }
-  | { type: 'reverseCells', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, deadlineEpochMs?: number }
+  | { type: 'reverseCells', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, distinctStreets?: boolean, deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
@@ -420,7 +420,7 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string } | { type: 'reverseCells', lat: number, lng: number, radiusMeters: number, limit: number, country?: string }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string } | { type: 'reverseCells', lat: number, lng: number, radiusMeters: number, limit: number, country?: string, distinctStreets?: boolean }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
@@ -492,9 +492,10 @@ export class AddressStore {
 
   /**
    * Nearest address points within `options.radiusMeters` of `point` from the
-   * Tier 2 zoom-16 quadkey `cell` table (#140). Runs in one worker turn.
+   * Tier 2 zoom-16 quadkey `cell` table (#140). Runs in one worker turn. With
+   * `distinctStreets`, the nearest address of each of the nearest streets.
    */
-  async lookupReverseCells(point: LatLng, options: { radiusMeters: number, limit: number, country?: string }): Promise<ReverseCellLookup> {
+  async lookupReverseCells(point: LatLng, options: { radiusMeters: number, limit: number, country?: string, distinctStreets?: boolean }): Promise<ReverseCellLookup> {
     const result = await this.request({
       type: 'reverseCells',
       lat: point.lat,
@@ -502,6 +503,7 @@ export class AddressStore {
       radiusMeters: options.radiusMeters,
       limit: options.limit,
       ...(options.country ? { country: options.country } : {}),
+      ...(options.distinctStreets ? { distinctStreets: true } : {}),
     })
     if ('status' in result) return result
     if (result.reply.type !== 'reverseCells') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }

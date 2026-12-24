@@ -21389,6 +21389,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -21476,6 +21479,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -21566,6 +21572,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -21656,6 +21665,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -21743,6 +21755,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           }
@@ -68700,6 +68715,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -68787,6 +68805,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -68877,6 +68898,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -68967,6 +68991,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           },
@@ -69054,6 +69081,9 @@
             "headers": {
               "X-MapsHQ-Precision": {
                 "description": "Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`"
+              },
+              "X-MapsHQ-Degraded": {
+                "description": "`1` when the address store could not be read and the result may be coarser than usual"
               }
             }
           }

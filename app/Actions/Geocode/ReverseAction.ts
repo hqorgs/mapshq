@@ -1,5 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { getTraceId } from '@stacksjs/router'
 import { schema } from '@stacksjs/validation/runtime'
 import { parseInclude, withIncludes } from '../../Search/Lookup/include'
@@ -34,6 +35,7 @@ export default new Action({
   },
   responseHeaders: {
     'X-MapsHQ-Precision': { description: 'Precision achieved for this response: `poi` (with `types=poi`), `address`, `street`, `postcode`, or `place`' },
+    'X-MapsHQ-Degraded': { description: '`1` when the address store could not be read and the result may be coarser than usual' },
   },
 
   async handle(request) {
@@ -65,7 +67,7 @@ export default new Action({
           throw invalidParameter('radius', `radius must be a number from 1 to ${reverseCfg.maxRadiusMeters}`)
       }
 
-      const { precision, ...body } = await reverse(point, geo.limit, await reverseDeps(), {
+      const { precision, degraded, ...body } = await reverse(point, geo.limit, await reverseDeps(), {
         ...DEFAULT_REVERSE_CONFIG,
         radiusMeters,
         streetFallbackMeters: reverseCfg.streetFallbackMeters,
@@ -77,8 +79,12 @@ export default new Action({
       const headers = new Headers({
         'Content-Type': 'application/json',
         'X-MapsHQ-Precision': precision,
-        'Cache-Control': 'private, max-age=300',
+        'Cache-Control': degraded ? 'no-store' : 'private, max-age=300',
       })
+      if (degraded) {
+        headers.set('X-MapsHQ-Degraded', '1')
+        log.warn(`[reverse] the address store did not answer (${degraded})`)
+      }
       const release = activeRelease()
       if (release)
         headers.set('X-MapsHQ-Release', release.id)

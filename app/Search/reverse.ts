@@ -6,8 +6,11 @@
  *    Tier 2 zoom-16 quadkey `cell` table (`AddressStore.lookupReverseCells`),
  *    resolved against Tier 1 street documents by id. Typesense is not searched
  *    by geo sort for addresses.
- * 2. Nearest street centroid within `max(radiusMeters, streetFallbackMeters)`
- *    when no address point is inside the radius (or when `types` omits `address`).
+ * 2. Nearest street within `max(radiusMeters, streetFallbackMeters)` when no
+ *    address point is inside the radius (or when `types` omits `address`): by
+ *    its nearest address in the same cells, else by its centroid. Typesense
+ *    cannot sort streets by distance, so in a dense city its nearest centroid
+ *    is only a guess among the important ones (#240).
  *    A district, region or country is never the nearest thing to a point: it is what the point lies in,
  *    which `include=boundaries` answers. Asking for only those types finds nothing.
  * 3. Nearest postcode when `types` explicitly asks for `postcode`.
@@ -18,7 +21,7 @@
  * `street`, `postcode`, or `place`) for the `X-MapsHQ-Precision` header.
  */
 
-import type { AddressStore } from './AddressStore'
+import type { AddressStore, ReverseCellAddress } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { ResultType } from './params'
 import type { LatLng, StreetIndex } from './StreetIndex'
@@ -60,6 +63,8 @@ export interface ReverseDeps {
 
 export interface ReverseEnvelope extends ResultEnvelope {
   precision: ReversePrecision
+  /** Why the address store could not be asked, when it could not: the answer may be coarser than the data allows. */
+  degraded?: string
 }
 
 function allows(types: readonly ResultType[] | undefined, kind: ResultType): boolean {
@@ -75,6 +80,16 @@ export async function reverse(
   const radiusMeters = config.radiusMeters ?? DEFAULT_REVERSE_CONFIG.radiusMeters!
   const streetFallbackMeters = config.streetFallbackMeters ?? DEFAULT_REVERSE_CONFIG.streetFallbackMeters!
   const formatOpts = config.language ? { language: config.language } : {}
+  let degraded: string | undefined
+  /** The addresses (or, for `distinctStreets`, one per street) around the point; none when the store cannot say. */
+  const nearbyAddresses = async (meters: number, distinctStreets: boolean): Promise<ReverseCellAddress[]> => {
+    if (!deps.store || typeof deps.store.lookupReverseCells !== 'function') return []
+    const lookup = await deps.store.lookupReverseCells(point, { radiusMeters: meters, limit, ...(distinctStreets ? { distinctStreets } : {}) })
+    if (lookup.status === 'ok') return lookup.supported ? lookup.hits : []
+    degraded = lookup.detail ? `${lookup.reason}: ${lookup.detail}` : lookup.reason
+    return []
+  }
+  const answer = (envelope: ReverseEnvelope): ReverseEnvelope => degraded ? { ...envelope, degraded } : envelope
 
   // 0. Points of interest (#145), only when `types` names them: the nearest places within the street fallback radius.
   if (config.types?.includes('poi')) {
@@ -96,15 +111,15 @@ export async function reverse(
   }
 
   // 1. Address-level reverse geocoding from Tier 2 quadkey cells (#140).
-  if (allows(config.types, 'address') && deps.store && typeof deps.store.lookupReverseCells === 'function') {
-    const cellLookup = await deps.store.lookupReverseCells(point, { radiusMeters, limit })
-    if (cellLookup.status === 'ok' && cellLookup.supported && cellLookup.hits.length > 0) {
-      const uniqueIds = [...new Set(cellLookup.hits.map(h => h.streetId))]
+  if (allows(config.types, 'address')) {
+    const hits = await nearbyAddresses(radiusMeters, false)
+    if (hits.length > 0) {
+      const uniqueIds = [...new Set(hits.map(h => h.streetId))]
       const docs = await deps.index.get(uniqueIds)
       const byId = new Map(docs.map(d => [d.id, d]))
       const sources = new Set<string>()
       const candidates: ResultCandidate[] = []
-      for (const hit of cellLookup.hits) {
+      for (const hit of hits) {
         const doc = byId.get(hit.streetId)
         if (!doc) continue
         const source = hit.source || doc.source || 'mapshq'
@@ -130,18 +145,21 @@ export async function reverse(
         })
       }
       if (candidates.length > 0) {
-        return {
+        return answer({
           ...formatResults(candidates, deps.attribution([...sources]), formatOpts),
           precision: 'address',
-        }
+        })
       }
     }
   }
 
-  // 2. Street centroid fallback when no address is inside the radius.
+  // 2. Street fallback when no address is inside the radius.
   if (allows(config.types, 'street')) {
     const streetRadius = Math.max(radiusMeters, streetFallbackMeters)
-    const streetHits = await deps.index.nearest({ point, kinds: ['street'], maxMeters: streetRadius, limit })
+    const addressed = await nearbyAddresses(streetRadius, true)
+    const documents = new Map((addressed.length ? await deps.index.get(addressed.map(a => a.streetId)) : []).map(d => [d.id, d]))
+    const byAddress = addressed.flatMap(a => documents.has(a.streetId) ? [{ document: documents.get(a.streetId)!, distanceMeters: a.distanceMeters }] : [])
+    const streetHits = byAddress.length ? byAddress : await deps.index.nearest({ point, kinds: ['street'], maxMeters: streetRadius, limit })
     if (streetHits.length > 0) {
       const sources = new Set<string>()
       const candidates: ResultCandidate[] = streetHits.map((hit) => {
@@ -156,10 +174,10 @@ export async function reverse(
           relevance: Math.max(0, 1 - (hit.distanceMeters ?? 0) / Math.max(streetRadius, 1)),
         }
       })
-      return {
+      return answer({
         ...formatResults(candidates, deps.attribution([...sources]), formatOpts),
         precision: 'street',
-      }
+      })
     }
   }
 
@@ -180,10 +198,10 @@ export async function reverse(
           relevance: Math.max(0, 1 - (hit.distanceMeters ?? 0) / Math.max(config.maxMeters, 1)),
         }
       })
-      return {
+      return answer({
         ...formatResults(candidates, deps.attribution([...sources]), formatOpts),
         precision: 'postcode',
-      }
+      })
     }
   }
 
@@ -201,15 +219,15 @@ export async function reverse(
         relevance: Math.max(0, 1 - (hit.distanceMeters ?? 0) / Math.max(config.maxMeters, 1)),
       }
     })
-    return {
+    return answer({
       ...formatResults(candidates, deps.attribution([...sources]), formatOpts),
       precision: 'place',
-    }
+    })
   }
 
-  return {
+  return answer({
     results: [],
     attribution: deps.attribution([]),
     precision: config.types?.[0] ?? 'place',
-  }
+  })
 }

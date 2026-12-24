@@ -18,11 +18,15 @@ ts-maps `GeocodingResult` items. It keeps the Gazetteer contract so ts-maps'
    resolves their street documents by id. Rooftop and entrance points carry
    `confidence: "rooftop"`; parcel centroids carry `confidence: "interpolated"`.
 2. **Street (`X-MapsHQ-Precision: street`)**: if no address point falls within `radius` (or `types`
-   omits `address`), falls back to the nearest street centroid within `max(radius, 250 m)` with
-   `confidence: "street"`.
+   omits `address`), falls back to the nearest street within `max(radius, 250 m)` with
+   `confidence: "street"`: the street of the nearest address in the same cells, or, where no
+   address is that close, the nearest street centroid.
 3. **Place (`X-MapsHQ-Precision: place`)**: if neither an address nor a street is found within
    range, falls back to the nearest populated place within 25 km (the #56 place-level behaviour),
    with no `confidence` property.
+
+If the address store cannot be read, the answer comes from the later steps and carries
+`X-MapsHQ-Degraded: 1`.
 
 A point more than 25 km from any place (the open sea) answers `{ "results": [] }` with 200.
 

@@ -311,7 +311,8 @@ export function decodeCellBlob(quadkey: number, blob: Uint8Array, zoom = QUADKEY
 
 /**
  * Find the nearest `limit` address points within `radiusMeters` of `point`
- * by reading only the overlapping zoom-16 quadkey cells.
+ * by reading only the overlapping zoom-16 quadkey cells. With
+ * `distinctStreets`, the nearest point of each of the nearest `limit` streets.
  */
 export function findNearestInCells(
   readCell: (quadkey: number) => Uint8Array | null | undefined,
@@ -319,6 +320,7 @@ export function findNearestInCells(
   radiusMeters: number,
   limit: number,
   zoom = QUADKEY_ZOOM,
+  distinctStreets = false,
 ): NearestCellHit[] {
   if (limit <= 0 || radiusMeters < 0)
     return []
@@ -344,5 +346,12 @@ export function findNearestInCells(
     a.distanceMeters - b.distanceMeters
     || a.streetId.localeCompare(b.streetId)
     || a.hnIndex - b.hnIndex)
-  return hits.slice(0, limit)
+  if (!distinctStreets)
+    return hits.slice(0, limit)
+  const nearest = new Map<string, NearestCellHit>()
+  for (const hit of hits) {
+    if (nearest.size === limit) break
+    if (!nearest.has(hit.streetId)) nearest.set(hit.streetId, hit)
+  }
+  return [...nearest.values()]
 }

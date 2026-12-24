@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildAddressStore, populateCells } from '../../app/Search/tier2/build'
+import { cellProblem } from '../../app/Search/tier2/checkCells'
 import {
   CELL_BLOB_VERSION,
   cellsForRadius,
@@ -172,7 +173,8 @@ describe('Tier 2 builder cell table & populateCells (#140)', () => {
   it('writes the cell table during buildAddressStore and rebuilds it cleanly via populateCells', async () => {
     const streets: StreetAddresses[] = [
       {
-        id: 1001n,
+        // A real street id: past 2^53, so a JavaScript number cannot hold it (#240).
+        id: 6871826377820123061n,
         addresses: [
           { houseNumber: '10', latE6: fromDegrees(48.8705), lngE6: fromDegrees(2.3168), postcode: '75008', source: 'ban', placement: 'rooftop', street: 'Rue du Faubourg Saint-Honoré' },
           { houseNumber: '12', latE6: fromDegrees(48.8706), lngE6: fromDegrees(2.3170), postcode: '75008', source: 'ban', placement: 'entrance', street: 'Rue du Faubourg Saint-Honoré' },
@@ -191,12 +193,16 @@ describe('Tier 2 builder cell table & populateCells (#140)', () => {
     expect(row).not.toBeNull()
     const entries = decodeCellBlob(qk, row!.entries)
     expect(entries.length).toBe(2) // range entry excluded
+    expect(entries.map(e => e.streetId)).toEqual([6871826377820123061n, 6871826377820123061n])
+    expect(cellProblem(built.path)).toBeNull()
     db.close()
 
     // Now test building without cells and running populateCells standalone (BuildCellsJob path).
     const noCells = await buildAddressStore(streets, { outDir: tmp, shard: 'fr-nocells', release: 'cell-test', buildCells: false })
     expect(noCells.manifest.cells).toBe(0)
+    expect(cellProblem(noCells.path)).toContain('1 of 1 sampled addresses are not found at their own coordinates')
     const rebuilt = await populateCells(noCells.path)
+    expect(cellProblem(noCells.path)).toBeNull()
     expect(rebuilt.cells).toBe(built.manifest.cells)
     expect(rebuilt.points).toBe(2)
   })

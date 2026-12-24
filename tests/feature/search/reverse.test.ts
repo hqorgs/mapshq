@@ -37,7 +37,7 @@ const edgeLng = eastEdge.lngE6 / 1e6
 const edgeLat = eastEdge.latE6 / 1e6 + 0.001
 
 const STREET_RIVOLI: StreetDocument = {
-  id: '55000001',
+  id: '6871826377820123061',
   kind: 'street',
   name: 'rue de rivoli',
   locality: ['paris'],
@@ -51,7 +51,7 @@ const STREET_RIVOLI: StreetDocument = {
 }
 
 const STREET_EDGE: StreetDocument = {
-  id: '55000002',
+  id: '7830800361705393129',
   kind: 'street',
   name: 'rue du faubourg saint honore',
   locality: ['paris'],
@@ -65,7 +65,7 @@ const STREET_EDGE: StreetDocument = {
 }
 
 const STREET_ONLY: StreetDocument = {
-  id: '55000003',
+  id: '1942285501756987158',
   kind: 'street',
   name: 'quai des tuileries',
   locality: ['paris'],
@@ -154,7 +154,7 @@ describe('GET /v1/reverse (#140, #56)', () => {
     expect(first.properties.city).toBe('Paris')
     expect(first.properties.confidence).toBe('rooftop')
     expect(first.properties.accuracy).toBe('rooftop')
-    expect(first.id).toBe('mhq:address:55000001:10')
+    expect(first.id).toBe('mhq:address:6871826377820123061:10')
     // Second result is 12 Rue de Rivoli (~29 m away) with parcel -> interpolated confidence.
     expect(body.results[1]!.properties.house_number).toBe('12')
     expect(body.results[1]!.properties.confidence).toBe('interpolated')
@@ -169,6 +169,30 @@ describe('GET /v1/reverse (#140, #56)', () => {
     expect(body.results[0]!.properties.house_number).toBe('55')
     expect(body.results[0]!.properties.street).toBe('Rue du Faubourg Saint-Honoré')
     expect(body.results[0]!.properties.confidence).toBe('rooftop')
+  })
+
+  it('names the street of the nearest address when only that address is near (#240)', async () => {
+    // About 110 m north of 12 Rue de Rivoli: past the 75 m address radius, inside the 250 m street one.
+    const res = await reverse({ lat: '48.86175', lng: '2.33795', types: 'address,street' })
+    expect(res.headers.get('x-mapshq-precision')).toBe('street')
+    const { results } = await res.json<Body>()
+    expect(results.map(r => r.properties.street)).toEqual(['Rue de Rivoli'])
+    expect(results[0]!.properties.confidence).toBe('street')
+    expect(res.headers.get('x-mapshq-degraded')).toBeNull()
+  })
+
+  it('says so when the address store cannot be read, and still answers', async () => {
+    const lookup = store.lookupReverseCells
+    store.lookupReverseCells = async () => ({ status: 'unavailable', reason: 'timeout' })
+    try {
+      const res = await reverse({ lat: '48.86061', lng: '2.33761' })
+      expect(res.headers.get('x-mapshq-degraded')).toBe('1')
+      expect(res.headers.get('cache-control')).toBe('no-store')
+      expect((await res.json<Body>()).results[0]!.properties.street).toBe('Rue de Rivoli')
+    }
+    finally {
+      store.lookupReverseCells = lookup
+    }
   })
 
   it('falls back to nearest street centroid when no address is within radius', async () => {
