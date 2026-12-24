@@ -153,6 +153,17 @@ describe('query-side canonicalization', () => {
     expect(buildHypotheses('ul. Floriańska 10 ', { countries: ['PL'] })[0]!.words).toBe('ul florianska')
   })
 
+  it('reads a block of Mannheim as a street, however it is written (#250)', () => {
+    for (const q of ['K1, 5 Mannheim', 'k1 5 mannheim', 'k 1 5 mannheim', 'K 1, 5, 68159 Mannheim'])
+      expect(buildHypotheses(q, { countries: ['DE'] })[0]).toMatchObject({ search: { text: expect.stringMatching(/^k 1 (68159 )?mannheim$/) }, houseNumber: { number: '5' } })
+    const [block] = buildHypotheses('k 1 mannheim', { countries: ['DE'] })
+    expect(block!.search.text).toBe('k 1 mannheim')
+    expect(block!.houseNumber).toBeUndefined()
+    // Only in Germany, and only where the line opens with one.
+    expect(buildHypotheses('k1 5 paris', { countries: ['FR'] })[0]!.search.text).toBe('k1 paris')
+    expect(buildHypotheses('hauptstr. a 4 berlin', { countries: ['DE'] })[0]!.search.text).not.toContain('a 4')
+  })
+
   it('searches a Mexican state by its name when its short form is typed (#249)', () => {
     const text = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.search.text
     expect(text('avenida juarez 50 cdmx')).toBe('ave juarez ciudad de mexico')

@@ -423,6 +423,28 @@ export function correctStreetType(classified: ClassifiedQuery, query: TokenizedQ
   return { ...query, tokens: query.tokens.map(t => t.index === index ? { ...t, text: written } : t) }
 }
 
+/**
+ * The query with the block that opens it as one word (`K1, 5 Mannheim` and
+ * `k 1 5 mannheim`: the street `k 1`, number 5), under a profile that has such
+ * streets (`CountryProfile.blockStreets`). Any other query is returned as it is.
+ */
+export function joinBlock(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const [first, second] = query.tokens
+  if (!profile.blockStreets || !first)
+    return query
+  const joined = /^([a-z])(\d{1,2})$/.exec(first.text)
+  const apart = !joined && !!second && second.segment === first.segment && /^[a-z]$/.test(first.text) && /^\d{1,2}$/.test(second.text)
+  if (!joined && !apart)
+    return query
+  const last = joined ? first : second!
+  const rest = query.tokens.slice(last.index + 1)
+  const block = { ...first, text: joined ? `${joined[1]} ${joined[2]}` : `${first.text} ${last.text}`, raw: joined ? first.raw : `${first.raw} ${last.raw}`, shape: 'word' as const, partial: last.partial }
+  // `K1, 5`: the comma belongs to the way it is written, the number to the street.
+  if (rest[0]?.shape === 'number' || rest[0]?.shape === 'alnum')
+    rest[0] = { ...rest[0], segment: first.segment }
+  return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
+}
+
 function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
   if (a.search.text !== b.search.text || a.postcode !== b.postcode)
     return false
@@ -456,7 +478,8 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
     out.push(h)
   }
 
-  const classified = classify(query, primary!.profile)
+  const joined = joinBlock(query, primary!.profile)
+  const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
   add(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context))
 
@@ -464,7 +487,7 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
     add(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context))
 
   if (secondary) {
-    const other = classify(query, secondary.profile)
+    const other = classify(joinBlock(query, secondary.profile), secondary.profile)
     add(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context))
   }
   else if (
@@ -485,7 +508,7 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   }
 
   if (out.length < MAX_HYPOTHESES) {
-    const corrected = correctStreetType(classified, query, primary!.profile)
+    const corrected = correctStreetType(classified, joined, primary!.profile)
     if (corrected) {
       const again = classify(corrected, primary!.profile)
       add(hypothesisFrom(again, primary!.profile, read(again, primary!.profile), primary!, 'street-type-typo', context))

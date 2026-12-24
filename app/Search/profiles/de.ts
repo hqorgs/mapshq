@@ -10,6 +10,7 @@ export default defineProfile({
   languages: ['de'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  blockStreets: true,
   cityRegions: CITY_STATES,
   // Berlin's register names the district (`Mitte`) and never the city.
   townName: (name, within) => CITY_STATES[within?.region ?? ''] ?? name,
