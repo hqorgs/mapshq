@@ -79,7 +79,10 @@ onMount(async () => {
     style: basemap(),
   } as any)
   control.navigation({ position: 'bottomright' }).addTo(map)
-  stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
+  stopTheme = colorMode.subscribe(() => {
+    map?.setTheme(colorMode.isDark ? 'dark' : 'light')
+    map?.setStyle(basemap())
+  })
 
   const fmt = new Intl.NumberFormat(document.documentElement.lang || 'en')
   const styleFor = (level: string, hover = false) => {

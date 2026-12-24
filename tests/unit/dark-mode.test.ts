@@ -161,12 +161,11 @@ describe('dark mode (#130)', () => {
     expect([...new Set(unknown)]).toEqual([])
   })
 
-  it('draws both maps in the dark basemap when the page is dark', () => {
-    for (const map of ['resources/components/CoverageMap.stx', 'resources/components/PlaygroundMap.stx']) {
+  it('draws every map and its controls dark when the page is dark, and follows a change', () => {
+    for (const map of ['resources/components/CoverageMap.stx', 'resources/components/PlaygroundMap.stx', 'resources/components/LiveDemoController.ts']) {
       const source = readFileSync(resolve(map), 'utf8')
-      expect(source).toContain('useDark()')
-      expect(source).toMatch(/theme: colorMode\.isDark \? 'dark' : 'light'/)
-      expect(source).toMatch(/colorMode\.subscribe\(\(\) => map\?\.setStyle\(basemap\(\)\)\)/)
+      expect(source).toMatch(/theme: (?:theme\(\)|colorMode\.isDark \? 'dark' : 'light'),\s+style: basemap\(\)/)
+      expect(source).toMatch(/map\?\.setTheme\([^\n]+\)\n\s+map\?\.setStyle\(basemap\(\)\)/)
     }
   })
 })

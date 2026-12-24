@@ -163,6 +163,21 @@
   --mhq-color-secondary-soft-ink: #334155;
 }
 
+/*
+ * The focus ring for anything that draws none itself. The browser's own ring
+ * takes the system's colour, which can fall under 3:1 on a theme's surfaces;
+ * `accent` keeps 4.5:1 on all of them. The layer comes before stx's `vendor`
+ * one, so a stylesheet with its own ring (ts-maps' zoom buttons) keeps it.
+ */
+@layer mhq-base, vendor;
+
+@layer mhq-base {
+  :focus-visible {
+    outline: 2px solid var(--mhq-color-accent);
+    outline-offset: 2px;
+  }
+}
+
 .dark {
   color-scheme: dark;
 

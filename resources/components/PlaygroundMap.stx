@@ -69,9 +69,13 @@ async function build(): Promise<void> {
   lib = loaded
   const baseUrl = container.dataset.tiles || undefined
   const key = container.dataset.key || undefined
-  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
-  map = new loaded.Map(container, { center: [45, -40], zoom: 2, style: basemap() })
-  stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
+  const theme = () => colorMode.isDark ? 'dark' as const : 'light' as const
+  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: theme() })
+  map = new loaded.Map(container, { center: [45, -40], zoom: 2, theme: theme(), style: basemap() })
+  stopTheme = colorMode.subscribe(() => {
+    map?.setTheme(theme())
+    map?.setStyle(basemap())
+  })
   overlay = loaded.layerGroup().addTo(map)
   map.on('click', (e: any) => emit('pick', { lat: e.latlng.lat, lng: e.latlng.lng }))
   ready.set(true)
@@ -137,3 +141,19 @@ effect(() => {
 </script>
 
 <div ref="mapEl" data-tiles="{{ tiles }}" data-key="{{ apiKey }}" class="overflow-hidden h-[26rem] w-full bg-surface border border-line rounded-panel" data-playground="map"></div>
+
+<style>
+/* The zoom buttons and the credit in the dashboard's theme (#234); ts-maps draws them from these. */
+[data-playground='map'].tsmap-container {
+  --tsmap-accent: var(--mhq-color-accent);
+  --tsmap-surface: var(--mhq-color-panel);
+  --tsmap-surface-hover: var(--mhq-color-surface-raised);
+  --tsmap-fg: var(--mhq-color-fg);
+  --tsmap-fg-muted: var(--mhq-color-fg-muted);
+  --tsmap-fg-disabled: var(--mhq-color-fg-subtle);
+  --tsmap-divider: var(--mhq-color-line);
+  --tsmap-hairline: var(--mhq-color-line);
+  --tsmap-scrim: var(--mhq-color-panel);
+  --tsmap-tile-bg: var(--mhq-color-surface);
+}
+</style>

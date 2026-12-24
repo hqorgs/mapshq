@@ -23,6 +23,11 @@ describe('dashboard themes', () => {
     expect(selectors.every(line => line.includes(`[data-area='dashboard']`))).toBe(true)
   })
 
+  it('draws the focus ring in the theme\'s accent, which every theme keeps readable', () => {
+    const [, rule] = /@layer mhq-base \{\s*:focus-visible \{([^}]*)\}/.exec(read('resources/assets/styles/tokens.css')) ?? []
+    expect(rule).toContain('outline: 2px solid var(--mhq-color-accent)')
+  })
+
   it('converts Display P3 to sRGB', () => {
     expect(toRgb('color(display-p3 1 1 1)').map(c => Math.round(c * 255))).toEqual([255, 255, 255])
     expect(toRgb('#0d7377').map(c => Math.round(c * 255))).toEqual([13, 115, 119])
