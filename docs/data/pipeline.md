@@ -227,6 +227,8 @@ is written).
 - A street in a city-state (Berlin), or in a district of a city its register never names (Belgrade's
   give `Stari Grad`), lists the city as well: `cityRegions` and `cityDistricts` in the country's
   profile. The district is still what is shown.
+- A Serbian street after a prince is found by both its names: `Kneza Mihaila` as `Knez Mihailova`
+  and the reverse (`app/Search/princelyStreets.ts`, #243).
 - Villages addressed by number only (empty street) become one document named after the village.
 - `n_addr` counts points with a house number, the ones Tier 2 stores. A street from a street source
   alone (Great Britain) has `n_addr: 0` and is answered at street level; the source's other-language
