@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { cache } from '@stacksjs/cache'
 import { db } from '@stacksjs/database'
 import { listen } from '@stacksjs/events'
+import { config } from '@stacksjs/config'
 import { invalidateEntitlements } from '@stacksjs/payments'
 import { actingAs, emailsTo, featureTest, http, mailFake, restoreMail } from '@stacksjs/testing'
 import { entitlementsFor } from '../../../app/Billing/entitlements'
@@ -274,5 +275,17 @@ describe('subscriptions and Stripe webhooks (#77, #78)', () => {
     subscription.cancel_at_period_end = true
     await ReconcileSubscriptionsJob.handle()
     expect((await status()).ends_at).toBeTruthy()
+  })
+
+  it('does not fail every day while Stripe has no key', async () => {
+    const stripe = (config as unknown as { payment: { stripe: { secretKey: string } } }).payment.stripe
+    const key = stripe.secretKey
+    stripe.secretKey = ''
+    try {
+      expect(await ReconcileSubscriptionsJob.handle()).toBeUndefined()
+    }
+    finally {
+      stripe.secretKey = key
+    }
   })
 })

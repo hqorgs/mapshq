@@ -1,3 +1,4 @@
+import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { reconcileStripeSubscriptions } from '@stacksjs/payments'
 import { Job } from '@stacksjs/queue'
@@ -8,6 +9,9 @@ import { registerBillingWebhooks } from '../Billing/webhooks'
  * Stripe and adopt subscriptions created in the last three days that have no
  * row, repairing whatever a webhook that never arrived left stale. Each
  * repaired team gets the same `subscription:updated` event a webhook gives.
+ *
+ * Until Stripe has a key nobody can subscribe, so there is nothing to compare:
+ * the run says so and ends, instead of failing in BugHQ every day.
  */
 export default new Job({
   name: 'ReconcileSubscriptionsJob',
@@ -17,6 +21,10 @@ export default new Job({
   timeout: 600,
 
   async handle() {
+    if (!config.payment.stripe?.secretKey) {
+      log.info('[job] ReconcileSubscriptionsJob: skipped, Stripe has no key here (STRIPE_SECRET_KEY)')
+      return
+    }
     registerBillingWebhooks()
     const result = await reconcileStripeSubscriptions()
     if (result.repaired.length > 0)
