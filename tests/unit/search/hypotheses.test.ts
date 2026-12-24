@@ -137,6 +137,16 @@ describe('query-side canonicalization', () => {
     expect(buildHypotheses('1600 pennsylvania ave nw washington dc ', { countries: ['US'] })[0]!.regionCode).toBe('DC')
   })
 
+  it('searches a Mexican state by its name when its short form is typed (#249)', () => {
+    const text = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.search.text
+    expect(text('avenida juarez 50 cdmx')).toBe('ave juarez ciudad de mexico')
+    expect(text('madero 10 df ')).toBe('madero ciudad de mexico')
+    expect(text('av vallarta 1500 guadalajara jal ')).toBe('ave vallarta guadalajara jalisco')
+    // Still being typed ("jalapa"), and words that are not only a state.
+    expect(text('hidalgo 5 jal')).toBe('hidalgo jal')
+    expect(text('col roma 5 ')).toBe('col roma')
+  })
+
   it('keeps postcodes in the query in compact form and removes units', () => {
     const [h] = buildHypotheses('10 downing st, london sw1a 2aa', { countries: ['GB'] })
     expect(h!.postcode).toBe('sw1a2aa')

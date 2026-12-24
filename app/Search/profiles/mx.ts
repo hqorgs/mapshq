@@ -41,4 +41,26 @@ export default defineProfile({
     YUC: 'Yucatán',
     ZAC: 'Zacatecas',
   },
+  // The short forms that are not also words or their beginning (`col` is a
+  // colonia, `mor` the start of Morelia). `df` is the capital's old name.
+  regionShortForms: {
+    ags: 'aguascalientes',
+    cdmx: 'ciudad de mexico',
+    chih: 'chihuahua',
+    coah: 'coahuila',
+    df: 'ciudad de mexico',
+    dgo: 'durango',
+    gto: 'guanajuato',
+    hgo: 'hidalgo',
+    jal: 'jalisco',
+    mich: 'michoacan',
+    oax: 'oaxaca',
+    qro: 'queretaro',
+    qroo: 'quintana roo',
+    slp: 'san luis potosi',
+    tamps: 'tamaulipas',
+    tlax: 'tlaxcala',
+    yuc: 'yucatan',
+    zac: 'zacatecas',
+  },
 })

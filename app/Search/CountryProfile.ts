@@ -47,6 +47,12 @@ export interface CountryProfile {
   /** Folded region code to region code. */
   readonly regionCodes: ReadonlyMap<string, string>
   /**
+   * Folded short forms of a region to its folded name, for a country whose
+   * addresses hold the name: Mexico's say "Ciudad de México" where people
+   * type "cdmx". The query is searched by the name.
+   */
+  readonly regionShortForms: ReadonlyMap<string, string>
+  /**
    * Regions that are one municipality, a city-state: region code (upper case)
    * to the city's name. Every street in such a region lies in that city, so
    * clustering lists the city among its localities even where the address
@@ -98,6 +104,8 @@ export interface ProfileDefinition {
   numberPosition: NumberPosition
   template: string
   regions?: Record<string, string>
+  /** See `CountryProfile.regionShortForms`. */
+  regionShortForms?: Record<string, string>
   /** See `CountryProfile.cityRegions`. */
   cityRegions?: Record<string, string>
   /** See `CityDistricts`. */
@@ -177,6 +185,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     numberSuffixes: new Set(gather(NUMBER_SUFFIXES)),
     regions,
     regionCodes,
+    regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
     townName: def.townName ?? (name => name),

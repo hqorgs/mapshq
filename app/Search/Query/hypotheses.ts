@@ -312,7 +312,14 @@ function hypothesisFrom(
     }
     if (best.class === 'number' && best.role === 'marker')
       continue
-    if (i === reading.postcode) {
+    // Four letters of a word still being typed are the short form; fewer may begin another word (`jal`, Jalapa).
+    const regionName = i > 0 && (!token.partial || token.text.length >= 4) ? profile.regionShortForms.get(token.text) : undefined
+    if (i !== reading.postcode && regionName) {
+      if (best.class === 'regionCode')
+        regionCode = best.value
+      words.push(regionName)
+    }
+    else if (i === reading.postcode) {
       postcode = token.candidates.find(c => c.class === 'postcode')!.value!
       words.push(postcode)
     }
