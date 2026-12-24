@@ -181,6 +181,19 @@ describe('GET /v1/reverse (#140, #56)', () => {
     expect(res.headers.get('x-mapshq-degraded')).toBeNull()
   })
 
+  it('finds that street even when the index offers no street near the point, as Typesense does in a dense city', async () => {
+    const index = streetIndex()
+    const nearest = index.nearest
+    index.nearest = async () => []
+    try {
+      const res = await reverse({ lat: '48.86175', lng: '2.33795', types: 'street' })
+      expect((await res.json<Body>()).results.map(r => r.properties.street)).toEqual(['Rue de Rivoli'])
+    }
+    finally {
+      index.nearest = nearest
+    }
+  })
+
   it('says so when the address store cannot be read, and still answers', async () => {
     const lookup = store.lookupReverseCells
     store.lookupReverseCells = async () => ({ status: 'unavailable', reason: 'timeout' })
