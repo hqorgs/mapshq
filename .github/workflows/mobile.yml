@@ -17,6 +17,7 @@ on:
       - bun.lock
       - .github/workflows/mobile.yml
       - .github/scripts/crash-summary.py
+      - scripts/companion-sign-in.ts
   # A run by hand can pick the toolchain and the iOS runtime, to tell a Craft
   # problem from a toolchain one (craft-native/craft#674).
   workflow_dispatch:
@@ -41,7 +42,7 @@ jobs:
   ios-simulator:
     name: Build for the iOS Simulator
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       IOS_RUNTIME: ${{ inputs.ios_runtime || 'newest' }}
 
@@ -115,6 +116,44 @@ jobs:
             echo "::error title=MapsHQ stopped after launch::${reason:-no crash report; see the companion-ios artifact}"
             exit 1
           fi
+
+      # The same app built for this checkout's own server, then driven through a
+      # real sign-in (scripts/companion-sign-in.ts, #227). The build above stays
+      # the one people get, pointed at mapshq.org.
+      - name: Build against a local server
+        env:
+          APP_URL: http://localhost:3977
+        run: |
+          ./buddy key:generate
+          ./buddy migrate
+          ./buddy build:ios
+          cd storage/framework/mobile/ios
+          xcodebuild -project "$(ls -d *.xcodeproj | head -1)" -scheme MapsHQ -quiet \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ci CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+
+      - name: Sign in on the simulator
+        env:
+          APP_URL: http://localhost:3977
+        timeout-minutes: 25
+        run: |
+          udid=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in d.values() for x in r if x['state']=='Booted'))")
+          xcrun simctl uninstall "$udid" org.mapshq.companion
+          xcrun simctl install "$udid" storage/framework/mobile/ios/build/ci/Build/Products/Debug-iphonesimulator/MapsHQ.app
+          bun scripts/companion-sign-in.ts "$udid" "$RUNNER_TEMP/journey"
+
+      - name: Keep the sign-in screenshots and server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-ios-sign-in
+          path: |
+            ${{ runner.temp }}/journey/*.log
+            ${{ runner.temp }}/journey/sign-in/
+            ${{ runner.temp }}/journey/screens-light/
+            ${{ runner.temp }}/journey/screens-dark/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Keep the screenshot and logs
         if: always()
