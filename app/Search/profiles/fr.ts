@@ -7,4 +7,5 @@ export default defineProfile({
   languages: ['fr'],
   numberPosition: 'first',
   template: '{number} {street} {unit}, {postcode} {city}',
+  openingTypes: { r: 'rue' },
 })

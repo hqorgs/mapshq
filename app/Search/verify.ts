@@ -318,7 +318,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   let t = now()
   // A trailing space: every word of the line is complete, none is matched as a prefix.
   const [reading] = buildHypotheses(`${input.line.trim()} `, { countries: [country] })
-  const words = (reading?.search.text ?? '').split(' ').filter(word => word && word !== reading?.postcode)
+  const words = (reading?.words ?? '').split(' ').filter(word => word && word !== reading?.postcode)
   const key = verifyKeyOf(country, input.postalCode, words.join(' '))
   timings.parse = (timings.parse ?? 0) + now() - t
   if (!reading || !key)

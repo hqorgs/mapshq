@@ -8,4 +8,5 @@ export default defineProfile({
   numberPosition: 'last',
   registryNumbers: true,
   template: '{street} {number}, {postcode} {city}',
+  optionalWords: { openingType: 'ul' },
 })

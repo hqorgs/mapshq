@@ -7,6 +7,7 @@ export default defineProfile({
   languages: ['sr'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  optionalWords: { openingType: 'ul' },
   // The register names the cadastral municipality. These make up the city
   // itself; Surčin, Kaluđerica, Sremčica and the others around it are towns.
   cityDistricts: [{

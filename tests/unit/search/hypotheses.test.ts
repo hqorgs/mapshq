@@ -137,6 +137,22 @@ describe('query-side canonicalization', () => {
     expect(buildHypotheses('1600 pennsylvania ave nw washington dc ', { countries: ['US'] })[0]!.regionCode).toBe('DC')
   })
 
+  it('searches what the register writes when a line is written the everyday way (#250)', () => {
+    const text = (country: string, q: string) => buildHypotheses(q, { countries: [country] })[0]!.search.text
+    expect(text('ES', 'c/ mayor 10 madrid')).toBe('calle mayor madrid')
+    expect(text('MX', 'c. madero 10 puebla')).toBe('calle madero puebla')
+    expect(text('IT', 'v. dante 7 milano')).toBe('via dante milano')
+    expect(text('ES', 'passeig de gracia 43 barcelona')).toBe('po gracia barcelona')
+    expect(text('PL', 'ul. florianska 10 krakow')).toBe('florianska krakow')
+    expect(text('CA', '1000 rue sherbrooke ouest montreal')).toBe('rue sherbrooke o montreal')
+    // A letter inside the line, a word still being typed, and a type alone stay.
+    expect(text('ES', 'bloque c mayor 10')).toBe('bloque c mayor')
+    expect(text('ES', 'calle de')).toBe('calle de')
+    expect(text('PL', 'ul ')).toBe('ul')
+    // Verification compares whole names, so it keeps every word.
+    expect(buildHypotheses('ul. Floriańska 10 ', { countries: ['PL'] })[0]!.words).toBe('ul florianska')
+  })
+
   it('searches a Mexican state by its name when its short form is typed (#249)', () => {
     const text = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.search.text
     expect(text('avenida juarez 50 cdmx')).toBe('ave juarez ciudad de mexico')

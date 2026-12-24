@@ -53,6 +53,8 @@ export interface Hypothesis {
   source: ProfileSource
   /** What goes to Tier 1. */
   search: StreetHypothesis
+  /** The words of `search.text` with the ones the search may do without (`CountryProfile.optionalWords`): the line's own name, for `/v1/verify`. */
+  words: string
   houseNumber?: HouseNumber
   /** Compact postcode; it also stays in `search.text`. */
   postcode?: string
@@ -292,6 +294,8 @@ function hypothesisFrom(
   context: HypothesisContext,
 ): Hypothesis {
   const words: string[] = []
+  /** Positions in `words` the search does not ask for. */
+  const optional = new Set<number>()
   let lastInText: ClassifiedToken | undefined
   let unit: Hypothesis['unit']
   let regionCode: string | undefined
@@ -327,8 +331,14 @@ function hypothesisFrom(
       regionCode = best.value
       words.push(token.text)
     }
+    else if (!words.length && !token.partial && profile.openingTypes.has(token.text)) {
+      words.push(profile.openingTypes.get(token.text)!)
+    }
     else if ((best.class === 'word' || best.class === 'streetType') && !token.partial) {
-      words.push(best.value ?? token.text)
+      const word = best.value ?? token.text
+      if (words.length ? profile.optionalWords.between.has(word) : best.class === 'streetType' && word === profile.optionalWords.openingType)
+        optional.add(words.length)
+      words.push(word)
     }
     else {
       words.push(token.text)
@@ -336,8 +346,10 @@ function hypothesisFrom(
     lastInText = token
   }
 
+  const asked = words.filter((_, i) => !optional.has(i))
   const search: StreetHypothesis = {
-    text: words.join(' '),
+    // Never down to nothing: `ul ` alone is still a search.
+    text: (asked.length ? asked : words).join(' '),
     prefix: !!lastInText?.partial,
     // People mistype the words after the street (`pari`, `arrodissement`): a
     // trailing word that matches nothing must not empty the suggestions (#59).
@@ -358,7 +370,7 @@ function hypothesisFrom(
   if (context.limit)
     search.limit = context.limit
 
-  const hypothesis: Hypothesis = { country: profile.code, source: choice.source, search, reason, classified }
+  const hypothesis: Hypothesis = { country: profile.code, source: choice.source, search, words: words.join(' '), reason, classified }
   if (reading.houseNumber)
     hypothesis.houseNumber = reading.houseNumber.value
   if (postcode)

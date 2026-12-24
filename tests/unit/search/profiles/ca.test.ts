@@ -2,8 +2,8 @@ import { profileTable } from './table'
 
 profileTable('CA', {
   streets: [
-    ['Rue Sainte-Catherine Ouest', 'rue ste catherine ouest'],
-    ['Boulevard René-Lévesque Est', 'blvd rene levesque est'],
+    ['Rue Sainte-Catherine Ouest', 'rue ste catherine o'],
+    ['Boulevard René-Lévesque Est', 'blvd rene levesque e'],
     ['Avenue du Parc', 'ave du parc'],
     ['Chemin de la Côte-des-Neiges', 'ch de la cote des neiges'],
     ['Yonge Street', 'yonge st'],
@@ -19,7 +19,7 @@ profileTable('CA', {
   ],
   queries: [
     ['av du parc', 'ave du parc'],
-    ['boul rene levesque est', 'blvd rene levesque est'],
+    ['boul rene levesque est', 'blvd rene levesque e'],
     ['bloor st w', 'bloor st w'],
   ],
   postcodes: [

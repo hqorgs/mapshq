@@ -13,7 +13,8 @@ export default defineProfile({
   languages: ['en', 'fr'],
   numberPosition: 'first',
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
-  words: NORTH_AMERICAN_DIRECTIONALS,
+  // Quebec's register writes `rue Sherbrooke O`.
+  words: { ...NORTH_AMERICAN_DIRECTIONALS, nord: 'n', sud: 's', est: 'e', ouest: 'o' },
   regions: {
     AB: 'Alberta',
     BC: 'British Columbia',

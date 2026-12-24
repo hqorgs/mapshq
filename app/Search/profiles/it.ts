@@ -7,4 +7,5 @@ export default defineProfile({
   languages: ['it', 'de'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city} {state}',
+  openingTypes: { v: 'via' },
 })

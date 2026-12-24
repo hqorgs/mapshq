@@ -7,6 +7,7 @@ export default defineProfile({
   languages: ['es'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
+  openingTypes: { c: 'calle' },
   regions: {
     AGS: 'Aguascalientes',
     BC: 'Baja California',
