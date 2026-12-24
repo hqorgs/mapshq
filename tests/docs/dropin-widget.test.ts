@@ -62,6 +62,9 @@ describe('hosted drop-in autocomplete (#131)', () => {
 
     // eslint-disable-next-line no-new-func
     new Function(readFileSync(join(import.meta.dir, '../../public/assets/autocomplete.js'), 'utf8'))()
+    // Its list is styled without the page doing anything, by rules the page's own come after.
+    expect(document.head.firstElementChild!.textContent).toContain('.tsmap-ac-list')
+
     let picked: { text: string } | undefined
     document.addEventListener('mapshq:select', (event) => { picked = (event as CustomEvent).detail.result })
 

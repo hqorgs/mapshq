@@ -68,6 +68,25 @@ On the input or `<mapshq-autocomplete>`:
 | `data-field-line1`, `data-field-line2`, `data-field-city`, `data-field-region`, `data-field-postcode`, `data-field-country` | Selector of the field to fill with that part of the chosen address |
 | `data-field-lat`, `data-field-lng` | Selector of the field to fill with the coordinates |
 
+## Styling
+
+The script adds the suggestion list's styles, light or dark with the visitor's system. Set any of these
+in your own CSS to change them:
+
+```css
+:root {
+  --tsmap-ac-bg: #fff;
+  --tsmap-ac-fg: #1f2328;
+  --tsmap-ac-muted: #656d76;
+  --tsmap-ac-border: #d1d9e0;
+  --tsmap-ac-active: #ddf4ff;
+  --tsmap-ac-radius: 8px;
+}
+```
+
+If your page has a Content Security Policy without `'unsafe-inline'` styles, give the `<script>` the
+page's `nonce`: the script passes it on.
+
 ## Events
 
 Both bubble from the input (or the element):

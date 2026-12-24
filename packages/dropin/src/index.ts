@@ -16,6 +16,7 @@
 import type { AutofillMapping } from 'ts-maps/autocomplete'
 import type { GeocoderOptions, GeocoderProvider, GeocodingResult } from 'ts-maps/services'
 import { AddressAutocomplete } from 'ts-maps/autocomplete'
+import listStyles from 'ts-maps/autocomplete.css' with { type: 'text' }
 import { MapsHQGeocoder } from 'ts-maps/services'
 
 interface RateLimitInfo {
@@ -205,12 +206,23 @@ class MapsHQAutocompleteElement extends HTMLElement {
   }
 }
 
+/** The suggestion list's styles, first in the head so that the page's own rules win. */
+function addListStyles(nonce?: string): void {
+  if (document.querySelector('style[data-mapshq-autocomplete-styles]')) return
+  const style = document.createElement('style')
+  style.dataset.mapshqAutocompleteStyles = ''
+  if (nonce) style.nonce = nonce
+  style.textContent = listStyles
+  document.head.prepend(style)
+}
+
 export function initDropin(): void {
   if (typeof customElements !== 'undefined' && !customElements.get('mapshq-autocomplete'))
     customElements.define('mapshq-autocomplete', MapsHQAutocompleteElement)
 
   if (typeof document === 'undefined') return
   const currentScript = document.currentScript as HTMLScriptElement | null
+  addListStyles(currentScript?.nonce)
   const scriptKey = currentScript?.dataset?.key
   const scriptBase = currentScript?.dataset?.baseUrl
 
