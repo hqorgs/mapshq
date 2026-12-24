@@ -16,6 +16,7 @@
  * diagnostics stay in server logs.
  */
 
+import type { AddressStore } from '../Search/AddressStore'
 import type { ReleasePointer } from '../Search/release'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -62,18 +63,29 @@ export async function searchEngineProbe(): Promise<void> {
     throw new SearchNotReady('no-active-release', health.detail)
 }
 
+/** How often a lookup that ran out of time is asked again before the store counts as down. */
+const STORE_ATTEMPTS = 3
+
 /**
  * The Tier 2 store is open and its workers answer: one lookup of an id no
  * release has, which goes through a worker and its SQLite handle.
+ *
+ * A search gives its lookups `store.timeoutMs` (50 ms) and carries on without
+ * them when that passes. Here the question is whether the workers answer at
+ * all, so one slow read from disk is asked again: failing on it would take the
+ * whole box out of service. A stuck worker still fails, after three of them.
  */
-export async function addressStoreProbe(): Promise<string> {
-  const store = await addressStore()
+export async function addressStoreProbe(open: () => Promise<Pick<AddressStore, 'lookupStreets'> | null> = addressStore): Promise<string> {
+  const store = await open()
   if (!store)
     throw new SearchNotReady('store-missing')
-  const answer = await store.lookupStreets([{ id: '0' }])
-  if (answer.status !== 'ok')
-    throw new SearchNotReady('store-unavailable', answer.reason)
-  return answer.release
+  for (let attempt = 1; ; attempt++) {
+    const answer = await store.lookupStreets([{ id: '0' }])
+    if (answer.status === 'ok')
+      return answer.release
+    if (answer.reason !== 'timeout' || attempt === STORE_ATTEMPTS)
+      throw new SearchNotReady('store-unavailable', answer.detail ? `${answer.reason}, ${answer.detail}` : answer.reason)
+  }
 }
 
 /**
