@@ -73,3 +73,9 @@
 {"q":"castelul bran","class":"clean","country":"RO","countries":["RO"],"types":["poi"],"expectText":"Bran","maxRank":3}
 {"q":"acropolis museum","class":"clean","country":"GR","countries":["GR"],"types":["poi"],"expectText":"Ακρόπολ","maxRank":3}
 {"q":"levkos pyrgos","class":"clean","country":"GR","countries":["GR"],"types":["poi"],"expectText":"Λευκός Πύργος","maxRank":3}
+{"q":"рилски манастир","class":"clean","country":"BG","countries":["BG"],"types":["poi"],"expectText":"Рилски манастир","maxRank":3}
+{"q":"alexander nevsky cathedral","class":"clean","country":"BG","countries":["BG"],"types":["poi"],"expectText":"Alexander Nevsky Cathedral","maxRank":3}
+{"q":"larnaca castle","class":"clean","country":"CY","countries":["CY"],"types":["poi"],"expectText":"Larnaca Castle","maxRank":3}
+{"q":"kolossi castle","class":"clean","country":"CY","countries":["CY"],"types":["poi"],"expectText":"Kolossi Castle","maxRank":3}
+{"q":"upper barrakka gardens","class":"clean","country":"MT","countries":["MT"],"types":["poi"],"expectText":"Upper Barrakka Garden","maxRank":3}
+{"q":"fort st elmo","class":"clean","country":"MT","countries":["MT"],"types":["poi"],"expectText":"Fort St Elmo","maxRank":3}
