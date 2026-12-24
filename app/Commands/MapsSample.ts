@@ -28,6 +28,7 @@ import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
 import { downloadTigerLayer, STATE_BY_FIPS, tigerCacheDir } from '../Data/sources/tiger'
 import { quoteSql, stageCountry } from '../Data/Staging'
+import { streetNamesFor } from '../Data/StreetNames'
 import { buildBoundaryIndex } from '../Data/Boundaries'
 import { poiSourceSlug } from '../Data/Pois'
 import { buildTimezoneIndex } from '../Data/Timezones'
@@ -241,6 +242,8 @@ export default defineCommand((cli) => {
         const sources = await DataSource.all()
         const blockedSlugs = sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string)
         const knownSlugs = new Set(sources.map(s => s.slug as string))
+        const approvedSlugs = new Set([...knownSlugs].filter(slug => !blockedSlugs.includes(slug)))
+        const streetNamesCache = join(buildConfig().dir, 'sources', 'street-names')
         const priorityTable = sourceTable(sources.map(s => ({ slug: s.slug as string, provider: s.provider as string })))
 
         if (!isGlobal) {
@@ -280,7 +283,8 @@ export default defineCommand((cli) => {
               municipalities = { slug: municipal.slug, version: vintage }
             }
           }
-          await clusterCountry({ buildDir, country })
+          const streetNames = await streetNamesFor(country, approvedSlugs, streetNamesCache)
+          await clusterCountry({ buildDir, country, streetNames })
           await emitShards(buildDir, [country])
           const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
 
@@ -338,6 +342,7 @@ export default defineCommand((cli) => {
           for (const slug of new Set(Object.values(places.sourcesByCountry)))
             dates[slug] = { version: downloaded, downloaded }
           if (pois) dates[pois.slug] = { version, downloaded }
+          if (streetNames) dates[streetNames.slug] = { version: streetNames.downloaded, downloaded: streetNames.downloaded }
           if (municipalities) dates[municipalities.slug] = { version: municipalities.version, downloaded }
           writeReleaseInfo(outDir, { release: options.release, builtAt: new Date().toISOString(), sources: dates })
 
@@ -411,7 +416,8 @@ export default defineCommand((cli) => {
                 continue
               }
               const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable })
-              await clusterCountry({ buildDir, country })
+              const streetNames = await streetNamesFor(country, approvedSlugs, streetNamesCache)
+              await clusterCountry({ buildDir, country, streetNames })
               const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
               copyFileSync(postcodes.docsFile, join(outDir, `postcodes-${country.toLowerCase()}.jsonl.zst`))
               const { manifest } = await buildAddressStore(
@@ -421,6 +427,10 @@ export default defineCommand((cli) => {
               const countrySlugs = Object.keys(staged.sources)
               for (const slug of countrySlugs)
                 dates[slug] = { version, downloaded }
+              if (streetNames) {
+                dates[streetNames.slug] = { version: streetNames.downloaded, downloaded: streetNames.downloaded }
+                countrySlugs.push(streetNames.slug)
+              }
               builtCountries.push(country)
               perCountryStats.set(country, {
                 addressPoints: manifest.addresses,

@@ -294,7 +294,8 @@
         "sources": [
           "overture-be-wallonia",
           "overture-be-flanders",
-          "overture-be-brussels"
+          "overture-be-brussels",
+          "urbis-street-names-be"
         ]
       },
       "postcode": {
@@ -324,12 +325,14 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CC0-1.0",
         "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
         "S30",
-        "S48"
+        "S48",
+        "S50"
       ]
     },
     {
@@ -630,7 +633,8 @@
       },
       "street": {
         "sources": [
-          "overture-fi"
+          "overture-fi",
+          "helsinki-region-street-names-fi"
         ]
       },
       "postcode": {
@@ -663,7 +667,8 @@
       "licenceRows": [
         "S12",
         "S30",
-        "S48"
+        "S48",
+        "S51"
       ]
     },
     {
@@ -1123,7 +1128,8 @@
       },
       "street": {
         "sources": [
-          "overture-it"
+          "overture-it",
+          "south-tyrol-street-names-it"
         ]
       },
       "postcode": {
@@ -1151,12 +1157,14 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CC0-1.0",
         "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
         "S12",
         "S30",
-        "S48"
+        "S48",
+        "S52"
       ]
     },
     {
@@ -4014,6 +4022,22 @@
     },
     {
       "shareAlike": false,
+      "slug": "urbis-street-names-be",
+      "name": "UrbIS street names (Brussels, French and Dutch)",
+      "country": "BE",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S50",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Street names from UrbIS (Paradigm, Brussels-Capital Region)",
+      "notes": "Names only: gives Brussels streets their French and Dutch names. No address is read from it.",
+      "region": "BE-BRU"
+    },
+    {
+      "shareAlike": false,
       "slug": "overture-places-hr",
       "name": "Overture Maps places: Croatia",
       "country": "HR",
@@ -4104,6 +4128,21 @@
     },
     {
       "shareAlike": false,
+      "slug": "helsinki-region-street-names-fi",
+      "name": "Helsinki region street names (Finnish and Swedish)",
+      "country": "FI",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S51",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ",
+      "notes": "Names only: gives streets in the four cities their Finnish and Swedish names. No address is read from it."
+    },
+    {
+      "shareAlike": false,
       "slug": "overture-places-fr",
       "name": "Overture Maps places: France",
       "country": "FR",
@@ -4176,6 +4215,22 @@
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
       "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+    },
+    {
+      "shareAlike": false,
+      "slug": "south-tyrol-street-names-it",
+      "name": "South Tyrol street register (Italian and German)",
+      "country": "IT",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S52",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Street names from the official street register of South Tyrol (Provincia autonoma di Bolzano / Autonome Provinz Bozen)",
+      "notes": "Names only: gives streets in South Tyrol their Italian and German names. No address is read from it.",
+      "region": "IT-BZ"
     },
     {
       "shareAlike": false,

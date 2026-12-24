@@ -36,7 +36,7 @@ import { manifestFileName, storeFileName } from '../Search/tier2/build'
 import { fetchRelease } from './Artifacts'
 import { buildBoundaryIndex } from './Boundaries'
 import { buildConfig, buildDir, loadBuild, reportProgress } from './BuildProgress'
-import { emitShards } from './Clustering'
+import { emitShards, readClusterReport } from './Clustering'
 import { buildCountryShapes } from './CountryShapes'
 import { buildCountryPostcodes } from './Postcodes'
 import { poiSourceSlug } from './Pois'
@@ -133,6 +133,9 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
       for (const slug of Object.keys(staged?.sources ?? {}))
         dates[slug] = { version: staged!.version, downloaded: staged!.stagedAt.slice(0, 10) }
     }
+    const names = (await readClusterReport(work, country))?.streetNames
+    if (names)
+      dates[names.slug] = { version: names.downloaded, downloaded: names.downloaded }
   }
 
   let placeCountries: string[] = []

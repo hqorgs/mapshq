@@ -23,7 +23,7 @@ attribution output and the coverage page all need one list of sources to agree o
    (address, street, place, postcode) or saying explicitly that the tier is not available and why.
    The tables below are the matrix; the JSON copy is authoritative for code and must be kept in
    step with this document.
-2. **Every source cites its licence row.** Each source carries the row id (S01 to S39) in the
+2. **Every source cites its licence row.** Each source carries the row id (S01 to S52) in the
    licence review that decided it, and its `status` is copied from that row: approved →
    `approved`, approved with conditions → `conditional`, blocked → `blocked`, needs counsel →
    `pending`. The test reads the licence review and fails if a status drifts.
@@ -54,6 +54,9 @@ attribution output and the coverage page all need one list of sources to agree o
    Northern Ireland postcodes (S39) are blocked. *(2026-12-08, #26: Great Britain's unit
    postcodes are staged from OS Open Names (S36), which carries Code-Point Open's units with the
    place each lies in; Code-Point Open and the ONS products are not read separately.)*
+   *(2026-12-24, #257: Brussels, the Helsinki region and South Tyrol publish every street's name
+   in both official languages (S50 to S52). Overture's rows carry one, so clustering adds the other as an
+   alternative name. No address comes from these sources.)*
 9. **Expected level** is `rooftop` (house-number points exist for most of the country), `street`
    (streets but not house numbers) or `place` (localities only). Overture point placement varies
    by source (building, entrance, parcel centroid), so `rooftop` is a level of detail, not a
@@ -90,18 +93,18 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | Country | Address source | Street source | Place source | Postcode source | Licence | Credit line | Expected level | Known gaps | Owner |
 |---|---|---|---|---|---|---|---|---|---|
 | Austria (AT) | `overture-at` S12 | `overture-at` S12 | `geonames-at` S30 | `overture-at` S12 | CC-BY-4.0 (S12, S30) | © Austrian Address Register, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
-| Belgium (BE) | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12 | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12 | `geonames-be` S30 | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12 | CC-BY-4.0 (S12, S30) | Wallonia data from ICAR, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
+| Belgium (BE) | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12 | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12, `urbis-street-names-be` S50 | `geonames-be` S30 | `overture-be-wallonia` S12, `overture-be-flanders` S12, `overture-be-brussels` S12 | CC-BY-4.0, CC0-1.0 (S12, S30, S50) | Wallonia data from ICAR, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | Croatia (HR) | `overture-hr` S23 | `overture-hr` S23 | `geonames-hr` S30 | `overture-hr` S23 | CC-BY-4.0, LicenseRef-HR-Open-Licence (S23, S30) | Državna geodetska uprava, last updated {updated}, Open Licence (data.gov.hr/otvorena-dozvola), modified by MapsHQ | `rooftop` | None known | #22, #29, #30 |
 | Czechia (CZ) | `overture-cz` S12 | `overture-cz` S12 | `geonames-cz` S30 | `overture-cz` S12 | CC-BY-4.0 (S12, S30) | ČÚZK, {year}. Contains data from Český úřad zeměměřický a katastrální, licensed under CC BY 4.0, adapted by MapsHQ | `rooftop` | 1.44M of 3.02M rows have no street (house numbers in villages without street names, B0); those resolve by locality and number. | #22, #29, #30 |
 | Denmark (DK) | `overture-dk` S18 | `overture-dk` S18 | `geonames-dk` S30 | `overture-dk` S18 | CC-BY-4.0, LicenseRef-DK-Frie-Geodata (S18, S30) | Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur, adressedata, {downloaded} | `rooftop` | None known | #22, #29, #30 |
 | Estonia (EE) | `overture-ee` S17 | `overture-ee` S17 | `geonames-ee` S30 | `overture-ee` S17 | CC-BY-4.0, CC0-1.0 (S17, S30) | Estonian Land Board (Maa-amet) | `rooftop` | 0.96M of 2.28M rows have no street (farm and village addresses by name, B0). | #22, #29, #30 |
 | Faroe Islands (FO) | `overture-fo` S26 | `overture-fo` S26 | `geonames-fo` S30 | `overture-fo` S26 | CC-BY-4.0, LicenseRef-FO-Umhvorvisstovan (S26, S30) | Data from the Faroese Environment Agency, Umhvørvisstovan, address data, {downloaded} | `rooftop` | Not named in #11; included because Overture covers it and B0 counted it. | #22, #29, #30 |
-| Finland (FI) | `overture-fi` S12 | `overture-fi` S12 | `geonames-fi` S30 | `overture-fi` S12 | CC-BY-4.0 (S12, S30) | Syke, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
+| Finland (FI) | `overture-fi` S12 | `overture-fi` S12, `helsinki-region-street-names-fi` S51 | `geonames-fi` S30 | `overture-fi` S12 | CC-BY-4.0 (S12, S30, S51) | Syke, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | France (FR) | `overture-fr` S16 | `overture-fr` S16 | `geonames-fr` S30 | `overture-fr` S16 | CC-BY-4.0, etalab-2.0 (S16, S30) | Base Adresse Nationale (adresse.data.gouv.fr), last updated {updated}, Licence Ouverte 2.0 | `rooftop` | None known | #22, #29, #30 |
 | Germany (DE) | `overture-de-bw` S14, `overture-de-bb` S14, `overture-de-hh` S14, `overture-de-rp` S14, `overture-de-sl` S14, `overture-de-sn` S14, `overture-de-st` S14, `overture-de-th` S14, `overture-de-be` S15, `overture-de-he` S15, `overture-de-nw` S15, `overture-de-hb` S12, `overture-de-mv` S12, `overture-de-ni` S12, `overture-de-sh` S12, `osm-de-by` S31 (pending counsel) | `overture-de-bw` S14, `overture-de-bb` S14, `overture-de-hh` S14, `overture-de-rp` S14, `overture-de-sl` S14, `overture-de-sn` S14, `overture-de-st` S14, `overture-de-th` S14, `overture-de-be` S15, `overture-de-he` S15, `overture-de-nw` S15, `overture-de-hb` S12, `overture-de-mv` S12, `overture-de-ni` S12, `overture-de-sh` S12, `osm-de-by` S31 (pending counsel) | `geonames-de` S30 | `overture-de-bw` S14, `overture-de-bb` S14, `overture-de-hh` S14, `overture-de-rp` S14, `overture-de-sl` S14, `overture-de-sn` S14, `overture-de-st` S14, `overture-de-th` S14, `overture-de-be` S15, `overture-de-he` S15, `overture-de-nw` S15, `overture-de-hb` S12, `overture-de-mv` S12, `overture-de-ni` S12, `overture-de-sh` S12 | CC-BY-4.0, DL-DE-BY-2.0, DL-DE-ZERO-2.0, ODbL-1.0 (S12, S14, S15, S30, S31) | Per Land (see Sources) | `rooftop` | Bavaria has no Overture source. It is served from the separate OSM gap layer (pending counsel) if #25 finds no open Bavarian house-coordinate source; until then Bavaria is at place level. Overture describes German coverage as partial without saying where; #25 measures each Land against household counts. | #22, #25, #29, #30 |
 | Greenland (GL) | `overture-gl` S27 | `overture-gl` S27 | `geonames-gl` S30 | `overture-gl` S27 | CC-BY-4.0, LicenseRef-GL-Asiaq (S27, S30) | Contains data from Asiaq, Greenland Survey, address data, {downloaded} | `rooftop` | Not named in #11; included because Overture covers it and B0 counted it. | #22, #29, #30 |
 | Iceland (IS) | `overture-is` S24 | `overture-is` S24 | `geonames-is` S30 | `overture-is` S24, `overture-is-postal-cities` S24 | CC-BY-4.0, LicenseRef-IS-Reuse-Guidelines (S24, S30) | Byggir á upplýsingum frá Húsnæðis-, mannvirkja- og skipulagsstofnun (HMS) | `rooftop` | None known | #22, #29, #30 |
-| Italy (IT) | `overture-it` S12 | `overture-it` S12 | `geonames-it` S30 | `overture-it` S12 | CC-BY-4.0 (S12, S30) | Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU), licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
+| Italy (IT) | `overture-it` S12 | `overture-it` S12, `south-tyrol-street-names-it` S52 | `geonames-it` S30 | `overture-it` S12 | CC-BY-4.0, CC0-1.0 (S12, S30, S52) | Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU), licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | Latvia (LV) | `overture-lv` S12 | `overture-lv` S12 | `geonames-lv` S30 | `overture-lv` S12 | CC-BY-4.0 (S12, S30) | Valsts zemes dienests, licensed under CC BY 4.0 | `rooftop` | 0.23M of 0.55M rows have no street (B0). | #22, #29, #30 |
 | Liechtenstein (LI) | `overture-li` S25 | `overture-li` S25 | `geonames-li` S30 | `overture-li` S25 | CC-BY-4.0, LicenseRef-LI-OGD-2.0 (S25, S30) | Liechtensteinische Landesverwaltung | `rooftop` | None known | #22, #24, #29 |
 | Lithuania (LT) | `overture-lt` S12 | `overture-lt` S12 | `geonames-lt` S30 | `overture-lt` S12 | CC-BY-4.0 (S12, S30) | State Enterprise Centre of Registers, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
@@ -172,13 +175,16 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-be-wallonia` | S12 | overture | address | CC-BY-4.0 | conditional | Wallonia data from ICAR, licensed under CC BY 4.0 |
 | `overture-be-flanders` | S12 | overture | address | CC-BY-4.0 | conditional | Flanders data from AR (Adressenregister), licensed under CC BY 4.0 |
 | `overture-be-brussels` | S12 | overture | address | CC-BY-4.0 | conditional | Brussels data from UrbiS, licensed under CC BY 4.0 |
+| `urbis-street-names-be` | S50 | national | street | CC0-1.0 | approved | Street names from UrbIS (Paradigm, Brussels-Capital Region) |
 | `overture-cz` | S12 | overture | address | CC-BY-4.0 | conditional | ČÚZK, {year}. Contains data from Český úřad zeměměřický a katastrální, licensed under CC BY 4.0, adapted by MapsHQ |
 | `overture-fi` | S12 | overture | address | CC-BY-4.0 | conditional | Syke, licensed under CC BY 4.0 |
+| `helsinki-region-street-names-fi` | S51 | national | street | CC-BY-4.0 | conditional | Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ |
 | `overture-de-hb` | S12 | overture | address | CC-BY-4.0 | conditional | Landesamt GeoInformation Bremen, licensed under CC BY 4.0 |
 | `overture-de-mv` | S12 | overture | address | CC-BY-4.0 | conditional | Landesamt für innere Verwaltung Mecklenburg-Vorpommern, licensed under CC BY 4.0 |
 | `overture-de-ni` | S12 | overture | address | CC-BY-4.0 | conditional | Landesamt für Geoinformation und Landesvermessung Niedersachsen, licensed under CC BY 4.0 |
 | `overture-de-sh` | S12 | overture | address | CC-BY-4.0 | conditional | ©GeoBasis-DE/LVermGeo SH, licensed under CC BY 4.0 |
 | `overture-it` | S12 | overture | address | CC-BY-4.0 | conditional | Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU), licensed under CC BY 4.0 |
+| `south-tyrol-street-names-it` | S52 | national | street | CC0-1.0 | approved | Street names from the official street register of South Tyrol (Provincia autonoma di Bolzano / Autonome Provinz Bozen) |
 | `overture-lv` | S12 | overture | address | CC-BY-4.0 | conditional | Valsts zemes dienests, licensed under CC BY 4.0 |
 | `overture-lt` | S12 | overture | address | CC-BY-4.0 | conditional | State Enterprise Centre of Registers, licensed under CC BY 4.0 |
 | `overture-no` | S12 | overture | address | CC-BY-4.0 | conditional | Kartverket, licensed under CC BY 4.0 |

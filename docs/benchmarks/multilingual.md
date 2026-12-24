@@ -31,6 +31,20 @@ language) merged 134, 114 of them different streets, Calle Mallorca into Avingud
 them. Two documents are now merged only when one lists the other's name, the names differ only in
 the language of their type and small words, or both have the same houses. Barcelona merges 20.
 
+## Where the second name comes from
+
+Some registers give one language although the street has two names. Clustering adds the other
+(`app/Data/StreetNames.ts`, #257) from the region's own open data, by town and street name. Names
+only: no address comes from these sources.
+
+| Region | Source | Streets given both names in a sample |
+|---|---|---|
+| Brussels | UrbIS address layer (S50) | 1,795 of 1,818 in the centre |
+| Helsinki, Espoo, Vantaa, Kauniainen | Address catalogue (S51) | 587 of 593 in central Helsinki |
+| South Tyrol | Official street register (S52) | 5,220 of 5,340 in the province |
+
+4,178 sampled queries in central Brussels, Helsinki and Bolzano rank no worse than without the names.
+
 ## Conclusion
 
 Storing per-language display names in unindexed `d_names` and merging duplicate bilingual street records keeps total Tier 1 RAM change effectively **0 MB** (< 0.1% of the 2.6 GB street index budget in ADR 0001).

@@ -11,6 +11,7 @@ import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
 import { geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { LocalityPopulations } from '../Data/Populations'
 import { stagedSources } from '../Data/Staging'
+import { streetNamesFor } from '../Data/StreetNames'
 import BuildArtifact from '../Models/BuildArtifact'
 import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
@@ -26,8 +27,7 @@ export interface ClusterStreetsPayload {
 }
 
 /** The country's GeoNames populations (#36), when it has a GeoNames source that may be ingested. */
-async function countryPopulations(country: string): Promise<LocalityPopulations | undefined> {
-  const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
+async function countryPopulations(country: string, approved: ReadonlySet<string>): Promise<LocalityPopulations | undefined> {
   if (!geonamesSourceFor(country, approved))
     return undefined
   const tables = await geonamesTables(join(buildConfig().dir, 'sources', 'geonames'))
@@ -56,10 +56,13 @@ export default new Job({
     await enterStatus(build, 'clustering')
     await markStep(build, country, 'clustering', 'running')
     try {
+      const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
+      const streetNames = await streetNamesFor(country, approved, join(buildConfig().dir, 'sources', 'street-names'))
       const { report, skipped } = await clusterCountry({
         buildDir: dir,
         country,
-        populations: await countryPopulations(country),
+        populations: await countryPopulations(country, approved),
+        streetNames,
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
       })
       const ids = await assertNoBuildCollisions(dir, [join(dir, 'cluster', 'country=*', 'split-keys.parquet')])
@@ -84,7 +87,7 @@ export default new Job({
       const regions = await measureRegions(dir, country)
       if (regions)
         log.info(`[job] ClusterStreetsJob ${country} addresses per home, lowest first: ${regions.slice(0, 5).map(r => `${r.name} ${r.ratio}`).join(', ')}`)
-      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources(staged, existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
+      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources([...staged, ...(streetNames ? [streetNames.slug] : [])], existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 

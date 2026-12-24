@@ -47,6 +47,7 @@ import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
 import type { LocalityPopulations } from './Populations'
+import type { StreetNames } from './StreetNames'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
@@ -55,8 +56,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254). */
-export const CLUSTERING_VERSION = 16
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257). */
+export const CLUSTERING_VERSION = 17
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -389,15 +390,15 @@ function bilingualHalves(raw: string): string[] {
  * A row's document, checked as the release will check it, so a bad one fails
  * here naming its country and street, not at assembly naming a shard line.
  */
-export function checkedDocument(row: DocumentRow, populations?: LocalityPopulations): StreetImportDocument {
-  const doc = toDocument(row, populations)
+export function checkedDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames): StreetImportDocument {
+  const doc = toDocument(row, populations, streetNames)
   const problems = streetDocumentProblems(doc)
   if (problems.length)
     throw new Error(`${row.country}: the document for street ${JSON.stringify(row.street)} (locality ${JSON.stringify(row.locality)}) is invalid: ${problems.join('; ')}`)
   return doc
 }
 
-export function toDocument(row: DocumentRow, populations?: LocalityPopulations): StreetImportDocument {
+export function toDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames): StreetImportDocument {
   const profile = profileFor(row.country)
   const display = (row.street ?? '').trim()
   const village = display === ''
@@ -423,7 +424,10 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
     alt = []
   }
   const altSet = new Set(alt)
-  for (const other of row.street_alts ?? []) {
+  // The street's names in the country's other language, from the region that publishes both (#257).
+  const published = village ? undefined : streetNames?.of(display, registered)
+  const publishedNames = Object.values(published ?? {})
+  for (const other of [...row.street_alts ?? [], ...publishedNames.map(entry => entry.street)]) {
     const c = profile ? canonicalStreet(other, profile) : { name: foldText(other), alt: [] }
     for (const f of [c.name, ...c.alt]) if (f) altSet.add(f)
   }
@@ -433,6 +437,16 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
   }
   const langExtracted = extractStreetLanguageNames(display, dLocality, profile)
   for (const a of langExtracted.alt) altSet.add(a)
+  const languageNames = { ...langExtracted.names }
+  for (const [language, entry] of Object.entries(published ?? {}))
+    languageNames[language] = { ...languageNames[language], ...entry }
+  // Registers write in capitals; a name shown for its language is cased as the street's own is.
+  for (const [language, entry] of Object.entries(languageNames)) {
+    languageNames[language] = {
+      ...(entry.street ? { street: displayCase(entry.street, profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }) } : {}),
+      ...(entry.locality ? { locality: displayCase(entry.locality, profile?.languages) } : {}),
+    }
+  }
   if (profile)
     for (const written of [name, ...altSet]) for (const form of [...numberedForms(written, profile), ...princelyForms(written, profile)]) altSet.add(form)
   altSet.delete(name)
@@ -447,7 +461,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
     if (coarse) postcodes.add(coarse)
   }
 
-  const locality = localityList([dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)], profile, dLocality)
+  const locality = localityList([dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)], profile, dLocality)
 
   return {
     id: row.id,
@@ -465,7 +479,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
     d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
-    ...(Object.keys(langExtracted.names).length > 0 ? { d_names: langExtracted.names } : {}),
+    ...(Object.keys(languageNames).length > 0 ? { d_names: languageNames } : {}),
     source: row.source,
   }
 }
@@ -514,6 +528,8 @@ export interface ClusterReport {
   localitiesSha256?: string | null
   /** Hash of the locality populations importance used (#36); null without them. */
   populationsSha256?: string | null
+  /** Where street names in a second language came from (#257), credited by the release; null without them. */
+  streetNames?: { slug: string, sha256: string, downloaded: string } | null
   streetKeys: number
   splitStreets: number
   /** Duplicate same-street documents merged across official languages (#149). */
@@ -537,6 +553,8 @@ export interface ClusterOptions {
   country: string
   /** The country's locality populations (#36); a locality's address count stands in without them. */
   populations?: LocalityPopulations
+  /** The country's street names in its other official language (#257). */
+  streetNames?: StreetNames
   onProgress?: (percent: number, message: string) => void | Promise<void>
 }
 
@@ -556,6 +574,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   const current = existing?.clusteringVersion === CLUSTERING_VERSION && existing.importanceVersion === IMPORTANCE_VERSION
     && (existing.localitiesSha256 ?? null) === localitiesSha256
     && (existing.populationsSha256 ?? null) === (options.populations?.sha256 ?? null)
+    && (existing.streetNames?.sha256 ?? null) === (options.streetNames?.sha256 ?? null)
   if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File))
     return { report: existing, skipped: true }
 
@@ -640,7 +659,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
       for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
-        const doc = checkedDocument(row, options.populations)
+        const doc = checkedDocument(row, options.populations, options.streetNames)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
       }
@@ -665,7 +684,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     else {
       async function* lines(): AsyncGenerator<string> {
         for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
-          const doc = checkedDocument(row, options.populations)
+          const doc = checkedDocument(row, options.populations, options.streetNames)
           documents++
           addresses += doc.n_addr
           if (!(row.street ?? '').trim()) villages++
@@ -690,6 +709,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       conflatedSha256: await sha256File(conflated),
       localitiesSha256,
       populationsSha256: options.populations?.sha256 ?? null,
+      streetNames: options.streetNames ? { slug: options.streetNames.slug, sha256: options.streetNames.sha256, downloaded: options.streetNames.downloaded } : null,
       streetKeys,
       splitStreets,
       ...(bilingualMerged > 0 ? { bilingualMerged } : {}),

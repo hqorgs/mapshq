@@ -16,8 +16,8 @@ licence, the row says so and the source is blocked until someone does.
 
 | Status | Rows | Meaning |
 |---|---|---|
-| Approved | 5 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 36 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved | 7 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
+| Approved with conditions | 37 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 7 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S49) are stable so ingest issues can cite them.
+Row ids (S01 to S52) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -134,6 +134,16 @@ Row ids (S01 to S49) are stable so ingest issues can cite them.
 |---|---|---|---|---|---|---|
 | S35 | OpenAddresses as a distributor | OpenAddresses does not relicense: "Individual sources will have their own licenses". Source definitions are `CC0-1.0`, the code `BSD-3-Clause` | Per source; OpenAddresses' licence summaries in the source JSON are best effort and are not authoritative | Per source | Per source | Approved with conditions: a source fetched through OpenAddresses is admitted only with its own row in this table (or a later addition), its licence read at the publisher. Any source flagged share-alike is blocked from conflation (#24, #33) |
 | S49 | Greece (Hellenic Cadastre addresses on data.gov.gr, fetched through OpenAddresses as `gr/countrywide`) | `CC-BY-4.0` | "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ": the licence asks for the credit, a link to it and a notice of changes. Response, docs. OpenAddresses joined the municipality names from the Ministry of Environment and Energy's boundaries | Yes | Yes, credit travels | Approved with conditions |
+
+### Street names in a second language
+
+Names only (#257): the street's other official name is searched and shown, no address is taken.
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S50 | UrbIS vector data of the Brussels-Capital Region (Paradigm), address layer: French and Dutch names of streets and their municipalities | `CC0-1.0`: "no conditions for reuse, the data is in the public domain" (stated by the download service for all its layers) | None required. Courtesy credit "Street names from UrbIS (Paradigm, Brussels-Capital Region)". Docs | Yes | Yes, unrestricted | Approved |
+| S51 | Helsinki metropolitan area address catalogue (cities of Helsinki, Espoo, Vantaa and Kauniainen, on Helsinki Region Infoshare): Finnish and Swedish street names | `CC-BY-4.0` | "Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ". Coverage page, attribution endpoint, docs | Yes | Yes, credit travels | Approved with conditions |
+| S52 | Official street register of South Tyrol (Stradario ufficiale, Provincia autonoma di Bolzano), address layer: Italian and German names of streets and their municipalities | `CC0-1.0` (stated by the province's open data catalogue) | None required. Courtesy credit "Street names from the official street register of South Tyrol (Provincia autonoma di Bolzano / Autonome Provinz Bozen)". Docs | Yes | Yes, unrestricted | Approved |
 
 ### United Kingdom open data
 
@@ -460,6 +470,15 @@ Liechtenstein and Greece (S25, S49; read 2026-12-22):
 - Greece, Hellenic Cadastre address dataset, licence CC BY 4.0:
   https://data.gov.gr/dataset/16068541-970c-4d1a-8047-b95fd4d261ba
 - Greece, data.gov.gr terms of use: https://data.gov.gr/en/pages/terms-of-use
+
+Street names in a second language (S50 to S52; read 2026-12-24):
+
+- Brussels, UrbIS vector download service, licence in its capabilities:
+  https://geoservices-vector.irisnet.be/geoserver/urbisvector/wfs?service=WFS&request=GetCapabilities
+- Helsinki metropolitan area address catalogue, licence CC BY 4.0:
+  https://hri.fi/data/en_GB/dataset/seudullinen-osoiteluettelo
+- South Tyrol, official street register, licence CC0:
+  https://data.civis.bz.it/dataset/stradario-ufficiale
 
 Points of interest (S48; read 2026-12-07):
 
