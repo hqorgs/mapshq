@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'bun:test'
+import { MCP_TOOLS } from '../../packages/mcp/src/server'
 
 const FRAMEWORK_GUIDES: Array<{ guide: string, exampleDir: string, browser: boolean }> = [
   { guide: 'docs/guides/react.md', exampleDir: 'examples/react', browser: true },
@@ -39,5 +40,11 @@ describe('framework integration & migration guides (#120)', () => {
       const linkPath = `/${file.replace(/^docs\//, '').replace(/\.md$/, '')}`
       expect(docsConfig).toContain(`link: '${linkPath}'`)
     }
+  })
+
+  it('lists every tool the MCP server has, and no other', async () => {
+    const guide = await Bun.file('docs/guides/mcp.md').text()
+    const listed = [...guide.matchAll(/^\| `([a-z_]+)` \|/gm)].map(m => m[1]!)
+    expect(listed.sort()).toEqual(MCP_TOOLS.map(tool => tool.name).sort())
   })
 })
