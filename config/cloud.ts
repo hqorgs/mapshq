@@ -192,6 +192,8 @@ export const tsCloud: TsCloudConfig = {
         MAPS_REPLICA_ROLE: 'primary',
         // A refresh builds on the rented builder machine (#38), never on this host.
         MAPS_REFRESH_BUILDER: 'remote',
+        // What AWS bills an hour of it on demand (m7gd.4xlarge, us-west-2), for the build report's cost.
+        MAPS_BUILDER_HOURLY_COST: '0.8543',
       },
     },
 

@@ -9,18 +9,53 @@ reported as unknown.
 October, with what to review: the real cost from the bill, the memory against the budget, and any
 trigger reached.
 
-**Not yet measured:** the figures for the loaded production box, and the cost from a real bill. The
-costs below are list-price estimates; the memory budget they are compared with is ADR 0001's.
+## Measured on the production box
 
-## Estimated monthly cost
+24 December 2026, with release `2026-12-13.2` live (15.2 million streets, 303.8 million addresses). The
+box is an `r8g.xlarge` (4 vCPU, 32 GiB) that MapsHQ shares with about 60 other apps' databases and
+services, so the budget is judged per component, not on the whole host.
 
-| Component | Sizing | Est. Monthly Cost (USD) |
-|---|---|---|
-| Primary API + Search box (`m7g.xlarge`, 4 vCPU, 16 GiB RAM, 100 GB gp3) | us-east-1 | ~$115 |
-| S3 artifacts & encrypted backups (~60 GB) | us-east-1 | ~$2 |
-| Cloudflare Workers Paid + R2 tiles/assets | Global edge | ~$6 |
-| Optional EU replica (`m7g.xlarge`, eu-central-1, `#99`) | eu-central-1 | ~$125 |
-| Optional Routing box (Valhalla `m7g.large` 8 GiB, ADR 0006) | us-east-1 | ~$58 |
+| Component | Budget (ADR 0001) | Measured |
+|---|---:|---:|
+| Typesense, streets and places (active) | 3.0 GB | 3.32 GB, 11% over |
+| Bun site, API and workers (cgroups) | 1.15 GB | 1.09 GB: API 0.34, site 0.26, two queue workers and the scheduler 0.49 |
+| Postgres and Redis | 0.35 GB | shared by every app: 3.3 GB and 0.43 GB, page cache included; MapsHQ's database is 17 MB |
+| OS | 0.35 GB | not separable on the shared box |
+| Left for page cache | 3.3 GB | 6.4 GB in use as page cache, 11.3 GB available |
+
+Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 December, page cache included.
+
+- **Suggest latency:** p95 10 ms over 137,511 suggests in seven days, cached answers included.
+- **Disk per release:** 18.5 GB, 11.3 GB of it `prefix-<release>.sqlite`, the index degraded mode answers
+  from. Two releases stay on the box, the live one and the one before.
+- **`data-disk` is reached:** `/data` is 79% full and `/` 89%. `maps:publish` removes the older release
+  before it fetches a new one, so a release still fits.
+
+Not measured yet: memory and CPU at a set request rate, which needs the load test on a box that does not
+also serve the other apps.
+
+## Monthly cost, from the bill
+
+AWS Cost Explorer, 17 to 24 December 2026, before credits, times 30.4 / 7. The first two rows pay for
+the shared box, not for MapsHQ alone.
+
+| Item | Per month (USD) |
+|---|---:|
+| `r8g.xlarge` on a one-year savings plan, nothing upfront ($0.156 an hour) | $114 |
+| The same on demand ($0.236 an hour) | $172 |
+| Volumes, 120 GB gp3 | $10 |
+| Snapshots | $12 |
+| Public IPv4 address | $4 |
+| S3, every bucket of the account | $3 |
+
+- **A full index build costs about $4:** `m7gd.4xlarge` on demand at $0.8543 an hour, about four hours. The
+  report prices each build at `MAPS_BUILDER_HOURLY_COST`.
+- **All index and tile builds in December** came to $38 for 51 machine hours, trials and failures included.
+- **The savings plan** saves 34% and was used to 99.95%.
+- **Cloudflare** is billed apart and is not in these figures.
+
+Two optional boxes are still list-price estimates: an EU replica (`m7g.xlarge`, #99), about $125, and a
+routing box (`m7g.large`, ADR 0006), about $58.
 
 ## Scaling triggers
 
