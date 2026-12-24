@@ -62,6 +62,13 @@ retention in LogHQ), as the data inventory states (`docs/privacy/data-inventory.
 1 in 100 sample, a million suggest requests a day are about 10,000 lines plus every error and slow
 answer; raise `MAPS_LOG_SAMPLE_RATE` only for an investigation.
 
+### Cost
+
+With every answer logged and LogHQ's transport attached, an answer waits about 0.002 ms at p95 for the
+log. The line is written after the answer has gone and takes about 0.3 ms at p95. Measured on an Apple
+Silicon Mac on 2026-12-24; `tests/feature/search/request-log-overhead.test.ts` prints both numbers and
+fails when an answer waits 1 ms or more.
+
 ### Querying
 
 - `channel:mapshq path:/v1/suggest` for suggest lines; `reason:error` for faults; `status:>=500`.
