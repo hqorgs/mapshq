@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
-import { clearStatusSummary, foldMonitors, statusSummary, TTL_MS } from '../../../app/Status/summary'
+import { clearStatusSummary, foldMonitors, statusSummary, TTL_MS, watchesDomain } from '../../../app/Status/summary'
 
 describe('foldMonitors (#106)', () => {
   it('folds monitors into one state, ignoring paused and unchecked ones', () => {
@@ -25,10 +25,10 @@ describe('statusSummary (#106)', () => {
     clearStatusSummary()
   })
 
-  function monitors(list: Array<{ status: string }>, calls: string[] = []) {
+  function monitors(list: Array<{ status: string, url?: string | null }>, calls: string[] = []) {
     return async (input: string, init?: RequestInit): Promise<Response> => {
       calls.push(`${input} ${new Headers(init?.headers).get('authorization') ?? ''}`)
-      return Response.json({ monitors: list.map((m, i) => ({ id: `m${i}`, name: `Monitor ${i}`, url: null, uptimePercent: 100, lastCheckedAt: null, ...m })) })
+      return Response.json({ monitors: list.map((m, i) => ({ id: `m${i}`, name: `Monitor ${i}`, url: 'https://mapshq.org', uptimePercent: 100, lastCheckedAt: null, ...m })) })
     }
   }
 
@@ -59,6 +59,20 @@ describe('statusSummary (#106)', () => {
     expect(await states(0, 'up', 'up')).toBe('operational')
     expect(await states(TTL_MS, 'up', 'down')).toBe('degraded')
     expect(await states(2 * TTL_MS, 'up', 'up')).toBe('operational')
+  })
+
+  it('counts only the monitors on MapsHQ\'s own addresses, not the rest of the team\'s', async () => {
+    services.statushq = { url: 'https://statushq.test', readKey: 'read-key' }
+    const fetch = monitors([
+      { status: 'up', url: 'https://mapshq.org' },
+      { status: 'up', url: 'https://api.mapshq.org/health' },
+      { status: 'down', url: 'https://staging.hq.support' },
+      { status: 'down', url: 'https://notmapshq.org' },
+      { status: 'down', url: null },
+    ])
+    expect(await statusSummary({ fetch, now: 3 })).toMatchObject({ state: 'operational', monitors: 2, down: 0 })
+    expect(watchesDomain({ url: 'https://mapshq.org.example.com' }, 'mapshq.org')).toBe(false)
+    expect(watchesDomain({ url: 'not an address' }, 'mapshq.org')).toBe(false)
   })
 
   it('shares one read between concurrent callers', async () => {

@@ -763,6 +763,13 @@ const mapshq = {
   statusUrl: env.MAPS_STATUS_URL ?? 'https://status.mapshq.org',
 
   /**
+   * The domain whose StatusHQ monitors count towards `/api/status` (#232): this
+   * host and everything under it. The read key sees every monitor of the team,
+   * other apps' included.
+   */
+  statusDomain: 'mapshq.org',
+
+  /**
    * The API edge cache (#62, ADR 0011): a Cloudflare Worker on `/v1/suggest`
    * and `/v1/search` (cloud/workers/api-edge.ts) answers repeats from the
    * edge and replays each one to the origin, which counts and bills it.

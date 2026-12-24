@@ -1,6 +1,7 @@
 /**
  * The status the dashboard's badge shows (#106): StatusHQ's monitors for
- * MapsHQ, read with `STATUSHQ_READ_KEY` and folded into one state.
+ * MapsHQ, read with `STATUSHQ_READ_KEY` and folded into one state. The key
+ * reads the whole team's monitors, so only those on MapsHQ's own domain count.
  *
  * - `operational`: every monitor that is checked is up;
  * - `degraded`: some are down, not all;
@@ -47,6 +48,14 @@ export function foldMonitors(monitors: readonly MonitorState[]): Pick<StatusSumm
   return { state, monitors: checked.length, down }
 }
 
+/** Whether a monitor watches `domain` or a host under it. One without an address does not say, so it does not count. */
+export function watchesDomain(monitor: { url: string | null }, domain: string): boolean {
+  if (!monitor.url || !URL.canParse(monitor.url))
+    return false
+  const host = new URL(monitor.url).hostname
+  return host === domain || host.endsWith(`.${domain}`)
+}
+
 let remembered: { value: StatusSummary, until: number } | null = null
 let pending: Promise<StatusSummary> | null = null
 
@@ -86,5 +95,6 @@ async function read(options: StatusSummaryOptions, now: number): Promise<StatusS
   const result = await client.uptime.monitors()
   if (!result.ok)
     return { state: 'unknown', url, monitors: 0, down: 0, checkedAt }
-  return { ...foldMonitors(result.data), url, checkedAt }
+  const own = result.data.filter(monitor => watchesDomain(monitor, config.mapshq.statusDomain))
+  return { ...foldMonitors(own), url, checkedAt }
 }
