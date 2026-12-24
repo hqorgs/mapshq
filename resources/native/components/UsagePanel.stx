@@ -109,7 +109,7 @@ onMount(async () => {
         :selectedValue="period()"
         @change="changePeriod($event)"
       ></div>
-      <button data-native="Button" type="button" testID="overview-refresh" @press="loadUsage(period())">Refresh</button>
+      <button data-native="Button" type="button" testID="overview-refresh" :style="theme().link" @press="loadUsage(period())">Refresh</button>
     </div>
   </div>
 
@@ -118,7 +118,7 @@ onMount(async () => {
   <div data-native="View" :if="statusView() === 'error'" testID="overview-error" class="gap-2 p-4 border rounded-[10px]" :style="theme().dangerTint">
     <span data-native="Text" class="font-semibold" :style="theme().alert">Could not load usage</span>
     <span data-native="Text" testID="overview-error-message" class="text-sm" :style="theme().text" :text="errorText()"></span>
-    <button data-native="Button" type="button" testID="overview-retry" @press="loadUsage(period())">Try again</button>
+    <button data-native="Button" type="button" testID="overview-retry" :style="theme().link" @press="loadUsage(period())">Try again</button>
   </div>
 
   <div data-native="View" :if="statusView() === 'empty'" testID="overview-empty" class="gap-2 p-6 border rounded-[10px]" :style="theme().card">

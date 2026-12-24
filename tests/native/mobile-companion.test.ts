@@ -45,6 +45,14 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))
   })
 
+  it('follows the phone\'s Light and Dark Mode, as its screens do', () => {
+    // Craft's shell is dark unless the app says otherwise, and the screens ask the shell.
+    for (const platform of ['ios', 'android'] as const) {
+      expect([platform, mobileConfig[platform]?.appearance]).toEqual([platform, 'system'])
+      expect([platform, mobileConfig[platform]?.backgroundColor, mobileConfig[platform]?.backgroundColorDark]).toEqual([platform, '#f4fbf8', '#181c1e'])
+    }
+  })
+
   it.each(['ios', 'android'] as const)('renders Alerts, registers push token, marks an alert read, and updates alert preferences on %s', async (platform) => {
     const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-mob-1' }) }
     const devicePosts: Array<Record<string, unknown>> = []

@@ -23,6 +23,15 @@ const nativeScreens = {
   '/alerts': 'Alerts',
 }
 
+// The screens draw in the theme for the phone's Light or Dark Mode, so the shell
+// follows it as well. Its backgrounds are those of the default pair, Glacier
+// Mint and Basalt Shore (resources/native/desktop/appearance.ts).
+const look = {
+  appearance: 'system',
+  backgroundColor: '#f4fbf8',
+  backgroundColorDark: '#181c1e',
+} as const
+
 const tabs = [
   { id: '/', title: 'Overview', symbol: 'chart.bar.xaxis' },
   { id: '/alerts', title: 'Alerts', symbol: 'bell' },
@@ -30,6 +39,8 @@ const tabs = [
 
 export default {
   ios: {
+    ...look,
+    tintColor: '#059669',
     renderer: 'native',
     nativeScreens,
     tabs,
@@ -47,6 +58,7 @@ export default {
     },
   },
   android: {
+    ...look,
     renderer: 'native',
     nativeScreens,
     tabs,

@@ -137,7 +137,7 @@ onMount(async () => {
   <div data-native="View" class="gap-5">
     <div data-native="View" class="flex flex-row items-center justify-between">
       <span data-native="Text" testID="alerts-title" class="font-bold text-2xl" :style="theme().text">Alerts</span>
-      <button data-native="Button" type="button" testID="alerts-enable-push" @press="enablePushNotifications()">Enable Push</button>
+      <button data-native="Button" type="button" testID="alerts-enable-push" :style="theme().link" @press="enablePushNotifications()">Enable Push</button>
     </div>
 
     <span data-native="Text" :if="errorText()" testID="alerts-error" class="text-sm" :style="theme().alert" :text="errorText()"></span>
@@ -187,6 +187,7 @@ onMount(async () => {
           type="button"
           :testID="'alert-read-' + item.id"
           :text="item.read ? 'Read' : 'Mark as read'"
+          :style="theme().link"
           @press="markRead(item.id)"
         ></button>
       </div>
