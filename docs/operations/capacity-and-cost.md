@@ -18,14 +18,19 @@ services, so the budget is judged per component, not on the whole host.
 | Component | Budget (ADR 0001) | Measured |
 |---|---:|---:|
 | Typesense, streets and places (active) | 3.0 GB | 3.32 GB, 11% over |
-| Bun site, API and workers (cgroups) | 1.15 GB | 1.09 GB: API 0.34, site 0.26, two queue workers and the scheduler 0.49 |
+| Bun site, API and workers (cgroups) | 1.66 GB | 1.34 GB: API 0.34, site 0.51, two queue workers and the scheduler 0.49 |
 | Postgres and Redis | 0.35 GB | shared by every app: 3.3 GB and 0.43 GB, page cache included; MapsHQ's database is 17 MB |
 | OS | 0.35 GB | not separable on the shared box |
-| Left for page cache | 3.3 GB | 6.4 GB in use as page cache, 11.3 GB available |
+| Left for page cache | 2.8 GB | 6.4 GB in use as page cache, 11.3 GB available |
 
 Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 December, page cache included.
 
-- **Suggest latency:** p95 10 ms over 137,511 suggests in seven days, cached answers included.
+- **The site was short of memory.** It needs 0.51 GB and was limited to 0.26, so half of it sat in swap.
+  It reached its limit 4,423 times in 15 minutes, and pages took over ten seconds when StatusHQ checked
+  every route at once. Its limit is now 768M, and `CheckSiteMemoryJob` alerts before this can recur.
+- **Suggest latency: not known.** The router told MapsHQ every request took 0 ms in production, so the
+  request windows held no real latency for the 197,000 requests up to this date. Measure it again once
+  the Stacks release that times requests is live.
 - **Disk per release:** 18.5 GB, 11.3 GB of it `prefix-<release>.sqlite`, the index degraded mode answers
   from. Two releases stay on the box, the live one and the one before.
 - **`data-disk` is reached:** `/data` is 79% full and `/` 89%. `maps:publish` removes the older release

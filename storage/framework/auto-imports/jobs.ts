@@ -15,6 +15,7 @@ export { default as BuildStreetGeometryJob } from '../../../app/Jobs/BuildStreet
 export { default as BuildTilesetJob } from '../../../app/Jobs/BuildTilesetJob'
 export { default as BuildTimezoneIndexJob } from '../../../app/Jobs/BuildTimezoneIndexJob'
 export { default as CheckHostResourcesJob } from '../../../app/Jobs/CheckHostResourcesJob'
+export { default as CheckSiteMemoryJob } from '../../../app/Jobs/CheckSiteMemoryJob'
 export { default as CheckSourceReleasesJob } from '../../../app/Jobs/CheckSourceReleasesJob'
 export { default as CheckTileFreshnessJob } from '../../../app/Jobs/CheckTileFreshnessJob'
 export { default as CheckTypesenseMemoryJob } from '../../../app/Jobs/CheckTypesenseMemoryJob'

@@ -80,7 +80,7 @@ Some failures are caught where they happen rather than by the SLO evaluation:
 | Tier 2 files unreadable | the `address-store` readiness check, so `not-ready` above names it | page | [restart](../runbooks/restart.md) (release files) |
 | Failed release swap | `PublishReleaseJob`: "MapsHQ release <id>: publish failed", the live release unchanged | ticket | [rollback](../runbooks/rollback.md) |
 | Stale index | `app/Data/Refresh.ts`: "MapsHQ data is stale: no published build in 45 days"; `GET /api/health/data` answers 503, which StatusHQ reports | ticket | [builder](../runbooks/builder.md) |
-| Host memory, disk, Typesense memory, instance health | `CheckHostResourcesJob`, `CheckTypesenseMemoryJob` and the CloudWatch alarms (#96) | per alarm, in the catalogue | [alerts](../runbooks/alerts.md), [memory](../runbooks/memory.md) |
+| Host memory, disk, Typesense memory, instance health | `CheckHostResourcesJob`, `CheckTypesenseMemoryJob`, `CheckSiteMemoryJob` and the CloudWatch alarms (#96) | per alarm, in the catalogue | [alerts](../runbooks/alerts.md), [memory](../runbooks/memory.md) |
 
 ## Paging policy
 

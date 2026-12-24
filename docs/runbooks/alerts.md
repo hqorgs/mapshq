@@ -14,8 +14,8 @@ Three paths lead there:
   topic, confirms the subscription itself, and raises the alert. All of it is declared in
   `config/cloud.ts` and converged by every deploy (`compute.monitoring.alarms`, `budget`,
   `budgets`).
-- **Scheduled checks** on the host: `CheckHostResourcesJob` and `CheckTypesenseMemoryJob`, every
-  five minutes (`app/Scheduler.ts`).
+- **Scheduled checks** on the host: `CheckHostResourcesJob`, `CheckTypesenseMemoryJob` and
+  `CheckSiteMemoryJob`, every five minutes (`app/Scheduler.ts`).
 - **Backups**: the scheduler's failure hook on `db:backup` and `db:restore-test`
   (see [restore.md](restore.md#when-a-backup-or-restore-test-fails)).
 
@@ -35,6 +35,7 @@ alarms watch that instance but never recover it (moving it is HQ's call), and HQ
 | [Root disk](#root-disk) | `CheckHostResourcesJob` (`/`) | ≥ 80% used | [below](#root-disk) |
 | [Data disk](#data-disk) | `CheckHostResourcesJob` (`/data`) | ≥ 80% used | [below](#data-disk) |
 | [Typesense memory](#typesense-memory) | `CheckTypesenseMemoryJob` (the `ts-cloud-typesense` cgroup) | index memory ≥ 80% warn, ≥ 90% critical of `memoryHigh`; stalled on memory ≥ 5% warn, ≥ 20% critical of five minutes | [below](#typesense-memory) |
+| [Website and API memory](memory.md#4-the-bun-processes) | `CheckSiteMemoryJob` (the `mapshq-main` and `mapshq-api` cgroups) | memory needed, swap included, ≥ 85% warn, ≥ 100% critical of `memoryHigh`; stalled on memory ≥ 5% warn, ≥ 20% critical of five minutes | [memory.md](memory.md#4-the-bun-processes) |
 | [Monthly budget](#monthly-budget) | AWS Budgets `ts-cloud-mapshq`, cost tagged `Project=mapshq`, before credits | $50: 80% actual, 100% forecast | [below](#monthly-budget) |
 | [Build-region budget](#build-region-budget) | AWS Budgets `ts-cloud-mapshq.build-region`, `Project=mapshq` in us-west-2 | $15: 50% and 100% actual | [below](#build-region-budget) |
 | Backup or restore test failed | scheduler failure hook | any failure | [restore.md](restore.md#when-a-backup-or-restore-test-fails) |

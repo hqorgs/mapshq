@@ -54,28 +54,28 @@ its conformance suite (#14).
 |---|---:|---:|---:|
 | Typesense streets (measured) | 3.7 GB | 2.5 GB | 3.7 GB |
 | Typesense places and base (estimate) | 0.5 GB | 0.5 GB | 0.5 GB |
-| Bun main, api and worker (systemd limits) | 1.15 GB | 1.15 GB | 1.15 GB |
+| Bun main, api and worker (systemd limits) | 1.66 GB | 1.66 GB | 1.66 GB |
 | Postgres and Redis (configured) | 0.35 GB | 0.35 GB | 0.8 GB |
 | OS (estimate) | 0.35 GB | 0.35 GB | 0.4 GB |
-| **Left for page cache (Tier 2, degraded-mode index)** | **~2.1 GB** | **~3.3 GB** | **~9.6 GB** |
+| **Left for page cache (Tier 2, degraded-mode index)** | **~1.6 GB** | **~2.8 GB** | **~9.1 GB** |
 
 The box reports about 8.2 GB usable of its 8 GiB; the 16 GiB box about 16.4 GB.
 
 Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75% of it cached.
 
 - **8 GiB (`m7g.large`) is the production size.** `config/cloud.ts` declares it and enforces each
-  line of the budget with systemd limits (Typesense `memoryHigh` 4.4 GB, the Bun units 1.15 GB
+  line of the budget with systemd limits (Typesense `memoryHigh` 4.4 GB, the Bun units 1.66 GB
   together, Postgres at 128 MB of shared buffers), so a service that outgrows its share is reclaimed
   instead of evicting Tier 2 from the page cache. The 16 GiB column stays as the fallback size.
 - **Until the full release exists the box is mostly empty.** Tier 1 is measured at 150 to 171 bytes
   per street, so a first release of a few countries leaves several GB of page cache.
-- **At the full B0 upper bound the margin is thin.** With about 2.1 GB of page cache, 74 to 88% of
+- **At the full B0 upper bound the margin is thin.** With about 1.6 GB of page cache, 57 to 67% of
   Tier 2 stays cached. B5 measured p95 around 0.6 to 0.8 ms at that level on a local SSD: under the
   1 ms target, without room to grow. B2 (#6) measures it on `m7g.large` with the store on gp3.
 - **The indexed geopoint is replaced on street documents (#221).** B1 measured 110 bytes per
   street without `location` against 171 with it; adding an `int32` 0.5° coarse `cell` field (+4 B)
   and storing `lat`/`lng` unindexed (`index: false`) brings Tier 1 at the B0 upper bound down to
-  **~2.54 GB** (under the 2.6 GB target), leaving **~3.3 GB** of page cache on the 8 GiB box — more
+  **~2.54 GB** (under the 2.6 GB target), leaving **~2.8 GB** of page cache on the 8 GiB box — more
   than all of Tier 2. `TypesenseStreetIndex` pairs each proximity query with a 3×3 `cell` filter
   sub-query and lets the reranker score exact haversine distance; address-level reverse geocoding
   reads Tier 2's zoom-16 quadkey `cell` table directly (#140) with coarse-cell street fallback.

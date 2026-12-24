@@ -47,6 +47,7 @@
     "Category": true,
     "ChangelogEntry": true,
     "CheckHostResourcesJob": true,
+    "CheckSiteMemoryJob": true,
     "CheckSourceReleasesJob": true,
     "CheckTileFreshnessJob": true,
     "CheckTypesenseMemoryJob": true,

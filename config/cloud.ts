@@ -25,11 +25,11 @@ const restoreHost = String(env.MAPS_RESTORE_HOST || '')
  * instead of pushing the Tier 2 files out of the page cache:
  *
  *   Typesense                 3.0 GB   budget without street geopoint (#221); memoryHigh 3.3 GB, memoryMax 3.8 GB
- *   Bun: main, api, worker    0.83 GB  the sum of their memoryHigh (256M + 384M + 192M)
+ *   Bun: main, api, worker    1.34 GB  the sum of their memoryHigh (768M + 384M + 192M)
  *   Postgres                  0.13 GB  shared_buffers 64 MB, 20 connections, no parallel workers
  *   Redis                     0.1 GB   counters and rate-limit state only
  *   OS                        0.35 GB
- *   page cache (Tier 2)       the rest, ~3.8 GB (exceeds the entire 2.4–2.8 GB Tier 2 store)
+ *   page cache (Tier 2)       the rest, ~3.3 GB (exceeds the entire 2.4–2.8 GB Tier 2 store)
  *
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
@@ -464,8 +464,10 @@ export const tsCloud: TsCloudConfig = {
         { connection: 'database', queue: 'releases', processes: 1, timeout: 3 * 60 * 60, tries: 1, memory: 1024 },
       ],
       scheduler: true,
-      memoryHigh: '256M',
-      memoryMax: '512M',
+      // It needs about 470 MB. At 256M half of that sat in swap and pages took over ten seconds
+      // whenever many were asked for at once (docs/operations/capacity-and-cost.md).
+      memoryHigh: '768M',
+      memoryMax: '1G',
       env: {
         APP_ENV: 'production',
         NODE_ENV: 'production',

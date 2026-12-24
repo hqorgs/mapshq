@@ -145,19 +145,19 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/models.ts` + ORM proxies | `UsageNotice`, `User`, `WaitlistProduct`, `WaitlistRestaurant`, `Websocket` |
 | `auto-imports/jobs.ts` | `AssembleReleaseJob`, `BuildAddressStoreJob`, `BuildBoundaryIndexJob`, `BuildCellsJob`, `BuildCountryJob`, `BuildExportJob` |
 | `auto-imports/jobs.ts` | `BuildExtractJob`, `BuildLocalitiesJob`, `BuildPlacesJob`, `BuildPoisJob`, `BuildPostcodesJob`, `BuildRangesJob` |
-| `auto-imports/jobs.ts` | `BuildStreetGeometryJob`, `BuildTilesetJob`, `BuildTimezoneIndexJob`, `CheckHostResourcesJob`, `CheckSourceReleasesJob` |
-| `auto-imports/jobs.ts` | `CheckTileFreshnessJob`, `CheckTypesenseMemoryJob`, `ClusterStreetsJob`, `CollectTileUsageJob`, `ComputeSlaJob` |
-| `auto-imports/jobs.ts` | `ConflateCountryJob`, `CoverageReportJob`, `DeliverWebhookJob`, `DetectEnumerationJob`, `DispatchAbandonedCartRecoveryJob` |
-| `auto-imports/jobs.ts` | `EvaluateSloJob`, `EvaluateSpendJob`, `ExampleJob`, `ExampleTwoJob`, `ExportCorrectionsJob`, `GateReleaseJob` |
-| `auto-imports/jobs.ts` | `GenerateStoragePreviewJob`, `GeocodeBatchJob`, `ImportDatasetJob`, `Inspire`, `OptimizeStorageImageJob`, `PrepareReleaseJob` |
-| `auto-imports/jobs.ts` | `ProvisionInstanceJob`, `PruneAnalyticsEventsJob`, `PruneAuditLogJob`, `PruneBatchJobsJob`, `PruneEngineReleasesJob` |
-| `auto-imports/jobs.ts` | `PruneExpiredDataJob`, `PruneExportsJob`, `PruneExtractsJob`, `PruneGeofenceStateJob`, `PruneModelsJob`, `PruneQuarantinedFilesJob` |
-| `auto-imports/jobs.ts` | `PruneQueryLogsJob`, `PruneRetainedDataJob`, `PruneWebhookDeliveriesJob`, `PublishEdgeKeysJob`, `PublishReleaseJob` |
-| `auto-imports/jobs.ts` | `PublishScheduledPagesJob`, `PublishTileKeysJob`, `PurgeCdnJob`, `ReapBuilderJob`, `ReconcileSubscriptionsJob`, `RefreshIndexJob` |
-| `auto-imports/jobs.ts` | `RefreshIpDatabaseJob`, `RefreshRegionExtractsJob`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob`, `RemindCapacityReviewJob` |
-| `auto-imports/jobs.ts` | `RemindCompareReviewJob`, `ReportOverageJob`, `ResumeSleepingWorkflowsJob`, `RollupDailyAnalyticsJob`, `ScanStagedUploadJob` |
-| `auto-imports/jobs.ts` | `ScanStorageFileJob`, `SendCampaignJob`, `SendEmailJob`, `SendNotificationJob`, `SendPasswordResetEmailJob`, `SendUsageNoticesJob` |
-| `auto-imports/jobs.ts` | `SendWelcomeEmail`, `StageSourceJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
+| `auto-imports/jobs.ts` | `BuildStreetGeometryJob`, `BuildTilesetJob`, `BuildTimezoneIndexJob`, `CheckHostResourcesJob`, `CheckSiteMemoryJob` |
+| `auto-imports/jobs.ts` | `CheckSourceReleasesJob`, `CheckTileFreshnessJob`, `CheckTypesenseMemoryJob`, `ClusterStreetsJob`, `CollectTileUsageJob` |
+| `auto-imports/jobs.ts` | `ComputeSlaJob`, `ConflateCountryJob`, `CoverageReportJob`, `DeliverWebhookJob`, `DetectEnumerationJob` |
+| `auto-imports/jobs.ts` | `DispatchAbandonedCartRecoveryJob`, `EvaluateSloJob`, `EvaluateSpendJob`, `ExampleJob`, `ExampleTwoJob`, `ExportCorrectionsJob` |
+| `auto-imports/jobs.ts` | `GateReleaseJob`, `GenerateStoragePreviewJob`, `GeocodeBatchJob`, `ImportDatasetJob`, `Inspire`, `OptimizeStorageImageJob` |
+| `auto-imports/jobs.ts` | `PrepareReleaseJob`, `ProvisionInstanceJob`, `PruneAnalyticsEventsJob`, `PruneAuditLogJob`, `PruneBatchJobsJob` |
+| `auto-imports/jobs.ts` | `PruneEngineReleasesJob`, `PruneExpiredDataJob`, `PruneExportsJob`, `PruneExtractsJob`, `PruneGeofenceStateJob`, `PruneModelsJob` |
+| `auto-imports/jobs.ts` | `PruneQuarantinedFilesJob`, `PruneQueryLogsJob`, `PruneRetainedDataJob`, `PruneWebhookDeliveriesJob`, `PublishEdgeKeysJob` |
+| `auto-imports/jobs.ts` | `PublishReleaseJob`, `PublishScheduledPagesJob`, `PublishTileKeysJob`, `PurgeCdnJob`, `ReapBuilderJob`, `ReconcileSubscriptionsJob` |
+| `auto-imports/jobs.ts` | `RefreshIndexJob`, `RefreshIpDatabaseJob`, `RefreshRegionExtractsJob`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob` |
+| `auto-imports/jobs.ts` | `RemindCapacityReviewJob`, `RemindCompareReviewJob`, `ReportOverageJob`, `ResumeSleepingWorkflowsJob`, `RollupDailyAnalyticsJob` |
+| `auto-imports/jobs.ts` | `ScanStagedUploadJob`, `ScanStorageFileJob`, `SendCampaignJob`, `SendEmailJob`, `SendNotificationJob`, `SendPasswordResetEmailJob` |
+| `auto-imports/jobs.ts` | `SendUsageNoticesJob`, `SendWelcomeEmail`, `StageSourceJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
 Platform globals keep their built-in meaning. Import colliding app exports explicitly.

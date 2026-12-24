@@ -30,6 +30,9 @@ export default function (): void {
   // Custom Typesense resident memory signal against the ADR 0001 budget (#96).
   schedule.job('CheckTypesenseMemoryJob').everyFiveMinutes()
 
+  // What the website and the API need against their own systemd limits (#96).
+  schedule.job('CheckSiteMemoryJob').everyFiveMinutes()
+
   // Host memory and the root and data volumes against #96's thresholds.
   schedule.job('CheckHostResourcesJob').everyFiveMinutes()
 
