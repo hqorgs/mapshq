@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { decodeFeatureId } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { expandRows } from '../../../app/Search/golden'
 import { sampleGoldenRows } from '../../../app/Search/goldenSampler'
 import { loadRelease } from '../../../app/Search/release'
 import { buildAddressStore } from '../../../app/Search/tier2/build'
@@ -66,6 +67,29 @@ describe('golden rows sampled from a release (#59)', () => {
     }
     expect(await sampleGoldenRows(dir, { country: 'US', count: 10 })).toEqual(rows)
     expect((await sampleGoldenRows(dir, { country: 'US', count: 1 })).length).toBe(1)
+  })
+
+  it('samples towns with their region for a country without addresses, and cuts the region for the prefix', async () => {
+    const own = mkdtempSync(join(tmpdir(), 'mapshq-golden-places-'))
+    try {
+      const place = (id: string, name: string, region: string, alt: string[] = []) => JSON.stringify({
+        id, kind: 'place', name: name.toLowerCase(), name_alt: alt, locality: [name.toLowerCase()], region: region ? [region.toLowerCase()] : [], postcodes: [], country: 'RO', location: [46.7, 23.6], bbox: [23.6, 46.7, 23.6, 46.7],
+        importance: 10, n_addr: 0, d_street: name, d_locality: name, d_region: region, d_postcode: '', source: 'geonames-ro',
+      })
+      // Two villages of one name in one region cannot both be first, nor one whose name is
+      // another's alternate (Dej, and Iara with its region); the same name in another region can.
+      writeFileSync(join(own, 'places-ro.jsonl'), `${[place('9001', 'Valea', 'Cluj'), place('9002', 'Valea', 'Cluj'), place('9003', 'Valea', 'Dolj'), place('9004', 'Turda', 'Cluj'), place('9005', 'Dej', 'Cluj'), place('9006', 'Ocna', 'Cluj', ['dej', 'cluj iara']), place('9007', 'Iara', 'Cluj')].join('\n')}\n`)
+      const rows = await sampleGoldenRows(own, { country: 'RO', count: 10, mode: 'place' })
+      expect(rows.map(r => [r.q, r.expectId, r.countries]).sort()).toEqual([['ocna cluj', 'mhq:place:9006', ['RO']], ['turda cluj', 'mhq:place:9004', ['RO']], ['valea dolj', 'mhq:place:9003', ['RO']]])
+      // A country without regions (Malta) asks for the town alone.
+      writeFileSync(join(own, 'places-mt.jsonl'), `${place('9101', 'San Pawl', '').replaceAll('"RO"', '"MT"')}\n`)
+      expect((await sampleGoldenRows(own, { country: 'MT', count: 10, mode: 'place' })).map(r => r.q)).toEqual(['san pawl'])
+      expect(expandRows(rows.filter(r => r.q.startsWith('turda'))).map(r => [r.class, r.class === 'typo' ? '' : r.q])).toEqual([['clean', 'turda cluj'], ['prefix', 'turda cl'], ['typo', '']])
+      expect(sampleGoldenRows(own, { country: 'RO', count: 10 })).rejects.toThrow('no Tier 2 store for RO')
+    }
+    finally {
+      rmSync(own, { recursive: true, force: true })
+    }
   })
 
   it('skips streets that share a name and locality, and house numbers the query reader cannot read back (the full US gate)', async () => {

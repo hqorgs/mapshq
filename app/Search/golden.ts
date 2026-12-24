@@ -136,7 +136,8 @@ export function expandRows(clean: readonly GoldenRow[], seed = 1): GoldenRow[] {
     if (row.class !== 'clean' || row.asWritten)
       return
     const words = row.q.split(' ')
-    if (words.length > 2)
+    // Half of a place's region is still a query (`uppsala upp`); half of a two-word street is any street.
+    if (words.length > 2 || (words.length === 2 && row.expectId?.startsWith('mhq:place:')))
       out.push({ ...row, class: 'prefix', q: `${words.slice(0, -1).join(' ')} ${words.at(-1)!.slice(0, Math.max(1, Math.ceil(words.at(-1)!.length / 2)))}`, maxRank: Math.max(row.maxRank ?? 1, 5), pinned: false })
     const typo = typoVariant(row.q, seed * 100_003 + n)
     if (typo)

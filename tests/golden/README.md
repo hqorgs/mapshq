@@ -15,7 +15,8 @@ live; a release that has served before is let back in without it (docs/runbooks/
 `--sample <n>` takes rows from the active release (`app/Search/goldenSampler.ts`); `--mode` says
 which: `address` (the default, one full address per street with house numbers), `street` (a street's
 name and locality, only when no other street of the country shares both), `postcode` (unit postcodes
-as written) or `street-and-postcode` (half each). A unit postcode has no prefix or typo variant: a cut
+as written), `street-and-postcode` (half each) or `place` (a town with its region, for a country
+covered at place level; only where no other place answers to the same words). A unit postcode has no prefix or typo variant: a cut
 or edited code is another code.
 
 - `sample.jsonl`: hand-written reference rows (the four ADR queries), run by the unit tests on the
@@ -37,7 +38,20 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   `5 Avenue`, so a sampled row never asks for `5th ave`.
 - `de.jsonl`: hand-pinned rows from the full release (#51): a Berlin street found by the city's
   name, since Berlin is a city-state and its streets list a district; and Munich and Cologne by
-  their German and English names (#239).
+  their German and English names (#239). Below them, 150 sampled addresses like the ones that follow.
+- `at`, `be`, `ca`, `ch`, `de`, `dk`, `ee`, `es`, `fi`, `fo`, `hr`, `is`, `it`, `lt`, `lu`, `lv`, `mx`, `nl`,
+  `no`, `pl`, `si`: 150 addresses each, sampled with `buddy maps:golden --country <CC> --sample 150`
+  from the release `buddy maps:sample --preset global` builds, which cuts one or two city centres per
+  country out of Overture Maps. In Estonia and Lithuania the rows name the town as people write it
+  (`tallinn`, `vilnius`), not as the register does (#246).
+- `bg`, `cy`, `gr`, `hu`, `ie`, `li`, `mt`, `pt`, `ro`, `se`: up to 150 towns each, sampled with `--mode place`:
+  the countries whose addresses are not in the index yet, so a town is the finest answer there is.
+  Liechtenstein and Malta have fewer places than that. Data: GeoNames (CC BY 4.0).
+- Czechia, Slovakia, Serbia and Greenland have no file yet: how their addresses are read changed
+  (#241, #242, #245), so their rows are sampled from the next full release.
+
+The credit and licence of every country's address data are in docs/adr/0003-data-sources.md and on
+the country's coverage page.
 
 - `gb.jsonl`: Great Britain at street level (#26): 360 streets and 20 unit postcodes, sampled with
   `--mode street` and `--mode postcode` from a Great Britain build (`buddy maps:build --countries GB`)

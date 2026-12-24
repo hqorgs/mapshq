@@ -1,0 +1,150 @@
+{"q":"13 jääkärinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:9028437030278483283:13"}
+{"q":"14 eteläinen hesperiankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5188707309191915037:14"}
+{"q":"1 perhonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4704655648018484339:1"}
+{"q":"3-5 pohjoinen makasiinikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:381329885059417945:3-5"}
+{"q":"2 kaivokatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4241827227191479441:2"}
+{"q":"3 lastenkodinkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:3840228532894061620:3","countries":["FI"]}
+{"q":"3 mallaskatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3739297811183580884:3"}
+{"q":"3 kaikukatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8808469875032810749:3"}
+{"q":"13b mariankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:114943931807931353:13b"}
+{"q":"5 wallininkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8530537753080750912:5"}
+{"q":"15a hämeentie helsinki","class":"clean","country":"FI","expectId":"mhq:address:1281520628700522301:15a"}
+{"q":"5 vironkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4805089214314069135:5"}
+{"q":"7 köydenpunojankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:9007504470958373471:7"}
+{"q":"1 eino leinon katu helsinki","class":"clean","country":"FI","expectId":"mhq:address:891088947117625047:1"}
+{"q":"23 pohjoisesplanadi helsinki","class":"clean","country":"FI","expectId":"mhq:address:5324498523450642848:23","countries":["FI"]}
+{"q":"12 laivasillankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5751911342521841227:12"}
+{"q":"1 sepänkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1327830341808964666:1"}
+{"q":"2 itämerenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3470982553909998776:2"}
+{"q":"25 arkadiankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2439809440634466195:25"}
+{"q":"2 toivonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6585034806113502700:2"}
+{"q":"2 laukkasaarenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5684979818197000232:2"}
+{"q":"2 sammonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1699646343752320368:2"}
+{"q":"9 tykistönkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1864375508842774899:9"}
+{"q":"11 pormestarinrinne helsinki","class":"clean","country":"FI","expectId":"mhq:address:5105335045248281754:11","countries":["FI"]}
+{"q":"2 kaisaniemenranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:6225281293680940196:2","countries":["FI"]}
+{"q":"3 olympiaranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:4382988785982673029:3","countries":["FI"]}
+{"q":"2 kruunuvuorenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8442063027560831047:2"}
+{"q":"18 kalevankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4779427305012522086:18"}
+{"q":"2 vuorikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:623593434818504336:2"}
+{"q":"5 rauhankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:706475970861330583:5"}
+{"q":"11 korkeavuorenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2858662092517582801:11"}
+{"q":"6 ensi linja helsinki","class":"clean","country":"FI","expectId":"mhq:address:6138319747550263523:6","countries":["FI"]}
+{"q":"11 merimiehenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1115573804448705894:11"}
+{"q":"3 salomonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:381856619910968501:3"}
+{"q":"7 castréninkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6292329794087003526:7"}
+{"q":"5 asema-aukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:8143932303877402815:5","countries":["FI"]}
+{"q":"2 paasikivenaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:4291321570042914465:2","countries":["FI"]}
+{"q":"10 pengerkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:3198266228014867581:10","countries":["FI"]}
+{"q":"4 ruusulankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:266604760603455206:4"}
+{"q":"9 kivelänkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7123140563567937023:9"}
+{"q":"2 pikku satamakatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:711253095193735861:2"}
+{"q":"8 johanneksentie helsinki","class":"clean","country":"FI","expectId":"mhq:address:8591662094095553298:8"}
+{"q":"2 freesenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6381869547309200395:2"}
+{"q":"27 toinen linja helsinki","class":"clean","country":"FI","expectId":"mhq:address:4665479471784867786:27","countries":["FI"]}
+{"q":"5 lintulahdenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8570442833120537906:5"}
+{"q":"1 dunckerinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8662760205766163784:1"}
+{"q":"15 liisankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6369941320065337584:15"}
+{"q":"13 snellmaninkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2790135169571787499:13"}
+{"q":"9 työmiehenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:388346685560290311:9"}
+{"q":"12 eteläranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:792704815694491600:12","countries":["FI"]}
+{"q":"3 kaisaniemen puistokuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:7037830838501483232:3","countries":["FI"]}
+{"q":"22 kasarmikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6901244009378525720:22"}
+{"q":"3 lönnrotinpuistikko helsinki","class":"clean","country":"FI","expectId":"mhq:address:4651226658391400075:3","countries":["FI"]}
+{"q":"5a hietalahdenranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:1705886573161710989:5a","countries":["FI"]}
+{"q":"4-6 paasivuorenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6965452549989438048:4-6"}
+{"q":"1 rahapajankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:492341998296441889:1"}
+{"q":"1 läntinen teatterikuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:4737664289624784817:1","countries":["FI"]}
+{"q":"44 unioninkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5182385805819515053:44"}
+{"q":"10 haapaniemenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4240874787248323050:10"}
+{"q":"1b laivapojankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1194019114949653279:1b"}
+{"q":"3 urho kekkosen katu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1916540112502986651:3"}
+{"q":"2 hietalahdenlaituri helsinki","class":"clean","country":"FI","expectId":"mhq:address:1460532949416031474:2","countries":["FI"]}
+{"q":"3 siltasaarenkärki helsinki","class":"clean","country":"FI","expectId":"mhq:address:8224653679744002995:3","countries":["FI"]}
+{"q":"57 runeberginkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6229301847609042296:57"}
+{"q":"8 caloniuksenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7893849198290110555:8"}
+{"q":"7-9 ilmarinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4717419693787652946:7-9"}
+{"q":"1-3 kauppiaankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1169636270190781706:1-3"}
+{"q":"4a lintulahdenaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:431046458979081910:4a","countries":["FI"]}
+{"q":"5 narinkka helsinki","class":"clean","country":"FI","expectId":"mhq:address:6897628668123576416:5","countries":["FI"]}
+{"q":"5 lönnrotin puistikko helsinki","class":"clean","country":"FI","expectId":"mhq:address:8627979612562281882:5","countries":["FI"]}
+{"q":"2 sinikaislankuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:1393514262570783900:2","countries":["FI"]}
+{"q":"7a näkinkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:3928056913361078366:7a","countries":["FI"]}
+{"q":"2 suonionkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:397612343076236222:2"}
+{"q":"5 alvar aallon katu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5034541116042921492:5"}
+{"q":"17 kirkkokatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3319417181590470863:17"}
+{"q":"7-9 pitkänsillanranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:6804044556565049918:7-9","countries":["FI"]}
+{"q":"2 erottaja helsinki","class":"clean","country":"FI","expectId":"mhq:address:202625304555782495:2","countries":["FI"]}
+{"q":"7 viherniemenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4708559850810127754:7"}
+{"q":"2 lasipalatsinaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:1393870405369893356:2","countries":["FI"]}
+{"q":"6 meritullintori helsinki","class":"clean","country":"FI","expectId":"mhq:address:8011662057275704545:6"}
+{"q":"2 itäinen teatterikuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:6048542852039585183:2","countries":["FI"]}
+{"q":"4 birger brunilan puistokuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:7597470045730250445:4","countries":["FI"]}
+{"q":"4 tennispalatsinaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:811507819027866912:4","countries":["FI"]}
+{"q":"43 laivurinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6161368379054449594:43"}
+{"q":"3 kruununhaankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1508632591925138995:3"}
+{"q":"2 hakaniemen torikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5999628172933187306:2"}
+{"q":"2 rusokkikuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:8459999908348186075:2","countries":["FI"]}
+{"q":"4 maurinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1578790616263673392:4"}
+{"q":"1 agricolanaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:5727465795620866335:1","countries":["FI"]}
+{"q":"30 eerikinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3501278700593536659:30"}
+{"q":"5 jaakonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6763510183420541297:5"}
+{"q":"7 välskärinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3261320764904025209:7"}
+{"q":"1 pursimiehenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4884467906303851979:1"}
+{"q":"1 kaisantunneli helsinki","class":"clean","country":"FI","expectId":"mhq:address:888631680809172971:1","countries":["FI"]}
+{"q":"4 vetehisenkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:4350826308305465448:4","countries":["FI"]}
+{"q":"3 helenankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3339905049860779554:3"}
+{"q":"1 kopernikuksentie helsinki","class":"clean","country":"FI","expectId":"mhq:address:8612718676054554897:1"}
+{"q":"3 eläintarhantie helsinki","class":"clean","country":"FI","expectId":"mhq:address:1707646660219220283:3"}
+{"q":"2 ässänrinne helsinki","class":"clean","country":"FI","expectId":"mhq:address:1807969145617211089:2","countries":["FI"]}
+{"q":"2 sakarinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3554712674767436993:2"}
+{"q":"12 ruoholahdenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7524343229014861960:12"}
+{"q":"58 helsinginkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6836818051627781764:58"}
+{"q":"15 töölönlahdenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:6005430746550534570:15"}
+{"q":"5 ullanlinnankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4039917182717962598:5"}
+{"q":"2 eteläinen makasiinikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4647748061871399747:2"}
+{"q":"2 bergbominkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:7858881070551766124:2","countries":["FI"]}
+{"q":"3 jätkäsaarenlaituri helsinki","class":"clean","country":"FI","expectId":"mhq:address:2764803503748184338:3","countries":["FI"]}
+{"q":"1 tunturikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3828121554876950326:1"}
+{"q":"1 antinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5179608639227537468:1"}
+{"q":"6 kluuvikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3501267544312091375:6"}
+{"q":"1e mechelininkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1555862623341654876:1e"}
+{"q":"3 tekla hultinin aukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:8669177818482157264:3","countries":["FI"]}
+{"q":"2-4 läntinen papinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8127352067405148686:2-4"}
+{"q":"6 luotsikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3599721537234572123:6"}
+{"q":"8 kirjatyöntekijänkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4734876298660805549:8"}
+{"q":"25 museokatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7352641149177171943:25"}
+{"q":"5 helmiäispolku helsinki","class":"clean","country":"FI","expectId":"mhq:address:8856629761826509966:5","countries":["FI"]}
+{"q":"4 porthaninkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7216466681790786299:4"}
+{"q":"6 lapinrinne helsinki","class":"clean","country":"FI","expectId":"mhq:address:6627284005160613451:6","countries":["FI"]}
+{"q":"1 yrjö-koskisen katu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4535198213736238861:1"}
+{"q":"1 ludviginkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8316133358908451667:1"}
+{"q":"8 hietaniemenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:347296117548507947:8"}
+{"q":"2 mechelininaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:4913170413962847513:2","countries":["FI"]}
+{"q":"2 siltasaarenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7895707130524602338:2"}
+{"q":"8 saariniemenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1629446065821699477:8"}
+{"q":"6 tarkk'ampujankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8920847415232814050:6"}
+{"q":"2 oikokatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3162920692140786409:2"}
+{"q":"3 elielinaukio helsinki","class":"clean","country":"FI","expectId":"mhq:address:9063786969308293355:3","countries":["FI"]}
+{"q":"1 lutherinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8677783091303375514:1"}
+{"q":"1 kaikukuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:3619636120879806772:1","countries":["FI"]}
+{"q":"11 kanavaranta helsinki","class":"clean","country":"FI","expectId":"mhq:address:1021602870832157587:11","countries":["FI"]}
+{"q":"9 hietalahdenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8958430121338114129:9"}
+{"q":"1 punanotkonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7069216322876757391:1"}
+{"q":"9 keskuskatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2473139015648352579:9"}
+{"q":"3 malminkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5265869632351888593:3"}
+{"q":"2 kansalaistori helsinki","class":"clean","country":"FI","expectId":"mhq:address:1898645978435074507:2"}
+{"q":"1 ateneuminkuja helsinki","class":"clean","country":"FI","expectId":"mhq:address:394482901245759100:1","countries":["FI"]}
+{"q":"23 annankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:1721824441850580052:23"}
+{"q":"19 lapinlahdenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2642307212080878463:19"}
+{"q":"1 santakatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5223012324701409365:1"}
+{"q":"4 rikhardinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:4174623597543873547:4"}
+{"q":"5 vilhonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8117368108196724034:5"}
+{"q":"7 pohjoinen hesperiankatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:5637887641016624934:7"}
+{"q":"2 välikatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7058605531371707766:2"}
+{"q":"1b kansakoulukatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:8383744400662659013:1b"}
+{"q":"1 eduskuntakatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2563050490728635091:1"}
+{"q":"9 oksasenkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:3809176799435884424:9"}
+{"q":"14 tähtitorninkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2625956745827728720:14"}
+{"q":"19 apollonkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:7086516417925969584:19"}
+{"q":"36 lönnrotinkatu helsinki","class":"clean","country":"FI","expectId":"mhq:address:2245897084120794799:36"}

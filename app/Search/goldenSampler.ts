@@ -17,6 +17,12 @@
  *   reads a unit postcode in every country when none is asked for, so these
  *   rows never ask for theirs.
  * - `street-and-postcode`: streets and unit postcodes, half each.
+ * - `place`: a town or village and its region, expecting the place, for a
+ *   country covered at place level only (Sweden). Only a place whose name no
+ *   other one of the region has, as its name or as another of its names
+ *   (`Kastélli` is also Kíssamos), and never a town and region that together
+ *   are another's name (`Bendern, Gamprin` and Gamprin-Bendern). These rows always ask for their country:
+ *   a village's name alone is often a bigger town's elsewhere.
  *
  * A street or address row asks for its country (`countries`, as a form for
  * one country does) only when the query alone would not be read as that
@@ -43,7 +49,7 @@ import { streamStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
 
-export const GOLDEN_SAMPLE_MODES = ['address', 'street', 'postcode', 'street-and-postcode'] as const
+export const GOLDEN_SAMPLE_MODES = ['address', 'street', 'postcode', 'street-and-postcode', 'place'] as const
 export type GoldenSampleMode = typeof GOLDEN_SAMPLE_MODES[number]
 
 export interface SampleOptions {
@@ -69,11 +75,16 @@ const seeded = <T>(items: T[], key: (item: T) => string, seed: number): T[] =>
 
 /** What sampling needs of a street or postcode area: kept small. */
 interface SampledStreet { id: string, street: string, locality: string, addresses: number, key: string }
-interface Release { streets: SampledStreet[], names: Map<string, number>, areas: Map<string, string> }
+interface SampledPlace { id: string, name: string, region: string, key: string }
+interface Release { streets: SampledStreet[], places: SampledPlace[], names: Map<string, number>, areas: Map<string, string> }
+
+/** A name's words in any order. */
+const wordsKey = (text: string): string => `words|${foldText(text).split(' ').sort().join(' ')}`
 
 /** One streamed pass over the release's documents for `country`. */
 async function readRelease(dir: string, country: string): Promise<Release> {
   const streets: SampledStreet[] = []
+  const places: SampledPlace[] = []
   const names = new Map<string, number>()
   const areas = new Map<string, string>()
   for await (const doc of streamStreetDocuments(dir)) {
@@ -82,6 +93,15 @@ async function readRelease(dir: string, country: string): Promise<Release> {
     if (doc.kind === 'postcode') {
       areas.set(doc.name.replace(/[^a-z0-9]/gi, '').toLowerCase(), doc.id)
     }
+    else if (doc.kind === 'place' && doc.display?.street) {
+      const region = doc.display.region ?? ''
+      const keyOf = (name: string): string => `place|${foldText(name)}|${foldText(region)}`
+      const key = keyOf(doc.display.street)
+      const known = [doc.display.street, doc.name, ...(doc.name_alt ?? [])]
+      for (const name of new Set([...known.map(keyOf), ...known.filter(n => n.includes(' ')).map(wordsKey)]))
+        names.set(name, (names.get(name) ?? 0) + 1)
+      places.push({ id: doc.id, name: doc.display.street, region, key })
+    }
     else if ((doc.kind ?? 'street') === 'street' && doc.display?.street) {
       const locality = doc.display.locality ?? ''
       const key = `${foldText(doc.display.street)}|${foldText(locality)}`
@@ -89,7 +109,7 @@ async function readRelease(dir: string, country: string): Promise<Release> {
       streets.push({ id: doc.id, street: doc.display.street, locality, addresses: doc.addresses ?? 0, key })
     }
   }
-  return { streets, names, areas }
+  return { streets, places, names, areas }
 }
 
 /** The row as sampled, asking for its country when the query alone is read as another. */
@@ -209,6 +229,19 @@ function postcodeRows(dir: string, country: string, release: Release, count: num
   }
 }
 
+function placeRows(country: string, release: Release, count: number, seed: number): GoldenRow[] {
+  const only = (p: SampledPlace): boolean => release.names.get(p.key) === 1 && !(p.region && release.names.has(wordsKey(`${p.name} ${p.region}`)))
+  return seeded(release.places.filter(only), p => p.id, seed)
+    .slice(0, count)
+    .map(place => ({
+      q: `${place.name}${place.region ? ` ${place.region}` : ''}`.toLowerCase(),
+      class: 'clean',
+      country,
+      countries: [country],
+      expectId: encodeFeatureId({ kind: 'place', id: place.id }),
+    }))
+}
+
 /** `count` clean golden rows for `country` from the release in `dir`. */
 export async function sampleGoldenRows(dir: string, options: SampleOptions): Promise<GoldenRow[]> {
   const country = options.country.toUpperCase()
@@ -216,8 +249,12 @@ export async function sampleGoldenRows(dir: string, options: SampleOptions): Pro
   const mode = options.mode ?? 'address'
   if (!GOLDEN_SAMPLE_MODES.includes(mode))
     throw new Error(`unknown golden sample mode ${mode}`)
-  storeFile(dir, country)
+  // A country covered at place level has no address store.
+  if (mode !== 'place')
+    storeFile(dir, country)
   const release = await readRelease(dir, country)
+  if (mode === 'place')
+    return placeRows(country, release, options.count, seed)
   if (mode === 'address')
     return addressRows(dir, country, release, options.count, seed)
   if (mode === 'street')

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
@@ -230,17 +230,24 @@ function overtureBucket(releases: string[], withAddresses: string[]) {
 describe('scheduled refresh (#42)', () => {
   const OPS = 'ops@example.test'
   const savedRefresh = { ...config.mapshq.refresh }
+  const savedGoldenDir = config.mapshq.golden.dir
   const refresh = config.mapshq.refresh as { enabled: boolean, publish: 'auto' | 'approval', reportEmail: string }
   const inputs = { 'overture-addresses': input }
   beforeAll(async () => {
     // The markStep race above leaves a build that never ran; queued, it would hold the refresh lock.
     await IndexBuild.where('release', 'test-steps-race').first()!.delete()
     Object.assign(refresh, { enabled: true, publish: 'auto', reportEmail: OPS })
+    // Only France has golden queries here: Luxembourg's real ones ask for streets this toy release never had.
+    const golden = join(root, 'golden')
+    mkdirSync(golden, { recursive: true })
+    copyFileSync('tests/golden/fr.jsonl', join(golden, 'fr.jsonl'))
+    config.mapshq.golden.dir = golden
     Storage.configure(ARTIFACT_DISK, { driver: 'local', root: join(root, 'bucket'), visibility: 'private' })
     ;(config.mapshq.artifacts as { bucket: string }).bucket = 'refresh-test'
   })
   afterAll(() => {
     Object.assign(config.mapshq.refresh, savedRefresh)
+    config.mapshq.golden.dir = savedGoldenDir
     Storage.reset()
   })
 

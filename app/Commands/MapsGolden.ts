@@ -33,7 +33,7 @@ export default defineCommand((cli) => {
     .option('--key <key>', 'X-MapsHQ-Key to send with --base-url (an internal, non-billable key)')
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
-    .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode', { default: 'address' })
+    .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode, place', { default: 'address' })
     .option('--seed <n>', 'Seed for sampling and typo variants', { default: '1' })
     .option('--pois', 'Run the points-of-interest rows (tests/golden/poi.jsonl) instead of the address rows')
     .action(async (options: Options) => {
