@@ -139,7 +139,8 @@ export async function usageReport(teamId: number, options: UsageReportOptions = 
       used,
       limit,
       period,
-      state: evaluation.state as UsageState,
+      // A plan without the feature allows 0: having used none of it is not having used it up.
+      state: used === 0 ? 'ok' : evaluation.state as UsageState,
       upgradeUrl: upgradeUrl(),
       overage: granted.overage && limit !== null ? Math.max(0, used - limit) : 0,
       projected,

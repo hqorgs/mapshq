@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { BILLING_METER_OF } from '../../app/Billing/meter'
-import { buildLinePath, endpointBars, formatCount, SESSION_METERS, shapeUsageOverview, usagePeriodQuery } from '../../resources/functions/usage/series'
+import { buildLinePath, endpointBars, formatCount, inPlan, SESSION_METERS, shapeUsageOverview, usagePeriodQuery } from '../../resources/functions/usage/series'
 
 describe('shared usage series shaping (#133)', () => {
   it('computes exact period totals, quota percentage, daily series, and endpoint bars', () => {
@@ -113,5 +113,14 @@ describe('shared usage series shaping (#133)', () => {
       daily: [{ day: '2027-01-31', meter: 'geocode_requests', count: 4 }, { day: '2027-03-01', meter: 'suggest_sessions', count: 3 }],
     })
     expect([shaped.requests, shaped.sessions, shaped.quotaPercent, shaped.daily.length]).toEqual([4, 3, 10, 30])
+  })
+})
+
+describe('a meter the plan leaves out (#121)', () => {
+  it('has an allowance of 0, unlike an unlimited one or one with use on it', () => {
+    expect(inPlan({ used: 0, limit: 0 })).toBe(false)
+    expect(inPlan({ used: 3, limit: 0 })).toBe(true)
+    expect(inPlan({ used: 0, limit: null })).toBe(true)
+    expect(inPlan({ used: 0, limit: 10 })).toBe(true)
   })
 })

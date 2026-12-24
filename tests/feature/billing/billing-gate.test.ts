@@ -65,7 +65,7 @@ function openingTag(markup: string, marker: string): string {
 
 describe('billing page gate (#123, #130)', () => {
   it('asks the API as the visitor and paints its refusal before any script runs', async () => {
-    answer = { status: 403, body: { error: 'Verify your email address to manage billing.' } }
+    answer = { status: 403, body: { error: 'Forbidden', message: 'Your role cannot manage billing.', status: 403 } }
     const panel = forbiddenPanel(await renderBilling(pageRequest()))
 
     // Sent as the page's fetch, not as the navigation it came from.
@@ -73,10 +73,24 @@ describe('billing page gate (#123, #130)', () => {
     const open = openingTag(panel, 'data-billing="forbidden"')
     expect(open).toContain('x-no-cloak')
     expect(open).not.toMatch(/\sx-cloak(?=[\s>])/)
-    expect(panel).toContain('Verify your email address to manage billing.')
+    expect(panel).toContain('Your role cannot manage billing.')
+    // The sentence, not the status name beside it.
+    expect(panel).not.toContain('>Forbidden<')
     expect(openingTag(panel, 'Only your team')).toContain('x-no-cloak')
-    // No terms to accept, so the link stays hidden until hydration says otherwise.
-    expect(openingTag(panel, 'Review and accept the terms')).not.toContain('x-no-cloak')
+    // No next step of their own, so the link stays hidden until hydration says otherwise.
+    expect(openingTag(panel, 'data-billing="next-step"')).not.toContain('x-no-cloak')
+  })
+
+  it('sends a new owner to verify their email, without blaming their role', async () => {
+    // The body the framework's `verified` middleware answers with.
+    answer = { status: 403, body: { error: 'Forbidden', message: 'Your email address is not verified.', status: 403, details: { code: 'email_not_verified', resend_url: '/email/verification-notification' } } }
+    const panel = forbiddenPanel(await renderBilling(pageRequest()))
+    expect(panel).toContain('Verify your email address to continue.')
+    expect(openingTag(panel, 'Only your team')).not.toContain('x-no-cloak')
+    const link = openingTag(panel, 'data-billing="next-step"')
+    expect(link).toContain('x-no-cloak')
+    expect(link).toContain('href="/email/verify"')
+    expect(panel).toContain('Send it again')
   })
 
   it('links a team that has not accepted the terms to them, in the HTML', async () => {
@@ -86,7 +100,7 @@ describe('billing page gate (#123, #130)', () => {
     expect(panel).toContain('Your team has not accepted the current terms.')
     const link = openingTag(panel, 'Review and accept the terms')
     expect(link).toContain('x-no-cloak')
-    expect(link).toContain('href="/legal/accept?return=/dashboard/billing"')
+    expect(link).toContain('href="/legal/accept?return=%2Fdashboard%2Fbilling"')
   })
 
   it('hands the plan to the browser and keeps the refusal panel hidden', async () => {

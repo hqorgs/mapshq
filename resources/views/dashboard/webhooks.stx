@@ -24,6 +24,7 @@ defineClientPayload({ managers, maxFailures })
 </script>
 
 <script client>
+import { apiMessage } from '~/resources/functions/apiRefusal'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
 
 interface Endpoint {
@@ -97,10 +98,6 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<{ sta
   }
 }
 
-function message(data: any, fallback: string): string {
-  return String(data?.error || data?.message || fallback)
-}
-
 function moment(value: string | null): string {
   if (!value)
     return '-'
@@ -111,12 +108,12 @@ function moment(value: string | null): string {
 async function load(): Promise<void> {
   const [list, events] = await Promise.all([call('/api/webhooks'), call('/api/webhooks/events')])
   if (list.status === 403) {
-    pageError.set(message(list.data, `Only the team's ${managers} manage webhooks.`))
+    pageError.set(apiMessage(list.data, `Only the team's ${managers} manage webhooks.`))
     view.set('denied')
     return
   }
   if (list.status !== 200) {
-    pageError.set(message(list.data, 'The webhook endpoints could not be loaded.'))
+    pageError.set(apiMessage(list.data, 'The webhook endpoints could not be loaded.'))
     view.set('error')
     return
   }
@@ -154,7 +151,7 @@ async function create(): Promise<void> {
   try {
     const { status, data } = await call('/api/webhooks', 'POST', { url: form().url.trim(), events: form().events })
     if (status !== 201) {
-      formError.set(message(data, 'The endpoint could not be added.'))
+      formError.set(apiMessage(data, 'The endpoint could not be added.'))
       return
     }
     formOpen.set(false)
@@ -175,7 +172,7 @@ async function act(endpoint: Endpoint, path: string, method: string, body: unkno
   try {
     const { status, data } = await call(`/api/webhooks/${encodeURIComponent(endpoint.id)}${path}`, method, body)
     if (status < 200 || status >= 300) {
-      actionError.set(message(data, 'That did not work. Try again.'))
+      actionError.set(apiMessage(data, 'That did not work. Try again.'))
       return
     }
     const text = done(data)

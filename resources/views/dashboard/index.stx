@@ -45,11 +45,12 @@ defineClientPayload({ lagSeconds, apiBase: 'https://api.mapshq.org/v1', endpoint
 </script>
 
 <script client>
+import { apiMessage } from '~/resources/functions/apiRefusal'
 import type { EndpointOption } from '~/app/Billing/labels'
 import type { RequestStatsReport } from '~/app/Billing/request-stats'
 import type { MeterUsageReport, UsageReportBody } from '~/app/Billing/usage'
 import type { DailySeriesPoint } from '~/resources/functions/usage/series'
-import { dailyTotals } from '~/resources/functions/usage/series'
+import { dailyTotals, inPlan } from '~/resources/functions/usage/series'
 
 // done | todo | unknown (the member's role cannot see what the step depends on)
 type StepState = 'done' | 'todo' | 'unknown'
@@ -101,10 +102,6 @@ async function call(path: string): Promise<{ status: number, data: any }> {
   catch {
     return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
   }
-}
-
-function message(data: any, fallback: string): string {
-  return String(data?.error || data?.message || fallback)
 }
 
 function count(value: number | null | undefined): string {
@@ -240,12 +237,12 @@ async function loadUsage(): Promise<void> {
   const { status, data } = await call(`/api/usage?daily=1${scopeQuery}`)
   busy.set(false)
   if (status === 403) {
-    forbiddenMessage.set(message(data, 'You cannot see this team\'s usage.'))
+    forbiddenMessage.set(apiMessage(data, 'You cannot see this team\'s usage.'))
     view.set('forbidden')
     return
   }
   if (status !== 200) {
-    pageError.set(message(data, 'Usage could not be loaded.'))
+    pageError.set(apiMessage(data, 'Usage could not be loaded.'))
     view.set('error')
     return
   }
@@ -321,11 +318,12 @@ loadChecklist()
     <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">
       <div :for="meter in report()?.meters ?? []" :key="meter.meter" class="p-6 bg-panel border border-line rounded-panel" :data-overview-meter="meter.meter">
         <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
-        <p class="mt-2 text-fg text-sm"><span class="font-semibold tabular-nums text-2xl" data-overview-used>{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
+        <p class="mt-2 text-fg text-sm"><span class="font-semibold tabular-nums text-2xl" data-overview-used>{{ count(meter.used) }}</span><span :if="inPlan(meter)"> of {{ count(meter.limit) }}</span></p>
         <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
           <div class="h-full rounded-full" :class="meter.state === 'over' ? 'bg-danger-solid' : meter.state === 'warn' ? 'bg-warning-solid' : 'bg-accent-solid'" :style="`width: ${percent(meter.used, meter.limit)}%`"></div>
         </div>
-        <p class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ dayLabel(periodLast()) }}.</p>
+        <p :if="!inPlan(meter)" class="mt-3 text-fg-muted text-xs" data-overview-not-included>Not included in your plan. <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Compare plans</a></p>
+        <p :if="inPlan(meter)" class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ dayLabel(periodLast()) }}.</p>
         <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} past the allowance so far, billed as overage.</p>
         <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}.</p>
       </div>

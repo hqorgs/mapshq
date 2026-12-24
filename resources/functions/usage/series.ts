@@ -122,6 +122,11 @@ export function formatPlanLabel(plan: string | undefined): string {
   return clean ? clean[0]!.toUpperCase() + clean.slice(1) : 'Free'
 }
 
+/** Whether the plan has this meter at all: one it leaves out has an allowance of 0, and `null` is unlimited. */
+export function inPlan(meter: { used: number, limit: number | null }): boolean {
+  return meter.limit !== 0 || meter.used > 0
+}
+
 /**
  * Shapes a `daily=1` report. The totals are the billing meters', the numbers
  * quotas decide on; over a chosen range, which has no meters of its own, they

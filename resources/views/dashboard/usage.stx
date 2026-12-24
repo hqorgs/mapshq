@@ -34,6 +34,7 @@ defineClientPayload({ lagSeconds, endpoints })
 </script>
 
 <script client>
+import { apiMessage } from '~/resources/functions/apiRefusal'
 import type { EndpointOption } from '~/app/Billing/labels'
 import type { RequestStatsReport } from '~/app/Billing/request-stats'
 import type { DailyUsage, UsageReportBody } from '~/app/Billing/usage'
@@ -99,10 +100,6 @@ async function call(path: string): Promise<{ status: number, data: any }> {
   catch {
     return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
   }
-}
-
-function message(data: any, fallback: string): string {
-  return String(data?.error || data?.message || fallback)
 }
 
 /** `YYYY-MM-DD` in UTC, the calendar the usage rows are kept in. */
@@ -367,12 +364,12 @@ async function load(): Promise<void> {
   const { status, data } = await call(`/api/usage?daily=1${periodChoice() === 'previous' ? '&period=previous' : ''}${scopeQuery()}`)
   busy.set(false)
   if (status === 403) {
-    forbiddenMessage.set(message(data, 'You cannot see this team\'s usage.'))
+    forbiddenMessage.set(apiMessage(data, 'You cannot see this team\'s usage.'))
     view.set('forbidden')
     return
   }
   if (status !== 200) {
-    pageError.set(message(data, 'Usage could not be loaded.'))
+    pageError.set(apiMessage(data, 'Usage could not be loaded.'))
     view.set('error')
     return
   }

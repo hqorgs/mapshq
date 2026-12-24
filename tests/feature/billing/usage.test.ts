@@ -78,6 +78,8 @@ describe('usage endpoint (#83)', () => {
     const byMeter = Object.fromEntries(body.meters.map(m => [m.meter, m]))
     expect(byMeter.requests).toMatchObject({ used: 8, limit: 10, state: 'warn', overage: 0, projectedOverage: null, upgradeUrl: config.mapshq.quota.upgradeUrl })
     expect(byMeter.sessions).toMatchObject({ used: 1, limit: 100, state: 'ok' })
+    // Free leaves permanent geocoding out: 0 used of 0 is not an allowance used up.
+    expect(byMeter.geocode_permanent).toMatchObject({ used: 0, limit: 0, state: 'ok' })
     for (const meter of body.meters) {
       // The HQ contract's usage row, plus MapsHQ's overage fields.
       expect(Object.keys(meter).sort()).toEqual(['limit', 'meter', 'overage', 'period', 'projected', 'projectedOverage', 'state', 'upgradeUrl', 'used'])

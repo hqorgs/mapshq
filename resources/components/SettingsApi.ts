@@ -16,6 +16,7 @@
  */
 
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { apiMessage } from '../functions/apiRefusal'
 
 export type SettingsMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
@@ -106,9 +107,7 @@ export async function sendSettingsRequest(request: SettingsRequest, options: { o
 }
 
 /** The message a response carries, or `fallback`. */
-export function responseMessage(data: any, fallback: string): string {
-  return String(data?.error || data?.message || fallback)
-}
+export const responseMessage = apiMessage
 
 /** The first message for one field of a 422 (`{ errors: { field: [message] } }`). */
 export function fieldError(data: any, field: string): string {

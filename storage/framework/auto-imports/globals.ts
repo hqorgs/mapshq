@@ -10,6 +10,8 @@ Object.assign(globalThis, autoImports)
 
 // TypeScript declarations
 declare global {
+  const apiMessage: typeof autoImports.apiMessage
+  const apiRefusal: typeof autoImports.apiRefusal
   const increment: typeof autoImports.increment
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset
@@ -58,6 +60,7 @@ declare global {
   const dailyTotals: typeof autoImports.dailyTotals
   const everyDay: typeof autoImports.everyDay
   const formatPlanLabel: typeof autoImports.formatPlanLabel
+  const inPlan: typeof autoImports.inPlan
   const shapeUsageOverview: typeof autoImports.shapeUsageOverview
   const buildLinePath: typeof autoImports.buildLinePath
   const formatCount: typeof autoImports.formatCount

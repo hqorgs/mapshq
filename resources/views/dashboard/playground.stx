@@ -49,6 +49,7 @@ const initialQuery = typeof query !== 'undefined' ? String(query.q ?? '').slice(
 </script>
 
 <script client>
+import { apiMessage } from '~/resources/functions/apiRefusal'
 import type { DebugEntry, LatLng, PlaygroundMode, PlaygroundQuery, PlaygroundRequest, PlaygroundResult } from '../../components/PlaygroundState'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
 import { copyToClipboard } from '@stacksjs/stx/composables/use-clipboard'
@@ -201,7 +202,7 @@ function loginRedirect(): void {
 }
 
 function message(data: any, fallback: string): string {
-  return String(data?.detail || data?.error || data?.message || data?.title || fallback)
+  return apiMessage(data?.detail ? { message: data.detail } : data, data?.title || fallback)
 }
 
 async function call(path: string): Promise<{ status: number, data: any }> {

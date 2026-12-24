@@ -20,6 +20,7 @@ import { BILLING_METER_LABELS } from '~/app/Billing/labels'
 import { billingGate } from '~/app/Billing/page-gate'
 import { plans } from '~/resources/data/billing'
 import { supportContact } from '~/app/Support/supportContact'
+import { apiRefusal } from '~/resources/functions/apiRefusal'
 
 definePageMeta({ middleware: ['auth', 'twoFactor'] })
 
@@ -31,19 +32,18 @@ const meterLabels = { ...BILLING_METER_LABELS }
 const support = supportContact()
 
 const gate = await billingGate(__stxServeContext?.request)
-// Read from the 403 body as the browser's `load()` reads it below.
 const refusal = gate?.status === 403
-  ? {
-      message: String(gate.data.error || gate.data.message || 'You cannot manage this team\'s billing.'),
-      acceptUrl: gate.data.code === 'terms_not_accepted' ? String(gate.data.accept_url || '/legal/accept') : '',
-    }
+  ? apiRefusal(gate.data, 'You cannot manage this team\'s billing.', '/dashboard/billing')
   : null
 
 defineClientPayload({ plans, meterLabels, gate, refusal })
 </script>
 
 <script client>
+import type { ApiRefusal } from '~/resources/functions/apiRefusal'
+import { apiMessage, apiRefusal as refusalOf } from '~/resources/functions/apiRefusal'
 import type { BillingAccount } from '~/app/Billing/account'
+import { inPlan } from '~/resources/functions/usage/series'
 import type { InvoicePage, UpcomingInvoice } from '~/app/Billing/invoices'
 import type { UsageReportBody } from '~/app/Billing/usage'
 import type { PlanOption } from '~/resources/data/billing'
@@ -75,7 +75,7 @@ interface PlanPreview {
 // loading | ready | forbidden | error. A refusal the server already had starts the page on it.
 const view = state(refusal ? 'forbidden' : 'loading')
 const pageError = state('')
-const forbidden = state(refusal ?? { message: '', acceptUrl: '' })
+const forbidden = state<ApiRefusal>(refusal ?? { reason: 'role', message: '', href: '', action: '' })
 const status = state<BillingStatus>({ plan: 'free', status: 'active', price: null, ends_at: null, pending_change: null, prices: [] })
 const account = state<BillingAccount>({ current_period_end: null, cancel_at_period_end: false, trial_end: null, payment_method: null, past_due: null, details: null })
 const usage = state<Pick<UsageReportBody, 'meters' | 'period'>>({ meters: [], period: { key: '', start: '', end: '' } })
@@ -133,10 +133,6 @@ async function call(path: string, method = 'GET', body?: unknown, idempotencyKey
   catch {
     return { status: 0, data: { error: 'Network error. Please check your connection and try again.' } }
   }
-}
-
-function message(data: any, fallback: string): string {
-  return String(data?.error || data?.message || fallback)
 }
 
 function money(minorUnits: number | null | undefined, currency = 'usd'): string {
@@ -232,12 +228,12 @@ async function load(): Promise<void> {
   if (first.status === 403) {
     // Not an owner or billing member, an unverified email, or terms the team
     // has not accepted: the API says which.
-    forbidden.set({ message: message(first.data, 'You cannot manage this team\'s billing.'), acceptUrl: first.data?.code === 'terms_not_accepted' ? String(first.data.accept_url || '/legal/accept') : '' })
+    forbidden.set(refusalOf(first.data, 'You cannot manage this team\'s billing.', '/dashboard/billing'))
     view.set('forbidden')
     return
   }
   if (first.status !== 200) {
-    pageError.set(message(first.data, 'Billing could not be loaded.'))
+    pageError.set(apiMessage(first.data, 'Billing could not be loaded.'))
     view.set('error')
     return
   }
@@ -263,7 +259,7 @@ async function loadInvoices(after = ''): Promise<void> {
   try {
     const { status: code, data } = await call(`/api/billing/invoices?limit=10${after ? `&starting_after=${encodeURIComponent(after)}` : ''}`)
     if (code !== 200) {
-      invoicesError.set(message(data, 'Invoices could not be loaded.'))
+      invoicesError.set(apiMessage(data, 'Invoices could not be loaded.'))
       return
     }
     invoices.set(after ? [...invoices(), ...data.data] : data.data)
@@ -293,13 +289,13 @@ async function choose(priceKey: string | undefined): Promise<void> {
         navigate(data.data.url)
         return
       }
-      actionError.set(message(data, 'Checkout could not be started.'))
+      actionError.set(apiMessage(data, 'Checkout could not be started.'))
       return
     }
     // Show what the switch comes to first; it is made once confirmed.
     const { status: code, data } = await call(`/api/billing/plan/preview?plan=${encodeURIComponent(priceKey)}`)
     if (code !== 200 || !data.data) {
-      actionError.set(message(data, 'What this change would cost could not be worked out. Nothing has changed.'))
+      actionError.set(apiMessage(data, 'What this change would cost could not be worked out. Nothing has changed.'))
       return
     }
     review.set({ priceKey, preview: data.data })
@@ -319,7 +315,7 @@ async function confirmChange(): Promise<void> {
   try {
     const { status: code, data } = await call('/api/billing/plan', 'POST', { plan: pending.priceKey })
     if (code >= 300 || code === 0) {
-      actionError.set(message(data, 'The plan could not be changed.'))
+      actionError.set(apiMessage(data, 'The plan could not be changed.'))
       return
     }
     review.set(null)
@@ -342,7 +338,7 @@ async function cancel(): Promise<void> {
     const { status: code, data } = await call('/api/billing/cancel', 'POST', {})
     confirmCancel.set(false)
     if (code >= 300 || code === 0) {
-      actionError.set(message(data, 'The subscription could not be cancelled.'))
+      actionError.set(apiMessage(data, 'The subscription could not be cancelled.'))
       return
     }
     notice.set(`Your plan stays active until ${day(data.data?.ends_at)}, then the team moves to Free.`)
@@ -361,7 +357,7 @@ async function resume(): Promise<void> {
   try {
     const { status: code, data } = await call('/api/billing/resume', 'POST', {})
     if (code >= 300 || code === 0) {
-      actionError.set(message(data, 'The subscription could not be resumed.'))
+      actionError.set(apiMessage(data, 'The subscription could not be resumed.'))
       return
     }
     notice.set('Your plan renews as usual.')
@@ -383,7 +379,7 @@ async function portal(): Promise<void> {
       navigate(data.data.url)
       return
     }
-    actionError.set(message(data, 'The billing portal could not be opened.'))
+    actionError.set(apiMessage(data, 'The billing portal could not be opened.'))
   }
   finally {
     busy.set('')
@@ -453,7 +449,7 @@ async function saveDetails(event: Event): Promise<void> {
   })
   detailsBusy.set(false)
   if (code !== 200) {
-    detailsError.set(message(data, 'The details could not be saved.'))
+    detailsError.set(apiMessage(data, 'The details could not be saved.'))
     return
   }
   fillDetails(data.data)
@@ -480,8 +476,8 @@ load().then(startRequestedPlan)
 {{-- Rendered by the server when it already has the refusal (x-no-cloak keeps it painted before the scripts run), else revealed by load(). --}}
 <div :show="view() === 'forbidden'" @if(refusal)x-no-cloak@endif class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-billing="forbidden">
   <p :text="forbidden().message">@if(refusal){{ refusal.message }}@endif</p>
-  <p :show="!forbidden().acceptUrl" @if(refusal && !refusal.acceptUrl)x-no-cloak@endif class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
-  <a :show="forbidden().acceptUrl" @if(refusal && refusal.acceptUrl)x-no-cloak href="{{ refusal.acceptUrl }}?return=/dashboard/billing"@endif :href="`${forbidden().acceptUrl}?return=/dashboard/billing`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+  <p :show="forbidden().reason === 'role'" @if(refusal && refusal.reason === 'role')x-no-cloak@endif class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
+  <a :show="forbidden().href" @if(refusal && refusal.href)x-no-cloak href="{{ refusal.href }}"@endif :href="forbidden().href" :text="forbidden().action" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover" data-billing="next-step">@if(refusal){{ refusal.action }}@endif</a>
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col">
@@ -529,11 +525,12 @@ load().then(startRequestedPlan)
     <div class="grid gap-4 sm:grid-cols-2" data-billing="usage">
       <div :for="meter in usage().meters" :key="meter.meter" class="p-6 bg-panel border border-line rounded-panel">
         <p class="font-medium text-fg-muted text-xs tracking-wide uppercase">{{ meterLabel(meter.meter) }}</p>
-        <p class="mt-2 text-fg text-sm"><span class="font-semibold text-2xl">{{ count(meter.used) }}</span> of {{ count(meter.limit) }}</p>
+        <p class="mt-2 text-fg text-sm"><span class="font-semibold text-2xl">{{ count(meter.used) }}</span><span :if="inPlan(meter)"> of {{ count(meter.limit) }}</span></p>
         <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
           <div class="h-full rounded-full" :class="meter.state === 'over' ? 'bg-danger-solid' : meter.state === 'warn' ? 'bg-warning-solid' : 'bg-accent-solid'" :style="`width: ${percent(meter.used, meter.limit)}%`"></div>
         </div>
-        <p class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ day(usage().period?.end ? new Date(Date.parse(usage().period.end) - 1).toISOString() : '') }}.</p>
+        <p :if="!inPlan(meter)" class="mt-3 text-fg-muted text-xs" data-billing-not-included>Not included in your plan.</p>
+        <p :if="inPlan(meter)" class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ day(usage().period?.end ? new Date(Date.parse(usage().period.end) - 1).toISOString() : '') }}.</p>
         <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} over the allowance so far, billed as overage.</p>
         <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}<span :if="projectedAmount(meter.meter) !== null">, about {{ money(projectedAmount(meter.meter), upcoming()?.currency) }}</span>.</p>
         <p :if="!paid() && meter.limit && meter.used >= meter.limit" class="mt-1 text-danger text-xs">The allowance is spent: requests are refused until next month or until you upgrade.</p>
