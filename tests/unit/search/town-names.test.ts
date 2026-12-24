@@ -4,9 +4,9 @@ import { toDocument } from '../../../app/Data/Clustering'
 import { AreaTotals, toPostcodeDocument } from '../../../app/Data/Postcodes'
 import { PROFILE_COUNTRIES, profileFor } from '../../../app/Search/profiles'
 
-const street = (country: string, name: string, locality: string, districts: string[] | null = null) => {
+const street = (country: string, name: string, locality: string, districts: string[] | null = null, region: string | null = null) => {
   const row: DocumentRow = {
-    id: '1', country, street: name, locality, region: null, postcode: null, localities: [locality], postal_cities: null, districts,
+    id: '1', country, street: name, locality, region, postcode: null, localities: [locality], postal_cities: null, districts,
     regions: null, postcodes: null, n_addr: 5, lat: 59.43, lon: 24.75, min_lon: 24.7, min_lat: 59.4, max_lon: 24.8, max_lat: 59.5,
     locality_addresses: 100, source: 'test',
   }
@@ -37,6 +37,21 @@ describe('the town names people write (#246)', () => {
       .toEqual(['Kaunas', 'Širvintos', 'Kudirkos Naumiestis', 'Ditkūnų k.', 'Salako mstl.'])
   })
 
+  it('names Paris, Lyon, Marseille and Berlin, not their districts (#252)', () => {
+    const paris = street('FR', 'Boulevard Saint-Germain', 'Paris 5e Arrondissement')
+    expect(paris.shown).toBe('Paris')
+    expect(paris.found).toEqual(expect.arrayContaining(['paris', 'paris 5e arrondissement']))
+    const name = profileFor('FR')!.townName
+    expect(['Marseille 1er Arrondissement', 'Lyon 2e Arrondissement', 'Paris 20e Arrondissement', 'Paris-l\'Hôpital', 'Cormeilles-en-Parisis'].map(n => name(n)))
+      .toEqual(['Marseille', 'Lyon', 'Paris', 'Paris-l\'Hôpital', 'Cormeilles-en-Parisis'])
+
+    const berlin = street('DE', 'Unter den Linden', 'Mitte', null, 'BE')
+    expect(berlin.shown).toBe('Berlin')
+    expect(berlin.found).toEqual(expect.arrayContaining(['berlin', 'mitte']))
+    // Only in the Land Berlin: Leipzig has a Mitte of its own.
+    expect(street('DE', 'Hauptstraße', 'Mitte', null, 'SN').shown).toBe('Mitte')
+  })
+
   it('names a postcode\'s town the same way', () => {
     const totals = new AreaTotals()
     totals.add({ n: 3, points: 3, lat: 54.68, lon: 25.28, min_lon: 25.2, min_lat: 54.6, max_lon: 25.3, max_lat: 54.7, localities: [{ name: 'Vilniaus m.', n: 3 }], region: null, source: 'overture-lt' } as never)
@@ -48,6 +63,6 @@ describe('the town names people write (#246)', () => {
 
   it('leaves every other country\'s names as they are', () => {
     for (const code of PROFILE_COUNTRIES.filter(c => !['EE', 'LT'].includes(c)))
-      expect(profileFor(code)!.townName('Stari Grad', 'Beograd')).toBe('Stari Grad')
+      expect(profileFor(code)!.townName('Stari Grad', { district: 'Beograd', region: 'Beograd' })).toBe('Stari Grad')
   })
 })

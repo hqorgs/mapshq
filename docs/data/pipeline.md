@@ -226,7 +226,11 @@ is written).
   lowest cell), and the Tier 2 input uses the same ids.
 - A street in a city-state (Berlin), or in a district of a city its register never names (Belgrade's
   give `Stari Grad`), lists the city as well: `cityRegions` and `cityDistricts` in the country's
-  profile. The district is still what is shown.
+  profile. Belgrade's district is still what is shown, its addresses having no postcode to tell two
+  streets of one name apart; Berlin's show Berlin.
+- `townName` in a profile is the name people write for a town, where the register's is another:
+  `Vilniaus m.` is Vilnius (#246), `Paris 5e Arrondissement` is Paris and `Mitte` in the Land Berlin
+  is Berlin (#252). The register's name stays searchable, and the street id is made of it.
 - A Serbian street after a prince is found by both its names: `Kneza Mihaila` as `Knez Mihailova`
   and the reverse (`app/Search/princelyStreets.ts`, #243).
 - Villages addressed by number only (empty street) become one document named after the village.

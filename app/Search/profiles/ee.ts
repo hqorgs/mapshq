@@ -1,3 +1,4 @@
+import type { TownWithin } from '../CountryProfile'
 import { defineProfile } from '../CountryProfile'
 
 /**
@@ -5,8 +6,8 @@ import { defineProfile } from '../CountryProfile'
  * district (`linnaosa`), the city being the unit above, and writes `linn`
  * (town) after a town's name. A village keeps its `küla`: the post writes it.
  */
-function townName(name: string, district?: string | null): string {
-  const town = district && name.endsWith(' linnaosa') ? district : name
+function townName(name: string, within?: TownWithin): string {
+  const town = within?.district && name.endsWith(' linnaosa') ? within.district : name
   return town.replace(/ linn$/, '')
 }
 

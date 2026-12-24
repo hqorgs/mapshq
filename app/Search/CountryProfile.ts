@@ -23,6 +23,12 @@ import {
 /** `first`: `10 Downing Street`. `last`: `Hauptstraße 12`. */
 export type NumberPosition = 'first' | 'last'
 
+/** The units a register files a town under. */
+export interface TownWithin {
+  district?: string | null
+  region?: string | null
+}
+
 export interface CountryProfile {
   /** ISO 3166-1 alpha-2, upper case. */
   readonly code: string
@@ -72,17 +78,20 @@ export interface CountryProfile {
   readonly cityDistricts: readonly CityDistricts[]
   /**
    * The name people and the post write for a town, from the one the country's
-   * register gives and the unit above it (`Vilniaus m.` is Vilnius,
-   * `Kesklinna linnaosa` of Tallinn is Tallinn). Any other name is returned
+   * register gives and the units above it (`Vilniaus m.` is Vilnius,
+   * `Kesklinna linnaosa` of Tallinn and `Mitte` of the Land Berlin are
+   * Tallinn and Berlin). Any other name is returned
    * as it is. The street keeps its id: that is made of the register's name.
    */
-  readonly townName: (name: string, district?: string | null) => string
+  readonly townName: (name: string, within?: TownWithin) => string
   /**
    * Display template for one address line. Placeholders: `{number}`,
    * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
    * the separators around them are dropped.
    */
   readonly template: string
+  /** A two-letter province code follows the town with no comma (Italy's `Milano MI`), where a region's full name has the template's. */
+  readonly codeFollowsCity: boolean
   /**
    * Written before a unit that carries no designator of its own (`3`, `4B`),
    * where the country's postal style asks for one: `#` in the US (USPS
@@ -124,9 +133,11 @@ export interface ProfileDefinition {
   /** See `CityDistricts`. */
   cityDistricts?: CityDistricts[]
   /** See `CountryProfile.townName`. */
-  townName?: (name: string, district?: string | null) => string
+  townName?: (name: string, within?: TownWithin) => string
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
+  /** See `CountryProfile.codeFollowsCity`. */
+  codeFollowsCity?: boolean
   /** See `CountryProfile.unitMark`. */
   unitMark?: string
   /** See `CountryProfile.registryNumbers`. */
@@ -206,6 +217,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     townName: def.townName ?? (name => name),
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
+    codeFollowsCity: def.codeFollowsCity ?? false,
     registryNumbers: def.registryNumbers ?? false,
   }
 }
@@ -385,7 +397,9 @@ export function formatAddress(parts: AddressParts, profile: CountryProfile): str
       return `${profile.unitMark} ${v}`
     return v
   }
-  const line = profile.template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
+  // `Milano MI`, but `Milano, Lombardia`.
+  const template = profile.codeFollowsCity && /^[A-Z]{2}$/.test(value('state')) ? profile.template.replace('{city}, {state}', '{city} {state}') : profile.template
+  const line = template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
   return line
     .replace(/[ \t]+/g, ' ')
     .replace(/ ,/g, ',')

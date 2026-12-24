@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Italy',
   languages: ['it', 'de'],
   numberPosition: 'last',
-  template: '{street} {number} {unit}, {postcode} {city} {state}',
+  template: '{street} {number} {unit}, {postcode} {city}, {state}',
+  codeFollowsCity: true,
   openingTypes: { v: 'via' },
 })

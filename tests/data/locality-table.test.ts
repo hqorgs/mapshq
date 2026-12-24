@@ -132,10 +132,10 @@ describe('a city-state\'s streets name the city (production: "hauptstraße 12 be
     n_addr: 40, lat: 52.517, lon: 13.389, min_lon: 13.38, min_lat: 52.51, max_lon: 13.4, max_lat: 52.52, locality_addresses: 4000, source: 'overture-de-be',
   })
 
-  it('lists Berlin for a Berlin street whose source names only the district, and still shows the district', () => {
+  it('shows Berlin for a Berlin street whose source names only the district, and still lists the district (#252)', () => {
     const doc = toDocument(row('BE', 'Mitte'))
-    expect(doc.locality).toEqual(['mitte', 'berlin'])
-    expect(doc.d_locality).toBe('Mitte')
+    expect(doc.locality).toEqual(['berlin', 'mitte'])
+    expect(doc.d_locality).toBe('Berlin')
   })
 
   it('adds nothing outside a city-state, and nothing twice', () => {
