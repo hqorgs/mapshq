@@ -10,6 +10,12 @@ describe('foldMonitors (#106)', () => {
     expect(foldMonitors([{ status: 'paused' }])).toEqual({ state: 'unknown', monitors: 0, down: 0 })
     expect(foldMonitors([])).toEqual({ state: 'unknown', monitors: 0, down: 0 })
   })
+
+  it('never calls monitors that only fail in part an outage', () => {
+    expect(foldMonitors([{ status: 'down', degraded: true }])).toEqual({ state: 'degraded', monitors: 1, down: 1 })
+    expect(foldMonitors([{ status: 'down', degraded: false }, { status: 'down', degraded: true }])).toEqual({ state: 'degraded', monitors: 2, down: 2 })
+    expect(foldMonitors([{ status: 'down', degraded: false }])).toEqual({ state: 'outage', monitors: 1, down: 1 })
+  })
 })
 
 describe('statusSummary (#106)', () => {
@@ -25,7 +31,7 @@ describe('statusSummary (#106)', () => {
     clearStatusSummary()
   })
 
-  function monitors(list: Array<{ status: string, url?: string | null }>, calls: string[] = []) {
+  function monitors(list: Array<{ status: string, rawStatus?: string, url?: string | null }>, calls: string[] = []) {
     return async (input: string, init?: RequestInit): Promise<Response> => {
       calls.push(`${input} ${new Headers(init?.headers).get('authorization') ?? ''}`)
       return Response.json({ monitors: list.map((m, i) => ({ id: `m${i}`, name: `Monitor ${i}`, url: 'https://mapshq.org', uptimePercent: 100, lastCheckedAt: null, ...m })) })
@@ -59,6 +65,12 @@ describe('statusSummary (#106)', () => {
     expect(await states(0, 'up', 'up')).toBe('operational')
     expect(await states(TTL_MS, 'up', 'down')).toBe('degraded')
     expect(await states(2 * TTL_MS, 'up', 'up')).toBe('operational')
+  })
+
+  it('reads a lone degraded monitor as degraded, not as an outage', async () => {
+    services.statushq = { url: 'https://statushq.test', readKey: 'read-key' }
+    const fetch = monitors([{ status: 'down', rawStatus: 'degraded' }])
+    expect(await statusSummary({ fetch, now: 4 })).toMatchObject({ state: 'degraded', monitors: 1, down: 1 })
   })
 
   it('counts only the monitors on MapsHQ\'s own addresses, not the rest of the team\'s', async () => {

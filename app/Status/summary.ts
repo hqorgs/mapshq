@@ -4,8 +4,8 @@
  * reads the whole team's monitors, so only those on MapsHQ's own domain count.
  *
  * - `operational`: every monitor that is checked is up;
- * - `degraded`: some are down, not all;
- * - `outage`: every checked monitor is down;
+ * - `degraded`: some are failing, or answer slowly or only in part;
+ * - `outage`: every checked monitor is down outright;
  * - `unknown`: StatusHQ is not connected, did not answer, or checks nothing.
  *
  * One read a minute per process, whatever the traffic: the answer is
@@ -22,7 +22,7 @@ export interface StatusSummary {
   state: StatusState
   /** The public status page, where incidents are posted. */
   url: string | null
-  /** Monitors StatusHQ checks for MapsHQ, and how many of them are down. */
+  /** Monitors StatusHQ checks for MapsHQ, and how many of them are not healthy. */
   monitors: number
   down: number
   /** When StatusHQ was read, ISO 8601. */
@@ -38,13 +38,17 @@ const TIMEOUT_MS = 2_000
 /** The fields of a StatusHQ monitor the summary reads. */
 export interface MonitorState {
   status: 'up' | 'down' | 'paused' | 'unknown'
+  /** Reported as `down`, but only slow or failing in part: a problem, never an outage. */
+  degraded?: boolean
 }
 
 /** One state for a set of monitors. Paused and never-checked monitors do not count. */
 export function foldMonitors(monitors: readonly MonitorState[]): Pick<StatusSummary, 'state' | 'monitors' | 'down'> {
   const checked = monitors.filter(m => m.status === 'up' || m.status === 'down')
-  const down = checked.filter(m => m.status === 'down').length
-  const state: StatusState = checked.length === 0 ? 'unknown' : down === 0 ? 'operational' : down === checked.length ? 'outage' : 'degraded'
+  const failing = checked.filter(m => m.status === 'down')
+  const down = failing.length
+  const outage = down === checked.length && failing.every(m => !m.degraded)
+  const state: StatusState = checked.length === 0 ? 'unknown' : down === 0 ? 'operational' : outage ? 'outage' : 'degraded'
   return { state, monitors: checked.length, down }
 }
 

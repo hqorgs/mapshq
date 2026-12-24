@@ -12983,6 +12983,7 @@ export interface paths {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
       "422": { content: never }
+      "429": { content: never }
       "500": { content: never }
     }
   }
