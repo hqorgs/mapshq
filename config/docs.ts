@@ -16,6 +16,9 @@ import mapshq from './mapshq'
 const appUrl = String(env.APP_URL || '').replace(/\/+$/, '')
 const siteUrl = appUrl && !/^https?:\/\//.test(appUrl) ? `https://${appUrl}` : appUrl
 
+/** The page tag's attributes, or undefined where `config/analytics.ts` keeps analytics off. */
+const analyticsTag = getAnalyticsHead(analytics).find(([tag]) => tag === 'script')?.[1]
+
 /**
  * The public documentation's information architecture (#118). `docs/` also
  * holds internal decision records, runbooks and operations notes; only the
@@ -115,16 +118,22 @@ const config: BunPressOptions = {
   ],
   darkMode: 'auto',
 
-  // The same cookie-free AnalyticsHQ tag the app's pages carry (#103), so the
-  // docs are their own section in the funnel. Empty without a site id. The
-  // site's icons, so a docs tab looks like the rest of MapsHQ.
+  // The site's icons, so a docs tab looks like the rest of MapsHQ.
   head: [
     ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
     ['link', { rel: 'icon', href: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' }],
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#0d7377' }],
-    ...getAnalyticsHead(analytics).map(([tag, attributes]) => [tag, attributes] as [string, Record<string, string>]),
   ],
+
+  // The same cookie-free AnalyticsHQ tag the app's pages carry (#103), so the
+  // docs are their own section in the funnel. BunPress keeps scripts out of
+  // `head`. Off without a site id, and outside production and staging.
+  analytics: {
+    enabled: Boolean(analyticsTag),
+    siteId: analyticsTag?.['data-site'],
+    scriptSrc: analyticsTag?.src,
+  },
 
   // Geist, the site's own face, served by the app rather than a font CDN.
   fonts: {
