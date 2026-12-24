@@ -133,6 +133,7 @@ export const actions = {
   'Actions/Overlay/ImportOverlaysAction': '../../../app/Actions/Overlay/ImportOverlaysAction.ts',
   'Actions/Overlay/ListOverlaysAction': '../../../app/Actions/Overlay/ListOverlaysAction.ts',
   'Actions/Overlay/UpdateOverlayAction': '../../../app/Actions/Overlay/UpdateOverlayAction.ts',
+  'Actions/Playground/PlaygroundMapAction': '../../../app/Actions/Playground/PlaygroundMapAction.ts',
   'Actions/Project/ArchiveProjectAction': '../../../app/Actions/Project/ArchiveProjectAction.ts',
   'Actions/Project/CreateProjectAction': '../../../app/Actions/Project/CreateProjectAction.ts',
   'Actions/Project/ListProjectsAction': '../../../app/Actions/Project/ListProjectsAction.ts',

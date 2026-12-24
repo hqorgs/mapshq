@@ -55,21 +55,21 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `@stacksjs/datetime` | `CarbonInterval`, `CarbonPeriod`, `DateTime`, `now` |
 | `auto-imports/functions.ts` | `AI_PROMPT_PRESETS`, `AUTH_DEFAULT_MESSAGES`, `BUILDER_BLOCK_CATALOG`, `BUILDER_HISTORY_LIMIT`, `BUILDER_PALETTE_PRESETS` |
 | `auto-imports/functions.ts` | `DASHBOARD_LOADER_DELAY`, `DASHBOARD_ONBOARDING_SHORTCUTS`, `DASHBOARD_SHORTCUT_GROUPS`, `DEFAULT_QUICK_GEOCODE_PREFS` |
-| `auto-imports/functions.ts` | `DashboardApiEnvironmentError`, `DashboardApiError`, `LARGEST_PAGE`, `MAPSHQ_VECTOR_STYLE_URL`, `MARKDOWN_MARKS` |
-| `auto-imports/functions.ts` | `MARKDOWN_PREVIEW_POLICY`, `MAX_RESULTS`, `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS` |
-| `auto-imports/functions.ts` | `NO_KEY_MESSAGE`, `NO_WRITES`, `NativeApiError`, `PASSWORD_CHANGE_PAGE`, `QUICK_GEOCODE_SHORTCUT`, `SESSION_METERS` |
-| `auto-imports/functions.ts` | `SIGNED_OUT_MESSAGE`, `addProject`, `afterSignIn`, `apiErrorText`, `applicationSearchPages`, `applyMarkdown` |
-| `auto-imports/functions.ts` | `applyMigrationOperations`, `askBuddy`, `assignLocation`, `authGuard`, `authMessage`, `badgeClassToggles`, `badgeClasses` |
-| `auto-imports/functions.ts` | `badgeDotClassToggles`, `badgeDotClasses`, `badgeShowsDot`, `billingSession`, `blockIconFor`, `blockLabelFor`, `buildLinePath` |
-| `auto-imports/functions.ts` | `buildStarterTemplate`, `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses` |
-| `auto-imports/functions.ts` | `buttonVariantToggles`, `clearAllToasts`, `clearBuddyChat`, `clearDashboardClientCaches`, `cloneBuilderDocument` |
-| `auto-imports/functions.ts` | `closeTerminalSession`, `compareTableValues`, `compileClientStxPreview`, `copyToClipboard`, `count`, `createBuilderHistory` |
-| `auto-imports/functions.ts` | `createClientBlock`, `createCommerceResource`, `createDashboardResource`, `createDashboardShortcutHandler` |
-| `auto-imports/functions.ts` | `createDashboardSidebarOrder`, `createDefaultClientBlockProps`, `createHoneypot`, `createModelRecord` |
-| `auto-imports/functions.ts` | `createRecoveryDestination`, `createRecoveryPolicy`, `createResource`, `createStudioApi`, `createStudioSession`, `dailyTotals` |
-| `auto-imports/functions.ts` | `dashboardApi`, `dashboardDownload`, `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream`, `decideRelease` |
-| `auto-imports/functions.ts` | `decrement`, `del`, `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords`, `describeAuthError` |
-| `auto-imports/functions.ts` | `dismissToast`, `downloadDashboardInboxAttachment`, `endpointBars`, `ensureCraftNativeSidebarMarker`, `errorGroupParams` |
+| `auto-imports/functions.ts` | `DashboardApiEnvironmentError`, `DashboardApiError`, `LARGEST_PAGE`, `MARKDOWN_MARKS`, `MARKDOWN_PREVIEW_POLICY` |
+| `auto-imports/functions.ts` | `MAX_RESULTS`, `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NO_KEY_MESSAGE`, `NO_WRITES` |
+| `auto-imports/functions.ts` | `NativeApiError`, `PASSWORD_CHANGE_PAGE`, `QUICK_GEOCODE_SHORTCUT`, `SESSION_METERS`, `SIGNED_OUT_MESSAGE`, `addProject` |
+| `auto-imports/functions.ts` | `afterSignIn`, `apiErrorText`, `applicationSearchPages`, `applyMarkdown`, `applyMigrationOperations`, `askBuddy` |
+| `auto-imports/functions.ts` | `assignLocation`, `authGuard`, `authMessage`, `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses` |
+| `auto-imports/functions.ts` | `badgeShowsDot`, `billingSession`, `blockIconFor`, `blockLabelFor`, `buildLinePath`, `buildStarterTemplate` |
+| `auto-imports/functions.ts` | `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses`, `buttonVariantToggles` |
+| `auto-imports/functions.ts` | `clearAllToasts`, `clearBuddyChat`, `clearDashboardClientCaches`, `cloneBuilderDocument`, `closeTerminalSession` |
+| `auto-imports/functions.ts` | `compareTableValues`, `compileClientStxPreview`, `copyToClipboard`, `count`, `createBuilderHistory`, `createClientBlock` |
+| `auto-imports/functions.ts` | `createCommerceResource`, `createDashboardResource`, `createDashboardShortcutHandler`, `createDashboardSidebarOrder` |
+| `auto-imports/functions.ts` | `createDefaultClientBlockProps`, `createHoneypot`, `createModelRecord`, `createRecoveryDestination`, `createRecoveryPolicy` |
+| `auto-imports/functions.ts` | `createResource`, `createStudioApi`, `createStudioSession`, `dailyTotals`, `dashboardApi`, `dashboardDownload` |
+| `auto-imports/functions.ts` | `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream`, `decideRelease`, `decrement`, `del`, `deleteBlogPost` |
+| `auto-imports/functions.ts` | `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords`, `describeAuthError`, `dismissToast` |
+| `auto-imports/functions.ts` | `downloadDashboardInboxAttachment`, `endpointBars`, `ensureCraftNativeSidebarMarker`, `errorGroupParams` |
 | `auto-imports/functions.ts` | `escapeDashboardCsvCell`, `everyDay`, `fetchAuditOperations`, `fetchBillingOverview`, `fetchBlogPost`, `fetchBlogPosts` |
 | `auto-imports/functions.ts` | `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail`, `fetchCapturedMailMessage`, `fetchChangeOperations` |
 | `auto-imports/functions.ts` | `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox`, `fetchDashboardInboxBody`, `fetchDashboardQueries` |
@@ -120,7 +120,7 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `useManufacturers`, `useOrders`, `usePayments`, `useProducts`, `useQueue`, `useRealtimeStats`, `useRecordsDashboard` |
 | `auto-imports/functions.ts` | `useReleases`, `useReviews`, `useServerList`, `useShippingMethods`, `useShippingRates`, `useShippingZones`, `useTaxRates` |
 | `auto-imports/functions.ts` | `useToasts`, `useUnits`, `useVariants`, `useWaitlistProducts`, `useWaitlistRestaurants`, `useWindowControls`, `userInviteHref` |
-| `auto-imports/functions.ts` | `verifyRecoveryPoint`, `verifyStudioCode`, `withAuthReturn` |
+| `auto-imports/functions.ts` | `vectorMapProps`, `verifyRecoveryPoint`, `verifyStudioCode`, `withAuthReturn` |
 | `auto-imports/models.ts` + ORM proxies | `AbuseSignal`, `Activity`, `AnalyticsEvent`, `ApiKey`, `Auction`, `AuctionItem`, `Author`, `Automation` |
 | `auto-imports/models.ts` + ORM proxies | `AutomationRun`, `Bid`, `Board`, `BoardColumn`, `Boundary`, `BuildArtifact`, `Campaign`, `CampaignSend` |
 | `auto-imports/models.ts` + ORM proxies | `CampaignVariant`, `Card`, `CardAttachment`, `CardComment`, `Cart`, `CartItem`, `Categorizable`, `Category` |

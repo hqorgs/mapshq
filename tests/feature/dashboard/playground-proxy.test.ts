@@ -207,4 +207,32 @@ describe('playground proxy (#124)', () => {
       await recordTermsAcceptance(team.id, currentTermsVersion())
     }
   })
+
+  // #135: a native map takes the tiles, their key and the layers, and never one of the team's keys.
+  it('gives a member the native map\'s tiles, with the site\'s public key', async () => {
+    const demo = config.mapshq.demo as { key: string }
+    const before = demo.key
+    try {
+      demo.key = 'mapshq_pk_site'
+      const res = await actingAs(member).get('/api/playground/map')
+      expect(res.status).toBe(200)
+      const map = await res.json() as { url: string, key: string, layers: Record<string, Array<Record<string, unknown>>> }
+      expect(map).toMatchObject({ url: 'https://tiles.mapshq.org/tiles.json', key: 'mapshq_pk_site' })
+      expect(Object.keys(map.layers).sort()).toEqual(['dark', 'light'])
+      for (const layers of Object.values(map.layers)) {
+        expect(layers.some(layer => layer['source-layer'] === 'water')).toBe(true)
+        expect(layers.some(layer => 'source' in layer)).toBe(false)
+      }
+      expect(map.layers.dark).not.toEqual(map.layers.light)
+
+      demo.key = ''
+      const unset = await actingAs(member).get('/api/playground/map')
+      expect(unset.status).toBe(503)
+      expect((await unset.json() as { code: string }).code).toBe('unavailable')
+    }
+    finally {
+      demo.key = before
+    }
+    expect((await http.get('/api/playground/map')).status).toBe(401)
+  })
 })

@@ -45,13 +45,13 @@ declare global {
   const nativeApi: typeof autoImports.nativeApi
   const NativeApiError: typeof autoImports.NativeApiError
   const nativeCraft: typeof autoImports.nativeCraft
+  const vectorMapProps: typeof autoImports.vectorMapProps
   const suggestQuery: typeof autoImports.suggestQuery
   const resultId: typeof autoImports.resultId
   const resultPoint: typeof autoImports.resultPoint
   const toNativeSuggestions: typeof autoImports.toNativeSuggestions
   const toMarkers: typeof autoImports.toMarkers
   const inspectorRows: typeof autoImports.inspectorRows
-  const MAPSHQ_VECTOR_STYLE_URL: typeof autoImports.MAPSHQ_VECTOR_STYLE_URL
   const MAX_RESULTS: typeof autoImports.MAX_RESULTS
   const reportBrowserError: typeof autoImports.reportBrowserError
   const usagePeriodQuery: typeof autoImports.usagePeriodQuery

@@ -31,6 +31,8 @@ const rank = config.mapshq.rank
 const maxLimit = config.mapshq.params.maxLimit
 const defaultLimit = config.mapshq.params.defaultLimit
 const tilesUrl = config.mapshq.tiles.baseUrl
+// The site's own public key, as on the home page: tiles only, never one of the team's.
+const mapKey = String(config.mapshq.demo.key ?? '')
 
 defineClientPayload({
   playground: {
@@ -641,7 +643,7 @@ load().then(() => {
 
     <div class="flex flex-col gap-4 min-w-0">
       <div class="relative">
-        <PlaygroundMap tiles="{{ tilesUrl }}" :view="mapView()" @pick="onMapClick($event)" @choose="choose($event)" />
+        <PlaygroundMap tiles="{{ tilesUrl }}" api-key="{{ mapKey }}" :view="mapView()" @pick="onMapClick($event)" @choose="choose($event)" />
         <p :if="clickHint()" class="absolute left-3 top-3 z-[1000] px-3 py-1.5 text-fg text-xs bg-panel border border-line rounded-control shadow-sm">{{ clickHint() }}</p>
       </div>
 

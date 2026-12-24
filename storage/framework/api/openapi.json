@@ -19888,6 +19888,205 @@
         ]
       }
     },
+    "/api/playground/map": {
+      "get": {
+        "summary": "/api/playground/map",
+        "operationId": "get__api_playground_map",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`{ url, key, layers: { light, dark } }`: the TileJSON, the key its host wants, and each appearance's style layers"
+          },
+          "401": {
+            "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "429": {
+            "description": "Too many requests: retry after the `Retry-After` header."
+          },
+          "500": {
+            "description": "Internal error (internal_error)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_parameter",
+                        "missing_key",
+                        "invalid_key",
+                        "origin_not_allowed",
+                        "scope_not_allowed",
+                        "secret_key_in_url",
+                        "secret_key_in_browser",
+                        "ip_not_allowed",
+                        "key_suspended",
+                        "team_suspended",
+                        "plan_not_entitled",
+                        "region_mismatch",
+                        "not_found",
+                        "method_not_allowed",
+                        "conflict",
+                        "gone",
+                        "payload_too_large",
+                        "unprocessable",
+                        "reserved_address",
+                        "rate_limited",
+                        "quota_exceeded",
+                        "spend_cap_reached",
+                        "internal_error",
+                        "unavailable"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "param": {
+                      "type": "string"
+                    },
+                    "signup_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "upgrade_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "reset_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable (unavailable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_parameter",
+                        "missing_key",
+                        "invalid_key",
+                        "origin_not_allowed",
+                        "scope_not_allowed",
+                        "secret_key_in_url",
+                        "secret_key_in_browser",
+                        "ip_not_allowed",
+                        "key_suspended",
+                        "team_suspended",
+                        "plan_not_entitled",
+                        "region_mismatch",
+                        "not_found",
+                        "method_not_allowed",
+                        "conflict",
+                        "gone",
+                        "payload_too_large",
+                        "unprocessable",
+                        "reserved_address",
+                        "rate_limited",
+                        "quota_exceeded",
+                        "spend_cap_reached",
+                        "internal_error",
+                        "unavailable"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "param": {
+                      "type": "string"
+                    },
+                    "signup_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "upgrade_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "reset_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status_url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Playground"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/playground/retrieve/{id}": {
       "get": {
         "summary": "/api/playground/retrieve/{id}",

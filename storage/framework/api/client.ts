@@ -2817,6 +2817,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/playground/map
+   */
+  getPlaygroundMap(options?: RequestOptions): Promise<ApiResult<null>> {
+    return request(config, "GET", "/api/playground/map", {}, [], null, "application/problem+json", [], options)
+  },
+
+  /**
    * GET /api/playground/retrieve/{id}
    */
   getPlaygroundRetrieveId(input: { "id": string; "session_token"?: string; "language"?: string; "include"?: string; "format"?: string; "fields"?: string }, options?: RequestOptions): Promise<ApiResult<{ "results": Array<{ "id"?: string; "text": string; "center": { "lat": number; "lng": number }; "bbox"?: Array<number>; "placeType"?: "address" | "place" | "postcode" | "region" | "district" | "country" | "poi"; "relevance"?: number; "properties"?: { "id"?: string; "name"?: string | null; "type"?: string; "house_number"?: string | null; "housenumber"?: string | null; "street"?: string | null; "road"?: string | null; "unit"?: string | null; "postcode"?: string | null; "city"?: string | null; "state"?: string | null; "country_code"?: string | null; "confidence"?: "rooftop" | "interpolated" | "street"; "accuracy"?: string; "source"?: string; "category"?: string; "categories"?: Array<string>; "suggestion_kind"?: string; "input_kind"?: string; "plus_code"?: string | null; "near"?: string; "near_meters"?: number; "permanent"?: boolean; "timezone"?: string | null; "boundaries"?: Array<Record<string, unknown>> | null; [key: string]: unknown } }>; "attribution": string; "storage"?: "temporary" | "permanent"; "debug"?: Record<string, unknown> }>> {

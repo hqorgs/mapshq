@@ -10,7 +10,17 @@
 import type { DebugEntry, LatLng, PlaygroundQuery, PlaygroundResult } from '../../components/PlaygroundState'
 import { clampLimit, debugFor, emptyQuery, latLng, parseCountries, PLAYGROUND_TYPES } from '../../components/PlaygroundState'
 
-export const MAPSHQ_VECTOR_STYLE_URL = 'https://tiles.mapshq.org/style.json'
+/** `GET /api/playground/map`: the native map's tiles, their key, and the style layers of each appearance. */
+export interface NativeMapStyle {
+  url: string
+  key: string
+  layers: Record<'light' | 'dark', Array<Record<string, unknown>>>
+}
+
+/** The native `Map` props that draw MapsHQ's own vector tiles; none until the style has loaded. */
+export function vectorMapProps(style: NativeMapStyle | null, scheme: 'light' | 'dark'): { vectorTiles?: { url: string, layers: Array<Record<string, unknown>> }, requestHeaders?: Record<string, string> } {
+  return style ? { vectorTiles: { url: style.url, layers: style.layers[scheme] }, requestHeaders: { 'X-MapsHQ-Key': style.key } } : {}
+}
 
 /** The server's cap on `limit` (`config/mapshq.ts` `params.maxLimit`); a test keeps the two equal. */
 export const MAX_RESULTS = 10

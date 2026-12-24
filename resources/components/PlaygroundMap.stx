@@ -1,6 +1,7 @@
 {{-- The playground's map (#124), drawn with ts-maps on the MapsHQ tile host.
 
-  Props: `tiles`, the tile host's base URL (plain text), and `view`, bound to
+  Props: `tiles`, the tile host's base URL, `api-key`, the site's publishable
+  key the host wants (config/mapshq.ts `demo`; both plain text), and `view`, bound to
   { active, results, selected, proximity, bbox, point }: whether the map is on
   screen yet, the answer's results (ts-maps GeocodingResult, `center` used),
   the chosen one, the proximity point, the box ([west, south, east, north])
@@ -21,6 +22,7 @@
   357-363). tests/feature/dashboard/playground-page.test.ts tracks it. --}}
 <script server>
 export const tiles = $props.tiles || ''
+export const apiKey = $props.apiKey || $props['api-key'] || ''
 </script>
 
 <script client>
@@ -66,7 +68,8 @@ async function build(): Promise<void> {
     return
   lib = loaded
   const baseUrl = container.dataset.tiles || undefined
-  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
+  const key = container.dataset.key || undefined
+  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: colorMode.isDark ? 'dark' : 'light' })
   map = new loaded.Map(container, { center: [45, -40], zoom: 2, style: basemap() })
   stopTheme = colorMode.subscribe(() => map?.setStyle(basemap()))
   overlay = loaded.layerGroup().addTo(map)
@@ -133,4 +136,4 @@ effect(() => {
 })
 </script>
 
-<div ref="mapEl" data-tiles="{{ tiles }}" class="overflow-hidden h-[26rem] w-full bg-surface border border-line rounded-panel" data-playground="map"></div>
+<div ref="mapEl" data-tiles="{{ tiles }}" data-key="{{ apiKey }}" class="overflow-hidden h-[26rem] w-full bg-surface border border-line rounded-panel" data-playground="map"></div>

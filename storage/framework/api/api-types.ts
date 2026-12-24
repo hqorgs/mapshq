@@ -8873,6 +8873,33 @@ export interface paths {
   }
     trace?: never
   }
+  "/api/playground/map": {
+    get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: never }
+      "401": { content: never }
+      "403": { content: never }
+      "422": { content: never }
+      "429": { content: never }
+      "500": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "method_not_allowed" | "conflict" | "gone" | "payload_too_large" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+      "503": { content: { "application/problem+json": { "type": string; "title": string; "status": number; "code": "invalid_parameter" | "missing_key" | "invalid_key" | "origin_not_allowed" | "scope_not_allowed" | "secret_key_in_url" | "secret_key_in_browser" | "ip_not_allowed" | "key_suspended" | "team_suspended" | "plan_not_entitled" | "region_mismatch" | "not_found" | "method_not_allowed" | "conflict" | "gone" | "payload_too_large" | "unprocessable" | "reserved_address" | "rate_limited" | "quota_exceeded" | "spend_cap_reached" | "internal_error" | "unavailable"; "detail"?: string; "request_id"?: string; "param"?: string; "signup_url"?: string; "upgrade_url"?: string; "reset_at"?: string; "status_url"?: string } } }
+    }
+  }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/playground/retrieve/{id}": {
     get: {
     parameters: {

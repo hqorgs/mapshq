@@ -1,11 +1,11 @@
 <script client>
 import type { LatLng } from '../../components/PlaygroundState'
 import type { StudioKey } from '../../functions/native/geocoding'
-import type { GeocodeAnswer, GeocodeResult, InspectorRow, NativeSuggestionItem } from '../../functions/playground/request'
+import type { GeocodeAnswer, GeocodeResult, InspectorRow, NativeMapStyle, NativeSuggestionItem } from '../../functions/playground/request'
 import { curlCommand, describeRequest, describeRetrieve } from '../../components/PlaygroundState'
 import { apiErrorText, billingSession, listStudioKeys, NO_KEY_MESSAGE, preferredStudioKey, rememberStudioKey, selectedId, sendAs, typeahead } from '../../functions/native/geocoding'
 import { createStudioApi, createStudioSession, getStudioCraft, nativeInputText } from '../../functions/native/session'
-import { inspectorRows, MAPSHQ_VECTOR_STYLE_URL, resultPoint, suggestQuery, toMarkers, toNativeSuggestions } from '../../functions/playground/request'
+import { inspectorRows, resultPoint, suggestQuery, toMarkers, toNativeSuggestions, vectorMapProps } from '../../functions/playground/request'
 import { studioAppearance } from '../desktop/appearance'
 
 const look = studioAppearance()
@@ -31,6 +31,8 @@ const types = state('')
 const useMapCenter = state(false)
 const mapCenter = state(PARIS)
 const mapRegion = state({ center: PARIS, span: { latitudeDelta: 0.12, longitudeDelta: 0.12 } })
+const mapStyle = state<NativeMapStyle | null>(null)
+const vectorMap = derived(() => vectorMapProps(mapStyle(), look.scheme()))
 
 const suggestions = state<NativeSuggestionItem[]>([])
 const suggestionsLoading = state(false)
@@ -166,6 +168,16 @@ onMount(() => {
   onDestroy(look.follow())
 })
 
+/** MapsHQ's own map. Without it the search still works, on the system's map. */
+onMount(async () => {
+  try {
+    mapStyle.set(await api.get<NativeMapStyle>('/api/playground/map'))
+  }
+  catch (error) {
+    notice.set(apiErrorText(error, 'The MapsHQ map could not be loaded, so this is the system map.'))
+  }
+})
+
 onMount(async () => {
   try {
     await requireKey()
@@ -280,7 +292,8 @@ onDestroy(() => search.cancel())
       data-native="Map"
       testID="playground-map"
       class="flex-1 min-h-[360px]"
-      :styleUrl="MAPSHQ_VECTOR_STYLE_URL"
+      :vectorTiles="vectorMap().vectorTiles"
+      :requestHeaders="vectorMap().requestHeaders"
       :region="mapRegion()"
       :animated="true"
       :markers="markers()"

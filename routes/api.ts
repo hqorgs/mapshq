@@ -187,6 +187,7 @@ route.get('/usage/keys', 'Actions/Usage/TeamKeyUsageAction').middleware(['auth',
 // (`throttle:playground`), never the key's, so trying queries cannot slow
 // an integration. No enumeration watch for the same reason.
 route.group({ prefix: '/playground', middleware: ['auth', 'team', 'terms', 'twoFactor', teamCan('playground.use'), 'throttle:playground'] }, () => {
+  route.get('/map', 'Actions/Playground/PlaygroundMapAction')
   route.get('/suggest', 'Actions/Geocode/SuggestAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests,suggest'])
   route.get('/search', 'Actions/Geocode/SearchAction').middleware(['playgroundKey:geocode', 'meter:geocode_requests'])
   route.get('/reverse', 'Actions/Geocode/ReverseAction').middleware(['playgroundKey:geocode', 'meter:reverse_requests'])

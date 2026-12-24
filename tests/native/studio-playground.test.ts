@@ -4,7 +4,7 @@ import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
 import { describeRequest } from '../../resources/components/PlaygroundState'
-import { inspectorRows, MAPSHQ_VECTOR_STYLE_URL, resultPoint, suggestQuery, toMarkers, toNativeSuggestions } from '../../resources/functions/playground/request'
+import { inspectorRows, resultPoint, suggestQuery, toMarkers, toNativeSuggestions } from '../../resources/functions/playground/request'
 
 const ROOT = join(import.meta.dir, '..', '..')
 
@@ -29,16 +29,17 @@ afterEach(unmountAllNativeScreens)
 
 // Searching, retrieving and metering run against the real API in tests/feature/native-contract.test.ts.
 describe('MapsHQ Studio native Playground (#135)', () => {
-  it('compiles with native maps enabled and draws a Map with the MapsHQ style, never a web view', async () => {
+  it('compiles with native maps enabled and draws a Map with the MapsHQ vector tiles, never a web view', async () => {
     expect(bundleIssues).toEqual([])
     expect(desktopConfig.macos?.maps).toBe(true)
     expect(desktopConfig.macos?.nativeScreens).toContain('Playground')
 
-    const screen = mountNativeScreen(bundleCode, 'Playground', { platform: 'macos', appURL: 'https://mapshq.org', apiBase: 'https://mapshq.org', api: () => ({ data: [] }) })
+    const screen = mountNativeScreen(bundleCode, 'Playground', { platform: 'macos', appURL: 'https://mapshq.org', apiBase: 'https://mapshq.org', api: (path: string) => String(path).includes('/api/playground/map') ? { url: 'https://tiles.mapshq.org/tiles.json', key: 'public-key', layers: { light: [{ id: 'light-water' }], dark: [{ id: 'dark-water' }] } } : { data: [] } })
     await screen.settle(20)
     const map = screen.byTestID('playground-map')!
     expect(map.type).toBe('Map')
-    expect(map.props.styleUrl).toBe(MAPSHQ_VECTOR_STYLE_URL)
+    expect(map.props.vectorTiles).toEqual({ url: 'https://tiles.mapshq.org/tiles.json', layers: [{ id: 'light-water' }] })
+    expect(map.props.requestHeaders).toEqual({ 'X-MapsHQ-Key': 'public-key' })
     expect(screen.ofType('WebView')).toEqual([])
   }, 30_000)
 
