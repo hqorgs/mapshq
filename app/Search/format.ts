@@ -28,7 +28,7 @@ export interface ResultCandidate {
   /** House number as stored in Tier 2 (`12`, `12a`, `221B`, `12 bis`), when one was resolved. */
   houseNumber?: string | null
   unit?: string | null
-  /** Full postcode at the house number (Tier 2), when finer than the street's. */
+  /** Full postcode at the house number (Tier 2), when finer than the street's; null when it is not known and the street's may be wrong (#251). */
   postcode?: string | null
   /** The address point, when finer than the street location. */
   location?: LatLng
@@ -90,7 +90,8 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
   const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : isPoi ? (doc.display?.street ?? '') : ''
   const city = isDivision ? '' : names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
   const state = doc.kind === 'region' ? ownName : doc.display?.region ?? doc.region?.[0] ?? ''
-  const rawPostcode = candidate.postcode ?? doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
+  const streetPostcode = doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
+  const rawPostcode = candidate.postcode === undefined ? streetPostcode : candidate.postcode
   const postcode = rawPostcode ? (isPostcode(profile.code, rawPostcode) ? formatPostcode(profile.code, rawPostcode) : rawPostcode.trim()) : ''
   const unit = candidate.unit?.trim() || null
 

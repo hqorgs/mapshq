@@ -517,7 +517,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       ...(hit ? { houseNumber: res.houseNumber ?? null } : {}),
       ...(hit && r.unit ? { unit: r.unit } : {}),
       ...(hit && res.location ? { location: res.location } : {}),
-      ...(hit && res.postcode ? { postcode: res.postcode } : {}),
+      ...(hit && res.postcode !== undefined ? { postcode: res.postcode } : {}),
       ...(res ? { confidence: res.confidence, accuracy: res.accuracy } : {}),
     }
   })

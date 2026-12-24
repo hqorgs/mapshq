@@ -168,6 +168,15 @@ describe('result shape', () => {
   })
 })
 
+describe('an estimated house whose postcode is not known (#251)', () => {
+  it('shows no postcode instead of the street\'s', () => {
+    const result = toGeocodingResult(candidate('NL', { postcode: null }), profileFor('NL')!)!
+    expect(result.text).not.toMatch(/\d{4} ?[A-Z]{2}/)
+    expect(result.properties.postcode).toBeNull()
+    expect(toGeocodingResult(candidate('NL'), profileFor('NL')!)!.properties.postcode).not.toBeNull()
+  })
+})
+
 describe('places and postcodes', () => {
   it('formats a city as a place', () => {
     const doc: StreetDocument = { id: '1', kind: 'place', name: 'berlin', locality: ['berlin'], country: 'DE', location: { lat: 52.52, lng: 13.4 }, importance: 9, display: { locality: 'Berlin', region: 'Berlin' }, bbox: [13.08, 52.33, 13.76, 52.68] }

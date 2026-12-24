@@ -65,6 +65,14 @@ describe('house-number resolution (#50)', () => {
     expect(r.sources).toEqual(['s'])
   })
 
+  it('gives an estimated house the postcode its neighbours share, and none when they differ (#251)', () => {
+    const between = (below?: string, above?: string) => resolve(m({ below: e(68, 'rooftop', 0, { postcode: below }), above: e(72, 'rooftop', 500, { postcode: above }) }), '70')
+    expect(between('1012LP', '1012LP').postcode).toBe('1012LP')
+    expect(between('1012LP', '1012LN').postcode).toBeNull()
+    // Data without a postcode per house says nothing: the street's stands.
+    expect('postcode' in between()).toBe(false)
+  })
+
   it('never interpolates across parity or beyond the gap', () => {
     expect(resolve(m({ below: e(9), above: e(13) }), '12').confidence).toBe('street')
     // 0.001 degrees of latitude is about 111 m.

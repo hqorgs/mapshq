@@ -64,7 +64,12 @@ export interface Resolution {
   entry?: HouseNumberEntry
   /** The house number the location stands for (the source's spelling on a hit, else what was typed). */
   houseNumber?: string
-  postcode?: string
+  /**
+   * The house's own postcode. Null for an estimated house whose neighbours
+   * have different ones: the street's may be wrong for it too, so none is
+   * shown. Absent when the data gives houses no postcode, and the street's stands.
+   */
+  postcode?: string | null
   /** Source slugs behind the location (one for a hit, two for an interpolation). */
   sources: string[]
 }
@@ -87,6 +92,12 @@ function best(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefine
       pick = e
   }
   return pick
+}
+
+/** The postcode of a house placed between `entries`: theirs when they agree, null when they do not, nothing when they have none. */
+function sharedPostcode(entries: ReadonlyArray<HouseNumberEntry | undefined>): Pick<Resolution, 'postcode'> {
+  const codes = new Set(entries.map(e => e?.postcode).filter(code => !!code))
+  return codes.size ? { postcode: codes.size === 1 ? [...codes][0]! : null } : {}
 }
 
 function streetFallback(input: ResolveInput): Resolution {
@@ -155,6 +166,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
       numberHit: 'interpolated',
       location: interpolated.location,
       houseNumber,
+      ...sharedPostcode(interpolated.accuracy === 'range' ? [match.range] : [match.below, match.above]),
       sources: interpolated.sources,
     }
   }

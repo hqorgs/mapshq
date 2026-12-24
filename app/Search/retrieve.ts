@@ -110,7 +110,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
       houseNumber: res.houseNumber ?? ref.number,
       ...(unit ? { unit: matchedUnit?.unit ?? unit } : {}),
       ...(location ? { location } : {}),
-      ...(res.postcode ? { postcode: res.postcode } : {}),
+      ...(res.postcode !== undefined ? { postcode: res.postcode } : {}),
       confidence: res.confidence,
       accuracy: res.accuracy,
     }
