@@ -56,6 +56,13 @@ export interface CountryProfile {
   /** Cities whose addresses name only a district (#242). */
   readonly cityDistricts: readonly CityDistricts[]
   /**
+   * The name people and the post write for a town, from the one the country's
+   * register gives and the unit above it (`Vilniaus m.` is Vilnius,
+   * `Kesklinna linnaosa` of Tallinn is Tallinn). Any other name is returned
+   * as it is. The street keeps its id: that is made of the register's name.
+   */
+  readonly townName: (name: string, district?: string | null) => string
+  /**
    * Display template for one address line. Placeholders: `{number}`,
    * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
    * the separators around them are dropped.
@@ -95,6 +102,8 @@ export interface ProfileDefinition {
   cityRegions?: Record<string, string>
   /** See `CityDistricts`. */
   cityDistricts?: CityDistricts[]
+  /** See `CountryProfile.townName`. */
+  townName?: (name: string, district?: string | null) => string
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
   /** See `CountryProfile.unitMark`. */
@@ -170,6 +179,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regionCodes,
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
+    townName: def.townName ?? (name => name),
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
     registryNumbers: def.registryNumbers ?? false,

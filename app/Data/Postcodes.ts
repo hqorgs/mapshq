@@ -43,9 +43,10 @@ import { freshWriter } from './sink'
 /**
  * Bump when the documents or units change for the same conflated input
  * (2: street-only rows, which carry a postcode district and no address, are
- * left out; 3: staged unit postcodes join, #26).
+ * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
+ * write, #246).
  */
-export const POSTCODES_VERSION = 3
+export const POSTCODES_VERSION = 4
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -250,9 +251,10 @@ export function postcodeImportance(addresses: number): number {
 /** One area as a Tier 1 document. */
 export function toPostcodeDocument(country: string, area: string, totals: AreaTotals): StreetImportDocument {
   const profile = profileFor(country)
-  const localityNames = ranked(totals.localities).slice(0, MAX_POSTCODE_LOCALITIES)
+  const registered = ranked(totals.localities).slice(0, MAX_POSTCODE_LOCALITIES)
+  const localityNames = [...new Set(registered.map(name => profile?.townName(name) ?? name))]
   const locality = new Set<string>()
-  for (const name of localityNames) for (const form of nameForms(name, profile)) locality.add(form)
+  for (const name of [...localityNames, ...registered]) for (const form of nameForms(name, profile)) locality.add(form)
   const region = ranked(totals.regions)[0] ?? ''
   const pattern = POSTCODE_PATTERNS[country]!
   // The area as written when it is a full code (`110 00`, `00-950`): folded, a second searchable form.

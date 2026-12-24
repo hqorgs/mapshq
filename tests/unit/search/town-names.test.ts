@@ -1,0 +1,53 @@
+import type { DocumentRow } from '../../../app/Data/Clustering'
+import { describe, expect, it } from 'bun:test'
+import { toDocument } from '../../../app/Data/Clustering'
+import { AreaTotals, toPostcodeDocument } from '../../../app/Data/Postcodes'
+import { PROFILE_COUNTRIES, profileFor } from '../../../app/Search/profiles'
+
+const street = (country: string, name: string, locality: string, districts: string[] | null = null) => {
+  const row: DocumentRow = {
+    id: '1', country, street: name, locality, region: null, postcode: null, localities: [locality], postal_cities: null, districts,
+    regions: null, postcodes: null, n_addr: 5, lat: 59.43, lon: 24.75, min_lon: 24.7, min_lat: 59.4, max_lon: 24.8, max_lat: 59.5,
+    locality_addresses: 100, source: 'test',
+  }
+  const doc = toDocument(row)
+  return { shown: doc.d_locality, found: doc.locality }
+}
+
+describe('the town names people write (#246)', () => {
+  it('names the Estonian city, not its district, and drops "linn"', () => {
+    const tallinn = street('EE', 'Pikk tänav', 'Kesklinna linnaosa', ['Tallinn'])
+    expect(tallinn.shown).toBe('Tallinn')
+    expect(tallinn.found).toEqual(expect.arrayContaining(['tallinn', 'kesklinna linnaosa']))
+    expect(tallinn.found[0]).toBe('tallinn')
+    expect(street('EE', 'Järveküla tee', 'Järve linnaosa', ['Kohtla-Järve linn']).shown).toBe('Kohtla-Järve')
+    expect(street('EE', 'Riia tänav', 'Tartu linn', ['Tartu linn']).shown).toBe('Tartu')
+    // The post writes a village's `küla`, and a town in a parish is not its parish.
+    expect(street('EE', 'Viru tee', 'Lepaküla', ['Häädemeeste vald']).shown).toBe('Lepaküla')
+    expect(street('EE', 'Kase tänav', 'Saku alevik', ['Saku vald']).shown).toBe('Saku alevik')
+    expect(street('EE', 'Lossi tänav', 'Kuressaare linn', ['Saaremaa vald']).shown).toBe('Kuressaare')
+  })
+
+  it('names Lithuanian towns in the nominative', () => {
+    const vilnius = street('LT', 'Gedimino pr.', 'Vilniaus m.')
+    expect(vilnius.shown).toBe('Vilnius')
+    expect(vilnius.found).toEqual(expect.arrayContaining(['vilnius', 'vilniaus m']))
+    const name = profileFor('LT')!.townName
+    expect(['Kauno m.', 'Širvintų m.', 'Kudirkos Naumiesčio m.', 'Ditkūnų k.', 'Salako mstl.'].map(n => name(n)))
+      .toEqual(['Kaunas', 'Širvintos', 'Kudirkos Naumiestis', 'Ditkūnų k.', 'Salako mstl.'])
+  })
+
+  it('names a postcode\'s town the same way', () => {
+    const totals = new AreaTotals()
+    totals.add({ n: 3, points: 3, lat: 54.68, lon: 25.28, min_lon: 25.2, min_lat: 54.6, max_lon: 25.3, max_lat: 54.7, localities: [{ name: 'Vilniaus m.', n: 3 }], region: null, source: 'overture-lt' } as never)
+    const doc = toPostcodeDocument('LT', '01103', totals)
+    expect(doc.d_locality).toBe('Vilnius')
+    expect(doc.d_localities).toEqual(['Vilnius'])
+    expect(doc.locality).toEqual(expect.arrayContaining(['vilnius', 'vilniaus m']))
+  })
+
+  it('leaves every other country\'s names as they are', () => {
+    for (const code of PROFILE_COUNTRIES.filter(c => !['EE', 'LT'].includes(c)))
+      expect(profileFor(code)!.townName('Stari Grad', 'Beograd')).toBe('Stari Grad')
+  })
+})
