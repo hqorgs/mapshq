@@ -50,6 +50,17 @@ export function transition(from: BuildStatus, to: BuildStatus): BuildStatus {
  */
 export const WORKING_STATUSES: readonly BuildStatus[] = ['staging', 'normalizing', 'conflating', 'clustering', 'emitting']
 
+/**
+ * Whether a build keeps the next one from starting: it is queued, waits at the
+ * gate, or is being worked on. A working status with a finish time is not
+ * work: `maps:sample` leaves its small release at `emitting`, complete, and
+ * it would otherwise hold off every later build.
+ */
+export function holdsBuilder(build: { status: unknown, finishedAt?: unknown }): boolean {
+  const status = build.status as BuildStatus
+  return status === 'queued' || status === 'gating' || (WORKING_STATUSES.includes(status) && !build.finishedAt)
+}
+
 /** Whether `status` is a working status `current` has already passed. */
 export function alreadyPassed(current: BuildStatus, status: BuildStatus): boolean {
   return WORKING_STATUSES.includes(current) && WORKING_STATUSES.includes(status) && PIPELINE.indexOf(current) > PIPELINE.indexOf(status)

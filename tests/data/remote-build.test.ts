@@ -5,6 +5,7 @@ import { config } from '@stacksjs/config'
 import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { buildDetail } from '../../app/Admin/pipeline'
+import { activeBuild, enterStatus } from '../../app/Data/BuildProgress'
 import { builderJob, mirrorHeartbeats, mirrorRun, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
 import IndexBuild from '../../app/Models/IndexBuild'
 
@@ -101,6 +102,26 @@ describe('remote builds: starting one on the builder (#38)', () => {
     expect(startRemoteBuild({ release: 'remote-second', commit: SHA }, api)).rejects.toThrow(RemoteBuildRefused)
     expect(launched).toHaveLength(0)
     await IndexBuild.where('release', 'remote-ok').first()!.update({ status: 'failed' })
+  })
+
+  it('is not held off by a finished sample release, only by work and by the gate', async () => {
+    const at = '2026-12-10 18:04:06'
+    // What `maps:sample` records: complete, and never moving on from `emitting`.
+    const { id } = await IndexBuild.create({ release: 'remote-sample', status: 'emitting', startedAt: at, finishedAt: at })
+    const sample = () => IndexBuild.find(id as number)!
+    expect(activeBuild()).toBeNull()
+    await sample().update({ finishedAt: null })
+    expect(activeBuild()?.release).toBe('remote-sample')
+    // Waiting for approval, a build holds on although its work is over.
+    await sample().update({ status: 'gating', finishedAt: at })
+    expect(activeBuild()?.release).toBe('remote-sample')
+    // A failed build that is resumed is at work again.
+    await sample().update({ status: 'failed', finishedAt: at })
+    expect(activeBuild()).toBeNull()
+    await enterStatus(sample(), 'staging')
+    expect(activeBuild()?.release).toBe('remote-sample')
+    expect(sample().finishedAt).toBeNull()
+    await sample().delete()
   })
 
   it('refuses a release id that exists', async () => {

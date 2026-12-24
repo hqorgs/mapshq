@@ -15,7 +15,7 @@ import { path } from '@stacksjs/path'
 import { setJobProgress } from '@stacksjs/queue'
 import IndexBuild from '../Models/IndexBuild'
 import { dbJson } from '../Support/dbValues'
-import { alreadyPassed, transition } from './BuildState'
+import { alreadyPassed, holdsBuilder, transition, WORKING_STATUSES } from './BuildState'
 
 export type StepState = 'running' | 'done' | 'failed'
 export type BuildSteps = Record<string, Record<string, StepState>>
@@ -65,6 +65,12 @@ export function loadBuild(id: number): Build {
   return build
 }
 
+/** The build that keeps another from starting (`holdsBuilder`), if any: the newest one. */
+export function activeBuild(): Build | null {
+  const rows = IndexBuild.whereIn('status', ['queued', ...WORKING_STATUSES, 'gating']).orderBy('id', 'desc').get() as Build[]
+  return rows.find(holdsBuilder) ?? null
+}
+
 /**
  * Moves the build into `status` unless it is already there or, among the
  * working statuses, already past it (another country of the build is further
@@ -75,7 +81,12 @@ export async function enterStatus(build: Build, status: BuildStatus): Promise<vo
   const fresh = loadBuild(build.id as number)
   const current = fresh.status as BuildStatus
   if (current === status || alreadyPassed(current, status)) return
-  await fresh.update({ status: transition(current, status), ...(fresh.startedAt ? {} : { startedAt: new Date().toISOString() }) })
+  await fresh.update({
+    status: transition(current, status),
+    ...(fresh.startedAt ? {} : { startedAt: new Date().toISOString() }),
+    // A resumed build is at work again, so it holds the builder (`holdsBuilder`).
+    ...(fresh.finishedAt && WORKING_STATUSES.includes(status) ? { finishedAt: null } : {}),
+  })
 }
 
 /**

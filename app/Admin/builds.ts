@@ -15,10 +15,9 @@ import { db } from '@stacksjs/database'
 import { HttpError } from '@stacksjs/error-handling'
 import { Batch } from '@stacksjs/queue'
 import { startBuild } from '../Commands/MapsBuild'
-import { failBuild, parseSteps } from '../Data/BuildProgress'
+import { activeBuild, failBuild, parseSteps } from '../Data/BuildProgress'
 import { reportBuild, SUCCEEDED } from '../Data/BuildReport'
 import { BuildRefused, parseCountries } from '../Data/Orchestration'
-import { blockingBuild } from '../Data/Refresh'
 import IndexBuild from '../Models/IndexBuild'
 import { rollbackRelease } from '../Search/publish'
 import { readPointer } from '../Search/release'
@@ -44,7 +43,7 @@ export function buildEstimate(): BuildEstimate {
   const last = IndexBuild.whereIn('status', [...SUCCEEDED]).whereNotNull('started_at').whereNotNull('finished_at').orderBy('finished_at', 'desc').first()
   const hourlyCostUsd = config.mapshq.refresh.builderHourlyCost
   const basedOn = last ? { release: String(last.release), hours: Math.round(hoursBetween(last.startedAt, last.finishedAt) * 10) / 10 } : null
-  const busy = blockingBuild()
+  const busy = activeBuild()
   return {
     basedOn,
     hourlyCostUsd,
@@ -61,7 +60,7 @@ function requireBuild(id: number): Build {
 }
 
 function refuseWhileBusy(except?: number): void {
-  const busy = blockingBuild()
+  const busy = activeBuild()
   if (busy && busy.id !== except)
     throw new HttpError(409, `Build ${busy.release} is ${busy.status}; one build runs at a time.`)
 }

@@ -27,7 +27,7 @@ import { awsJobMachineApi, jobRunKeys, launchJobMachine, readJobLog, readJobRun,
 import { tsCloud } from '../../config/cloud'
 import IndexBuild from '../Models/IndexBuild'
 import { dbJson } from '../Support/dbValues'
-import { buildDir, loadBuild } from './BuildProgress'
+import { activeBuild, buildDir, loadBuild } from './BuildProgress'
 import { reportBuild, sendToOps } from './BuildReport'
 import { canTransition, transition } from './BuildState'
 
@@ -96,7 +96,7 @@ export function runningCommit(env: NodeJS.ProcessEnv = process.env): string | nu
  */
 export async function startRemoteBuild(options: RemoteBuildOptions, api?: JobMachineApi): Promise<RemoteBuildStarted> {
   buildDir(options.release) // validates the release id
-  const busy = IndexBuild.whereIn('status', ['queued', 'staging', 'normalizing', 'conflating', 'clustering', 'emitting', 'gating']).first()
+  const busy = activeBuild()
   if (busy)
     throw new RemoteBuildRefused(`build ${busy.release} is ${busy.status}; one build runs at a time`)
   if (IndexBuild.where('release', options.release).first())

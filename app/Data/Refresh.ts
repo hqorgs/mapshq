@@ -19,7 +19,6 @@
  */
 
 import type { OptionalPart } from './Assemble'
-import type { BuildStatus } from './BuildState'
 import { cache } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
@@ -29,12 +28,10 @@ import IndexBuild from '../Models/IndexBuild'
 import { dbTime } from '../Support/dbValues'
 import { siteUrl } from '../Support/seo'
 import { minutesBetween, sendToOps, SUCCEEDED } from './BuildReport'
-import { WORKING_STATUSES } from './BuildState'
 import { BuildRefused } from './Orchestration'
+import { activeBuild } from './BuildProgress'
 import { RemoteBuildRefused, startRemoteBuild } from './RemoteBuild'
 
-/** A build in one of these holds the refresh lock: it is queued, being built, or gated and waiting. */
-export const REFRESH_BLOCKING: readonly BuildStatus[] = ['queued', ...WORKING_STATUSES, 'gating']
 const RELEASE_ID = /^\d{4}-\d{2}-\d{2}\.\d+$/
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -85,11 +82,6 @@ export async function newestPinnedOverture(): Promise<string | null> {
   return versions.at(-1) ?? null
 }
 
-/** The build holding the refresh lock, if any: the record its query returns. */
-export function blockingBuild() {
-  return IndexBuild.whereIn('status', [...REFRESH_BLOCKING]).orderBy('id', 'desc').first() ?? null
-}
-
 export type RefreshDecision =
   | { action: 'start', overture: string, pinned: string | null }
   | { action: 'none' | 'busy' | 'disabled', overture: string | null, pinned: string | null, reason: string }
@@ -103,7 +95,7 @@ export async function decideRefresh(options: { fetch?: FetchLike, force?: boolea
     return { action: 'none', overture, pinned, reason: 'no Overture release with addresses was found' }
   if (pinned && compareReleases(overture, pinned) <= 0)
     return { action: 'none', overture, pinned, reason: `Overture ${overture} is not newer than ${pinned}, the newest release built` }
-  const busy = blockingBuild()
+  const busy = activeBuild()
   if (busy)
     return { action: 'busy', overture, pinned, reason: `build ${busy.release} is ${busy.status}; Overture ${overture} waits until it is done` }
   return { action: 'start', overture, pinned }
@@ -124,7 +116,7 @@ export type RefreshStart =
 export async function startRefresh(overture: string, options: { inputs?: Readonly<Record<string, string>>, without?: readonly OptionalPart[] } = {}): Promise<RefreshStart> {
   const lock = cache.lock('mapshq:refresh:start', 120)
   const result = await lock.get(async (): Promise<RefreshStart> => {
-    const busy = blockingBuild()
+    const busy = activeBuild()
     if (busy)
       return { started: false, reason: `build ${busy.release} is ${busy.status}` }
     if (IndexBuild.where('release', overture).first())
@@ -177,7 +169,7 @@ export async function checkRefreshFreshness(options: { now?: Date, staleDays?: n
   let alerted = false
   if (stale) {
     const since = finishedAt ? `The last published release is ${last!.release}, finished ${finishedAt.slice(0, 10)}, ${Math.floor(ageDays!)} days ago.` : 'No release has been published yet.'
-    const busy = blockingBuild()
+    const busy = activeBuild()
     alerted = await sendToOps({
       subject: `MapsHQ data is stale: no published build in ${staleDays} days`,
       body: [
