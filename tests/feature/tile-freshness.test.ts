@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import TileHealthCheck from '../../app/Models/TileHealthCheck'
-import { checkTileFreshness, responseProblems, tileAlertMail } from '../../app/Tiles/freshness'
+import { checkTileFreshness, freshView, responseProblems, tileAlertMail } from '../../app/Tiles/freshness'
 import { freshBillingState } from '../fixtures/billing'
 
 function makeFetch(opts: {
@@ -11,6 +11,8 @@ function makeFetch(opts: {
   highBytes?: number
   buildStatus?: { status: string, error?: string }
   tilejsonStatus?: number
+  /** How many tiles of the fresh map view answer 500. */
+  freshFailures?: number
   /** `Access-Control-Allow-Origin` on TileJSON and tiles; the worker sends `*`. */
   allowOrigin?: string | null
   tileType?: string
@@ -18,6 +20,7 @@ function makeFetch(opts: {
 }) {
   const cors: Record<string, string> = opts.allowOrigin === null ? {} : { 'Access-Control-Allow-Origin': opts.allowOrigin ?? '*' }
   const tileHeaders = { ...cors, 'Content-Type': opts.tileType ?? 'application/vnd.mapbox-vector-tile' }
+  let fresh = 0
   return async (input: string | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input)
     opts.seen?.push({ url, origin: new Headers(init?.headers).get('origin') })
@@ -39,6 +42,11 @@ function makeFetch(opts: {
       return new Response(new Uint8Array(opts.lowBytes ?? 1200), { status: 200, headers: tileHeaders })
     if (url.includes('/planet/12/'))
       return new Response(new Uint8Array(opts.highBytes ?? 4500), { status: 200, headers: tileHeaders })
+    if (url.includes('/planet/14/')) {
+      return fresh++ < (opts.freshFailures ?? 0)
+        ? new Response('Tile archive unavailable', { status: 500 })
+        : new Response(new Uint8Array(900), { status: 200, headers: tileHeaders })
+    }
     return new Response('not found', { status: 404 })
   }
 }
@@ -138,7 +146,7 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
     const seen: Array<{ url: string, origin: string | null }> = []
     const ok = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ seen }) })
     expect(ok.status).toBe('ok')
-    expect(seen.length).toBe(3)
+    expect(seen.length).toBe(3 + 16)
     expect(seen.every(r => r.origin === 'https://mapshq.org')).toBe(true)
 
     const exact = await checkTileFreshness({ ...base, fetchImpl: makeFetch({ allowOrigin: 'https://mapshq.org' }) })
@@ -168,7 +176,7 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
       const seen: Array<{ url: string, origin: string | null }> = []
       await checkTileFreshness({ baseUrl: 'https://tiles.mapshq.org', now: new Date('2026-12-07T12:00:00Z'), fetchImpl: makeFetch({ seen }) })
       const asked = seen.filter(({ url }) => !url.includes('build-status.json'))
-      expect(asked).toHaveLength(3)
+      expect(asked).toHaveLength(3 + 16)
       return new Set(asked.map(({ url }) => new URL(url).searchParams.get('key')))
     }
     try {
@@ -193,6 +201,29 @@ describe('tile freshness and build-failure monitoring (#170)', () => {
     finally {
       config.mapshq.tiles.query.key = 'mapshq_pk_query'
     }
+  })
+
+  it('fails when tiles of a view nobody has asked for yet fail, though the fixed samples pass (#238)', async () => {
+    const report = await checkTileFreshness({
+      baseUrl: 'https://tiles.mapshq.org',
+      now: new Date('2026-12-07T12:00:00Z'),
+      fetchImpl: makeFetch({ freshFailures: 2 }),
+      random: () => 0,
+    })
+    expect(report).toMatchObject({ status: 'failed', lowZoomBytes: 1200, highZoomBytes: 4500 })
+    expect(report.reason).toMatch(/^2 of 16 tiles failed in the map view at 14\/\d+\/\d+: HTTP 500$/)
+  })
+
+  it('picks a different view each time, near one of the cities', () => {
+    const sample = config.mapshq.tileFreshness.freshSample
+    const austin = { ...sample, cities: [{ lon: -97.74, lat: 30.27 }] }
+    // The middle of the random range is the city's own tile.
+    expect(freshView(austin, () => 0.5)[0]).toEqual({ z: 14, x: 3743, y: 6745 })
+    const [first] = freshView(austin, () => 0)
+    const [last] = freshView(austin, () => 0.999999)
+    expect([last!.x - first!.x, last!.y - first!.y]).toEqual([2 * sample.spread, 2 * sample.spread])
+    const view = freshView(sample)
+    expect(new Set(view.map(t => `${t.x}/${t.y}`)).size).toBe(sample.size ** 2)
   })
 
   it('checks headers the way a browser would', () => {

@@ -893,6 +893,24 @@ const mapshq = {
     /** Sample tile coordinates checked at low and high zoom. */
     lowZoomSample: { z: 2, x: 1, y: 1 },
     highZoomSample: { z: 12, x: 1171, y: 1566 },
+    /**
+     * One map view of `size` x `size` tiles, asked for at once somewhere within
+     * `spread` tiles of one of these cities. The fixed samples above are cached
+     * at the edge, so only this one reads the archive (#238).
+     */
+    freshSample: {
+      z: 14,
+      size: 4,
+      spread: 64,
+      cities: [
+        { lon: -97.74, lat: 30.27 },
+        { lon: -104.99, lat: 39.74 },
+        { lon: -84.39, lat: 33.75 },
+        { lon: -96.8, lat: 32.78 },
+        { lon: -112.07, lat: 33.45 },
+        { lon: -86.16, lat: 39.77 },
+      ],
+    },
     /** Optional build-status JSON URL published by the planet build (W2). */
     buildStatusUrl: '',
   },

@@ -2,12 +2,14 @@
 
 ## What this alert means
 
-`CheckTileFreshnessJob` runs hourly (`app/Scheduler.ts`) and inspects `https://tiles.mapshq.org/tiles.json`, low- and high-zoom sample tiles, and the weekly planet build status record (`stacksjs/wildloop`).
+`CheckTileFreshnessJob` runs hourly (`app/Scheduler.ts`) and inspects `https://tiles.mapshq.org/tiles.json`, low- and high-zoom sample tiles, a random 4 x 4 map view at zoom 14, and the weekly planet build status record (`stacksjs/wildloop`).
 
 - **Degraded (`planet age > 8 days`)**: The weekly planet build has not refreshed `tiles.mapshq.org` on schedule. Existing tiles continue serving normally from R2; map data is stale.
-- **Failed (`TileJSON unreachable/malformed`, `missing vector layer`, `empty sample tile`, a missing or foreign `Access-Control-Allow-Origin`, a wrong content type, or `buildStatus: failed`)**: Either the tiles Worker/R2 origin is impaired or the latest planet build failed. Every request carries the site's `Origin`; TileJSON must answer `application/json` and tiles `application/vnd.mapbox-vector-tile` (or `application/x-protobuf`), or browsers refuse them even though they returned 200.
+- **Failed (`TileJSON unreachable/malformed`, `missing vector layer`, `empty sample tile`, `tiles failed in the map view`, a missing or foreign `Access-Control-Allow-Origin`, a wrong content type, or `buildStatus: failed`)**: Either the tiles Worker/R2 origin is impaired or the latest planet build failed. Every request carries the site's `Origin`; TileJSON must answer `application/json` and tiles `application/vnd.mapbox-vector-tile` (or `application/x-protobuf`), or browsers refuse them even though they returned 200.
 
 When the status changes the job mails `MAPS_REFRESH_REPORT_EMAIL` (or `ALERTS_EMAIL`): "MapsHQ tiles failing", "MapsHQ tiles stale" or "MapsHQ tiles recovered". StatusHQ polls `GET /api/health/tiles`, which answers 503 when the latest check is not ok or when no check ran in the last 150 minutes (a stopped scheduler).
+
+`N of 16 tiles failed in the map view at z/x/y` means tiles already cached at the edge still load while new ones do not, so a map in a place nobody has looked at stays blank. The view moves every hour because a tile is cached for a year after its first request. Read the Worker's logs in Cloudflare: it writes the archive, the tile and the error for each failed read.
 
 ## Ownership
 

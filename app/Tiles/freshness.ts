@@ -4,7 +4,7 @@
  * Fetches the live TileJSON from `tiles.mapshq.org`, verifies required fields
  * and vector layers, derives the planet build date, checks age against
  * `config.mapshq.tileFreshness.maxAgeDays`, fetches low- and high-zoom sample
- * tiles, reads the planet build status JSON (W2), records a `TileHealthCheck`
+ * tiles and a map view that is not at the edge yet, reads the planet build status JSON (W2), records a `TileHealthCheck`
  * row, and emits alert/recovery transitions to StatusHQ and on-call hooks.
  *
  * Every request carries the site's `Origin`, and each answer must allow it
@@ -28,6 +28,8 @@ export interface TileFreshnessOptions {
   /** The browser origin the tiles must serve; defaults to the site URL. */
   origin?: string
   now?: Date
+  /** Picks the fresh view, 0 to 1; `Math.random` unless a test needs a known one. */
+  random?: () => number
   fetchImpl?: (input: string | URL, init?: RequestInit) => Promise<Response>
   onAlert?: (event: { kind: 'raised' | 'cleared', status: TileHealthStatus, reason: string }) => Promise<void> | void
 }
@@ -97,6 +99,29 @@ export function extractPlanetDate(tilejson: Record<string, unknown>): string | n
     if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`
   }
   return null
+}
+
+interface FreshSample {
+  z: number
+  size: number
+  spread: number
+  cities: ReadonlyArray<{ lon: number, lat: number }>
+}
+
+/**
+ * The tiles of one map view near one of the sample's cities, elsewhere each
+ * time. A tile is cached for a year once anyone has asked for it, so a check
+ * that asks for the same ones keeps passing while the archive cannot be read.
+ */
+export function freshView(sample: FreshSample, random: () => number = Math.random): Array<{ z: number, x: number, y: number }> {
+  const { z, size, spread, cities } = sample
+  const city = cities[Math.floor(random() * cities.length)]!
+  const n = 2 ** z
+  const rad = city.lat * Math.PI / 180
+  const offset = (): number => Math.floor(random() * (2 * spread + 1)) - spread
+  const left = Math.floor((city.lon + 180) / 360 * n) + offset()
+  const top = Math.floor((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2 * n) + offset()
+  return Array.from({ length: size * size }, (_, i) => ({ z, x: left + i % size, y: top + Math.floor(i / size) }))
 }
 
 /** Run one end-to-end tile freshness & build-status check and persist history. */
@@ -225,6 +250,25 @@ export async function checkTileFreshness(options: TileFreshnessOptions = {}): Pr
     }
     lowZoomBytes = await fetchSample(cfg.lowZoomSample, 'Low-zoom')
     highZoomBytes = await fetchSample(cfg.highZoomSample, 'High-zoom')
+
+    // Asked for at once, as a map does: tiles share one archive reader in the
+    // Worker, so they can fail together (#238). An empty tile answers 204.
+    const view = freshView(cfg.freshSample, options.random)
+    const failures = (await Promise.all(view.map(async ({ z, x, y }) => {
+      try {
+        const res = await fetchFn(withKey(tileTemplate!.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))), init)
+        await res.arrayBuffer()
+        return res.ok ? null : `HTTP ${res.status}`
+      }
+      catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    }))).filter(failure => failure !== null)
+    if (failures.length > 0) {
+      const { z, x, y } = view[0]!
+      reasons.push(`${failures.length} of ${view.length} tiles failed in the map view at ${z}/${x}/${y}: ${[...new Set(failures)].join(', ')}`)
+      status = 'failed'
+    }
   }
 
   // 3. Optional weekly build-status record (W2)
