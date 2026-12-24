@@ -51,7 +51,8 @@ export default {
     // social sign-in, `/auth/github` and the callback GitHub returns to (#73).
     // `/verify-email/` and `/email/change/`: the links we email to confirm an
     // address (#258). `/email/verify`, where the first one lands, is a page.
-    prefixes: ['/v1/', '/two-factor', '/auth/', '/verify-email/', '/email/change/'],
+    // `/me/`: signed-in devices and connected accounts (#260).
+    prefixes: ['/v1/', '/two-factor', '/auth/', '/me/', '/verify-email/', '/email/change/'],
     paths: ['/generate-two-factor-secret', '/enable-two-factor', '/disable-two-factor'],
   },
 
