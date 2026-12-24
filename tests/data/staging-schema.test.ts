@@ -182,6 +182,22 @@ describe('staging schema (#21)', () => {
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
+  it('files a Greenland address under its town, and its building number is not a flat (#245)', async () => {
+    const file = join(root, 'greenland.parquet')
+    await writeOverture(file, [
+      ['g1', 'GL', 'Attartu', '5', ['Nuuk', 'Kommuneqarfik Sermersooq'], 'gl/countrywide', -51.7087, 64.1929, 'B-2924'],
+      ['g2', 'GL', 'Siorapaluk', '633', ['Siorapaluk', 'Avannaata Kommunia'], 'gl/countrywide', -70.63, 77.79, 'B-633'],
+      ['g3', 'GL', 'Margrethevej', null, ['Qasigiannguit', 'Kommune Qeqertalik'], 'gl/countrywide', -51.19, 68.82, 'B-721'],
+    ])
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'GL' })
+    expect(await Array.fromAsync(duckdbRows(`SELECT region, locality, number, unit FROM (${sql}) ORDER BY source_id`))).toEqual([
+      { region: 'Kommuneqarfik Sermersooq', locality: 'Nuuk', number: '5', unit: null },
+      { region: 'Avannaata Kommunia', locality: 'Siorapaluk', number: '633', unit: null },
+      // A building without a street number: its building number is not passed off as one.
+      { region: 'Kommune Qeqertalik', locality: 'Qasigiannguit', number: null, unit: null },
+    ])
+  })
+
   it('is resumable: a staged country is skipped on rerun', async () => {
     const dir = join(root, 'build-c')
     const first = await stageCountry({ ...base, buildDir: dir, input })

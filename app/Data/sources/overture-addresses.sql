@@ -18,6 +18,10 @@
 -- Czech records keep the registry number in `number` and the number along the street in `unit`; the
 -- address is both, `677/10` (#241). Slovak records already come that way.
 --
+-- Greenland's records list the town first and the municipality after it (`Nuuk`, `Kommuneqarfik
+-- Sermersooq`), and their `unit` is the building number painted on every house there (`B-2991`), which
+-- names the building and is no flat. In a settlement the house number already is that number.
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 SELECT
   coalesce(
@@ -26,15 +30,17 @@ SELECT
   ) AS source_key,
   id AS source_id,
   country,
-  CASE WHEN len(address_levels) >= 2 OR country IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[1].value), '') END AS region,
+  CASE WHEN country = 'GL' THEN nullif(trim(address_levels[2].value), '')
+    WHEN len(address_levels) >= 2 OR country IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[1].value), '') END AS region,
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
-  CASE WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
+  CASE WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
+    WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   nullif(trim(street), '') AS street,
   CASE WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit) ELSE nullif(trim(number), '') END AS number,
-  CASE WHEN country = 'CZ' AND nullif(trim(number), '') IS NOT NULL THEN NULL ELSE nullif(trim(unit), '') END AS unit,
+  CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
   'unknown' AS placement,
