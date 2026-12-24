@@ -399,6 +399,13 @@ export const tsCloud: TsCloudConfig = {
         visitorLocationHeaders: true,
         tieredCache: 'smart',
       },
+      records: [
+        // The public status page (#106). StatusHQ serves it, on the same box,
+        // and issues its certificate; it lists this hostname in its
+        // app/Support/managedStatusHosts.ts. Proxied, because the box takes
+        // :443 from Cloudflare only.
+        { type: 'A', name: 'status', content: '184.197.11.148', proxied: true, comment: 'StatusHQ status page' },
+      ],
     },
 
     // The API edge cache (#62, ADR 0011), on routes in front of the origin:
