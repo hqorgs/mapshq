@@ -38,7 +38,9 @@ export default defineCommand((cli) => {
     .option('--country <code>', 'Only this country (tests/golden/<cc>.jsonl)')
     .option('--base-url <url>', 'Query a running API instead of this process')
     .option('--key <key>', 'X-MapsHQ-Key to send with --base-url (an internal, non-billable key)')
-    .option('--concurrency <n>', 'Rows searched at once with --base-url', { default: '4' })
+    // Half of what the engine works on at once (config/mapshq.ts, typesense.maxInFlight):
+    // the rest is for the people searching, who are refused when no slot frees.
+    .option('--concurrency <n>', 'Rows searched at once with --base-url', { default: '2' })
     .option('--json', 'Print the reports as JSON')
     .option('--sample <n>', 'First write <n> clean rows for --country from the active release')
     .option('--mode <mode>', 'Sampling mode for --sample: address, street, postcode, street-and-postcode, place', { default: 'address' })
@@ -71,7 +73,7 @@ export default defineCommand((cli) => {
         const rows = expandRows(clean, seed)
 
         const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key }) : await localSearch()
-        const concurrency = options.baseUrl ? Number(options.concurrency ?? 4) : 1
+        const concurrency = options.baseUrl ? Number(options.concurrency ?? 2) : 1
         if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('--concurrency must be a whole number from 1 to 16')
         // Printed as each country is done, so a run that is cut short still says what it found.
         const reports = await evaluateGolden(rows, search, { keystrokes: true, concurrency, onReport: options.json ? undefined : printReport })
