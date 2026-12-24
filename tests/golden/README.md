@@ -4,7 +4,8 @@
 one-typo variants and checks recall against `config.mapshq.golden` and `baseline.json`.
 
 `baseline.json` is recall at 1 per country and class from the last full release's gate, rounded
-down to two places (2026-12-13.2, with the default `config.mapshq.rank` weights): a release fails
+down to two places (2026-12-13.2, with the default `config.mapshq.rank` weights; the countries other
+than France, Great Britain and the United States from the live release on 2026-12-24): a release fails
 when a class falls more than `golden.tolerance` (one point) below it. Raise it when a release
 measures higher; lowering it needs the reason in the commit.
 

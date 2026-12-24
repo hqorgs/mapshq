@@ -1,4 +1,49 @@
 {
+  "AT": {
+    "clean": 1.0,
+    "prefix": 0.99,
+    "typo": 0.91
+  },
+  "BE": {
+    "clean": 0.98,
+    "prefix": 0.98,
+    "typo": 0.98
+  },
+  "CA": {
+    "clean": 0.96,
+    "prefix": 0.96,
+    "typo": 0.95
+  },
+  "CH": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.98
+  },
+  "DE": {
+    "clean": 0.98,
+    "prefix": 0.99,
+    "typo": 0.93
+  },
+  "DK": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.96
+  },
+  "ES": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.89
+  },
+  "FI": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.99
+  },
+  "FO": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.97
+  },
   "FR": {
     "clean": 0.98,
     "prefix": 0.98,
@@ -8,6 +53,56 @@
     "clean": 0.99,
     "prefix": 0.96,
     "typo": 0.94
+  },
+  "HR": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.97
+  },
+  "IS": {
+    "clean": 1.0,
+    "prefix": 0.98,
+    "typo": 0.98
+  },
+  "IT": {
+    "clean": 0.99,
+    "prefix": 0.84,
+    "typo": 0.9
+  },
+  "LU": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.98
+  },
+  "LV": {
+    "clean": 1.0,
+    "prefix": 0.98,
+    "typo": 0.91
+  },
+  "MX": {
+    "clean": 0.97,
+    "prefix": 0.97,
+    "typo": 0.82
+  },
+  "NL": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.97
+  },
+  "NO": {
+    "clean": 0.99,
+    "prefix": 0.98,
+    "typo": 0.92
+  },
+  "PL": {
+    "clean": 0.95,
+    "prefix": 0.95,
+    "typo": 0.88
+  },
+  "SI": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.99
   },
   "US": {
     "clean": 0.99,
