@@ -11,6 +11,7 @@ import type { ApiKeyRecord } from '@stacksjs/auth'
 import type { MapsEntitlements } from '../Billing/entitlements'
 import type { UsageSource } from '../Models/UsageDaily'
 import type { EndpointMeter } from '../Billing/meter'
+import type { RequestFailure } from './ApiError'
 import { noteFirstRequest } from '../Analytics/first-request'
 import { entitlementsFor } from '../Billing/entitlements'
 import { recordRequest } from '../Billing/request-stats'
@@ -105,6 +106,8 @@ interface ObservableRequest {
   _afterResponse?: Array<(outcome: { status: number, durationMs: number }) => void>
   /** How many results the answer held, set by the action that built it (#102). */
   _resultCount?: number
+  /** Why it was refused, set by `problemResponse`. */
+  _failure?: RequestFailure
 }
 
 /**
@@ -153,6 +156,7 @@ function observeRequest(request: ObservableRequest, context: MapsKeyContext): vo
       source: context.source,
       country,
       results: request._resultCount,
+      failure: request._failure,
     })
   })
 }

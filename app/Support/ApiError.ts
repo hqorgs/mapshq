@@ -20,6 +20,7 @@
 
 import { config } from '@stacksjs/config'
 import { report } from '@stacksjs/logging'
+import { getCurrentRequest } from '@stacksjs/router'
 import type { ApiErrorCode } from './apiErrorCodes'
 import { IndexTimeoutError, IndexUnavailableError } from '../Search/StreetIndex'
 import { API_ERRORS, errorPath } from './apiErrorCodes'
@@ -40,6 +41,8 @@ export interface ApiErrorOptions {
   resetAt?: Date
   /** Extra response headers, such as `X-HQ-Usage` on a quota refusal. */
   headers?: Record<string, string>
+  /** What made it fail, for our logs: never part of the answer. */
+  cause?: unknown
 }
 
 export class ApiError extends Error {
@@ -53,7 +56,7 @@ export class ApiError extends Error {
   readonly headers?: Record<string, string>
 
   constructor(code: ApiErrorCode, detail?: string, options: ApiErrorOptions = {}) {
-    super(detail ?? API_ERRORS[code].title)
+    super(detail ?? API_ERRORS[code].title, options.cause === undefined ? undefined : { cause: options.cause })
     this.name = 'ApiError'
     this.code = code
     this.status = API_ERRORS[code].status
@@ -93,9 +96,9 @@ export function toApiError(thrown: unknown): ApiError {
     return thrown
   }
   if (thrown instanceof IndexUnavailableError)
-    return new ApiError('unavailable', 'No search index release is loaded', { retryAfter: 30 })
+    return new ApiError('unavailable', 'No search index release is loaded', { retryAfter: 30, cause: thrown })
   if (thrown instanceof IndexTimeoutError)
-    return new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
+    return new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1, cause: thrown })
   reportInternal(thrown)
   const mapped = new ApiError('internal_error', 'The request could not be completed')
   reported.add(mapped)
@@ -134,9 +137,32 @@ export function problemBody(error: ApiError, requestId?: string): ProblemBody {
   }
 }
 
+/** Why a request was refused, for its log line (app/Support/requestLog.ts). */
+export interface RequestFailure {
+  code: ApiErrorCode
+  /** The sentence the caller got. Only for a fault of ours: a 4xx may quote what the caller sent. */
+  detail?: string
+  /** What was behind it: a timeout's own words, else the error's name, since other messages may quote a query. */
+  cause?: string
+}
+
+export function requestFailure(error: ApiError): RequestFailure {
+  if (error.status < 500)
+    return { code: error.code }
+  const { cause } = error
+  return {
+    code: error.code,
+    detail: error.message,
+    ...(cause instanceof Error ? { cause: cause instanceof IndexTimeoutError ? cause.message : cause.name } : {}),
+  }
+}
+
 /** The response for any failure: maps it, then renders `application/problem+json`. */
 export function problemResponse(thrown: unknown, requestId?: string): Response {
   const error = toApiError(thrown)
+  const request = getCurrentRequest() as { _failure?: RequestFailure } | undefined
+  if (request)
+    request._failure = requestFailure(error)
   const headers = new Headers({ 'Content-Type': 'application/problem+json', 'Cache-Control': 'no-store' })
   if (error.retryAfter !== undefined)
     headers.set('Retry-After', String(error.retryAfter))

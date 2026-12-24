@@ -39,6 +39,8 @@ logged, which every error's is (it needs `LOGHQ_READ_KEY` and `LOGHQ_PROJECT_ID`
 | `source` | `api`, or `playground` for the dashboard playground |
 | `country` | Cloudflare's `CF-IPCountry` for the caller, two letters, or null |
 | `results` | How many results the answer held (suggest, search, reverse, retrieve), else null |
+| `error_code` | On a refusal, its code from the errors page (`unavailable`, `invalid_parameter`...) |
+| `error_detail`, `error_cause` | Only on 500 and up. The sentence the caller got, and what was behind it: which wait ran out for a search that timed out (no slot free, or no answer), else the error's name |
 | `reason`, `sample_rate` | Why the line exists (`error`, `slow`, `sampled`, `debug`) and the share of such answers logged: weight a `sampled` line by `1 / sample_rate` to estimate totals |
 | `query_hash` | `redactQuery`'s keyed hash of the folded query (#112): the same query in any case or spacing has the same hash, and without the deployment's key it cannot be reversed by trying addresses |
 | `query_length`, `query_shape` | The query's length in characters and one class per token: `n` digits, `a` letters, `m` mixed, `p` punctuation. `1600 Pennsylvania Avenue` is `naa` |

@@ -19,6 +19,7 @@
 
 import type { EndpointMeter } from '../Billing/meter'
 import type { UsageSource } from '../Models/UsageDaily'
+import type { RequestFailure } from './ApiError'
 import { config } from '@stacksjs/config'
 import { Feature } from '@stacksjs/feature-flags'
 import { log, withLogContext } from '@stacksjs/logging'
@@ -42,6 +43,8 @@ export interface AnsweredRequest {
   country: string | null
   /** How many results the answer held, when the action said. */
   results?: number
+  /** Why it was refused, when it was. */
+  failure?: RequestFailure
 }
 
 /** Why a line was logged: a query of the logs can tell a sample from a fault. */
@@ -61,6 +64,10 @@ export interface RequestLogLine {
   source: UsageSource
   country: string | null
   results: number | null
+  /** The catalogue's code of a refusal; for a 5xx also the caller's sentence and what was behind it. */
+  error_code?: string
+  error_detail?: string
+  error_cause?: string
   /** Why this line, and the share of such answers that are logged (1 for errors, slow and debug). */
   reason: LogReason
   sample_rate: number
@@ -192,6 +199,9 @@ export function requestLogLine(answer: AnsweredRequest, reason: LogReason, rate:
     source: answer.source,
     country: answer.country && /^[A-Z]{2}$/i.test(answer.country) ? answer.country.toUpperCase() : null,
     results: answer.results ?? null,
+    ...(answer.failure ? { error_code: answer.failure.code } : {}),
+    ...(answer.failure?.detail ? { error_detail: answer.failure.detail } : {}),
+    ...(answer.failure?.cause ? { error_cause: answer.failure.cause } : {}),
     reason,
     sample_rate: rate,
     query_hash: redacted?.hash ?? null,

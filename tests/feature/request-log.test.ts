@@ -1,9 +1,11 @@
 import type { LogRecord } from '@stacksjs/types'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { Feature } from '@stacksjs/feature-flags'
 import { registerTransport } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
+import { suggestDeps } from '../../app/Search/runtime'
+import { IndexTimeoutError } from '../../app/Search/StreetIndex'
 import { teamScope } from '../../app/Support/features'
 import { forbiddenFieldsIn } from '../../app/Support/privacy'
 import { debugLogging, logDecision, logRequest, requestLogCounters, resetRequestLog } from '../../app/Support/requestLog'
@@ -129,7 +131,31 @@ describe('request logs (#102)', () => {
     await settle(1)
     const logged = lines()
     expect(logged).toHaveLength(1)
-    expect(logged[0]).toMatchObject({ level: 'warning', fields: { status: 400, reason: 'error', sample_rate: 1 } })
+    expect(logged[0]).toMatchObject({ level: 'warning', fields: { status: 400, reason: 'error', sample_rate: 1, error_code: 'invalid_parameter' } })
+    // Its sentence may quote what the caller sent.
+    expect(logged[0]!.fields).not.toHaveProperty('error_detail')
+  })
+
+  it('says why a search was refused, without the query', async () => {
+    const { index } = await suggestDeps()
+    const failing = async (error: Error) => {
+      const search = spyOn(index, 'search').mockRejectedValue(error)
+      const response = await http.get('/v1/suggest', { query: { q: '77 refused avenue' }, headers })
+      search.mockRestore()
+      return response
+    }
+    const response = await failing(new IndexTimeoutError('Typesense search had no slot free within 300 ms'))
+    expect(response.status).toBe(503)
+    expect(await response.text()).not.toContain('slot')
+    expect((await failing(new DOMException('asked for 77 refused avenue', 'TimeoutError'))).status).toBe(503)
+    await settle(2)
+
+    expect(lines().map(line => line.fields)).toMatchObject([
+      { status: 503, error_code: 'unavailable', error_detail: 'Search did not answer in time', error_cause: 'Typesense search had no slot free within 300 ms' },
+      { status: 503, error_code: 'unavailable', error_detail: 'Search did not answer in time', error_cause: 'TimeoutError' },
+    ])
+    expect(lines().every(line => line.level === 'error')).toBe(true)
+    expect(JSON.stringify(records)).not.toContain('refused avenue')
   })
 
   it('logs every answer slower than the threshold', async () => {

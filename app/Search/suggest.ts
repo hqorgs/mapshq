@@ -159,7 +159,7 @@ async function searchTier1(
       return { hitLists, degraded: true }
     }
     if (isSlow(error, options.signal))
-      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1 })
+      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1, cause: error })
     throw error
   }
 }
