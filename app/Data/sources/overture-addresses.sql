@@ -22,7 +22,24 @@
 -- Sermersooq`), and their `unit` is the building number painted on every house there (`B-2991`), which
 -- names the building and is no flat. In a settlement the house number already is that number.
 --
+-- Croatian records of a street with a number in its name took that number for the house's, and left the
+-- rest of the line in the place: `Ulica 53`, 53, `2 Korčula` is number 2 in Korčula, and `Ulica 108.
+-- brigade ZNG`, 108., `brigade ZNG 63 Sibinj` is number 63 in Sibinj. `misread` puts the 10,415 rows of
+-- 2026-11-18.0 right: the place must repeat what follows the number in the street, then name a house and a town.
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
+WITH source AS (
+  SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
+  FROM read_parquet({{input}})
+  WHERE country = {{country}}
+), split AS (
+  SELECT *, CASE WHEN number_at > 0 THEN trim(substr(trim(street), number_at + length(trim(number)))) END AS after_number
+  FROM source
+), records AS (
+  SELECT *, CASE WHEN after_number IS NOT NULL AND starts_with(trim(address_levels[len(address_levels)].value), after_number)
+    THEN regexp_extract(trim(substr(trim(address_levels[len(address_levels)].value), length(after_number) + 1)), '^(\d\S*(?: [A-Za-z])?) (\D.*)$', ['house', 'town']) END AS misread
+  FROM split
+)
 SELECT
   coalesce(
     list_filter(sources, lambda s: s.property IS NULL OR s.property = '')[1].dataset,
@@ -33,12 +50,14 @@ SELECT
   CASE WHEN country = 'GL' THEN nullif(trim(address_levels[2].value), '')
     WHEN len(address_levels) >= 2 OR country IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[1].value), '') END AS region,
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
-  CASE WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
+  CASE WHEN misread.town <> '' THEN misread.town
+    WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
     WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   nullif(trim(street), '') AS street,
-  CASE WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
+  CASE WHEN misread.house <> '' THEN misread.house
+    WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit) ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
@@ -47,5 +66,4 @@ SELECT
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
   CAST(NULL AS VARCHAR) AS street_alt
-FROM read_parquet({{input}})
-WHERE country = {{country}}
+FROM records

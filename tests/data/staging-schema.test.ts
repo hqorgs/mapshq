@@ -182,6 +182,36 @@ describe('staging schema (#21)', () => {
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
+  it('puts a Croatian house number back that was taken from the street name', async () => {
+    const file = join(root, 'croatia.parquet')
+    await writeOverture(file, [
+      ['h1', 'HR', 'Ulica 53', '53', ['2 Korčula'], 'hr/countrywide', 17.135, 42.960],
+      ['h2', 'HR', 'Ulica 108. brigade ZNG', '108.', ['brigade ZNG 1A Gromačnik'], 'hr/countrywide', 17.93, 45.18],
+      ['h3', 'HR', 'Ulica 3. imotske bojne', '3.', ['imotske bojne 34/2 Donji Proložac'], 'hr/countrywide', 17.21, 43.45],
+      // Records that are right already stay as they are, a number in the place's name included.
+      ['h4', 'HR', 'Ulica 53', '7', ['Korčula'], 'hr/countrywide', 17.135, 42.961],
+      ['h5', 'HR', 'Donja Batina Ko.', '251A', ['Donja Batina-dio (217-258)'], 'hr/countrywide', 16.06, 46.18],
+      ['h6', 'HR', 'Ulica 8', '8', ['Vela Luka'], 'hr/countrywide', 16.71, 42.96],
+      ['h7', 'HR', null, '12', ['Najevi'], 'hr/countrywide', 16.3, 43.6],
+      // Another country's records are never rewritten.
+      ['s1', 'RS', 'ŠIRINE 3', '3', ['1 PETROVARADIN'], 'rs/countrywide', 19.87, 45.24],
+    ])
+    const read = async (country: string): Promise<unknown> => {
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country })
+      return Array.fromAsync(duckdbRows(`SELECT street, number, locality FROM (${sql}) ORDER BY source_id`))
+    }
+    expect(await read('HR')).toEqual([
+      { street: 'Ulica 53', number: '2', locality: 'Korčula' },
+      { street: 'Ulica 108. brigade ZNG', number: '1A', locality: 'Gromačnik' },
+      { street: 'Ulica 3. imotske bojne', number: '34/2', locality: 'Donji Proložac' },
+      { street: 'Ulica 53', number: '7', locality: 'Korčula' },
+      { street: 'Donja Batina Ko.', number: '251A', locality: 'Donja Batina-dio (217-258)' },
+      { street: 'Ulica 8', number: '8', locality: 'Vela Luka' },
+      { street: null, number: '12', locality: 'Najevi' },
+    ])
+    expect(await read('RS')).toEqual([{ street: 'ŠIRINE 3', number: '3', locality: '1 PETROVARADIN' }])
+  })
+
   it('files a Greenland address under its town, and its building number is not a flat (#245)', async () => {
     const file = join(root, 'greenland.parquet')
     await writeOverture(file, [
