@@ -253,6 +253,11 @@ describe('the auth pages, on the MapsHQ layout (#71, #114)', () => {
   const render = async (page: string, context: Record<string, unknown> = {}) =>
     await renderTemplate(`resources/views/${page}`, { ...context, options: await loadStxConfig(process.cwd()) })
 
+  it('goes to the dashboard after signing in or up, unless another page asked', async () => {
+    for (const page of ['login.stx', 'register.stx'])
+      expect(await render(page, { query: {} })).toMatch(/default-?redirect[^\n]{0,40}\/dashboard/i)
+  })
+
   it('renders sign-in, sign-up, forgotten password, reset and verify inside the site header and footer', async () => {
     for (const page of ['login.stx', 'register.stx', 'forgot-password.stx', 'password/reset/[token].stx', 'email/verify.stx']) {
       const html = await render(page, { params: { token: 'f'.repeat(64) }, query: {} })

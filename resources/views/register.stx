@@ -25,7 +25,7 @@ const termsVersion = terms?.version ?? ''
 
 @extends('default')
 @section('content')
-<RegisterDashboard locale="{{ tr.locale }}" terms-url="{{ termsUrl }}" privacy-url="{{ privacyUrl }}" terms-version="{{ termsVersion }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
+<RegisterDashboard locale="{{ tr.locale }}" default-redirect="/dashboard" terms-url="{{ termsUrl }}" privacy-url="{{ privacyUrl }}" terms-version="{{ termsVersion }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
   <template #social>
     <SocialSignIn />
   </template>

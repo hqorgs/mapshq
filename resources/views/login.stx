@@ -20,7 +20,7 @@ const passkeys = config.auth?.passkeys?.enabled ? 'true' : ''
 
 @extends('default')
 @section('content')
-<LoginDashboard locale="{{ tr.locale }}" passkeys="{{ passkeys }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
+<LoginDashboard locale="{{ tr.locale }}" default-redirect="/dashboard" passkeys="{{ passkeys }}" icon="i-hugeicons-location-01" eyebrow="MapsHQ">
   <template #social>
     <SocialSignIn />
   </template>
