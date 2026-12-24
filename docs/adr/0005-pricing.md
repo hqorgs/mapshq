@@ -18,8 +18,9 @@
   TileJSON documents are counted apart. Counts are Analytics Engine's sampled estimates. Billing
   them needs an allowance per plan and a soft policy (keep serving past it, never blank an open
   map), decided with the next pricing change; until then tile usage is shown, never limited.
-- **Permanent geocoding** (storing results) is excluded at launch; it ships later as a separate plan
-  flag and meter (#144).
+- **Permanent geocoding** (storing results) was left out of the first version of this record. It has
+  since shipped as its own plan feature, `permanentGeocoding`, and its own meter, counted apart from
+  requests (#144).
 
 ## Plans
 
@@ -43,6 +44,9 @@
   (`poiSearch`): Pro and Business, billed like the request they are part of. Free is refused with
   `403 plan_not_entitled`. They are served only once a release carries them
   (`docs/benchmarks/poi.md`).
+- Permanent geocoding (`permanent=true`, #144) is a paid-plan feature: Pro includes 10,000 permanent
+  requests a month and Business 100,000; past them $3.00 and $2.00 per 1,000. Free is refused with
+  `403 plan_not_entitled`.
 - Annual billing: two months free (Pro $290 / year, Business $1,990 / year).
 - Trials: none; the Free plan is the trial.
 
@@ -56,7 +60,8 @@
 MapsHQ's Pro overage ($1.50 per 1,000 sessions) is half of Mapbox's preview rate, and its free
 allowance is 20 times Mapbox's preview allowance.
 
-## Machine-readable draft
+## Machine-readable copy
 
-`docs/adr/0005-plans.json` is the shape `config/saas.ts` takes once stacksjs/stacks#3561 (plan
-limits and entitlements) lands; #76 copies it in.
+`docs/adr/0005-plans.json` holds these plans as data. `tests/unit/plans-adr.test.ts` compares it with
+`config/saas.ts`, which the pricing page is generated from, so a price or an allowance changes in both
+or in neither.
