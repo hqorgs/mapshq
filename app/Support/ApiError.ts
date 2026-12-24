@@ -20,36 +20,12 @@
 
 import { config } from '@stacksjs/config'
 import { report } from '@stacksjs/logging'
+import type { ApiErrorCode } from './apiErrorCodes'
 import { IndexTimeoutError, IndexUnavailableError } from '../Search/StreetIndex'
+import { API_ERRORS, errorPath } from './apiErrorCodes'
 
-export const API_ERRORS = {
-  invalid_parameter: { status: 400, title: 'Invalid parameter' },
-  missing_key: { status: 401, title: 'API key required' },
-  invalid_key: { status: 401, title: 'Invalid API key' },
-  origin_not_allowed: { status: 403, title: 'Origin not allowed for this key' },
-  scope_not_allowed: { status: 403, title: 'Key scope does not allow this endpoint' },
-  secret_key_in_url: { status: 403, title: 'Secret keys must not be sent in the URL' },
-  secret_key_in_browser: { status: 403, title: 'Secret keys must not be used from a browser' },
-  ip_not_allowed: { status: 403, title: 'Address not allowed for this key' },
-  key_suspended: { status: 403, title: 'API key suspended' },
-  team_suspended: { status: 403, title: 'Account suspended' },
-  plan_not_entitled: { status: 403, title: 'Plan does not include this feature' },
-  region_mismatch: { status: 403, title: 'Request sent to wrong regional endpoint' },
-  not_found: { status: 404, title: 'Not found' },
-  method_not_allowed: { status: 405, title: 'Method not allowed' },
-  conflict: { status: 409, title: 'Conflict' },
-  gone: { status: 410, title: 'Gone' },
-  payload_too_large: { status: 413, title: 'Payload too large' },
-  unprocessable: { status: 422, title: 'Unprocessable input' },
-  reserved_address: { status: 422, title: 'Address is not on the public internet' },
-  rate_limited: { status: 429, title: 'Too many requests' },
-  quota_exceeded: { status: 429, title: 'Quota exceeded' },
-  spend_cap_reached: { status: 429, title: 'Monthly spend cap reached' },
-  internal_error: { status: 500, title: 'Internal error' },
-  unavailable: { status: 503, title: 'Service unavailable' },
-} as const
-
-export type ApiErrorCode = keyof typeof API_ERRORS
+export { API_ERRORS }
+export type { ApiErrorCode }
 
 export interface ApiErrorOptions {
   /** The request parameter at fault, for `invalid_parameter`. */
@@ -144,7 +120,7 @@ export interface ProblemBody {
 
 export function problemBody(error: ApiError, requestId?: string): ProblemBody {
   return {
-    type: `https://mapshq.org/errors/${error.code}`,
+    type: `https://mapshq.org${errorPath(error.code)}`,
     title: API_ERRORS[error.code].title,
     status: error.status,
     code: error.code,

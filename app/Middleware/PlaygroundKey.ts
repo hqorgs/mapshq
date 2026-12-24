@@ -47,7 +47,7 @@ export default new Middleware({
     if (!isKeyActive(key))
       refuse('conflict', `The key "${key.name}" is revoked or expired; choose an active key`)
     if (key.suspendedAt)
-      refuse('key_suspended', `The key "${key.name}" is suspended; restore it under API keys, or choose another`)
+      refuse('key_suspended', `The key "${key.name}" is on hold after unusual use; contact support, or choose another`)
     const missing = scopes.filter(scope => !key.scopes.includes(scope))
     if (missing.length)
       refuse('scope_not_allowed', `The key "${key.name}" does not have the ${missing.join(', ')} scope this request needs`)

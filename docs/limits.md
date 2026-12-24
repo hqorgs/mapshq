@@ -43,3 +43,6 @@ members get an email at 80% and at 100% of an allowance.
 | `countries` | Up to 10 |
 | Suggestions in one session | 50 |
 | Session idle timeout | 120 seconds |
+| Request body, `POST /v1/verify` | 16 KB |
+| Request body, `POST /v1/geocode/bulk` and `POST /v1/verify/bulk` | 256 KB |
+| Request body, `POST /v1/batch` | 16 MB |

@@ -1,4 +1,5 @@
 import type { ServerConfig } from '@stacksjs/types'
+import { errorRedirects } from '../app/Support/apiErrorCodes'
 
 /**
  * **Server Configuration**
@@ -90,6 +91,8 @@ export default {
     // The addresses people and crawlers guess; the pages are under /legal.
     '/terms': '/legal/terms',
     '/privacy': '/legal/privacy',
+    // The `type` URL of every API error, to that code's section of the docs (#259).
+    ...errorRedirects(),
   },
 
   /**
