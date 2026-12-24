@@ -15,6 +15,8 @@ const built = await Bun.build({
   outdir: outDir,
   naming: 'autocomplete@1.js',
   target: 'browser',
+  // Pages load it with a plain `<script>`, where an `export` is a syntax error.
+  format: 'iife',
   minify: true,
   banner: '/* eslint-disable */',
 })

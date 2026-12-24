@@ -7,7 +7,9 @@ import { bootContractApp, routerFetch } from '../fixtures/contract'
 
 /**
  * The hosted drop-in script (#131) on the form its guide shows
- * (examples/html-form/index.html), answered by the local `/v1` router.
+ * (examples/html-form/index.html), answered by the local `/v1` router. It runs
+ * the file that is served, as a plain `<script>` would: the source it is built
+ * from can work while the file does not parse.
  */
 
 const KEEP = ['Request', 'Response', 'Headers', 'URL', 'URLSearchParams', 'AbortController', 'AbortSignal'] as const
@@ -58,7 +60,8 @@ describe('hosted drop-in autocomplete (#131)', () => {
     input.dataset.key = app.apiKey
     input.dataset.baseUrl = 'http://localhost'
 
-    await import('../../packages/dropin/src/index')
+    // eslint-disable-next-line no-new-func
+    new Function(readFileSync(join(import.meta.dir, '../../public/assets/autocomplete.js'), 'utf8'))()
     let picked: { text: string } | undefined
     document.addEventListener('mapshq:select', (event) => { picked = (event as CustomEvent).detail.result })
 
