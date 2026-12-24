@@ -60,6 +60,8 @@ export interface HttpSearchOptions {
   key?: string
   /** Tries per request, the first included, while the API is too busy to answer. Default 4. */
   attempts?: number
+  /** Told of each answer that says the API could not be reached, with its status. */
+  onUnreachable?: (status: number) => void
   /** For tests. */
   fetch?: (url: URL, init: { headers: Record<string, string> }) => Promise<Response>
   sleep?: (ms: number) => Promise<void>
@@ -68,10 +70,16 @@ export interface HttpSearchOptions {
 /** The longest a busy API is waited for: past this the refusal is a quota, not a moment. */
 const MAX_WAIT_MS = 10_000
 
+/** A gateway's answer when the API behind it does not: Cloudflare's 520 to 524, and 502 and 504. */
+const UNREACHABLE = new Set([502, 504, 520, 521, 522, 523, 524])
+/** How long it is given to come back, try by try: a gateway restart took 10 s (#262). */
+const UNREACHABLE_WAITS_MS = [2_000, 4_000, 8_000, 16_000]
+
 /**
  * Search through a running API. A 429 or 503 that asks for a short wait is
  * tried again: relevance is what the answers say, and how many are refused
- * under load is the load test's to judge.
+ * under load is the load test's to judge. An API that cannot be reached gets
+ * half a minute, so a restart does not end a run of an hour.
  */
 export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): GoldenSearch {
   const send = options.fetch ?? ((url, init) => fetch(url, init))
@@ -85,6 +93,13 @@ export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): Go
     if (countries) url.searchParams.set('countries', countries.join(','))
     if (types) url.searchParams.set('types', types.join(','))
     let res = await send(url, { headers })
+    for (const wait of UNREACHABLE_WAITS_MS) {
+      if (!UNREACHABLE.has(res.status)) break
+      options.onUnreachable?.(res.status)
+      await res.body?.cancel()
+      await sleep(wait)
+      res = await send(url, { headers })
+    }
     for (let attempt = 1; (res.status === 429 || res.status === 503) && attempt < (options.attempts ?? 4); attempt++) {
       const wait = Number(res.headers.get('retry-after') ?? attempt) * 1000
       if (!(wait <= MAX_WAIT_MS)) break

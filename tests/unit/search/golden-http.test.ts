@@ -39,6 +39,22 @@ describe('the golden suite against a running API (#59)', () => {
     expect(server.waited).toEqual([1000, 2000])
   })
 
+  it('gives an API that cannot be reached half a minute to come back, and says so (#262)', async () => {
+    const seen: number[] = []
+    const restart = api([busy(521), busy(521), busy(502), answer()])
+    expect(await httpSearch('https://api.example', { ...restart, onUnreachable: s => seen.push(s) })({ q: 'high street' })).toHaveLength(1)
+    expect(restart.waited).toEqual([2000, 4000, 8000])
+    expect(seen).toEqual([521, 521, 502])
+
+    // Back, but still starting: the busy rule takes over.
+    const starting = api([busy(521), busy(503), answer()])
+    expect(await httpSearch('https://api.example', starting)({ q: 'high street' })).toHaveLength(1)
+
+    const gone = api([busy(521), busy(521), busy(521), busy(521), busy(521)])
+    await expect(httpSearch('https://api.example', gone)({ q: 'a' })).rejects.toThrow('HTTP 521')
+    expect(gone.asked).toHaveLength(5)
+  })
+
   it('gives up on a spent quota at once, on an API that stays busy after four tries, and on a bad request', async () => {
     const quota = api([busy(429, '3573')])
     await expect(httpSearch('https://api.example', quota)({ q: 'a' })).rejects.toThrow('HTTP 429')

@@ -72,7 +72,7 @@ export default defineCommand((cli) => {
           .filter(r => !options.pois || !options.country || r.country === options.country.toUpperCase())
         const rows = expandRows(clean, seed)
 
-        const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key }) : await localSearch()
+        const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key, onUnreachable: status => log.warn(`the API could not be reached (HTTP ${status}) at ${new Date().toISOString()}; trying again`) }) : await localSearch()
         const concurrency = options.baseUrl ? Number(options.concurrency ?? 2) : 1
         if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('--concurrency must be a whole number from 1 to 16')
         // Printed as each country is done, so a run that is cut short still says what it found.
