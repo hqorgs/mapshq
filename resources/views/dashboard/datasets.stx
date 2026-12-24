@@ -92,10 +92,10 @@ onMount(() => {
         <h2 class="font-semibold text-base text-fg">Quickstart API snippet</h2>
         <p class="mt-0.5 text-fg-muted text-sm">Active plan: <span class="font-mono text-fg uppercase">{{ plan() }}</span>. Use a secret key with <code>datasets</code> / <code>datasets:write</code> or <code>tiles</code> scope.</p>
       </div>
-      <div class="flex gap-2">
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('datasets')">Datasets</button>
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('tilesets')">Tilesets</button>
-        <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" @click="activeTab.set('geofences')">Geofences</button>
+      <div class="flex gap-2" role="group" aria-label="Example">
+        <button type="button" class="px-3 py-1.5 text-xs border rounded-control" :class="activeTab() === 'datasets' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg bg-field border-line-strong hover:bg-field-hover'" :aria-pressed="activeTab() === 'datasets'" @click="activeTab.set('datasets')">Datasets</button>
+        <button type="button" class="px-3 py-1.5 text-xs border rounded-control" :class="activeTab() === 'tilesets' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg bg-field border-line-strong hover:bg-field-hover'" :aria-pressed="activeTab() === 'tilesets'" @click="activeTab.set('tilesets')">Tilesets</button>
+        <button type="button" class="px-3 py-1.5 text-xs border rounded-control" :class="activeTab() === 'geofences' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg bg-field border-line-strong hover:bg-field-hover'" :aria-pressed="activeTab() === 'geofences'" @click="activeTab.set('geofences')">Geofences</button>
       </div>
     </div>
 

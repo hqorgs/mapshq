@@ -208,7 +208,7 @@ load()
       <form @submit="saveName" class="flex flex-wrap gap-3 items-start mt-4">
         <div>
           <label for="profile-name" class="sr-only">Name</label>
-          <input id="profile-name" type="text" required maxlength="80" autocomplete="name" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-border rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
+          <input id="profile-name" type="text" required maxlength="80" autocomplete="name" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-line-strong rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
           <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
           <p :if="nameNotice()" role="status" class="mt-1 text-fg-muted text-xs">{{ nameNotice() }}</p>
         </div>
@@ -227,11 +227,11 @@ load()
         <div :if="emailError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ emailError() }}</div>
         <div>
           <label for="new-email" class="block mb-1.5 font-medium text-fg-muted text-xs">New email address</label>
-          <input id="new-email" type="email" required autocomplete="email" :model="newEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="new-email" type="email" required autocomplete="email" :model="newEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="email-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Your password</label>
-          <input id="email-password" type="password" required autocomplete="current-password" :model="emailPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="email-password" type="password" required autocomplete="current-password" :model="emailPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           <p class="mt-1 text-fg-muted text-xs">Asked again because whoever controls your address can reset your password.</p>
         </div>
         <div>
@@ -248,16 +248,16 @@ load()
         <div :if="passwordError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ passwordError() }}</div>
         <div>
           <label for="current-password" class="block mb-1.5 font-medium text-fg-muted text-xs">Current password</label>
-          <input id="current-password" type="password" required autocomplete="current-password" :model="currentPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="current-password" type="password" required autocomplete="current-password" :model="currentPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="new-password" class="block mb-1.5 font-medium text-fg-muted text-xs">New password</label>
-          <input id="new-password" type="password" required autocomplete="new-password" :minlength="lengthRule.min" :maxlength="lengthRule.max" :model="newPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="new-password" type="password" required autocomplete="new-password" :minlength="lengthRule.min" :maxlength="lengthRule.max" :model="newPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           <p class="mt-1 text-fg-muted text-xs">{{ lengthRule.min }} to {{ lengthRule.max }} characters, different from your current one.</p>
         </div>
         <div>
           <label for="confirm-password" class="block mb-1.5 font-medium text-fg-muted text-xs">New password again</label>
-          <input id="confirm-password" type="password" required autocomplete="new-password" :model="confirmPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="confirm-password" type="password" required autocomplete="new-password" :model="confirmPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change password</button>
@@ -268,7 +268,7 @@ load()
     <section class="p-6 bg-panel border border-line rounded-panel" data-profile="data-export" aria-labelledby="profile-data-title">
       <h2 id="profile-data-title" class="font-semibold text-base text-fg">Your personal data</h2>
       <p class="mt-1 text-fg-muted text-sm">A JSON file with the personal data we hold about you as a person: your profile, sign-in methods and preferences. Your team's projects, keys and usage are in the team export on <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">team settings</a>.</p>
-      <a href="/me/data-export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-profile="data-export-download">Download JSON</a>
+      <a href="/me/data-export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-profile="data-export-download">Download JSON</a>
     </section>
   </div>
 </div>

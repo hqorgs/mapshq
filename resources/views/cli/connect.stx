@@ -138,7 +138,7 @@ describe()
       <p class="mt-2 text-fg-muted text-sm">{{ tr.t('cli_connect.signed_out_body') }}</p>
       <div class="flex flex-col gap-3 mt-6">
         <a :href="signInHref" class="block py-2.5 w-full font-semibold text-accent-ink text-center text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{{ tr.t('cli_connect.sign_in') }}</a>
-        <a :href="registerHref" class="block py-2.5 w-full text-center text-fg text-sm hover:bg-surface-hover border border-border rounded-control">{{ tr.t('cli_connect.create_account') }}</a>
+        <a :href="registerHref" class="block py-2.5 w-full text-center text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">{{ tr.t('cli_connect.create_account') }}</a>
       </div>
     </div>
 
@@ -173,7 +173,7 @@ describe()
       <form @submit="approve">
         <div :if="teams().length > 1" class="mb-4">
           <label for="connect-team" class="block mb-1.5 font-medium text-fg-muted text-xs">{{ tr.t('cli_connect.team_label') }}</label>
-          <select id="connect-team" name="team" :model="team" class="px-3.5 py-2.5 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <select id="connect-team" name="team" :model="team" class="px-3.5 py-2.5 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
             <option :for="t in teams()" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
           </select>
         </div>
@@ -183,7 +183,7 @@ describe()
         </p>
         <label class="block mb-4 text-sm"><input type="checkbox" :model="bundle" /> Email me a private link to check all my HQ monthly subscriptions for the 20% Stacks bundle.</label>
         <label for="connect-confirm" class="block mb-1.5 font-medium text-fg-muted text-xs">{{ tr.t('cli_connect.confirm_label') }}</label>
-        <input id="connect-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-DEF" :model="confirm" class="mb-4 px-3.5 py-2.5 w-full font-mono text-center text-fg text-sm tracking-[0.2em] uppercase bg-surface border border-border rounded-control" aria-describedby="connect-confirm-help">
+        <input id="connect-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-DEF" :model="confirm" class="mb-4 px-3.5 py-2.5 w-full font-mono text-center text-fg text-sm tracking-[0.2em] uppercase bg-surface border border-line-strong rounded-control" aria-describedby="connect-confirm-help">
         <button type="submit" :disabled="busy()" class="py-2.5 w-full font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? copy.approveBusy : copy.approveIdle }}</button>
       </form>
       <p id="connect-confirm-help" class="mt-4 text-center text-fg-muted text-xs">{{ tr.t('cli_connect.confirm_help') }}</p>

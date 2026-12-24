@@ -127,7 +127,7 @@ load()
     <div :if="status() === 'pending' || (status() === 'invalid' && email())" class="mt-6">
       <div :if="notice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ notice() }}</div>
       <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
-      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-verify="resend">{{ tr.t('verify_email.resend_button') }}</button>
+      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-verify="resend">{{ tr.t('verify_email.resend_button') }}</button>
     </div>
   </div>
 </div>

@@ -435,10 +435,10 @@ loadSocial()
       <div role="img" class="p-2 size-48 bg-white rounded-control [&>svg]:size-full" :html="setup().qr" aria-label="QR code for your authenticator app"></div>
       <p class="text-fg-muted text-xs">Can't scan it? Enter this key instead: <code class="break-all font-mono text-fg">{{ setup().secret }}</code></p>
       <label for="setup-code" class="font-medium text-fg-muted text-xs">Code from the app</label>
-      <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" :model="setupCode" class="px-3.5 py-2.5 max-w-48 font-mono text-fg text-sm tracking-[0.2em] bg-surface border border-border rounded-control">
+      <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" :model="setupCode" class="px-3.5 py-2.5 max-w-48 font-mono text-fg text-sm tracking-[0.2em] bg-surface border border-line-strong rounded-control">
       <div class="flex gap-3">
         <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Confirm</button>
-        <button type="button" @click="cancelSetup" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="button" @click="cancelSetup" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
       </div>
     </form>
 
@@ -456,8 +456,8 @@ loadSocial()
       <form @submit="regenerate" class="flex flex-col gap-2">
         <label for="regenerate-code" class="font-medium text-fg-muted text-xs">New recovery codes: enter a code from your app, or an unused recovery code</label>
         <div class="flex gap-3">
-          <input id="regenerate-code" name="code" type="text" autocomplete="one-time-code" required maxlength="24" :model="regenerateCode" class="px-3.5 py-2 max-w-48 font-mono text-fg text-sm bg-surface border border-border rounded-control">
-          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Make new codes</button>
+          <input id="regenerate-code" name="code" type="text" autocomplete="one-time-code" required maxlength="24" :model="regenerateCode" class="px-3.5 py-2 max-w-48 font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
+          <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Make new codes</button>
         </div>
         <p class="text-fg-muted text-xs">The codes you have now stop working.</p>
       </form>
@@ -465,7 +465,7 @@ loadSocial()
       <form @submit="disable" class="flex flex-col gap-2">
         <label for="disable-password" class="font-medium text-fg-muted text-xs">Turn off: confirm your password</label>
         <div class="flex gap-3">
-          <input id="disable-password" name="password" type="password" autocomplete="current-password" required :model="disablePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="disable-password" name="password" type="password" autocomplete="current-password" required :model="disablePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
           <button type="submit" :disabled="twoFactorBusy()" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Turn off</button>
         </div>
       </form>
@@ -487,22 +487,22 @@ loadSocial()
             <p class="text-fg-muted text-xs">{{ key.synced ? 'Synced across your devices' : 'On one device' }} · added {{ when(key.created_at) }} · last used {{ when(key.last_used_at) }}</p>
           </div>
           <div class="flex gap-2">
-            <button type="button" @click="startRename(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Rename</button>
+            <button type="button" @click="startRename(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Rename</button>
             <button type="button" @click="startRemove(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Remove</button>
           </div>
         </div>
         <form :if="renaming() === key.id" @submit="saveRename" class="flex gap-3 mt-3">
           <label class="sr-only" for="rename-passkey">Passkey name</label>
-          <input id="rename-passkey" type="text" maxlength="100" :model="renameValue" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
-          <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Save</button>
-          <button type="button" @click="renaming.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+          <input id="rename-passkey" type="text" maxlength="100" :model="renameValue" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
+          <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Save</button>
+          <button type="button" @click="renaming.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
         </form>
         <form :if="removing() === key.id" @submit="confirmRemove" class="flex flex-col gap-2 mt-3">
           <label for="remove-passkey-password" class="text-fg-muted text-xs">{{ passkeys().length === 1 ? 'This is your last passkey. Confirm your password to remove it.' : 'Remove this passkey? You can still sign in with your others.' }}</label>
           <div class="flex gap-3">
-            <input :if="passkeys().length === 1" id="remove-passkey-password" type="password" autocomplete="current-password" required :model="removePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+            <input :if="passkeys().length === 1" id="remove-passkey-password" type="password" autocomplete="current-password" required :model="removePassword" class="px-3.5 py-2 max-w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
             <button type="submit" :disabled="passkeyBusy()" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Remove</button>
-            <button type="button" @click="removing.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+            <button type="button" @click="removing.set('')" class="px-3 py-1.5 text-fg-muted text-xs hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
           </div>
         </form>
       </li>
@@ -511,7 +511,7 @@ loadSocial()
     <form :if="passkeysSupported()" @submit="addPasskey" class="flex flex-wrap gap-3 items-end mt-4">
       <div>
         <label for="new-passkey-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Name (optional)</label>
-        <input id="new-passkey-name" type="text" maxlength="100" placeholder="Work laptop" :model="newPasskeyName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-border rounded-control">
+        <input id="new-passkey-name" type="text" maxlength="100" placeholder="Work laptop" :model="newPasskeyName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
       <button type="submit" :disabled="passkeyBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Add a passkey</button>
     </form>
@@ -528,7 +528,7 @@ loadSocial()
     <div :if="team().can_manage" class="mt-4">
       <button :if="!team().require_two_factor" type="button" :disabled="teamBusy() || !team().has_second_factor" @click="setTeamRequirement(true)" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Require it for everyone</button>
       <p :if="!team().require_two_factor && !team().has_second_factor" class="mt-2 text-fg-muted text-xs">Turn it on for yourself first.</p>
-      <button :if="team().require_two_factor" type="button" :disabled="teamBusy()" @click="setTeamRequirement(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Stop requiring it</button>
+      <button :if="team().require_two_factor" type="button" :disabled="teamBusy()" @click="setTeamRequirement(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Stop requiring it</button>
     </div>
     <p :if="!team().can_manage" class="mt-2 text-fg-muted text-xs">Owners and admins change this.</p>
   </div>
@@ -546,7 +546,7 @@ loadSocial()
           <p class="text-fg-muted text-xs">{{ session.ipAddress || 'Unknown address' }} · last active {{ seen(session.lastSeenAt) }}<span :if="session.createdAt"> · signed in {{ seen(session.createdAt) }}</span></p>
         </div>
         <button :if="!session.current" type="button" :disabled="sessionBusy() !== ''" @click="revokeSession(session)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Sign out</button>
-        <button :if="session.current" type="button" @click="signOutHere" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Sign out of this browser</button>
+        <button :if="session.current" type="button" @click="signOutHere" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Sign out of this browser</button>
       </li>
     </ul>
     <p :if="sessions().some(session => session.current)" class="mt-3 text-fg-muted text-xs">Signing out of this browser ends the session you are using now; the others stay signed in.</p>
@@ -572,7 +572,7 @@ loadSocial()
     </ul>
     <p :if="linked().length > 0" class="mt-3 text-fg-muted text-xs">Your last connected account can't be disconnected while it is your only way back in: verify your email address or add a passkey first.</p>
     <div :if="connectable().length > 0" class="flex flex-wrap gap-3 mt-4">
-      <a :for="provider in connectable()" :key="provider" :href="connectProviderUrl(provider)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" :data-connect="provider">Connect {{ providerLabel(provider) }}</a>
+      <a :for="provider in connectable()" :key="provider" :href="connectProviderUrl(provider)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" :data-connect="provider">Connect {{ providerLabel(provider) }}</a>
     </div>
     <p :if="socialLoaded() && !socialError() && providers().length === 0" class="mt-2 text-fg-muted text-xs">Signing in with another provider is not available.</p>
   </div>

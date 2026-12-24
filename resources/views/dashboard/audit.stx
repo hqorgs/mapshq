@@ -305,7 +305,7 @@ load()
     <div class="flex flex-wrap gap-4 items-end">
       <div>
         <label for="audit-actor" class="block mb-1.5 font-medium text-fg-muted text-xs">Actor</label>
-        <select id="audit-actor" :value="filters().actor" @change="setFilter('actor', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="actor-filter">
+        <select id="audit-actor" :value="filters().actor" @change="setFilter('actor', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-line-strong rounded-control" data-audit="actor-filter">
           <option value="">Everyone</option>
           <option value="system" :selected="filters().actor === 'system'">System (Stripe and scheduled jobs)</option>
           <option :for="actor in actors()" :key="actor.id" :value="String(actor.id)" :selected="filters().actor === String(actor.id)">{{ actor.name }}</option>
@@ -313,7 +313,7 @@ load()
       </div>
       <div>
         <label for="audit-action" class="block mb-1.5 font-medium text-fg-muted text-xs">Action</label>
-        <select id="audit-action" :value="filters().action" @change="setFilter('action', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control" data-audit="action-filter">
+        <select id="audit-action" :value="filters().action" @change="setFilter('action', $event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-line-strong rounded-control" data-audit="action-filter">
           <option value="">All actions</option>
           <option :for="family in actionOptions()" :key="family.value" :value="family.value" :selected="filters().action === family.value">{{ family.label }}</option>
         </select>
@@ -327,7 +327,7 @@ load()
       </div>
       <button :if="filtered()" type="button" @click="clearFilters()" class="px-3 py-2 text-link text-sm underline underline-offset-4 hover:text-link-hover">Clear filters</button>
     </div>
-    <a :href="exportUrl()" download class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-audit="export">Export CSV</a>
+    <a :href="exportUrl()" download class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-audit="export">Export CSV</a>
   </div>
   <p class="mt-2 text-fg-muted text-xs">The export holds every entry the filters match, not only those loaded below. Entries are kept for {{ retentionDays }} days, and nobody can change or delete one.</p>
 
@@ -370,7 +370,7 @@ load()
         </tbody>
       </table>
     </div>
-    <button :if="nextBefore() !== null" type="button" :disabled="listBusy()" @click="loadEntries(true)" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-audit="more">Load older entries</button>
+    <button :if="nextBefore() !== null" type="button" :disabled="listBusy()" @click="loadEntries(true)" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-audit="more">Load older entries</button>
   </Section>
 </div>
 @endsection

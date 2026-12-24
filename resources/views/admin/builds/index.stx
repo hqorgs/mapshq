@@ -93,7 +93,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <form data-action="/api/admin/release/rollback" data-confirm="Roll back live release {{ live.release }} to {{ pointer.previous.release }}?" class="flex flex-col gap-2 pt-3 border-line border-t" data-admin="rollback-form">
         <p class="text-fg-muted text-xs">Previous release available for rollback: <span class="font-mono">{{ pointer.previous.release }}</span></p>
         <label class="text-sm">Rollback reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-        <button type="submit" class="self-start px-3 py-1.5 font-medium text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Roll back to {{ pointer.previous.release }}</button>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Roll back to {{ pointer.previous.release }}</button>
       </form>
     @endif
   </div>

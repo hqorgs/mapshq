@@ -506,13 +506,13 @@ load().then(() => {
   <div class="flex flex-wrap gap-4 items-end p-4 bg-panel border border-line rounded-panel" data-playground="key">
     <div>
       <label for="playground-project" class="block mb-1.5 font-medium text-fg-muted text-xs">Project</label>
-      <select id="playground-project" :value="projectId()" @change="pickProject($event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-border rounded-control">
+      <select id="playground-project" :value="projectId()" @change="pickProject($event)" class="px-3 py-2 min-w-48 text-fg text-sm bg-surface border border-line-strong rounded-control">
         <option :for="p in projects()" :key="p.uuid" :value="p.uuid">{{ p.name }}</option>
       </select>
     </div>
     <div>
       <label for="playground-key" class="block mb-1.5 font-medium text-fg-muted text-xs">Run as key</label>
-      <select id="playground-key" x-model="keyId" :disabled="keysLoading() || keys().length === 0" class="px-3 py-2 min-w-64 text-fg text-sm bg-surface border border-border rounded-control">
+      <select id="playground-key" x-model="keyId" :disabled="keysLoading() || keys().length === 0" class="px-3 py-2 min-w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
         <option :for="k in keys()" :key="k.id" :value="k.id">{{ keyLabel(k) }}</option>
       </select>
     </div>
@@ -532,7 +532,7 @@ load().then(() => {
     <form @submit="sendCurrent($event)" class="flex flex-col gap-4 p-4 bg-panel border border-line rounded-panel" data-playground="params">
       <div :show="mode() === 'suggest'">
         <p id="playground-query-label" class="mb-1.5 font-medium text-fg-muted text-xs">Query</p>
-        <Combobox :source="suggestSource" :debounce="150" :minLength="2" @change="pickSuggestion($event)" className="border border-border rounded-control">
+        <Combobox :source="suggestSource" :debounce="150" :minLength="2" @change="pickSuggestion($event)" className="border border-line-strong rounded-control">
           <ComboboxInput aria-labelledby="playground-query-label" placeholder="Start typing an address" displayValue="{{ initialQuery }}" />
           <ComboboxOptions>
             <p slot="loading" class="px-3 py-2 text-fg-muted text-sm">Searching...</p>
@@ -544,68 +544,68 @@ load().then(() => {
 
       <div :show="mode() === 'search'">
         <label for="playground-q" class="block mb-1.5 font-medium text-fg-muted text-xs">Query</label>
-        <input id="playground-q" type="search" maxlength="256" x-model="q" placeholder="1600 Pennsylvania Ave NW, Washington" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        <input id="playground-q" type="search" maxlength="256" x-model="q" placeholder="1600 Pennsylvania Ave NW, Washington" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
 
       <div :show="mode() === 'reverse'">
         <label for="playground-point" class="block mb-1.5 font-medium text-fg-muted text-xs">Point (lat,lng)</label>
-        <input id="playground-point" type="text" x-model.trim="pointText" placeholder="Click the map" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+        <input id="playground-point" type="text" x-model.trim="pointText" placeholder="Click the map" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
 
       <div :show="mode() === 'verify'" class="flex flex-col gap-3">
         <div>
           <label for="playground-line" class="block mb-1.5 font-medium text-fg-muted text-xs">Street line</label>
-          <input id="playground-line" type="text" maxlength="200" x-model="line" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="playground-line" type="text" maxlength="200" x-model="line" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div class="grid gap-3 grid-cols-2">
           <div>
             <label for="playground-city" class="block mb-1.5 font-medium text-fg-muted text-xs">City</label>
-            <input id="playground-city" type="text" maxlength="200" x-model="city" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+            <input id="playground-city" type="text" maxlength="200" x-model="city" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           </div>
           <div>
             <label for="playground-postal" class="block mb-1.5 font-medium text-fg-muted text-xs">Postal code</label>
-            <input id="playground-postal" type="text" maxlength="200" x-model="postalCode" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+            <input id="playground-postal" type="text" maxlength="200" x-model="postalCode" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           </div>
           <div>
             <label for="playground-region" class="block mb-1.5 font-medium text-fg-muted text-xs">Region</label>
-            <input id="playground-region" type="text" maxlength="200" x-model="region" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+            <input id="playground-region" type="text" maxlength="200" x-model="region" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           </div>
           <div>
             <label for="playground-country" class="block mb-1.5 font-medium text-fg-muted text-xs">Country</label>
-            <input id="playground-country" type="text" maxlength="64" x-model="country" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+            <input id="playground-country" type="text" maxlength="64" x-model="country" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           </div>
         </div>
       </div>
 
       <div :show="mode() !== 'reverse'">
         <label for="playground-countries" class="block mb-1.5 font-medium text-fg-muted text-xs">Countries</label>
-        <input id="playground-countries" type="text" x-model="countriesText" placeholder="us, ca" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+        <input id="playground-countries" type="text" x-model="countriesText" placeholder="us, ca" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
 
       <div :show="mode() === 'suggest' || mode() === 'search'">
         <label for="playground-proximity" class="block mb-1.5 font-medium text-fg-muted text-xs">Proximity (lat,lng)</label>
         <div class="flex gap-2">
-          <input id="playground-proximity" type="text" x-model.trim="proximityText" placeholder="38.8977,-77.0365" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-border rounded-control">
-          <button type="button" @click="startClick('proximity')" :aria-pressed="clickSets() === 'proximity'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Set on map</button>
+          <input id="playground-proximity" type="text" x-model.trim="proximityText" placeholder="38.8977,-77.0365" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
+          <button type="button" @click="startClick('proximity')" :aria-pressed="clickSets() === 'proximity'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Set on map</button>
         </div>
       </div>
 
       <div :show="mode() !== 'reverse'">
         <label for="playground-bbox" class="block mb-1.5 font-medium text-fg-muted text-xs">Bounding box (west,south,east,north)</label>
         <div class="flex gap-2">
-          <input id="playground-bbox" type="text" x-model.trim="bboxText" placeholder="-77.12,38.80,-76.91,38.99" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-border rounded-control">
-          <button type="button" @click="startClick('bbox')" :aria-pressed="clickSets() === 'bbox'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">Draw on map</button>
+          <input id="playground-bbox" type="text" x-model.trim="bboxText" placeholder="-77.12,38.80,-76.91,38.99" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
+          <button type="button" @click="startClick('bbox')" :aria-pressed="clickSets() === 'bbox'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Draw on map</button>
         </div>
       </div>
 
       <div class="grid gap-3 grid-cols-2">
         <div>
           <label for="playground-language" class="block mb-1.5 font-medium text-fg-muted text-xs">Language</label>
-          <input id="playground-language" type="text" maxlength="35" x-model.trim="language" placeholder="en" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="playground-language" type="text" maxlength="35" x-model.trim="language" placeholder="en" class="px-3 py-2 w-full font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div :show="mode() !== 'verify'">
           <label for="playground-limit" class="block mb-1.5 font-medium text-fg-muted text-xs">Limit (1 to {{ maxLimit }})</label>
-          <input id="playground-limit" type="number" min="1" max="{{ maxLimit }}" x-model="limitText" placeholder="{{ defaultLimit }}" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="playground-limit" type="number" min="1" max="{{ maxLimit }}" x-model="limitText" placeholder="{{ defaultLimit }}" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
       </div>
 
@@ -625,8 +625,8 @@ load().then(() => {
       <div :show="mode() === 'suggest'">
         <label for="playground-session" class="block mb-1.5 font-medium text-fg-muted text-xs">Session token (optional)</label>
         <div class="flex gap-2">
-          <input id="playground-session" type="text" maxlength="64" x-model.trim="sessionToken" placeholder="Billed per request without one" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-xs bg-surface border border-border rounded-control">
-          <button type="button" @click="newSessionToken()" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-border rounded-control">New</button>
+          <input id="playground-session" type="text" maxlength="64" x-model.trim="sessionToken" placeholder="Billed per request without one" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-xs bg-surface border border-line-strong rounded-control">
+          <button type="button" @click="newSessionToken()" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">New</button>
         </div>
       </div>
 
@@ -634,7 +634,7 @@ load().then(() => {
 
       <div class="flex flex-wrap gap-3 items-center">
         <button type="submit" :disabled="busy() || !keyId()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ mode() === 'suggest' ? 'Run again' : 'Send' }}</button>
-        <button type="button" @click="copyShare()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control" data-playground="share">{{ shareCopied() ? 'Link copied' : 'Copy share link' }}</button>
+        <button type="button" @click="copyShare()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-playground="share">{{ shareCopied() ? 'Link copied' : 'Copy share link' }}</button>
       </div>
       <p class="text-fg-muted text-xs">The share link carries these parameters, never your key or session.</p>
     </form>

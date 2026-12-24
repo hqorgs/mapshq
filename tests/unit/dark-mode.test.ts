@@ -141,6 +141,26 @@ describe('dark mode (#130)', () => {
     expect([...new Set(unknown)]).toEqual([])
   })
 
+  /*
+   * The same for text and borders: `border-border` drew every outline in the
+   * text colour, and `text-on-accent` left a button's label in the page's.
+   */
+  it('names a token in every text and border utility', () => {
+    const OTHER = /^(?:xs|sm|base|lg|xl|\dxl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|transparent|current|inherit|none|solid|dashed|dotted|double|collapse|separate|\d+|[trblxyse](?:-.+)?|spacing-.+)$/
+    const unknown: string[] = []
+    for (const file of [...sources('resources/views'), ...sources('resources/components')].filter(name => name.endsWith('.stx'))) {
+      const text = readFileSync(resolve(file), 'utf8').replace(/<style[\s\S]*?<\/style>/g, '')
+      for (const [, list] of text.matchAll(/\s:?class(?:Name)?="([^"]*)"/g)) {
+        for (const [, utility, name] of list!.matchAll(/(?:^|[\s'`:])(text|border)-([a-z][a-z0-9-]*)(?=[\s'`/]|$)/g)) {
+          if (TOKEN_NAMES.has(name!) || OTHER.test(name!) || PALETTE.test(`${utility}-${name}`))
+            continue
+          unknown.push(`${relative(process.cwd(), resolve(file))} ${utility}-${name}`)
+        }
+      }
+    }
+    expect([...new Set(unknown)]).toEqual([])
+  })
+
   it('draws both maps in the dark basemap when the page is dark', () => {
     for (const map of ['resources/components/CoverageMap.stx', 'resources/components/PlaygroundMap.stx']) {
       const source = readFileSync(resolve(map), 'utf8')

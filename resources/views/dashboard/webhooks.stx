@@ -275,7 +275,7 @@ load()
         <p class="break-all font-mono text-fg text-sm">{{ endpoint.url }}</p>
         <p class="mt-0.5 text-fg-muted text-xs">{{ eventsLabel(endpoint) }} · added {{ moment(endpoint.created_at) }}</p>
       </div>
-      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${endpoint.status === 'enabled' ? 'text-success-soft-ink border-success-line' : 'text-danger-soft-ink border-danger-line'}`">{{ endpoint.status === 'enabled' ? 'On' : 'Off' }}</span>
+      <span :class="`shrink-0 px-2 py-0.5 font-medium text-xs border rounded-pill ${endpoint.status === 'enabled' ? 'text-success-soft-ink border-success' : 'text-danger-soft-ink border-danger-line'}`">{{ endpoint.status === 'enabled' ? 'On' : 'Off' }}</span>
     </header>
 
     <p :if="endpoint.status === 'disabled'" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">Switched off {{ moment(endpoint.disabled_at) }}{{ endpoint.disabled_reason ? `: ${endpoint.disabled_reason}` : '' }}. Events that happen while it is off are not sent to it.</p>
@@ -283,10 +283,10 @@ load()
     <p :if="endpoint.previous_secret_valid_until" class="mt-3 text-fg-muted text-xs">The previous signing secret is also accepted until {{ moment(endpoint.previous_secret_valid_until) }}.</p>
 
     <div class="flex flex-wrap gap-2 mt-4">
-      <button :if="endpoint.status === 'enabled'" type="button" :disabled="busy()" @click="sendTest(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="test">Send test event</button>
-      <button type="button" :disabled="busy()" @click="toggleLog(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="log">{{ openLog() === endpoint.id ? 'Hide deliveries' : 'Deliveries' }}</button>
-      <button type="button" :disabled="busy()" @click="rotate(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="rotate">Rotate secret</button>
-      <button type="button" :disabled="busy()" @click="setEnabled(endpoint, endpoint.status !== 'enabled')" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-endpoint-action="toggle">{{ endpoint.status === 'enabled' ? 'Switch off' : 'Switch on' }}</button>
+      <button :if="endpoint.status === 'enabled'" type="button" :disabled="busy()" @click="sendTest(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-endpoint-action="test">Send test event</button>
+      <button type="button" :disabled="busy()" @click="toggleLog(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-endpoint-action="log">{{ openLog() === endpoint.id ? 'Hide deliveries' : 'Deliveries' }}</button>
+      <button type="button" :disabled="busy()" @click="rotate(endpoint)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-endpoint-action="rotate">Rotate secret</button>
+      <button type="button" :disabled="busy()" @click="setEnabled(endpoint, endpoint.status !== 'enabled')" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-endpoint-action="toggle">{{ endpoint.status === 'enabled' ? 'Switch off' : 'Switch on' }}</button>
       <button type="button" :disabled="busy()" @click="deleting.set(endpoint)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-endpoint-action="delete">Delete</button>
     </div>
 
@@ -325,7 +325,7 @@ load()
     <form @submit.prevent="create()" class="flex flex-col gap-4 mt-4">
       <div>
         <label for="webhook-url" class="block mb-1.5 font-medium text-fg-muted text-xs">URL</label>
-        <input id="webhook-url" type="url" required placeholder="https://example.com/webhooks/mapshq" :value="form().url" @input="form.set({ ...form(), url: $event.target.value })" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control" />
+        <input id="webhook-url" type="url" required placeholder="https://example.com/webhooks/mapshq" :value="form().url" @input="form.set({ ...form(), url: $event.target.value })" class="px-3 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control" />
       </div>
       <fieldset>
         <legend class="mb-1.5 font-medium text-fg-muted text-xs">Events</legend>
@@ -339,7 +339,7 @@ load()
       </fieldset>
       <p :if="formError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ formError() }}</p>
       <div class="flex gap-3 justify-end">
-        <button type="button" @click="formOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+        <button type="button" @click="formOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
         <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Add endpoint</button>
       </div>
     </form>
@@ -367,7 +367,7 @@ load()
     <DialogTitle>Delete this endpoint?</DialogTitle>
     <DialogDescription>Nothing more is sent to {{ deleting()?.url }}, and its delivery log goes with it. This cannot be undone.</DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="deleting.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" @click="deleting.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
       <button type="button" :disabled="busy()" @click="remove()" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Delete endpoint</button>
     </div>
   </DialogPanel>

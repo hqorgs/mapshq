@@ -407,11 +407,11 @@ load()
       <form @submit="invite" class="flex flex-wrap gap-3 items-end p-6 bg-panel border border-line rounded-panel" data-members="invite">
         <div class="flex-1 min-w-64">
           <label for="invite-email" class="block mb-1.5 font-medium text-fg-muted text-xs">Email address</label>
-          <input id="invite-email" type="email" required maxlength="255" placeholder="sam@example.com" :model="inviteEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="invite-email" type="email" required maxlength="255" placeholder="sam@example.com" :model="inviteEmail" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="invite-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
-          <select id="invite-role" :value="inviteRole()" @change="pickInviteRole($event)" class="px-3.5 py-2 min-w-40 text-fg text-sm bg-surface border border-border rounded-control" data-members="invite-role">
+          <select id="invite-role" :value="inviteRole()" @change="pickInviteRole($event)" class="px-3.5 py-2 min-w-40 text-fg text-sm bg-surface border border-line-strong rounded-control" data-members="invite-role">
             <option :for="role in assignableRoles" :key="role" :value="role" :selected="role === inviteRole()">{{ roleName(role) }}</option>
           </select>
         </div>
@@ -451,7 +451,7 @@ load()
                 <td class="px-4 py-3 text-fg whitespace-nowrap">{{ day(invitation.expiresAt) }}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                   <div class="flex gap-2 justify-end">
-                    <button type="button" :disabled="busy()" @click="resend(invitation)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control disabled:opacity-60" data-members="resend">Resend</button>
+                    <button type="button" :disabled="busy()" @click="resend(invitation)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-members="resend">Resend</button>
                     <button :if="invitation.status === 'pending'" type="button" @click="revoking.set(invitation)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="revoke">Revoke</button>
                   </div>
                 </td>
@@ -487,7 +487,7 @@ load()
                 <td class="px-4 py-3 text-fg whitespace-nowrap" data-members="last-active">{{ member.lastActiveAt ? day(member.lastActiveAt) : 'Never' }}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                   <div :if="member.role !== 'owner'" class="flex gap-2 justify-end">
-                    <button type="button" @click="openChange(member)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-border rounded-control" data-members="change-role">Change role</button>
+                    <button type="button" @click="openChange(member)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control" data-members="change-role">Change role</button>
                     <button type="button" @click="removing.set(member)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="remove">Remove</button>
                   </div>
                   <a :if="member.role === 'owner'" href="/dashboard/settings" class="text-link text-xs underline underline-offset-4 hover:text-link-hover" data-members="transfer">Transfer ownership in Settings</a>
@@ -540,7 +540,7 @@ load()
       <div :if="changeError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ changeError() }}</div>
       <div>
         <label for="member-role" class="block mb-1.5 font-medium text-fg-muted text-xs">Role</label>
-        <select id="member-role" :value="newRole()" @change="pickRole($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+        <select id="member-role" :value="newRole()" @change="pickRole($event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
           <option :for="role in assignableRoles" :key="role" :value="role" :selected="role === newRole()">{{ roleName(role) }}</option>
         </select>
       </div>
@@ -552,7 +552,7 @@ load()
       </div>
     </div>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="changing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Cancel</button>
+      <button type="button" @click="changing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
       <button type="button" :disabled="busy() || newRole() === changing()?.role" @click="changeRole" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change role</button>
     </div>
   </DialogPanel>
@@ -566,7 +566,7 @@ load()
       {{ removing()?.email }} loses access to {{ teamName() }} at once: its projects, keys, usage and billing. The API keys they created keep working, because keys belong to projects; revoke any they should take with them. To come back they need a new invitation.
     </DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="removing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep them</button>
+      <button type="button" @click="removing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep them</button>
       <button type="button" :disabled="busy()" @click="remove" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Remove member</button>
     </div>
   </DialogPanel>
@@ -580,7 +580,7 @@ load()
       The link in their email stops working and the seat it held is free again. You can invite them again later.
     </DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
       <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Revoke invitation</button>
     </div>
   </DialogPanel>

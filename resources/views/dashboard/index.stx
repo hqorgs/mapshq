@@ -315,7 +315,7 @@ loadChecklist()
       <p>{{ planName(report()?.plan) }} plan · {{ dayLabel(report()?.period.start) }} to {{ dayLabel(periodLast()) }}</p>
       <div class="flex gap-3 items-center">
         <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
-        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Refresh</button>
+        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Refresh</button>
       </div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">
@@ -441,7 +441,7 @@ loadChecklist()
     <Section title="Get set up" description="Each step ticks itself off once your account shows it is done.">
       <ol class="flex flex-col bg-panel border border-line divide-line divide-y rounded-panel">
         <li :for="step in steps()" :key="step.id" class="flex gap-4 items-start px-6 py-4" :data-overview-step="step.id" :data-state="step.state">
-          <span class="flex items-center justify-center shrink-0 mt-0.5 h-5 w-5 text-xs rounded-full" :class="step.state === 'done' ? 'bg-accent-solid text-accent-ink' : 'border border-border text-fg-muted'" aria-hidden="true">{{ step.state === 'done' ? '✓' : '' }}</span>
+          <span class="flex items-center justify-center shrink-0 mt-0.5 h-5 w-5 text-xs rounded-full" :class="step.state === 'done' ? 'bg-accent-solid text-accent-ink' : 'border border-line-strong text-fg-muted'" aria-hidden="true">{{ step.state === 'done' ? '✓' : '' }}</span>
           <div class="min-w-0">
             <p class="font-medium text-fg text-sm"><span class="sr-only">{{ stepStateLabel(step.state) }}: </span>{{ step.title }}</p>
             <p class="mt-1 text-fg-muted text-sm">{{ step.detail }}</p>

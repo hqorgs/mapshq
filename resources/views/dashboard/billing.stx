@@ -519,7 +519,7 @@ load().then(startRequestedPlan)
         <div :if="confirmCancel()" class="flex flex-wrap gap-3 items-center">
           <p class="text-fg text-sm">Cancel at the end of this period? Until then nothing changes.</p>
           <button type="button" :disabled="busy() !== ''" @click="cancel" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Yes, cancel</button>
-          <button type="button" @click="confirmCancel.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Keep it</button>
+          <button type="button" @click="confirmCancel.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
         </div>
       </div>
     </div>
@@ -543,8 +543,8 @@ load().then(startRequestedPlan)
 
   <Section title="Change plan" description="Upgrades apply now, prorated; moving to a smaller plan applies at the end of the period.">
     <div class="flex gap-2 mb-4" role="group" aria-label="Billing interval">
-      <button type="button" @click="interval.set('month')" :aria-pressed="interval() === 'month'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'month' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Monthly</button>
-      <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Yearly</button>
+      <button type="button" @click="interval.set('month')" :aria-pressed="interval() === 'month'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'month' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Monthly</button>
+      <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Yearly</button>
     </div>
     <div class="grid gap-4 md:grid-cols-2" data-billing="plans">
       <div :for="plan in paidPlans" :key="plan.key" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
@@ -569,7 +569,7 @@ load().then(startRequestedPlan)
       <p class="mt-1 text-fg-muted text-xs">Amounts are Stripe's preview, before any usage still to be counted this period.</p>
       <div class="flex flex-wrap gap-3 mt-4">
         <button type="button" :disabled="busy() !== ''" @click="confirmChange" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Confirm the switch</button>
-        <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control">Not now</button>
+        <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Not now</button>
       </div>
     </div>
     <p class="mt-4 text-fg-muted text-xs" data-billing="legal-links">
@@ -585,7 +585,7 @@ load().then(startRequestedPlan)
     <div class="flex flex-wrap gap-4 items-center justify-between p-6 bg-panel border border-line rounded-panel" data-billing="payment-method">
       <p :if="account().payment_method" class="text-fg text-sm"><span class="capitalize">{{ account().payment_method?.brand }}</span> ending in {{ account().payment_method?.last4 }} · expires {{ String(account().payment_method?.exp_month).padStart(2, '0') }}/{{ account().payment_method?.exp_year }}</p>
       <p :if="!account().payment_method" class="text-fg-muted text-sm">{{ paid() ? 'No card on file.' : 'You add a card when you upgrade.' }}</p>
-      <button :if="paid() || account().details" type="button" :disabled="busy() !== ''" @click="portal" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-border rounded-control disabled:opacity-60">Manage in Stripe</button>
+      <button :if="paid() || account().details" type="button" :disabled="busy() !== ''" @click="portal" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Manage in Stripe</button>
     </div>
   </Section>
 
@@ -634,12 +634,12 @@ load().then(startRequestedPlan)
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
           <label for="billing-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Company or name</label>
-          <input id="billing-name" type="text" required maxlength="200" autocomplete="organization" :value="details().name" @input="setDetail('name', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-name" type="text" required maxlength="200" autocomplete="organization" :value="details().name" @input="setDetail('name', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div class="sm:col-span-2" data-billing="address-lookup">
           <p class="mb-1.5 font-medium text-fg-muted text-xs">Find your address</p>
           <Combobox :source="findAddress" :debounce="200" :minLength="3" :limit="5" @change="pickAddress($event)">
-            <ComboboxInput aria-label="Find your address" placeholder="Start typing a street address" className="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control" />
+            <ComboboxInput aria-label="Find your address" placeholder="Start typing a street address" className="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control" />
             <ComboboxOptions className="mt-1 py-1 text-sm bg-panel border border-line rounded-control shadow-lg">
               <p slot="empty" class="px-3 py-2 text-fg-muted">No address matches. Type it in below.</p>
               <p slot="error" class="px-3 py-2 text-fg-muted">Address lookup is unavailable just now. Type the address in below.</p>
@@ -649,31 +649,31 @@ load().then(startRequestedPlan)
         </div>
         <div class="sm:col-span-2">
           <label for="billing-line1" class="block mb-1.5 font-medium text-fg-muted text-xs">Address</label>
-          <input id="billing-line1" type="text" required maxlength="200" autocomplete="address-line1" :value="details().line1" @input="setDetail('line1', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-line1" type="text" required maxlength="200" autocomplete="address-line1" :value="details().line1" @input="setDetail('line1', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div class="sm:col-span-2">
           <label for="billing-line2" class="block mb-1.5 font-medium text-fg-muted text-xs">Address line 2 (optional)</label>
-          <input id="billing-line2" type="text" maxlength="200" autocomplete="address-line2" :value="details().line2" @input="setDetail('line2', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-line2" type="text" maxlength="200" autocomplete="address-line2" :value="details().line2" @input="setDetail('line2', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="billing-city" class="block mb-1.5 font-medium text-fg-muted text-xs">City</label>
-          <input id="billing-city" type="text" required maxlength="100" autocomplete="address-level2" :value="details().city" @input="setDetail('city', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-city" type="text" required maxlength="100" autocomplete="address-level2" :value="details().city" @input="setDetail('city', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="billing-postal" class="block mb-1.5 font-medium text-fg-muted text-xs">Postcode (optional)</label>
-          <input id="billing-postal" type="text" maxlength="20" autocomplete="postal-code" :value="details().postal_code" @input="setDetail('postal_code', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-postal" type="text" maxlength="20" autocomplete="postal-code" :value="details().postal_code" @input="setDetail('postal_code', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="billing-state" class="block mb-1.5 font-medium text-fg-muted text-xs">State or region (optional)</label>
-          <input id="billing-state" type="text" maxlength="100" autocomplete="address-level1" :value="details().state" @input="setDetail('state', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-state" type="text" maxlength="100" autocomplete="address-level1" :value="details().state" @input="setDetail('state', $event)" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="billing-country" class="block mb-1.5 font-medium text-fg-muted text-xs">Country code</label>
-          <input id="billing-country" type="text" required minlength="2" maxlength="2" placeholder="US" autocomplete="country" :value="details().country" @input="setDetail('country', $event)" class="px-3.5 py-2 w-24 text-fg text-sm uppercase bg-surface border border-border rounded-control">
+          <input id="billing-country" type="text" required minlength="2" maxlength="2" placeholder="US" autocomplete="country" :value="details().country" @input="setDetail('country', $event)" class="px-3.5 py-2 w-24 text-fg text-sm uppercase bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="billing-tax-type" class="block mb-1.5 font-medium text-fg-muted text-xs">Tax id type (optional)</label>
-          <input id="billing-tax-type" type="text" maxlength="20" placeholder="eu_vat" list="tax-id-types" :value="details().tax_type" @input="setDetail('tax_type', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-tax-type" type="text" maxlength="20" placeholder="eu_vat" list="tax-id-types" :value="details().tax_type" @input="setDetail('tax_type', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
           <datalist id="tax-id-types">
             <option value="eu_vat">EU VAT number</option>
             <option value="gb_vat">UK VAT number</option>
@@ -686,7 +686,7 @@ load().then(startRequestedPlan)
         </div>
         <div>
           <label for="billing-tax-value" class="block mb-1.5 font-medium text-fg-muted text-xs">Tax id (optional)</label>
-          <input id="billing-tax-value" type="text" maxlength="50" placeholder="DE123456789" :value="details().tax_value" @input="setDetail('tax_value', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="billing-tax-value" type="text" maxlength="50" placeholder="DE123456789" :value="details().tax_value" @input="setDetail('tax_value', $event)" class="px-3.5 py-2 w-full font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
       </div>
       <div>

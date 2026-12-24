@@ -118,11 +118,11 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
       <form class="flex flex-col gap-4 lg:col-span-2" onsubmit="return false">
         <div>
           <label for="calc-sessions" class="block font-medium text-fg text-sm">{{ tr.t('pricing.calculator.sessions') }}</label>
-          <input id="calc-sessions" type="number" inputmode="numeric" min="0" step="1000" :value="sessions()" @input="setSessions($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="calc-sessions" type="number" inputmode="numeric" min="0" step="1000" :value="sessions()" @input="setSessions($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
           <label for="calc-requests" class="block font-medium text-fg text-sm">{{ tr.t('pricing.calculator.requests') }}</label>
-          <input id="calc-requests" type="number" inputmode="numeric" min="0" step="1000" :value="requests()" @input="setRequests($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-border rounded-control">
+          <input id="calc-requests" type="number" inputmode="numeric" min="0" step="1000" :value="requests()" @input="setRequests($event)" class="mt-1 px-3.5 py-2 w-full tabular-nums text-fg text-sm bg-surface border border-line-strong rounded-control">
           <p class="mt-1 text-fg-muted text-xs">{{ tr.t('pricing.calculator.requests_hint') }}</p>
         </div>
       </form>

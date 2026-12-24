@@ -115,7 +115,7 @@ function percent(batch: Batch): number {
 const STATUS_TONE: Record<Batch['status'], string> = {
   queued: 'text-fg-muted border-line',
   running: 'text-accent-soft-ink border-accent',
-  completed: 'text-success-soft-ink border-success-line',
+  completed: 'text-success-soft-ink border-success',
   failed: 'text-danger-soft-ink border-danger-line',
   cancelled: 'text-fg-muted border-line',
 }

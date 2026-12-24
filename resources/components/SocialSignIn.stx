@@ -37,7 +37,7 @@ export const providers = configuredSocialProviders().map(provider => ({
     </div>
     <div class="grid gap-3 mt-6 {{ providers.length > 1 ? 'grid-cols-2' : 'grid-cols-1' }}">
       @foreach(providers as provider)
-        <a href="{{ provider.href }}" class="flex gap-2 items-center justify-center px-3 py-2 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-border rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <a href="{{ provider.href }}" class="flex gap-2 items-center justify-center px-3 py-2 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <span class="size-5 {{ provider.icon }}" aria-hidden="true"></span>
           <span>{{ provider.label }}</span>
         </a>

@@ -210,7 +210,7 @@ onMount(() => {
         </select>
       </div>
       <div class="flex items-end">
-        <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="saveSpendCap()">Save spend cap</button>
+        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="saveSpendCap()">Save spend cap</button>
       </div>
     </div>
   </section>
@@ -226,7 +226,7 @@ onMount(() => {
         </select>
         <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Issuer URL" placeholder="Issuer URL" :value="ssoIssuer()" @input="ssoIssuer.set($event.target.value)" />
         <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Verified domain" placeholder="Verified domain (acme.com)" :value="ssoDomain()" @input="ssoDomain.set($event.target.value)" />
-        <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="createSso()">Add SSO provider</button>
+        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control" :disabled="saving()" @click="createSso()">Add SSO provider</button>
       </div>
       <div :if="ssoConnections().length" class="space-y-2">
         <div :for="conn in ssoConnections()" :key="conn.id" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-field border border-line rounded-control">

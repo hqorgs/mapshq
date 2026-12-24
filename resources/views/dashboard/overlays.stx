@@ -176,7 +176,7 @@ onMount(() => {
     </div>
     <div class="flex flex-wrap gap-3 items-center mt-3">
       <input class="flex-1 px-3 py-2 min-w-48 text-fg text-sm bg-field border border-line rounded-control" aria-label="Aliases" placeholder="Aliases, comma-separated (optional)" :value="aliases()" @input="aliases.set($event.target.value)" />
-      <button type="button" class="px-4 py-2 font-medium text-on-accent text-sm bg-accent-solid rounded-control" :disabled="busy()" @click="addPlace()">Add overlay</button>
+      <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control" :disabled="busy()" @click="addPlace()">Add overlay</button>
     </div>
   </section>
 

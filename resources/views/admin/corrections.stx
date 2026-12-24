@@ -135,7 +135,7 @@ onMount(() => {
           <span :if="item.flagged_abuse" class="px-2 py-0.5 text-danger text-xs bg-danger-soft border border-danger rounded-control">Flagged abuse</span>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="px-3 py-1.5 font-medium text-on-accent text-xs bg-accent-solid rounded-control" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
+          <button type="button" class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid rounded-control" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
           <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
           <button type="button" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
         </div>
