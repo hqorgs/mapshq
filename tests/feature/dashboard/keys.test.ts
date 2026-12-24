@@ -58,7 +58,7 @@ describe('API keys page (#122): rendering', () => {
   }, 120_000)
 
   it('renders on the dashboard layout with the keys nav item active', () => {
-    expect(html).toContain('data-area="dashboard"')
+    expect(html).toContain('<!-- stx-layout: dashboard -->')
     expect(html).toContain('API keys')
     expect(html).toMatch(/href="\/dashboard\/keys"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/keys"/)
   })

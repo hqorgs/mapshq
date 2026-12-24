@@ -24,7 +24,7 @@ describe('playground page (#124)', () => {
   }, 120_000)
 
   it('renders on the dashboard layout with the Playground link active', () => {
-    expect(html).toContain('data-area="dashboard"')
+    expect(html).toContain('<!-- stx-layout: dashboard -->')
     expect(html).toContain('<title>Playground · MapsHQ</title>')
     expect(html).toMatch(/href="\/dashboard\/playground"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/playground"/)
     expect(html).not.toContain('could not be resolved')

@@ -40,7 +40,7 @@ describe('projects page (#125): rendering', () => {
   }, 120_000)
 
   it('renders on the dashboard layout with the projects nav item active, behind auth', async () => {
-    expect(html).toContain('data-area="dashboard"')
+    expect(html).toContain('<!-- stx-layout: dashboard -->')
     expect(html).toContain('<title>Projects · MapsHQ</title>')
     expect(html).toMatch(/href="\/dashboard\/projects"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard\/projects"/)
     expect(await Bun.file(PAGE).text()).toContain('definePageMeta({ middleware: [\'auth\', \'twoFactor\'] })')

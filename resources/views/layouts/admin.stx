@@ -19,9 +19,13 @@ interface InheritedContext {
     user?: { name?: string, email?: string }
   }
 }
+
+// Through useHead rather than on the tag, so client navigation from the public
+// site adds it and leaving takes it away: the area's colours hang on it.
+useHead({ htmlAttrs: { 'data-area': 'admin' } })
 </script>
 <!DOCTYPE html>
-<html lang="en" data-area="admin">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -104,6 +104,7 @@ export const DASHBOARD_ROUTES: Record<string, RouteBudget> = {
   '/dashboard/settings/profile': DASHBOARD_PAGE,
   '/dashboard/settings/security': DASHBOARD_PAGE,
   '/dashboard/settings/notifications': DASHBOARD_PAGE,
+  '/dashboard/settings/appearance': DASHBOARD_PAGE,
 }
 
 /*

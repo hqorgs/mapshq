@@ -1,0 +1,98 @@
+<script server>
+/**
+ * Appearance (#234): light, dark or the system's choice, and the theme used in
+ * each. The themes are the catalogue MapsHQ Studio offers
+ * (app/Support/dashboard-themes.ts); "MapsHQ" is the dashboard's own colours.
+ * Everything stays in this browser (resources/components/DashboardThemes.ts),
+ * so there is nothing to load and nothing to save.
+ */
+import { DEFAULT_THEME, dashboardThemes } from '~/app/Support/dashboard-themes'
+
+definePageMeta({ middleware: ['auth', 'twoFactor'] })
+
+const pageTitle = 'Appearance'
+const navActive = '/dashboard/settings'
+
+// The dashboard's own colours, from resources/assets/styles/tokens.css.
+const own = {
+  light: { id: DEFAULT_THEME, name: 'MapsHQ', colors: { page: '#f6f8fa', panel: '#ffffff', line: '#e2e8f0', fg: '#0f172a', accent: '#0d7377' } },
+  dark: { id: DEFAULT_THEME, name: 'MapsHQ', colors: { page: '#0b1015', panel: '#141c24', line: '#233041', fg: '#e8eef4', accent: '#3fbfb4' } },
+}
+const groups = [
+  { scheme: 'light' as const, title: 'Light theme', description: 'Used when the dashboard is light.', themes: [own.light, ...dashboardThemes('light')] },
+  { scheme: 'dark' as const, title: 'Dark theme', description: 'Used when the dashboard is dark.', themes: [own.dark, ...dashboardThemes('dark')] },
+]
+
+defineClientPayload({ groups })
+</script>
+
+<script client>
+import type { ThemeScheme } from '../../../components/DashboardThemes'
+import { chooseTheme, chosenThemes } from '../../../components/DashboardThemes'
+
+const modes: { value: 'auto' | 'light' | 'dark', label: string, description: string }[] = [
+  { value: 'auto', label: 'System', description: 'Follow this device.' },
+  { value: 'light', label: 'Light', description: 'Always light.' },
+  { value: 'dark', label: 'Dark', description: 'Always dark.' },
+]
+
+const colorMode = useColorMode()
+const preference = state(colorMode.preference)
+const chosen = state(chosenThemes())
+
+// The toggle in the header, another tab or the system can change these too.
+const stopMode = colorMode.subscribe((_mode, next) => preference.set(next))
+useEventListener('stx:appearance', () => chosen.set(chosenThemes()))
+onDestroy(stopMode)
+
+function pickMode(value: 'auto' | 'light' | 'dark'): void {
+  colorMode.set(value)
+  preference.set(value)
+}
+
+function pickTheme(scheme: ThemeScheme, id: string): void {
+  chosen.set(chooseTheme(scheme, id))
+}
+</script>
+
+@extends('dashboard')
+@section('content')
+<PageHeader title="Settings" description="Your team's name and defaults, and your own account." />
+<SettingsNav active="appearance" />
+
+<div class="flex flex-col gap-10 py-8 max-w-4xl">
+  <p class="text-fg text-sm">How the dashboard looks in this browser. MapsHQ Studio has the same themes.</p>
+
+  <fieldset data-appearance="mode">
+    <legend class="font-semibold text-base text-fg">Mode</legend>
+    <div class="grid gap-3 grid-cols-1 sm:grid-cols-3 mt-4">
+      <label :for="mode in modes" :key="mode.value" class="flex gap-3 items-start p-4 bg-panel border border-line rounded-panel cursor-pointer has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent hover:border-line-strong">
+        <input type="radio" name="appearance-mode" class="mt-1 accent-accent-solid" :value="mode.value" :checked="preference() === mode.value" @change="pickMode(mode.value)">
+        <span>
+          <span class="block font-medium text-fg text-sm">{{ mode.label }}</span>
+          <span class="block mt-1 text-fg-muted text-sm">{{ mode.description }}</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset :for="group in groups" :key="group.scheme" :data-appearance="group.scheme">
+    <legend class="font-semibold text-base text-fg">{{ group.title }}</legend>
+    <p class="mt-1 text-fg-muted text-sm">{{ group.description }}</p>
+    <div class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 mt-4">
+      <label :for="theme in group.themes" :key="theme.id" class="flex flex-col gap-3 p-3 bg-panel border border-line rounded-panel cursor-pointer has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent hover:border-line-strong">
+        <span aria-hidden="true" class="flex flex-col gap-2 justify-end p-2 h-16 border rounded-control" :style="`background:${theme.colors.page};border-color:${theme.colors.line}`">
+          <span class="block w-3/4 h-1.5 rounded-pill" :style="`background:${theme.colors.fg}`"></span>
+          <span class="flex gap-2 items-center p-1.5 border rounded-control" :style="`background:${theme.colors.panel};border-color:${theme.colors.line}`">
+            <span class="block w-8 h-2 rounded-pill" :style="`background:${theme.colors.accent}`"></span>
+          </span>
+        </span>
+        <span class="flex gap-2 items-center">
+          <input type="radio" class="accent-accent-solid" :name="`appearance-${group.scheme}`" :value="theme.id" :checked="chosen()[group.scheme] === theme.id" @change="pickTheme(group.scheme, theme.id)">
+          <span class="text-fg text-sm">{{ theme.name }}</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+</div>
+@endsection

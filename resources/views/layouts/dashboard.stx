@@ -10,7 +10,19 @@
   Directive names are spelled without their at sign in this comment on
   purpose: stx reads directives inside comments too. --}}
 <script server>
+import { DEFAULT_THEME, dashboardThemes } from '~/app/Support/dashboard-themes'
 import { pageTeamId } from '~/app/Support/page-team'
+
+// The themes picked at /dashboard/settings/appearance (#234), on <html> before the first paint.
+const themeBootstrap = {
+  storageKey: 'mapshq-dashboard-themes',
+  choices: (['light', 'dark'] as const).map(scheme => ({
+    key: scheme,
+    attribute: `${scheme}-theme`,
+    allowed: [DEFAULT_THEME, ...dashboardThemes(scheme).map(theme => theme.id)],
+    default: DEFAULT_THEME,
+  })),
+}
 
 // Tags this page's browser errors with the team (#101); Stacks' reporter reads the meta tag.
 const monitoringTeam = await pageTeamId(typeof requestContext === 'undefined' ? undefined : requestContext)
@@ -24,12 +36,18 @@ interface InheritedContext {
     user?: { name?: string, email?: string }
   }
 }
+
+// Through useHead rather than on the tag, so client navigation from the public
+// site adds it and leaving takes it away: the area's colours hang on it.
+useHead({ htmlAttrs: { 'data-area': 'dashboard' } })
 </script>
 <!DOCTYPE html>
-<html lang="en" data-area="dashboard">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @appearanceBootstrap(themeBootstrap)
+    <link rel="stylesheet" href="/assets/styles/dashboard-themes.css">
     @include('head', { noindex: true })
     @if(monitoringTeam)
       <meta name="monitoring:tag:team" content="{{ monitoringTeam }}">
