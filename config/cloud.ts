@@ -161,6 +161,30 @@ export const tsCloud: TsCloudConfig = {
         MAPS_SQLITE_ARTIFACT: String(env.MAPS_SQLITE_ARTIFACT ?? 'true'),
       },
     },
+    // Benchmarks B2 (#6) and B4 (#7) on the instance type they are about, so
+    // there is no second type to fall back to: scripts/benchmark.sh.
+    'benchmark': {
+      script: 'scripts/benchmark.sh',
+      instanceTypes: [env.MAPS_BENCH_INSTANCE || 'm7g.xlarge'],
+      market: 'on-demand',
+      region: 'us-west-2',
+      // The release, the engine's data twice over during a swap, and its log.
+      diskGb: 150,
+      artifact: {
+        bucket: 'mapshq-artifacts',
+        prefix: 'jobs/benchmark',
+        region: 'us-west-2',
+        accessKeyIdEnv: 'MAPS_BUILDER_AWS_ACCESS_KEY_ID',
+        secretAccessKeyEnv: 'MAPS_BUILDER_AWS_SECRET_ACCESS_KEY',
+      },
+      maxAgeHours: 36,
+      silenceMinutes: 90,
+      env: {
+        MAPS_BUILDER_COMMIT: String(env.MAPS_BUILDER_COMMIT ?? ''),
+        MAPS_BENCH_RUN: String(env.MAPS_BENCH_RUN ?? ''),
+        MAPS_BENCH_RELEASE: String(env.MAPS_BENCH_RELEASE ?? ''),
+      },
+    },
   },
 
   environments: {

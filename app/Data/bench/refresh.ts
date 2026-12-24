@@ -62,7 +62,8 @@ async function peakDuring(read: () => Promise<number>, work: () => Promise<void>
   const sampling = (async () => {
     while (!done) {
       await Bun.sleep(PEAK_SAMPLE_MS)
-      peak = Math.max(peak, await read())
+      // One late answer from a busy engine is a gap in the trace, not the end of the run.
+      peak = Math.max(peak, await read().catch(() => 0))
     }
   })()
   try {
@@ -82,6 +83,8 @@ export async function runRefreshCycles(options: {
   shards: number
   cycles: number
   aliasPrefix?: string
+  /** Told each cycle as it ends: a full run takes hours, and a stop must not lose what it measured. */
+  onCycle?: (samples: readonly B4CycleSample[]) => void
 }): Promise<B4CycleSample[]> {
   const shardCount = options.mode === 'whole' ? 1 : Math.max(1, options.shards)
   const prefix = options.aliasPrefix ?? 'bench_b4'
@@ -126,6 +129,7 @@ export async function runRefreshCycles(options: {
       settledBytes,
       durationMs: Math.round(performance.now() - started),
     })
+    options.onCycle?.(samples)
   }
 
   return samples

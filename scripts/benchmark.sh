@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Benchmarks B2 (#6) and B4 (#7) on a rented machine of the type to measure.
+#
+# ts-cloud's job runner (`jobMachines.benchmark` in config/cloud.ts) runs this
+# as root on a fresh Ubuntu machine and uploads $JOB_ARTIFACT_DIR to
+# <bucket>/jobs/benchmark/<run>/ when it ends:
+#
+#   MAPS_BENCH_RUN       latency (B2: every load, state and query form),
+#                        refresh-sharded or refresh-whole (B4: ten cycles)
+#   MAPS_BENCH_RELEASE   the published release to measure
+#   MAPS_BUILDER_COMMIT  the commit to measure with (default: main)
+#
+# A missed budget is a result, not a failure: the run fails only when a report
+# is missing. Each report is written as it grows, so a run cut short still
+# says what it measured.
+set -euo pipefail
+
+export HOME=/root
+export DEBIAN_FRONTEND=noninteractive
+app="$WORKDIR/mapshq"
+release_dir="$WORKDIR/release"
+
+step() { echo "[benchmark] $*"; }
+
+: "${MAPS_BENCH_RELEASE:?the release to measure}"
+case "${MAPS_BENCH_RUN:-}" in
+  latency) kinds=streets,addr,addr_manifest ;;
+  refresh-sharded | refresh-whole) kinds=streets ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, refresh-sharded or refresh-whole"; exit 1 ;;
+esac
+
+token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
+instance=$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/instance-type)
+step "$MAPS_BENCH_RUN of $MAPS_BENCH_RELEASE on $instance"
+
+step "system packages"
+apt-get update -qq
+apt-get install -y -qq git ca-certificates curl unzip zstd >/dev/null
+
+step "checkout ${MAPS_BUILDER_COMMIT:-main}"
+git clone --quiet https://github.com/hqorgs/mapshq.git "$app"
+cd "$app"
+if [ -n "${MAPS_BUILDER_COMMIT:-}" ]; then
+  git checkout --quiet "$MAPS_BUILDER_COMMIT"
+fi
+
+step "toolchain (pantry, then bun)"
+storage/framework/scripts/pantry-install
+export PATH="$HOME/.local/bin:$app/pantry/.bin:$PATH"
+pantry install --verbose
+bun install --frozen-lockfile
+
+step "environment"
+mkdir -p "$WORKDIR/tmp"
+export TMPDIR="$WORKDIR/tmp"
+cat > .env <<EOF
+APP_ENV=local
+APP_URL=http://localhost
+QUEUE_DRIVER=sync
+DB_CONNECTION=sqlite
+DB_DATABASE_PATH=$WORKDIR/benchmark.sqlite
+MAPS_ARTIFACTS_BUCKET=$JOB_BUCKET
+MAPS_ARTIFACTS_REGION=$JOB_S3_REGION
+MAPS_ARTIFACTS_PREFIX=releases
+AWS_REGION=$JOB_S3_REGION
+EOF
+# The bucket key reaches the app through the environment, never a file.
+export AWS_ACCESS_KEY_ID="$JOB_ACCESS_KEY_ID"
+export AWS_SECRET_ACCESS_KEY="$JOB_SECRET_ACCESS_KEY"
+./buddy key:generate
+./buddy migrate
+
+step "release $MAPS_BENCH_RELEASE ($kinds)"
+./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir" --kinds "$kinds"
+
+measure() { # report arguments...
+  local out="$JOB_ARTIFACT_DIR/$1"
+  shift
+  step "buddy $*"
+  ./buddy "$@" --release "$release_dir" --out "$out" || true
+  [ -s "$out" ] || { echo "[benchmark] no report at $out"; return 1; }
+}
+
+status=0
+case "$MAPS_BENCH_RUN" in
+  latency)
+    # Cold cells restart the engine on the whole index each time, so they come last.
+    for state in warm importing cold; do
+      measure "b2-$instance-$state.md" bench:latency --instance "$instance" --state "$state" --rps 20,50,100 --context none,proximity,countries,both || status=1
+    done
+    ;;
+  refresh-*)
+    mode="${MAPS_BENCH_RUN#refresh-}"
+    measure "b4-$instance-$mode.md" bench:refresh --mode "$mode" --shards 4 --cycles 10 --settle-sec 300 || status=1
+    ;;
+esac
+exit "$status"

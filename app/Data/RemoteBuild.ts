@@ -33,6 +33,8 @@ import { canTransition, transition } from './BuildState'
 
 /** The job machine declared in `config/cloud.ts`. */
 export const BUILDER_JOB = 'index-build'
+/** Benchmarks B2 and B4 on a rented machine (scripts/benchmark.sh); it shares the builder's region, bucket and keys. */
+export const BENCHMARK_JOB = 'benchmark'
 
 /** The pipeline order a mirrored build steps through to reach the builder's status. */
 const MIRROR_PATH: readonly BuildStatus[] = ['queued', 'staging', 'conflating', 'clustering', 'emitting', 'gating', 'uploaded']
@@ -211,6 +213,15 @@ export async function mirrorHeartbeats(api: JobMachineApi, job: ResolvedJobMachi
   return mirrored
 }
 
+/** Tell ops how a run without a build row ended. */
+async function mailRun(kind: 'builder' | 'benchmark', event: JobReapEvent): Promise<void> {
+  await sendToOps({
+    subject: `MapsHQ ${kind} run ${event.runId}: ${event.outcome}`,
+    body: [`The ${kind} run ${event.runId} ${event.outcome === 'succeeded' ? 'finished' : `failed: ${event.reason}`}.`, ...(event.tail.length ? ['Last lines:', event.tail.join('\n')] : [])].join('\n\n'),
+    data: { runId: event.runId, outcome: event.outcome },
+  })
+}
+
 export interface MirroredOutcome {
   release: string
   status: BuildStatus
@@ -226,11 +237,7 @@ export async function mirrorRun(event: JobReapEvent, api: JobMachineApi, job: Re
   const build = IndexBuild.where('builder_run', event.runId).first() as Build | undefined
   if (!build) {
     // A run started by hand (`cloud job:run index-build`): nothing to mirror, but ops hears of it.
-    await sendToOps({
-      subject: `MapsHQ builder run ${event.runId}: ${event.outcome}`,
-      body: [`The builder run ${event.runId} ${event.outcome === 'succeeded' ? 'finished' : `failed: ${event.reason}`}.`, ...(event.tail.length ? ['Last lines:', event.tail.join('\n')] : [])].join('\n\n'),
-      data: { runId: event.runId, outcome: event.outcome },
-    })
+    await mailRun('builder', event)
     return null
   }
   const release = String(build.release)
@@ -265,14 +272,18 @@ export async function mirrorRun(event: JobReapEvent, api: JobMachineApi, job: Re
 }
 
 /**
- * One reaper pass over the builder's runs. `onPublish` is called for each
- * release this host should take live now.
+ * One reaper pass over the builder's runs and the benchmarks'. `onPublish` is
+ * called for each release this host should take live now.
  */
 export async function reapRemoteBuilds(onPublish: (release: string) => Promise<void>, api?: JobMachineApi): Promise<JobReapReport> {
   const job = resolveJobMachine(tsCloud, BUILDER_JOB)
   const machineApi = api ?? await awsJobMachineApi(job)
   await mirrorHeartbeats(machineApi, job)
-  return reapJobMachines(machineApi, [job], async (event) => {
+  return reapJobMachines(machineApi, [job, resolveJobMachine(tsCloud, BENCHMARK_JOB)], async (event) => {
+    if (event.job === BENCHMARK_JOB) {
+      await mailRun('benchmark', event)
+      return
+    }
     const outcome = await mirrorRun(event, machineApi, job)
     if (outcome?.publish)
       await onPublish(outcome.release)

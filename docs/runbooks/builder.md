@@ -41,6 +41,20 @@ also shows the machine, when it last reported and its last ten log lines, copied
 heartbeat every ten minutes. A machine silent for 90 minutes is terminated.
 A full build of all launch countries takes about three hours (the US alone about an hour).
 
+## Run a benchmark
+
+`jobMachines.benchmark` rents a machine of a serving type instead, loads a published release into a
+Typesense of its own and measures it (`scripts/benchmark.sh`): B2, search latency
+([b2.md](../benchmarks/b2.md)), or B4, refresh cycles and restarts ([b4.md](../benchmarks/b4.md)).
+
+```bash
+MAPS_BENCH_RUN=latency MAPS_BENCH_INSTANCE=r7g.large MAPS_BENCH_RELEASE=2026-12-13.2 cloud job:run benchmark
+```
+
+`MAPS_BENCH_RUN` is `latency`, `refresh-sharded` or `refresh-whole`. The reports are in
+`s3://mapshq-artifacts/jobs/benchmark/<run>/` when it ends, and `ReapBuilderJob` mails ops and cleans up as
+for a build. The production API is not involved.
+
 ## When it ends
 
 `ReapBuilderJob` runs every ten minutes on the host. For each run that is over it:

@@ -56,6 +56,30 @@ describe('Benchmark B4 refresh cycles harness (#7)', () => {
     expect(verdict.reasons[1]).toContain('settled RSS ratio')
   })
 
+  it('reports each cycle as it ends and survives a reading the busy engine did not answer', async () => {
+    let reads = 0
+    const seen: number[] = []
+    const samples = await runRefreshCycles({
+      mode: 'whole',
+      shards: 1,
+      cycles: 2,
+      onCycle: sofar => seen.push(sofar.length),
+      driver: {
+        // The second reading of each import is the sampler's: it times out.
+        readMemoryBytes: async () => {
+          if (++reads === 3) throw new Error('The operation timed out')
+          return 2_000_000_000
+        },
+        createAndImport: () => Bun.sleep(300),
+        swapAlias: async () => {},
+        dropCollection: async () => {},
+      },
+    })
+    expect(seen).toEqual([1, 2])
+    expect(reads).toBeGreaterThan(3)
+    expect(samples.map(s => s.peakBytes)).toEqual([2_000_000_000, 2_000_000_000])
+  })
+
   it('catches a peak that is over by the time an import finishes', async () => {
     let mem = 1_000_000_000
     const [sample] = await runRefreshCycles({

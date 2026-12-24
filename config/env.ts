@@ -683,6 +683,20 @@ const envSchema = defineEnv({
     default: 'local',
   },
 
+  // What the benchmark machine measures (#6, #7; scripts/benchmark.sh): the instance type, the run and the published release.
+  MAPS_BENCH_INSTANCE: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_BENCH_RUN: {
+    validation: schema.string(),
+    default: '',
+  },
+  MAPS_BENCH_RELEASE: {
+    validation: schema.string(),
+    default: '',
+  },
+
   MAPS_BUILDER_MARKET: {
     validation: schema.string(),
     default: 'spot',

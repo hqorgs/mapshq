@@ -86,6 +86,13 @@ export default defineCommand((cli) => {
           shards,
           cycles,
           aliasPrefix,
+          onCycle: (sofar) => {
+            const { cycle, durationMs, peakBytes } = sofar.at(-1)!
+            if (!options.json)
+              log.info(`cycle ${cycle} of ${cycles}: ${Math.round(durationMs / 1000)} s, peak ${(peakBytes / 1e9).toFixed(2)} GB`)
+            if (options.out)
+              writeFileSync(options.out, `${formatB4Markdown(sofar, judgeB4(sofar, { maxPeakGb }))}\n`)
+          },
           driver: {
             readMemoryBytes: () => engine.residentBytes(),
             createAndImport: async (release, shard) => {

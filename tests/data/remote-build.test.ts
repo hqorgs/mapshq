@@ -6,7 +6,7 @@ import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { buildDetail } from '../../app/Admin/pipeline'
 import { activeBuild, enterStatus } from '../../app/Data/BuildProgress'
-import { builderJob, mirrorHeartbeats, mirrorRun, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
+import { builderJob, mirrorHeartbeats, mirrorRun, reapRemoteBuilds, RemoteBuildRefused, runningCommit, startRemoteBuild } from '../../app/Data/RemoteBuild'
 import IndexBuild from '../../app/Models/IndexBuild'
 
 const OPS = 'ops@example.test'
@@ -216,6 +216,25 @@ describe('remote builds: recording the outcome (#38, #42)', () => {
     expect(build.status).toBe('failed')
     expect(String(build.error)).toStartWith('gate: FR golden recall')
     expect(JSON.parse(String(build.gate))).toMatchObject({ passed: false })
+  })
+
+  it('tells ops how a benchmark ended, once, and never publishes it (#6)', async () => {
+    const { api, objects } = fakeApi()
+    const key = 'jobs/benchmark/_runs/20261225t010000z/status.json'
+    objects.set(key, JSON.stringify({ state: 'DONE', job: 'benchmark', runId: '20261225t010000z', step: 'upload', line: 'finished', tail: [], updatedAt: '2026-12-25T09:00:00Z' }))
+    const published: string[] = []
+    mailFake()
+    try {
+      for (let pass = 0; pass < 2; pass++)
+        await reapRemoteBuilds(async (release) => { published.push(release) }, api)
+      const subjects = emailsTo(OPS).map(mail => mail.subject).filter(subject => subject?.includes('benchmark'))
+      expect(subjects).toEqual(['MapsHQ benchmark run 20261225t010000z: succeeded'])
+      expect(published).toEqual([])
+      expect(JSON.parse(objects.get(key)!).reportedAt).toBeTruthy()
+    }
+    finally {
+      restoreMail()
+    }
   })
 
   it('tells ops of a run no build started', async () => {
