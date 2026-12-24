@@ -487,6 +487,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     hasNumber: wantsAddress && hypotheses.some(h => !!h.houseNumber),
     hasProximity: !!params.proximity,
     queryText,
+    otherTexts: hypotheses.map(h => h.reason === 'other-spelling' ? h.search.text : undefined),
     limit: params.limit,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),

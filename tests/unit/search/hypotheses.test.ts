@@ -153,6 +153,20 @@ describe('query-side canonicalization', () => {
     expect(buildHypotheses('ul. Floriańska 10 ', { countries: ['PL'] })[0]!.words).toBe('ul florianska')
   })
 
+  it('also searches a name in its other spelling (#253)', () => {
+    const second = (country: string, q: string) => buildHypotheses(q, { countries: [country] })[1]
+    expect(second('US', 'mlk dr atlanta')).toMatchObject({ reason: 'other-spelling', search: { text: 'martin luther king dr atlanta' } })
+    expect(second('US', 'martin luther king jr blvd lubbock')!.search.text).toBe('mlk jr blvd lubbock')
+    expect(second('US', '100 jfk blvd philadelphia')).toMatchObject({ search: { text: 'john f kennedy blvd philadelphia' }, houseNumber: { number: '100' } })
+    // A possessive, whether its apostrophe is typed or not.
+    expect(second('GB', 'kings road london')!.search.text).toBe('king s rd london')
+    expect(second('GB', "king's road london")!.search.text).toBe('kings rd london')
+    expect(second('GB', 'st marys rd southampton')!.search.text).toBe('st mary s rd southampton')
+    // Nothing to add: no other form, a title's letters that are the street type, a short or double s.
+    for (const [country, q] of [['GB', 'high street oxford'], ['US', '12 maple dr austin'], ['GB', 'gas street birmingham'], ['GB', 'cross street manchester'], ['FR', 'rue des fleurs paris']] as const)
+      expect(second(country, q), q).toBeUndefined()
+  })
+
   it('reads a block of Mannheim as a street, however it is written (#250)', () => {
     for (const q of ['K1, 5 Mannheim', 'k1 5 mannheim', 'k 1 5 mannheim', 'K 1, 5, 68159 Mannheim'])
       expect(buildHypotheses(q, { countries: ['DE'] })[0]).toMatchObject({ search: { text: expect.stringMatching(/^k 1 (68159 )?mannheim$/) }, houseNumber: { number: '5' } })

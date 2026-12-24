@@ -45,6 +45,15 @@ describe('ranking (#51)', () => {
     expect(out.map(r => r.id)).toEqual(['near', 'far'])
   })
 
+  it('compares a street found by the other spelling with that spelling (#253)', () => {
+    const candidates: RankCandidate[] = [
+      { hit: hit('st-marks', 0.9, { name: 'st marks rd', locality: ['southampton'] }), hypothesis: 0 },
+      { hit: hit('st-marys', 0.9, { name: 'st mary s rd', locality: ['southampton'] }), hypothesis: 1 },
+    ]
+    const first = (otherTexts?: Array<string | undefined>) => rank(candidates, { hasNumber: false, hasProximity: false, queryText: 'st marys rd southampton', limit: 5, ...(otherTexts ? { otherTexts } : {}) })[0]!.id
+    expect(first([undefined, 'st mary s rd southampton'])).toBe('st-marys')
+  })
+
   it('collapses duplicates by id, keeping the best, and truncates after ranking', () => {
     const out = rank([
       { hit: hit('a', 0.5) },

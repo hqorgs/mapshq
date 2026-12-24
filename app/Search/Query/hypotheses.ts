@@ -15,9 +15,11 @@ import type { CountryProfile } from '../CountryProfile'
 import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
+import { canonicalText } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
 import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
+import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { tokenize } from './tokenize'
@@ -65,9 +67,10 @@ export interface Hypothesis {
    * Why this reading exists: the `primary` one, the leading number read as
    * a postcode instead (`postcode-not-number`), a second profile that reads
    * the query differently (`other-profile`), or a mistyped street type
-   * corrected (`street-type-typo`).
+   * corrected (`street-type-typo`), or a name in its other spelling
+   * (`other-spelling`).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling'
   classified: ClassifiedQuery
 }
 
@@ -445,6 +448,41 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
 
+/** Shortest word whose last `s` is read as a possessive: `kings`, not `gas`. */
+const MIN_POSSESSIVE = 5
+
+/**
+ * The search text with one name in its other spelling, or undefined: a
+ * managed synonym (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`),
+ * or, in English, a possessive with and without its apostrophe. `King's Road`
+ * is indexed as `king s rd` and `Kings Road` as `kings rd`, and people write
+ * either for both.
+ */
+export function otherSpelling(text: string, profile: CountryProfile): string | undefined {
+  const words = text.split(' ')
+  for (const forms of synonymsFor(profile.languages)) {
+    for (const form of forms) {
+      const at = ` ${text} `.indexOf(` ${form} `)
+      // A form that is also a street type (`dr`) is the title only where it opens the name.
+      if (at < 0 || (profile.streetTypes.has(form) && (at > 0 || words.length < 3)))
+        continue
+      const other = forms.find(f => f !== form && canonicalText(f, profile) !== canonicalText(form, profile))
+      if (other)
+        return ` ${text} `.replace(` ${form} `, ` ${canonicalText(other, profile)} `).trim()
+    }
+  }
+  if (!profile.languages.includes('en'))
+    return undefined
+  const s = words.indexOf('s', 1)
+  if (s > 0 && words[s - 1]!.length > 1)
+    return [...words.slice(0, s - 1), `${words[s - 1]}s`, ...words.slice(s + 1)].join(' ')
+  const type = words.findIndex((word, i) => i > 0 && profile.expansions.has(word))
+  const name = words[type - 1]
+  if (name && name.length >= MIN_POSSESSIVE && /[^s]s$/.test(name))
+    return [...words.slice(0, type - 1), name.slice(0, -1), 's', ...words.slice(type)].join(' ')
+  return undefined
+}
+
 function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
   if (a.search.text !== b.search.text || a.postcode !== b.postcode)
     return false
@@ -513,6 +551,13 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
       const again = classify(corrected, primary!.profile)
       add(hypothesisFrom(again, primary!.profile, read(again, primary!.profile), primary!, 'street-type-typo', context))
     }
+  }
+
+  if (out.length < MAX_HYPOTHESES) {
+    const first = out[0]!
+    const text = otherSpelling(first.search.text, primary!.profile)
+    if (text)
+      add({ ...first, search: { ...first.search, text }, reason: 'other-spelling' })
   }
   return out
 }

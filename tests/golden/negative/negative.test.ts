@@ -1,11 +1,10 @@
-import type { SearchEngineDriver } from '@stacksjs/types'
 import type { StreetDocument, StreetIndex } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { streetId } from '../../../app/Data/StreetKey'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { suggest } from '../../../app/Search/suggest'
-import { loadSynonymSets, mergeSynonymMap, phoneticKey, syncSynonyms } from '../../../app/Search/Synonyms'
+import { loadSynonymSets, phoneticKey, synonymsFor } from '../../../app/Search/Synonyms'
 import { collectionName, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 const driver = useSearchEngine()
@@ -20,33 +19,10 @@ describe('synonyms, abbreviations and negative golden set (#148)', () => {
     const langs = sets.map(s => s.language)
     expect(langs).toEqual(expect.arrayContaining(['de', 'en', 'es', 'fr', 'it', 'nl']))
 
-    const merged = mergeSynonymMap(sets)
-    expect(merged.en_saint).toEqual(['saint', 'st'])
-    expect(merged.en_mount).toEqual(['mount', 'mt'])
-    expect(merged.en_mlk).toEqual(['mlk', 'martin luther king'])
-    expect(merged.de_sankt).toEqual(['sankt', 'st'])
-    expect(merged.fr_sainte).toEqual(['sainte', 'ste'])
-  })
-
-  it('supports dry-run and applies synonym sets through SearchEngineDriver.updateSynonyms', async () => {
-    const dry = await syncSynonyms({ collection: 'streets_2026_12', dryRun: true })
-    expect(dry.dryRun).toBe(true)
-    expect(dry.totalRules).toBeGreaterThan(30)
-
-    let calledCollection = ''
-    let calledRules: Record<string, string[]> = {}
-    const fakeDriver = {
-      updateSynonyms: async (collection: string, synonyms: Record<string, string[]>) => {
-        calledCollection = collection
-        calledRules = synonyms
-      },
-    } as unknown as SearchEngineDriver
-
-    const live = await syncSynonyms({ collection: 'streets_2026_12', driver: fakeDriver })
-    expect(live.dryRun).toBe(false)
-    expect(calledCollection).toBe('streets_2026_12')
-    expect(Object.keys(calledRules).length).toBe(live.totalRules)
-    expect(calledRules.en_mount).toEqual(['mount', 'mt'])
+    expect(synonymsFor(['en'])).toContainEqual(['mlk', 'martin luther king'])
+    expect(synonymsFor(['de'])).toContainEqual(['sankt', 'st'])
+    expect(synonymsFor(['fr'])).toContainEqual(['sainte', 'ste'])
+    expect(synonymsFor(['fi'])).toEqual([])
   })
 
   it('computes deterministic phonetic keys for the documented experiment', () => {
@@ -59,6 +35,26 @@ describe('synonyms, abbreviations and negative golden set (#148)', () => {
     const index = new MemoryStreetIndex()
     await index.createRelease('neg-golden')
     await assertNegativeSet(index, 'neg-golden')
+  })
+
+  it('finds a street by a synonym and by its name without the apostrophe (#253)', async () => {
+    const index = new MemoryStreetIndex()
+    await index.createRelease('spelling')
+    const street = (country: string, name: string, shown: string, locality: string, importance: number): StreetDocument => ({
+      id: streetId({ country, region: '', locality, street: shown }).toString(), kind: 'street', name, locality: [locality.toLowerCase()], country,
+      location: { lat: 51, lng: 0 }, importance, display: { street: shown, locality }, source: 'test',
+    })
+    await index.import('spelling', [
+      street('GB', 'st marks rd', 'St Marks Road', 'Southampton', 500),
+      street('GB', 'st mary s rd', 'St Mary\'s Road', 'Southampton', 400),
+      street('US', 'mlk dr', 'MLK Drive', 'Grimesland', 500),
+      street('US', 'martin luther king jr dr sw', 'Martin Luther King Jr Drive Southwest', 'Atlanta', 400),
+    ])
+    await index.activate('spelling')
+    const first = async (country: string, q: string) => (await suggest({ q, params: { countries: [country], limit: 5 } }, { index, attribution: () => 'MapsHQ' }, { minLength: 2, deadlineMs: 5_000, candidatesPerHypothesis: 10, probeStreets: 5, maxInterpolationGapMeters: 300 })).body.results[0]?.properties?.street
+    expect(await first('GB', 'st marys rd southampton')).toBe('St Mary\'s Road')
+    expect(await first('GB', 'st marks rd southampton')).toBe('St Marks Road')
+    expect(await first('US', 'mlk dr atlanta')).toBe('Martin Luther King Jr Drive Southwest')
   })
 
   // Production's engine, when one answers (the local pantry/.bin/typesense-server

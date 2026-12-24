@@ -78,6 +78,8 @@ export interface RankContext {
   hasProximity: boolean
   /** The query folded by `foldText` (#31), as the documents' text is; without it the agreement share is left out. */
   queryText?: string
+  /** By hypothesis, the text of a reading in another spelling (`king s rd` for `kings road`, #253): its hits are compared with that. */
+  otherTexts?: ReadonlyArray<string | undefined>
   limit: number
   /** Attach score parts (the playground, #124; the caller only sets this for secret keys). */
   debug?: boolean
@@ -280,6 +282,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const words = ctx.queryText ? ctx.queryText.split(' ').filter(Boolean) : []
   const hasQuery = words.length > 0
   const queryText = words.join(' ')
+  const otherWords = ctx.otherTexts?.map(text => text?.split(' '))
+  /** The words a hit has to agree with: the query's, or those of the other spelling that found it. */
+  const wordsFor = (hypothesis: number | undefined): readonly string[] => (hypothesis === undefined ? undefined : otherWords?.[hypothesis]) ?? words
   const wImportance = w.importance
   const wNumber = hasNumber ? w.number : 0
   const wDistance = hasProximity ? w.distance : 0
@@ -303,7 +308,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const imp = doc.importance > 0 ? doc.importance : 0
     let importance = Math.log1p(imp) * invLogCeiling
     if (importance > 1) importance = 1
-    const agreement = hasQuery ? agreementOf(words, doc) : 0
+    const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
     const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
@@ -327,7 +332,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const asIs = (r: RankedCandidate): number => {
     let v = typedAsIs.get(r)
     if (v === undefined) {
-      v = hasQuery && nameTypedAsIs(words, r.hit.document) ? 1 : 0
+      v = hasQuery && nameTypedAsIs(wordsFor(r.hypothesis), r.hit.document) ? 1 : 0
       typedAsIs.set(r, v)
     }
     return v
@@ -349,7 +354,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const imp = doc.importance > 0 ? doc.importance : 0
       let importance = Math.log1p(imp) * invLogCeiling
       if (importance > 1) importance = 1
-      const agreement = hasQuery ? agreementOf(words, doc) : 0
+      const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
       const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
       entry.parts = { bucket, tier, number, distance, importance, agreement, blend, shares: debugShares! }

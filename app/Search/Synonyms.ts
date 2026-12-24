@@ -1,19 +1,14 @@
 /**
- * Managed synonym sets and phonetic-key evaluation (#148).
- *
- * Loads versioned per-language synonym files from `resources/search/synonyms/*.json`,
- * validates that entries are folded and do not duplicate unambiguous street-type
- * normalizations, and applies them to Typesense through `@stacksjs/search-engine`
- * (`updateSynonyms`, which targets Typesense 30's global synonym sets per S8 / stacks#3552).
+ * Managed synonym sets (#148): versioned per-language files in
+ * `resources/search/synonyms/*.json`. A query that holds one form of a set
+ * is also searched with the other (`otherSpelling` in `Query/hypotheses.ts`),
+ * so they work on every engine and as soon as the code is deployed.
  */
 
-import type { SearchEngineDriver } from '@stacksjs/types'
+import type { Language } from './profiles/languages'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { useSearchEngine } from '@stacksjs/search-engine'
 import { foldText } from './normalize'
-import { readPointer } from './release'
-import { collectionName } from './TypesenseStreetIndex'
 
 export interface SynonymSetFile {
   version: number
@@ -61,53 +56,12 @@ export function loadSynonymSets(dir = SYNONYMS_DIR): LoadedSynonymSet[] {
   return out
 }
 
-/** Merge per-language synonym sets into one flat map keyed by `<lang>_<id>` for Typesense. */
-export function mergeSynonymMap(sets: readonly LoadedSynonymSet[]): Record<string, string[]> {
-  const merged: Record<string, string[]> = {}
-  for (const set of sets) {
-    for (const [id, terms] of Object.entries(set.synonyms)) {
-      const key = `${set.language}_${id.replace(/\s+/g, '_')}`
-      merged[key] = terms
-    }
-  }
-  return merged
-}
+let byLanguage: Map<string, string[][]> | undefined
 
-export interface SyncSynonymsOptions {
-  collection?: string
-  dryRun?: boolean
-  dir?: string
-  driver?: SearchEngineDriver
-}
-
-export interface SyncSynonymsResult {
-  collection: string
-  dryRun: boolean
-  sets: Array<{ language: string, version: number, count: number }>
-  totalRules: number
-}
-
-/** Apply all versioned synonym sets to the active (or specified) Typesense collection. */
-export async function syncSynonyms(options: SyncSynonymsOptions = {}): Promise<SyncSynonymsResult> {
-  const sets = loadSynonymSets(options.dir)
-  const merged = mergeSynonymMap(sets)
-  const pointer = readPointer()
-  const collection = options.collection ?? (pointer?.release ? collectionName(pointer.release) : 'streets')
-  const dryRun = Boolean(options.dryRun)
-
-  if (!dryRun) {
-    const driver = options.driver ?? useSearchEngine()
-    if (typeof driver.updateSynonyms !== 'function')
-      throw new Error('Configured search engine driver does not support updateSynonyms')
-    await driver.updateSynonyms(collection, merged)
-  }
-
-  return {
-    collection,
-    dryRun,
-    sets: sets.map(s => ({ language: s.language, version: s.version, count: s.count })),
-    totalRules: Object.keys(merged).length,
-  }
+/** The sets of these languages, each a list of folded forms that mean the same. Read once per process. */
+export function synonymsFor(languages: readonly Language[]): string[][] {
+  byLanguage ??= new Map(loadSynonymSets().map(set => [set.language, Object.values(set.synonyms)]))
+  return languages.flatMap(language => byLanguage!.get(language) ?? [])
 }
 
 /**

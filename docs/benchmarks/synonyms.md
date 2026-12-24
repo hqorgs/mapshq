@@ -1,6 +1,8 @@
 # Synonyms, abbreviations and phonetic matching evaluation (#148)
 
-Evaluates managed Typesense synonym sets (`resources/search/synonyms/*.json`, applied via `buddy maps:synonyms:sync` through `@stacksjs/search-engine`'s Typesense 30 global synonym-set API, `stacksjs/stacks#3552`) alongside an optional phonetic key experiment.
+Evaluates the managed synonym sets (`resources/search/synonyms/*.json`) alongside an optional phonetic key experiment.
+
+**Since #253 the sets are applied when a query is read** (`otherSpelling` in `app/Search/Query/hypotheses.ts`): a query that holds one form is also searched with the other. They used to be pushed to Typesense by a command run by hand, which was never run on production and which no other engine could use. The same step searches an English possessive with and without its apostrophe (`kings road` and `king's road`), since the two are indexed as different words. The second search runs only for a query that has another spelling, and never beside a second reading for another reason: a query has at most two.
 
 ## Inventory: normalizer vs managed synonyms
 
@@ -16,7 +18,7 @@ Nothing in the managed synonym sets duplicates an unconditional normalizer rewri
 
 - **Synonym recall gain**: ambiguous title/prefix queries (`Dr Martin Luther King Blvd`, `Mt Vernon Ave`, `St Charles Ave`, `Centre St`, `Sankt Georg Strasse`, `Rue du Dr Roux`, `Via Dott. Rossi`, `Burgemeester de Vlugtlaan`) recover exact matches that single-edit typo tolerance misses (`dr`/`doctor`, `mlk`/`martin luther king`, `mt`/`mount` are 2–15 edits apart).
 - **Negative golden set** (`tests/golden/negative/negative.test.ts`): 0 false matches across unrelated street pairs (e.g., `Main Street` never matches `Mountain Street`, `Pine Road` never matches `Point Road`, `Baker Street` never matches `Barker Street` under strict unrelated-city/street negative checks).
-- **Latency impact**: Typesense expands short synonym sets (40 rules total across 6 languages) during query parsing in < 0.2 ms; p95 stays well inside the 50 ms budget.
+- **Latency impact** (measured with the Typesense sets): < 0.2 ms during query parsing. A query with another spelling now costs a second Tier 1 search instead, as any query with two readings does.
 
 ## Phonetic key experiment — decision: **DROP**
 
