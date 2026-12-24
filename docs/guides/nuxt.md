@@ -1,6 +1,6 @@
 # Nuxt address autocomplete (#120)
 
-Use MapsHQ in Nuxt 3 via a composable backed by `useRuntimeConfig().public.mapshqKey` (publishable key `mapshq_pk_*`) on the client and a private secret key on Nitro server routes.
+Use MapsHQ in Nuxt via a composable backed by `useRuntimeConfig().public.mapshqKey` (publishable key `mapshq_pk_*`) on the client and a private secret key on Nitro server routes.
 
 ## Install
 
@@ -10,7 +10,7 @@ bun add @mapshq/sdk
 
 ## Example composable
 
-This is [`examples/nuxt/useMapsHQAddress.ts`](../../examples/nuxt/useMapsHQAddress.ts).
+This is [`examples/nuxt/app/composables/useMapsHQAddress.ts`](../../examples/nuxt/app/composables/useMapsHQAddress.ts).
 
 ```ts
 import type { Place } from '@mapshq/sdk'

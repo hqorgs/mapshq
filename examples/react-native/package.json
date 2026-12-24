@@ -1,0 +1,23 @@
+{
+  "name": "mapshq-example-react-native",
+  "private": true,
+  "scripts": {
+    "build": "tsc && npm run bundle -- --platform ios --bundle-output dist/index.ios.js && npm run bundle -- --platform android --bundle-output dist/index.android.js",
+    "bundle": "node -e \"require('fs').mkdirSync('dist', { recursive: true })\" && react-native bundle --dev false --entry-file index.js"
+  },
+  "dependencies": {
+    "@mapshq/sdk": "^0.1.0",
+    "react": "^19.2.0",
+    "react-native": "^0.89.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@react-native-community/cli": "^21.1.2",
+    "@react-native/community-cli-plugin": "^0.89.1",
+    "@react-native/babel-preset": "^0.89.1",
+    "@react-native/metro-config": "^0.89.1",
+    "@react-native/typescript-config": "^0.89.1",
+    "@types/react": "^19.2.0",
+    "typescript": "^6.0.0"
+  }
+}

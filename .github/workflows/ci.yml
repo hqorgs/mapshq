@@ -103,9 +103,9 @@ jobs:
         # template expressions against the same app types.
         run: bun run typecheck:views
 
-      - name: Typecheck packages and examples
-        # The SDK, CLI, MCP server, drop-in and every documented example, and
-        # the SDK's response types against the server's.
+      - name: Typecheck packages
+        # The SDK, CLI, MCP server and drop-in, the SDK readme's example, and the
+        # SDK's response types against the server's. examples.yml builds the examples.
         run: bun run typecheck:packages
 
   test:

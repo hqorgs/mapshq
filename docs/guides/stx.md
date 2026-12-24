@@ -4,7 +4,7 @@ Integrate MapsHQ into an stx template using stx signals (`state`, `@input`, `@cl
 
 ## Example template
 
-This is [`examples/stx/address-form.stx`](../../examples/stx/address-form.stx).
+This is [`examples/stx/pages/address-form.stx`](../../examples/stx/pages/address-form.stx).
 
 ```html
 <script client>
@@ -62,7 +62,7 @@ async function pick(place: Place) {
     </li>
   </ul>
   <p :if="error()" role="alert" class="text-sm">{{ error() }}</p>
-  <p :if="chosen()" class="text-sm">{{ chosen().properties.city }}, {{ chosen().properties.postcode }}</p>
+  <p :if="chosen()" class="text-sm">{{ chosen()?.properties?.city }}, {{ chosen()?.properties?.postcode }}</p>
 </section>
 ```
 

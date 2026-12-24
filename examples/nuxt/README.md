@@ -1,3 +1,3 @@
-# Nuxt 3 Composable
+# Nuxt Composable
 
-Drop `useMapsHQAddress.ts` into `composables/` and set `NUXT_PUBLIC_MAPSHQ_KEY=mapshq_pk_your_key` in your environment.
+Copy `app/composables/useMapsHQAddress.ts` into your own `app/composables/` and set `NUXT_PUBLIC_MAPSHQ_KEY=mapshq_pk_your_key` in your environment.

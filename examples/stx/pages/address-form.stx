@@ -53,5 +53,5 @@ async function pick(place: Place) {
     </li>
   </ul>
   <p :if="error()" role="alert" class="text-sm">{{ error() }}</p>
-  <p :if="chosen()" class="text-sm">{{ chosen().properties.city }}, {{ chosen().properties.postcode }}</p>
+  <p :if="chosen()" class="text-sm">{{ chosen()?.properties?.city }}, {{ chosen()?.properties?.postcode }}</p>
 </section>

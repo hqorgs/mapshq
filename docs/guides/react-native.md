@@ -42,7 +42,7 @@ export function AddressInput({ token, countries, proximity, onSelect }: AddressI
       return
     }
     const { signal } = request.current = new AbortController()
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await new Promise<void>(resolve => setTimeout(resolve, 150))
     if (signal.aborted) return
     try {
       const { results } = await session.suggest({ q: text, countries, proximity, limit: 5 }, { signal })

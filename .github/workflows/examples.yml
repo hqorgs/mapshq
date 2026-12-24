@@ -16,3 +16,5 @@ jobs:
       - run: bun test tests/feature/sdk-cli-mcp.test.ts
       # Packs the SDK, the CLI and the MCP server, and runs them in Node as a customer would (#235).
       - run: bun test tests/packages/packed.test.ts
+      # Each example, copied out and built with its framework's own tools against the packed SDK.
+      - run: bun run build:examples

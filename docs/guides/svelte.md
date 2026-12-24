@@ -17,15 +17,18 @@ This is [`examples/svelte/AddressAutocomplete.svelte`](../../examples/svelte/Add
   import type { Coordinates, Place } from '@mapshq/sdk'
   import { createClient } from '@mapshq/sdk'
 
-  export let apiKey: string
-  export let countries: string[] | undefined = undefined
-  export let proximity: Coordinates | undefined = undefined
-  export let onSelect: (place: Place) => void = () => {}
+  interface Props {
+    apiKey: string
+    countries?: string[]
+    proximity?: Coordinates
+    onSelect?: (place: Place) => void
+  }
+  const { apiKey, countries, proximity, onSelect }: Props = $props()
 
-  const session = createClient({ key: apiKey }).session()
-  let query = ''
-  let places: Place[] = []
-  let error = ''
+  const session = $derived(createClient({ key: apiKey }).session())
+  let query = $state('')
+  let places = $state<Place[]>([])
+  let error = $state('')
   let request: AbortController | undefined
 
   async function search() {
@@ -53,7 +56,7 @@ This is [`examples/svelte/AddressAutocomplete.svelte`](../../examples/svelte/Add
     places = []
     try {
       // Ends the session: every keystroke and this call are billed as one.
-      onSelect(place.id ? (await session.retrieve(place.id)).results[0] : place)
+      onSelect?.(place.id ? (await session.retrieve(place.id)).results[0] : place)
     }
     catch (cause) {
       error = (cause as Error).message
@@ -61,10 +64,10 @@ This is [`examples/svelte/AddressAutocomplete.svelte`](../../examples/svelte/Add
   }
 </script>
 
-<input type="text" autocomplete="off" aria-label="Address" bind:value={query} on:input={search} />
+<input type="text" autocomplete="off" aria-label="Address" bind:value={query} oninput={search} />
 <ul>
   {#each places as place (place.id ?? place.text)}
-    <li><button type="button" on:click={() => pick(place)}>{place.text}</button></li>
+    <li><button type="button" onclick={() => pick(place)}>{place.text}</button></li>
   {/each}
 </ul>
 {#if error}<p role="alert">{error}</p>{/if}

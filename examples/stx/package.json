@@ -1,0 +1,17 @@
+{
+  "name": "mapshq-example-stx",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --bun stx dev",
+    "build": "bun --bun stx typecheck 'pages/**/*.stx' && bun --bun stx build"
+  },
+  "dependencies": {
+    "@mapshq/sdk": "^0.1.0",
+    "@stacksjs/stx": "^0.2.1078"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "typescript": "^7.1.2"
+  }
+}

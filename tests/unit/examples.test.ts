@@ -8,17 +8,17 @@ const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8')
 /** The example each guide in `docs/guides/` shows. */
 const SHOWN: Record<string, string> = {
   'html': 'examples/html-form/index.html',
-  'nuxt': 'examples/nuxt/useMapsHQAddress.ts',
+  'nuxt': 'examples/nuxt/app/composables/useMapsHQAddress.ts',
   'react': 'examples/react/AddressAutocomplete.tsx',
   'react-native': 'examples/react-native/AddressInput.tsx',
   'server': 'examples/bun-server/index.ts',
   'solid': 'examples/solid/AddressAutocomplete.tsx',
-  'stx': 'examples/stx/address-form.stx',
+  'stx': 'examples/stx/pages/address-form.stx',
   'svelte': 'examples/svelte/AddressAutocomplete.svelte',
   'vue': 'examples/vue/AddressAutocomplete.vue',
 }
 
-/** `bun run typecheck:packages` compiles the examples, so a guide that carries one word for word is checked too. */
+/** `bun run build:examples` builds the examples, so a guide that carries one word for word is checked too. */
 describe('framework guides (#120) and examples (#194)', () => {
   it.each(Object.entries(SHOWN))('docs/guides/%s.md shows %s as it is', (guide, example) => {
     expect(read(`docs/guides/${guide}.md`)).toContain(`\n${read(example).trimEnd()}\n\`\`\``)
