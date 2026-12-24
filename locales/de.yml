@@ -41,6 +41,7 @@ nav:
 header:
   main_nav: 'Hauptnavigation'
   sign_in: 'Anmelden'
+  dashboard: 'Dashboard'
   open_menu: 'Menü öffnen'
   menu: 'Menü'
   close_menu: 'Menü schließen'

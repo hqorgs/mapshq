@@ -7,10 +7,15 @@
   button; links marked `wide` join the bar only from 1280 px, and until then
   the menu button stays, so they are always one tap away.
 
+  Someone signed in gets one link to their dashboard in place of signing in
+  and signing up. That needs no script: a request with a session cookie is
+  rendered for its visitor and never kept (config/server.ts `cache`).
+
   Text is in `locales/*.yml` (#130). The language picker is `#lang-picker`,
   which `buddy serve` wires from site.config.ts: each button goes to the same
   page in its locale. --}}
 <script server>
+import { optionalRequestUser } from '@stacksjs/auth/middleware'
 import { featureFamiliesFor } from '~/resources/data/features'
 import { marketingLinks } from '~/resources/data/navigation'
 import { locales, translator } from '~/app/Support/i18n'
@@ -24,6 +29,9 @@ export const links = marketingLinks.map(link => ({
   text: link.key ? tr.t(link.key) : link.label,
   current: active !== '' && link.href === active,
 }))
+const serveRequest = typeof __stxServeContext === 'undefined' ? undefined : __stxServeContext?.request
+const visitor = serveRequest ? await optionalRequestUser(serveRequest as never).catch(() => null) : null
+export const signedIn = Boolean(visitor?.id)
 export const featuresCurrent = active === '/features'
 export const featureFamilies = featureFamiliesFor(tr)
 export const languages = locales.map(code => ({
@@ -98,8 +106,12 @@ const menuOpen = state(false)
         @endforeach
       </div>
       <ThemeToggle variant="button" :label="tr.t('theme.label')" :themeLabel="tr.t('theme.current')" :lightLabel="tr.t('theme.light')" :darkLabel="tr.t('theme.dark')" :systemLabel="tr.t('theme.system')" />
+      @if(signedIn)
+      <a href="/dashboard" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors">{{ tr.t('header.dashboard') }}</a>
+      @else
       <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm whitespace-nowrap hover:text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
       <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors">{{ tr.t('common.get_key') }}</a>
+      @endif
       <button
         type="button"
         class="inline-flex xl:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control"
@@ -120,8 +132,12 @@ const menuOpen = state(false)
         <a href="{{ link.href }}" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control" @if(link.current)aria-current="page"@endif>{{ link.text }}</a>
       @endforeach
       <hr class="my-3 border-line">
+      @if(signedIn)
+      <a href="/dashboard" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover rounded-control">{{ tr.t('header.dashboard') }}</a>
+      @else
       <a href="/login" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control">{{ tr.t('header.sign_in') }}</a>
       <a href="/register" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover rounded-control">{{ tr.t('common.get_key') }}</a>
+      @endif
     </nav>
   </Drawer>
 </header>

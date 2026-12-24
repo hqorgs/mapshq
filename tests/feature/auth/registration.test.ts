@@ -103,11 +103,13 @@ describe('signing up (#71)', () => {
   let user: any
   let teamId: number
   let link = ''
+  let cookie = ''
 
   it('creates the account with a personal team, a first project and a verification mail', async () => {
     const res = await signup(email)
     expect(res.status).toBe(200)
     expect(res.headers.get('set-cookie') ?? '').toContain('auth-token=')
+    cookie = res.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
 
     user = await User.where('email', email).first()
     expect(user).toBeTruthy()
@@ -127,6 +129,21 @@ describe('signing up (#71)', () => {
     expect(link).not.toBe('')
     // The mail names the site, which must pass the link on to the API (#258).
     expect(server.proxy.prefixes.some(prefix => link.startsWith(prefix))).toBe(true)
+  })
+
+  it('turns the site header into a way back to the dashboard, for this visitor only', async () => {
+    const header = async (headers: Record<string, string>): Promise<string> => {
+      const request = new Request('http://mapshq.test/pricing', { headers })
+      const html = await renderTemplate('resources/views/pricing.stx', { options: await loadStxConfig(process.cwd()), context: { __stxServeContext: { url: request.url, path: '/pricing', search: '', host: 'mapshq.test', cookieHeader: headers.cookie ?? '', cookies: {}, ip: '', locale: null, params: {}, method: 'GET', request } } })
+      return html.slice(html.indexOf('<header'), html.indexOf('</header>'))
+    }
+
+    const mine = await header({ cookie })
+    expect(mine).toContain('href="/dashboard"')
+    expect(mine).not.toContain('href="/login"')
+    const theirs = await header({})
+    expect(theirs).toContain('href="/login"')
+    expect(theirs).not.toContain('href="/dashboard"')
   })
 
   it('signs up a second person with the same name, whose personal team has the same name', async () => {
