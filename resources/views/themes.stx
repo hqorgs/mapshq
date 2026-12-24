@@ -13,8 +13,8 @@ import { listGalleryThemes } from '~/app/Themes/catalog'
 // Its words change without a deploy, so no render is kept (config/server.ts `cache`).
 definePageMeta({ cache: false })
 
-const pageTitle = 'Map Themes — Built-in, Snazzy Maps & Community Studio'
-const pageDescription = 'Explore, preview, remix, vote on, and publish custom ts-maps themes — including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
+const pageTitle = 'Map Themes: Built-in, Snazzy Maps & Community Studio'
+const pageDescription = 'Explore, preview, remix, vote on, and publish custom ts-maps themes, including popular Snazzy Maps classics with crisp waterways and 3D buildings.'
 const navActive = '/themes'
 const canonicalPath = '/themes'
 const englishOnly = true
@@ -644,7 +644,7 @@ function importSnazzyIntoStudio(): void {
   paletteDraft.set(next)
   if (formCategory() === 'community')
     formCategory.set('snazzy')
-  snazzyFeedback.set(`Applied ${applied} colour token${applied === 1 ? '' : 's'} from Snazzy Maps JSON — preview updated live.`)
+  snazzyFeedback.set(`Applied ${applied} colour token${applied === 1 ? '' : 's'} from Snazzy Maps JSON. The preview is up to date.`)
   livePreviewDraft()
 }
 
@@ -754,7 +754,7 @@ onMount(() => {
     const savedDraft = loadStudioDraft()
     if (savedDraft) {
       applyDraftToStudio(savedDraft)
-      notice.set('Restored your theme draft — click Publish when ready.')
+      notice.set('Restored your theme draft. Click Publish when ready.')
     }
   }
   else if (studioParam === 'new') {
@@ -795,7 +795,7 @@ onDestroy(() => {
       <p class="font-semibold text-accent text-xs tracking-wider uppercase">ts-maps Theme Gallery &amp; Studio</p>
       <h1 class="mt-2 font-semibold text-3xl text-fg tracking-tight sm:text-4xl">Beautiful map themes, ready in one line</h1>
       <p class="mt-2.5 text-fg-muted text-sm sm:text-base leading-relaxed">
-        Preview built-in presets, Snazzy Maps classics, and community palettes live — or open the split-screen Studio to remix, import Snazzy JSON, and publish your own.
+        Preview built-in presets, Snazzy Maps classics, and community palettes live, or open the split-screen Studio to remix, import Snazzy JSON, and publish your own.
       </p>
     </div>
     <div class="flex flex-wrap gap-2 items-center">
@@ -1089,7 +1089,7 @@ onDestroy(() => {
       </div>
 
       <p :if="!isSignedIn()" class="mt-3 px-3 py-2 text-fg-muted text-xs bg-surface border border-line rounded-control">
-        Preview freely right now — when you click <strong class="text-fg">Sign in to publish</strong>, we'll save your draft and bring you right back here.
+        Preview freely right now. When you click <strong class="text-fg">Sign in to publish</strong>, we'll save your draft and bring you right back here.
       </p>
 
       <p :if="studioError()" role="alert" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ studioError() }}</p>
@@ -1361,7 +1361,7 @@ onDestroy(() => {
       >
         <option value="votes">Top voted</option>
         <option value="newest">Newest</option>
-        <option value="name">Name (A–Z)</option>
+        <option value="name">Name (A to Z)</option>
       </select>
     </div>
   </div>

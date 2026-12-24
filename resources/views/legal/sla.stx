@@ -35,7 +35,7 @@ const englishOnly = true
 
   <h2 class="mb-2 font-semibold text-fg text-xl">2. Automatic Credit Schedule</h2>
   <p class="mb-4 text-fg-muted text-sm">
-    Credits are calculated monthly by <code>ComputeSlaJob</code> and applied automatically to the next invoice — no manual claim ticket required:
+    Credits are calculated monthly by <code>ComputeSlaJob</code> and applied automatically to the next invoice. You don't need to file a claim:
   </p>
   <ul class="pl-5 space-y-1 list-disc text-fg-muted text-sm">
     <li>Up to 0.5% below target: <strong>10% credit</strong></li>

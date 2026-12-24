@@ -497,7 +497,7 @@ security:
   hosting_residency_body: 'Projects pinned to EU residency are served exclusively from eu.api.mapshq.org (eu-central-1) and refused on global hosts.'
   privacy_title: '2. Data Flow & Privacy Retention'
   privacy_zero_label: 'Zero Raw Query Storage:'
-  privacy_zero_body: 'Geocoding search text is never logged verbatim — only a keyed one-way hash, length, and token shape.'
+  privacy_zero_body: 'Geocoding search text is never logged verbatim. We keep only a keyed one-way hash, its length and its token shape.'
   privacy_retention_label: 'Retention Windows:'
   privacy_retention_body: 'Request logs are pruned after {requestLogsDays} days, batch files after {batchFilesDays} days, audit logs after {auditLogDays} days, and geofence subject states after {geofenceDays} days.'
   privacy_access_label: 'Access Control:'
