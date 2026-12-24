@@ -10,4 +10,8 @@ export default defineProfile({
   openingTypes: { c: 'calle' },
   // The register writes PASEO GRACIA and CALLE MALLORCA for Passeig de Gràcia and Carrer de Mallorca.
   optionalWords: { between: ['de', 'del', 'd'] },
+  townNames: {
+    Sevilla: ['Seville'],
+    Zaragoza: ['Saragossa'],
+  },
 })

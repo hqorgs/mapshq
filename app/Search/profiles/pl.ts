@@ -8,4 +8,8 @@ export default defineProfile({
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
   optionalWords: { openingType: 'ul' },
+  townNames: {
+    'Kraków': ['Cracow'],
+    Warszawa: ['Warsaw'],
+  },
 })

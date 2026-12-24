@@ -9,4 +9,8 @@ export default defineProfile({
   registryNumbers: true,
   template: '{street} {number}, {postcode} {city}',
   optionalWords: { openingType: 'ul' },
+  townNames: {
+    'Plzeň': ['Pilsen'],
+    Praha: ['Prague'],
+  },
 })

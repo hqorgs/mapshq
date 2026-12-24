@@ -31,6 +31,8 @@ export interface Token {
   index: number
   /** The last token of an input that does not end in whitespace or a comma: still being typed. */
   partial: boolean
+  /** A letter written as part of the word after it (`'s-Gravenhage`), so never a house number's. */
+  opensName?: boolean
 }
 
 export interface TokenizedQuery {

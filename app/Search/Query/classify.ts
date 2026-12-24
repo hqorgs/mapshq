@@ -188,7 +188,8 @@ function joinHouseNumber(a: Token, b: Token | undefined, profile: CountryProfile
   const suffixWord = b.shape === 'word' && profile.numberSuffixes.has(b.text)
   // A lone letter after the number is a suffix only where the number follows the street;
   // in number-first countries it starts the street (`12 N Main St`).
-  const letter = b.shape === 'word' && LETTER.test(b.text) && profile.numberPosition === 'last'
+  // The `'s` of `'s-Hertogenbosch` opens the town's name.
+  const letter = b.shape === 'word' && !b.opensName && LETTER.test(b.text) && profile.numberPosition === 'last'
     && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
   if (!fraction && !suffixWord && !letter)
     return undefined

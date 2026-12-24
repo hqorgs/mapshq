@@ -8,4 +8,13 @@ export default defineProfile({
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
   openingTypes: { r: 'rue' },
+  townNames: {
+    Basel: ['Basle', 'Bâle'],
+    Bern: ['Berne'],
+    Fribourg: ['Freiburg'],
+    'Genève': ['Geneva', 'Genf', 'Ginevra'],
+    Luzern: ['Lucerne'],
+    'Neuchâtel': ['Neuenburg'],
+    Sion: ['Sitten'],
+  },
 })

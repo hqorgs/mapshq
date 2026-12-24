@@ -64,4 +64,7 @@ export default defineProfile({
     yuc: 'yucatan',
     zac: 'zacatecas',
   },
+  townNames: {
+    'Ciudad de México': ['Mexico City'],
+  },
 })

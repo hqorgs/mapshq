@@ -178,6 +178,27 @@ describe('query-side canonicalization', () => {
     expect(buildHypotheses('hauptstr. a 4 berlin', { countries: ['DE'] })[0]!.search.text).not.toContain('a 4')
   })
 
+  it('also searches a town by the name its register has', () => {
+    const second = (country: string, q: string) => buildHypotheses(q, { countries: [country] })[1]
+    expect(second('NL', 'kerkstraat 10 den haag')).toMatchObject({ reason: 'other-spelling', search: { text: 'kerk str s gravenhage' }, houseNumber: { number: '10', suffix: '' } })
+    expect(second('NL', 'kerkstraat 10, 2514 KP Den Haag ')!.search.text).toBe('kerk str 2514kp s gravenhage')
+    expect(second('IT', 'via condotti 10 rome')!.search.text).toBe('via condotti roma')
+    expect(second('IT', 'via venice 5 milan')!.search.text).toBe('via venice milano')
+    expect(second('CH', 'rue du rhone 10 geneva')!.search.text).toBe('rue du rhone geneve')
+    expect(second('MX', 'avenida juarez 50 mexico city')!.search.text).toBe('ave juarez ciudad de mexico')
+    // Not the word that opens the line, a part of one, another country's town or one still being typed.
+    for (const [country, q] of [['NL', 'den haag'], ['NL', 'den haagstraat 5 heerlen'], ['US', 'main street 10 rome'], ['AT', 'mariahilfer strasse 10 vien']] as const)
+      expect(second(country, q), q).toBeUndefined()
+  })
+
+  it('never reads the letter that opens a town as part of the house number', () => {
+    const first = (q: string) => buildHypotheses(q, { countries: ['NL'] })[0]!
+    for (const q of ["hinthamerstraat 10 's-hertogenbosch", 'hinthamerstraat 10 s-hertogenbosch', 'hinthamerstraat 10 ’s-hertogenbosch'])
+      expect(first(q), q).toMatchObject({ houseNumber: { number: '10', suffix: '' }, search: { text: 'hinthamer str s hertogenbosch' } })
+    expect(first("dorpsstraat 5 't harde").houseNumber).toEqual({ number: '5', suffix: '' })
+    expect(first('damrak 12 a amsterdam').houseNumber).toEqual({ number: '12', suffix: 'a' })
+  })
+
   it('searches a Mexican state by its name when its short form is typed (#249)', () => {
     const text = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.search.text
     expect(text('avenida juarez 50 cdmx')).toBe('ave juarez ciudad de mexico')

@@ -7,4 +7,7 @@ export default defineProfile({
   languages: ['de'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  townNames: {
+    Wien: ['Vienna'],
+  },
 })

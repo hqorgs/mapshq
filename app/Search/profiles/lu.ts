@@ -8,4 +8,7 @@ export default defineProfile({
   numberPosition: 'first',
   template: '{number} {street} {unit}, {postcode} {city}',
   openingTypes: { r: 'rue' },
+  townNames: {
+    Luxembourg: ['Luxemburg', 'Lëtzebuerg'],
+  },
 })

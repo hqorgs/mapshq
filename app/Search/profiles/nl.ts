@@ -7,4 +7,8 @@ export default defineProfile({
   languages: ['nl'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  townNames: {
+    "'s-Gravenhage": ['Den Haag', 'The Hague'],
+    "'s-Hertogenbosch": ['Den Bosch'],
+  },
 })

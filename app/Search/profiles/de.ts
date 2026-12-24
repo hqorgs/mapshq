@@ -14,4 +14,11 @@ export default defineProfile({
   cityRegions: CITY_STATES,
   // Berlin's register names the district (`Mitte`) and never the city.
   townName: (name, within) => CITY_STATES[within?.region ?? ''] ?? name,
+  townNames: {
+    Braunschweig: ['Brunswick'],
+    Hannover: ['Hanover'],
+    'Köln': ['Cologne'],
+    'München': ['Munich'],
+    'Nürnberg': ['Nuremberg'],
+  },
 })

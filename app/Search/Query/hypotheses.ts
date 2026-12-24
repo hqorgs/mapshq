@@ -451,14 +451,28 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
 /** Shortest word whose last `s` is read as a possessive: `kings`, not `gas`. */
 const MIN_POSSESSIVE = 5
 
+/** The search text with its town as the register names it (`CountryProfile.townNames`), or undefined. Never the word that opens it: that is the street's. */
+function withRegisterTown(text: string, profile: CountryProfile): string | undefined {
+  let found: { at: number, other: string, town: string } | undefined
+  for (const [other, town] of profile.townNames) {
+    const at = `${text} `.lastIndexOf(` ${other} `)
+    if (at > 0 && (!found || at > found.at))
+      found = { at, other, town }
+  }
+  return found && `${text.slice(0, found.at)} ${found.town}${text.slice(found.at + 1 + found.other.length)}`
+}
+
 /**
- * The search text with one name in its other spelling, or undefined: a
- * managed synonym (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`),
- * or, in English, a possessive with and without its apostrophe. `King's Road`
- * is indexed as `king s rd` and `Kings Road` as `kings rd`, and people write
- * either for both.
+ * The search text with one name in its other spelling, or undefined: a town
+ * by its everyday name (`den haag` for `s gravenhage`), a managed synonym
+ * (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`), or, in English,
+ * a possessive with and without its apostrophe. `King's Road` is indexed as
+ * `king s rd` and `Kings Road` as `kings rd`, and people write either for both.
  */
 export function otherSpelling(text: string, profile: CountryProfile): string | undefined {
+  const town = withRegisterTown(text, profile)
+  if (town)
+    return town
   const words = text.split(' ')
   for (const forms of synonymsFor(profile.languages)) {
     for (const form of forms) {

@@ -58,6 +58,13 @@ export interface CountryProfile {
    * type "cdmx". The query is searched by the name.
    */
   readonly regionShortForms: ReadonlyMap<string, string>
+  /**
+   * Towns people also call by another name than the country's register does:
+   * the other name to the register's, both folded. In the Netherlands `den haag`
+   * is `s gravenhage`, in Italy `rome` is `roma`. A query is also searched with
+   * the register's name (`otherSpelling`), where the town follows a street.
+   */
+  readonly townNames: ReadonlyMap<string, string>
   /** Some streets are blocks named by a letter and a number, the house number after a comma: Mannheim's `K1, 5`, recorded as the street `K 1` (#250). */
   readonly blockStreets: boolean
   /** One-letter street types that open a line, to their canonical form: Spain's `C/ Mayor`, Italy's `V. Dante`. A letter anywhere else is a letter. */
@@ -126,6 +133,8 @@ export interface ProfileDefinition {
   regions?: Record<string, string>
   /** See `CountryProfile.regionShortForms`. */
   regionShortForms?: Record<string, string>
+  /** See `CountryProfile.townNames`, here by the register's name. */
+  townNames?: Record<string, string[]>
   /** See `CountryProfile.blockStreets`. */
   blockStreets?: boolean
   /** See `CountryProfile.openingTypes`. */
@@ -214,6 +223,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regions,
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
+    townNames: new Map(Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))),
     blockStreets: def.blockStreets ?? false,
     openingTypes: new Map(Object.entries(def.openingTypes ?? {})),
     optionalWords: { between: new Set(def.optionalWords?.between ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
