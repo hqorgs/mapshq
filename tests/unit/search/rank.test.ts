@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { agreementOf, isNamedCity, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
+import { agreementOf, isNamedCity, linkWordsLeftOut, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -187,6 +187,36 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     expect(phraseInQuery(['northampton'], 'north')).toBe(false)
     expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['dorchester', 'boston'], display: { locality: 'Dorchester' } })).toBe(0.75)
     expect(agreementOf(['49', 'church', 'street', 'boston'], { name: 'church street', locality: ['boston'], display: { locality: 'Boston' } })).toBe(1)
+  })
+})
+
+describe('a street named without its small words', () => {
+  const asked = (q: string, name: string, country: string): boolean => linkWordsLeftOut(q.split(' '), name, country)
+
+  it('counts the name when only small words are missing, on either side', () => {
+    expect(asked('via portici 10 bolzano', 'via dei portici', 'IT')).toBe(true)
+    expect(asked('rue paix paris', 'rue de la paix', 'FR')).toBe(true)
+    expect(asked('rue de paix paris', 'rue de la paix', 'FR')).toBe(true)
+    expect(asked('laan meerdervoort 100 den haag', 'laan van meerdervoort', 'NL')).toBe(true)
+    expect(asked('rua flores porto', 'rua das flores', 'PT')).toBe(true)
+    expect(asked('passeig de gracia barcelona', 'passeig gracia', 'ES')).toBe(true)
+  })
+
+  it('leaves alone names that differ in anything else', () => {
+    expect(asked('via portici merano', 'via portici', 'IT')).toBe(false)
+    // The missing word is part of the name, the city is still being typed, the words are another language's.
+    expect(asked('rue republique lyon', 'rue de lyon', 'FR')).toBe(false)
+    expect(asked('rue pa', 'rue de la paix', 'FR')).toBe(false)
+    expect(asked('avenue americas', 'avenue of the americas', 'US')).toBe(false)
+    expect(asked('via portici', 'via dei portici', 'GB')).toBe(false)
+  })
+
+  it('puts Via dei Portici in Bolzano above Via Portici in Merano, in the province of Bolzano', () => {
+    const merano = hit('merano', 1, { name: 'via portici', name_alt: [], country: 'IT', locality: ['merano', 'bolzano'], display: { street: 'Via Portici', locality: 'Merano' }, importance: 616_370 })
+    const bolzano = hit('bolzano', 1, { name: 'via dei portici', name_alt: [], country: 'IT', locality: ['bolzano'], display: { street: 'Via dei Portici', locality: 'Bolzano' }, importance: 553_477 })
+    const first = (queryText: string): string => rank([{ hit: merano }, { hit: bolzano }], { limit: 2, queryText })[0]!.id
+    expect(first('via portici bolzano')).toBe('bolzano')
+    expect(first('via portici merano')).toBe('merano')
   })
 })
 

@@ -28,7 +28,7 @@ import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
-import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -217,6 +217,25 @@ export function typeLeftOut(words: readonly string[], name: string, country: str
   return phraseInQuery(words, core.join(' '), core.length)
 }
 
+/**
+ * Whether the query names the street in full but for its small words: "via
+ * portici bolzano" is Via dei Portici, "rue paix paris" Rue de la Paix. The
+ * other way round too ("passeig de gracia" is registered without its `de`).
+ * A name's first word always counts, and the rest has to be typed out: what
+ * is still being typed may be the city.
+ */
+export function linkWordsLeftOut(words: readonly string[], name: string, country: string): boolean {
+  const links = linkWordsOf(profileFor(country)?.languages ?? [])
+  if (!links.size)
+    return false
+  const parts = name.split(' ')
+  const core = parts.filter((part, i) => i === 0 || !links.has(part))
+  const asked = words.filter(word => !links.has(word))
+  if (core.length < 2 || (core.length === parts.length && asked.length === words.length))
+    return false
+  return phraseInQuery(asked, core.join(' '), core.length)
+}
+
 /** Whether the document's name, or an alternative name, is a phrase of the query as written. */
 function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt'>): boolean {
   return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
@@ -225,7 +244,8 @@ function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document']
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
  * (or an alternative name) as a phrase of the query (`nameInQuery`), its
- * street type left out or not (`typeLeftOut`), half for the query
+ * street type or its small words left out or not (`typeLeftOut`,
+ * `linkWordsLeftOut`), half for the query
  * naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  * A place is its own locality, by any of its names: "new york" names New York
@@ -239,7 +259,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       return 1
     score += 0.5
   }
-  else if (doc.country && doc.kind !== 'place' && [doc.name, ...(doc.name_alt ?? [])].some(n => typeLeftOut(words, n, doc.country!))) {
+  else if (doc.country && doc.kind !== 'place' && [doc.name, ...(doc.name_alt ?? [])].some(n => typeLeftOut(words, n, doc.country!) || linkWordsLeftOut(words, n, doc.country!))) {
     score += 0.5
   }
   const localities = doc.locality ?? []
