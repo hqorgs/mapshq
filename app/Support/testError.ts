@@ -27,9 +27,26 @@ export interface TestErrorReceipt {
   bughq: boolean
 }
 
+/** What a BugHQ search finds one test by. */
+function testMarker(now: Date): string {
+  return `maps-test-${now.toISOString().replace(/\D/g, '').slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}`
+}
+
+/**
+ * Queue a job that fails on purpose. A worker takes it, so this proves the
+ * worker's own path to BugHQ: the marker shows up there once the job's only
+ * attempt has failed, with the job's name, id and queue.
+ */
+export async function queueTestError(now: Date = new Date()): Promise<string> {
+  const marker = testMarker(now)
+  const { default: ReportTestErrorJob } = await import('../Jobs/ReportTestErrorJob')
+  await ReportTestErrorJob.dispatch({ marker })
+  return marker
+}
+
 /** Send one test error to every attached reporter and wait until they have delivered it. */
 export async function sendTestError(now: Date = new Date()): Promise<TestErrorReceipt> {
-  const marker = `maps-test-${now.toISOString().replace(/\D/g, '').slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}`
+  const marker = testMarker(now)
   const names = reporters().map(reporter => reporter.name)
   const release = String(config.monitoring?.bughq?.release ?? '').trim() || null
 

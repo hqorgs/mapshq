@@ -10,7 +10,7 @@ import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { errorContext } from '../../app/Support/mapsKeyContext'
 import { forbiddenFieldsIn } from '../../app/Support/privacy'
 import { resetRequestLog } from '../../app/Support/requestLog'
-import { MapsTestError, sendTestError } from '../../app/Support/testError'
+import { MapsTestError, queueTestError, sendTestError } from '../../app/Support/testError'
 import { freshBillingState } from '../fixtures/billing'
 import { featureProject, testKey } from '../fixtures/keys'
 
@@ -50,6 +50,20 @@ describe('error reporting (#100)', () => {
     expect(events[0]!.error.message).toContain(receipt.marker)
     expect(events[0]!.context).toMatchObject({ test: true, marker: receipt.marker })
     expect(forbiddenFieldsIn(events[0]!.context)).toEqual([])
+  })
+
+  it('queues a job that fails with a marker of its own', async () => {
+    const { default: ReportTestErrorJob } = await import('../../app/Jobs/ReportTestErrorJob')
+    const dispatched = spyOn(ReportTestErrorJob, 'dispatch').mockResolvedValue(undefined as never)
+    try {
+      const marker = await queueTestError(new Date('2026-12-08T09:30:00Z'))
+      expect(marker).toMatch(/^maps-test-20261208093000-[0-9a-f]{8}$/)
+      expect(dispatched).toHaveBeenCalledWith({ marker })
+      await expect(ReportTestErrorJob.handle({ marker })).rejects.toThrow(marker)
+    }
+    finally {
+      dispatched.mockRestore()
+    }
   })
 
   it('says whether BugHQ was one of the reporters', async () => {

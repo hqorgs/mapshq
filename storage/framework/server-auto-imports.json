@@ -213,6 +213,7 @@
     "RemindCapacityReviewJob": true,
     "RemindCompareReviewJob": true,
     "ReportOverageJob": true,
+    "ReportTestErrorJob": true,
     "RequestStat": true,
     "RequestWindow": true,
     "ResumeSleepingWorkflowsJob": true,

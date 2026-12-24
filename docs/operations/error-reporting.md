@@ -60,6 +60,9 @@ the marker to search for and the reporters it reached, and exits non-zero if Bug
 them. The error should be in BugHQ within a minute, tagged with the release. Locally it reaches
 only the database reporter and exits 1, which is expected.
 
+`./buddy maps:test-error --job` queues a job that fails on purpose instead. A worker runs it, so the
+marker in BugHQ proves the workers report too, with the job's name, id and queue.
+
 Then the browser side (#101): open `/admin/browser-error` as staff and press both buttons. One
 throws an uncaught error, the other leaves a promise rejected. Search BugHQ for the marker the page
 shows: both events should have a source-mapped stack trace and the release. The page says so when

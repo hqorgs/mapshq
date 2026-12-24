@@ -155,9 +155,10 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/jobs.ts` | `PruneQuarantinedFilesJob`, `PruneQueryLogsJob`, `PruneRetainedDataJob`, `PruneWebhookDeliveriesJob`, `PublishEdgeKeysJob` |
 | `auto-imports/jobs.ts` | `PublishReleaseJob`, `PublishScheduledPagesJob`, `PublishTileKeysJob`, `PurgeCdnJob`, `ReapBuilderJob`, `ReconcileSubscriptionsJob` |
 | `auto-imports/jobs.ts` | `RefreshIndexJob`, `RefreshIpDatabaseJob`, `RefreshRegionExtractsJob`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob` |
-| `auto-imports/jobs.ts` | `RemindCapacityReviewJob`, `RemindCompareReviewJob`, `ReportOverageJob`, `ResumeSleepingWorkflowsJob`, `RollupDailyAnalyticsJob` |
-| `auto-imports/jobs.ts` | `ScanStagedUploadJob`, `ScanStorageFileJob`, `SendCampaignJob`, `SendEmailJob`, `SendNotificationJob`, `SendPasswordResetEmailJob` |
-| `auto-imports/jobs.ts` | `SendUsageNoticesJob`, `SendWelcomeEmail`, `StageSourceJob`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
+| `auto-imports/jobs.ts` | `RemindCapacityReviewJob`, `RemindCompareReviewJob`, `ReportOverageJob`, `ReportTestErrorJob`, `ResumeSleepingWorkflowsJob` |
+| `auto-imports/jobs.ts` | `RollupDailyAnalyticsJob`, `ScanStagedUploadJob`, `ScanStorageFileJob`, `SendCampaignJob`, `SendEmailJob`, `SendNotificationJob` |
+| `auto-imports/jobs.ts` | `SendPasswordResetEmailJob`, `SendUsageNoticesJob`, `SendWelcomeEmail`, `StageSourceJob`, `SyncSearchIndexJob` |
+| `auto-imports/jobs.ts` | `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
 Platform globals keep their built-in meaning. Import colliding app exports explicitly.

@@ -52,6 +52,7 @@ export { default as RefreshRegionExtractsJob } from '../../../app/Jobs/RefreshRe
 export { default as RemindCapacityReviewJob } from '../../../app/Jobs/RemindCapacityReviewJob'
 export { default as RemindCompareReviewJob } from '../../../app/Jobs/RemindCompareReviewJob'
 export { default as ReportOverageJob } from '../../../app/Jobs/ReportOverageJob'
+export { default as ReportTestErrorJob } from '../../../app/Jobs/ReportTestErrorJob'
 export { default as SendUsageNoticesJob } from '../../../app/Jobs/SendUsageNoticesJob'
 export { default as SendWelcomeEmail } from '../../../app/Jobs/SendWelcomeEmail'
 export { default as StageSourceJob } from '../../../app/Jobs/StageSourceJob'

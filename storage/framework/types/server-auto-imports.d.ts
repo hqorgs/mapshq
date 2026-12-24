@@ -300,6 +300,7 @@ declare global {
   const RemindCapacityReviewJob: typeof import('../../../app/Jobs/RemindCapacityReviewJob')['default']
   const RemindCompareReviewJob: typeof import('../../../app/Jobs/RemindCompareReviewJob')['default']
   const ReportOverageJob: typeof import('../../../app/Jobs/ReportOverageJob')['default']
+  const ReportTestErrorJob: typeof import('../../../app/Jobs/ReportTestErrorJob')['default']
   const SendUsageNoticesJob: typeof import('../../../app/Jobs/SendUsageNoticesJob')['default']
   const SendWelcomeEmail: typeof import('../../../app/Jobs/SendWelcomeEmail')['default']
   const StageSourceJob: typeof import('../../../app/Jobs/StageSourceJob')['default']
