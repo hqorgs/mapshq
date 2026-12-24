@@ -1,5 +1,5 @@
 import type { LogRecord } from '@stacksjs/types'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { Feature } from '@stacksjs/feature-flags'
 import { registerTransport } from '@stacksjs/logging'
@@ -139,10 +139,14 @@ describe('request logs (#102)', () => {
   it('says why a search was refused, without the query', async () => {
     const { index } = await suggestDeps()
     const failing = async (error: Error) => {
-      const search = spyOn(index, 'search').mockRejectedValue(error)
-      const response = await http.get('/v1/suggest', { query: { q: '77 refused avenue' }, headers })
-      search.mockRestore()
-      return response
+      // An own property over the class's method, so deleting it leaves the engine as it was.
+      index.search = async () => { throw error }
+      try {
+        return await http.get('/v1/suggest', { query: { q: '77 refused avenue' }, headers })
+      }
+      finally {
+        delete (index as { search?: unknown }).search
+      }
     }
     const response = await failing(new IndexTimeoutError('Typesense search had no slot free within 300 ms'))
     expect(response.status).toBe(503)
