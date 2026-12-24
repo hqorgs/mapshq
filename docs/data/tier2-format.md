@@ -144,6 +144,11 @@ unit     := string:varint dLat:zigzag dLng:zigzag
   ` 1/2`, `45/56` is 45 and `/56`. A value that does not fit that shape (`S/N`, `A12`, `012`) is
   stored with number 0 and a suffix of U+0000 followed by the whole value, so every house number
   round-trips exactly.
+- **Two numbers.** A Czech or Slovak house in a town has a registry number and a street number,
+  `677/10` (#241). It is stored under the street number, so entries follow the street: number 10,
+  and a suffix of the street number's own suffix, U+0002 and the registry number. Only countries
+  whose profile sets `registryNumbers` are stored this way; elsewhere `12/3` is a flat or a
+  fraction.
 - **Point.** The delta is from a prediction: the point of the last entry whose number has the same
   parity (the same side of the street in most countries), or the previous entry's point when no
   entry of that parity came before; the first entry is relative to (0, 0).
@@ -202,6 +207,10 @@ below and above, and a covering range. `scanHouseNumber(blob, ...)` returns the 
 decoding past the target. Placement is kept explicit so confidence (#50) can map it without a
 rebuild: an exact rooftop or entrance point is `rooftop`; a parcel centroid, a covering range or a
 same-parity bracket is `interpolated`; otherwise the result falls back to the street.
+
+On a street with two-part numbers, `10` finds the street number, `677/10` must agree on both, and
+`677` finds the registry number when no house has it as its street number. When the two typed
+numbers disagree, the house at the street number stands in as `interpolated`.
 
 ## Changing the format
 

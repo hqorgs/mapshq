@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { insideCountry, insideCountrySql } from '../../app/Data/CountryBounds'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { checkOvertureSchemaVersion, resolveSourceSlug, SOURCE_MAPPINGS } from '../../app/Data/sources'
+import { checkOvertureSchemaVersion, readMappingSql, resolveSourceSlug, SOURCE_MAPPINGS } from '../../app/Data/sources'
 import { overtureAddressesPath } from '../../app/Data/sources/overture'
 import { MixedReleaseError, renderMappingSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { columnProblems, STAGING_COLUMN_NAMES, StagingSchemaError } from '../../app/Data/StagingSchema'
@@ -16,8 +16,8 @@ setDefaultTimeout(60_000)
 const overture = SOURCE_MAPPINGS['overture-addresses']!
 const SCHEMA_V2 = JSON.stringify({ 'overture-schema-system': '2.0.0.post3' })
 
-/** One Overture-shaped row: (id, country, street, number, levels, dataset, lon, lat). */
-type Row = [string, string, string | null, string | null, string[], string, number, number]
+/** One Overture-shaped row: (id, country, street, number, levels, dataset, lon, lat, unit). */
+type Row = [string, string, string | null, string | null, string[], string, number, number, (string | null)?]
 
 const ROWS: Row[] = [
   ['a1', 'FR', 'Rue de la Paix', '1', ['Paris'], 'fr/75/statewide', 2.3315, 48.8690],
@@ -33,8 +33,8 @@ const ROWS: Row[] = [
 const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
 
 async function writeOverture(file: string, rows: Row[], options: { dropColumn?: string, schema?: string } = {}): Promise<void> {
-  const values = rows.map(([id, country, street, number, levels, dataset, lon, lat]) =>
-    `(${lit(id)}, ${lit(country)}, ${lit(street)}, ${lit(number)}, NULL::VARCHAR, '75001', NULL::VARCHAR, [${levels.map(l => `{'value': ${lit(l)}}`).join(', ')}]::STRUCT(value VARCHAR)[], [{'property': '', 'dataset': ${lit(dataset)}, 'license': 'etalab-2.0', 'record_id': ${lit(id)}}]::STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR)[], {'xmin': ${lon}, 'xmax': ${lon}, 'ymin': ${lat}, 'ymax': ${lat}}::STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE))`).join(',\n')
+  const values = rows.map(([id, country, street, number, levels, dataset, lon, lat, unit]) =>
+    `(${lit(id)}, ${lit(country)}, ${lit(street)}, ${lit(number)}, ${lit(unit ?? null)}::VARCHAR, '75001', NULL::VARCHAR, [${levels.map(l => `{'value': ${lit(l)}}`).join(', ')}]::STRUCT(value VARCHAR)[], [{'property': '', 'dataset': ${lit(dataset)}, 'license': 'etalab-2.0', 'record_id': ${lit(id)}}]::STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR)[], {'xmin': ${lon}, 'xmax': ${lon}, 'ymin': ${lat}, 'ymax': ${lat}}::STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE))`).join(',\n')
   const select = options.dropColumn ? `SELECT * EXCLUDE (${options.dropColumn}) FROM t` : 'SELECT * FROM t'
   await duckdbExec(`CREATE TABLE t AS SELECT * FROM (VALUES ${values}) v(id, country, street, number, unit, postcode, postal_city, address_levels, sources, bbox);
 COPY (${select}) TO '${file}' (FORMAT parquet, KV_METADATA {schema_versions: '${options.schema ?? SCHEMA_V2}'});`)
@@ -164,6 +164,22 @@ describe('staging schema (#21)', () => {
     }
     expect(await levels('US')).toEqual([{ region: 'NC', locality: null }, { region: 'NC', locality: 'CARRBORO' }])
     expect(await levels('FR')).toEqual([{ region: null, locality: 'Paris' }])
+  })
+
+  it('reads a Czech street number as part of the house number, not as a flat (#241)', async () => {
+    const file = join(root, 'czech.parquet')
+    await writeOverture(file, [
+      ['c1', 'CZ', 'Vodičkova', '677', ['Praha'], 'ČÚZK', 14.4221, 50.0790, '10'],
+      ['c2', 'CZ', 'Vodičkova', '2108', ['Praha'], 'ČÚZK', 14.4246, 50.0819, '39a'],
+      ['c3', 'CZ', null, '57', ['Lhota'], 'ČÚZK', 14.5, 50.1], // a village house has the registry number only
+      ['c4', 'AT', 'Hauptstraße', '12', ['Wien'], 'ČÚZK', 16.37, 48.21, '3'],
+    ])
+    const numbers = async (country: string): Promise<unknown> => {
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country })
+      return Array.fromAsync(duckdbRows(`SELECT number, unit FROM (${sql}) ORDER BY source_id`))
+    }
+    expect(await numbers('CZ')).toEqual([{ number: '677/10', unit: null }, { number: '2108/39a', unit: null }, { number: '57', unit: null }])
+    expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
   it('is resumable: a staged country is skipped on rerun', async () => {

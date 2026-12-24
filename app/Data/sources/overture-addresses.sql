@@ -15,6 +15,9 @@
 -- provider, dataset and licence. The entry for the whole feature (empty or NULL `property`) names
 -- the dataset; staging maps it to a DataSource slug (app/Data/sources/overture.ts).
 --
+-- Czech records keep the registry number in `number` and the number along the street in `unit`; the
+-- address is both, `677/10` (#241). Slovak records already come that way.
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 SELECT
   coalesce(
@@ -29,8 +32,9 @@ SELECT
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   nullif(trim(street), '') AS street,
-  nullif(trim(number), '') AS number,
-  nullif(trim(unit), '') AS unit,
+  CASE WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
+    THEN trim(number) || '/' || trim(unit) ELSE nullif(trim(number), '') END AS number,
+  CASE WHEN country = 'CZ' AND nullif(trim(number), '') IS NOT NULL THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
   'unknown' AS placement,

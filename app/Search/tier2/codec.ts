@@ -8,6 +8,8 @@
  * (`address-store.worker.ts`) both use it.
  */
 
+import { readRegistryNumber, writeRegistryNumber } from '../registryNumber'
+
 /** Bumped on any change to the byte layout. The decoder refuses other versions. */
 export const TIER2_FORMAT_VERSION = 1
 
@@ -43,6 +45,8 @@ export interface HouseNumberEntry {
   number: number
   /** What follows the number, verbatim (`bis`, `a`, ` 1/2`, `-45`), or '' when nothing does. */
   suffix: string
+  /** The municipality's number, where a house has one beside its street number (`677` of `677/10`, #241). */
+  registry?: string
   /** The house number exactly as the source wrote it. */
   houseNumber: string
   latE6: number
@@ -83,6 +87,8 @@ export class Tier2FormatError extends Error {
 
 /** Marks a string-table entry that is a whole house number with no usable numeric part. */
 const VERBATIM = '\u0000'
+/** In a stored suffix, what follows is the registry number of `677/10` (#241): number 10, suffix `<mark>677`. */
+const REGISTRY = '\u0002'
 /** The widest range entry allowed (TIGER ranges are one block face, far narrower). */
 export const MAX_RANGE_SPAN = 10_000
 
@@ -122,7 +128,24 @@ export function parseHouseNumber(raw: string): { number: number, suffix: string 
   return { number: num, suffix: raw.slice(i) }
 }
 
-function renderHouseNumber(number: number, suffix: string): string {
+/** How a street's number is sorted and stored: a two-part number under its street number, where the country has them. */
+function storedHouseNumber(raw: string, registryNumbers: boolean): { number: number, suffix: string } {
+  const pair = registryNumbers ? readRegistryNumber(raw) : null
+  // Only a value that reads back as written: `677 / 10` stays as it is.
+  return pair && writeRegistryNumber(pair) === raw
+    ? { number: pair.number, suffix: `${pair.suffix}${REGISTRY}${pair.registry}` }
+    : parseHouseNumber(raw)
+}
+
+/** A stored suffix as its own suffix and the registry number, when it has one. */
+function splitStoredSuffix(stored: string): { suffix: string, registry?: string } {
+  const at = stored.startsWith(VERBATIM) ? -1 : stored.indexOf(REGISTRY)
+  return at < 0 ? { suffix: stored } : { suffix: stored.slice(0, at), registry: stored.slice(at + 1) }
+}
+
+function renderHouseNumber(number: number, suffix: string, registry?: string): string {
+  if (registry !== undefined)
+    return writeRegistryNumber({ registry, number, suffix })
   return number === 0 && suffix.startsWith(VERBATIM) ? suffix.slice(1) : String(number) + suffix
 }
 
@@ -348,7 +371,7 @@ function checkCoord(v: number, limit: number, what: string): void {
  * same number with a different postcode, source or placement stay separate
  * entries, so every unit inherits its base's attributes exactly.
  */
-function group(addresses: readonly AddressInput[]): Group[] {
+function group(addresses: readonly AddressInput[], registryNumbers: boolean): Group[] {
   const parsed = addresses.map((a, i) => {
     checkCoord(a.latE6, 90, 'latitude')
     checkCoord(a.lngE6, 180, 'longitude')
@@ -360,7 +383,7 @@ function group(addresses: readonly AddressInput[]): Group[] {
       throw new Tier2FormatError('a range entry needs placement "range" and a span, and only it')
     if (a.range && a.unit)
       throw new Tier2FormatError('a range entry cannot carry a unit')
-    return { a, i, ...parseHouseNumber(a.houseNumber) }
+    return { a, i, ...storedHouseNumber(a.houseNumber, registryNumbers) }
   })
   parsed.sort((x, y) => x.number - y.number || compareSuffix(x.suffix, y.suffix) || x.i - y.i)
 
@@ -401,9 +424,12 @@ function group(addresses: readonly AddressInput[]): Group[] {
   return groups
 }
 
-/** Encode one street's addresses into a version 1 blob. */
-export function encodeStreet(addresses: readonly AddressInput[]): Uint8Array {
-  const groups = group(addresses)
+/**
+ * Encode one street's addresses into a version 1 blob. `registryNumbers` says
+ * the country writes `677/10` for a registry and a street number (#241).
+ */
+export function encodeStreet(addresses: readonly AddressInput[], options: { registryNumbers?: boolean } = {}): Uint8Array {
+  const groups = group(addresses, options.registryNumbers ?? false)
 
   const strings: string[] = []
   const stringIndex = new Map<string, number>()
@@ -548,7 +574,7 @@ function* walk(blob: Uint8Array, sourceTable?: readonly string[]): Generator<Hou
   for (let n = 0; n < h.count; n++) {
     const flags = r.byte()
     number += r.varint()
-    const suffix = flags & F_SUFFIX ? at(h.strings, r.varint(), 'suffix') : ''
+    const { suffix, registry } = splitStoredSuffix(flags & F_SUFFIX ? at(h.strings, r.varint(), 'suffix') : '')
     const lat = pred.predictLat(number) + r.zigzag()
     const lng = pred.predictLng(number) + r.zigzag()
     pred.update(number, lat, lng)
@@ -563,7 +589,8 @@ function* walk(blob: Uint8Array, sourceTable?: readonly string[]): Generator<Hou
     const entry: HouseNumberEntry = {
       number,
       suffix,
-      houseNumber: renderHouseNumber(number, suffix),
+      ...(registry !== undefined ? { registry } : {}),
+      houseNumber: renderHouseNumber(number, suffix, registry),
       latE6: lat,
       lngE6: lng,
       placement,
@@ -645,6 +672,43 @@ export interface HouseNumberMatch {
   above?: HouseNumberEntry
   /** A range entry whose span covers the number. */
   range?: HouseNumberEntry
+  /** The street number looked for, when it is not the leading number that was typed (`10` of `677/10`, #241). */
+  target?: { number: number, suffix: string }
+}
+
+interface Target { number: number, suffix: string, registry?: string }
+
+/**
+ * Search a street for a typed number, reading it as a two-part number where
+ * the street has them (#241): `10` is the street number, `677/10` must agree
+ * on both, and `677` is the registry number when no house has it as its street
+ * number. `search` finds one target; `registered` lists the entries with a
+ * registry number, or is empty for every other street.
+ */
+function searchTyped(houseNumber: string, search: (target: Target) => HouseNumberMatch, registered: () => HouseNumberEntry[]): HouseNumberMatch {
+  const typed = parseHouseNumber(houseNumber)
+  const plain = search(typed)
+  if (plain.exact.length)
+    return plain
+  const pair = readRegistryNumber(houseNumber)
+  if (!pair && (typed.suffix !== '' || typed.number === 0 || plain.sameNumber.length))
+    return plain
+  const entries = registered()
+  if (!entries.length)
+    return plain
+  if (pair) {
+    const found = search(pair)
+    if (found.exact.length || found.sameNumber.length)
+      return { ...found, target: { number: pair.number, suffix: pair.suffix } }
+  }
+  const registry = pair?.registry ?? String(typed.number)
+  const houses = entries.filter(e => e.registry === registry)
+  if (!houses.length)
+    return plain
+  // Two numbers that disagree: the registry's house stands in, not as an exact match.
+  return pair
+    ? { exact: [], sameNumber: houses, target: { number: houses[0]!.number, suffix: houses[0]!.suffix } }
+    : { exact: houses, sameNumber: houses }
 }
 
 /**
@@ -698,13 +762,16 @@ function lowerBound(entries: readonly HouseNumberEntry[], n: number): number {
  */
 export function findHouseNumber(street: DecodedStreet | readonly HouseNumberEntry[], houseNumber: string): HouseNumberMatch {
   const entries = Array.isArray(street) ? street as readonly HouseNumberEntry[] : (street as DecodedStreet).entries
-  const { number, suffix } = parseHouseNumber(houseNumber)
+  return searchTyped(houseNumber, target => findTarget(entries, target), () => entries.filter(e => e.registry !== undefined))
+}
+
+function findTarget(entries: readonly HouseNumberEntry[], { number, suffix, registry }: Target): HouseNumberMatch {
   const match: HouseNumberMatch = { exact: [], sameNumber: [] }
   const start = lowerBound(entries, number)
   let end = start
   for (; end < entries.length && entries[end]!.number === number; end++) {
     const e = entries[end]!
-    if (sameSuffix(e.suffix, suffix)) match.exact.push(e)
+    if (sameSuffix(e.suffix, suffix) && (registry === undefined || e.registry === registry)) match.exact.push(e)
     if (e.placement !== 'range') match.sameNumber.push(e)
     if (number !== 0 && !match.range && covers(e, number)) match.range = e
   }
@@ -768,7 +835,27 @@ function readLazyHeader(r: Reader, blobLen: number): LazyHeader {
  * target. Also returns the total entry count to avoid a second header parse.
  */
 export function scanHouseNumberWithCount(blob: Uint8Array, houseNumber: string, sources?: readonly string[]): { count: number, match: HouseNumberMatch } {
-  const { number: target, suffix: targetSuffix } = parseHouseNumber(houseNumber)
+  let count = 0
+  const match = searchTyped(houseNumber, (target) => {
+    const found = scanTarget(blob, target, sources)
+    count = found.count
+    return found.match
+  }, () => hasRegistryNumbers(blob) ? decodeStreet(blob, sources).entries.filter(e => e.registry !== undefined) : [])
+  return { count, match }
+}
+
+/** Whether a street holds two-part numbers, from its string table alone. */
+function hasRegistryNumbers(blob: Uint8Array): boolean {
+  const h = readLazyHeader(new Reader(blob), blob.length)
+  for (let i = 0; i < h.stringCount; i++) {
+    const start = h.strStarts[i]!
+    if (blob[start] !== 0 && blob.subarray(start, start + h.strLens[i]!).includes(REGISTRY.charCodeAt(0)))
+      return true
+  }
+  return false
+}
+
+function scanTarget(blob: Uint8Array, { number: target, suffix: targetSuffix, registry: targetRegistry }: Target, sources?: readonly string[]): { count: number, match: HouseNumberMatch } {
   const targetCanon = targetSuffix === '' ? '' : canonicalSuffix(targetSuffix)
   const targetParity = target % 2
   const match: HouseNumberMatch = { exact: [], sameNumber: [] }
@@ -847,11 +934,12 @@ export function scanHouseNumberWithCount(blob: Uint8Array, houseNumber: string, 
     range: RangeSpan | undefined,
     unitsPos: number,
   ): HouseNumberEntry => {
-    const suf = sufIdx >= 0 ? decodeString(sufIdx, 'suffix') : ''
+    const { suffix: suf, registry } = splitStoredSuffix(sufIdx >= 0 ? decodeString(sufIdx, 'suffix') : '')
     const entry: HouseNumberEntry = {
       number: num,
       suffix: suf,
-      houseNumber: renderHouseNumber(num, suf),
+      ...(registry !== undefined ? { registry } : {}),
+      houseNumber: renderHouseNumber(num, suf, registry),
       latE6: lat,
       lngE6: lng,
       placement,
@@ -913,8 +1001,9 @@ export function scanHouseNumberWithCount(blob: Uint8Array, houseNumber: string, 
     }
 
     if (number === target) {
-      const suffix = suffixIdx >= 0 ? decodeString(suffixIdx, 'suffix') : ''
-      const suffixMatches = suffix === targetSuffix || (suffix === '' ? targetCanon === '' : canonicalSuffix(suffix) === targetCanon)
+      const { suffix, registry } = splitStoredSuffix(suffixIdx >= 0 ? decodeString(suffixIdx, 'suffix') : '')
+      const suffixMatches = (suffix === targetSuffix || (suffix === '' ? targetCanon === '' : canonicalSuffix(suffix) === targetCanon))
+        && (targetRegistry === undefined || registry === targetRegistry)
       const isRange = placement === 'range'
       const coversTarget = target !== 0 && !match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1))
       if (suffixMatches || !isRange || coversTarget) {

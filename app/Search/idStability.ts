@@ -13,6 +13,7 @@ import { config } from '@stacksjs/config'
 import { join } from 'node:path'
 import type { RedirectCounts, RedirectRow } from './redirects'
 import { CompactIdSet, computeRedirectsTwoPass, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from './redirects'
+import { houseNumberForms } from './registryNumber'
 import { streamStreetDocuments } from './release'
 import { decodeStreet } from './tier2/codec'
 import { openStoreFile } from './tier2/reader'
@@ -89,14 +90,29 @@ export async function buildRedirects(fromDir: string, toDir: string, meta: { rel
   return counts
 }
 
-/** Extract the distinct address house numbers on one encoded Tier 2 street blob. */
-function streetHouseNumbers(hn: Uint8Array): Set<string> {
-  const nums = new Set<string>()
-  for (const e of decodeStreet(hn).entries) {
-    if (e.isAddress && !e.range && e.houseNumber) nums.add(e.houseNumber)
-  }
-  return nums
+/** The address house numbers of one street, and the other numbers that find the same houses. */
+interface StreetNumbers {
+  numbers: Set<string>
+  /** Parts of two-part numbers (#241): `677` and `10` of `677/10`. Ids from before they were read name one part. */
+  parts: Set<string>
 }
+
+/** Read them from one encoded Tier 2 street blob. */
+function streetHouseNumbers(hn: Uint8Array): StreetNumbers {
+  const numbers = new Set<string>()
+  const parts = new Set<string>()
+  for (const e of decodeStreet(hn).entries) {
+    if (!e.isAddress || e.range || !e.houseNumber) continue
+    numbers.add(e.houseNumber)
+    if (e.registry !== undefined) {
+      for (const form of houseNumberForms(e.houseNumber)) parts.add(form)
+    }
+  }
+  return { numbers, parts }
+}
+
+const resolves = (street: StreetNumbers | null, houseNumber: string): boolean =>
+  street !== null && (street.numbers.has(houseNumber) || street.parts.has(houseNumber))
 
 /**
  * Stability between two release directories, following the newer one's redirects.
@@ -151,7 +167,7 @@ export async function releaseStability(fromDir: string, toDir: string): Promise<
     let totalAfterAddresses = 0
     for (const { store } of toStores) {
       for (const row of store.db.query('SELECT hn FROM street').iterate() as Iterable<{ hn: Uint8Array }>)
-        totalAfterAddresses += streetHouseNumbers(row.hn).size
+        totalAfterAddresses += streetHouseNumbers(row.hn).numbers.size
     }
 
     const lookupInTo = (id: bigint, preferredFile: string): Uint8Array | null => {
@@ -175,15 +191,15 @@ export async function releaseStability(fromDir: string, toDir: string): Promise<
       const fromStore = openStoreFile(join(fromDir, file))
       try {
         for (const row of fromStore.db.query('SELECT id, hn FROM street').iterate() as Iterable<{ id: bigint, hn: Uint8Array }>) {
-          const fromNums = streetHouseNumbers(row.hn)
+          const fromNums = streetHouseNumbers(row.hn).numbers
           if (fromNums.size === 0) continue
           addrBefore += fromNums.size
 
           const directBlob = lookupInTo(row.id, file)
           const directNums = directBlob ? streetHouseNumbers(directBlob) : null
 
-          let succNums: Set<string> | null | undefined
-          const getSuccNums = (): Set<string> | null => {
+          let succNums: StreetNumbers | null | undefined
+          const getSuccNums = (): StreetNumbers | null => {
             if (succNums !== undefined) return succNums
             const succ = followStreet(row.id.toString())
             if (!succ) {
@@ -196,11 +212,11 @@ export async function releaseStability(fromDir: string, toDir: string): Promise<
           }
 
           for (const hn of fromNums) {
-            if (directNums?.has(hn)) {
+            if (directNums?.numbers.has(hn)) {
               addrKept++
               addrPresent++
             }
-            else if (getSuccNums()?.has(hn)) {
+            else if (resolves(directNums, hn) || resolves(getSuccNums(), hn)) {
               addrKept++
             }
           }

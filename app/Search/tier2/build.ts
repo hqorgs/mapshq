@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path'
 import { unitPostcodeKey } from '../../Data/PostcodePatterns'
 import { TIGER_SOURCE_SLUG } from '../../Data/sources/tiger'
 import { NORMALIZATION_VERSION } from '../normalize'
+import { profileFor } from '../profiles'
 import { decodeStreet, encodeStreet, TIER2_FORMAT_VERSION, toAddresses, toDegrees } from './codec'
 import { encodeCellBlob, latLngToQuadkey } from './CellReader'
 import type { CellEntry } from './CellReader'
@@ -249,6 +250,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let streetKeyCount = 0
   let cellCount = 0
   const country = (options.country ?? options.shard).toUpperCase()
+  const registryNumbers = profileFor(country)?.registryNumbers ?? false
   let verified = 0
   let blobBytes = 0
   let sizes: Uint32Array | null = collectSizes ? new Uint32Array(1 << 16) : null
@@ -311,7 +313,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
         placement: a.placement,
         ...(a.range ? { range: a.range } : {}),
       }))
-      const blob = encodeStreet(input)
+      const blob = encodeStreet(input, { registryNumbers })
       const decoded = (verify || buildCells) ? decodeStreet(blob) : undefined
       if (verify) {
         assertSameAddresses(street.id, input, toAddresses(decoded!.entries))

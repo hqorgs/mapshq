@@ -22,7 +22,7 @@ Conflation (#33) and street clustering (#34) read only these columns, never a so
 | `postal_city` | VARCHAR | The postal town where it differs from the locality |
 | `postcode` | VARCHAR | As written |
 | `street` | VARCHAR | Street name as written; NULL for addresses in villages without street names |
-| `number` | VARCHAR | House number with any suffix, as written; NULL for a street source's rows, which place a street, not an address |
+| `number` | VARCHAR | House number with any suffix, as written; a Czech or Slovak one is both numbers, `677/10` (registry number, then street number); NULL for a street source's rows, which place a street, not an address |
 | `unit` | VARCHAR | Flat, suite or unit designator, as written |
 | `lat`, `lon` | DOUBLE | WGS 84 |
 | `placement` | VARCHAR | `rooftop`, `entrance`, `parcel`, `range` or `unknown` |

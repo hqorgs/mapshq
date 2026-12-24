@@ -16,7 +16,7 @@ const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
 const LETTER = /^[a-z]$/
 const FRACTION = /^\d\/\d$/
 const PREFIX_POSTCODE = /^([a-z]{1,3})-(\d+)$/
-const POSTCODE_SEP = /[-/]/g
+const POSTCODE_SEP = /-/g
 const HAS_LETTER = /[a-z]/
 const ALNUM_NUMBER = /^(\d+)([a-z]{1,6})$/
 const COMPOUND_NUMBER = /^(\d+)([a-z]?[/-]\d+[a-z]?)$/
@@ -63,14 +63,15 @@ function compactPostcodeToken(text: string, profile: CountryProfile): { compact:
       return { compact: prefix[2]!, prefixed: true }
     return { compact: text.replace(POSTCODE_SEP, ''), prefixed: false }
   }
-  if (text.includes('/'))
-    return { compact: text.replace(POSTCODE_SEP, ''), prefixed: false }
   return { compact: text, prefixed: false }
 }
 
 function postcodeCandidate(token: Token, profile: CountryProfile): Candidate | undefined {
   // Plain word tokens cannot be postcodes (every postcode contains at least one digit).
   if (token.shape === 'word')
+    return undefined
+  // No country writes a slash in a postcode: `736/17` is a house number, not 736 17 (#241).
+  if (token.text.includes('/'))
     return undefined
   const { compact, prefixed } = compactPostcodeToken(token.text, profile)
   const p = profile.postcode

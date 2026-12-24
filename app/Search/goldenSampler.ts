@@ -138,13 +138,19 @@ function addressRows(dir: string, country: string, release: Release, count: numb
       const start = rank(`${doc.id}#`, seed) % entries.length
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[(start + i) % entries.length]!
+        // Where a house has two numbers (#241), half the rows ask as people do, by the street number.
+        const byStreetNumber = `${entry.number}${entry.suffix}`
+        const typed = entry.registry !== undefined && rank(doc.id, seed) % 2 === 0
+          && entries.filter(e => `${e.number}${e.suffix}` === byStreetNumber).length === 1
+          ? byStreetNumber
+          : entry.houseNumber!
         const row = inCountry({
-          q: `${entry.houseNumber} ${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
+          q: `${typed} ${doc.street}${doc.locality ? ` ${doc.locality}` : ''}`.toLowerCase(),
           class: 'clean',
           country,
           expectId: encodeFeatureId({ kind: 'address', id: doc.id, number: entry.houseNumber! }),
         })
-        if (!readsBackNumber(row, entry.houseNumber!))
+        if (!readsBackNumber(row, typed))
           continue
         rows.push(row)
         break

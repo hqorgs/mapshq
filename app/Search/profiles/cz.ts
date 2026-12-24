@@ -6,5 +6,6 @@ export default defineProfile({
   name: 'Czechia',
   languages: ['cs'],
   numberPosition: 'last',
+  registryNumbers: true,
   template: '{street} {number}, {postcode} {city}',
 })

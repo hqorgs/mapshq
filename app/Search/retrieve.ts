@@ -101,12 +101,14 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     const location = matchedUnit
       ? { lat: toDegrees(matchedUnit.latE6), lng: toDegrees(matchedUnit.lngE6) }
       : res.location
+    // An id from before two-part numbers were read (#241) names the street number as a unit.
+    const unit = res.entry?.registry !== undefined && ref.unit === `${res.entry.number}${res.entry.suffix}` ? undefined : ref.unit
     candidate = {
       ...candidate,
       id: encodeFeatureId(ref),
       source: res.sources[0] ?? candidate.source,
       houseNumber: res.houseNumber ?? ref.number,
-      ...(ref.unit ? { unit: matchedUnit?.unit ?? ref.unit } : {}),
+      ...(unit ? { unit: matchedUnit?.unit ?? unit } : {}),
       ...(location ? { location } : {}),
       ...(res.postcode ? { postcode: res.postcode } : {}),
       confidence: res.confidence,

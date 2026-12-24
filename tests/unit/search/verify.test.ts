@@ -43,6 +43,23 @@ describe('verifyConflict', () => {
     expect(verifyConflict(candidate({ ...match, housenumber: '12', street: 'Hauptstraße', city: 'Berlin', postcode: '10115', country_code: 'de' }), { line: 'Hauptstraße 12a', city: 'Berlin', postalCode: '10115', country: 'DE' })).toBe('house-number')
   })
 
+  it('compares a number written with a dash or a slash as one number', () => {
+    const queens = { ...match, housenumber: '37-20', street: 'Main Street', city: 'New York', postcode: '11354' }
+    const ask = (line: string) => verifyConflict(candidate(queens), { line, city: 'New York', postalCode: '11354', country: 'US' })
+    expect(ask('37-20 Main St')).toBeNull()
+    expect(ask('37-21 Main St')).toBe('house-number')
+    expect(ask('37 Main St')).toBe('house-number')
+  })
+
+  it('accepts either number of a Czech house, and refuses a third (#241)', () => {
+    const house = candidate({ housenumber: '677/10', street: 'Vodičkova', city: 'Praha', postcode: '11000', country_code: 'cz' })
+    const ask = (number: string) => verifyConflict(house, { line: `Vodičkova ${number}`, city: 'Praha', postalCode: '110 00', country: 'CZ' })
+    expect(ask('10')).toBeNull()
+    expect(ask('677/10')).toBeNull()
+    expect(ask('677')).toBeNull()
+    expect(ask('12')).toBe('house-number')
+  })
+
   it('refuses another street, a place that is not a street, and another country', () => {
     expect(verifyConflict(candidate({ ...match, street: 'Constitution Avenue Northwest' }), whiteHouse)).toBe('street')
     expect(verifyConflict(candidate({ ...match, street: undefined }), whiteHouse)).toBe('not-a-street')

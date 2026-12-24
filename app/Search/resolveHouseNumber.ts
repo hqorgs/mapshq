@@ -97,7 +97,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
   const { match, houseNumber } = input
   if (!match || !houseNumber)
     return streetFallback(input)
-  const { number, suffix } = parseHouseNumber(houseNumber)
+  const { number, suffix } = match.target ?? parseHouseNumber(houseNumber)
 
   // 1. Exact number and suffix.
   const exact = best(match.exact)
@@ -120,8 +120,9 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
   // 2. A suffix (`12b`, `12-14`, `12/3`) the street does not have: the plain
   //    number stands in. Same building or plot as far as the data knows, so
   //    never better than `interpolated`.
-  if (suffix) {
-    const plain = best(match.sameNumber.filter(e => e.suffix === ''))
+  //    So does the house at the street number when its registry number is another (#241).
+  if (suffix || match.target) {
+    const plain = best(match.sameNumber.filter(e => e.suffix === suffix)) ?? best(match.sameNumber.filter(e => e.suffix === ''))
     if (plain) {
       return {
         confidence: 'interpolated',

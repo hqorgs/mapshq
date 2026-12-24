@@ -65,6 +65,8 @@ export interface CountryProfile {
    * Publication 28, § 213: the pound sign when the designator is not known).
    */
   readonly unitMark?: string
+  /** Houses have a registry number and a street number, written `677/10` (#241, `registryNumber.ts`). */
+  readonly registryNumbers: boolean
 }
 
 export interface ProfileDefinition {
@@ -80,6 +82,8 @@ export interface ProfileDefinition {
   words?: Record<string, string>
   /** See `CountryProfile.unitMark`. */
   unitMark?: string
+  /** See `CountryProfile.registryNumbers`. */
+  registryNumbers?: boolean
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {
@@ -150,6 +154,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     cityRegions: def.cityRegions ?? {},
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
+    registryNumbers: def.registryNumbers ?? false,
   }
 }
 

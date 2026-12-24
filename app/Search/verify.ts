@@ -33,6 +33,7 @@ import { formatPostcode, isPostcode } from '../Data/PostcodePatterns'
 import { canonicalWords, formatAddress } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
+import { houseNumberForms } from './registryNumber'
 import { buildHypotheses } from './Query/hypotheses'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
@@ -119,9 +120,14 @@ function streetWords(text: string, profile: CountryProfile | undefined): string[
   return profile ? canonicalWords(words, profile) : words
 }
 
+/** One house number folded, its `-` and `/` kept: `37-20` and `677/10` are single numbers. */
+function foldHouseNumber(value: string): string {
+  return value.split(/([-/])/).map(part => part === '-' || part === '/' ? part : foldText(part).replace(/\s+/g, '')).join('')
+}
+
 /** The house number written in a street line (`1600 Pennsylvania Ave`, `Hauptstraße 12a`), folded, or null. */
 function lineHouseNumber(line: string): string | null {
-  for (const token of foldText(line).split(/[\s,]+/)) {
+  for (const token of line.split(/[\s,]+/).map(foldHouseNumber)) {
     if (/^\d+[a-z]?(?:[-/]\d+[a-z]?)?$/.test(token))
       return token
   }
@@ -185,8 +191,10 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
     return 'street'
 
   const wantNumber = lineHouseNumber(input.line)
-  const gotNumber = typeof props.housenumber === 'string' ? foldText(props.housenumber).replace(/\s+/g, '') : ''
-  if (wantNumber && gotNumber && wantNumber !== gotNumber)
+  const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber) : ''
+  // Where houses have two numbers, `10` and `677` both ask for `677/10` (#241).
+  const gotNumbers = profile?.registryNumbers ? houseNumberForms(gotNumber) : [gotNumber]
+  if (wantNumber && gotNumber && !gotNumbers.includes(wantNumber))
     return 'house-number'
 
   const wantPc = compactCode(input.postalCode)
