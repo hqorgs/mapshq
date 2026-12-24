@@ -53,6 +53,8 @@ export interface CountryProfile {
    * source names only the district (Berlin's give `Mitte`, never `Berlin`).
    */
   readonly cityRegions: Readonly<Record<string, string>>
+  /** Cities whose addresses name only a district (#242). */
+  readonly cityDistricts: readonly CityDistricts[]
   /**
    * Display template for one address line. Placeholders: `{number}`,
    * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
@@ -69,6 +71,19 @@ export interface CountryProfile {
   readonly registryNumbers: boolean
 }
 
+/**
+ * A city whose address source names the district and never the city: Belgrade's
+ * give `Stari Grad`. Every street in one of `districts` that lies in `box` is
+ * listed under the city's `names` too. The box is needed because the names
+ * repeat: Subotica has a Stari Grad as well.
+ */
+export interface CityDistricts {
+  readonly names: readonly string[]
+  readonly districts: readonly string[]
+  /** West, south, east, north, in degrees. */
+  readonly box: readonly [number, number, number, number]
+}
+
 export interface ProfileDefinition {
   code: string
   name: string
@@ -78,6 +93,8 @@ export interface ProfileDefinition {
   regions?: Record<string, string>
   /** See `CountryProfile.cityRegions`. */
   cityRegions?: Record<string, string>
+  /** See `CityDistricts`. */
+  cityDistricts?: CityDistricts[]
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
   /** See `CountryProfile.unitMark`. */
@@ -152,6 +169,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regions,
     regionCodes,
     cityRegions: def.cityRegions ?? {},
+    cityDistricts: def.cityDistricts ?? [],
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
     registryNumbers: def.registryNumbers ?? false,

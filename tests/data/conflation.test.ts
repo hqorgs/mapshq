@@ -133,6 +133,36 @@ describe('conflation (#33)', () => {
     ])
   })
 
+  it('gives a row that names no place its nearest neighbour\'s, so it joins the street it belongs to (#242)', async () => {
+    const dir = join(root, 'rs')
+    const stage = join(dir, 'stage', 'country=RS')
+    mkdirSync(stage, { recursive: true })
+    // (id, region, locality, postcode, street, number, lat, lon); 0.001 of latitude is 111 m.
+    const rs: Array<[string, string | null, string | null, string | null, string, string, number, number]> = [
+      ['a1', null, 'STARI GRAD', null, 'MAKEDONSKA', '28', 44.8150, 20.4630],
+      ['a2', null, null, null, 'MAKEDONSKA', '30', 44.8155, 20.4632],
+      // Another municipality's house is nearer, but not on this street.
+      ['b1', null, 'PALILULA', null, 'TAKOVSKA', '1', 44.8156, 20.4632],
+      // No house of its own street names a place: the nearest of any does, up to 500 m away.
+      ['c1', null, null, null, 'CETINJSKA', '2', 44.8160, 20.4632],
+      ['c2', null, null, null, 'DALEKA', '2', 44.8260, 20.4632],
+      // A postcode is a place of its own, and a neighbour in another region says nothing.
+      ['d1', null, null, '11000', 'MAKEDONSKA', '32', 44.8156, 20.4633],
+      ['e1', 'X', null, null, 'MAKEDONSKA', '34', 44.8156, 20.4634],
+    ]
+    const values = rs.map(([id, region, loc, pc, street, num, lat, lon]) =>
+      `('reg-rs', ${lit(id)}, 'RS', ${lit(region)}::VARCHAR, NULL::VARCHAR, ${lit(loc)}::VARCHAR, NULL::VARCHAR, ${lit(pc)}::VARCHAR, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+
+    const { report } = await conflateCountry({ buildDir: dir, country: 'RS', sources: sourceTable([{ slug: 'reg-rs', provider: 'national' }]) })
+    expect(report.placeless).toEqual({ missing: 4, placed: 2 })
+    expect(report.rowsIn).toBe(rs.length)
+    const rows = await Array.fromAsync(duckdbRows<{ source_id: string, locality: string | null, street_id: string }>(`SELECT source_id, locality, CAST(street_id AS VARCHAR) AS street_id FROM '${conflatedFile(dir, 'RS')}'`))
+    const by = Object.fromEntries(rows.map(r => [r.source_id, r]))
+    expect(Object.fromEntries(rows.map(r => [r.source_id, r.locality]).sort())).toEqual({ a1: 'STARI GRAD', a2: 'STARI GRAD', b1: 'PALILULA', c1: 'PALILULA', c2: null, d1: null, e1: null })
+    expect(by.a2!.street_id).toBe(by.a1!.street_id)
+  })
+
   it('refuses a source without a priority', () => {
     expect(() => sourceTable([{ slug: 'x', provider: 'mystery' }])).toThrow('No source priority')
   })

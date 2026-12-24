@@ -55,6 +55,8 @@ const ROUTE_CODES = new Set(['FM', 'RM', 'CR', 'SR', 'SH', 'TR', 'IH'])
 const LETTERED_ROUTE = /^(\p{Lu})\1$/u
 const HAS_LOWER = /\p{Ll}/u
 const HAS_LETTER = /\p{L}/u
+/** Serbian `Љ`, `Њ` and `Џ` in capitals, transliterated as if they began a word: `VELjKA`, `NjEGOŠEVA`, `DžONA`. */
+const SERBIAN_PAIR = /(?<=[LN])j|(?<=D)ž/g
 
 function capitalise(word: string): string {
   // Lower-cased whole, so a Greek final sigma is written as one (`ΑΣ` to `Ας`).
@@ -102,6 +104,12 @@ export interface DisplayCaseOptions {
 export function displayCase(text: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
   if (!text || !HAS_LETTER.test(text))
     return text
+  if (languages.includes('sr') && HAS_LOWER.test(text)) {
+    // Capitals but for those pairs is a name in capitals (27,248 Serbian addresses, #242).
+    const capitals = text.replace(SERBIAN_PAIR, letter => letter.toUpperCase())
+    if (!HAS_LOWER.test(capitals))
+      return displayCase(capitals, languages, options)
+  }
   const mixed = HAS_LOWER.test(text)
   if (mixed && !options.capitals && !options.types)
     return text

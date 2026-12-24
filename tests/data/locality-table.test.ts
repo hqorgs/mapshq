@@ -144,6 +144,25 @@ describe('a city-state\'s streets name the city (production: "hauptstraße 12 be
   })
 })
 
+describe('a city known only by its districts (production: "makedonska 30 beograd", #242)', () => {
+  const row = (locality: string, lat: number, lon: number) => ({
+    id: '43', country: 'RS', street: 'МАКЕДОНСКА', locality, region: null, postcode: null,
+    localities: [locality], postal_cities: null, districts: null, regions: null, postcodes: null,
+    n_addr: 40, lat, lon, min_lon: lon - 0.01, min_lat: lat - 0.01, max_lon: lon + 0.01, max_lat: lat + 0.01, locality_addresses: 4000, source: 'overture-rs',
+  })
+
+  it('lists Belgrade, in Serbian and English, for a street in Stari Grad, and still shows Stari Grad', () => {
+    const doc = toDocument(row('STARI GRAD', 44.815, 20.463))
+    expect(doc.locality).toEqual(['stari grad', 'belgrade', 'beograd'])
+    expect(doc.d_locality).toBe('Stari Grad')
+  })
+
+  it('leaves the Stari Grad of Subotica and the towns around Belgrade alone', () => {
+    expect(toDocument(row('STARI GRAD', 46.1, 19.66)).locality).toEqual(['stari grad'])
+    expect(toDocument(row('KALUĐERICA', 44.755, 20.558)).locality).toEqual(['kaluderica'])
+  })
+})
+
 describe('the locality table and clustering (#29)', () => {
   let root: string
   let zip: string

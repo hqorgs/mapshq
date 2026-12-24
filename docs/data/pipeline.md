@@ -165,6 +165,11 @@ The release's manifest, the release gate and publication to the artifacts bucket
   degree when it has no postcode either.
   The same inputs always give the same ids, and an unchanged street keeps its id across source
   releases because nothing but its own name and place enters the key.
+- **Places.** A row with no locality, postal city or postcode takes the place of the nearest row that
+  has one: on the same street within 250 m, else on any street within 500 m
+  (`app/Data/MissingPlaces.ts`, #242). 112,924 Serbian rows name none, and tried on rows that do, the
+  neighbour's place is the right one for 99.7%. The report's `placeless` counts them. The United
+  States uses its municipality polygons instead.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's
   `superseded` counts its rows: Overture's `overture-us-nad` where the direct `nad-us` is staged (#23).
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`
@@ -219,6 +224,9 @@ is written).
   included, form one cluster, so separate clusters are always more than one empty cell apart.
   The largest cluster keeps the street id, every other one takes the id of `key#cx:cy` (its
   lowest cell), and the Tier 2 input uses the same ids.
+- A street in a city-state (Berlin), or in a district of a city its register never names (Belgrade's
+  give `Stari Grad`), lists the city as well: `cityRegions` and `cityDistricts` in the country's
+  profile. The district is still what is shown.
 - Villages addressed by number only (empty street) become one document named after the village.
 - `n_addr` counts points with a house number, the ones Tier 2 stores. A street from a street source
   alone (Great Britain) has `n_addr: 0` and is answered at street level; the source's other-language

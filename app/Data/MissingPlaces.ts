@@ -1,0 +1,95 @@
+/**
+ * Places for staged addresses that name none (#242).
+ *
+ * Some registers leave the municipality out of part of their records:
+ * 112,924 of Serbia's 2.7M in Overture 2026-11-18.0, spread over streets
+ * whose other houses do name it. Without a place those houses are a second
+ * copy of their street, found by no city.
+ *
+ * A record with no locality, no postal city and no postcode takes the place
+ * of the nearest record that has one, in the same region: the nearest on the
+ * same street within `SAME_STREET_M`, else the nearest of any street within
+ * `ANY_STREET_M`. Tried on Serbian records that do name their municipality,
+ * the neighbour's was the same for 99.7%. A record with a postcode keeps it
+ * as its place (app/Data/Conflation.ts), and a country with municipality
+ * polygons cleared for search (app/Data/LocalityTable.ts) uses those instead.
+ *
+ * The boundary index (#155) would answer too, but it is Overture divisions
+ * under the ODbL and stays apart from search (docs/legal/data-licences.md,
+ * S42 and S28); this uses only the address sources themselves.
+ */
+
+import { duckdbExec, duckdbRows } from './duckdb'
+import { quoteSql } from './Staging'
+
+/** A house on the same street this near names the place first. */
+export const SAME_STREET_M = 250
+
+/** Any house this near names it otherwise. */
+export const ANY_STREET_M = 500
+
+/** Grid cells as wide as the larger radius, so a neighbour is always in the 3 by 3 around a record. */
+const CELL_DEG = ANY_STREET_M / 111_195
+
+const METERS = (a: string, b: string): string => `111195 * sqrt(power(${a}.lat - ${b}.lat, 2) + power((${a}.lon - ${b}.lon) * cos(radians(${b}.lat)), 2))`
+const cellY = (lat: string): string => `CAST(floor(${lat} / ${CELL_DEG}) AS INTEGER)`
+const cellX = (lon: string, y: string): string => `CAST(floor(${lon} * cos(radians((${y} + 0.5) * ${CELL_DEG})) / ${CELL_DEG}) AS INTEGER)`
+
+/** Whether a staged row names no place at all. */
+export const placeless = (row: string): string => `${row}.locality IS NULL AND ${row}.postal_city IS NULL AND ${row}.postcode IS NULL`
+
+/**
+ * The DuckDB statements that write `(region, street, lat, lon, place)` for
+ * each point of `rows` (a FROM clause) that names no place and has a
+ * neighbour that does.
+ */
+export function missingPlacesSql(rows: string, out: string): string {
+  return `CREATE TEMP TABLE missing AS
+  SELECT DISTINCT coalesce(s.region, '') AS region, coalesce(s.street, '') AS street, s.lat, s.lon FROM ${rows} s WHERE ${placeless('s')};
+CREATE TEMP TABLE around AS
+  SELECT m.*, y.y, ${cellX('m.lon', 'y.y')} + dx.v AS x
+  FROM missing m, LATERAL (SELECT ${cellY('m.lat')} + dy.v AS y FROM (VALUES (-1), (0), (1)) dy(v)) y, (VALUES (-1), (0), (1)) dx(v);
+CREATE TEMP TABLE named AS
+  SELECT n.* FROM (
+    SELECT *, ${cellX('lon', 'y')} AS x FROM (
+      SELECT coalesce(s.region, '') AS region, lower(coalesce(s.street, '')) AS street, coalesce(s.locality, s.postal_city) AS place, s.lat, s.lon, ${cellY('s.lat')} AS y
+      FROM ${rows} s WHERE coalesce(s.locality, s.postal_city) IS NOT NULL
+    )
+  ) n SEMI JOIN around a ON a.region = n.region AND a.y = n.y AND a.x = n.x;
+-- One point per place and 50 m or so: whichever street is nearest, the place is what counts.
+CREATE TEMP TABLE spots AS
+  SELECT DISTINCT region, place, y, x, round(lat * 2000) / 2000 AS lat, round(lon * 2000) / 2000 AS lon FROM named;
+CREATE TEMP TABLE same_street AS
+  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place}) AS best
+  FROM around a JOIN named n ON n.region = a.region AND n.y = a.y AND n.x = a.x AND n.street = lower(a.street)
+  WHERE a.street <> '' AND ${METERS('n', 'a')} <= ${SAME_STREET_M}
+  GROUP BY ALL;
+CREATE TEMP TABLE any_street AS
+  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place}) AS best
+  FROM (SELECT * FROM around ANTI JOIN same_street USING (region, street, lat, lon)) a JOIN spots n ON n.region = a.region AND n.y = a.y AND n.x = a.x
+  WHERE ${METERS('n', 'a')} <= ${ANY_STREET_M}
+  GROUP BY ALL;
+COPY (
+  SELECT region, street, lat, lon, best.place AS place FROM (SELECT * FROM same_street UNION ALL SELECT * FROM any_street)
+  ORDER BY region, street, lat, lon
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd);`
+}
+
+/** `rows` with the places `missingPlacesSql` wrote to `places` filled in. */
+export function placedRowsSql(rows: string, places: string): string {
+  return `(SELECT s.* REPLACE (coalesce(s.locality, p.place) AS locality) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
+    ON ${placeless('s')} AND p.region = coalesce(s.region, '') AND p.street = coalesce(s.street, '') AND p.lat = s.lat AND p.lon = s.lon)`
+}
+
+/** How many rows name no place, and how many of them `places` names one for. Writes `places` only when there are any. */
+export async function findMissingPlaces(rows: string, places: string): Promise<{ missing: number, placed: number }> {
+  const count = async (from: string): Promise<number> => {
+    const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM ${from} s WHERE ${placeless('s')}`))
+    return Number(row!.n)
+  }
+  const missing = await count(rows)
+  if (!missing)
+    return { missing: 0, placed: 0 }
+  await duckdbExec(missingPlacesSql(rows, places))
+  return { missing, placed: missing - await count(placedRowsSql(rows, places)) }
+}

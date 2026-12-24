@@ -33,7 +33,7 @@
  * are read in order, so the documents still come out sorted by id.
  */
 
-import type { CountryProfile } from '../Search/CountryProfile'
+import type { CityDistricts, CountryProfile } from '../Search/CountryProfile'
 import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -54,8 +54,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241). */
-export const CLUSTERING_VERSION = 11
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242). */
+export const CLUSTERING_VERSION = 12
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -362,6 +362,21 @@ function cityOfRegion(row: Pick<DocumentRow, 'region' | 'regions'>, profile: Cou
   return [...cities]
 }
 
+function within(box: CityDistricts['box'], point: { lat: number, lon: number }): boolean {
+  const [west, south, east, north] = box
+  return point.lon >= west && point.lon <= east && point.lat >= south && point.lat <= north
+}
+
+/** The names of a city known here only by its districts (`CountryProfile.cityDistricts`), for a street in one. */
+function cityOfDistrict(row: Pick<DocumentRow, 'locality' | 'localities' | 'lat' | 'lon'>, profile: CountryProfile | undefined): string[] {
+  if (!profile?.cityDistricts.length)
+    return []
+  const places = new Set([row.locality, ...(row.localities ?? [])].filter(v => v !== null).map(foldText))
+  return profile.cityDistricts
+    .filter(city => within(city.box, row) && city.districts.some(district => places.has(foldText(district))))
+    .flatMap(city => city.names)
+}
+
 /** Bilingual names written `A / B` or `A - B` (Brussels, South Tyrol, Basque Country) give each half. */
 function bilingualHalves(raw: string): string[] {
   const parts = raw.split(/\s+[/–-]\s+/)
@@ -429,7 +444,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations):
     if (coarse) postcodes.add(coarse)
   }
 
-  const locality = localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile)], profile, dLocality)
+  const locality = localityList([...(row.postal_cities ?? []), ...(row.localities ?? []), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)], profile, dLocality)
 
   return {
     id: row.id,

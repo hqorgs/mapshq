@@ -12,7 +12,8 @@
  * distinct raw (region, locality, street) tuples, Bun keys them through a
  * `StreetIdRegistry` (which fails on a collision), and DuckDB joins the ids
  * back. Locality is the staged locality, or the postal city when a source
- * has no locality.
+ * has no locality. A row that names no place at all first takes its nearest
+ * neighbour's (app/Data/MissingPlaces.ts, #242).
  *
  * Duplicates. Two rows are the same address when they share
  * `(cut, country, postcode or folded locality, folded street, number, unit)`
@@ -33,6 +34,8 @@ import type { SourceTable } from './SourcePriority'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
+import { municipalitySourceOf } from './LocalityTable'
+import { findMissingPlaces, placedRowsSql } from './MissingPlaces'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -43,9 +46,10 @@ import { freshWriter } from './sink'
  * Bump when conflated output changes for the same staged input (2: carries
  * `street_alt`, counts street-only rows apart, #26; 3: leaves out a copy of a
  * source that is staged itself, #23; 4: a row without a city is keyed by its
- * postcode's area or a map cell, #22).
+ * postcode's area or a map cell, #22; 5: a row that names no place takes its
+ * nearest neighbour's, #242).
  */
-export const CONFLATION_VERSION = 4
+export const CONFLATION_VERSION = 5
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -63,10 +67,11 @@ export function stagedGlob(buildDir: string, country: string): string {
   return join(buildDir, 'stage', `country=${assertCountry(country)}`, '*.parquet')
 }
 
-/** The staged rows conflation reads: every file, without the `superseded` sources. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = []): string {
-  const rows = `read_parquet(${quoteSql(staged)})`
-  return superseded.length ? `(SELECT * FROM ${rows} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : rows
+/** The staged rows conflation reads: every file, without the `superseded` sources, with the `places` found for rows that name none. */
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], places?: string): string {
+  const files = `read_parquet(${quoteSql(staged)})`
+  const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
+  return places ? placedRowsSql(rows, places) : rows
 }
 
 /** The area a postcode names, without a ZIP's +4 or a Canadian code's block, which one street has many of. */
@@ -74,17 +79,17 @@ const postcodeArea = (postcode: string): string => `regexp_replace(regexp_replac
 
 /**
  * Street-key locality of a staged row: the locality, else the postal city.
- * A row with neither (5.3M US rows in Overture 2026-11-18.0) is keyed by its
- * postcode's area, and without that (1.6M of them) by a cell of a twentieth of a
+ * A row with neither, and no neighbour to name its place, is keyed by its
+ * postcode's area, and without that by a cell of a twentieth of a
  * degree (about 5 km), or every "Main St" of a state would be one street.
  */
 const keyLocality = (row: string): string => `coalesce(${row}.locality, ${row}.postal_city, ${postcodeArea(`${row}.postcode`)}, 'cell ' || CAST(round(${row}.lat * 20) AS INTEGER) || ' ' || CAST(round(${row}.lon * 20) AS INTEGER), '')`
 
 /** Distinct raw key tuples, numbered, for keying in Bun. */
-export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = []): string {
+export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = [], places?: string): string {
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
-  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded)} s)
+  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded, places)} s)
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
@@ -96,13 +101,13 @@ const compact = (col: string): string => `lower(replace(coalesce(${col}, ''), ' 
  * NDJSON Bun wrote: `{ k, id, sf, lf }` (street id, folded street, folded
  * locality).
  */
-export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string, superseded?: readonly string[] }): string {
+export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string, superseded?: readonly string[], places?: string }): string {
   return `COPY (
 WITH src AS (${sourceTableSql(input.sources)}),
 ids AS (SELECT k, CAST(id AS BIGINT) AS street_id, sf AS street_fold, lf AS locality_fold FROM read_json(${quoteSql(input.ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})),
 keyed AS (
   SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
-  FROM ${stagedRowsSql(input.staged, input.superseded)} s
+  FROM ${stagedRowsSql(input.staged, input.superseded, input.places)} s
   JOIN read_parquet(${quoteSql(input.keys)}) t
     ON t.region = coalesce(s.region, '') AND t.locality = ${keyLocality('s')} AND t.street = coalesce(s.street, '')
   JOIN ids i ON i.k = t.k
@@ -153,6 +158,8 @@ export interface ConflateReport {
   rowsIn: number
   /** Staged rows left out because their source copies another staged one, per slug. Absent in reports before conflation version 3. */
   superseded?: Record<string, number>
+  /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source, and before conflation version 5. */
+  placeless?: { missing: number, placed: number }
   duplicatesRemoved: number
   duplicateRate: number
   ambiguous: number
@@ -210,6 +217,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const keysOut = streetKeysFile(buildDir, country)
   const keysTmp = `${keysOut}.tmp`
   const keyText = join(dir, 'street-keys.tmp.ndjson')
+  const placesFile = join(dir, 'places.tmp.parquet')
 
   const stagedSha256: Record<string, string> = {}
   for await (const f of new Bun.Glob('*.parquet').scan({ cwd: join(buildDir, 'stage', `country=${country}`) }))
@@ -221,9 +229,15 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const copies = supersededSources(perSource.map(s => s.slug))
   const superseded = Object.fromEntries(copies.map(slug => [slug, Number(perSource.find(s => s.slug === slug)!.rows)]))
 
+  let missingPlaces: { missing: number, placed: number } | undefined
   try {
+    await progress(2, `${country}: naming places`)
+    // A country with municipality polygons (#29) reads the place from them at clustering, which is exact.
+    missingPlaces = municipalitySourceOf(country) ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies), placesFile)
+    const places = missingPlaces?.placed ? placesFile : undefined
+
     await progress(5, `${country}: listing street keys`)
-    await duckdbExec(`${keyTuplesSql(staged, keys, copies)};`)
+    await duckdbExec(`${keyTuplesSql(staged, keys, copies, places)};`)
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
@@ -261,14 +275,14 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     }
 
     await progress(30, `${country}: deduplicating`)
-    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies })};`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies, places })};`)
     rmSync(keys, { force: true })
     rmSync(ids, { force: true })
     renameSync(keysTmp, keysOut)
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)
@@ -286,6 +300,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     stagedSha256,
     rowsIn,
     superseded,
+    ...(missingPlaces ? { placeless: missingPlaces } : {}),
     duplicatesRemoved,
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
     ambiguous: Number(totals!.amb),

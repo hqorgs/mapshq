@@ -74,4 +74,14 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('RUE SAINT-GERMAIN-DES-PRÉS', ['fr'])).toBe('Rue Saint-Germain-des-Prés')
     expect(displayCase('WILKES-BARRE', en)).toBe('Wilkes-Barre')
   })
+
+  it('cases Serbian capitals whose lj, nj and dž keep a small letter (#242)', () => {
+    expect(displayCase('VELjKA STANOJEVIĆA', ['sr'])).toBe('Veljka Stanojevića')
+    expect(displayCase('NjEGOŠEVA', ['sr'])).toBe('Njegoševa')
+    expect(displayCase('HAJDUK-VELjKA', ['sr'])).toBe('Hajduk-Veljka')
+    expect(displayCase('DžONA KENEDIJA', ['sr'])).toBe('Džona Kenedija')
+    // Written normally, or not Serbian: the source's own spelling.
+    expect(displayCase('Veljka Vlahovića', ['sr'])).toBe('Veljka Vlahovića')
+    expect(displayCase('VELjKA', ['en'])).toBe('VELjKA')
+  })
 })

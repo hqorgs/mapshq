@@ -7,4 +7,15 @@ export default defineProfile({
   languages: ['sr'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  // The register names the cadastral municipality. These make up the city
+  // itself; Surčin, Kaluđerica, Sremčica and the others around it are towns.
+  cityDistricts: [{
+    names: ['Beograd', 'Belgrade'],
+    box: [20.2, 44.66, 20.66, 44.96],
+    districts: [
+      'Batajnica', 'Borča', 'Čukarica', 'Jajinci', 'Kneževac', 'Krnjača', 'Kumodraž', 'Mali Mokri Lug',
+      'Mirijevo', 'Novi Beograd', 'Palilula', 'Rakovica Selo', 'Resnik', 'Savski Venac', 'Stara Rakovica', 'Stari Grad',
+      'Veliki Mokri Lug', 'Višnjica', 'Voždovac', 'Vračar', 'Zemun', 'Zemun Polje', 'Zvezdara', 'Železnik',
+    ],
+  }],
 })
