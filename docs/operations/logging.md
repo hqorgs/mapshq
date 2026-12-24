@@ -59,8 +59,11 @@ the end date take effect within half a minute. The flag cannot be rolled out to 
 
 ### Retention and volume
 
-LogHQ keeps request lines for 30 days (`privacy.retention.requestLogsDays`, set as the project's
-retention in LogHQ), as the data inventory states (`docs/privacy/data-inventory.md`). At the default
+LogHQ keeps request lines for 30 days, as `privacy.retention.requestLogsDays` and the data inventory
+(`docs/privacy/data-inventory.md`) state. The limit comes from the project's LogHQ plan: Free keeps 30
+days, and LogHQ deletes older lines itself. Moving the project to a plan that keeps lines longer would
+break the promise until LogHQ lets a project choose fewer days
+([hqorgs/loghq#48](https://github.com/hqorgs/loghq/issues/48)). At the default
 1 in 100 sample, a million suggest requests a day are about 10,000 lines plus every error and slow
 answer; raise `MAPS_LOG_SAMPLE_RATE` only for an investigation.
 

@@ -1,8 +1,9 @@
 import type { AnalyticsHqEventInput, TrackAnalyticsHqOptions } from '@stacksjs/analytics'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { injectAnalyticsHead, injectsAnalyticsHead } from '@stacksjs/analytics'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
 import { http } from '@stacksjs/testing'
 import analyticsConfig from '../../config/analytics'
 import { allowedProperties, setProductEventSender, trackProductEvent, upgradeOf } from '../../app/Analytics/events'
@@ -93,6 +94,22 @@ describe('product events (#103)', () => {
       analytics.drivers.analyticshq.siteId = 'site-test'
     }
     expect(sent).toHaveLength(1)
+  })
+
+  it('warns when an event is refused, since production keeps no debug lines', async () => {
+    const warn = spyOn(log, 'warn').mockImplementation(async () => {})
+    const refused = setProductEventSender(async () => ({ sent: false, reason: 'missing_read_key' }))
+    try {
+      expect(await trackProductEvent('signup_completed')).toBe(false)
+      expect(warn.mock.calls.map(call => String(call[0]))).toEqual(['[analytics] signup_completed not sent: missing_read_key'])
+      setProductEventSender(async () => ({ sent: false, reason: 'environment_excluded' }))
+      expect(await trackProductEvent('signup_completed')).toBe(false)
+      expect(warn).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      setProductEventSender(refused)
+      warn.mockRestore()
+    }
   })
 
   it('never throws when sending fails', async () => {

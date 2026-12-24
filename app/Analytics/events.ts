@@ -68,8 +68,9 @@ export function setProductEventSender(next: Sender): Sender {
 
 /**
  * Send `event` to AnalyticsHQ. Never throws and never delays its caller's
- * answer for long: a failure is logged at debug level and the event is lost,
- * which a count can afford. Nothing is sent outside the environments
+ * answer for long: a failure is logged as a warning and the event is lost,
+ * which a count can afford. It must be a warning: production does not keep debug
+ * lines, and no event had ever arrived before anybody noticed. Nothing is sent outside the environments
  * config/analytics.ts lists, or when no site id is configured.
  */
 export async function trackProductEvent<E extends ProductEvent>(event: E, properties?: EventProperties<E>): Promise<boolean> {
@@ -86,11 +87,11 @@ export async function trackProductEvent<E extends ProductEvent>(event: E, proper
       { environments: analytics.environments, timeoutMs: 2000 },
     )
     if (!result.sent && result.reason !== 'environment_excluded')
-      log.debug(`[analytics] ${event} not sent: ${result.reason ?? result.status ?? 'unknown'}`)
+      log.warn(`[analytics] ${event} not sent: ${result.reason ?? result.status ?? 'unknown'}`)
     return result.sent
   }
   catch (error) {
-    log.debug(`[analytics] ${event} not sent: ${error instanceof Error ? error.message : String(error)}`)
+    log.warn(`[analytics] ${event} not sent: ${error instanceof Error ? error.message : String(error)}`)
     return false
   }
 }
