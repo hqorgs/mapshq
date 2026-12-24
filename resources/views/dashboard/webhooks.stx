@@ -229,10 +229,6 @@ async function toggleLog(endpoint: Endpoint): Promise<void> {
 const redeliver = (endpoint: Endpoint, delivery: Delivery): Promise<void> =>
   act(endpoint, `/deliveries/${encodeURIComponent(delivery.id)}/redeliver`, 'POST', {}, () => `${delivery.event} is being sent again.`)
 
-function issuedSecret(): string {
-  return issued().secret
-}
-
 function closeIssued(): void {
   // The secret leaves memory with the dialog; nothing can show it again.
   issued.set({ open: false, url: '', secret: '', previousValidUntil: '' })
@@ -347,9 +343,9 @@ load()
   <DialogBackdrop />
   <DialogPanel className="max-w-lg w-full">
     <DialogTitle>{{ issued().previousValidUntil ? 'Secret rotated' : 'Endpoint added' }}</DialogTitle>
-    <DialogDescription>The signing secret for {{ issued().url }}. Copy it now: this is the only time it is shown.</DialogDescription>
+    <DialogDescription>The signing secret for {{ issued().url }}.</DialogDescription>
     <div class="mt-4">
-      <SecretField label="Signing secret" :resolve="issuedSecret" :revealTimeout="0" />
+      <SecretField label="Signing secret" :value="issued().secret" once warning="Copy this secret now. It will not be shown again." />
     </div>
     <p :if="issued().previousValidUntil" class="mt-3 text-fg text-sm">Deliveries are signed with both secrets until {{ moment(issued().previousValidUntil) }}, so your receiver can switch without missing one.</p>
     <div class="flex justify-end mt-6">

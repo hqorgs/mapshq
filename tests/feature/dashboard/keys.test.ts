@@ -74,7 +74,7 @@ describe('API keys page (#122): rendering', () => {
     expect(html.match(/data-stx-dialog="/g)?.length).toBe(4)
     expect(html).toContain('data-stx-secret-field')
     expect(html).toContain('This cannot be undone')
-    expect(html).toContain('this is the only time it is shown')
+    expect(html).toContain('Copy this key now. It will not be shown again.')
   })
 
   it('draws each key\'s last 14 days of requests as a sparkline, and offers the configured rotation overlaps', () => {

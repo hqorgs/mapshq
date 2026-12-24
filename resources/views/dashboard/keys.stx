@@ -56,6 +56,7 @@ defineClientPayload({ keyRules, overlapText, overlapOptions, cacheTtlText })
 </script>
 
 <script client>
+import type { KeyScope } from '~/app/Support/apiKeys'
 import { apiMessage } from '~/resources/functions/apiRefusal'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
 
@@ -90,12 +91,22 @@ interface KeyForm {
   expires: string
 }
 
-const SCOPE_LABELS: Record<string, string> = {
+// Typed by the scopes themselves, so a new one without a description does not compile.
+const SCOPE_LABELS: Record<KeyScope, string> = {
   'geocode': 'Geocoding: suggest, search and reverse',
   'verify': 'Address verification',
   'batch': 'Batch geocoding',
   'tiles': 'Map tiles',
+  'routing': 'Routing: directions, travel times and elevation',
+  'datasets': 'Read datasets and geofences',
+  'datasets:write': 'Change datasets and geofences',
+  'accounts:manage': 'Manage sub-accounts',
   'usage:read': 'Read usage',
+  'debug': 'See how results were ranked',
+}
+
+function scopeLabel(scope: string): string {
+  return SCOPE_LABELS[scope as KeyScope]
 }
 
 // loading | ready | forbidden | error
@@ -480,11 +491,6 @@ async function revoke(): Promise<void> {
   }
 }
 
-/** What the key field copies and reveals: the issued key, while its dialog is open. */
-function issuedKey(): string {
-  return issued().key
-}
-
 function closeIssued(): void {
   // The key leaves memory with the dialog; nothing can show it again.
   issued.set({ open: false, name: '', kind: '', hint: '', key: '', previousValidUntil: '' })
@@ -632,7 +638,7 @@ load()
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="flex gap-3 items-start p-3 border rounded-control cursor-pointer" :class="form().kind === 'publishable' ? 'border-accent' : 'border-line-strong'">
             <input type="radio" name="key-kind" value="publishable" :checked="form().kind === 'publishable'" @change="setKind('publishable')" class="mt-1">
-            <span class="text-sm"><span class="block font-medium text-fg">Publishable</span><span class="block text-fg-muted text-xs">For browsers and apps. Geocoding and tiles only, from the origins you list.</span></span>
+            <span class="text-sm"><span class="block font-medium text-fg">Publishable</span><span class="block text-fg-muted text-xs">For browsers and apps. Geocoding, tiles and routing, from the origins you list.</span></span>
           </label>
           <label class="flex gap-3 items-start p-3 border rounded-control cursor-pointer" :class="form().kind === 'secret' ? 'border-accent' : 'border-line-strong'">
             <input type="radio" name="key-kind" value="secret" :checked="form().kind === 'secret'" @change="setKind('secret')" class="mt-1">
@@ -647,7 +653,7 @@ load()
         <div class="flex flex-col gap-2">
           <label :for="scope in formScopes()" class="flex gap-2 items-center text-fg text-sm">
             <input type="checkbox" :value="scope" :checked="form().scopes.includes(scope)" @change="toggleScope(scope, $event)">
-            <span><span class="font-mono text-xs">{{ scope }}</span> <span class="text-fg-muted">{{ SCOPE_LABELS[scope] || '' }}</span></span>
+            <span><span class="font-mono text-xs">{{ scope }}</span> <span class="text-fg-muted">{{ scopeLabel(scope) }}</span></span>
           </label>
         </div>
       </fieldset>
@@ -683,10 +689,10 @@ load()
   <DialogPanel className="max-w-lg w-full">
     <DialogTitle>{{ issued().previousValidUntil ? 'Key rotated' : 'Key created' }}</DialogTitle>
     <DialogDescription>
-      "{{ issued().name }}", a {{ issued().kind }} key. Copy it now: this is the only time it is shown. Afterwards the dashboard knows it only as <span class="font-mono">{{ issued().hint }}</span>.
+      "{{ issued().name }}", a {{ issued().kind }} key. Afterwards the dashboard knows it only as <span class="font-mono">{{ issued().hint }}</span>.
     </DialogDescription>
     <div class="mt-4">
-      <SecretField label="API key" :resolve="issuedKey" :revealTimeout="0" />
+      <SecretField label="API key" :value="issued().key" once />
     </div>
     <p :if="issued().previousValidUntil" class="mt-3 text-fg text-sm">The key it replaces keeps working until {{ moment(issued().previousValidUntil) }}, then stops. Move your clients to the new key before then.</p>
     <div class="flex justify-end mt-6">
