@@ -5,7 +5,7 @@ import { http } from '@stacksjs/testing'
 import { dailyCounter, flushUsage } from '../../app/Billing/meter'
 import UsageDaily from '../../app/Models/UsageDaily'
 import { GOOGLE_COMPAT_TABLE, mapGoogleAutocompleteParams, toGooglePlaceDetailsResponse } from '../../app/Support/Compat/google'
-import { MAPBOX_COMPAT_TABLE, mapMapboxParams } from '../../app/Support/Compat/mapbox'
+import { MAPBOX_COMPAT_TABLE, mapMapboxParams, toMapboxFeatureCollection, toMapboxSuggestResponse } from '../../app/Support/Compat/mapbox'
 import { mapToShopifyAddress } from '../../integrations/shopify/src/field-mapper'
 import { mapToWooCommerceAddress } from '../../integrations/woocommerce/assets/woocommerce-checkout.js'
 import { freshBillingState } from '../fixtures/billing'
@@ -48,6 +48,16 @@ describe('Compatibility layers (#190 Mapbox, #191 Google) & E-Commerce Integrati
     expect(mapMapboxParams(new URLSearchParams('q=Bayern&types=region,country,locality,place'), 'suggest').get('types')).toBe('region,country,place')
     expect(mapGoogleAutocompleteParams(new URLSearchParams('input=Bayern&types=(cities)')).get('types')).toBe('place')
     expect(mapGoogleAutocompleteParams(new URLSearchParams('input=Bayern&types=(regions)')).get('types')).toBe('place,district,region,country,postcode')
+
+    // Results name a country by its code; Mapbox and Google clients show its name.
+    const street = { id: 'mhq:street:5500574983276392794', text: 'Downing Street, City of Westminster SW1A', placeType: 'address', center: { lat: 51.503196, lng: -0.127032 }, properties: { type: 'street', street: 'Downing Street', city: 'City of Westminster', country_code: 'gb' } }
+    const [suggested] = toMapboxSuggestResponse({ results: [street] }).suggestions as Array<{ feature_type: string, context: Record<string, unknown> }>
+    expect(suggested!.context.country).toEqual({ name: 'United Kingdom', country_code: 'GB' })
+    expect(suggested!.feature_type).toBe('street')
+    const [feature] = toMapboxFeatureCollection([{ ...street, properties: { ...street.properties, type: 'house' } }]).features as Array<{ properties: { feature_type: string } }>
+    expect(feature!.properties.feature_type).toBe('address')
+    const place = toGooglePlaceDetailsResponse(street) as { result: { address_components: unknown[] } }
+    expect(place.result.address_components).toContainEqual({ long_name: 'United Kingdom', short_name: 'GB', types: ['country', 'political'] })
 
     const token = crypto.randomUUID()
     const sugRes = await http.get(`/compat/mapbox/search/searchbox/v1/suggest?q=Friedrich&country=DE&session_token=${token}&access_token=${compatKey}`)

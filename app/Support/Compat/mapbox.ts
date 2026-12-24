@@ -7,6 +7,8 @@
  * stable IDs (`mhq:...`).
  */
 
+import { countryName } from '../countryName'
+
 export interface CompatEntry {
   parameter: string
   status: 'supported' | 'approximated' | 'unsupported'
@@ -108,11 +110,17 @@ interface MapsHQResultLike {
   distance?: number
 }
 
+/** Mapbox names a street its own feature type; ts-maps' `placeType` calls it an address without a number. */
+function mapboxFeatureType(item: MapsHQResultLike): string {
+  const kind = item.placeType ?? item.type ?? 'address'
+  return kind === 'address' && item.properties?.type === 'street' ? 'street' : kind
+}
+
 function buildMapboxContext(c: Record<string, string | null | undefined> = {}) {
   const ctx: Record<string, unknown> = {}
   const houseNumber = c.house_number ?? c.housenumber
   if (c.country || c.country_code)
-    ctx.country = { name: c.country ?? c.country_code!.toUpperCase(), country_code: (c.country_code ?? '').toUpperCase() }
+    ctx.country = { name: c.country ?? countryName(c.country_code!), country_code: (c.country_code ?? '').toUpperCase() }
   if (c.state)
     ctx.region = { name: c.state, ...(c.state_code ? { region_code: c.state_code } : {}) }
   if (c.postcode)
@@ -135,7 +143,7 @@ export function toMapboxSuggestResponse(native: { results?: MapsHQResultLike[], 
     return {
       name: parts[0] ?? label,
       mapbox_id: String(item.id ?? ''),
-      feature_type: item.placeType ?? item.type ?? 'address',
+      feature_type: mapboxFeatureType(item),
       full_address: label,
       place_formatted: parts.slice(1).join(', '),
       context: buildMapboxContext(props),
@@ -167,7 +175,7 @@ export function toMapboxFeatureCollection(
         properties: {
           name: parts[0] ?? label,
           mapbox_id: String(f.id ?? ''),
-          feature_type: f.placeType ?? f.type ?? 'address',
+          feature_type: mapboxFeatureType(f),
           full_address: label,
           place_formatted: parts.slice(1).join(', '),
           coordinates: { latitude: lat, longitude: lng },

@@ -8,6 +8,7 @@
  */
 
 import type { CompatEntry } from './mapbox'
+import { countryName } from '../countryName'
 
 export const GOOGLE_COMPAT_TABLE: readonly CompatEntry[] = [
   { parameter: 'input', status: 'supported', notes: 'Mapped to MapsHQ `q`' },
@@ -130,7 +131,7 @@ function buildGoogleAddressComponents(c: Record<string, string | null | undefine
   if (c.postcode)
     addressComponents.push({ long_name: c.postcode, short_name: c.postcode, types: ['postal_code'] })
   if (c.country || c.country_code)
-    addressComponents.push({ long_name: c.country ?? c.country_code!.toUpperCase(), short_name: (c.country_code ?? c.country!).toUpperCase(), types: ['country', 'political'] })
+    addressComponents.push({ long_name: c.country ?? countryName(c.country_code!), short_name: (c.country_code ?? c.country!).toUpperCase(), types: ['country', 'political'] })
   return addressComponents
 }
 

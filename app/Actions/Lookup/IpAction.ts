@@ -8,20 +8,8 @@ import { IP_DATASETS, ipAttribution } from '../../Data/Ip/datasets'
 import { ipLookup } from '../../Search/Lookup/IpLookup'
 import { timezoneLookup } from '../../Search/Lookup/TimezoneLookup'
 import { ApiError, invalidParameter, problemResponse, problemResponses } from '../../Support/ApiError'
+import { countryName } from '../../Support/countryName'
 import { formatIp, locatable, parseIp, specialPurpose } from '../../Support/ipAddress'
-
-let regionNames: Intl.DisplayNames | undefined
-
-/** The English name of an ISO 3166-1 alpha-2 code, or the code when it has none. */
-function countryName(code: string): string {
-  regionNames ??= new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' })
-  try {
-    return regionNames.of(code) ?? code
-  }
-  catch {
-    return code
-  }
-}
 
 /** The address a request asks about: the path's, or the caller's own. */
 function requestedAddress(raw: string | null, caller: string | null): IpAddress {
