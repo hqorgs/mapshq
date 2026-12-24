@@ -165,7 +165,8 @@ function makeRow(c: BilingualCase, secondary: boolean) {
     districts: [],
     regions: [],
     postcodes: [c.postcode],
-    n_addr: secondary ? 20 : 40,
+    // A register that writes a street in both languages gives both the same houses, but for a few.
+    n_addr: secondary ? 38 : 40,
     lat: c.lat + (secondary ? 0.0001 : 0),
     lon: c.lng + (secondary ? 0.0001 : 0),
     min_lon: c.lng - 0.0005,
@@ -217,9 +218,33 @@ describe('multilingual and bilingual street & place names (#149)', () => {
 
     for (const doc of merged.documents) {
       expect(streetDocumentProblems(doc)).toEqual([])
-      expect(doc.n_addr).toBe(60)
+      expect(doc.n_addr).toBe(78)
       expect(Object.keys(doc.d_names ?? {}).length).toBeGreaterThanOrEqual(2)
     }
+  })
+
+  it('keeps apart two streets that only cross or lie side by side', () => {
+    const street = (name: string, n_addr: number, bbox: [number, number, number, number], country = 'ES', locality = 'Barcelona'): StreetImportDocument => toDocument({
+      ...makeRow({ ...BILINGUAL_CASES[4]!, country, primaryStreet: name, primaryLocality: locality }, false),
+      n_addr,
+      lat: (bbox[1] + bbox[3]) / 2,
+      lon: (bbox[0] + bbox[2]) / 2,
+      min_lon: bbox[0],
+      min_lat: bbox[1],
+      max_lon: bbox[2],
+      max_lat: bbox[3],
+    })
+    const mallorca = street('CALLE MALLORCA', 273, [2.1406, 41.3777, 2.1851, 41.4111])
+    const diagonal = street('AVINGUDA DIAGONAL', 183, [2.1402, 41.3773, 2.1853, 41.4110])
+    // One name, two streets: a square and the avenue that starts there.
+    const square = street('PLAÇA CATALUNYA', 12, [2.1690, 41.3860, 2.1710, 41.3880])
+    const avenue = street('AVENIDA CATALUNYA', 40, [2.1695, 41.3865, 2.1715, 41.3890])
+    // Two houses on a corner stand on the same ground.
+    const corner = street('CALLE NOU', 2, [2.1000, 41.4000, 2.1001, 41.4001])
+    const other = street('CARRER VELL', 2, [2.1000, 41.4000, 2.1001, 41.4001])
+    const merged = mergeBilingualStreets([mallorca, diagonal, square, avenue, corner, other])
+    expect(merged.mergedCount).toBe(0)
+    expect(merged.documents).toHaveLength(6)
   })
 
   it('returns the exact same feature id for both official names and only changes display text with language', async () => {

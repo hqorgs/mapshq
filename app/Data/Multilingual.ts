@@ -19,7 +19,7 @@ import type { StreetImportDocument } from './StreetDocument'
 import { canonicalStreet, nameForms } from '../Search/CountryProfile'
 import { foldText, foldWords } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
-import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../Search/profiles/languages'
+import { COMPOUND_SUFFIXES, linkWordsOf, MIN_COMPOUND_STEM, STREET_TYPES } from '../Search/profiles/languages'
 import { haversineMeters } from '../Search/StreetIndex'
 
 export type LanguageDisplayMap = Record<string, { street?: string, locality?: string }>
@@ -227,6 +227,45 @@ function mergeTwoBilingualDocs(primary: StreetImportDocument, secondary: StreetI
   }
 }
 
+/** The everyday word for a street in each language, in canonical form: `Wellington Street` is `rue Wellington`, never `place Wellington`. */
+const ORDINARY_TYPES: ReadonlySet<string> = new Set(['st', 'rue', 'str', 'calle', 'via', 'gata'])
+
+/** A canonical name's type and the words that tell it apart, without the small ones. */
+function nameParts(name: string, profile: CountryProfile): { type: string, core: string } {
+  const links = linkWordsOf(profile.languages)
+  const canonicals = new Set(profile.streetTypes.values())
+  const words = name.split(' ')
+  const at = canonicals.has(words[0]!) ? 0 : canonicals.has(words[words.length - 1]!) ? words.length - 1 : -1
+  return {
+    type: at < 0 ? '' : words[at]!,
+    core: words.filter((word, i) => i !== at && !links.has(word)).join(' '),
+  }
+}
+
+/** Whether two names differ only in the language of their type and small words: `Calle de Balmes` and `Carrer Balmes`. */
+function sameNameInTwoLanguages(a: string, b: string, profile: CountryProfile): boolean {
+  const x = nameParts(a, profile)
+  const y = nameParts(b, profile)
+  return x.core !== '' && x.core === y.core
+    && (x.type === y.type || (ORDINARY_TYPES.has(x.type) && ORDINARY_TYPES.has(y.type)))
+}
+
+/** How far two boxes may differ on each side to be the same ground, in degrees (about 10 m). */
+const SAME_EXTENT_DEG = 0.0001
+/** The fewest houses on either side for the ground to say anything: two houses on a corner share it. */
+const SAME_EXTENT_MIN_HOUSES = 5
+
+/**
+ * Whether two documents cover the same ground, house for house: a register
+ * that writes a street twice, once per language, gives both the same houses.
+ * That is what tells `Rue Neuve` and `Nieuwstraat` from two streets that cross.
+ */
+function sameExtent(a: StreetImportDocument, b: StreetImportDocument): boolean {
+  const [fewer, more] = a.n_addr < b.n_addr ? [a.n_addr, b.n_addr] : [b.n_addr, a.n_addr]
+  return fewer >= SAME_EXTENT_MIN_HOUSES && fewer * 10 >= more * 9
+    && a.bbox.every((side, i) => Math.abs(side - b.bbox[i]!) <= SAME_EXTENT_DEG)
+}
+
 export interface BilingualMergeResult {
   documents: StreetImportDocument[]
   mergedCount: number
@@ -236,7 +275,8 @@ export interface BilingualMergeResult {
 
 /**
  * Merge street documents in bilingual countries that represent the same physical
- * street recorded under two official-language names (#149).
+ * street recorded under two official-language names (#149): one lists the
+ * other's name, the names differ only in language, or both have the same houses.
  */
 export function mergeBilingualStreets(docs: readonly StreetImportDocument[], maxDistanceMeters = 120): BilingualMergeResult {
   const redirects = new Map<string, string>()
@@ -291,7 +331,9 @@ export function mergeBilingualStreets(docs: readonly StreetImportDocument[], max
           const langB = detectStreetLanguage(b.d_street, profile)
           const distinctLanguages = Boolean(langA && langB && langA !== langB)
           const mutualAlt = a.name_alt.includes(b.name) || b.name_alt.includes(a.name)
-          if (!distinctLanguages && !mutualAlt) continue
+          // Being near and in another language is not enough: Barcelona's Calle
+          // Mallorca crosses Avinguda Diagonal, and was filed under it.
+          if (!mutualAlt && !(distinctLanguages && (sameNameInTwoLanguages(a.name, b.name, profile) || sameExtent(a, b)))) continue
 
           // Keep the street with more addresses (tie-break: smaller id) as the surviving document.
           const aWins = a.n_addr > b.n_addr || (a.n_addr === b.n_addr && BigInt(a.id) < BigInt(b.id))

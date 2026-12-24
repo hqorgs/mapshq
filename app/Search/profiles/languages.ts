@@ -307,3 +307,26 @@ export const NUMBER_SUFFIXES: Partial<Record<Language, readonly string[]>> = {
   es: ['bis', 'dup'],
   pt: ['bis'],
 }
+
+/** The small words inside a street's name that people leave out, by language, folded (`d'` is `d`). */
+const LINK_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  fr: ['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l'],
+  it: ['di', 'del', 'dello', 'della', 'dell', 'dei', 'degli', 'delle', 'd', 'la', 'il', 'lo', 'l'],
+  es: ['de', 'del', 'la', 'las', 'el', 'los', 'd'],
+  ca: ['de', 'del', 'dels', 'd', 'la', 'les', 'el', 'els', 'l'],
+  pt: ['de', 'do', 'da', 'dos', 'das', 'd'],
+  nl: ['de', 'den', 'der', 'het', 't', 'van'],
+}
+
+const linkWordSets = new Map<string, ReadonlySet<string>>()
+
+/** The small words (`LINK_WORDS`) of any of `languages`. */
+export function linkWordsOf(languages: readonly Language[]): ReadonlySet<string> {
+  const key = languages.join(',')
+  let set = linkWordSets.get(key)
+  if (!set) {
+    set = new Set(languages.flatMap(language => LINK_WORDS[language] ?? []))
+    linkWordSets.set(key, set)
+  }
+  return set
+}

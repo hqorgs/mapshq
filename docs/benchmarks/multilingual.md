@@ -22,6 +22,15 @@ Merging duplicate same-street documents across languages (`mergeBilingualStreets
 | `FO` | `fo`, `da` | ~1,500 | ~300 | +0.05 MB | -0.03 MB | **+0.02 MB** |
 | **Total** | | **~271,500** | **~79,300** | **+8.7 MB** | **-8.8 MB** | **-0.1 MB (budget-neutral)** |
 
+## What is merged
+
+The counts above are estimates made before the merge ran on whole registers. Measured on the pinned
+Overture release on 2026-12-24, the registers list almost every street once, and two streets that
+cross are common: of 508 streets in central Barcelona the first rule (near each other, in another
+language) merged 134, 114 of them different streets, Calle Mallorca into Avinguda Diagonal among
+them. Two documents are now merged only when one lists the other's name, the names differ only in
+the language of their type and small words, or both have the same houses. Barcelona merges 20.
+
 ## Conclusion
 
 Storing per-language display names in unindexed `d_names` and merging duplicate bilingual street records keeps total Tier 1 RAM change effectively **0 MB** (< 0.1% of the 2.6 GB street index budget in ADR 0001).
