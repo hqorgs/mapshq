@@ -41,7 +41,7 @@ describe('generated /v1 API reference (#119)', () => {
 
   it('ships resources/views/api-reference.stx wired to <ApiReference>, version selector, raw spec URL, and safe Try it panel', () => {
     const view = readFileSync(join(ROOT, 'resources/views/api-reference.stx'), 'utf8')
-    expect(view).toContain('<ApiReference :spec="v1Spec" :baseUrl="apiUrl" />')
+    expect(view).toContain('<ApiReference :spec="v1Spec" :baseUrl="apiUrl" :headingLevel="2" />')
     expect(view).toContain('/v1/openapi.json')
     expect(view).toContain('#schema-geocodingresult')
     expect(view).toContain('X-MapsHQ-Key')
@@ -77,5 +77,9 @@ describe('generated /v1 API reference (#119)', () => {
     expect(html).toContain('data-api-try-it="1"')
     expect(html).toContain('data-api-reference="1"')
     expect(html).not.toMatch(/mapshq_sk_[a-zA-Z0-9_-]{8,}/)
+
+    // The page has one title: the reference's own sits a level below it (#229).
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
+    expect(html).toContain('<h2 class="stx-api-h1">')
   }, 15_000)
 })

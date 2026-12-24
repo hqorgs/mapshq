@@ -240,7 +240,7 @@ async function runTryIt() {
 
   {{-- Generated OpenAPI 3.1 reference via @stacksjs/components <ApiReference> --}}
   <div class="mt-10" data-api-reference="1">
-    <ApiReference :spec="v1Spec" :baseUrl="apiUrl" />
+    <ApiReference :spec="v1Spec" :baseUrl="apiUrl" :headingLevel="2" />
   </div>
 </section>
 @endsection
