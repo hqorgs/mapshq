@@ -137,7 +137,9 @@ async function applyLaunchAtLogin(enabled: boolean): Promise<string> {
   }
 }
 
-function setCopyFormat(v: string): void {
+// A picker sends its value, or { value }.
+function setCopyFormat(event: unknown): void {
+  const v = typeof event === 'string' ? event : (event as { value?: unknown })?.value
   if (v === 'address' || v === 'latlng' || v === 'json')
     copyFormat.set(v)
 }
@@ -263,7 +265,7 @@ async function handleSignOut(): Promise<void> {
           testID="settings-copy-format"
           :options="copyFormatOptions"
           :value="copyFormat()"
-          @change="setCopyFormat(typeof $event === 'string' ? $event : String(($event as any)?.value ?? ''))"
+          @change="setCopyFormat($event)"
         />
       </SettingsRow>
       <SettingsRow label="Default country bias" description="ISO-2, comma-separated" setting="country-bias">

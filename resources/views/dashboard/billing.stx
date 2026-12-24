@@ -103,6 +103,8 @@ const checkout = new URLSearchParams(routeInfo.query).get('checkout') || ''
 // A plan chosen on the pricing page (#116): `?plan=<price key>`, kept through sign-in by `loginRedirect`.
 const requestedPlan = new URLSearchParams(routeInfo.query).get('plan') || ''
 const freePlan = plans.find((p: PlanOption) => p.key === 'free')
+// Here rather than in the template: the browser evaluates template expressions as they are, types and all.
+const paidPlans = plans.filter((p: PlanOption) => p.prices.length > 0)
 
 function loginRedirect(): void {
   const next = routeInfo.query ? `${routeInfo.path}?${routeInfo.query}` : routeInfo.path
@@ -545,7 +547,7 @@ load().then(startRequestedPlan)
       <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-border hover:bg-surface-hover'">Yearly</button>
     </div>
     <div class="grid gap-4 md:grid-cols-2" data-billing="plans">
-      <div :for="plan in plans.filter((p: PlanOption) => p.prices.length > 0)" :key="plan.key" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
+      <div :for="plan in paidPlans" :key="plan.key" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
         <p class="font-semibold text-fg text-lg">{{ plan.name }}</p>
         <p class="mt-1 text-fg-muted text-sm">{{ plan.description }}</p>
         <p class="mt-4 text-fg"><span class="font-semibold text-2xl">{{ money(priceFor(plan)?.amount) }}</span> a {{ interval() }}</p>

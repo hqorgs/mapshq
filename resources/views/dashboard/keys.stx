@@ -225,6 +225,11 @@ const canManage = () => !manageRefused()
 const atLimit = () => activeKeys().length >= keyRules.maxPerProject
 const selectedKey = () => keys().find(k => k.id === selectedId()) || null
 
+/** A key's requests over the last 14 days, as the table shows them. */
+function recentRequests(key: ApiKey): string {
+  return (key.usage_14d || []).reduce((sum, day) => sum + day, 0).toLocaleString('en-US')
+}
+
 function restrictionSummary(key: ApiKey): string {
   if (key.kind === 'publishable')
     return key.allowedOrigins.length ? key.allowedOrigins.join(', ') : 'No origin set'
@@ -587,7 +592,7 @@ load()
               <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ key.lastUsedAt ? moment(key.lastUsedAt) : 'Never' }}</td>
               <td class="px-4 py-3 align-top" data-keys="trend">
                 <Sparkline :data="key.usage_14d || []" :label="`${key.name}: requests per day, last 14 days`" area className="w-28" />
-                <a :href="`/dashboard?key=${encodeURIComponent(key.id)}`" class="block mt-1 text-link text-xs underline underline-offset-4 hover:text-link-hover" :aria-label="`${key.name}: see this key's requests on the overview`">{{ (key.usage_14d || []).reduce((a: number, b: number) => a + b, 0).toLocaleString('en-US') }} in 14 days</a>
+                <a :href="`/dashboard?key=${encodeURIComponent(key.id)}`" class="block mt-1 text-link text-xs underline underline-offset-4 hover:text-link-hover" :aria-label="`${key.name}: see this key's requests on the overview`">{{ recentRequests(key) }} in 14 days</a>
               </td>
               <td class="px-4 py-3 whitespace-nowrap align-top"><Badge size="sm" :variant="stateVariant(key)">{{ stateLabel(key) }}</Badge></td>
               <td class="px-4 py-3 text-right whitespace-nowrap align-top">

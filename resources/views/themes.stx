@@ -458,6 +458,10 @@ function updatePaletteToken(key: PaletteTokenKey, raw: string, immediate = false
     scheduleLivePreview()
 }
 
+function onBaseChange(event: Event): void {
+  seedStudioFromBase((event.target as HTMLSelectElement).value)
+}
+
 function onColorPickerInput(key: PaletteTokenKey, event: Event): void {
   const value = (event.target as HTMLInputElement).value
   updatePaletteToken(key, value, false)
@@ -1115,7 +1119,7 @@ onDestroy(() => {
             <select
               id="studio-base"
               :value="formBase()"
-              @change="seedStudioFromBase(($event.target as HTMLSelectElement).value)"
+              @change="onBaseChange($event)"
               class="px-2.5 py-2 w-full text-fg text-xs bg-surface border border-border rounded-control"
               data-studio-base
             >
