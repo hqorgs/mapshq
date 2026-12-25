@@ -9,6 +9,7 @@ import { MANIFEST_FILE_KINDS } from '../../app/Data/ArtifactKinds'
 import { ARTIFACT_DISK, fetchRelease, publishLatest, readLatest, readRemoteManifest } from '../../app/Data/Artifacts'
 import { shardOf } from '../../app/Data/Clustering'
 import { readManifest } from '../../app/Data/Manifest'
+import { buildableCountries } from '../../app/Data/Orchestration'
 import { canonicalStreet } from '../../app/Search/CountryProfile'
 import { profileFor } from '../../app/Search/profiles'
 import { buildAddressStore } from '../../app/Search/tier2/build'
@@ -16,6 +17,7 @@ import { fromDegrees } from '../../app/Search/tier2/codec'
 import { countriesLeftOut, gateAndPublish } from '../../app/Data/Publish'
 import BuildArtifact from '../../app/Models/BuildArtifact'
 import CountryCoverage from '../../app/Models/CountryCoverage'
+import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
 
 const root = mkdtempSync(join(tmpdir(), 'mapshq-publish-'))
@@ -114,6 +116,7 @@ describe('gate and publish (#39, #40)', () => {
   })
 
   it('never publishes a trial of some countries, however good it is', async () => {
+    const source = await DataSource.create({ slug: 'overture-lu', name: 'Overture addresses: Luxembourg', country: 'LU', provider: 'overture', tier: 'address', licenseSpdx: 'CC0-1.0', attributionText: 'ACT', status: 'approved' })
     const { dir, build } = await assembled('2026-12-03.0', 1_000, 'BE')
     const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: [], golden: false, coverage: false })
     expect(report.passed).toBe(true)
@@ -121,6 +124,10 @@ describe('gate and publish (#39, #40)', () => {
     expect(String(IndexBuild.find(build.id as number)!.error)).toBe('2026-12-03.0 passed the gate and is not published: it is a trial without Luxembourg (LU), which 2026-12-01.0 has')
     expect((await readLatest())?.release).toBe('2026-12-01.0')
     expect((await readRemoteManifest('2026-12-03.0', 'refused'))?.release).toBe('2026-12-03.0')
+
+    // Without a source it could not be built again, so a full build without it may go out.
+    await source.update({ status: 'blocked' })
+    expect(buildableCountries(['LU'])).toEqual([])
 
     const some = { addressPoints: 1, interpolated: 0, streets: 1, places: 1, postcodes: 1 }
     const placesOnly = { ...some, addressPoints: 0, streets: 0 }

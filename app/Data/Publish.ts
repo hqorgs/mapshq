@@ -29,6 +29,7 @@ import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import { artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease } from './Artifacts'
+import { buildableCountries } from './Orchestration'
 import { buildDir, enterStatus, failBuild, loadBuild } from './BuildProgress'
 import { assertNoBuildCollisions, BuildIdCollisionError } from './Conflation'
 import { countryName, GATE_MARKDOWN_FILE, GATE_REPORT_FILE, gateAccepts, runGate, writeGateReport } from './Gate'
@@ -130,14 +131,14 @@ export interface PublishResult {
 
 /**
  * The countries people would lose if this release replaced the previous one:
- * it had their streets, this one has none of them, and they are still on the
- * launch list. That is a trial of some countries (`maps:build --countries`),
- * however good it is, so it is never published. A country taken off the list
+ * it had their streets, this one has none of them, and they can still be
+ * built. That is a trial of some countries (`maps:build --countries`), however
+ * good it is, so it is never published. A country whose source was withdrawn
  * may go.
  */
-export function countriesLeftOut(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, launch: readonly string[]): string[] {
+export function countriesLeftOut(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, buildable: readonly string[]): string[] {
   const covered = (counts: CountryCounts | undefined): boolean => !!counts && (counts.addressPoints > 0 || counts.streets > 0)
-  return Object.keys(previous ?? {}).filter(country => launch.includes(country) && covered(previous![country]) && !covered(current[country])).sort()
+  return Object.keys(previous ?? {}).filter(country => buildable.includes(country) && covered(previous![country]) && !covered(current[country])).sort()
 }
 
 /**
@@ -217,7 +218,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
     if (report.override)
       log.warn(`[gate] ${manifest.release} failed the gate and is accepted by override: ${report.override.reason}`)
 
-    const leftOut = countriesLeftOut(manifest.countries, previous?.countries ?? null, config.mapshq.countries)
+    const leftOut = countriesLeftOut(manifest.countries, previous?.countries ?? null, buildableCountries(config.mapshq.countries))
     if (leftOut.length && options.upload !== false) {
       await failBuild(build, new Error(`${manifest.release} passed the gate and is not published: it is a trial without ${leftOut.map(countryName).join(', ')}, which ${previous!.release} has`))
       await keepRefused(dir, manifest, unpublished.previous, options)
