@@ -10,7 +10,8 @@ const apiUrl = rawUrl
  * The public half of the key that signs Studio's updates (#139), as
  * `./buddy desktop:keygen` prints it. Installed apps trust only updates signed
  * with its private half, DESKTOP_UPDATE_PRIVATE_KEY in .env.production.
- * DESKTOP_UPDATE_PUBLIC_KEY overrides it to rehearse a release (DEPLOY.md).
+ * DESKTOP_UPDATE_PUBLIC_KEY overrides it to rehearse a release (DEPLOY.md), and
+ * DESKTOP_UPDATE_FEED_URL the feed, to update from this checkout's own server.
  */
 const UPDATE_PUBLIC_KEY = 'ed25519-public:MCowBQYDK2VwAyEAG4M_jEL9yRJ4qTwwSHnCx2341PipNzxyIUoYCFBrUnY'
 const updateKey = String(env.DESKTOP_UPDATE_PUBLIC_KEY || UPDATE_PUBLIC_KEY)
@@ -63,7 +64,7 @@ export default {
     ...(updateKey
       ? {
           updates: {
-            feedUrl: 'https://mapshq.org/api/updates',
+            feedUrl: String(env.DESKTOP_UPDATE_FEED_URL || 'https://mapshq.org/api/updates'),
             publicKeys: { main: updateKey },
             channel: 'stable',
             // A rehearsal without the bucket publishes to this machine.

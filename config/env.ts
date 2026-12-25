@@ -859,6 +859,10 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: '',
   },
+  DESKTOP_UPDATE_FEED_URL: {
+    validation: schema.string(),
+    default: '',
+  },
 
   // What signs, notarizes and uploads a Studio release (#139). Only
   // release-desktop.yml reads them: never sent to the box (config/cloud.ts).

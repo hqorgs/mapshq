@@ -18,7 +18,9 @@ on:
       - bun.lock
       - scripts/follow-readme.ts
       - scripts/local-server.ts
+      - scripts/studio-driver.ts
       - scripts/studio-sign-in.ts
+      - scripts/studio-update.ts
       - .github/workflows/desktop.yml
   workflow_dispatch:
 
@@ -33,7 +35,7 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -77,19 +79,28 @@ jobs:
           test -s "$app/Contents/Resources/native-screen.js"
 
       # The same app built for this checkout's own server with Craft's test
-      # driver in it, then driven through a real sign-in (#227). The build above
-      # stays the one people get, pointed at mapshq.org and without the driver.
-      - name: Sign in to Studio
+      # driver in it, then driven through a real sign-in (#227). It is built
+      # twice, an older version first, to update that one to the other from the
+      # same server (#139). The build above stays the one people get, pointed at
+      # mapshq.org and without the driver.
+      - name: Sign in to Studio and update it
         if: matrix.root == '.'
         env:
           APP_URL: http://localhost:3977
           DESKTOP_TEST_DRIVER: '1'
+          DESKTOP_UPDATE_FEED_URL: http://localhost:3977/api/updates
         run: |
           ./buddy key:generate
           ./buddy migrate
+          keys="$RUNNER_TEMP/update-keys.json"
+          ./buddy desktop:keygen --json > "$keys"
+          export DESKTOP_UPDATE_PUBLIC_KEY="$(jq -er .publicKey "$keys")"
+          built=storage/framework/desktop/macos
+          mkdir "$RUNNER_TEMP/older"
+          STUDIO_VERSION=0.0.9 ./buddy build:desktop
+          mv "$built"/*.app "$RUNNER_TEMP/older/"
           ./buddy build:desktop
-          app=$(find storage/framework/desktop/macos -maxdepth 1 -name '*.app' | head -1)
-          bun scripts/studio-sign-in.ts "$app" "$RUNNER_TEMP/studio"
+          bun scripts/studio-sign-in.ts "$built"/*.app "$RUNNER_TEMP/studio" "$RUNNER_TEMP/older"/*.app "$keys"
 
       - name: Keep the pictures and logs of the sign-in
         if: always() && matrix.root == '.'
