@@ -7,8 +7,9 @@
  *    the same primary key the engines sort on (`compareHits`). Within one
  *    bucket a street sits above a place, so a place outranks a street only
  *    on a strictly stronger text bucket. The one exception is a big city or a
- *    region whose name is the whole query ("london"): it sits with the
- *    streets, and the blend decides (`isNamedCity`, #248).
+ *    region whose name is the whole query ("london"), or will be once its last
+ *    word is typed out ("chicag"): it sits with the streets, and the blend
+ *    decides (`isNamedCity`, #248, `isCityBeingTyped`, #297).
  * 2. Inside that tier, a weighted blend of the house-number hit (exact over
  *    interpolated over unknown over none), closeness to the proximity point, importance,
  *    and agreement with what was typed: the document's name as a phrase of
@@ -461,6 +462,28 @@ export function isNamedCity(queryText: string, doc: Pick<StreetHit['document'], 
     || (queryText.startsWith(`${name} `) && !!doc.region?.includes(queryText.slice(name.length + 1))))
 }
 
+/** Least letters of a big city that is still being typed: `mar` for Marseille, as many as `townsTyped` asks for. */
+const MIN_CITY_PREFIX = 3
+
+/** Whether a name has the word in full. */
+const hasWord = (doc: Pick<StreetHit['document'], 'name' | 'name_alt'>, word: string): boolean =>
+  [doc.name, ...(doc.name_alt ?? [])].some(name => ` ${name} `.includes(` ${word} `))
+
+/**
+ * Whether the query's last word can only be the beginning of one: nothing
+ * found has it in full. `chicag` is, `main` and `green` are not, for there is
+ * a Main Street and a Green Street.
+ */
+function lastWordUnfinished(queryText: string, words: readonly string[], candidates: readonly RankCandidate[]): boolean {
+  const last = words.at(-1)
+  return !!last && queryText.length >= MIN_CITY_PREFIX && /^[^\d]+$/.test(last) && !candidates.some(c => hasWord(c.hit.document, last))
+}
+
+/** Whether the query is the beginning of a big city's name, for a query whose last word is unfinished (#297). */
+function isCityBeingTyped(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'importance'>): boolean {
+  return doc.kind === 'place' && doc.importance >= NAMED_CITY_IMPORTANCE && [doc.name, ...(doc.name_alt ?? [])].some(name => name.startsWith(queryText))
+}
+
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
   const limit = Math.max(0, ctx.limit)
   if (candidates.length === 0 || limit === 0)
@@ -476,6 +499,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const words = ctx.queryText ? ctx.queryText.split(' ').filter(Boolean) : []
   const hasQuery = words.length > 0
   const queryText = words.join(' ')
+  const unfinished = !hasNumber && lastWordUnfinished(queryText, words, candidates)
+  const withStreets = (doc: StreetHit['document']): boolean => doc.kind === 'street' || isPlaceBeforeRegion(queryText, doc) || isNamedCity(queryText, doc) || (unfinished && isCityBeingTyped(queryText, doc))
   const otherWords = ctx.otherTexts?.map(text => text?.split(' '))
   /** The words a hit has to agree with: the query's, or those of the other spelling that found it. */
   const wordsFor = (hypothesis: number | undefined): readonly string[] => (hypothesis === undefined ? undefined : otherWords?.[hypothesis]) ?? words
@@ -496,7 +521,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
-    const tier = bucket * 2 + (isPlace && !beforeRegion && !isNamedCity(queryText, doc) ? 0 : 1)
+    const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const number = hasNumber && !isPlace ? numberScore(c, agreement) : 0
     const d = c.hit.distanceMeters
@@ -545,7 +570,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
-      const tier = bucket * 2 + (isPlace && !beforeRegion && !isNamedCity(queryText, doc) ? 0 : 1)
+      const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       const number = hasNumber && !isPlace ? numberScore(entry, agreement) : 0
       const d = entry.hit.distanceMeters

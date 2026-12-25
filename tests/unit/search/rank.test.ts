@@ -362,6 +362,21 @@ describe('a big city typed by its name (#248)', () => {
       expect(order(q, [...streets, city])[0]).toBe('london')
   })
 
+  it('offers the city while its last word is typed, unless a street has that word (#297)', () => {
+    const newYork = hit('new-york', 1, { kind: 'place', name: 'new york city', name_alt: ['new york'], region: ['new york'], country: 'US', locality: ['new york city'], display: { street: 'New York City', locality: 'New York City' }, importance: 900_000 })
+    const mainz = hit('mainz', 1, { kind: 'place', name: 'mainz', name_alt: [], region: ['rhineland palatinate'], country: 'DE', locality: ['mainz'], display: { street: 'Mainz', locality: 'Mainz' }, importance: 680_000 })
+    const streets = [street('parker', 'london', 'parker'), street('road', 'londonderry rd', 'salem')]
+    expect(order('lond', [...streets, city])[0]).toBe('london')
+    expect(order('new yor', [street('ny-ave', 'new york ave', 'brooklyn'), newYork])[0]).toBe('new-york')
+    // Main Street is as good an answer to `main` as it can get, and so it stays.
+    expect(order('main', [street('main-st', 'main st', 'boston'), mainz])[0]).toBe('main-st')
+    expect(order('mainz', [street('main-st', 'mainzer str', 'berlin'), mainz])[0]).toBe('mainz')
+    // Too short, too small, or not all of the query.
+    expect(order('lo', [...streets, city])[0]).not.toBe('london')
+    expect(order('mai', [street('main-st', 'main st', 'boston'), hamlet])[0]).toBe('main-st')
+    expect(order('old lond', [street('old', 'old london rd', 'salem'), city])[0]).toBe('old')
+  })
+
   it('keeps streets first for a small place, and for a query that is more than the city', () => {
     expect(order('main', [hamlet, street('main-st', 'main st', 'boston')])).toEqual(['main-st', 'main'])
     expect(order('london rd', [city, street('road', 'london rd', 'salem')])).toEqual(['road', 'london'])
