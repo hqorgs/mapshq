@@ -175,11 +175,27 @@ Last run 2026-12-12 on `i-0af3918447fb4efe7` (m7g.large) from `main` at `af22c53
 | 1. Launch a host | 21 s, launch to SSH (20:38:46–20:39:07Z) |
 | 2. Deploy with `--hold-dns` | 2 min 39 s, bootstrap, Postgres, Redis, Typesense and every service (20:39:11–20:41:50Z) |
 | 3. Restore Postgres | 2 s with the services stopped (20:42:02–20:42:04Z): the dump verified against its manifest, then replaced the migrated database in one transaction; all 6 services back |
-| 4. Search index | Nothing to do: no release has been published to `s3://mapshq-artifacts/releases/` yet, while production serves `2026-12-10-global` from the HQ host's disk. Until a release is published, losing that host means rebuilding the index |
+| 4. Search index | Not possible then: no release had been published to the bucket. Measured on 2026-12-25, below |
 | 5. Check | 3 s restore test (109 tables, 1524 rows as recorded) and `/api/health/backup` 200 `fresh`. Every table matched the dump but `queue_workers` (+2, the restarted workers). `/api/health/ready` 503 only for search and address data, which step 4 brings back |
 | Total | 4 min 21 s from launch to a restored, checked database, without the cutover |
 
-What the drill fixed on the way: the Postgres tools were not on the PATH that `sudo` and the
+Steps 2 and 4 again on 2026-12-25, on `i-0125420eb0ec39539` (r7g.xlarge, 4 vCPUs and 32 GiB, Typesense
+with the HQ host's memory limits), with release `2026-12-13.2` (#111):
+
+| Step | Measured |
+|---|---|
+| 2. Deploy with `--hold-dns` | 1 min 34 s |
+| 4. Search index | About 40 min: 10 min to fetch the release's 18 GB from the bucket, 30 min to import 15.5 million documents, 30 s for the canary, 0.4 s to switch |
+
+So a lost host means about 45 minutes without search on a machine that size. A `m7g.large` has half the
+CPUs, so allow more there. The API answers from the fetched release's index on disk only once
+the pointer names it, which is the last step.
+
+That drill found that a new host could not compile the gateway (ts-cloud 0.17.10), that the import
+refused empty files with the newest Bun, and that step 4 is refused at the end when step 3 was
+skipped.
+
+What the first drill fixed on the way: the Postgres tools were not on the PATH that `sudo` and the
 app's units use on a box whose Postgres came from Pantry (ts-cloud 0.16.182 and 0.16.183);
 `db:restore` could not replace a database that already had a schema (Stacks 0.75.832); and step 3's
 `systemctl start 'mapshq-main@*'` started nothing after the stop and missed two services.
