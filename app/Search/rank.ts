@@ -467,11 +467,20 @@ export const MIN_REGION_PREFIX = 3
  */
 const BEFORE_REGION_BLEND = 0.99
 
-/** Whether the query is a place's name, however small it is, and the beginning of its region: `rafina att` (#291). */
-function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region'>): boolean {
+/** The folded name of the region a word is the code of in a country: `illinois` for `il`. */
+export function regionOfCode(word: string, country: string): string | undefined {
+  const profile = profileFor(country)
+  const code = profile?.regionCodes.get(word)
+  return code && profile?.regions[code] ? foldText(profile.regions[code]) : undefined
+}
+
+/** Whether the query is a place's name, however small it is, and the beginning of its region (`rafina att`, #291) or its region's code (`chicago il`). */
+function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country'>): boolean {
   return doc.kind === 'place' && [doc.name, ...(doc.name_alt ?? [])].some((name) => {
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
-    return rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region !== rest && region.startsWith(rest))
+    const coded = rest && regionOfCode(rest, doc.country)
+    return (!!coded && !!doc.region?.includes(coded))
+      || (rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region !== rest && region.startsWith(rest)))
   })
 }
 

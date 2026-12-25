@@ -367,6 +367,46 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('rafína att', 'GR', { types: ['street'] })).toEqual(['mhq:street:9502'])
   })
 
+  it('chicago il: the city a region\'s code follows, before the streets named after it', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string[], importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: [town.toLowerCase()], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('codes')
+    await index.import('codes', [
+      doc('9701', 'place', 'US', 'chicago', 'Chicago', ['illinois'], 900_000),
+      doc('9702', 'street', 'US', 'chicago ave', 'Unincorporated', ['il', 'illinois'], 700_000),
+      doc('9703', 'place', 'US', 'austin', 'Austin', ['texas'], 850_000),
+      doc('9704', 'place', 'US', 'austin', 'Austin', ['minnesota'], 450_000),
+      doc('9705', 'street', 'US', 'austin st', 'Alpine', ['tx', 'texas'], 700_000),
+      doc('9706', 'place', 'US', 'verona', 'Verona', ['wisconsin'], 300_000),
+      doc('9707', 'street', 'US', 'verona rd', 'Fitchburg', ['wi', 'wisconsin'], 700_000),
+      doc('9708', 'street', 'US', 'main st', 'Verona', ['wi', 'wisconsin'], 500_000),
+      doc('9709', 'place', 'CA', 'toronto', 'Toronto', ['ontario'], 900_000),
+      doc('9710', 'street', 'CA', 'toronto st', 'Toronto', ['on', 'ontario'], 700_000),
+    ])
+    await index.activate('codes')
+    const find = async (q: string, country = 'US', extra: Partial<GeoParams> = {}) =>
+      (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, first, country] of [
+      ['chicago il', 'mhq:place:9701'],
+      ['Chicago, IL', 'mhq:place:9701'],
+      ['chicago il ', 'mhq:place:9701'],
+      ['austin tx', 'mhq:place:9703'],
+      ['austin mn', 'mhq:place:9704'],
+      ['verona wi', 'mhq:place:9706'],
+      ['toronto on', 'mhq:place:9709', 'CA'],
+      // A street of the town, and a street named after it, are still streets.
+      ['main st verona wi', 'mhq:street:9708'],
+      ['verona rd wi', 'mhq:street:9707'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, first])
+    // The streets stay in the answer, the town of another state is not lifted, and no place comes when none is wanted.
+    expect(await find('chicago il')).toContain('mhq:street:9702')
+    expect((await find('chicago tx'))[0]).not.toBe('mhq:place:9701')
+    expect(await find('chicago il', 'US', { types: ['street'] })).toEqual(['mhq:street:9702'])
+  })
+
   it('a city that is only a district\'s or a borough\'s: the same streets as without looking in the town (#273)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, country: string, locality: string[], region: string[]) => ({ ...base, id, name, name_alt: [], country, locality, region, postcodes: [], importance: 600_000, display: { street: name, locality: locality[0]! } })

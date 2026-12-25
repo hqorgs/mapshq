@@ -39,7 +39,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { MIN_REGION_PREFIX, rank, sharesNameWord } from './rank'
+import { MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -369,11 +369,18 @@ const MAX_REGION_WORDS = 3
  * Attica. Undefined when no street of a town called that was found, for then
  * the engine left words out and has the town, and when the word is whole in a
  * street's name: `springfield main` is Main Street, not Springfield in Maine.
+ * A region's code (`chicago il`) is whole as it stands, and the streets found
+ * need not be in the town: Illinois has a Chicago Road in many others.
  */
 function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, region: string } | undefined {
-  if (search.prefix === false || reading.houseNumber || reading.postcode)
+  if (reading.houseNumber || reading.postcode)
     return undefined
   const words = search.text.split(' ')
+  const coded = words.length > 1 ? regionOfCode(words.at(-1)!, reading.country) : undefined
+  if (coded)
+    return { town: words.slice(0, -1).join(' '), region: coded }
+  if (search.prefix === false)
+    return undefined
   const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
   for (let n = Math.min(MAX_REGION_WORDS, words.length - 1); n > 0; n--) {
     const town = words.slice(0, -n).join(' ')
