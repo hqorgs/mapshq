@@ -33,10 +33,13 @@ export class LocalSwapStage implements SwapStage {
   private readonly engine: LocalTypesense
   private readonly env: Record<string, string>
   private readonly baseUrl: string
+  /** Where the stage's own `maps:publish` records which release is live. */
+  private readonly pointer: string
 
   constructor(private readonly options: SwapStageOptions) {
     this.engine = new LocalTypesense(join(options.dir, 'engine'), options.port + 1)
     this.baseUrl = `http://127.0.0.1:${options.port}`
+    this.pointer = join(options.dir, 'current.json')
     this.env = {
       ...process.env as Record<string, string>,
       HOST: '127.0.0.1',
@@ -49,7 +52,7 @@ export class LocalSwapStage implements SwapStage {
       TYPESENSE_API_KEY: BENCH_API_KEY,
       MAPS_STORE_WORKERS: '1',
       MAPS_ARTIFACTS_PATH: options.releases,
-      MAPS_RELEASE_POINTER: join(options.dir, 'current.json'),
+      MAPS_RELEASE_POINTER: this.pointer,
       MAPS_STORE_PATH: join(options.dir, 'current'),
       MAPS_SLO_READINESS_URL: `${this.baseUrl}/api/health/ready`,
     }
@@ -112,7 +115,7 @@ export class LocalSwapStage implements SwapStage {
   }
 
   readonly killEngine = async (): Promise<void> => {
-    const { release } = JSON.parse(readFileSync(this.env.MAPS_RELEASE_POINTER!, 'utf8')) as { release: string }
+    const { release } = JSON.parse(readFileSync(this.pointer, 'utf8')) as { release: string }
     const documents = await this.engine.documentCount(collectionName(release))
     await this.engine.restart('crash', async () => await this.engine.documentCount(collectionName(release)) === documents)
     // Loaded is not serving: the API has to have found it again.
