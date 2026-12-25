@@ -33,7 +33,7 @@ The mapping keeps:
   - `Parcel - …`, `Site`, `Property Access` → `parcel` (never promoted to `rooftop`)
   - `Linear Geocode` and interpolated values → `range`
   - Anything else → `unknown`
-- **Lifecycle filtering:** a row whose `Lifecycle` is `Retired`, or whose `Expire` date had passed at the compile, sets `retired = true` and is dropped at staging under the `retired` drop reason.
+- **Lifecycle filtering:** a row whose `Lifecycle` is `Retired`, or whose `Expire` date had passed at the compile, sets `retired = true` and is dropped at staging under the `retired` drop reason. Dozens of counties fill `Expire` with one date on every address (1899-12-30, 1900-01-01, 2001-01-01…), so a date before 2000, or one that more than half of a county's rows share, is no expiry: in the 2026-09-30 compile that keeps about 1.14 million addresses, all of Minneapolis among them.
 - **Conflation:** Overture's `overture-us-nad` rows are an earlier copy of the same file without its placement or lifecycle, so where `nad-us` is staged conflation leaves the copy out (`COPY_OF` in `app/Data/SourcePriority.ts`) and reports how many rows that was. Overture's county and city registers still take part, and rank above the direct NAD where both state the same placement.
 
 ## Coverage per state

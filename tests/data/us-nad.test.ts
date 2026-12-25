@@ -162,6 +162,36 @@ describe('USDOT NAD direct ingest (#23)', () => {
     ])
   })
 
+  it('drops an address that expired, not a county whose every row carries one filler date', async () => {
+    const row = (id: string, County: string, Expire: string): string => nadRow({ OID_: id, UUID: id, State: 'MN', County, Inc_Muni: 'Town', Zip_Code: '55401', St_Name: 'Main', St_PosTyp: 'Street', Add_Number: '1', Expire, Latitude: '44.9800', Longitude: '-93.2700' })
+    const many = (prefix: string, county: string, n: number, expire: string): string[] => Array.from({ length: n }, (_, i) => row(`${prefix}-${i}`, county, expire))
+    const csv = join(root, 'expiry.csv')
+    await Bun.write(csv, [
+      US_NAD_COLUMNS.join(','),
+      // An empty date some systems write as day zero, on a few rows or on all of them.
+      ...many('zero', 'Hennepin', 120, '1900-01-01 00:00:00'),
+      ...many('few', 'Butler', 3, '1899-12-30 00:00:00'),
+      ...many('blank', 'Butler', 150, ''),
+      // One later day on every row, and one address there that did expire.
+      ...many('same', 'Boone', 120, '2001-01-01 00:00:00'),
+      row('gone-boone', 'Boone', '2025-05-09 00:00:00'),
+      // Days of their own: these expired. The last is still to come.
+      ...many('live', 'McKenzie', 150, ''),
+      row('gone-1', 'McKenzie', '2019-03-18 00:00:00'),
+      row('gone-2', 'McKenzie', '2026-09-30 00:00:00'),
+      row('later', 'McKenzie', '2026-10-01 00:00:00'),
+      // A handful of rows is too few to tell a filler from an expiry.
+      ...many('gone-small', 'Small', 2, '2024-12-31 00:00:00'),
+    ].join('\n'))
+    const input = await prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'expiry'), localPath: csv })
+    const buildDir = join(root, 'expiry')
+    const { report } = await stageCountry({ buildDir, country: 'US', mapping: SOURCE_MAPPINGS['us-nad']!, input, version: '2026-09-30', knownSlugs: new Set(['nad-us']), blockedSlugs: [] })
+    expect(report.dropped.retired).toBe(5)
+    expect(report.rowsStaged).toBe(120 + 3 + 150 + 120 + 150 + 1)
+    const gone = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::INT AS n FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) WHERE source_id LIKE 'gone-%'`))
+    expect(gone).toEqual([{ n: 0 }])
+  })
+
   it('prepares a NAD zip archive to Parquet and stages placement and retired lifecycle columns', async () => {
     const srcDir = join(root, 'src', '2026-09-30')
     const zip = zipBytes([{ name: 'NAD_r17.txt', text: SAMPLE_NAD_CSV }])
