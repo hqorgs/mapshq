@@ -386,9 +386,9 @@ The address store keeps such a point as `parcel`, its approximate placement, so 
 
 ## Streets from business addresses (#323)
 
-Sweden, Hungary, Romania, Bulgaria and Ireland have no open register (see
+Sweden, Hungary, Romania, Bulgaria, Ireland, Cyprus and Malta have no open register (see
 [the countries without one](europe-gaps.md)), so there is no street a business could join. For
-these five the `business-streets` source (`app/Data/sources/business-streets.ts`) stages the
+these seven the `business-streets` source (`app/Data/sources/business-streets.ts`) stages the
 addresses of businesses as rows of their own. The records and fields it reads are those of #322.
 People type these addresses, so they are cleaned first:
 
@@ -402,7 +402,11 @@ People type these addresses, so they are cleaned first:
 - Another name for a town (`Gothenburg`, `Bucharest`) becomes the usual one and still finds it. It
   counts as one when businesses all over the town use it. A suburb's name is used
   in one corner of the town, and stays.
-- A Bulgarian street is shown in Cyrillic and found in Latin letters too.
+- A Bulgarian street is shown in Cyrillic and a Cypriot one in Greek, and both are found in Latin
+  letters too. Cypriots leave the word for a street out as often as not, so `Οδός Γλάδστωνος`,
+  `Gladstonos Street` and `Gladstonos` in one town are one street.
+- In Cyprus and Malta many write the town after the street without a comma (`187, High Street
+  Hamrun`); it is dropped when it is the business's own town.
 - A business more than 40 km from the middle of its town, and a number whose businesses lie apart,
   are left out.
 
