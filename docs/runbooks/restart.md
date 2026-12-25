@@ -66,7 +66,7 @@ journalctl -u ts-cloud-typesense --since '30 min ago' | tail -50
 `/api/health/ready` reports `search-engine` failing so load balancers can route around a
 warming box, and **degraded mode** (ADR 0002, #9) serves `/v1/suggest` and `/v1/search`
 from the active release's on-disk `prefix-<release>.sqlite` FTS5 index (prefix and exact
-token matching plus Tier 2 house-number resolution, no typo tolerance) with
+token matching plus Tier 2 house-number resolution, one mistake corrected per word) with
 `X-MapsHQ-Degraded: 1` and `Cache-Control: no-store`. It carries 20 uncached searches a second
 ([measured](../adr/0002-availability.md#amendment-2026-12-25-what-a-real-restart-showed)), and the
 API logs `the engine is not serving; searching the index on disk` once when it takes over. If the release has no `prefix-*.sqlite`

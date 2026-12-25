@@ -9,7 +9,7 @@ the companion app is told when one opens and resolves.
 | Severity | When | Publish within | Update every |
 |---|---|---|---|
 | **Outage** | `/v1` is down or failing for most requests, or map tiles do not load | 15 minutes | 30 minutes |
-| **Degraded** | Search answers without typo tolerance (`X-MapsHQ-Degraded`), is slow for more than 30 minutes, or one component is down while search works | 30 minutes | 2 hours |
+| **Degraded** | Search answers from the index on disk (`X-MapsHQ-Degraded`), is slow for more than 30 minutes, or one component is down while search works | 30 minutes | 2 hours |
 | **Minor** | The dashboard, docs or webhooks are affected and the API is not; a data release is late | the same working day | when something changes |
 | **Maintenance** | Planned work that customers could notice | 3 days before | at the start and the end |
 
@@ -39,7 +39,7 @@ names a customer, admits a data or security problem, or promises a credit.
 **Opened, degraded**
 
 > **Search is answering with reduced matching.** Since 14:05 UTC, `/v1/suggest` finds addresses as
-> typed but does not correct typos. Affected answers carry `X-MapsHQ-Degraded: 1`. No change is needed
+> typed and may not correct typos. Affected answers carry `X-MapsHQ-Degraded: 1`. No change is needed
 > in your integration. Next update by 16:30 UTC.
 
 **Update, cause found**

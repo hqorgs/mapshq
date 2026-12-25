@@ -6,8 +6,13 @@
  * sharing identical document IDs with Tier 1 so house-number lookups in
  * Tier 2 and formatting work unchanged while Typesense restarts.
  *
- * Trade-off per ADR 0002: prefix and exact token matching with field weights,
- * distance tie-break, and importance, with no typo tolerance.
+ * Prefix and exact token matching with field weights, distance tie-break, and
+ * importance. A search that finds nothing is made again with its mistyped
+ * words corrected (#224): one letter wrong, missing, too many, or two swapped,
+ * in a word of five letters or more, as Typesense is set to. The corrections of
+ * a word are a few hundred, and the ones that exist are looked up in `words`,
+ * the file's own vocabulary (layout 3), so a mistake costs a few milliseconds
+ * where comparing it with every word costs hundreds.
  *
  * While the engine restarts this file answers every request, from a disk, so
  * no search may read in proportion to what it matches: `vo` begins a word in
@@ -93,7 +98,15 @@ export function findPrefixIndexPath(dir: string, release?: string): string | nul
 }
 
 /** The layout `buildPrefixIndex` writes; a file without one is layout 1. */
-const LAYOUT = 2
+const LAYOUT = 3
+/** Letters a word needs for a mistake in it to be corrected (`config.mapshq.typesense.search.minLen1Typo`). */
+const MIN_CORRECTED = 5
+/** Corrections of one word that are searched, the commonest words first. */
+const MAX_CORRECTIONS = 24
+/** Words whose corrections are kept: the readings of one text, and the next letter typed, share most of theirs. */
+const REMEMBERED_WORDS = 5000
+/** What a corrected word takes off the text score. */
+const TYPO_SCORE = 0.9
 /** Matches read for one search before ranking, at least. */
 const MIN_CANDIDATES = 100
 /** Matches looked at when some of a search's filters can only be checked on the document itself. */
@@ -107,6 +120,36 @@ const MAX_CELLS = 36
 const NEAR_METERS = 50_000
 
 interface Candidate { r: number, doc_json: string }
+
+/** What one typed word is searched as: itself, or the words it may be a mistake for. */
+type Word = readonly string[]
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
+
+/**
+ * Every text one mistake away from `word`. For a word still being typed
+ * (`prefix`) a letter too many is none of them, as in Typesense's fuzzy prefix
+ * search, nor one added at the end, which it already stands for.
+ */
+export function oneMistakeAway(word: string, prefix = false): string[] {
+  const out = new Set<string>()
+  for (let i = 0; i <= word.length; i++) {
+    const head = word.slice(0, i)
+    const tail = word.slice(i)
+    if (tail && !prefix)
+      out.add(head + tail.slice(1))
+    if (tail.length > 1)
+      out.add(head + tail[1] + tail[0] + tail.slice(2))
+    for (const letter of LETTERS) {
+      if (tail)
+        out.add(head + letter + tail.slice(1))
+      if (tail || !prefix)
+        out.add(head + letter + tail)
+    }
+  }
+  out.delete(word)
+  return [...out]
+}
 
 type Bbox = [west: number, south: number, east: number, north: number]
 
@@ -153,17 +196,30 @@ function boxAround({ lat, lng }: { lat: number, lng: number }, meters: number): 
 
 const anyOf = (tags: readonly string[]): string => `tags : (${tags.map(t => `"${t}"`).join(' OR ')})`
 
-function wordsQuery(tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean): string {
-  const words = tokens.map((token, i) => `"${token}"${prefixLast && i === tokens.length - 1 ? '*' : ''}`)
+function wordsQuery(typed: readonly Word[], fields: readonly StreetField[], prefixLast: boolean): string {
+  const words = typed.map((word, i) => {
+    const terms = word.map(term => `"${term}"${prefixLast && i === typed.length - 1 ? '*' : ''}`)
+    return terms.length === 1 ? terms[0]! : `(${terms.join(' OR ')})`
+  })
   return `{${fields.join(' ')}} : (${words.join(' AND ')})`
 }
 
 /** Whether a word other than the ones already typed whole starts with the last letter. */
-function hasLetterWord(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[]): boolean {
-  const letter = tokens.at(-1)!
-  const typed = new Set(tokens.slice(0, -1))
-  const words = fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens)
-  return words.some(word => word.startsWith(letter) && !typed.has(word))
+function hasLetterWord(doc: StreetDocument, words: readonly Word[], fields: readonly StreetField[]): boolean {
+  const letter = words.at(-1)![0]!
+  const typed = new Set(words.slice(0, -1).flat())
+  const held = fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens)
+  return held.some(word => word.startsWith(letter) && !typed.has(word))
+}
+
+/** The words of a document that answer the typed ones: for a corrected word, the correction it holds. */
+function wordsIn(doc: StreetDocument, words: readonly Word[], fields: readonly StreetField[], prefixLast: boolean): string[] {
+  if (words.every(word => word.length === 1))
+    return words.map(word => word[0]!)
+  const held = fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens)
+  return words.map((word, i) => word.find(term => held.includes(term))
+    ?? (prefixLast && i === words.length - 1 ? word.find(term => held.some(h => h.startsWith(term))) : undefined)
+    ?? word[0]!)
 }
 
 /** Computes a normalized 0..1 text score and matched fields from document text and query tokens. */
@@ -259,6 +315,7 @@ export async function buildPrefixIndex(
         content='', columnsize=0, detail=column, prefix='1 2 3',
         tokenize='unicode61 remove_diacritics 0'
       );
+      CREATE TABLE words (word TEXT PRIMARY KEY, docs INTEGER NOT NULL) WITHOUT ROWID;
     `)
 
     const insertDoc = db.prepare('INSERT INTO docs (rowid, id, kind, country, lat, lng, doc_json) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -289,6 +346,12 @@ export async function buildPrefixIndex(
     db.exec('COMMIT')
 
     db.exec(`INSERT INTO docs_fts(docs_fts) VALUES('optimize');`)
+    // Numbers are never corrected, so only words are kept.
+    db.exec(`
+      CREATE VIRTUAL TABLE temp.vocabulary USING fts5vocab(main, docs_fts, 'col');
+      INSERT INTO words SELECT term, sum(doc) FROM temp.vocabulary WHERE col <> 'tags' AND term NOT GLOB '*[0-9]*' GROUP BY term;
+      DROP TABLE temp.vocabulary;
+    `)
     return { imported, release, filePath }
   }
   finally {
@@ -309,6 +372,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   private releaseName: string
   private docCount: number
   private closed = false
+  private readonly corrections = new Map<string, { known: boolean, words: string[] }>()
 
   private constructor(db: Database, releaseName: string, docCount: number, private readonly layout: number) {
     this.db = db
@@ -378,12 +442,15 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       return this.browseFiltered(h, limit)
     }
 
-    let hits = this.runFtsAttempt(tokens, fields, allowPrefix, h, limit, options, 0)
+    const attempt = (words: readonly string[], prefix: boolean, dropped: number): StreetHit[] => {
+      const exact = this.runFtsAttempt(words.map(word => [word]), fields, prefix, h, limit, options, dropped, 0)
+      return exact.length || h.typos === false ? exact : this.runCorrected(words, fields, prefix, h, limit, options, dropped)
+    }
+    let hits = attempt(tokens, allowPrefix, 0)
     if (hits.length === 0 && h.dropTokens && tokens.length > 1) {
       const maxDrop = Math.min(2, tokens.length - 1)
       for (let drop = 1; drop <= maxDrop; drop++) {
-        const shorter = tokens.slice(0, tokens.length - drop)
-        hits = this.runFtsAttempt(shorter, fields, false, h, limit, options, drop)
+        hits = attempt(tokens.slice(0, tokens.length - drop), false, drop)
         if (hits.length > 0)
           break
       }
@@ -392,26 +459,80 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   }
 
   private browseFiltered(h: StreetHypothesis, limit: number): StreetHit[] {
-    return this.finalizeHits(this.candidates([], [], false, h, Math.max(limit * 4, MIN_CANDIDATES)), [], [], false, h, limit, false, 0)
+    return this.finalizeHits(this.candidates([], [], false, h, Math.max(limit * 4, MIN_CANDIDATES)), [], [], false, h, limit, false, 0, 0)
+  }
+
+  /** Whether the file holds a word, or one starting with it, and the ones it holds that are one mistake away; the commonest first. */
+  private correctionsOf(word: string, prefix: boolean): { known: boolean, words: string[] } {
+    const key = prefix ? `${word}*` : word
+    let found = this.corrections.get(key)
+    if (!found) {
+      const after = `${word}\u{10FFFF}`
+      const known = prefix
+        ? this.db.query('SELECT 1 FROM words WHERE word >= ? AND word < ? LIMIT 1').get(word, after) !== null
+        : this.db.query('SELECT 1 FROM words WHERE word = ?').get(word) !== null
+      const near = word.length >= MIN_CORRECTED ? JSON.stringify(oneMistakeAway(word, prefix)) : null
+      const rows = near === null
+        ? []
+        : this.db.query(prefix
+          ? `SELECT j.value AS word FROM json_each(?) j CROSS JOIN words w ON w.word >= j.value AND w.word < j.value || char(1114111) GROUP BY j.value ORDER BY sum(w.docs) DESC, j.value LIMIT ${MAX_CORRECTIONS}`
+          : `SELECT w.word FROM json_each(?) j CROSS JOIN words w ON w.word = j.value ORDER BY w.docs DESC, w.word LIMIT ${MAX_CORRECTIONS}`).all(near) as Array<{ word: string }>
+      found = { known, words: rows.map(row => row.word) }
+      if (this.corrections.size >= REMEMBERED_WORDS)
+        this.corrections.delete(this.corrections.keys().next().value!)
+      this.corrections.set(key, found)
+    }
+    return found
+  }
+
+  /**
+   * The search with its mistyped words corrected: every word the file does not
+   * hold, and if they all exist, or that finds nothing either, one more, since a
+   * mistake can make another word (`pari`, `mite`).
+   */
+  private runCorrected(tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, limit: number, options: SearchOptions, droppedTokens: number): StreetHit[] {
+    if (this.layout < 3)
+      return []
+    const read = tokens.map((token, i) => /\d/.test(token)
+      ? { known: true, words: [] }
+      : this.correctionsOf(token, prefixLast && i === tokens.length - 1))
+    if (read.some(word => !word.known && !word.words.length))
+      return []
+    const words = tokens.map((token, i): Word => read[i]!.known ? [token] : read[i]!.words)
+    const wrong = read.filter(word => !word.known).length
+    if (wrong) {
+      const hits = this.runFtsAttempt(words, fields, prefixLast, h, limit, options, droppedTokens, wrong)
+      if (hits.length)
+        return hits
+    }
+    const hits = new Map<string, StreetHit>()
+    read.forEach((word, i) => {
+      if (!word.known || !word.words.length)
+        return
+      for (const hit of this.runFtsAttempt(words.with(i, word.words), fields, prefixLast, h, limit, options, droppedTokens, wrong + 1))
+        hits.set(hit.document.id, hits.get(hit.document.id) ?? hit)
+    })
+    return [...hits.values()].sort((a, b) => compareHits(a, b)).slice(0, limit)
   }
 
   private runFtsAttempt(
-    tokens: readonly string[],
+    tokens: readonly Word[],
     fields: readonly StreetField[],
     prefixLast: boolean,
     h: StreetHypothesis,
     limit: number,
     options: SearchOptions,
     droppedTokens: number,
+    typos: number,
   ): StreetHit[] {
-    const letter = prefixLast && tokens.length > 1 && /^\p{L}$/u.test(tokens.at(-1)!) ? tokens.at(-1)! : null
+    const letter = prefixLast && tokens.length > 1 && /^\p{L}$/u.test(tokens.at(-1)![0]!)
     if (letter) {
       // A lone last letter begins a word in most documents, and finding which
       // reads all of those: search the words before it, and look for the letter
       // in what they find. The first matches decide when there are too many.
       const found = this.candidates(tokens.slice(0, -1), fields, false, h, LETTER_CANDIDATES)
         .filter(row => hasLetterWord(JSON.parse(row.doc_json) as StreetDocument, tokens, fields))
-      return this.finalizeHits(found, tokens, fields, prefixLast, h, limit, Boolean(options.explain), droppedTokens)
+      return this.finalizeHits(found, tokens, fields, prefixLast, h, limit, Boolean(options.explain), droppedTokens, typos)
     }
     const wanted = Math.max(limit * 5, MIN_CANDIDATES)
     const rows = new Map(this.candidates(tokens, fields, prefixLast, h, wanted).map(row => [row.r, row]))
@@ -426,11 +547,11 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       if (near && this.layout >= 2)
         add(this.candidates(tokens, fields, prefixLast, { ...h, bbox: near }, wanted))
     }
-    return this.finalizeHits([...rows.values()], tokens, fields, prefixLast, h, limit, Boolean(options.explain), droppedTokens)
+    return this.finalizeHits([...rows.values()], tokens, fields, prefixLast, h, limit, Boolean(options.explain), droppedTokens, typos)
   }
 
   /** The first `wanted` documents matching the words and filters: the most important ones, in a layout 2 file. */
-  private candidates(tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, wanted: number): Candidate[] {
+  private candidates(tokens: readonly Word[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, wanted: number): Candidate[] {
     const match: string[] = tokens.length ? [wordsQuery(tokens, fields, prefixLast)] : []
     const clauses: string[] = []
     const binds: (string | number)[] = []
@@ -455,7 +576,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     if (h.town !== undefined) {
       const town = ftsTokens(h.town)
       if (town.length)
-        match.push(wordsQuery(town, ['locality'], false))
+        match.push(wordsQuery(town.map(word => [word]), ['locality'], false))
       clauses.push('d.kind = \'street\' AND json_extract(d.doc_json, \'$.locality[0]\') = ?')
       binds.push(h.town)
     }
@@ -491,13 +612,14 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
 
   private finalizeHits(
     rows: Array<{ doc_json: string }>,
-    tokens: readonly string[],
+    tokens: readonly Word[],
     fields: readonly StreetField[],
     prefixLast: boolean,
     h: StreetHypothesis,
     limit: number,
     explain: boolean,
     droppedTokens: number,
+    typos: number,
   ): StreetHit[] {
     const wantedCats = h.categories?.length ? new Set(h.categories) : null
     const hits: StreetHit[] = []
@@ -515,13 +637,13 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       }
 
       const scored = tokens.length > 0
-        ? scoreDocument(doc, tokens, fields, prefixLast)
+        ? scoreDocument(doc, wordsIn(doc, tokens, fields, prefixLast), fields, prefixLast)
         : { textScore: 1, matchedFields: [] as StreetField[] }
-      const penalty = droppedTokens > 0 ? Math.max(0.2, 1 - droppedTokens * 0.25) : 1
+      const penalty = (droppedTokens > 0 ? Math.max(0.2, 1 - droppedTokens * 0.25) : 1) * TYPO_SCORE ** typos
       const hit: StreetHit = {
         document: doc,
         textScore: Math.round(scored.textScore * penalty * 1000) / 1000,
-        typos: 0,
+        typos,
         ...(distanceMeters !== undefined ? { distanceMeters } : {}),
         ...(droppedTokens > 0 ? { droppedTokens } : {}),
         ...(explain ? { matchedFields: scored.matchedFields.sort((a, b) => FTS_COLUMN_INDEX[a] - FTS_COLUMN_INDEX[b]) } : {}),

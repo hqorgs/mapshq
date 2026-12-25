@@ -3,7 +3,7 @@
  * release (or made-up streets), searched through the production pipeline in
  * this process, and put in the state the cell names. The engine is Typesense,
  * the SQLite file of #224, or the index on disk that answers in degraded mode
- * (`sqlite-prefix`), which has no typo tolerance. `disk-first` is that index with
+ * (`sqlite-prefix`), which corrects one mistake a word. `disk-first` is that index with
  * Typesense behind it for the readings it finds nothing for.
  *
  * - `warm`: other addresses are typed first, unmeasured.

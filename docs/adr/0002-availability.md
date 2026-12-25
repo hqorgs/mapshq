@@ -80,6 +80,9 @@ whole queries it finds the right address first for 96.5% of 1,000 golden queries
 did (96.6%); what it lacks is typo tolerance. Files built before the change are still read, so the
 release live on that day gets the second row and the next one built gets the others.
 
+Releases built from here on also carry a list of their words, so the index on disk corrects one mistake in a word
+of five letters or more, as Typesense is set to (#224). A mistyped address is then found while degraded as well.
+
 ## Amendment, 2026-12-08: optional EU replica in eu-central-1 (#99)
 
 When European uncached traffic justifies a second serving box, MapsHQ adds an `eu-replica`

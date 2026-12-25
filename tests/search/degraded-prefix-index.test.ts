@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import type { StreetDocument, StreetHypothesis, StreetIndex } from '../../app/Search/StreetIndex'
+import type { StreetDocument, StreetHit, StreetHypothesis, StreetIndex } from '../../app/Search/StreetIndex'
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -154,6 +154,51 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     })
   })
 
+  describe('typing mistakes (#224)', () => {
+    const found = async (h: StreetHypothesis): Promise<Array<[string, number]>> => (await index.search([h]))[0]!.map(hit => [hit.document.id, hit.typos])
+
+    it('corrects one letter wrong, missing, too many or swapped', async () => {
+      for (const text of ['downimg st', 'dowing st', 'downning st', 'downign st'])
+        expect(await found({ text, prefix: false })).toEqual([['6', 1]])
+      expect(await found({ text: 'pensylvania ave pittsbrgh', prefix: false })).toEqual([['2', 2]])
+    })
+
+    it('leaves short words, numbers and two mistakes in one word alone', async () => {
+      for (const text of ['downing sx', 'dwonign st', '20501'])
+        expect(await found({ text, prefix: false })).toEqual([])
+    })
+
+    it('corrects nothing where a reading allows no mistake, or the words are found as typed', async () => {
+      expect(await found({ text: 'downimg st', prefix: false, typos: false })).toEqual([])
+      expect(await found({ text: 'downing st', prefix: false })).toEqual([['6', 0]])
+    })
+
+    it('corrects a word still being typed, but not one with a letter too many', async () => {
+      expect(await found({ text: 'pennsylvania ave pittsbrg' })).toEqual([['2', 1]])
+      expect(await found({ text: 'pennsylvania ave pittdbu' })).toEqual([['2', 1]])
+      expect(await found({ text: 'pennsylvania ave pitttsb' })).toEqual([])
+    })
+
+    it('scores a corrected word below the same word typed right', async () => {
+      const [[right], [wrong]] = await index.search([{ text: 'rue de rivoli', prefix: false }, { text: 'rue de rivili', prefix: false }]) as [StreetHit[], StreetHit[]]
+      expect(wrong!.document.id).toBe(right!.document.id)
+      expect(wrong!.textScore).toBeLessThan(right!.textScore)
+    })
+
+    it('corrects a mistake that made another word', async () => {
+      const street = (id: string, name: string, town: string): StreetDocument => ({ ...FIXTURE[0]!, id, name, locality: [town] })
+      const file = join(root, prefixIndexFileName('words'))
+      await buildPrefixIndex(file, [street('1', 'maple st', 'salem'), street('2', 'marple st', 'dover')], 'words')
+      const words = SqlitePrefixStreetIndex.open(file)
+      try {
+        expect((await words.search([{ text: 'marple st salem', prefix: false }]))[0]!.map(hit => [hit.document.id, hit.typos])).toEqual([['1', 1]])
+      }
+      finally {
+        words.close()
+      }
+    })
+  })
+
   it('takes a lone last letter as the start of another word', async () => {
     expect(ids((await index.search([{ text: 'rue de r' }]))[0]!)).toContain('7')
     expect(ids((await index.search([{ text: 'pennsylvania ave w' }]))[0]!)).toContain('1')
@@ -184,6 +229,7 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect(ids((await old.search([{ text: 'pennsy' }]))[0]!).sort()).toEqual(['1', '2', '3'])
       expect((await old.search([{ text: 'pennsylvania', countries: ['DE'] }]))[0]).toEqual([])
       expect(ids((await old.search([{ text: 'paris', kinds: ['place'] }]))[0]!)).toEqual(['9'])
+      expect((await old.search([{ text: 'downimg st', prefix: false }]))[0]).toEqual([])
       expect(ids((await old.search([{ text: 'pennsylvania ave', proximity: { lat: 40.44, lng: -79.99 } }]))[0]!)[0]).toBe('2')
     }
     finally {

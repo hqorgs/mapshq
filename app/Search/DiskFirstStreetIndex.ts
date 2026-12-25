@@ -3,9 +3,11 @@
  * asked only for the readings in which it found nothing.
  *
  * The index on disk (ADR 0002) reads a bounded number of rows, so it meets the
- * typing budget where Typesense does not, but it corrects no typing mistakes
- * (docs/benchmarks/b2.md). A mistake is what leaves it empty-handed, so only
- * those readings pay for the engine that corrects them.
+ * typing budget where Typesense does not. It is asked for exact matches only,
+ * and a mistake is what leaves it empty-handed, so only those readings pay for
+ * the main engine. That is still too many: this met the budget in none of 16
+ * cells (docs/benchmarks/b2.md), which is why the index on disk now corrects
+ * mistakes itself.
  *
  * For measuring: `buddy bench:latency --engine disk-first` for the time and
  * `scripts/bench-street-engines.ts --engine disk-first` for the answers.
@@ -35,8 +37,8 @@ export class DiskFirstStreetIndex implements StreetIndex {
     this.asked.readings += hypotheses.length
     let found: StreetHit[][]
     try {
-      // Every word has to match: leaving one out would answer a mistyped word with whatever the others find.
-      found = await this.disk.search(hypotheses.map(h => ({ ...h, dropTokens: false })), options)
+      // Every word has to match as typed: leaving one out would answer a mistyped word with whatever the others find.
+      found = await this.disk.search(hypotheses.map(h => ({ ...h, dropTokens: false, typos: false })), options)
     }
     catch (error) {
       if (!(error instanceof IndexUnavailableError || error instanceof IndexTimeoutError))

@@ -182,6 +182,7 @@ storage/framework/**/storage/logs/
 
 # Same, for the machine-local runtime state (migration lock, scheduler state,
 # temp bundles) a core package writes when it runs in place.
+database/.migration.lock
 storage/framework/core/**/storage/framework/runtime/
 
 # @stacksjs/defaults copies resources + app from storage/framework/defaults at build time
