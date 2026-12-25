@@ -237,6 +237,10 @@ const EDGES: Edge[] = [
   [14, 'E 4th St', null, null, '2', '40', null, 'E', null, '20007', '-76.9900 38.9300, -76.9890 38.9300'],
   [15, 'W 4th St', null, null, '2', '40', null, 'E', null, '20007', '-76.9910 38.9300, -76.9920 38.9300'],
   [16, 'W 4th St', null, null, '80', '98', null, 'E', null, '20007', '-76.9920 38.9300, -76.9930 38.9300'],
+  // Blocks of 485 metres: two points confirm Pine Road's, only one Spruce Road's. One of Willow Street's five points is off.
+  [17, 'Pine Rd', null, null, '100', '298', null, 'E', null, '20008', '-76.8800 38.9400, -76.8744 38.9400'],
+  [18, 'Spruce Rd', null, null, '100', '298', null, 'E', null, '20008', '-76.8800 38.9500, -76.8744 38.9500'],
+  [19, 'Willow St', null, null, '2', '98', null, 'E', null, '20008', '-76.8800 38.9600, -76.8772 38.9600'],
   [13, 'S Fir St', null, null, '2', '40', null, 'E', null, '20007', '-76.9900 38.9200, -76.9910 38.9200'],
 ]
 
@@ -276,6 +280,10 @@ const POINTS: Point[] = [
   [601, 'North Timpview Drive', '20007', '20', 38.9001, -76.9705],
   [602, 'Old Potash Highway', '20007', '20', 38.9201, -76.9805],
   [603, 'North Fir Street', '20007', '20', 38.9201, -76.9905],
+  [701, 'Pine Road', '20008', '150', 38.9401, -76.878586],
+  [701, 'Pine Road', '20008', '250', 38.9401, -76.875758],
+  [702, 'Spruce Road', '20008', '200', 38.9501, -76.877172],
+  ...([[30, 0], [40, 0], [50, 0], [60, 0], [70, 0.002]] as const).map(([n, off]): Point => [703, 'Willow Street', '20008', String(n), 38.9601 + off, -76.88 + (n - 2) / 96 * 0.0028]),
   [604, '4th Street', '20007', '51', 38.9301, -76.9910],
 ]
 
@@ -309,13 +317,13 @@ describe('staging and joining a county (#28)', () => {
   const range = (tlid: string, side: string): Joined | undefined => rows.find(r => String(r.tlid) === tlid && r.side === side)
 
   it('stages every numbered side and counts what it drops', () => {
-    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 16, both of edge 7.
-    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 20, staged: 18, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
+    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 19, both of edge 7.
+    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 23, staged: 21, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
     expect(JSON.parse(readFileSync(tigerReportFile(root), 'utf8')).join).toEqual(report.join)
   })
 
   it('keeps each edge side once, under the name that joins', () => {
-    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '10R', '11R', '12R', '13R', '14R', '15R', '16R', '2R', '5L', '6R', '7L', '7R', '8R', '9R'])
+    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '10R', '11R', '12R', '13R', '14R', '15R', '16R', '17R', '18R', '19R', '2R', '5L', '6R', '7L', '7R', '8R', '9R'])
     expect(range('1', 'R')).toMatchObject({ street: 'Pennsylvania Ave NW', street_id: '101' })
     expect(range('1', 'L')!.street_id).toBe('101')
   })
@@ -386,7 +394,7 @@ describe('staging and joining a county (#28)', () => {
 
   it('places a number from a served range in the address store, without counting it as an address', async () => {
     const { manifest, path } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))), { outDir: join(root, 'tier2'), shard: 'us', verify: true })
-    expect(manifest).toMatchObject({ streets: 10, addresses: POINTS.length, ranges: 7 })
+    expect(manifest).toMatchObject({ streets: 13, addresses: POINTS.length, ranges: 10 })
     const store = openStoreFile(path)
     try {
       const { hn } = store.db.query('SELECT hn FROM street WHERE id = 301').get() as { hn: Uint8Array }
@@ -406,6 +414,21 @@ describe('staging and joining a county (#28)', () => {
     }
   })
 
+  it('serves a long block its points confirm in pieces, and one with a stray point', async () => {
+    expect(range('17', 'R')).toMatchObject({ served: true, conflict: false })
+    expect(range('18', 'R')).toMatchObject({ served: false, conflict: false })
+    expect(range('19', 'R')).toMatchObject({ served: true, conflict: true })
+    const pieces: Array<{ house_number: string, range_end: number, lng_e6: number, range_end_lng_e6: number }> = []
+    for await (const row of duckdbRows<typeof pieces[number] & { street_id: string, placement: string }>(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))) {
+      if (row.street_id === '701' && row.placement === 'range') pieces.push(row)
+    }
+    // Every even number from 100 to 298 once, half of them in each piece, where the whole block puts them.
+    expect(pieces.map(p => [Number(p.house_number), Number(p.range_end)]).sort((a, b) => a[0]! - b[0]!)).toEqual([[100, 198], [200, 298]])
+    const second = pieces.find(p => p.house_number === '200')!
+    expect(Number(second.lng_e6)).toBeCloseTo((-76.88 + 100 / 198 * 0.0056) * 1e6, -1)
+    expect(Number(second.range_end_lng_e6)).toBe(-76874400)
+  })
+
   it('keeps ranges made from the same inputs, and redoes what changed', async () => {
     expect(await currentTigerRanges(root, '2026')).toMatchObject({ staged: true, joined: true })
     expect(await currentTigerRanges(root, '2027')).toMatchObject({ staged: false, joined: false })
@@ -423,7 +446,7 @@ describe('staging and joining a county (#28)', () => {
   })
 
   it('reports the join rate and the conflicts', () => {
-    expect(report.join).toMatchObject({ ranges: 16, joinable: 16, joined: 13, joinRate: 0.8125, withPoints: 6, conflicted: 1, conflictRate: 0.1667, served: 7 })
+    expect(report.join).toMatchObject({ ranges: 19, joinable: 19, joined: 16, joinRate: 0.8421, withPoints: 9, conflicted: 2, conflictRate: 0.2222, served: 9 })
     expect(report.join!.addressesSha256).toMatch(/^[0-9a-f]{64}$/)
   })
 

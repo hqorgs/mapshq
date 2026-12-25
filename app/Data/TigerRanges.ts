@@ -35,11 +35,19 @@
  * **Conflicts.** A range conflicts with the address points it covers (same
  * street, a number inside the span, the side's parity) when a point lies
  * more than `CONFLICT_RADIUS_M` from where the range puts that number.
- * Conflicting ranges are flagged and counted, and never served.
+ * Conflicting ranges are flagged and counted, and not served when more than
+ * `CONFLICT_SHARE` of their points are off.
  *
  * **Served.** The address store (#35) takes the ranges marked `served`: joined,
- * no conflict, short enough for interpolation (#146) to use, and covering
- * numbers the street's own points do not already bracket.
+ * not refuted by their points, and covering numbers the street's own points do
+ * not already bracket. A block no longer than interpolation (#146) spans is
+ * taken as it is; one of up to `CONFIRMED_BLOCK_M` once `CONFIRMING_POINTS`
+ * address points lie where it puts them, in `pieces` that interpolation spans.
+ * Measured with half the points of four counties hidden (IA, NC, WI, AZ), 95%
+ * of the hidden numbers lie within 200 m of where a short block without a known
+ * point puts them, 139 m or less for one its points confirm, 204 m with up to a
+ * quarter of them off; 137 to 186 m for a confirmed block of 300 to 800 m,
+ * against 367 m for one without a point there.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -61,6 +69,13 @@ export const TIGER_RANGES_VERSION = 6
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
+
+/** The share of a range's points that may be off before it is no longer served. */
+export const CONFLICT_SHARE = 0.25
+
+/** A block longer than interpolation spans is served up to this length, once `CONFIRMING_POINTS` points lie where it puts them. */
+export const CONFIRMED_BLOCK_M = 800
+export const CONFIRMING_POINTS = 2
 
 /** A street of the range's name with a point this near its middle is its street, whatever their ZIP codes say. */
 export const SAME_STREET_M = 300
@@ -466,12 +481,17 @@ CREATE TEMP TABLE fills AS
   WHERE b.street_id IS NOT NULL
     AND (g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (
-  SELECT b.* EXCLUDE (street_match, undirected), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
-    f.tlid IS NOT NULL AND twice.tlid IS NULL AND coalesce(c.conflicts, 0) = 0
-      AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN}
-      AND ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} <= ${input.maxGapMeters} AS served
-  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side) LEFT JOIN twice USING (tlid, side)
-  ORDER BY b.street_id NULLS LAST, b.from_hn, b.tlid, b.side
+  SELECT * EXCLUDE (metres, placeable), CAST(greatest(1, ceil(metres / ${input.maxGapMeters})) AS INTEGER) AS pieces,
+    placeable AND conflicts <= points * ${CONFLICT_SHARE}
+      AND (metres <= ${input.maxGapMeters}
+        -- Each piece needs two numbers to run between.
+        OR (metres <= ${CONFIRMED_BLOCK_M} AND points - conflicts >= ${CONFIRMING_POINTS}
+          AND (to_hn - from_hn) // (CASE WHEN parity = 'all' THEN 1 ELSE 2 END) + 1 >= 2 * ceil(metres / ${input.maxGapMeters}))) AS served
+  FROM (SELECT b.* EXCLUDE (street_match, undirected), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
+    ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} AS metres,
+    f.tlid IS NOT NULL AND twice.tlid IS NULL AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN} AS placeable
+  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side) LEFT JOIN twice USING (tlid, side))
+  ORDER BY street_id NULLS LAST, from_hn, tlid, side
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 

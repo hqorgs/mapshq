@@ -326,9 +326,10 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
 - **Conflicts.** For each joined range, the address points it covers (in the range, same parity)
   are compared with where interpolation along the edge would put them. A range with a point more
   than 150 m off (`CONFLICT_RADIUS_M`) is flagged `conflict`, with its `points` and `conflicts`
-  counts, and is never served.
-- **Served.** The address store takes a range (`served`) when it joined a street without a conflict,
-  is no longer than `config.mapshq.resolve.maxInterpolationGapMeters`, and covers numbers the
+  counts, and is not served when more than a quarter of its points are off (`CONFLICT_SHARE`).
+- **Served.** The address store takes a range (`served`) when it joined a street, its points do not refute it,
+  it is no longer than `config.mapshq.resolve.maxInterpolationGapMeters` (or up to 800 m, in `pieces`, once two
+  address points lie where it puts them), and it covers numbers the
   street's own points leave open: before the first point of its parity, after the last, or between
   two points too far apart to interpolate. A served range places a number as `interpolated` with
   `accuracy: 'range'` and credits `tiger-us`; it is never counted or listed as an address.

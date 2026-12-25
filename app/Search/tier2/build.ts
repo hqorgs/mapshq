@@ -726,12 +726,22 @@ export async function* streetPointsOf(rows: AsyncIterable<{ street_id: string, l
  * address ranges of `app/Data/TigerRanges.ts` to the streets they joined.
  */
 export function stagedRowsSql(input: string, ranges?: string): string {
+  // A long block comes in `pieces` interpolation can span, each from its own first number to its last.
+  const along = (axis: 'lat' | 'lng', number: string): string =>
+    `CAST(round(start_${axis}_e6 + (${number} - from_hn)::DOUBLE / (to_hn - from_hn) * (end_${axis}_e6 - start_${axis}_e6)) AS INTEGER)`
   const rangeRows = ranges
     ? `
 UNION ALL BY NAME
-SELECT street_id, CAST(from_hn AS VARCHAR) AS house_number, zip AS postcode, start_lat_e6 AS lat_e6, start_lng_e6 AS lng_e6, 'range' AS placement, ${quote(TIGER_SOURCE_SLUG)} AS source,
-  CAST(to_hn AS INTEGER) AS range_end, parity AS range_parity, end_lat_e6 AS range_end_lat_e6, end_lng_e6 AS range_end_lng_e6
-FROM read_parquet(${quote(ranges)}) WHERE served`
+SELECT street_id, CAST(a AS VARCHAR) AS house_number, zip AS postcode, ${along('lat', 'a')} AS lat_e6, ${along('lng', 'a')} AS lng_e6, 'range' AS placement, ${quote(TIGER_SOURCE_SLUG)} AS source,
+  CAST(z AS INTEGER) AS range_end, parity AS range_parity, ${along('lat', 'z')} AS range_end_lat_e6, ${along('lng', 'z')} AS range_end_lng_e6
+FROM (
+  SELECT *, from_hn + step * (numbers * piece // pieces) AS a,
+    CASE WHEN piece = pieces - 1 THEN to_hn ELSE from_hn + step * (numbers * (piece + 1) // pieces - 1) END AS z
+  FROM (
+    SELECT *, (to_hn - from_hn) // step + 1 AS numbers, unnest(range(pieces)) AS piece
+    FROM (SELECT *, CASE WHEN parity = 'all' THEN 1 ELSE 2 END AS step FROM read_parquet(${quote(ranges)}) WHERE served)
+  )
+)`
     : ''
   // Ordered by the BIGINT column, not the VARCHAR alias the rows carry.
   return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street
