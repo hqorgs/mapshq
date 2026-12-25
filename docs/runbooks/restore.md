@@ -191,6 +191,11 @@ So a lost host means about 45 minutes without search on a machine that size. A `
 CPUs, so allow more there. The API answers from the fetched release's index on disk only once
 the pointer names it, which is the last step.
 
+Step 1 and 2 once more the same day on a new, empty machine, `i-01b268ade2f9ff790` (m7g.large), from
+`c7930f6` with released packages only: 23 s from launch to SSH, then 2 min 53 s for the deploy. Every
+service ran, the gateway included, and the site answered. `/api/health/ready` named only the search
+engine, address store and release, which step 4 brings back. Both machines were removed afterwards.
+
 That drill found that a new host could not compile the gateway (ts-cloud 0.17.10), that the import
 refused empty files with the newest Bun, and that step 4 is refused at the end when step 3 was
 skipped.
