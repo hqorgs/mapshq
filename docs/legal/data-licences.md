@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 7 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 37 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 38 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 7 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S52) are stable so ingest issues can cite them.
+Row ids (S01 to S53) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -134,6 +134,12 @@ Row ids (S01 to S52) are stable so ingest issues can cite them.
 |---|---|---|---|---|---|---|
 | S35 | OpenAddresses as a distributor | OpenAddresses does not relicense: "Individual sources will have their own licenses". Source definitions are `CC0-1.0`, the code `BSD-3-Clause` | Per source; OpenAddresses' licence summaries in the source JSON are best effort and are not authoritative | Per source | Per source | Approved with conditions: a source fetched through OpenAddresses is admitted only with its own row in this table (or a later addition), its licence read at the publisher. Any source flagged share-alike is blocked from conflation (#24, #33) |
 | S49 | Greece (Hellenic Cadastre addresses on data.gov.gr, fetched through OpenAddresses as `gr/countrywide`) | `CC-BY-4.0` | "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ": the licence asks for the credit, a link to it and a notice of changes. Response, docs. OpenAddresses joined the municipality names from the Ministry of Environment and Energy's boundaries | Yes | Yes, credit travels | Approved with conditions |
+
+### State open data used directly
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S53 | Bavaria (Bayerische Vermessungsverwaltung, ATKIS Basis-DLM: named roads, municipalities and settlements of the state's landscape model; no house-level addresses) | `CC-BY-4.0` | "Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de", the form the state's FAQ gives for modified data, with a link to the licence and a notice of changes. Response, docs. The credit must not suggest the state endorses MapsHQ | Yes, "sogar kommerziell" | Yes, credit travels | Approved with conditions |
 
 ### Street names in a second language
 
@@ -246,8 +252,8 @@ OSMF's published view and are not binding on a court. It is the main item for co
    guideline's minimum size, and choosing it because Overture lacks it looks like the cherry-picking
    the guideline warns about. **Interpretation:** the Regional Cuts guideline is about maps; for the
    search index the better footing is the Collective Database test (all-OSM addresses inside
-   Bavaria, no references to the rest of Germany). Still, counsel should confirm. #25 should first
-   settle whether an open Bavarian house-coordinate source exists: an LDBV 2025 leaflet mentions
+   Bavaria, no references to the rest of Germany). Still, counsel should confirm. #25 settled
+   on 2026-12-25 that the state sells its house coordinates; its streets are open and need no OSM (S53). Before that: an LDBV 2025 leaflet mentions
    CC BY 4.0 and CC BY-ND 4.0 open data, and a 2026 Munich appeal court ruling went against the
    state in a dispute over reuse of central house-coordinate data, but I found no clear statement
    that Bavarian house coordinates are open. If they are, OSM is not needed there.
@@ -373,7 +379,7 @@ Mitigations and fallback:
 |---|---|---|
 | #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S07 blocked; NAD mailing-list rule into #87 |
 | #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row; S21 blocked |
-| #25 Germany and Bavaria | S12, S14, S15, S31 (Bavaria only, after the open-data check) | Research Bavarian house coordinates first |
+| #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
 | #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
@@ -470,6 +476,13 @@ Liechtenstein and Greece (S25, S49; read 2026-12-22):
 - Greece, Hellenic Cadastre address dataset, licence CC BY 4.0:
   https://data.gov.gr/dataset/16068541-970c-4d1a-8047-b95fd4d261ba
 - Greece, data.gov.gr terms of use: https://data.gov.gr/en/pages/terms-of-use
+
+Bavaria (S53; read 2026-12-25):
+
+- Terms of use of the state's open geodata, CC BY 4.0: https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html
+- The credit line the state asks for, also for modified data: https://www.geodaten.bayern.de/odd/m/3/html/faq.html
+- House coordinates, sold per object:
+  https://www.ldbv.bayern.de/produkte/liegenschaftsinformationen/hauskoordinaten.html
 
 Street names in a second language (S50 to S52; read 2026-12-24):
 

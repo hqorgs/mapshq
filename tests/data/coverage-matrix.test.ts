@@ -89,7 +89,7 @@ describe('coverage matrix', () => {
 
   it('references only known sources, and never a blocked one in a tier', () => {
     for (const country of matrix.countries) {
-      const used = [...TIERS.flatMap(t => country[t].sources), ...(country.regions ?? []).flatMap(r => r.address.sources)]
+      const used = [...TIERS.flatMap(t => country[t].sources), ...(country.regions ?? []).flatMap(r => [...r.address.sources, ...r.street?.sources ?? []])]
       for (const slug of used) {
         const source = bySlug.get(slug)
         expect([country.code, slug, source?.status === 'blocked']).toEqual([country.code, slug, false])
@@ -102,7 +102,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(52)
+    expect(statuses.size).toBe(53)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })
@@ -127,7 +127,7 @@ describe('coverage matrix', () => {
 
   it('derives each country\'s licence columns from its sources', () => {
     for (const country of matrix.countries) {
-      const used = new Set([...TIERS.flatMap(t => country[t].sources), ...(country.regions ?? []).flatMap(r => r.address.sources)])
+      const used = new Set([...TIERS.flatMap(t => country[t].sources), ...(country.regions ?? []).flatMap(r => [...r.address.sources, ...r.street?.sources ?? []])])
       const sources = [...used].map(s => bySlug.get(s)!)
       expect([country.code, country.licences]).toEqual([country.code, [...new Set(sources.map(s => s.licenseSpdx ?? 'unknown'))].sort()])
       expect([country.code, country.licenceRows]).toEqual([country.code, [...new Set(sources.map(s => s.licenceRow))].sort()])
@@ -136,7 +136,7 @@ describe('coverage matrix', () => {
 
   it('has unique source slugs, and every source is used or listed as blocked', () => {
     expect(bySlug.size).toBe(matrix.sources.length)
-    const referenced = new Set(matrix.countries.flatMap(c => [...TIERS.flatMap(t => c[t].sources), ...c.blockedSources, ...(c.regions ?? []).flatMap(r => r.address.sources)]))
+    const referenced = new Set(matrix.countries.flatMap(c => [...TIERS.flatMap(t => c[t].sources), ...c.blockedSources, ...(c.regions ?? []).flatMap(r => [...r.address.sources, ...r.street?.sources ?? []])]))
     for (const source of matrix.sources) expect([source.slug, referenced.has(source.slug)]).toEqual([source.slug, true])
   })
 
@@ -147,14 +147,15 @@ describe('coverage matrix', () => {
     expect(gb.knownGaps.join(' ')).toContain('no open national address register')
   })
 
-  it('splits Germany into 16 Länder, 15 from Overture and Bavaria as a gap', () => {
+  it('splits Germany into 16 Länder, 15 from Overture and Bavaria at street level', () => {
     const de = matrix.countries.find(c => c.code === 'DE')!
     expect(de.regions).toHaveLength(16)
     const overture = de.regions!.filter(r => r.address.sources.every(s => bySlug.get(s)!.provider === 'overture'))
     expect(overture).toHaveLength(15)
     const bavaria = de.regions!.find(r => r.code === 'DE-BY')!
     expect(bavaria.address.sources).toEqual(['osm-de-by'])
-    expect(bavaria.expectedLevel).toBe('place')
+    expect(bavaria.street?.sources).toEqual(['basis-dlm-de-by'])
+    expect(bavaria.expectedLevel).toBe('street')
   })
 
   it('assigns owner issues from M22 to M30', () => {

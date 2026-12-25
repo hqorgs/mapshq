@@ -7,7 +7,7 @@ Conflation (#33) and street clustering (#34) read only these columns, never a so
 - Staging run: `app/Data/Staging.ts`, driven by `app/Jobs/StageSourceJob.ts`
 - Source mappings: `app/Data/sources/` (one SQL file per kind of source, plus `index.ts`)
 - Country bounding boxes: `app/Data/CountryBounds.ts`
-- Tests: `tests/data/staging-schema.test.ts`, `tests/data/stage-source-job.test.ts`, `tests/data/os-open-names.test.ts`
+- Tests: `tests/data/staging-schema.test.ts`, `tests/data/stage-source-job.test.ts`, `tests/data/os-open-names.test.ts`, `tests/data/de-by-streets.test.ts`
 
 ## Columns
 
@@ -78,6 +78,8 @@ config value), the input columns it reads, the schema-version check, and ordered
 without stages every source of its providers (`mappingForSource`). A mapping with `prepare` fetches
 and converts its release first, into `<build dir>/sources/<mapping>/<version>/` (kept across builds,
 so a second build of the same release does not download it again), and stages the file it returns.
+Where the publisher replaces its file every week (Bavaria, #25), the prepared copy is also kept in the
+artifacts bucket (`app/Data/KeptSources.ts`).
 
 Before writing anything a run checks, in order, and fails with a message naming the problem:
 

@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { BAVARIA_STREETS_INPUT_COLUMNS, BAVARIA_STREETS_URL, BAVARIA_STREETS_VERSION_KEY, prepareBavariaStreets } from './de-by-streets'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
 import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry, prepareOpenAddresses } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
@@ -194,6 +195,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[OPENADDRESSES_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('OpenAddresses input has no release in its metadata; stage the file prepareOpenAddresses writes')
+      return version
+    },
+  },
+  'de-by-streets': {
+    name: 'de-by-streets',
+    providers: ['national'],
+    slugs: ['basis-dlm-de-by'],
+    input: () => BAVARIA_STREETS_URL,
+    prepare: (version, dir, onProgress) => prepareBavariaStreets({ version, dir, onProgress }),
+    s3: false,
+    inputColumns: BAVARIA_STREETS_INPUT_COLUMNS,
+    sourceSlugs: country => country.toUpperCase() === 'DE' ? [{ pattern: 'basis-dlm-de-by', slug: 'basis-dlm-de-by' }] : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[BAVARIA_STREETS_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('Bavaria street input has no release in its metadata; stage the file prepareBavariaStreets writes')
       return version
     },
   },

@@ -58,13 +58,14 @@ describe('source registry seeder', () => {
     for (const country of matrix.countries) expect([country.code, countries.has(country.code)]).toEqual([country.code, true])
   })
 
-  it('seeds Germany per Land, with Bavaria only from the OSM gap layer', async () => {
+  it('seeds Germany per Land, with Bavaria\'s addresses only from the OSM gap layer and its streets from the state (#25)', async () => {
     const de = (await rows()).filter(r => r.country === 'DE' && r.tier === 'address')
     const overture = de.filter(r => r.provider === 'overture')
     expect(new Set(overture.map(r => r.region)).size).toBe(15)
     expect(overture.some(r => r.region === 'DE-BY')).toBe(false)
     const bavaria = de.filter(r => r.region === 'DE-BY')
     expect(bavaria.map(r => [r.slug, r.provider, r.status])).toEqual([['osm-de-by', 'osm', 'pending']])
+    expect((await rows()).filter(r => r.country === 'DE' && r.tier === 'street').map(r => [r.slug, r.region, r.provider, r.status])).toEqual([['basis-dlm-de-by', 'DE-BY', 'national', 'conditional']])
   })
 
   it('seeds GeoNames, TIGER and the postcode sources', async () => {

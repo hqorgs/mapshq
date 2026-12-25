@@ -5,7 +5,7 @@ import { PROVIDERS, SOURCE_STATUSES, SOURCE_TIERS } from '../../app/Models/DataS
  * Schema for `coverage-matrix.json` (#11, docs/adr/0003-data-sources.md).
  *
  * The matrix is read by the source seeder (#20) and the public coverage page (#128). Source
- * fields mirror `DataSource` (app/Models/DataSource.ts) plus `licenceRow`, the S01..S49 id in
+ * fields mirror `DataSource` (app/Models/DataSource.ts) plus `licenceRow`, the S01..S53 id in
  * docs/legal/data-licences.md that decided the source's status.
  */
 
@@ -23,6 +23,8 @@ export interface CoverageRegion {
   code: string
   name: string
   address: TierSources
+  /** Sources of streets without addresses, for a region that has one of its own (Bavaria, #25). */
+  street?: TierSources
   expectedLevel: typeof LEVELS[number]
   note?: string
 }
@@ -91,6 +93,7 @@ const regionShape = {
   code: schema.string().matches(/^[A-Z]{2}-[A-Z0-9]{1,3}$/).required(),
   name: schema.string().min(1).required(),
   address: tier(),
+  street: schema.object().shape(tierShape).optional(),
   expectedLevel: schema.enum([...LEVELS]).required(),
   note: schema.string().optional(),
 }
@@ -110,7 +113,7 @@ const countryShape = {
   knownGaps: schema.array().each(schema.string().min(1)).required(),
   owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30|145)$/)).min(1).required(),
   licences: schema.array().each(schema.string().min(1)).required(),
-  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-4]\d|5[0-2])$/)).required(),
+  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-4]\d|5[0-3])$/)).required(),
   b0: schema.object().shape({
     addresses: schema.number().min(0).required(),
     streetKeys: schema.number().min(0).required(),
@@ -126,7 +129,7 @@ const sourceShape = {
   region: schema.string().max(100).optional(),
   provider: schema.enum([...PROVIDERS]).required(),
   tier: schema.enum([...SOURCE_TIERS]).required(),
-  licenceRow: schema.string().matches(/^S(0[1-9]|[1-4]\d|5[0-2])$/).required(),
+  licenceRow: schema.string().matches(/^S(0[1-9]|[1-4]\d|5[0-3])$/).required(),
   licenseSpdx: schema.string().max(64).optional(),
   licenseName: schema.string().min(1).max(255).required(),
   licenseUrl: schema.string().max(500).optional(),

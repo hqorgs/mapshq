@@ -43,7 +43,7 @@ function mappingOf(source: Source): string | undefined {
 
 /**
  * Source tiers a build stages: address points, and street sources for streets
- * without them (OS Open Names in Great Britain, #26).
+ * without them (OS Open Names in Great Britain, #26; Bavaria's survey, #25).
  */
 export const STAGED_TIERS: readonly string[] = ['address', 'street']
 
@@ -54,7 +54,7 @@ function addressSources(sources: readonly Source[], country: string): Source[] {
 
 /** The release each staging mapping is pinned to. */
 export function stagingVersions(overture: string = buildConfig().overtureRelease): Record<string, string> {
-  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion, 'openaddresses': OPENADDRESSES_VERSION }
+  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion, 'de-by-streets': buildConfig().bavariaStreetsVersion, 'openaddresses': OPENADDRESSES_VERSION }
 }
 
 /** Countries of `candidates` that have at least one approved or conditional address or street source, in order. */

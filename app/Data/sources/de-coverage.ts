@@ -3,9 +3,9 @@
  *
  * Fifteen German Länder publish open house-coordinate registers included in
  * Overture under CC BY 4.0 (S12), DL-DE-BY-2.0 (S14), and DL-DE-ZERO-2.0 (S15).
- * Bavaria (Bayern) is the sole Land missing an open-data house-coordinate feed
- * in Overture and sits behind the isolated OSM gap layer `osm-de-by` (S31,
- * awaiting counsel sign-off).
+ * Bavaria (Bayern) sells its house coordinates: its streets come from its open
+ * landscape model (S53, de-by-streets.ts), and house numbers wait behind the
+ * isolated OSM gap layer `osm-de-by` (S31, awaiting counsel sign-off).
  */
 
 export const DE_BY_VERSION_KEY = 'mapshq.de_by.version'
@@ -27,7 +27,7 @@ export interface DeLandInfo {
   name: string
   englishName: string
   households: number
-  licenceRow: 'S12' | 'S14' | 'S15' | 'S31'
+  licenceRow: 'S12' | 'S14' | 'S15' | 'S53'
   overtureCovered: boolean
   aliases: readonly string[]
 }
@@ -39,7 +39,7 @@ export interface DeLandInfo {
  */
 export const DE_LAENDER: readonly DeLandInfo[] = [
   { code: 'DE-BW', name: 'Baden-Württemberg', englishName: 'Baden-Wurttemberg', households: 5_460_000, licenceRow: 'S14', overtureCovered: true, aliases: ['bw', 'baden-württemberg', 'baden-wuerttemberg'] },
-  { code: 'DE-BY', name: 'Bayern', englishName: 'Bavaria', households: 6_590_000, licenceRow: 'S31', overtureCovered: false, aliases: ['by', 'bayern', 'bavaria'] },
+  { code: 'DE-BY', name: 'Bayern', englishName: 'Bavaria', households: 6_590_000, licenceRow: 'S53', overtureCovered: false, aliases: ['by', 'bayern', 'bavaria'] },
   { code: 'DE-BE', name: 'Berlin', englishName: 'Berlin', households: 2_030_000, licenceRow: 'S15', overtureCovered: true, aliases: ['be', 'berlin'] },
   { code: 'DE-BB', name: 'Brandenburg', englishName: 'Brandenburg', households: 1_280_000, licenceRow: 'S14', overtureCovered: true, aliases: ['bb', 'brandenburg'] },
   { code: 'DE-HB', name: 'Bremen', englishName: 'Bremen', households: 365_000, licenceRow: 'S12', overtureCovered: true, aliases: ['hb', 'bremen'] },

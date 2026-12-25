@@ -774,6 +774,7 @@
           "overture-de-mv",
           "overture-de-ni",
           "overture-de-sh",
+          "basis-dlm-de-by",
           "osm-de-by"
         ]
       },
@@ -803,7 +804,7 @@
       },
       "expectedLevel": "rooftop",
       "knownGaps": [
-        "Bavaria has no Overture source. It is served from the separate OSM gap layer (pending counsel) if #25 finds no open Bavarian house-coordinate source; until then Bavaria is at place level.",
+        "Bavaria is at street level: its house coordinates are sold, not open, so streets come from the state's own landscape model (Basis-DLM) without house numbers. The separate OSM gap layer would add house numbers after counsel review.",
         "Overture describes German coverage as partial without saying where; #25 measures each Land against household counts."
       ],
       "owners": [
@@ -837,8 +838,13 @@
               "osm-de-by"
             ]
           },
-          "expectedLevel": "place",
-          "note": "Not in Overture. Guaranteed level is place (GeoNames). The OSM gap layer adds streets and house numbers where OSM has them, after counsel review and only if #25 finds no open Bavarian source."
+          "street": {
+            "sources": [
+              "basis-dlm-de-by"
+            ]
+          },
+          "expectedLevel": "street",
+          "note": "Not in Overture, and the state sells its house coordinates. Streets come from its open landscape model (Basis-DLM), without house numbers; places from GeoNames. The OSM gap layer would add house numbers after counsel review."
         },
         {
           "code": "DE-BE",
@@ -994,7 +1000,8 @@
         "S15",
         "S30",
         "S31",
-        "S48"
+        "S48",
+        "S53"
       ]
     },
     {
@@ -3313,6 +3320,22 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "attributionText": "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ",
       "notes": "Addresses as property owners declared them; no postcodes. Published on data.gov.gr, fetched as one pinned OpenAddresses file."
+    },
+    {
+      "shareAlike": false,
+      "slug": "basis-dlm-de-by",
+      "name": "ATKIS Basis-DLM: streets of Bavaria",
+      "country": "DE",
+      "region": "DE-BY",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S53",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0, data modified by MapsHQ",
+      "notes": "Street names with their municipality and village; no house-level addresses, no postcodes. The state replaces the file weekly."
     },
     {
       "shareAlike": false,

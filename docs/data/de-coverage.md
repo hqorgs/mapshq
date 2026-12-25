@@ -1,6 +1,6 @@
 # Germany address coverage: 16 Bundesländer and Bavaria (#25)
 
-Germany publishes official house coordinates (*Hauskoordinaten*) per federal state (*Land*) rather than through a single open federal feed. Fifteen of the sixteen Länder release open data included in Overture `2026-11-18.0`; Bavaria (*Bayern*) does not yet publish free-to-redistribute house coordinates under an open licence compatible with Overture.
+Germany publishes official house coordinates (*Hauskoordinaten*) per federal state (*Land*) rather than through a single open federal feed. Fifteen of the sixteen Länder release open data included in Overture `2026-11-18.0`. Bavaria (*Bayern*) sells its house coordinates, so its streets come from its open landscape model, without house numbers.
 
 ## Coverage and licence status per Land
 
@@ -9,7 +9,7 @@ Licence rows refer to [docs/legal/data-licences.md](../legal/data-licences.md):
 | ISO code | Land | Households (approx.) | Licence row | Licence | Overture | Coverage level |
 |---|---|---|---|---|---|---|
 | `DE-BW` | Baden-Württemberg | 5,460,000 | S14 | `DL-DE-BY-2.0` | Yes | `rooftop` |
-| `DE-BY` | Bayern (Bavaria) | 6,590,000 | S31 | `ODbL-1.0` (isolated OSM gap layer, counsel pending) | No | `place` (until S31 clears) |
+| `DE-BY` | Bayern (Bavaria) | 6,590,000 | S53 | `CC-BY-4.0` (streets; house numbers need S31, counsel pending) | No | `street` |
 | `DE-BE` | Berlin | 2,030,000 | S15 | `DL-DE-ZERO-2.0` | Yes | `rooftop` |
 | `DE-BB` | Brandenburg | 1,280,000 | S14 | `DL-DE-BY-2.0` | Yes | `rooftop` |
 | `DE-HB` | Bremen | 365,000 | S12 | `CC-BY-4.0` | Yes | `rooftop` |
@@ -30,7 +30,7 @@ Licence rows refer to [docs/legal/data-licences.md](../legal/data-licences.md):
 Counted on 2026-12-22 straight from Overture: rows with a house number, before conflation. A house
 number is one row however many households share the building, so cities of apartment blocks (Berlin,
 Hamburg, Bremen) sit far below 1 without missing any. Compare a Land with itself between releases, not
-with another. Only Bavaria is absent.
+with another. Only Bavaria has none.
 
 | Land | Name | Addresses | Households | Addresses per household |
 |---|---|---:|---:|---:|
@@ -51,10 +51,29 @@ with another. Only Bavaria is absent.
 | `DE-BY` | Bayern | 0 | 6,590,000 | 0.00 |
 | `DE-NW` | Nordrhein-Westfalen | 4,509,504 | 8,940,000 | 0.50 |
 
-## Bavaria (`DE-BY`) status
+## Bavaria (`DE-BY`)
 
-- **Official Bavarian surveying agency (LDBV / OpenData Bayern):** LDBV publishes open geodata (DOP, ALKIS Flurstücke, Verwaltungsgebiete) under `CC-BY-4.0`, but official *Amtliche Hauskoordinaten* (HK-DE) remain fee-bearing for commercial redistribution in Bavaria, unlike the other 15 Länder.
-- **Isolated OSM gap layer (`app/Data/sources/de-by.sql`):** MapsHQ declares `osm-de-by` under S31 (`status: 'counsel'`). While `osm-de-by` remains blocked/counsel, `stageCountry()` drops 100% of its rows automatically and `database/data/coverage-matrix.json` honestly lists Bavaria at `place` coverage. Once counsel clears S31 (or LDBV releases open HK-DE under CC BY 4.0), flipping the source status activates Bavarian staging while conflation (#33) keeps OSM strictly isolated from the 15 Overture Länder.
+Bavaria's survey (LDBV) sells its house coordinates per object
+([price list](https://www.ldbv.bayern.de/produkte/liegenschaftsinformationen/hauskoordinaten.html), read
+2026-12-25), so no address there has an open source. Its landscape model, the **ATKIS Basis-DLM**, is
+open (CC BY 4.0, S53) and names every road, so Bavaria is served at street level:
+
+- **Source:** `basis-dlm-de-by`, staged by `app/Data/sources/de-by-streets.sql` from the Parquet file
+  `prepareBavariaStreets` makes of the state's GeoPackage. The week of 2026-12-20 gives 959,728 stretches
+  of 216,120 streets in 2,050 municipalities.
+- **Names:** the street's official name, and the municipality its 17-digit street key names, written out
+  (`Dillingen a.d.Donau` becomes Dillingen an der Donau). The village or town part around the stretch is
+  the `district`, so `Dorfstraße` is found by its village and three streets of one name in one
+  municipality are told apart.
+- **Left out:** car parks, rest areas, bus stations, fairgrounds and climbing routes, which the same
+  layers name, and roads in forests that belong to no municipality.
+- **What is missing:** house numbers and postcodes. A search for a house finds its street.
+- **Weekly file:** the state serves only the latest week, so the first build of a week keeps its prepared
+  copy (`app/Data/KeptSources.ts`, `sources/de-by-streets/<week>/` in the artifacts bucket) and later
+  builds read that. Move the pin with `MAPS_DE_BY_STREETS_VERSION`.
+- **House numbers later:** the isolated OSM layer (`osm-de-by`, `app/Data/sources/de-by.sql`, S31) stays
+  off until counsel clears it. While it is not cleared, `stageCountry()` drops all of its rows. If the
+  state opens its house coordinates, they replace it.
 
 ## Per-Land measurement and German normalization
 

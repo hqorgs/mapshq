@@ -57,17 +57,41 @@ function latestKey(): string {
 }
 
 /** The sha256 of an uploaded object: S3 keeps it as metadata; other disks hash the object. */
-async function remoteSha256(disk: StorageAdapter, key: string): Promise<string> {
+export async function remoteSha256(disk: StorageAdapter, key: string): Promise<string> {
   return disk.checksum(key, { algorithm: 'sha256', fromMetadata: true })
 }
 
-async function putVerified(disk: StorageAdapter, key: string, stream: ReadableStream<Uint8Array>, sha256: string): Promise<void> {
+export async function putVerified(disk: StorageAdapter, key: string, stream: ReadableStream<Uint8Array>, sha256: string): Promise<void> {
   if (typeof disk.putStream !== 'function')
     throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream uploads`)
   const result = await disk.putStream(key, stream, { checksum: 'sha256', expectedChecksum: sha256 })
   const stored = result.checksum ?? await remoteSha256(disk, key)
   if (stored !== sha256)
     throw new ArtifactError(`${key}: uploaded sha256 ${stored.slice(0, 12)}…, expected ${sha256.slice(0, 12)}…`)
+}
+
+/** Downloads an object beside `local` and moves it into place once its sha256 is the expected one. */
+export async function downloadVerified(disk: StorageAdapter, key: string, local: string, sha256: string, saidBy = 'expected'): Promise<void> {
+  const partial = `${local}.part`
+  try {
+    let got: string
+    if (typeof disk.downloadTo === 'function') {
+      got = (await disk.downloadTo(key, partial, { expectedChecksum: sha256, algorithm: 'sha256' })).checksum
+    }
+    else if (typeof disk.getStream === 'function') {
+      await Bun.write(partial, new Response(await disk.getStream(key)))
+      got = (await hashFile(partial)).sha256
+    }
+    else {
+      throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
+    }
+    if (got !== sha256)
+      throw new ArtifactError(`${key}: downloaded sha256 ${got.slice(0, 12)}…, ${saidBy} ${sha256.slice(0, 12)}…`)
+    renameSync(partial, local)
+  }
+  finally {
+    rmSync(partial, { force: true })
+  }
 }
 
 export interface UploadResult {
@@ -235,24 +259,7 @@ export async function fetchRelease(release: string, dir: string, kinds: readonly
       continue
     }
     const key = artifactKey(release, file.path, area)
-    const partial = `${local}.part`
-    if (typeof disk.downloadTo === 'function') {
-      const result = await disk.downloadTo(key, partial, { expectedChecksum: file.sha256, algorithm: 'sha256' })
-      if (result.checksum !== file.sha256)
-        throw new ArtifactError(`${key}: downloaded sha256 ${result.checksum.slice(0, 12)}…, the manifest says ${file.sha256.slice(0, 12)}…`)
-    }
-    else if (typeof disk.getStream === 'function') {
-      await Bun.write(partial, new Response(await disk.getStream(key)))
-      const { sha256 } = await hashFile(partial)
-      if (sha256 !== file.sha256) {
-        rmSync(partial, { force: true })
-        throw new ArtifactError(`${key}: downloaded sha256 ${sha256.slice(0, 12)}…, the manifest says ${file.sha256.slice(0, 12)}…`)
-      }
-    }
-    else {
-      throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
-    }
-    renameSync(partial, local)
+    await downloadVerified(disk, key, local, file.sha256, 'the manifest says')
     fetched.push(file.path)
   }
   writeManifest(dir, manifest)
