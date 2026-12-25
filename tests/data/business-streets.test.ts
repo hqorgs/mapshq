@@ -69,8 +69,37 @@ describe('reading a business address (#323)', () => {
     ['IE', '61 Camden St Lower', 'Camden Street Lower | 61'],
     ['IE', 'Unit 24 Quayside Shopping Centre', null],
     ['IE', '52 Newtown Business and Enterprise Park', null],
+    ['CY', 'Οδός Αγίας Φυλάξεως 66', 'Αγίας Φυλάξεως | 66'],
+    ['CY', 'Αρχιεπισκόπου Μακαρίου \'Γ 27', 'Αρχιεπισκόπου Μακαρίου Γ | 27'],
+    ['CY', 'Κώστα Μισιαούλη 8-2480', 'Κώστα Μισιαούλη | 8'],
+    ['CY', 'Nissi Ave 37', 'Nissi Avenue | 37'],
+    ['CY', 'ΟΡΦΕΩΣ 19Γ', 'Ορφεως | 19Γ'],
+    ['CY', '39A Perikleous street', 'Perikleous Street | 39A'],
+    ['CY', '9 Amphitrites Street, Protara 5296', 'Amphitrites Street | 9'],
+    ['CY', 'Ecevit Cd. no.14', 'Ecevit Caddesi | 14'],
+    ['CY', 'E902 241', null],
+    ['CY', '8541 Καλλέπεια, Κύπρος', null],
+    ['CY', 'Georgiou Griva Digeni 20-Shop 11', null],
+    ['MT', '96 Triq Il-Kbira', 'Triq il-Kbira | 96'],
+    ['MT', '307 Triq Ix - Xatt', 'Triq ix-Xatt | 307'],
+    ['MT', '30 Triq Il Palma', 'Triq il-Palma | 30'],
+    ['MT', '151 Fortress St', 'Fortress Street | 151'],
+    ['MT', '135, St Georges Road', 'St Georges Road | 135'],
+    ['MT', 'Triq il-Qatta', null],
+    ['MT', 'Marsa Industrial Estate, A22', null],
   ])('%s: %s', (country, line, expected) => {
     expect(read(country, line)).toBe(expected)
+  })
+
+  it('leaves out the town a line ends with, but not the one a street is named after', () => {
+    const inTown = (country: string, line: string, town: string): string | undefined => {
+      const found = readBusinessLine(country, line, town)
+      return found ? `${found.street} | ${found.number}` : undefined
+    }
+    expect(inTown('CY', 'Democratias 21 Ayia Napa', 'Αγία Νάπα')).toBe('Democratias | 21')
+    expect(inTown('MT', '187, High Street Hamrun', 'Ħamrun')).toBe('High Street | 187')
+    expect(inTown('MT', '192 Triq Birzebbuga', 'Birżebbuġa')).toBe('Triq Birzebbuga | 192')
+    expect(inTown('MT', '5 Triq il-Belt Valletta', 'Żurrieq')).toBe('Triq il-Belt Valletta | 5')
   })
 
   it('knows a name that says it is a street', () => {
@@ -79,8 +108,8 @@ describe('reading a business address (#323)', () => {
   })
 
   it('reads the town without its county, postcode or postal district', () => {
-    expect([['SE', 'STOCKHOLM'], ['IE', 'Dublin 15'], ['IE', 'Newbridge, Co. Kildare'], ['BG', 'гр. София'], ['HU', '1083 Budapest'], ['RO', '75100'], ['IE', 'Co. Galway'], ['IE', 'Gaillimh'], ['HU', 'Budapest Xviii. Ker.'], ['RO', 'Localitatea Maglavit'], ['RO', 'Sectorul 3'], ['HU', 'Budapest III']].map(([c, t]) => readBusinessTown(c!, t!)))
-      .toEqual(['Stockholm', 'Dublin', 'Newbridge', 'София', 'Budapest', null, null, 'Galway', 'Budapest', 'Maglavit', 'București', 'Budapest'])
+    expect([['SE', 'STOCKHOLM'], ['IE', 'Dublin 15'], ['IE', 'Newbridge, Co. Kildare'], ['BG', 'гр. София'], ['HU', '1083 Budapest'], ['RO', '75100'], ['IE', 'Co. Galway'], ['IE', 'Gaillimh'], ['HU', 'Budapest Xviii. Ker.'], ['RO', 'Localitatea Maglavit'], ['RO', 'Sectorul 3'], ['HU', 'Budapest III'], ['MT', 'Luqa (MT)'], ['MT', 'Reġjun tan-Nofsinhar'], ['CY', 'ΛΕΜΕΣΌΣ']].map(([c, t]) => readBusinessTown(c!, t!)))
+      .toEqual(['Stockholm', 'Dublin', 'Newbridge', 'София', 'Budapest', null, null, 'Galway', 'Budapest', 'Maglavit', 'București', 'Budapest', 'Luqa', null, 'Λεμεσός'])
   })
 
   it('writes Bulgarian in Latin letters as road signs do', () => {
@@ -111,7 +140,7 @@ describe('streets from business addresses (#323)', () => {
 
   /** country, line, town, postcode, lat, lon, and what is unusual about it */
   type Place = [string, string, string, string | null, number, number, { source?: string, confidence?: number, status?: string }?]
-  const [GOT, BUD, SOF] = [[57.7, 11.97], [47.5, 19.05], [42.697, 23.322]] as const
+  const [GOT, BUD, SOF, LIM] = [[57.7, 11.97], [47.5, 19.05], [42.697, 23.322], [34.684, 33.038]] as const
   const PLACES: Place[] = [
     ['SE', 'Storgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1]],
     ['SE', 'STORGATAN 1', 'GÖTEBORG', '41124', GOT[0] + 0.0002, GOT[1]],
@@ -144,6 +173,12 @@ describe('streets from business addresses (#323)', () => {
     ['BG', 'бул. Витоша 10', 'София', '1000', SOF[0], SOF[1]],
     ['BG', 'Vitosha Blvd 12', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1]],
     ['BG', 'Булевард Витоша 14', 'София', '1000', SOF[0] + 0.0003, SOF[1]],
+    ['CY', 'Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ 10', 'Λεμεσός', '3025', LIM[0], LIM[1]],
+    ['CY', 'Arch. Makariou III Avenue 12', 'Limassol', '3025', LIM[0] + 0.0002, LIM[1]],
+    ['CY', 'Arch. Makariou III Avenue 14', 'Λεμεσός', '3025', LIM[0] + 0.0003, LIM[1]],
+    ['MT', '96 Triq Il-Kbira Mosta', 'Mosta', 'MST 4000', 35.909, 14.425],
+    ['MT', '98 Triq il Kbira', 'Mosta', 'MST4000', 35.9091, 14.425],
+    ['MT', '100 Triq il-Kbira', 'Mosta', 'MST4000', 35.9092, 14.425],
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -151,7 +186,7 @@ describe('streets from business addresses (#323)', () => {
     const places = join(dir, 'places.parquet')
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${PLACES.map(([country, line, town, postcode, lat, lon, odd], i) =>
       `(${lit(`ff${String(i).padStart(4, '0')}`)}, [{'country': ${lit(country)}, 'freeform': ${lit(line)}, 'locality': ${lit(town)}, 'postcode': ${lit(postcode)}, 'region': NULL::VARCHAR}], {'xmin': ${lon}::DOUBLE, 'xmax': ${lon}::DOUBLE, 'ymin': ${lat}::DOUBLE, 'ymax': ${lat}::DOUBLE}, ${lit(odd?.status ?? 'open')}, ${odd?.confidence ?? 0.9}::DOUBLE, [{'dataset': ${lit(odd?.source ?? 'meta')}}])`).join(', ')}) t(id, addresses, bbox, operating_status, confidence, sources)) TO '${places}' (FORMAT parquet)`)
-    const inputs = await Promise.all(['SE', 'HU', 'BG'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
+    const inputs = await Promise.all(['SE', 'HU', 'BG', 'CY', 'MT'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
     const input = inputs[1]!
     const rows = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT country, street, number, locality, postal_city, postcode, street_alt FROM read_parquet([${inputs.map(lit).join(', ')}]) ORDER BY country, street, number`))
     const towns = (street: string): string[] => [...new Set(rows.filter(r => r.street === street).map(r => r.locality))].sort()
@@ -167,6 +202,10 @@ describe('streets from business addresses (#323)', () => {
     expect(of('HU')).toEqual(['1', '2', '3', '4', '5', '8'].map(n => `Kossuth Lajos utca | ${n} | Budapest | 1053`))
     expect(of('BG')).toEqual(['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`))
     expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia' && r.street_alt === 'Bulevard Vitosha')).toBe(true)
+    expect(new Set(rows.filter(r => r.country === 'CY').map(r => r.locality))).toEqual(new Set(['Λεμεσός']))
+    expect(of('MT').every(row => /^Triq il-Kbira \| (?:96|98|100) \| Mosta \| MST 4000$/.test(row))).toBe(true)
+    expect(of('MT').length).toBeGreaterThan(1)
+    expect(rows.filter(r => r.country === 'CY').map(r => [r.street, r.street_alt, r.locality, r.postal_city].join(' | '))).toContain('Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ | Arch. Makariou III Avenue | Λεμεσός | Limassol')
 
     const mapping = mappingForSource({ slug: businessStreetSlug('HU'), provider: 'overture' })!
     expect(mapping.name).toBe('business-streets')

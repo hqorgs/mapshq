@@ -1996,16 +1996,19 @@
       "group": "europe-gap",
       "inOverture": false,
       "address": {
-        "sources": [],
-        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+        "sources": [
+          "overture-business-cy"
+        ]
       },
       "street": {
-        "sources": [],
-        "notAvailable": "No approved street source."
+        "sources": [
+          "overture-business-cy"
+        ]
       },
       "postcode": {
-        "sources": [],
-        "notAvailable": "No approved postcode source."
+        "sources": [
+          "overture-business-cy"
+        ]
       },
       "poi": {
         "sources": [
@@ -2014,7 +2017,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about NNN houses, at approximate positions. Most side streets are missing.",
+        "#27 looks for an approved national source; the OSM gap layer decision does not cover Cyprus."
       ],
       "owners": [
         "M27",
@@ -2222,16 +2226,19 @@
       "group": "europe-gap",
       "inOverture": false,
       "address": {
-        "sources": [],
-        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+        "sources": [
+          "overture-business-mt"
+        ]
       },
       "street": {
-        "sources": [],
-        "notAvailable": "No approved street source."
+        "sources": [
+          "overture-business-mt"
+        ]
       },
       "postcode": {
-        "sources": [],
-        "notAvailable": "No approved postcode source."
+        "sources": [
+          "overture-business-mt"
+        ]
       },
       "poi": {
         "sources": [
@@ -2240,7 +2247,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about NNN houses, at approximate positions. Most side streets are missing.",
+        "#27 looks for an approved national source; the OSM gap layer decision does not cover Malta."
       ],
       "owners": [
         "M27",
@@ -4925,6 +4933,36 @@
       "slug": "overture-business-bg",
       "name": "Overture Maps business addresses: Bulgaria",
       "country": "BG",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-cy",
+      "name": "Overture Maps business addresses: Cyprus",
+      "country": "CY",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-mt",
+      "name": "Overture Maps business addresses: Malta",
+      "country": "MT",
       "provider": "overture",
       "tier": "address",
       "licenceRow": "S48",
