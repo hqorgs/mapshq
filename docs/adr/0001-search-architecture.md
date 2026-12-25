@@ -16,7 +16,7 @@ areas.
 
 - `streets`: `name`, `name_alt[]`, `locality[]`, `region[]`, `postcodes[]`, `country` (filter only,
   no facet), `cell` (int32 0.5° coarse grid cell for proximity filtering, #221), `town` (int32[], a hash of each of the street's
-  own towns, to look for a street in the town typed, #273; more than one only in the United States, #314), `importance` (int32,
+  own towns, to look for a street in the town typed, #273: the one shown, the city it is a district of, #324, and in the United States every one listed, #314), `importance` (int32,
   default sort); street coordinates (`lat`, `lng`) and display fields (`d_street`, `d_locality`,
   `d_region`, `d_postcode`, `d_names`, `n_addr`) are stored with `index: false`. Places and postcode
   areas keep `location` (geopoint). No facets, no infix. Token separators `- / ' . ,`.

@@ -207,7 +207,7 @@ export function toEngine(doc: StreetDocument): Record<string, unknown> {
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
-    ...(isStreet && doc.locality?.length ? { town: ownTowns({ locality: doc.locality, country: doc.country }).map(townKey) } : {}),
+    ...(isStreet && doc.locality?.length ? { town: ownTowns(doc).map(townKey) } : {}),
     importance: doc.importance,
     ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
     ...(doc.display?.number !== undefined ? { d_number: doc.display.number } : {}),

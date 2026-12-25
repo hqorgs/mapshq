@@ -94,6 +94,8 @@ export interface CountryProfile {
   readonly cityRegions: Readonly<Record<string, string>>
   /** Cities whose addresses name only a district (#242). */
   readonly cityDistricts: readonly CityDistricts[]
+  /** The names (folded) of both: a street that lists one is in that city, whatever district it is shown in. */
+  readonly cities: ReadonlySet<string>
   /**
    * Whether people give a street's district (its province, its county) as where it is. In
    * Italy they do; in the United States a county is no part of an address, and thirty of
@@ -306,6 +308,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     optionalWords: { between: new Set(def.optionalWords?.between ?? []), articles: new Set(def.optionalWords?.articles ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
+    cities: new Set([...Object.values(def.cityRegions ?? {}), ...(def.cityDistricts ?? []).flatMap(city => city.names)].map(foldText)),
     districtIsPlace: def.districtIsPlace ?? true,
     townName: townNameOf(def),
     template: def.template,

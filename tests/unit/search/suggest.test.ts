@@ -708,8 +708,7 @@ describe('suggest pipeline (#53)', () => {
     }
     const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index: cities, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect(await find('invalidenstr berlin', 'DE')).toEqual(['mhq:street:9301'])
-    expect(asked.filter(Boolean)).toEqual(['berlin'])
-    asked.length = 0
+    // The street is in Berlin itself, so nothing more is asked (#324).
     expect(await find('downing st london', 'GB')).toEqual(['mhq:street:9302'])
     expect(asked.filter(Boolean)).toEqual([])
   })

@@ -141,6 +141,22 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(none).toEqual([])
     })
 
+    it('finds a street by the city its town is a district of, and by each spelling of the town (#324)', async () => {
+      const sheppard = (id: string, country: string, shown: string, locality: string[]): StreetDocument =>
+        ({ id, kind: 'street', name: 'sheppard ave e', locality, country, location: { lat: 43.76, lng: -79.4 }, importance: 100, display: { street: 'Sheppard AVE E', locality: shown } })
+      await index.createRelease('towns')
+      await index.import('towns', [
+        sheppard('310', 'CA', 'North York', ['n york', 'north york', 'toronto']),
+        sheppard('311', 'CA', 'Toronto', ['toronto']),
+        sheppard('312', 'GB', 'City of Westminster', ['city of westminster', 'london']),
+        // A province called after its city is not that city.
+        sheppard('313', 'IT', 'Arluno', ['arluno', 'milano']),
+      ])
+      await index.activate('towns')
+      const found = await index.search(['toronto', 'north york', 'n york', 'london', 'milano', 'arluno'].map(town => ({ text: 'sheppard ave e', town, prefix: false, typos: false, limit: 20 })))
+      expect(found.map(hits => ids(hits).sort())).toEqual([['310', '311'], ['310'], ['310'], ['312'], [], ['313']])
+    })
+
     it('lists the most important places of each country, where it can (#285)', async () => {
       if (!index.largestTowns) return
       const place = (id: string, country: string, importance: number, kind: 'place' | 'street' = 'place') => ({ ...FIXTURE[0]!, id, kind, name: `town ${id}`, country, importance })

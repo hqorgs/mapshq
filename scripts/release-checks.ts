@@ -174,6 +174,10 @@ const checks: Check[] = [
   [320, '41 via di mone tarpeo roma', '', /^Via di Monte Tarpeo 41, Roma/],
   [320, '2 via pontida mil', '', /^Via Pontida 2, Milano/, 5],
   [320, '16 rannamäe tee tall', '', /^Rannamäe tee 16\b/, 5],
+  [324, 'harrison garden blvd toronto', 'ca', /^Harrison Garden Blvd, North York/i],
+  [324, 'sheppard avenue east toronto', 'ca', /^Sheppard Ave E, (North York|Scarborough|Toronto)/i],
+  [324, 'march road ottawa', 'ca', /^March Rd, Kanata/i],
+  [324, 'portland street halifax', 'ca', /^Portland St, (Dartmouth|Halifax)/i],
   [320, '1 roberta hira iela rīga', '', /^Roberta Hirša iela 1, Rīga/],
   [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]

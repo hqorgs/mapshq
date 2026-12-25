@@ -7,6 +7,7 @@
  * this interface and passes `tests/search/street-index.contract.ts`.
  */
 
+import { placeNameForms } from './CountryProfile'
 import { profileFor } from './profiles'
 
 /** Searchable fields, in the default weight order. */
@@ -62,18 +63,41 @@ export interface StreetDocument {
   categories?: string[]
 }
 
+/** The spellings of the towns shown last: an import asks for the same few many times over. */
+const shownForms = new Map<string, readonly string[]>()
+const MAX_SHOWN_FORMS = 10_000
+
+function formsOfShown(town: string, country: string): readonly string[] {
+  const key = `${country} ${town}`
+  let forms = shownForms.get(key)
+  if (!forms) {
+    if (shownForms.size >= MAX_SHOWN_FORMS)
+      shownForms.clear()
+    shownForms.set(key, forms = placeNameForms(town, profileFor(country)))
+  }
+  return forms
+}
+
 /**
- * The towns a street is in itself. The first it lists; what follows may be its
+ * The towns a street is in itself: the one it is shown in, in each spelling
+ * (`n york` and `north york`), and the city that is a district of
+ * (`CountryProfile.cities`: Toronto, #324). What else it lists may be its
  * province, which has the name of a city. Every one where a district is no
  * part of an address: a street in the United States lists its post town and
  * its municipality, and people write either (#314).
  */
-export function ownTowns(doc: Pick<StreetDocument, 'locality' | 'country'>): readonly string[] {
-  return profileFor(doc.country)?.districtIsPlace === false ? doc.locality : doc.locality.slice(0, 1)
+export function ownTowns({ locality, country, display }: Pick<StreetDocument, 'locality' | 'country'> & { display?: { locality?: string } }): readonly string[] {
+  const profile = profileFor(country)
+  if (!profile || locality.length < 2)
+    return locality
+  if (!profile.districtIsPlace)
+    return locality
+  const shown = display?.locality ? formsOfShown(display.locality, country) : []
+  return locality.filter((town, i) => i === 0 || shown.includes(town) || profile.cities.has(town))
 }
 
 /** Whether the document is a street of `town` itself, not of a village that lists it as its province. */
-export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country'>, town: string): boolean {
+export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country' | 'display'>, town: string): boolean {
   return doc.kind === 'street' && ownTowns(doc).includes(town)
 }
 

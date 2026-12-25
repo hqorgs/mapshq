@@ -42,6 +42,7 @@ import type {
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { placeNameForms } from './CountryProfile'
 import { PROFILES } from './profiles'
 import {
   compareHits,
@@ -51,8 +52,15 @@ import {
   STREET_FIELDS,
 } from './StreetIndex'
 
-/** The countries whose streets are in every town they list (`ownTowns`), as an SQL list. */
-const ALL_TOWNS_OWN = PROFILES.filter(profile => !profile.districtIsPlace).map(profile => `'${profile.code}'`).join(', ')
+/** The countries where a street that lists `town` is in it, whatever it is shown in (`ownTowns`), as an SQL list. */
+function listedIsIn(town: string): string {
+  return PROFILES.filter(profile => !profile.districtIsPlace || profile.cities.has(town)).map(profile => `'${profile.code}'`).join(', ')
+}
+
+/** A town as a street may list it first: `north york` is `n york` in Canada. */
+function firstForms(town: string): string[] {
+  return [...new Set([town, ...PROFILES.flatMap(profile => placeNameForms(town, profile).slice(0, 1))])]
+}
 
 const FTS_COLUMN_INDEX: Record<StreetField, number> = {
   name: 0,
@@ -622,10 +630,11 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       const town = ftsTokens(h.town)
       if (town.length)
         match.push(wordsQuery(town.map(word => [word]), ['locality'], false))
-      // The towns a street is in itself (`ownTowns`): the first, or all where no district is among them.
-      clauses.push(`d.kind = 'street' AND (json_extract(d.doc_json, '$.locality[0]') = ? OR (json_extract(d.doc_json, '$.country') IN (${ALL_TOWNS_OWN})
+      // The towns a street is in itself (`ownTowns`).
+      const first = firstForms(h.town)
+      clauses.push(`d.kind = 'street' AND (json_extract(d.doc_json, '$.locality[0]') IN (${first.map(() => '?').join(', ')}) OR (json_extract(d.doc_json, '$.country') IN (${listedIsIn(h.town)})
         AND EXISTS (SELECT 1 FROM json_each(d.doc_json, '$.locality') WHERE value = ?)))`)
-      binds.push(h.town, h.town)
+      binds.push(...first, h.town)
     }
     const box = h.bbox ?? (h.proximity && h.radiusMeters !== undefined ? boxAround(h.proximity, h.radiusMeters) : null)
     const cells = tagged && box ? cellsOf(box) : null
