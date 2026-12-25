@@ -224,12 +224,12 @@ function wordsQuery(typed: readonly Word[], fields: readonly StreetField[], pref
   return `{${fields.join(' ')}} : (${words.join(' AND ')})`
 }
 
-/** Whether a word other than the ones already typed whole starts with the last letter. */
+/** Whether a word other than the ones already typed whole starts with the last letter, or is it: `veliapolio k veliapolio k`. */
 function hasLetterWord(doc: StreetDocument, words: readonly Word[], fields: readonly StreetField[]): boolean {
   const letter = words.at(-1)![0]!
   const typed = new Set(words.slice(0, -1).flat())
   const held = fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens)
-  return held.some(word => word.startsWith(letter) && !typed.has(word))
+  return held.some(word => word === letter || (word.startsWith(letter) && !typed.has(word)))
 }
 
 /** Whether a document has every typed word, as `wordsQuery` asks it of FTS5. */
@@ -247,6 +247,19 @@ function wordsIn(doc: StreetDocument, words: readonly Word[], fields: readonly S
   return words.map((word, i) => word.find(term => held.includes(term))
     ?? (prefixLast && i === words.length - 1 ? word.find(term => held.some(h => h.startsWith(term))) : undefined)
     ?? word[0]!)
+}
+
+/** What a name typed in full adds to a score: one of the bands `compareHits` and `rank` cut scores into. */
+const WHOLE_NAME = 1 / 6
+
+/** Whether every word of a document's name, or of another of its names, was typed: `Broadway` for `broadway boston`, not `West Broadway`. */
+function isNameTyped(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean): boolean {
+  const typed = new Set(tokens)
+  const last = prefixLast ? tokens.at(-1) : undefined
+  return fields.filter(field => field === 'name' || field === 'name_alt').flatMap(field => fieldValues(doc, field)).some((name) => {
+    const words = ftsTokens(name)
+    return words.length > 0 && words.every(word => typed.has(word) || (last !== undefined && word.startsWith(last)))
+  })
 }
 
 /** Computes a normalized 0..1 text score and matched fields from document text and query tokens. */
@@ -286,7 +299,7 @@ function scoreDocument(
 
   const raw = maxPossible > 0 ? Math.min(1, weightedHits / (maxPossible * 1.15)) : 0
   return {
-    textScore: Math.max(0.05, Math.round(raw * 1000) / 1000),
+    textScore: Math.max(0.05, Math.round((raw * (1 - WHOLE_NAME) + (isNameTyped(doc, tokens, fields, prefixLast) ? WHOLE_NAME : 0)) * 1000) / 1000),
     matchedFields,
   }
 }

@@ -264,6 +264,30 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     })
   })
 
+  it('puts a street whose whole name was typed before a more important one with a longer name', async () => {
+    const file = join(root, 'whole-names.sqlite')
+    const street = (id: string, name: string, locality: string, importance: number, over: Partial<StreetDocument> = {}): StreetDocument => ({ ...FIXTURE.find(d => d.kind === 'street')!, id, name, name_alt: [], locality: [locality], region: [], postcodes: [], importance, ...over })
+    await buildPrefixIndex(file, [
+      street('1', 'west broadway', 'boston', 90),
+      street('2', 'broadway', 'boston', 10),
+      street('3', 'paseo de la reforma', 'miguel hidalgo ciudad de mexico', 90),
+      street('4', 'calle miguel hidalgo', 'ciudad de mexico', 10, { name_alt: ['hidalgo'] }),
+      street('5', 'veliapolio k', 'veliapolio k', 1),
+    ], 'whole')
+    const whole = SqlitePrefixStreetIndex.open(file)
+    try {
+      expect(ids((await whole.search([{ text: 'broadway boston' }]))[0]!)).toEqual(['2', '1'])
+      expect(ids((await whole.search([{ text: 'broadw' }]))[0]!)).toEqual(['2', '1'])
+      expect(ids((await whole.search([{ text: 'brodway boston' }]))[0]!)).toEqual(['2', '1'])
+      expect(ids((await whole.search([{ text: 'hidalgo ciudad de mexico' }]))[0]!)[0]).toBe('4')
+      expect(ids((await whole.search([{ text: 'west broadway boston' }]))[0]!)).toEqual(['1'])
+      expect(ids((await whole.search([{ text: 'veliapolio k veliapolio k' }]))[0]!)).toEqual(['5'])
+    }
+    finally {
+      whole.close()
+    }
+  })
+
   it('takes a lone last letter as the start of another word', async () => {
     expect(ids((await index.search([{ text: 'rue de r' }]))[0]!)).toContain('7')
     expect(ids((await index.search([{ text: 'pennsylvania ave w' }]))[0]!)).toContain('1')
