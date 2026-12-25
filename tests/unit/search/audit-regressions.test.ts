@@ -175,7 +175,7 @@ describe('search and data audit regressions', () => {
     expect(foundAddr.body.results).toHaveLength(1)
     expect(foundAddr.body.results[0]!.properties.housenumber).toBe('42')
     expect(foundAddr.body.results[0]!.properties.unit).toBe('Apt 3B')
-    expect(foundAddr.body.results[0]!.id).toBe(encodeFeatureId({ kind: 'address', id: '100', number: '42', unit: '3b' }))
+    expect(foundAddr.body.results[0]!.id).toBe(encodeFeatureId({ kind: 'address', id: '100', number: '42', unit: 'Apt 3B' }))
 
     // retrieve & reverse accept language without error
     const ret = await retrieve(foundAddr.body.results[0]!.id!, deps, { maxInterpolationGapMeters: 300, language: 'en-US' })
