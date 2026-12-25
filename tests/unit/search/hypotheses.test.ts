@@ -244,6 +244,9 @@ describe('query-side canonicalization', () => {
     // An official short ending (#301), before the reading for Great Britain.
     expect(second('US', '12 manchester xing waunakee')).toMatchObject({ reason: 'other-spelling', search: { text: 'manchester crossing waunakee' }, houseNumber: { number: '12' } })
     expect(buildHypotheses('regency rdg east')[1]).toMatchObject({ reason: 'other-spelling' })
+    // A short form is a whole word: the `ridge` of `regency rdg` does not begin Ridgecrest. What follows one is still being typed.
+    expect(second('US', 'regency rdg')).toMatchObject({ search: { text: 'regency ridge', prefix: false } })
+    expect(second('US', 'kennedy hts madi')).toMatchObject({ search: { text: 'kennedy heights madi', prefix: true } })
     expect(second('US', '100 main st louisville ky')).toBeUndefined()
     expect(second('GB', 'manchester xing')).toBeUndefined()
     // A possessive, whether its apostrophe is typed or not.

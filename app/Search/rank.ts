@@ -435,7 +435,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
 
 /**
  * Words English has one street type for here, but which name different
- * streets: Omaha has a Franklin Place and a Franklin Plaza (#300).
+ * streets: New York has a Lincoln Place and a Lincoln Plaza (#300).
  */
 const PLACE_OR_PLAZA: ReadonlyMap<string, string> = new Map([['place', 'place'], ['pl', 'place'], ['plaza', 'plaza'], ['plz', 'plaza']])
 

@@ -736,9 +736,11 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
   // `manchester xing`: most registers write Crossing, some the short form (#301).
   if (out.length < MAX_HYPOTHESES) {
     const first = out[0]!
-    const writtenOut = withoutShortEndings(first.search.text.split(' '), primary!.profile)
+    const words = first.search.text.split(' ')
+    const writtenOut = withoutShortEndings(words, primary!.profile)
+    // A short form is a whole word: the `ridge` of `regency rdg` does not begin Ridgecrest.
     if (writtenOut)
-      add({ ...first, search: { ...first.search, text: writtenOut.join(' ') }, reason: 'other-spelling' })
+      add({ ...first, search: { ...first.search, text: writtenOut.join(' '), ...(writtenOut.at(-1) !== words.at(-1) ? { prefix: false } : {}) }, reason: 'other-spelling' })
   }
 
   if (
