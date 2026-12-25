@@ -10,17 +10,17 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { benchKey } from '../Data/bench/benchKey'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
-import { judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
+import { engineMs, judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
-async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<RecallAnswer[]> {
+async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[], engineMs: number | null }> {
   const url = new URL('/v1/search', baseUrl)
   url.search = new URLSearchParams({ q: recallQuery(address), limit: '5', ...(withCountry ? { countries: address.country.toLowerCase() } : {}) }).toString()
   const response = await fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
   if (!response.ok)
     throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
-  return (await response.json() as { results: RecallAnswer[] }).results
+  return { results: (await response.json() as { results: RecallAnswer[] }).results, engineMs: engineMs(response.headers.get('Server-Timing')) }
 }
 
 export default defineCommand((cli) => {
@@ -50,9 +50,9 @@ export default defineCommand((cli) => {
         log.info(`the API serves ${options.release}`)
         const rows: RecallRow[] = []
         for (const address of sample) {
-          const results = await ask(stage.baseUrl, key, address, true)
+          const asked = await ask(stage.baseUrl, key, address, true)
           const worldwide = await ask(stage.baseUrl, key, address, false)
-          rows.push({ ...address, verdict: judgeRecall(address, results), worldwide: judgeRecall(address, worldwide), got: results[0]?.text ?? null, gotWorldwide: worldwide[0]?.text ?? null })
+          rows.push({ ...address, verdict: judgeRecall(address, asked.results), worldwide: judgeRecall(address, worldwide.results), got: asked.results[0]?.text ?? null, gotWorldwide: worldwide.results[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
         }
         const report = recallMarkdown(rows, options.release)
         if (options.out) {

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { engineMs, engineTimes, HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -86,12 +86,19 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
   })
 
   it('tells what the data lacks from what the search misses, worst country first', () => {
-    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null })
+    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null, engineMs: 4, engineMsWorldwide: null })
     const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'none', null)]
     expect(summarizeRecall(rows)).toEqual([
       { country: 'MX', asked: 4, house: 1, street: 1, worldwide: 0, known: 2, knownFound: 1 },
       { country: 'DE', asked: 2, house: 2, street: 0, worldwide: 2, known: 1, knownFound: 1 },
     ])
     expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
+    expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
+  })
+
+  it('reads the street index\'s time from an answer', () => {
+    expect(engineMs('parse;dur=0.4, tier1;dur=12.5, tier2;dur=1.0, cache;desc=miss')).toBe(12.5)
+    expect(engineMs('cache;desc=hit')).toBeNull()
+    expect(engineTimes([null, ...Array.from({ length: 100 }, (_, i) => i + 1)])).toBe('| 100 | 50.0 | 95.0 | 99.0 |')
   })
 })
