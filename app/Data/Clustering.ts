@@ -6,12 +6,13 @@
  *   <build>/cluster/country=<CC>/split-keys.parquet  ids of split streets (collision check)
  *   <build>/cluster/country=<CC>/report.json
  *   <build>/addresses/country=<CC>.parquet          Tier 2 input (StagedAddressRow)
+ *   <build>/addresses/country=<CC>.streets.parquet  the points of street-only rows, by document id
  *   <build>/streets/streets-<shard>.jsonl.zst       the emitted shards, see `emitShards`
  *
  * One document per street key (`country|region|locality|street`). A key
  * whose points fall into clusters more than about `SPLIT_KM` apart becomes
  * one document per cluster: points are binned into a grid of `SPLIT_KM`
- * cells, occupied cells that touch (including diagonally) form a cluster,
+ * cells, occupied cells that touch (at a corner too) form a cluster,
  * so two clusters always have at least one empty cell between them. The
  * largest cluster takes the street id; every other cluster takes the id of
  * `key#cx:cy`, its lowest cell. Once a release has been published, each
@@ -42,7 +43,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
 import { streetDocumentProblems } from './StreetDocument'
-import { canonicalStreet, nameForms } from '../Search/CountryProfile'
+import { canonicalStreet, placeNameForms } from '../Search/CountryProfile'
 import { displayCase } from '../Search/displayCase'
 import { numberedForms } from '../Search/numberedStreets'
 import { princelyForms } from '../Search/princelyStreets'
@@ -60,8 +61,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268). */
-export const CLUSTERING_VERSION = 18
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, and St Charles is not also Street Charles, #266). */
+export const CLUSTERING_VERSION = 19
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -88,6 +89,8 @@ export const countryDocsFile = (buildDir: string, country: string): string => jo
 export const splitKeysFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'split-keys.parquet')
 export const clusterReportFile = (buildDir: string, country: string): string => join(clusterDir(buildDir, country), 'report.json')
 export const tier2InputFile = (buildDir: string, country: string): string => join(buildDir, 'addresses', `country=${assertCountry(country)}.parquet`)
+/** The points of the streets no address names, by document id: what a street source staged without a number (#26, #270). */
+export const streetOnlyFile = (buildDir: string, country: string): string => join(buildDir, 'addresses', `country=${assertCountry(country)}.streets.parquet`)
 export const shardFile = (buildDir: string, shard: string): string => join(buildDir, 'streets', `streets-${shard}.jsonl.zst`)
 
 /**
@@ -127,7 +130,25 @@ ORDER BY c.street_id, cx, cy`
 
 export interface Cell { cx: number, cy: number, n: number }
 
-/** Clusters of touching cells (8-neighbourhood), largest first, ties by lowest cell. */
+/** Share of a cell two cells of neighbouring rows may lie apart and still touch: rows of different widths never meet at a corner exactly. */
+const TOUCH_SLACK = 0.25
+
+/** A cell's width in degrees of longitude: each row is as wide as its latitude needs. */
+const cellLng = (cy: number): number => CELL_DEG / Math.cos((cy + 0.5) * CELL_DEG * Math.PI / 180)
+
+/**
+ * The cells of row `to` that touch the cell `cx` of row `from`, first and last.
+ * Rows differ in width, so far from longitude 0 a cell lies more than one
+ * column from the one above it: 1.6 columns in Seattle (#272).
+ */
+function touchingColumns(cx: number, from: number, to: number): [number, number] {
+  if (from === to)
+    return [cx - 1, cx + 1]
+  const scale = cellLng(from) / cellLng(to)
+  return [Math.ceil(cx * scale - TOUCH_SLACK) - 1, Math.floor((cx + 1) * scale + TOUCH_SLACK)]
+}
+
+/** Clusters of touching cells (sides and corners), largest first, ties by lowest cell. */
 export function clusterCells(cells: readonly Cell[]): Cell[][] {
   const index = new Map(cells.map((c, i) => [`${c.cx}:${c.cy}`, i]))
   const parent = cells.map((_, i) => i)
@@ -136,9 +157,10 @@ export function clusterCells(cells: readonly Cell[]): Cell[][] {
     return i
   }
   for (const [i, c] of cells.entries()) {
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const j = index.get(`${c.cx + dx}:${c.cy + dy}`)
+    for (let cy = c.cy - 1; cy <= c.cy + 1; cy++) {
+      const [first, last] = touchingColumns(c.cx, c.cy, cy)
+      for (let cx = first; cx <= last; cx++) {
+        const j = index.get(`${cx}:${cy}`)
         if (j !== undefined) parent[find(i)] = find(j)
       }
     }
@@ -165,7 +187,7 @@ function pointsWithin(cluster: readonly Cell[], extent: Extent): number {
   let points = 0
   for (const c of cluster) {
     const south = c.cy * CELL_DEG
-    const lngDeg = CELL_DEG / Math.cos((c.cy + 0.5) * CELL_DEG * Math.PI / 180)
+    const lngDeg = cellLng(c.cy)
     const west = c.cx * lngDeg
     if (south <= extent[3] && south + CELL_DEG >= extent[1] && west <= extent[2] && west + lngDeg >= extent[0])
       points += c.n
@@ -302,30 +324,37 @@ export async function* documentRows(conflated: string, cellmap: string, municipa
     yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, capitals, range))
 }
 
-/** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
-export function tier2InputSql(conflated: string, cellmap: string, out: string, mergemap?: string): string {
-  // Tier 2 has no `unknown` placement: an unstated placement is stored as `rooftop`, the level of
-  // detail Overture's registers give (ADR 0003, decision 9); a parcel or range stays what it is.
-  const mergeCte = mergemap
+/**
+ * The document a conflated row `c` belongs to: `WITH` tables, joins and the id
+ * expression, from the map of split streets and that of merged bilingual ones.
+ */
+function documentOfRow(cellmap: string, mergemap?: string): { ctes: string, joins: string, id: string } {
+  const split = 'coalesce(m.doc_id, c.street_id)'
+  return {
+    ctes: `m AS (
+    SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
+    FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
+  )${mergemap
     ? `,
   bm AS (
     SELECT CAST(old_id AS BIGINT) AS old_id, CAST(new_id AS BIGINT) AS new_id
     FROM read_json(${quoteSql(mergemap)}, format = 'newline_delimited', columns = {old_id: 'VARCHAR', new_id: 'VARCHAR'})
   )`
-    : ''
-  const mergeJoin = mergemap
-    ? `\n  LEFT JOIN bm ON bm.old_id = coalesce(m.doc_id, c.street_id)`
-    : ''
-  const resolvedId = mergemap
-    ? `coalesce(bm.new_id, m.doc_id, c.street_id)`
-    : `coalesce(m.doc_id, c.street_id)`
+    : ''}`,
+    joins: `LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}${mergemap ? `\n  LEFT JOIN bm ON bm.old_id = ${split}` : ''}`,
+    id: mergemap ? 'coalesce(bm.new_id, m.doc_id, c.street_id)' : split,
+  }
+}
+
+/** The Tier 2 staging rows (app/Search/tier2/build.ts `StagedAddressRow`), keyed by document id. */
+export function tier2InputSql(conflated: string, cellmap: string, out: string, mergemap?: string): string {
+  // Tier 2 has no `unknown` placement: an unstated placement is stored as `rooftop`, the level of
+  // detail Overture's registers give (ADR 0003, decision 9); a parcel or range stays what it is.
+  const document = documentOfRow(cellmap, mergemap)
   return `COPY (
-  WITH m AS (
-    SELECT CAST(id AS BIGINT) AS street_id, cx, cy, CAST(doc AS BIGINT) AS doc_id
-    FROM read_json(${quoteSql(cellmap)}, format = 'newline_delimited', columns = {id: 'VARCHAR', cx: 'INTEGER', cy: 'INTEGER', doc: 'VARCHAR'})
-  )${mergeCte}
+  WITH ${document.ctes}
   SELECT
-    ${resolvedId} AS street_id,
+    ${document.id} AS street_id,
     c.number AS house_number,
     c.unit,
     c.postcode,
@@ -344,10 +373,30 @@ export function tier2InputSql(conflated: string, cellmap: string, out: string, m
     -- The street as written, which keys address verification's index (#141).
     c.street
   FROM read_parquet(${quoteSql(conflated)}) c
-  LEFT JOIN m ON m.street_id = c.street_id AND m.cx = ${cellX('c.lat', 'c.lon')} AND m.cy = ${cellY('c.lat')}${mergeJoin}
+  ${document.joins}
   WHERE NOT c.duplicate AND c.number IS NOT NULL
   ORDER BY street_id, house_number, unit, source, lat_e6, lng_e6
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
+}
+
+/** The points of the rows without a number, keyed by document id: the streets only a street source names, for what joins to them later (#270). */
+export function streetOnlySql(conflated: string, cellmap: string, out: string, mergemap?: string): string {
+  const document = documentOfRow(cellmap, mergemap)
+  return `COPY (
+  WITH ${document.ctes}
+  SELECT
+    ${document.id} AS street_id,
+    c.street,
+    c.postcode,
+    CAST(round(c.lat * 1e6) AS INTEGER) AS lat_e6,
+    CAST(round(c.lon * 1e6) AS INTEGER) AS lng_e6,
+    c.source_slug,
+    c.source_id
+  FROM read_parquet(${quoteSql(conflated)}) c
+  ${document.joins}
+  WHERE NOT c.duplicate AND c.number IS NULL AND c.street IS NOT NULL
+  ORDER BY street_id, source_slug, source_id
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
 export interface DocumentRow {
@@ -394,7 +443,7 @@ export function foldedList(values: Iterable<string | null | undefined>, first?: 
 }
 
 /**
- * Like `foldedList`, with each name's canonical form too (`nameForms`): the
+ * Like `foldedList`, with each name's canonical form too (`placeNameForms`): the
  * query side canonicalizes every word (`saint` to `st`), so a locality must
  * be findable in that form as well as folded. `first`'s forms lead.
  */
@@ -402,11 +451,11 @@ export function localityList(values: Iterable<string | null | undefined>, profil
   const out = new Set<string>()
   for (const v of values) {
     if (!v) continue
-    for (const f of nameForms(v, profile)) out.add(f)
+    for (const f of placeNameForms(v, profile)) out.add(f)
     // A bilingual place (`Barri / Barry`, `Bro Morgannwg - the Vale of Glamorgan`) is also each of its names.
-    for (const half of bilingualHalves(v)) for (const f of nameForms(half, profile)) out.add(f)
+    for (const half of bilingualHalves(v)) for (const f of placeNameForms(half, profile)) out.add(f)
   }
-  const head = first ? nameForms(first, profile).filter(f => out.has(f)) : []
+  const head = first ? placeNameForms(first, profile).filter(f => out.has(f)) : []
   return [...head, ...[...out].filter(v => !head.includes(v)).sort()]
 }
 
@@ -469,7 +518,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   let alt: string[]
   if (village) {
     // A village without street names is found by its locality name, in every form.
-    const forms = nameForms(dLocality, profile)
+    const forms = placeNameForms(dLocality, profile)
     name = forms[0] ?? ''
     alt = forms.slice(1)
   }
@@ -641,7 +690,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     && (existing.populationsSha256 ?? null) === (options.populations?.sha256 ?? null)
     && (existing.streetNames?.sha256 ?? null) === (options.streetNames?.sha256 ?? null)
     && (existing.previousRelease ?? null) === (options.previous?.release ?? null)
-  if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File))
+  if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File) && existsSync(streetOnlyFile(buildDir, country)))
     return { report: existing, skipped: true }
 
   const started = performance.now()
@@ -661,6 +710,8 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   const splitOut = splitKeysFile(buildDir, country)
   const tier2Out = tier2InputFile(buildDir, country)
   const tier2Tmp = `${tier2Out}.tmp`
+  const streetOnlyOut = streetOnlyFile(buildDir, country)
+  const streetOnlyTmp = `${streetOnlyOut}.tmp`
 
   let streetKeys = 0
   let splitStreets = 0
@@ -770,11 +821,13 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
 
     await progress(75, `${country}: writing Tier 2 input`)
     await duckdbExec(`SET preserve_insertion_order=true; ${tier2InputSql(conflated, cellmap, tier2Tmp, hasMergeMap ? mergemap : undefined)};`)
+    await duckdbExec(`${streetOnlySql(conflated, cellmap, streetOnlyTmp, hasMergeMap ? mergemap : undefined)};`)
     rmSync(cellmap, { force: true })
     rmSync(mergemap, { force: true })
     const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(tier2Tmp)})`))
     renameSync(docsTmp, docsOut)
     renameSync(tier2Tmp, tier2Out)
+    renameSync(streetOnlyTmp, streetOnlyOut)
 
     const report: ClusterReport = {
       clusteringVersion: CLUSTERING_VERSION,
@@ -805,7 +858,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     return { report, skipped: false }
   }
   finally {
-    for (const f of [cellmap, mergemap, capitals, splitText, docsTmp, tier2Tmp]) rmSync(f, { force: true })
+    for (const f of [cellmap, mergemap, capitals, splitText, docsTmp, tier2Tmp, streetOnlyTmp]) rmSync(f, { force: true })
   }
 }
 

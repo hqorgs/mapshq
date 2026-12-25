@@ -1,13 +1,35 @@
 import { describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { SHARDS } from '../../../../app/Data/Clustering'
-import { canonicalStreet, canonicalText } from '../../../../app/Search/CountryProfile'
+import { canonicalStreet, canonicalText, nameForms, placeNameForms } from '../../../../app/Search/CountryProfile'
 import { PROFILE_COUNTRIES, PROFILES, profileFor } from '../../../../app/Search/profiles'
 
 /** The launch countries (North America and Europe), from `config.mapshq.countries` (#16). */
 const LAUNCH = config.mapshq.countries
 
 const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU', 'MT']
+
+describe('the spellings of a town\'s name (#266)', () => {
+  const us = profileFor('US')
+
+  it('reads St as Saint and Dr as Doctor, never as a street type', () => {
+    expect(placeNameForms('St Charles', us)).toEqual(['st charles', 'saint charles'])
+    expect(placeNameForms('Port St Lucie', us)).toEqual(['port st lucie', 'port saint lucie'])
+    expect(placeNameForms('Dr Phillips', us)).toEqual(['dr phillips', 'doctor phillips'])
+  })
+
+  it('leads with the form a search asks for, however the town is written', () => {
+    expect(placeNameForms('Saint Charles', us)).toEqual(['st charles', 'saint charles'])
+    expect(placeNameForms('Saint-Étienne', profileFor('FR'))[0]).toBe('st etienne')
+  })
+
+  it('leaves every other name, and a street type that ends one, as they were', () => {
+    for (const name of ['Boston', 'Park City', 'Mountain View', 'Chester-le-Street', 'High St'])
+      expect(placeNameForms(name, us)).toEqual(nameForms(name, us))
+    expect(placeNameForms('', us)).toEqual([])
+    expect(placeNameForms('Köln', undefined)).toEqual(nameForms('Köln', undefined))
+  })
+})
 
 describe('country profile registry', () => {
   it('has exactly one profile per launch country', () => {

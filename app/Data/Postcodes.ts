@@ -28,7 +28,7 @@
 import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { nameForms } from '../Search/CountryProfile'
+import { placeNameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
 import { writeZstdLines } from './Clustering'
@@ -44,9 +44,9 @@ import { freshWriter } from './sink'
  * Bump when the documents or units change for the same conflated input
  * (2: street-only rows, which carry a postcode district and no address, are
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
- * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252).
+ * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266).
  */
-export const POSTCODES_VERSION = 5
+export const POSTCODES_VERSION = 6
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -255,7 +255,7 @@ export function toPostcodeDocument(country: string, area: string, totals: AreaTo
   const region = ranked(totals.regions)[0] ?? ''
   const localityNames = [...new Set(registered.map(name => profile?.townName(name, { region }) ?? name))]
   const locality = new Set<string>()
-  for (const name of [...localityNames, ...registered]) for (const form of nameForms(name, profile)) locality.add(form)
+  for (const name of [...localityNames, ...registered]) for (const form of placeNameForms(name, profile)) locality.add(form)
   const pattern = POSTCODE_PATTERNS[country]!
   // The area as written when it is a full code (`110 00`, `00-950`): folded, a second searchable form.
   const written = pattern.full.test(area) ? foldText(pattern.format(area)) : ''

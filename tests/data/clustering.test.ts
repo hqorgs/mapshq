@@ -72,6 +72,30 @@ describe('street clustering (#34)', () => {
     expect(split.map(c => c[0]!.cx)).toEqual([3, 0]) // largest first
   })
 
+  it('keeps a straight north-south street whole at any longitude (#272)', () => {
+    const deg = 1.5 / 111.32
+    const at = (lat: number, lon: number): { cx: number, cy: number, n: number } => {
+      const cy = Math.floor(lat / deg)
+      return { cy, cx: Math.floor(lon * Math.cos((cy + 0.5) * deg * Math.PI / 180) / deg), n: 1 }
+    }
+    for (const [lat, lon] of [[47.5, -122.3], [39.6, -104.9], [33.9, -118.3], [40.7, -73.9], [40.4, -3.7], [60.2, 24.9], [-33.9, 151.2], [64.1, -21.9]] as const) {
+      for (let street = 0; street < 200; street++) {
+        const cells = new Map<string, { cx: number, cy: number, n: number }>()
+        for (let k = 0; k < 90; k++) {
+          const cell = at(lat + k * 0.001, lon + street * 0.0003)
+          cells.set(`${cell.cx}:${cell.cy}`, cell)
+        }
+        expect(clusterCells([...cells.values()])).toHaveLength(1)
+      }
+    }
+    // Two rows up, or two cells aside in the row above, is still apart.
+    const { cx, cy } = at(47.5, -122.3)
+    const above = Math.floor((cx + 0.5) * Math.cos((cy + 1.5) * deg * Math.PI / 180) / Math.cos((cy + 0.5) * deg * Math.PI / 180))
+    expect(clusterCells([{ cx, cy, n: 1 }, { cx: above, cy: cy + 1, n: 1 }])).toHaveLength(1)
+    expect(clusterCells([{ cx, cy, n: 1 }, { cx: above + 3, cy: cy + 1, n: 1 }])).toHaveLength(2)
+    expect(clusterCells([{ cx, cy, n: 1 }, { cx: above - 3, cy: cy + 1, n: 1 }])).toHaveLength(2)
+  })
+
   it('puts every launch country in exactly one of four to six shards', () => {
     const all = Object.values(SHARDS).flat()
     expect(new Set(all).size).toBe(all.length)

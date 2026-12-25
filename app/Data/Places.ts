@@ -21,7 +21,7 @@ import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import type { AdminLevel } from './Importance'
 import type { PlaceNames } from './PlaceNames'
 import type { StreetImportDocument } from './StreetDocument'
-import { nameForms } from '../Search/CountryProfile'
+import { placeNameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
 import { placeImportance } from './Importance'
@@ -76,7 +76,7 @@ export function toPlaceDocument(
 ): StreetImportDocument {
   // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
   const profile = profileFor(place.country)
-  const forms = nameForms(place.name, profile)
+  const forms = placeNameForms(place.name, profile)
   const name = forms[0] ?? foldText(place.name)
   const lat = Math.round(place.lat * 1e6) / 1e6
   const lng = Math.round(place.lng * 1e6) / 1e6

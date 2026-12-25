@@ -434,3 +434,20 @@ export function nameForms(raw: string, profile: CountryProfile | undefined): str
   const c = canonicalStreet(raw, profile)
   return [...new Set([c.name, ...c.alt, folded].filter(Boolean))]
 }
+
+/**
+ * `nameForms` for the name of a town or district. A short word there that
+ * could also be a street type is not one unless it ends the name: `St
+ * Charles` is Saint Charles, never Street Charles, and `Dr Phillips` is
+ * Doctor Phillips.
+ */
+export function placeNameForms(raw: string, profile: CountryProfile | undefined): string[] {
+  const folded = foldText(raw)
+  if (!folded || !profile) return nameForms(raw, profile)
+  const words = folded.split(' ')
+  const written = words.map((word, i) => {
+    if (i === words.length - 1 || !profile.streetTypes.has(word)) return word
+    return [...profile.words].find(([long, short]) => short === word && long !== word)?.[0] ?? word
+  }).join(' ')
+  return written === folded ? nameForms(raw, profile) : [...new Set([...nameForms(written, profile), folded])]
+}
