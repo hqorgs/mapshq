@@ -61,7 +61,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, and St Charles is not also Street Charles, #266). */
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274). */
 export const CLUSTERING_VERSION = 19
 
 /** Clusters of one street name farther apart than about this are separate documents. */
@@ -569,7 +569,10 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     if (coarse) postcodes.add(coarse)
   }
 
-  const locality = localityList([dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.districts ?? []), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)], profile, dLocality)
+  const towns = [dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)]
+  const locality = localityList([...towns, ...(row.districts ?? [])], profile, dLocality)
+  // Found by its district's name, but as large as its town: Arluno, in the province of Milan, is not a city of 1.3 million (#274).
+  const population = populations?.of(localityList(towns, profile, dLocality), row.lat, row.lon)
 
   return {
     id: row.id,
@@ -581,7 +584,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     country: row.country,
     location: [round6(row.lat), round6(row.lon)],
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
-    importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: populations?.of(locality, row.lat, row.lon), name: name || foldText(dLocality) }),
+    importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality) }),
     n_addr: Number(row.n_addr),
     d_street: village ? displayCase(dLocality, profile?.languages) : displayCase(display, profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }),
     d_locality: displayCase(dLocality, profile?.languages),

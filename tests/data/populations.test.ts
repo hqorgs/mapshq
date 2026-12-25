@@ -50,4 +50,30 @@ describe('locality populations (#36)', () => {
     expect(toDocument(city).importance).toBe(toDocument(town).importance)
     expect(toDocument(city, populations).importance).toBeGreaterThan(toDocument(town, populations).importance)
   })
+
+  it('counts the people of a street\'s town, not of the city its province is called after (#274)', () => {
+    const italy = new LocalityPopulations('IT', [
+      place(1, 'Milano', 45.464, 9.19, 1_371_498, { country: 'IT' }),
+      place(2, 'Arluno', 45.505, 8.943, 11_000, { country: 'IT' }),
+    ])
+    const row = (locality: string, lat: number, lon: number) => ({
+      id: '1', country: 'IT', street: 'Via Giuseppe Verdi', locality, region: 'Lombardia', postcode: null, localities: [locality], postal_cities: null, districts: ['Milano'], regions: ['Lombardia'], postcodes: null,
+      n_addr: 14, lat, lon, min_lon: lon, min_lat: lat, max_lon: lon, max_lat: lat, locality_addresses: 3_000, source: 'overture-it',
+    })
+    const city = toDocument(row('Milano', 45.467, 9.191), italy)
+    const village = toDocument(row('Arluno', 45.506, 8.944), italy)
+    expect(city.importance).toBeGreaterThan(village.importance)
+    // Still found by the province's name.
+    expect(village.locality).toEqual(['arluno', 'milano'])
+  })
+
+  it('counts a street in a district of a city state as the city\'s (#274)', () => {
+    const row = (districts: string[] | null, region: string | null) => ({
+      id: '1', country: 'DE', street: 'Torstraße', locality: 'Mitte', region, postcode: null, localities: ['Mitte'], postal_cities: null, districts, regions: region ? [region] : null, postcodes: null,
+      n_addr: 40, lat: 52.529, lon: 13.401, min_lon: 13.401, min_lat: 52.529, max_lon: 13.401, max_lat: 52.529, locality_addresses: 9_000, source: 'overture-de-be',
+    })
+    const berlin = toDocument(row(null, 'BE'), populations)
+    const alone = toDocument(row(null, null), populations)
+    expect(berlin.importance).toBeGreaterThan(alone.importance)
+  })
 })
