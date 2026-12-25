@@ -48,6 +48,9 @@
 -- Baden-Württemberg gives a building without a house number eight digits of its own (`Alte Straße`,
 -- 49532163; 291,793 rows). It has a street and no number.
 --
+-- Austria gives a plot without a house number the number of its parcel (`GNR 4600/3`), or says what it is near
+-- (`neben 11d`): 18,700 rows with a street and no number.
+--
 -- Spain's register gives a street's type as a code, and names its streets back to front. `spanish` and the
 -- steps after it write about 1.3M of the 15.6M rows of 2026-12-16.0 the way people do:
 --   * A code with two meanings was written out as both: `ALDEA, ALAMEDA REQUEJO` is the hamlet Requejo.
@@ -232,6 +235,7 @@ SELECT
     THEN trim(number) || '/' || trim(unit)
     WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^([Nn][ºo°.]*|CCI|CP) ?(\d)', '\2'), '') END
     WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
+    WHEN country = 'AT' AND regexp_matches(trim(number), '^(GNR|Parz|Stg|Obj|bei|neben|vor|geg)\b') THEN NULL
     WHEN country = 'US' THEN nullif(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')), '^0+([1-9]|$)', '\1'), '')
     WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(number), '^0+([1-9])', '\1'), '')

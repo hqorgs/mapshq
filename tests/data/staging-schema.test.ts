@@ -224,6 +224,18 @@ describe('staging schema (#21)', () => {
     expect(rows.map(row => row.number)).toEqual(['11', '8', '44A', '12', 'NORBERT', 'LOTE 15'])
   })
 
+  it('takes no Austrian parcel for a house number', async () => {
+    const file = join(root, 'parcels.parquet')
+    await writeOverture(file, [
+      ['a', 'AT', 'Rätikonstraße', 'GNR .980', ['Schruns'], 'at/countrywide', 9.92, 47.08],
+      ['b', 'AT', 'Innere Gosta', 'neben 11d', ['Gaschurn'], 'at/countrywide', 10.03, 46.98],
+      ['c', 'AT', 'Wiener Straße', '5 - 7', ['Enns'], 'at/countrywide', 14.48, 48.21],
+      ['d', 'AT', 'Laubeplatz', 'W', ['Wien'], 'at/countrywide', 16.38, 48.17],
+    ])
+    const read = await Array.fromAsync(duckdbRows<{ street: string, number: string | null }>(`SELECT street, number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'AT' })}) ORDER BY source_id`))
+    expect(read.map(r => [r.street, r.number])).toEqual([['Rätikonstraße', null], ['Innere Gosta', null], ['Wiener Straße', '5 - 7'], ['Laubeplatz', 'W']])
+  })
+
   it('takes the flat off a house number in Belgium and Quebec', async () => {
     const file = join(root, 'flats.parquet')
     await writeOverture(file, [
