@@ -47,6 +47,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { placeNameForms } from './CountryProfile'
 import { PROFILES } from './profiles'
+import { FRENCH_DIRECTIONALS, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 import {
   compareHits,
   DEFAULT_FIELD_WEIGHTS,
@@ -251,23 +252,33 @@ function wordsIn(doc: StreetDocument, words: readonly Word[], fields: readonly S
 
 /** What a name typed in full adds to a score: one of the bands `compareHits` and `rank` cut scores into. */
 const WHOLE_NAME = 1 / 6
+/** What each word given up takes off a score: enough that a street without it comes a band after one that has every word. */
+const GIVEN_UP = 0.32
 
-/** Whether every word of a document's name, or of another of its names, was typed: `Broadway` for `broadway boston`, not `West Broadway`. */
+/** Compass words that end a street's name, and that people leave out: `Pennsylvania Avenue Northwest`, `rue Sainte-Catherine O`. */
+const COMPASS_WORDS: ReadonlySet<string> = new Set([NORTH_AMERICAN_DIRECTIONALS, FRENCH_DIRECTIONALS].flatMap(words => Object.entries(words).flat()))
+
+/**
+ * Whether every word of a document's name, or of another of its names, was
+ * typed: `Broadway` for `broadway boston`, not `West Broadway`. A compass word
+ * at the end may be missing.
+ */
 function isNameTyped(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean): boolean {
   const typed = new Set(tokens)
   const last = prefixLast ? tokens.at(-1) : undefined
   return fields.filter(field => field === 'name' || field === 'name_alt').flatMap(field => fieldValues(doc, field)).some((name) => {
     const words = ftsTokens(name)
-    return words.length > 0 && words.every(word => typed.has(word) || (last !== undefined && word.startsWith(last)))
+    return words.length > 0 && words.every((word, i) => typed.has(word) || (last !== undefined && word.startsWith(last)) || (i > 0 && i === words.length - 1 && COMPASS_WORDS.has(word)))
   })
 }
 
-/** Computes a normalized 0..1 text score and matched fields from document text and query tokens. */
+/** Computes a normalized 0..1 text score and matched fields from document text and query tokens; `allTyped` is false when some of the text was given up. */
 function scoreDocument(
   doc: StreetDocument,
   tokens: readonly string[],
   fields: readonly StreetField[],
   prefixLast: boolean,
+  allTyped = true,
 ): { textScore: number, matchedFields: StreetField[] } {
   const matchedFields: StreetField[] = []
   let weightedHits = 0
@@ -299,7 +310,7 @@ function scoreDocument(
 
   const raw = maxPossible > 0 ? Math.min(1, weightedHits / (maxPossible * 1.15)) : 0
   return {
-    textScore: Math.max(0.05, Math.round((raw * (1 - WHOLE_NAME) + (isNameTyped(doc, tokens, fields, prefixLast) ? WHOLE_NAME : 0)) * 1000) / 1000),
+    textScore: Math.max(0.05, Math.round((raw * (1 - WHOLE_NAME) + (allTyped && isNameTyped(doc, tokens, fields, prefixLast) ? WHOLE_NAME : 0)) * 1000) / 1000),
     matchedFields,
   }
 }
@@ -715,9 +726,9 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       }
 
       const scored = tokens.length > 0
-        ? scoreDocument(doc, wordsIn(doc, tokens, fields, prefixLast), fields, prefixLast)
+        ? scoreDocument(doc, wordsIn(doc, tokens, fields, prefixLast), fields, prefixLast, droppedTokens === 0)
         : { textScore: 1, matchedFields: [] as StreetField[] }
-      const penalty = (droppedTokens > 0 ? Math.max(0.2, 1 - droppedTokens * 0.25) : 1) * TYPO_SCORE ** typos
+      const penalty = Math.max(0.2, 1 - droppedTokens * GIVEN_UP) * TYPO_SCORE ** typos
       const hit: StreetHit = {
         document: doc,
         textScore: Math.round(scored.textScore * penalty * 1000) / 1000,

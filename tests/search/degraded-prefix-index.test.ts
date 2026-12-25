@@ -273,6 +273,9 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       street('3', 'paseo de la reforma', 'miguel hidalgo ciudad de mexico', 90),
       street('4', 'calle miguel hidalgo', 'ciudad de mexico', 10, { name_alt: ['hidalgo'] }),
       street('5', 'veliapolio k', 'veliapolio k', 1),
+      street('6', 'pennsylvania avenue nw', 'washington', 90),
+      street('7', 'pennsylvania avenue', 'washington', 10),
+      street('8', 'west pennsylvania avenue', 'washington', 95),
     ], 'whole')
     const whole = SqlitePrefixStreetIndex.open(file)
     try {
@@ -282,6 +285,14 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect(ids((await whole.search([{ text: 'hidalgo ciudad de mexico' }]))[0]!)[0]).toBe('4')
       expect(ids((await whole.search([{ text: 'west broadway boston' }]))[0]!)).toEqual(['1'])
       expect(ids((await whole.search([{ text: 'veliapolio k veliapolio k' }]))[0]!)).toEqual(['5'])
+      // A compass word at the end is often left out, one at the start names another street.
+      expect(ids((await whole.search([{ text: 'pennsylvania avenue washington' }]))[0]!)).toEqual(['6', '7', '8'])
+      // A street without one of the words typed comes a band after any that has them all, whole name or not.
+      const [all] = await whole.search([{ text: 'broadway boston' }])
+      const [some] = await whole.search([{ text: 'broadway boston zzyzx', dropTokens: true }])
+      expect(some!.map(hit => hit.droppedTokens)).toEqual([1, 1])
+      const band = (score: number): number => Math.floor(score * 6)
+      expect(Math.max(...some!.map(hit => band(hit.textScore)))).toBeLessThan(Math.min(...all!.map(hit => band(hit.textScore))))
     }
     finally {
       whole.close()
