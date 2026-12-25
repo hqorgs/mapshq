@@ -32,6 +32,7 @@ import { formatResults } from './format'
 import { resolveLocation } from './location'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
+import { numberOnStreet } from './Query/classify'
 import { buildHypotheses } from './Query/hypotheses'
 import { namedHouses, villagesTyped } from './Query/namedHouse'
 import { detectCategoryQuery } from './Query/CategoryDetector'
@@ -666,15 +667,16 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       limit: config.probeStreets,
       ...(config.rank ? { weights: config.rank } : {}),
     }).map(r => r.hit)
+  const namesOf = ({ document }: StreetHit): string[] => [document.name, ...(document.name_alt ?? [])]
   const probes: StreetRef[] = []
   const probeKey = (id: string, hn: string): string => `${id}\u0000${hn}`
   const seen = new Set<string>()
   if (wantsAddress) {
     hypotheses.forEach((h, i) => {
-      const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
-      if (!hn)
+      if (!h.houseNumber)
         return
       for (const hit of probeOrder((hitLists[i] ?? []).filter(x => x.document.kind === 'street'))) {
+        const hn = numberOnStreet(h.houseNumber, namesOf(hit))
         const key = probeKey(hit.document.id, hn)
         if (seen.has(key))
           continue
@@ -702,8 +704,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const candidates: RankCandidate[] = []
   const FEW_UNITS_AUTO_EXPAND = 5
   hypotheses.forEach((h, i) => {
-    const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
     for (const hit of hitLists[i] ?? []) {
+      const hn = h.houseNumber ? numberOnStreet(h.houseNumber, namesOf(hit)) : undefined
       let resolution: Resolution | undefined
       let numberUnknown = false
       let matchedUnit: string | undefined

@@ -52,6 +52,12 @@ export interface HouseNumber {
   number: string
   /** Everything after the digits, folded: `a`, `bis`, `/3`, `-14`, ` 1/2`. Empty when none. */
   suffix: string
+  /**
+   * The letter stood apart before the street's name (`12 B rue Pasteur`), where
+   * it can also be the name's first: `1 A Philip Randolph Blvd`. The street
+   * found decides (`numberOnStreet`).
+   */
+  apart?: true
 }
 
 export interface Candidate {

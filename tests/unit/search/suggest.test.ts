@@ -390,6 +390,27 @@ describe('suggest pipeline (#53)', () => {
     expect((await texts('100 east main st sun prairie'))[0]).toBe('100 East Main Street, Sun Prairie, WI 53590')
   })
 
+  it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('letters')
+    await index.import('letters', [street('9811', 'a philip randolph blvd', 'A Philip Randolph Blvd'), street('9812', 'broad st', 'Broad St')])
+    await index.activate('letters')
+    const blob = (houseNumber: string) => decodeStreet(encodeStreet([{ houseNumber, unit: null, postcode: null, placement: 'rooftop', sourceId: 0, latE6: fromDegrees(30.3), lngE6: fromDegrees(-81.6) }]), ['register'])
+    const numbers = new Map([['9811', blob('100')], ['9812', blob('81 A')]])
+    const store = {
+      lookupStreets: async (refs: ReadonlyArray<{ id: string | bigint, houseNumber?: string }>) => ({
+        status: 'ok',
+        release: 'letters',
+        streets: refs.map(r => ({ id: String(r.id), found: true, addresses: 1, match: findHouseNumber(numbers.get(String(r.id))!, r.houseNumber!) })),
+      }),
+    } as unknown as NonNullable<Parameters<typeof suggest>[1]['store']>
+    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['US'] }) }, { index, store, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('100 A Philip Randolph Blvd Jacksonville')).toBe('mhq:address:9811:100')
+    expect(await first('81 A Broad St Jacksonville')).toBe('mhq:address:9812:81%20A')
+  })
+
   it('chicago il: the city a region\'s code follows, before the streets named after it', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string[], importance: number) =>

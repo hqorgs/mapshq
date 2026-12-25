@@ -12,6 +12,7 @@ import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
 import { canonicalSingleWord } from '../CountryProfile'
 import { foldText } from '../normalize'
+import { linkWordsOf, STREET_TYPES } from '../profiles/languages'
 import { isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
@@ -190,20 +191,50 @@ function joinPostcode(a: Token, b: Token | undefined, profile: CountryProfile): 
   return undefined
 }
 
+const FRENCH_TYPES: ReadonlySet<string> = new Set(STREET_TYPES.flatMap(type => type.forms.fr ?? []))
+const ENGLISH_TYPES: ReadonlySet<string> = new Set(STREET_TYPES.flatMap(type => type.forms.en ?? []))
+
+/** Letters after a house number that begin no name: not a compass word, nor the `D` of D'Arcy, the `L` of L'Enfant or the `O` of O'Connor. */
+const NUMBER_LETTER = /^[abc]$/
+
+/**
+ * Whether the letter between a leading number and `next` belongs to the
+ * number (#308): `12 B rue Pasteur`, `12 A Baker Street`. The street is
+ * called by the letter where an English type follows it (`100 B Street`), and
+ * a French type opens the street's name, so any letter before it is the number's.
+ */
+function isLetterOfNumber(letter: string, next: Token | undefined, profile: CountryProfile): boolean {
+  if (!next || next.partial || next.shape !== 'word' || next.text.length < 2)
+    return false
+  if (profile.languages.includes('fr') && FRENCH_TYPES.has(next.text) && !(profile.languages.includes('en') && ENGLISH_TYPES.has(next.text)))
+    return true
+  return NUMBER_LETTER.test(letter) && !profile.streetTypes.has(next.text) && !linkWordsOf(profile.languages).has(next.text)
+}
+
+/** The house number to look for on a street: without a letter typed apart that opens the street's own name (`HouseNumber.apart`). */
+export function numberOnStreet(houseNumber: HouseNumber, names: readonly string[]): string {
+  const ofName = houseNumber.apart && names.some(name => foldText(name).startsWith(`${houseNumber.suffix} `))
+  return ofName ? houseNumber.number : houseNumber.number + houseNumber.suffix
+}
+
 /** Join a house number and its suffix written apart (`12 a`, `12 bis`, `12 1/2`). */
-function joinHouseNumber(a: Token, b: Token | undefined, profile: CountryProfile): ClassifiedToken | undefined {
+function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, profile: CountryProfile): ClassifiedToken | undefined {
   if (!b || a.shape !== 'number' || a.segment !== b.segment || (a.text.length > 1 && a.text.startsWith('0')))
     return undefined
   const fraction = b.shape === 'compound' && FRACTION.test(b.text)
   const suffixWord = b.shape === 'word' && profile.numberSuffixes.has(b.text)
   // A lone letter after the number is a suffix only where the number follows the street;
-  // in number-first countries it starts the street (`12 N Main St`).
+  // in number-first countries it may start the street (`12 N Main St`, `isLetterOfNumber`).
   // The `'s` of `'s-Hertogenbosch` opens the town's name.
-  const letter = b.shape === 'word' && !b.opensName && LETTER.test(b.text) && profile.numberPosition === 'last'
-    && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
+  const letter = b.shape === 'word' && !b.opensName && LETTER.test(b.text) && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
+    && (profile.numberPosition === 'last' || (a.index === 0 && isLetterOfNumber(b.text, c?.segment === a.segment ? c : undefined, profile)))
   if (!fraction && !suffixWord && !letter)
     return undefined
-  const houseNumber: HouseNumber = { number: a.text, suffix: fraction ? ` ${b.text}` : typedLetters(b.raw, b.text) }
+  const houseNumber: HouseNumber = {
+    number: a.text,
+    suffix: fraction ? ` ${b.text}` : typedLetters(b.raw, b.text),
+    ...(letter && profile.numberPosition !== 'last' ? { apart: true } : {}),
+  }
   return merged([a, b], `${a.text} ${b.text}`, [{ class: 'number', confidence: 0.9, houseNumber }])
 }
 
@@ -227,7 +258,7 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
     const next = tokens[i + 1]
-    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, profile) ?? joinStreetType(token, next, profile)
+    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, tokens[i + 2], profile) ?? joinStreetType(token, next, profile)
     if (joined) {
       out.push(joined)
       i++

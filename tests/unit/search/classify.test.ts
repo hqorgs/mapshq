@@ -105,6 +105,26 @@ describe('house-number forms', () => {
     const tokens = run('US', '12 n main st')
     expect(tokens.map(t => t.text)).toEqual(['12', 'n', 'main', 'st'])
   })
+
+  it.each([
+    ['FR', '12 B rue Pasteur Dijon', '12 b'],
+    ['FR', '3 D rue de la Paix', '3 d'],
+    ['CA', '81 A Broad St, Sussex', '81 a'],
+    ['CA', '81 a rue Sherbrooke', '81 a'],
+    ['GB', '221 B Baker Street', '221 b'],
+    // The street is called by the letter, or the letter opens its name.
+    ['US', '100 B Street San Diego', '100'],
+    ['US', '10 C Avenue', '10'],
+    ['US', '3500 A 5th Ave', '3500'],
+    ['US', '81 E Broad St', '81'],
+    ['CA', '81 D\'Arcy St', '81'],
+    ['CA', '81 O Connor St', '81'],
+    ['US', '300 B B King Blvd', '300'],
+    // Still being typed: `12 A Bro` can become A Brook Road or 12a Broad Street.
+    ['US', '12 A Bro', '12'],
+  ])('%s %p: the number is %p (#308)', (country, q, number) => {
+    expect(run(country, q)[0]!.text).toBe(number)
+  })
 })
 
 describe('postcodes', () => {
