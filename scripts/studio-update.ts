@@ -6,8 +6,10 @@
  * runs it.
  *
  * Both builds need the same DESKTOP_UPDATE_PUBLIC_KEY and the server's address
- * in DESKTOP_UPDATE_FEED_URL. Neither is signed with a Developer ID, so that
- * check of the updater is the one thing this does not show.
+ * in DESKTOP_UPDATE_FEED_URL. Neither is signed with a Developer ID, so this
+ * does not show the updater's check of that, nor that a session outlives an
+ * update: macOS takes the two for different apps, and asks the person at the
+ * Mac before the new one may read what the old one kept in the Keychain.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -92,9 +94,11 @@ export async function rehearseUpdate({ older, newer, keys, feedUrl, output, emai
       await studio.pressLabel('Download and Install', 'settings')
       await studio.until('installed update', () => updater()?.state === 'installed', 60)
       await studio.picture('update-installed', 'settings')
+      await studio.press('studio-signout')
+      await studio.see('signin-title')
       await studio.throughRestart(() => studio.pressLabel('Restart to Update', 'settings'))
       await studio.until(`version ${to}`, () => updater()?.currentVersion === to)
-      await studio.see('overview-title', 60)
+      await studio.see('signin-title', 60)
     })
     if (await versionOf(app) !== to)
       throw new Error(`The installed app is ${await versionOf(app)} after the update, not ${to}`)

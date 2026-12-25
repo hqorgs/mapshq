@@ -2,9 +2,9 @@
  * Signs in to a real build of MapsHQ Studio, against this checkout's own server
  * (#227): a wrong password, the right one, then a relaunch that must still be
  * signed in with the theme picked before it, and signing out. On the way it
- * keeps a picture of each screen in light and dark (#225), and opens Quick
- * Geocode by its hotkey (#136). Given an older build and the update key both
- * builds trust, it also updates that one (#139, studio-update.ts).
+ * keeps a picture of each screen in light and dark (#225). Given an older build
+ * and the update key both builds trust, it updates that one (#139,
+ * studio-update.ts). Last, it opens Quick Geocode by its hotkey (#136).
  * `.github/workflows/desktop.yml` runs it on a Mac.
  *
  * Build the app first, for the same address and with Craft's test driver in it:
@@ -112,8 +112,6 @@ try {
     if (value !== THEME)
       throw new Error(`The dark theme picked before the relaunch is gone: ${value}`)
 
-    await quickGeocode(studio)
-
     await studio.press('studio-signout')
     await studio.see('signin-title')
   })
@@ -124,6 +122,12 @@ try {
 
   if (olderArg && keysArg)
     await rehearseUpdate({ older: resolve(olderArg), newer: app, keys: resolve(keysArg), feedUrl: new URL('/api/updates', base).href, output, email, password })
+
+  await launch(app, output, 'quick-geocode', async (studio) => {
+    await studio.see('signin-title', 60)
+    await studio.signIn(email, password)
+    await quickGeocode(studio)
+  })
 }
 finally {
   server.stop()
