@@ -384,6 +384,32 @@ The address store keeps such a point as `parcel`, its approximate placement, so 
 `report.json` has the counts. One place in 32, by the hash of its id, is never read here:
 `bench:recall` (#319) asks for those, and would measure the data against itself otherwise.
 
+## Streets from business addresses (#323)
+
+Sweden, Hungary, Romania, Bulgaria and Ireland have no open register (see
+[the countries without one](europe-gaps.md)), so there is no street a business could join. For
+these five the `business-streets` source (`app/Data/sources/business-streets.ts`) stages the
+addresses of businesses as rows of their own. The records and fields it reads are those of #322.
+People type these addresses, so they are cleaned first:
+
+- The line must give one number and one name. Parcel numbers, road kilometres, housing blocks and
+  business parks are left out. When a building or district comes first, the part after it is read,
+  if it says it is a street.
+- A name needs a word for a street, or houses with two different numbers.
+- Spellings of one street become one by the match key of the search. Abbreviations are written out
+  (`u.` is `utca`, `B-dul` is `Bulevardul`), and an initial becomes the name four in five streets
+  of the country have there. The spelling with its accents is shown.
+- Another name for a town (`Gothenburg`, `Bucharest`) becomes the usual one and still finds it. It
+  counts as one when businesses all over the town use it. A suburb's name is used
+  in one corner of the town, and stays.
+- A Bulgarian street is shown in Cyrillic and found in Latin letters too.
+- A business more than 40 km from the middle of its town, and a number whose businesses lie apart,
+  are left out.
+
+Only streets with a business are known this way, so the country's level stays `place`
+(`app/Coverage/level.ts`) and its page says what there is. Where one of them gets a register,
+the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one.
+
 ## Place names (#29, #149)
 
 GeoNames' main table names a place in English and lists its other names without saying which

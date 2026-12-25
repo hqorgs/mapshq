@@ -95,7 +95,7 @@ export default new Job({
       const empty = cities ? emptyCitiesWarning(country, await measureEmptyCities(dir, country, cities)) : null
       if (empty)
         log.warn(`[job] ClusterStreetsJob ${empty}`)
-      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(counts), sources: JSON.stringify(clusterSources([...staged, ...(streetNames ? [streetNames.slug] : [])], existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
+      const coverage = { index_build_id: build.id as number, country, addressPoints: counts.addressPoints, interpolated: counts.interpolated, streets: counts.streets, level: coverageLevel(country, counts), sources: JSON.stringify(clusterSources([...staged, ...(streetNames ? [streetNames.slug] : [])], existing?.sources)), ...(regions ? { regions: JSON.stringify(regions) } : {}) }
       if (existing) await existing.update(coverage)
       else await CountryCoverage.create(coverage)
 

@@ -105,14 +105,14 @@ export async function recordPlaceCoverage(
     const sourceSlug = sourcesByCountry[country] ?? `geonames-${country.toLowerCase()}`
     const existing = await CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
     if (existing) {
-      const level = coverageLevel({ addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
+      const level = coverageLevel(country, { addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
       const stored = dbJson(existing.sources)
       const sources = new Set<string>(Array.isArray(stored) ? stored.map(String) : [])
       sources.add(sourceSlug)
       await existing.update({ places, level, sources: JSON.stringify([...sources]) })
     }
     else {
-      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel({ addressPoints: 0, streets: 0, places }), sources: JSON.stringify([sourceSlug]) })
+      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel(country, { addressPoints: 0, streets: 0, places }), sources: JSON.stringify([sourceSlug]) })
     }
   }
 }

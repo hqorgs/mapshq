@@ -1,0 +1,481 @@
+/**
+ * Streets and houses from business addresses, for countries without a street source (#323).
+ *
+ * Sweden, Hungary, Romania, Bulgaria and Ireland publish no register a build may use (#27), so
+ * their towns were found and nothing in them. Overture's places theme (licence row S48) gives the
+ * street address and point of open businesses. Only streets with a business are known this way:
+ * most of a town's main streets, few of its side streets.
+ *
+ * Read are the address line, the town, the postcode and the point, never a name, phone, website or
+ * category. Records Foursquare contributed to are left out, and so is the share `bench:recall`
+ * asks for (#319), as in `app/Data/BusinessHouses.ts` (#322).
+ *
+ * People type these addresses, so they are cleaned before staging:
+ *
+ * - The line gives one number and one name (`readBusinessLine`). Parcel numbers, road kilometres,
+ *   housing blocks and floors are no streets.
+ * - A name needs a word for a street (`utca`, `Strada`, `-gatan`) or houses with two numbers.
+ * - Spellings of one street become one by the search's own match key, and an initial becomes the
+ *   name most streets of the country have there: `Kossuth L. u.` is Kossuth Lajos utca.
+ * - Another name for a town becomes its usual one, and still finds it: `GOTHENBURG` is Göteborg. It
+ *   is one when businesses all over the town use it; a suburb's name is used in one corner of it.
+ *   So does a spelling with one mistake, `Solletuna`.
+ * - A business far from its town, and a number whose businesses lie apart, are left out.
+ *
+ * Every house is stored as approximate (`parcel`).
+ */
+
+import type { SourceRule } from './index'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { canonicalText } from '../../Search/CountryProfile'
+import { displayCase } from '../../Search/displayCase'
+import { foldText } from '../../Search/normalize'
+import { profileFor } from '../../Search/profiles'
+import { HELD_OUT } from '../bench/recall'
+import { buildConfig } from '../BuildProgress'
+import { duckdbExec, duckdbRows } from '../duckdb'
+import { boundsFilter, overturePlacesPath } from '../Pois'
+import { freshWriter } from '../sink'
+import { quoteSql } from '../Staging'
+
+export const businessStreetsFile = (country: string): string => `business-streets-${country.toLowerCase()}.parquet`
+export const BUSINESS_STREETS_VERSION_KEY = 'mapshq.business_streets.version'
+
+/** The columns `prepareBusinessStreets` writes and `business-streets.sql` reads. */
+export const BUSINESS_STREETS_INPUT_COLUMNS: Readonly<Record<string, string>> = {
+  source_id: 'VARCHAR',
+  country: 'VARCHAR',
+  locality: 'VARCHAR',
+  postal_city: 'VARCHAR',
+  postcode: 'VARCHAR',
+  street: 'VARCHAR',
+  street_alt: 'VARCHAR',
+  number: 'VARCHAR',
+  lat: 'DOUBLE',
+  lon: 'DOUBLE',
+}
+
+/** A business farther than this from the middle of its town's businesses is misplaced or names another town. */
+const TOWN_KM = 40
+/** Businesses at one number farther apart than this say nothing about where it is. */
+const TOGETHER_M = 150
+/**
+ * Another name for a town is used in this many of its postcodes at least, and its businesses lie as
+ * far apart as this share of the town's, around the same middle.
+ */
+const OTHER_NAME = { postcodes: 10, spread: 0.5 }
+/** A spelling with one mistake is one when this many times its businesses spell the town right. */
+const MISSPELT_TIMES = 10
+
+/** A pattern of whole words; `\b` takes `ă` or `ö` for the end of one. */
+const words = (list: string): RegExp => new RegExp(`(?<![\\p{L}\\d])(?:${list})(?![\\p{L}\\d])`, 'u')
+
+interface StreetRules {
+  /** Whether the house number comes before the street. */
+  numberFirst?: boolean
+  /** Whether a name starts with the word for a street, which many leave out. */
+  typeFirst?: boolean
+  /** A name with this is a street, whatever its houses. Tested on the lower-case name. */
+  street: RegExp
+  /** A name with this is none. */
+  never: RegExp
+  /** Abbreviations written out, so the shown name is the one on the street sign. */
+  writtenOut: ReadonlyArray<readonly [RegExp, string]>
+  /** What a postcode looks like without spaces; none where it says nothing about the town. */
+  postcode?: RegExp
+}
+
+/** Streets, roads and squares end in one of these in Ireland. */
+const IRISH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
+  ['St', 'Street'], ['Rd', 'Road'], ['Ave', 'Avenue'], ['Ln', 'Lane'], ['Dr', 'Drive'], ['Pl', 'Place'], ['Sq', 'Square'], ['Tce|Terr?', 'Terrace'], ['Ct', 'Court'],
+  ['Cres', 'Crescent'], ['Gdns', 'Gardens'], ['Pk', 'Park'],
+] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Upper|Lower|North|South|East|West|N|S|E|W)$|$)`, 'i'), long] as const)
+
+/** `S Circular Road`, `William Street S`. */
+const IRISH_SIDES: ReadonlyArray<readonly [RegExp, string]> = (['North', 'South', 'East', 'West'] as const).flatMap(side => [
+  [new RegExp(`^${side[0]}\\.?(?= \\S+ )`, 'i'), side], [new RegExp(`(?<= )${side[0]}\\.?$`, 'i'), side],
+] as const)
+
+const RULES: Readonly<Record<string, StreetRules>> = {
+  SE: {
+    street: /(?:gatan?|vägen|väg|gränd(?:en)?|torg(?:et)?|allén?|stigen|stig|backen|leden|plan(?:en)?|platsen?|plats|kajen|gången|esplanaden|kroken|ringen|strand|hamnen|parken|svängen|slingan|bron)$/u,
+    never: words('e\\d+|box|hus|plan \\d|våning'),
+    writtenOut: [[/(?<=\p{L})v\.$/iu, 'vägen'], [/(?<=\p{L})g\.$/iu, 'gatan']],
+    postcode: /^\d{5}$/,
+  },
+  HU: {
+    street: /(?:^|\s)(?:utca|út|útja|útfél|tér|tere|körút|köz|sor|sétány|fasor|sugárút|rakpart|lakótelep|dűlő|liget|lejtő|lépcső|part|udvar|park|kert|gát|árok|körtér)$/u,
+    never: words('hrsz|helyrajzi|km|pf|emelet|épület|külterület|tanya'),
+    writtenOut: [[/\s*\bu\.?$/iu, ' utca'], [/(?<=\s)krt\.?$/iu, 'körút'], [/(?<=\s)stny\.?$/iu, 'sétány'], [/(?<=\s)sgrt\.?$/iu, 'sugárút'], [/(?<=\s)ltp\.?$/iu, 'lakótelep'], [/(?<=\s)rkp\.?$/iu, 'rakpart'], [/(?<=\s)ut$/iu, 'út'], [/(?<=\s)ter$/iu, 'tér']],
+    postcode: /^\d{4}$/,
+  },
+  RO: {
+    typeFirst: true,
+    street: /^(?:strada|bulevardul|calea|șoseaua|piața|aleea|drumul|intrarea|splaiul|prelungirea|fundătura|pasajul|ulița)\s/u,
+    never: new RegExp(`${words('(?:dn|dj|dc|e)\\s?\\d+\\p{L}?|dn|dj|dc|km|bloc|bl|nr|ap|sc|et|etaj|jud|parter').source}|^(?:sat|com|comuna)(?!\\p{L})|\\.\\d`, 'u'),
+    writtenOut: [
+      [/^str\b\.?\s*(?=\S)/iu, 'Strada '], [/^(?:bd|bdul|b-dul|bvd|blvd|bulevard|bul)\b\.?\s*(?=\S)/iu, 'Bulevardul '], [/^(?:[sșş]os|soseaua|şoseaua)\b\.?\s*(?=\S)/iu, 'Șoseaua '],
+      [/^Strada (?=(?:calea|pia[tțţ]a|bulevardul|aleea|[sșş]oseaua)\s)/iu, ''], [/^cal\b\.?\s*(?=\S)/iu, 'Calea '], [/^(?:p-?[tțţ]a|piata|piaţa)\b\.?\s*(?=\S)/iu, 'Piața '], [/^al\b\.?\s*(?=\S)/iu, 'Aleea '], [/^spl\b\.?\s*(?=\S)/iu, 'Splaiul '], [/^intr\b\.?\s*(?=\S)/iu, 'Intrarea '],
+    ],
+    postcode: /^\d{6}$/,
+  },
+  BG: {
+    typeFirst: true,
+    street: /^(?:улица|булевард|площад|ulitsa|bulevard|ploshtad)\s/u,
+    never: /(?:^|\s)(?:жк|ж\.к\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)/u,
+    writtenOut: [
+      [/^(?:ул|ul)\.?\s*(?=[\s"„“”«\p{L}])(?!ица|itsa|ica)/iu, 'Улица '], [/^(?:ulitsa|ulica)\s+/iu, 'Улица '], [/^(?:бул|bul|blvd|boulevard|bulevard)\.?\s+/iu, 'Булевард '], [/^бул\.(?=\p{L})/iu, 'Булевард '],
+      [/(?<=\s)(?:свети св\.|св\.\s?св\.|св\.\s?свети)\s*/iu, 'Св. св. '], [/^(?:пл|pl)\.?\s+/iu, 'Площад '], [/^(?:ploshtad)\s+/iu, 'Площад '], [/^(.+?)\s+(?:st|str|street)\.?$/iu, 'Улица $1'], [/^(.+?)\s+(?:blvd|boulevard)\.?$/iu, 'Булевард $1'], [/^(.+?)\s+(?:sq|square)\.?$/iu, 'Площад $1'], [/^(.+?)\s+(?:rd|road)\.?$/iu, '$1'], [/^(.+?)\s+улица$/iu, 'Улица $1'],
+    ],
+    postcode: /^\d{4}$/,
+  },
+  IE: {
+    numberFirst: true,
+    street: /\b(?:street|road|avenue|lane|drive|place|square|terrace|court|crescent|gardens|quay|mall|parade|row|hill|green|grove|close|walk|bridge|sráid|bóthar)(?:\s(?:upper|lower|north|south|east|west|n|s|e|w))?$/u,
+    never: /\b(?:no|unit|floor|suite|block|centre|center|business|industrial|retail|shopping|estate|building|house|km|co)\b/u,
+    writtenOut: [[/\s+unit$/i, ''], ...IRISH_TYPES, ...IRISH_SIDES],
+  },
+}
+
+export const BUSINESS_STREET_COUNTRIES: readonly string[] = Object.keys(RULES)
+export const businessStreetSlug = (country: string): string => `overture-business-${country.toLowerCase()}`
+export const BUSINESS_STREET_SLUGS: readonly string[] = BUSINESS_STREET_COUNTRIES.map(businessStreetSlug)
+
+export function businessStreetRules(country: string): SourceRule[] {
+  const code = country.toUpperCase()
+  return code in RULES ? [{ pattern: `places/${code.toLowerCase()}`, slug: businessStreetSlug(code) }] : []
+}
+
+/** Bulgarian in Latin letters as road signs write it, by the Transliteration Act of 2009. */
+const BULGARIAN: Readonly<Record<string, string>> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya',
+}
+
+export function bulgarianInLatin(text: string): string {
+  return text.replace(/\p{Script=Cyrillic}+/gu, word => word.replace(/ия$/u, 'ia').replace(/ИЯ$/u, 'IA').replace(/./gu, (letter) => {
+    const latin = BULGARIAN[letter.toLowerCase()]
+    if (latin === undefined)
+      return letter
+    return letter === letter.toLowerCase() ? latin : latin.charAt(0).toUpperCase() + latin.slice(1)
+  }))
+}
+
+/** One spelling for the ways a Bulgarian name is written in either alphabet: `Щъркел`, `Shtarkel`, `Shturkel`. */
+const bulgarianKey = (text: string): string => foldText(bulgarianInLatin(text)).replace(/ks/g, 'x').replace(/ou|w/g, 'u').replace(/iya|ija|iia/g, 'ia').replace(/alexander/g, 'alexandar').replace(/[yj]/g, 'i').replace(/i+/g, 'i').replace(/[ua]/g, 'a')
+
+const CYRILLIC = /\p{Script=Cyrillic}/u
+
+const matchKey = (country: string, street: string): string => country === 'BG' ? bulgarianKey(street) : canonicalText(street, profileFor(country)!)
+const townKey = (country: string, town: string): string => country === 'BG' ? bulgarianKey(town) : foldText(town)
+
+const NUMBER = String.raw`\d{1,4}(?:\s?(?:bis|\p{L})(?!\p{L}))?`
+/** Before a street, an `S` set apart is the street's: `461 S Circular Rd` is 461. */
+const NUMBER_CLOSE = String.raw`\d{1,4}(?:\p{L}(?!\p{L})|\s(?![NSEW]\b)[A-Z](?!\p{L}))?`
+/** What may follow the number: a floor, staircase, block or flat, or the postcode and town. */
+const AFTER_NUMBER = String.raw`(?:\s*[,;/(&+].*|\s*[-–]\s?(?:\d|\p{L}(?!\p{L})).*|\s*[-–]$|\s+(?:[IVX]+\.|(?:fszt?|em|emelet|ép|üzlet|et|etaj|ap|bl|bloc|sc|parter|вх|ет|ап|офис|бл)(?!\p{L})|\d{3}\s?\d{2}\s\p{L}).*)`
+/** `Storgatan 12 B`, `Fő u. 5-7.`, `Str. Unirii nr. 4, bl. 2`, `ул. Тракия №9`. A name may end in a year: `Bulevardul 1 Decembrie 1918 112`. */
+const NUMBER_LAST = new RegExp(String.raw`^([^,;]*?(?:[^\d,;\s]|\s(?:18|19|20)\d\d))[\s,]*?(?:[\s,]+|(?<=\.)|(?=№))(?:(?:nr|no|n|№|szám|номер)\.?\s?)?(${NUMBER})\.?${AFTER_NUMBER}?$`, 'iu')
+/** `21, Snickarvägen`, `37 ул. Битоля`: written the other way round. */
+const NUMBER_BEFORE = new RegExp(String.raw`^(${NUMBER_CLOSE})(?:\s?[-–/]\s?\d{1,4}\p{L}?)?,?\s+([^\d,;]*\p{L}[^\d,;]*)$`, 'iu')
+/** `Unit 3, 12a High Street, Naas`: the number and name after a comma or at the start. */
+const NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(${NUMBER_CLOSE})(?:\s?[-–/&]\s?\d{1,4}\p{L}?)?,?\s+([^,;\d]*\p{L}[^,;\d]*)`, 'iu')
+/** The postcode and town some write before the street: `7838 Vajszló, Jókai u. 11.`. */
+const TOWN_BEFORE = /^\d{4,6}\s+[^,\d]+,\s*/u
+const QUOTES = /["„“”«»]/g
+/** A month before a year is a date, and the year no house: `Bulevardul 1 Decembrie 1918`. */
+const DATED = /\p{L}(?:mbrie|arie|rtie|prilie|unie|ulie|ugust|ptembrie|ctombrie)$/iu
+
+export interface BusinessLine { street: string, number: string }
+/** A type and no name. */
+const TYPE_ALONE = /^(?:plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)$/iu
+
+interface ReadLine extends BusinessLine { line: string, key: string }
+
+/**
+ * The street and house number of an address line, or null when it does not plainly give one of
+ * each. Many write a building, a district or the town first (`Bisztró, Fő utca 3`, `кв. Тополи, ул.
+ * Липа 2`): what follows is read when it says it is a street. What came before is dropped.
+ */
+export function readBusinessLine(country: string, line: string): BusinessLine | null {
+  if (!RULES[country])
+    return null
+  const text = line.normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
+  const whole = readLine(country, text)
+  if (whole)
+    return whole
+  const rests = [...text.matchAll(country === 'BG' ? /[,;]\s?|\s(?=(?:ул|бул|ul|bul)\.)/giu : /[,;]\s?/g)].map(match => text.slice(match.index + match[0].length).trim())
+  for (const rest of rests) {
+    const found = readLine(country, rest)
+    if (found && namesStreet(country, found.street))
+      return found
+  }
+  return null
+}
+
+function readLine(country: string, text: string): BusinessLine | null {
+  const rules = RULES[country]!
+  let number: string | undefined
+  let street: string | undefined
+  if (rules.numberFirst) {
+    [, number, street] = NUMBER_FIRST.exec(text) ?? []
+  }
+  else {
+    [, street, number] = NUMBER_LAST.exec(text) ?? []
+    if (!street)
+      [, number, street] = NUMBER_BEFORE.exec(text) ?? []
+  }
+  if (!street || !number || number.startsWith('0'))
+    return null
+  street = street.replace(/[\s.,№-]*(?:\b(?:nr|no)\b\.?)?[\s,№-]*$/iu, end => end.startsWith('.') ? '.' : '').trim()
+  if (/^(?:18|19|20)\d\d$/.test(number) && DATED.test(street))
+    return null
+  for (const [short, long] of rules.writtenOut) street = street.replace(short, long)
+  street = street.replace(/\s+/g, ' ').trim()
+  if (country === 'BG') {
+    street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1')
+    // A name in Latin letters keeps them, its type too.
+    if (!CYRILLIC.test(street.replace(/^\S+/, '')))
+      street = bulgarianInLatin(street)
+  }
+  if (street.replace(/\P{L}/gu, '').length < 3 || TYPE_ALONE.test(street) || rules.never.test(street.toLowerCase()))
+    return null
+  const profile = profileFor(country)!
+  const oneCase = street === street.toUpperCase() || street === street.toLowerCase()
+  return {
+    street: displayCase(oneCase ? street.toUpperCase() : street, profile.languages, { types: profile.streetTypes, capitals: oneCase }),
+    number: number.replace(/\s/g, '').toUpperCase(),
+  }
+}
+
+/** Whether a name says it is a street; one that does not needs two houses to be taken for one. */
+export const namesStreet = (country: string, street: string): boolean => RULES[country]!.street.test(street.toLowerCase())
+
+/** The town a business names, without a county, a postcode or a postal district; null for none. */
+export function readBusinessTown(country: string, town: string): string | null {
+  const text = town.normalize('NFC').replace(QUOTES, ' ').split(/[,;(/]/)[0]!.replace(/^\s*\d[\d\s]*/, '').replace(/^(?:гр|с|gr)\.\s*|^(?:localitatea|comuna|ora[sșş]ul|municipiul)\s+/iu, '').replace(/\s+(?:[IVX]+\.?\s*ker(?:ület|\.)?|town)$|(?<=^Budapest)\s+[IVX]+\.?$/iu, '').replace(/\s+\d+\p{L}?\s*$/u, '').replace(/\s+/g, ' ').trim()
+  if (text.replace(/\P{L}/gu, '').length < 2 || /\d/.test(text) || /^(?:co|county|jud|judet)\b/i.test(text))
+    return null
+  // The one Irish city many businesses give its Irish name only.
+  if (country === 'IE' && /^gaillimh$/i.test(text))
+    return 'Galway'
+  // Only Bucharest has sectors, and many give theirs for the town.
+  if (country === 'RO' && /^sector(?:ul)?$/i.test(text))
+    return 'București'
+  return displayCase(text, profileFor(country)!.languages, { capitals: text === text.toUpperCase() })
+}
+
+/**
+ * The full names of keys with an initial: `kossuth l u` is `kossuth lajos u` when four in five
+ * streets of the country that fit are, and at least five businesses say so.
+ */
+export function namesForInitials(counts: ReadonlyMap<string, number>): Map<string, string> {
+  const fits = new Map<string, Map<string, number>>()
+  for (const [key, n] of counts) {
+    const words = key.split(' ')
+    for (const [i, word] of words.entries()) {
+      if (word.length < 4 || words.length < 3)
+        continue
+      const others = [...words.slice(0, i), '*', ...words.slice(i + 1)].join(' ')
+      const names = fits.get(others) ?? new Map<string, number>()
+      names.set(word, (names.get(word) ?? 0) + n)
+      fits.set(others, names)
+    }
+  }
+  const out = new Map<string, string>()
+  for (const key of counts.keys()) {
+    const words = key.split(' ')
+    for (const [i, word] of words.entries()) {
+      // The last word is the type (`u`), and one alone with it is no given name.
+      if (word.length > 2 || !/^[a-z]+$/.test(word) || words.length < 3 || i === words.length - 1)
+        continue
+      const names = [...fits.get([...words.slice(0, i), '*', ...words.slice(i + 1)].join(' ')) ?? []].filter(([name]) => name.startsWith(word))
+      const all = names.reduce((sum, [, n]) => sum + n, 0)
+      const [best] = names.sort((a, b) => b[1] - a[1])
+      if (best && best[1] >= 5 && best[1] >= all * 0.8) {
+        out.set(key, [...words.slice(0, i), best[0], ...words.slice(i + 1)].join(' '))
+        break
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The spelling to show of one name: the commonest in the country, but one with its accents, or in
+ * Cyrillic, when at least a quarter as many write it so. Many leave them out, none adds them.
+ */
+export function usualSpelling(counts: ReadonlyMap<string, number>): string {
+  const names = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+  const full = names.find(([name, n]) => /[^\x20-\x7E]/.test(name) && n * 4 >= names[0]![1])
+  return (names.find(([name]) => CYRILLIC.test(name)) ?? full ?? names[0]!)[0]
+}
+
+/**
+ * The full keys of names without a word for a street, in the countries that put it first: `car
+ * asen` is `ulica car asen` when four in five streets of the country with that name are.
+ */
+export function namesWithType(counts: ReadonlyMap<string, number>, hasType: (key: string) => boolean): Map<string, string> {
+  const typed = new Map<string, Array<[string, number]>>()
+  for (const [key, n] of counts) {
+    if (!hasType(key))
+      continue
+    const name = key.slice(key.indexOf(' ') + 1)
+    typed.set(name, [...typed.get(name) ?? [], [key, n]])
+  }
+  const out = new Map<string, string>()
+  for (const key of counts.keys()) {
+    const full = hasType(key) ? [] : typed.get(key) ?? []
+    const best = [...full].sort((a, b) => b[1] - a[1])[0]
+    if (best && best[1] >= full.reduce((sum, [, n]) => sum + n, 0) * 0.8)
+      out.set(key, best[0])
+  }
+  return out
+}
+
+/** The statements that turn read lines and towns into one row per house. */
+function housesSql(input: { raw: string, lines: string, towns: string, out: string, version: string }): string {
+  const metres = (a: string, b: string): string => `(111320 * sqrt(pow(${a}lat - ${b}lat, 2) + pow((${a}lon - ${b}lon) * cos(radians(${a}lat)), 2)))`
+  return `
+CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
+CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
+CREATE TEMP TABLE b AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
+  FROM read_parquet(${quoteSql(input.raw)}) r JOIN t USING (country, town) LEFT JOIN l USING (country, line);
+-- The town most businesses of a postcode name, and the towns that are another name of it.
+CREATE TEMP TABLE sizes AS
+  SELECT country, town_key, count(*) AS n, any_value(mid_lat) AS mid_lat, any_value(mid_lon) AS mid_lon, median(${metres('', 'mid_')}) AS spread
+  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM b WINDOW w AS (PARTITION BY country, town_key)) GROUP BY ALL;
+CREATE TEMP TABLE areas AS SELECT country, area, arg_max(town_key, (n, town_key)) AS main FROM (SELECT country, area, town_key, count(*) AS n FROM b WHERE area IS NOT NULL GROUP BY ALL) GROUP BY ALL;
+CREATE TEMP TABLE spelled AS
+  SELECT country, town_key, arg_max(main, (n, main)) AS main, max(n) AS n, arg_max(shared, (n, main)) AS shared FROM (SELECT b.country, b.town_key, a.main, count(*) AS n, count(DISTINCT area) AS shared FROM b JOIN areas a USING (country, area) GROUP BY ALL) GROUP BY ALL;
+CREATE TEMP TABLE same_town AS
+  SELECT s.country, s.town_key, CASE WHEN s.main <> s.town_key AND s.n * 2 > own.n AND big.n > own.n AND (
+      (s.shared >= ${OTHER_NAME.postcodes} AND own.spread >= big.spread * ${OTHER_NAME.spread} AND ${metres('own.mid_', 'big.mid_')} <= big.spread)
+      OR (big.n >= own.n * ${MISSPELT_TIMES} AND length(own.town_key) > 5 AND damerau_levenshtein(own.town_key, big.town_key) = 1)) THEN s.main ELSE s.town_key END AS main
+  FROM spelled s JOIN sizes own USING (country, town_key) JOIN sizes big ON big.country = s.country AND big.town_key = s.main;
+CREATE TEMP TABLE town_names AS SELECT country, town_key, mode(town ORDER BY town) AS shown, mode(latin ORDER BY latin) AS latin FROM b GROUP BY ALL;
+CREATE TEMP TABLE placed AS
+  SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
+  FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
+CREATE TEMP TABLE kept AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
+CREATE TEMP TABLE streets AS
+  SELECT country, main, street_key, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '\\p{Cyrillic}')), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
+  FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
+CREATE TEMP TABLE houses AS
+  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
+  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM kept WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
+COPY (
+  SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country = 'SE' THEN left(h.area, 3) || ' ' || right(h.area, 2) ELSE h.area END AS postcode,
+    s.street, CASE WHEN s.street_alt <> s.street THEN s.street_alt END AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
+  FROM houses h JOIN streets s USING (country, main, street_key) JOIN town_names n ON n.country = h.country AND n.town_key = h.main
+  -- A house whose businesses give two postcodes is one house, with the postcode most give. Far apart they are two:
+  -- a big town has several streets of one name.
+  WHERE h.together AND NOT EXISTS (SELECT 1 FROM houses o WHERE o.together AND o.country = h.country AND o.main = h.main AND o.street_key = h.street_key AND o.number = h.number
+    AND (coalesce(o.area, '') <> coalesce(h.area, '')) AND ${metres('h.', 'o.')} <= ${TOGETHER_M} AND (o.area IS NOT NULL, o.n, o.id) > (h.area IS NOT NULL, h.n, h.id))
+  ORDER BY h.country, locality, s.street, h.number, h.id
+) TO ${quoteSql(input.out)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(BUSINESS_STREETS_VERSION_KEY)}: ${quoteSql(input.version)} });`
+}
+
+export interface PrepareBusinessStreetsOptions {
+  /** The Overture release. */
+  version: string
+  dir: string
+  country: string
+  /** Read these places instead of the release's. */
+  places?: string
+  minConfidence?: number
+  onProgress?: (message: string) => void | Promise<void>
+}
+
+/** Writes the houses of one country from one Overture release, once. */
+export async function prepareBusinessStreets(options: PrepareBusinessStreetsOptions): Promise<string> {
+  const country = options.country.toUpperCase()
+  if (!RULES[country])
+    throw new Error(`no rules for reading business addresses in ${country}`)
+  const file = businessStreetsFile(country)
+  const out = join(options.dir, file)
+  if (existsSync(out))
+    return out
+  const minConfidence = options.minConfidence ?? buildConfig().businessConfidence
+  if (!(minConfidence >= 0 && minConfidence <= 1))
+    throw new Error(`minConfidence must be between 0 and 1: ${minConfidence}`)
+  const places = options.places ?? overturePlacesPath(options.version)
+  const workDir = join(options.dir, `.work-${country}-${process.pid}`)
+  mkdirSync(workDir, { recursive: true })
+  const [raw, lines, towns, part] = ['raw.parquet', 'lines.ndjson', 'towns.ndjson', file].map(file => join(workDir, file)) as [string, string, string, string]
+  try {
+    await options.onProgress?.('reading business addresses')
+    const { postcode } = RULES[country]!
+    const area = postcode ? `CASE WHEN regexp_matches(postcode, ${quoteSql(postcode.source)}) THEN postcode END` : 'NULL::VARCHAR'
+    await duckdbExec(`COPY (
+  SELECT id, country, line, town, ${area} AS area, lat, lon FROM (
+    SELECT id, upper(addresses[1].country) AS country, trim(addresses[1].freeform) AS line, trim(addresses[1].locality) AS town, replace(addresses[1].postcode, ' ', '') AS postcode,
+      (bbox.ymin + bbox.ymax)::DOUBLE / 2 AS lat, (bbox.xmin + bbox.xmax)::DOUBLE / 2 AS lon
+    FROM read_parquet(${quoteSql(places)}, hive_partitioning = 0)
+    WHERE ${boundsFilter([country])}
+      AND (operating_status IS NULL OR operating_status = 'open')
+      AND confidence >= ${minConfidence}
+      AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
+      AND NOT ${HELD_OUT}
+  ) WHERE country = ${quoteSql(country)} AND town <> ''
+) TO ${quoteSql(raw)} (FORMAT parquet, COMPRESSION zstd)`, { s3: places.startsWith('s3://') })
+
+    await options.onProgress?.('reading streets and towns')
+    const read = new Map<string, ReadLine[]>()
+    const counts = new Map<string, Map<string, number>>()
+    const names = new Map<string, Map<string, number>>()
+    for await (const row of duckdbRows<{ country: string, line: string, n: number }>(`SELECT country, line, count(*)::INTEGER AS n FROM read_parquet(${quoteSql(raw)}) WHERE line <> '' GROUP BY ALL ORDER BY country, line`)) {
+      const found = readBusinessLine(row.country, row.line)
+      if (!found)
+        continue
+      const key = matchKey(row.country, found.street)
+      const list = read.get(row.country) ?? []
+      list.push({ ...found, line: row.line, key })
+      read.set(row.country, list)
+      const ofCountry = counts.get(row.country) ?? new Map<string, number>()
+      ofCountry.set(key, (ofCountry.get(key) ?? 0) + row.n)
+      counts.set(row.country, ofCountry)
+      const spelling = names.get(`${row.country} ${key}`) ?? new Map<string, number>()
+      spelling.set(found.street, (spelling.get(found.street) ?? 0) + row.n)
+      names.set(`${row.country} ${key}`, spelling)
+    }
+    const lineWriter = freshWriter(lines)
+    try {
+      for (const [country, list] of read) {
+        const ofCountry = counts.get(country)!
+        const full = namesForInitials(ofCountry)
+        if (RULES[country]!.typeFirst) {
+          for (const [key, typed] of namesWithType(ofCountry, key => namesStreet(country, names.get(`${country} ${key}`)!.keys().next().value!)))
+            full.set(key, typed)
+        }
+        for (const { line, street, number, key } of list) {
+          const known = full.get(key)
+          const spelled = usualSpelling(names.get(`${country} ${known ?? key}`)!)
+          lineWriter.write(`${JSON.stringify({ country, line, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : null })}\n`)
+        }
+      }
+    }
+    finally {
+      await lineWriter.end()
+    }
+    const townWriter = freshWriter(towns)
+    try {
+      for await (const row of duckdbRows<{ country: string, town: string }>(`SELECT DISTINCT country, town FROM read_parquet(${quoteSql(raw)}) ORDER BY country, town`)) {
+        const name = readBusinessTown(row.country, row.town)
+        if (name)
+          townWriter.write(`${JSON.stringify({ ...row, name, latin: row.country === 'BG' ? bulgarianInLatin(name) : null, town_key: townKey(row.country, name) })}\n`)
+      }
+    }
+    finally {
+      await townWriter.end()
+    }
+
+    await options.onProgress?.('placing houses')
+    await duckdbExec(housesSql({ raw, lines, towns, out: part, version: options.version }))
+    renameSync(part, out)
+    return out
+  }
+  finally {
+    rmSync(workDir, { recursive: true, force: true })
+  }
+}

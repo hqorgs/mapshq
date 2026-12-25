@@ -38,7 +38,7 @@ export default new Job({
       const coverage = CountryCoverage.where('index_build_id', build.id).where('country', country).first()
       if (coverage) {
         const postcodes = report.level === 'unit' ? report.units : report.areas
-        const level = coverageLevel({ addressPoints: Number(coverage.addressPoints ?? 0), interpolated: Number(coverage.interpolated ?? 0), streets: Number(coverage.streets ?? 0), postcodes, places: Number(coverage.places ?? 0) })
+        const level = coverageLevel(country, { addressPoints: Number(coverage.addressPoints ?? 0), interpolated: Number(coverage.interpolated ?? 0), streets: Number(coverage.streets ?? 0), postcodes, places: Number(coverage.places ?? 0) })
         await coverage.update({ postcodes, level })
       }
     }

@@ -71,7 +71,8 @@ describe('coverage matrix', () => {
     for (const code of ['BG', 'CY', 'MT']) {
       const country = matrix.countries.find(c => c.code === code)!
       expect(country.group).toBe('europe-gap')
-      expect(country.address.sources).toEqual([])
+      // Bulgaria has the houses of businesses (#323), and no register.
+      expect(country.address.sources).toEqual(code === 'BG' ? ['overture-business-bg'] : [])
     }
   })
 

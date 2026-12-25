@@ -344,7 +344,7 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
     if (!options.sourceDir)
       throw new SourceMappingError(`${mapping.name} fetches its release before staging; pass sourceDir`)
     await progress(2, `${country}: fetching ${mapping.name} ${version}`)
-    input = await mapping.prepare(version, options.sourceDir, m => progress(3, `${country}: ${m}`))
+    input = await mapping.prepare(version, options.sourceDir, m => progress(3, `${country}: ${m}`), country)
   }
   input ??= mapping.input(version)
   const s3 = input.startsWith('s3://')

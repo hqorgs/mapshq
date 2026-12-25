@@ -1,0 +1,180 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { mappingForSource } from '../../app/Data/sources'
+import { bulgarianInLatin, businessStreetSlug, namesForInitials, namesStreet, namesWithType, prepareBusinessStreets, readBusinessLine, readBusinessTown, usualSpelling } from '../../app/Data/sources/business-streets'
+import { stageCountry } from '../../app/Data/Staging'
+
+// Each build runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+const read = (country: string, line: string): string | null => {
+  const found = readBusinessLine(country, line)
+  return found && `${found.street} | ${found.number}`
+}
+
+describe('reading a business address (#323)', () => {
+  it.each([
+    ['SE', 'Storgatan 33', 'Storgatan | 33'],
+    ['SE', 'KUNGSGATAN 42 b', 'Kungsgatan | 42B'],
+    ['SE', '21, Snickarvägen', 'Snickarvägen | 21'],
+    ['SE', 'Koppargatan 20 602 23 Norrköping', 'Koppargatan | 20'],
+    ['SE', 'Salem centrum, Säbytorgsvägen 4A', 'Säbytorgsvägen | 4A'],
+    ['SE', 'c/o Firman, Plan 4', null],
+    ['HU', 'Keleti Károly u. 2. II./4', 'Keleti Károly utca | 2'],
+    ['HU', 'Budapest, Köztelek u. 6', 'Köztelek utca | 6'],
+    ['HU', 'Mikszáth út 17\\n\\n', 'Mikszáth út | 17'],
+    ['RO', 'DN1B 1274', null],
+    ['RO', 'Strada Piata Craiului 3', 'Piața Craiului | 3'],
+    ['RO', 'Piața Victoriei.155 Tronson 6 Etaj 1', null],
+    ['RO', 'Strada Luigi Galvani 20 bis', 'Strada Luigi Galvani | 20BIS'],
+    ['RO', 'Bloc 27E, Bulevardul Republicii 163', 'Bulevardul Republicii | 163'],
+    ['BG', 'гр. Сандански [2800] ул. Македония No 30', 'Улица Македония | 30'],
+    ['BG', 'ж.к. Вароша, ул. Никола Симов 23', 'Улица Никола Симов | 23'],
+    ['BG', 'Blok 12', null],
+    ['BG', 'Улица Г. С. Раковски 48', 'Улица Г. С. Раковски | 48'],
+    ['BG', 'Улица 9-ти септември 101', 'Улица 9-ти септември | 101'],
+    ['BG', 'с. Тополи 12', null],
+    ['BG', 'Lomsko Shose Rd 49', 'Lomsko Shose | 49'],
+    ['RO', 'Strada General Nicolae Dăscălescu 490', 'Strada General Nicolae Dăscălescu | 490'],
+    ['RO', 'Strada Comuna din Paris 14-16', 'Strada Comuna din Paris | 14'],
+    ['IE', '12 A Fergus Drive', 'Fergus Drive | 12A'],
+    ['IE', '461 S Circular Rd', 'South Circular Road | 461'],
+    ['IE', '3 William St S', 'William Street South | 3'],
+    ['IE', '12 black water road', 'Black Water Road | 12'],
+    ['SE', 'Herrbeta E4;an', null],
+    ['HU', 'Fő u. 15', 'Fő utca | 15'],
+    ['HU', '9681 Sótony, Kossuth L.u.56.', 'Kossuth L. utca | 56'],
+    ['HU', '7838 Vajszló, Jókai u. 11.', 'Jókai utca | 11'],
+    ['HU', 'Csörsz u. 14-16', 'Csörsz utca | 14'],
+    ['HU', 'Nagy krt. 3, 2. emelet', 'Nagy körút | 3'],
+    ['HU', 'Hrsz 062', null],
+    ['HU', '80 Dózsa György Út', 'Dózsa György Út | 80'],
+    ['RO', 'Str. Ogorului nr. 171, bl. 2', 'Strada Ogorului | 171'],
+    ['RO', 'B-dul Unirii 5', 'Bulevardul Unirii | 5'],
+    ['RO', 'Bulevardul 1 Decembrie 1918 112', 'Bulevardul 1 Decembrie 1918 | 112'],
+    ['RO', 'Bulevardul 1 Decembrie 1918', null],
+    ['RO', 'DN72 km 9', null],
+    ['RO', 'Bloc 7', null],
+    ['BG', 'ул. "Тракия" №9', 'Улица Тракия | 9'],
+    ['BG', 'Улица Тодор Александров 30', 'Улица Тодор Александров | 30'],
+    ['BG', 'Tsar Boris III St 115', 'Ulitsa Tsar Boris III | 115'],
+    ['BG', '37 ул. Битоля', 'Улица Битоля | 37'],
+    ['BG', 'ж.к. Младост 4', null],
+    ['BG', '42.0077373, 22.9028913', null],
+    ['IE', '40 Dawson St', 'Dawson Street | 40'],
+    ['IE', 'Unit 3, 12a Bridge Rd', 'Bridge Road | 12A'],
+    ['IE', '61 Camden St Lower', 'Camden Street Lower | 61'],
+    ['IE', 'Unit 24 Quayside Shopping Centre', null],
+    ['IE', '52 Newtown Business and Enterprise Park', null],
+  ])('%s: %s', (country, line, expected) => {
+    expect(read(country, line)).toBe(expected)
+  })
+
+  it('knows a name that says it is a street', () => {
+    expect([['SE', 'Storgatan'], ['HU', 'Fő utca'], ['RO', 'Strada Unirii'], ['BG', 'Булевард Витоша'], ['IE', 'Camden Street Lower']].map(([c, s]) => namesStreet(c!, s!))).toEqual([true, true, true, true, true])
+    expect([['SE', 'Bosjöholm'], ['HU', 'Marispuszta'], ['RO', 'Școala Generală'], ['IE', 'Merrion']].map(([c, s]) => namesStreet(c!, s!))).toEqual([false, false, false, false])
+  })
+
+  it('reads the town without its county, postcode or postal district', () => {
+    expect([['SE', 'STOCKHOLM'], ['IE', 'Dublin 15'], ['IE', 'Newbridge, Co. Kildare'], ['BG', 'гр. София'], ['HU', '1083 Budapest'], ['RO', '75100'], ['IE', 'Co. Galway'], ['IE', 'Gaillimh'], ['HU', 'Budapest Xviii. Ker.'], ['RO', 'Localitatea Maglavit'], ['RO', 'Sectorul 3'], ['HU', 'Budapest III']].map(([c, t]) => readBusinessTown(c!, t!)))
+      .toEqual(['Stockholm', 'Dublin', 'Newbridge', 'София', 'Budapest', null, null, 'Galway', 'Budapest', 'Maglavit', 'București', 'Budapest'])
+  })
+
+  it('writes Bulgarian in Latin letters as road signs do', () => {
+    expect(['София', 'Улица Щъркел', 'Царица Йоанна', 'Велико Търново'].map(bulgarianInLatin)).toEqual(['Sofia', 'Ulitsa Shtarkel', 'Tsaritsa Yoanna', 'Veliko Tarnovo'])
+  })
+
+  it('shows a name with its accents when enough people write them', () => {
+    expect(usualSpelling(new Map([['Calea Galati', 60], ['Calea Galați', 40]]))).toBe('Calea Galați')
+    expect(usualSpelling(new Map([['Strada Unirii', 60], ['Strada Unirîi', 1]]))).toBe('Strada Unirii')
+    expect(usualSpelling(new Map([['Ulitsa Pirin', 9], ['Улица Пирин', 1]]))).toBe('Улица Пирин')
+  })
+
+  it('gives a name without its word for a street the one it has elsewhere', () => {
+    const counts = new Map([['ulica car asen', 90], ['bulevard car asen', 5], ['car asen', 7], ['ulica botev', 5], ['bulevard botev', 5], ['botev', 3], ['voda', 1]])
+    expect(Object.fromEntries(namesWithType(counts, key => /^(?:ulica|bulevard) /.test(key)))).toEqual({ 'car asen': 'ulica car asen' })
+  })
+
+  it('gives an initial the name most streets have, and leaves a doubtful one', () => {
+    const counts = new Map([['kossuth lajos u', 900], ['kossuth ferenc u', 20], ['kossuth l u', 40], ['petofi s u', 3], ['petofi sandor u', 500], ['szabo janos u', 9], ['szabo jozsef u', 8], ['szabo j u', 2]])
+    expect(Object.fromEntries(namesForInitials(counts))).toEqual({ 'kossuth l u': 'kossuth lajos u', 'petofi s u': 'petofi sandor u' })
+  })
+})
+
+describe('streets from business addresses (#323)', () => {
+  let dir: string
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-business-streets-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  /** country, line, town, postcode, lat, lon, and what is unusual about it */
+  type Place = [string, string, string, string | null, number, number, { source?: string, confidence?: number, status?: string }?]
+  const [GOT, BUD, SOF] = [[57.7, 11.97], [47.5, 19.05], [42.697, 23.322]] as const
+  const PLACES: Place[] = [
+    ['SE', 'Storgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1]],
+    ['SE', 'STORGATAN 1', 'GÖTEBORG', '41124', GOT[0] + 0.0002, GOT[1]],
+    ['SE', 'Storgatan 9', 'Gothenburg', '411 24', GOT[0] + 0.001, GOT[1]],
+    ...[2, 3, 4, 5].map((n): Place => ['SE', `Vasagatan ${n}`, 'Göteborg', '411 24', GOT[0] + n / 10_000, GOT[1] + 0.002]),
+    // Businesses all over the town that use its other name, and a suburb with a postcode of its own.
+    // One house with a second postcode, and one with none.
+    ['SE', 'Vasagatan 2', 'Göteborg', '411 25', GOT[0] + 0.0002, GOT[1] + 0.002],
+    ['SE', 'Vasagatan 2', 'Göteborg', '411 24', GOT[0] + 0.0002, GOT[1] + 0.002],
+    ['SE', 'Vasagatan 3', 'Göteborg', null, GOT[0] + 0.0003, GOT[1] + 0.002],
+    ...Array.from({ length: 12 }, (_, n): Place => ['SE', `Ringgatan ${n + 1}`, 'Göteborg', `41${100 + n}`, GOT[0] + n / 1000, GOT[1]]),
+    ...Array.from({ length: 12 }, (_, n): Place => ['SE', `Ringgatan ${n + 21}`, 'Göteborg', `41${100 + n}`, GOT[0] + n / 1000, GOT[1]]),
+    ...Array.from({ length: 12 }, (_, n): Place => ['SE', `Ringgatan ${n + 41}`, 'Gothenburg', `41${100 + n}`, GOT[0] + n / 1000, GOT[1]]),
+    ...[61, 62, 63].map((n): Place => ['SE', `Ringgatan ${n}`, 'Götebborg', '411 24', GOT[0], GOT[1]]),
+    ...[1, 2, 3, 4].map((n): Place => ['SE', `Hamngatan ${n}`, 'Göteborg', '42671', GOT[0], GOT[1] + n / 1000]),
+    ...[5, 6, 7].map((n): Place => ['SE', `Hamngatan ${n}`, 'Hovås', '42671', GOT[0], GOT[1] + n / 1000]),
+    // A house in Stockholm that says Göteborg, and a farm with one number.
+    ['SE', 'Drottninggatan 5', 'Göteborg', null, 59.33, 18.06],
+    ['SE', 'Bosjöholm 506', 'Göteborg', '411 24', GOT[0], GOT[1]],
+    // Businesses at one number 5 km apart (one of the three is held out for `bench:recall`).
+    ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0], GOT[1]],
+    ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.045, GOT[1]],
+    ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.09, GOT[1]],
+    // Not to be read: Foursquare's, a doubtful one, a closed one.
+    ['SE', 'Fiskgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1], { source: 'Foursquare' }],
+    ['SE', 'Fiskgatan 2', 'Göteborg', '411 24', GOT[0], GOT[1], { confidence: 0.2 }],
+    ['SE', 'Fiskgatan 3', 'Göteborg', '411 24', GOT[0], GOT[1], { status: 'permanently_closed' }],
+    ...[1, 2, 3, 4, 5].map((n): Place => ['HU', `Kossuth Lajos utca ${n}`, 'Budapest', '1053', BUD[0] + n / 10_000, BUD[1]]),
+    ['HU', 'Kossuth L. u. 8', 'Budapest', '1053', BUD[0] + 0.0008, BUD[1]],
+    ['BG', 'бул. Витоша 10', 'София', '1000', SOF[0], SOF[1]],
+    ['BG', 'Vitosha Blvd 12', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1]],
+    ['BG', 'Булевард Витоша 14', 'София', '1000', SOF[0] + 0.0003, SOF[1]],
+  ]
+
+  it('gives one clean row per house, and stages it as an approximate one', async () => {
+    const lit = (v: string | null): string => v === null ? 'NULL::VARCHAR' : `'${v.replaceAll('\'', '\'\'')}'`
+    const places = join(dir, 'places.parquet')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${PLACES.map(([country, line, town, postcode, lat, lon, odd], i) =>
+      `(${lit(`ff${String(i).padStart(4, '0')}`)}, [{'country': ${lit(country)}, 'freeform': ${lit(line)}, 'locality': ${lit(town)}, 'postcode': ${lit(postcode)}, 'region': NULL::VARCHAR}], {'xmin': ${lon}::DOUBLE, 'xmax': ${lon}::DOUBLE, 'ymin': ${lat}::DOUBLE, 'ymax': ${lat}::DOUBLE}, ${lit(odd?.status ?? 'open')}, ${odd?.confidence ?? 0.9}::DOUBLE, [{'dataset': ${lit(odd?.source ?? 'meta')}}])`).join(', ')}) t(id, addresses, bbox, operating_status, confidence, sources)) TO '${places}' (FORMAT parquet)`)
+    const inputs = await Promise.all(['SE', 'HU', 'BG'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
+    const input = inputs[1]!
+    const rows = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT country, street, number, locality, postal_city, postcode, street_alt FROM read_parquet([${inputs.map(lit).join(', ')}]) ORDER BY country, street, number`))
+    const towns = (street: string): string[] => [...new Set(rows.filter(r => r.street === street).map(r => r.locality))].sort()
+    expect(towns('Ringgatan')).toEqual(['Göteborg'])
+    expect(rows.some(r => r.postal_city === 'Götebborg')).toBe(true)
+    expect(towns('Hamngatan')).toEqual(['Göteborg', 'Hovås'])
+    const of = (country: string): string[] => rows.filter(r => r.country === country && r.street !== 'Ringgatan' && r.street !== 'Hamngatan').map(r => [r.street, r.number, r.locality, r.postcode].join(' | '))
+    expect(of('SE')).toEqual([
+      'Storgatan | 1 | Göteborg | 411 24', 'Storgatan | 9 | Göteborg | 411 24',
+      'Vasagatan | 2 | Göteborg | 411 24', 'Vasagatan | 3 | Göteborg | 411 24', 'Vasagatan | 4 | Göteborg | 411 24', 'Vasagatan | 5 | Göteborg | 411 24',
+    ])
+    expect(rows.find(r => r.street === 'Storgatan' && r.number === '9')!.postal_city).toBe('Gothenburg')
+    expect(of('HU')).toEqual(['1', '2', '3', '4', '5', '8'].map(n => `Kossuth Lajos utca | ${n} | Budapest | 1053`))
+    expect(of('BG')).toEqual(['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`))
+    expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia' && r.street_alt === 'Bulevard Vitosha')).toBe(true)
+
+    const mapping = mappingForSource({ slug: businessStreetSlug('HU'), provider: 'overture' })!
+    expect(mapping.name).toBe('business-streets')
+    expect(mappingForSource({ slug: 'overture-hr', provider: 'overture' })!.name).toBe('overture-addresses')
+    const { report } = await stageCountry({ buildDir: join(dir, 'build'), mapping, country: 'HU', version: 'r1', input })
+    expect(report.rowsStaged).toBe(6)
+    expect(report.sources).toEqual({ 'overture-business-hu': 6 })
+    const staged = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT DISTINCT source_slug, placement FROM read_parquet('${join(dir, 'build/stage/country=HU/business-streets.parquet')}')`))
+    expect(staged).toEqual([{ source_slug: 'overture-business-hu', placement: 'parcel' }])
+  })
+})

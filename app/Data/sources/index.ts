@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { BUSINESS_STREET_SLUGS, businessStreetRules, BUSINESS_STREETS_INPUT_COLUMNS, BUSINESS_STREETS_VERSION_KEY, prepareBusinessStreets } from './business-streets'
 import { BAVARIA_STREETS_INPUT_COLUMNS, BAVARIA_STREETS_URL, BAVARIA_STREETS_VERSION_KEY, prepareBavariaStreets } from './de-by-streets'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
 import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry, prepareOpenAddresses } from './openaddresses'
@@ -38,9 +39,10 @@ export interface SourceMapping {
   input: (version: string) => string
   /**
    * For a source published in a form staging cannot read directly: fetches
-   * one release into `dir` and returns the local Parquet to stage from.
+   * one release into `dir` and returns the local Parquet to stage from. A mapping
+   * of several countries writes one file for each: they are staged side by side.
    */
-  prepare?: (version: string, dir: string, onProgress?: (message: string) => void | Promise<void>) => Promise<string>
+  prepare?: (version: string, dir: string, onProgress: ((message: string) => void | Promise<void>) | undefined, country: string) => Promise<string>
   /** Read the input through httpfs. */
   s3: boolean
   /** Input columns the SQL reads, name to DuckDB type prefix. */
@@ -246,6 +248,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[OPENADDRESSES_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('OpenAddresses input has no release in its metadata; stage the file prepareOpenAddresses writes')
+      return version
+    },
+  },
+  'business-streets': {
+    name: 'business-streets',
+    providers: ['overture'],
+    get slugs() { return BUSINESS_STREET_SLUGS },
+    input: version => `s3://overturemaps-us-west-2/release/${version}/theme=places/type=place/*`,
+    prepare: (version, dir, onProgress, country) => prepareBusinessStreets({ version, dir, country, onProgress }),
+    s3: false,
+    inputColumns: BUSINESS_STREETS_INPUT_COLUMNS,
+    sourceSlugs: country => businessStreetRules(country),
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[BUSINESS_STREETS_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('Business street input has no release in its metadata; stage the file prepareBusinessStreets writes')
       return version
     },
   },

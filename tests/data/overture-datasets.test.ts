@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveSourceSlug } from '../../app/Data/sources'
 import { OVERTURE_DATASETS } from '../../app/Data/sources/overture'
+import { BUSINESS_STREET_SLUGS } from '../../app/Data/sources/business-streets'
 
 // The datasets of Overture release 2026-11-18.0 in the launch countries, and
 // the coverage matrix whose rows carry each licence decision.
@@ -50,7 +51,8 @@ describe('Overture dataset rules (#22)', () => {
   it('name only matrix rows, and reach each of them', () => {
     const named = new Set(Object.values(OVERTURE_DATASETS).flatMap(rules => rules.map(r => r.slug)))
     expect([...named].filter(slug => !addressRows.has(slug))).toEqual([])
-    expect([...addressRows.keys()].filter(slug => !named.has(slug))).toEqual([])
+    // The addresses of businesses come from the places theme, not from a dataset of the address theme (#323).
+    expect([...addressRows.keys()].filter(slug => !named.has(slug) && !BUSINESS_STREET_SLUGS.includes(slug))).toEqual([])
   })
 
   it('send each US dataset to its licence row', () => {

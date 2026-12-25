@@ -1946,16 +1946,19 @@
       "group": "europe-gap",
       "inOverture": false,
       "address": {
-        "sources": [],
-        "notAvailable": "Not in Overture (confirmed against the attribution page for 2026-11-18.0); no approved gap source."
+        "sources": [
+          "overture-business-bg"
+        ]
       },
       "street": {
-        "sources": [],
-        "notAvailable": "No approved street source."
+        "sources": [
+          "overture-business-bg"
+        ]
       },
       "postcode": {
-        "sources": [],
-        "notAvailable": "No approved postcode source."
+        "sources": [
+          "overture-business-bg"
+        ]
       },
       "poi": {
         "sources": [
@@ -1964,7 +1967,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "EU member absent from Overture addresses. Places only (GeoNames) until #27 finds an approved source; the OSM gap layer decision does not cover it."
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 50,000 houses, at approximate positions. Most side streets are missing.",
+        "#27 looks for an approved national source; the OSM gap layer decision does not cover Bulgaria."
       ],
       "owners": [
         "M27",
@@ -2096,16 +2100,19 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "overture-business-hu",
           "osm-hu"
         ]
       },
       "street": {
         "sources": [
+          "overture-business-hu",
           "osm-hu"
         ]
       },
       "postcode": {
         "sources": [
+          "overture-business-hu",
           "osm-hu"
         ]
       },
@@ -2116,7 +2123,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 113,000 houses, at approximate positions. Most side streets are missing.",
+        "The separate OSM gap layer would add streets and house numbers where OSM has address tags, pending counsel review (#27).",
         "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
       ],
       "owners": [
@@ -2154,11 +2162,13 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "overture-business-ie",
           "osm-ie"
         ]
       },
       "street": {
         "sources": [
+          "overture-business-ie",
           "osm-ie"
         ]
       },
@@ -2173,7 +2183,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 21,000 houses, at approximate positions. Most side streets are missing.",
+        "The separate OSM gap layer would add streets and house numbers where OSM has address tags, pending counsel review (#27).",
         "An open national register published as an EU high-value dataset would replace OSM; #27 checks first.",
         "Eircode (the national postcode database) is not open; postcodes are not available."
       ],
@@ -2258,16 +2269,19 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "overture-business-ro",
           "osm-ro"
         ]
       },
       "street": {
         "sources": [
+          "overture-business-ro",
           "osm-ro"
         ]
       },
       "postcode": {
         "sources": [
+          "overture-business-ro",
           "osm-ro"
         ]
       },
@@ -2278,7 +2292,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 108,000 houses, at approximate positions. Most side streets are missing.",
+        "The separate OSM gap layer would add streets and house numbers where OSM has address tags, pending counsel review (#27).",
         "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
       ],
       "owners": [
@@ -2316,16 +2331,19 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "overture-business-se",
           "osm-se"
         ]
       },
       "street": {
         "sources": [
+          "overture-business-se",
           "osm-se"
         ]
       },
       "postcode": {
         "sources": [
+          "overture-business-se",
           "osm-se"
         ]
       },
@@ -2336,7 +2354,8 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "Not in Overture. The guaranteed level is place (GeoNames). The separate OSM gap layer adds streets and house numbers where OSM has address tags, pending counsel review; its density is measured in #27.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 215,000 houses, at approximate positions. Most side streets are missing.",
+        "The separate OSM gap layer would add streets and house numbers where OSM has address tags, pending counsel review (#27).",
         "An open national register published as an EU high-value dataset would replace OSM; #27 checks first."
       ],
       "owners": [
@@ -4855,6 +4874,81 @@
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
       "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-se",
+      "name": "Overture Maps business addresses: Sweden",
+      "country": "SE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-hu",
+      "name": "Overture Maps business addresses: Hungary",
+      "country": "HU",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-ro",
+      "name": "Overture Maps business addresses: Romania",
+      "country": "RO",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-bg",
+      "name": "Overture Maps business addresses: Bulgaria",
+      "country": "BG",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-ie",
+      "name": "Overture Maps business addresses: Ireland",
+      "country": "IE",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
     }
   ]
 }

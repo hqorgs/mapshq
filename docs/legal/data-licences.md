@@ -399,6 +399,7 @@ Mitigations and fallback:
 | #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
 | #33 Conflation | All except S31 | S31 is never matched or merged |
+| #323 Streets and houses in Sweden, Hungary, Romania, Bulgaria and Ireland | S48, without Foursquare's records | Number, street, town, postcode and point of businesses; answered as approximate, credited to `overture-business-<cc>` |
 | #322 House numbers from business addresses | S48, without Foursquare's records | Attached to streets of the build, answered as approximate, credited to `overture-places-<cc>` |
 | #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
 

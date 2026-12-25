@@ -61,6 +61,9 @@ attribution output and the coverage page all need one list of sources to agree o
    *(2026-12-25, #322: where a street has no register's house, the street address and point of a
    business (Overture places, S48, without Foursquare's records) give its number, answered as
    approximate. It never makes a street, a town or a postcode.)*
+   *(2026-12-25, #323: Sweden, Hungary, Romania, Bulgaria and Ireland have no open register, so
+   there, and only there, the same addresses give the streets too. Those countries stay at place
+   level.)*
 9. **Expected level** is `rooftop` (house-number points exist for most of the country), `street`
    (streets but not house numbers) or `place` (localities only). Overture point placement varies
    by source (building, entrance, parcel centroid), so `rooftop` is a level of detail, not a
