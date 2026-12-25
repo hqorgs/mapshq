@@ -39,6 +39,6 @@ profileTable('ES', {
   ],
   formats: [
     [{ number: '1', street: 'Calle de Alcalá', city: 'Madrid', postcode: '28013' }, 'Calle de Alcalá 1, 28013 Madrid'],
-    [{ number: '5', street: 'Calle Mayor', unit: 'piso 3', city: 'Madrid', postcode: '28013' }, 'Calle Mayor 5 piso 3, 28013 Madrid'],
+    [{ number: '5', street: 'Calle Mayor', unit: 'piso 3', city: 'Madrid', postcode: '28013' }, 'Calle Mayor 5, piso 3, 28013 Madrid'],
   ],
 })

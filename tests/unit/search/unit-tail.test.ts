@@ -38,6 +38,9 @@ describe('the flat after a house number', () => {
   it('is a floor and a door in Spain, in Castilian and Catalan', () => {
     for (const [q, unit] of [['Calle Mayor 20, 3º B, Madrid', '3o b'], ['Calle Mayor 20 3º B Madrid', '3o b'], ['Calle Mayor 20, 3 izq, Madrid', '3 izq'], ['Calle Mayor 20 3 dcha Madrid', '3 dcha'], ['Calle Mayor 20, bajo, Madrid', 'bajo'], ['Calle Mayor 20 piso 3 puerta 2 Madrid', '3 2']] as const)
       expect(read('ES', q)).toEqual(['calle mayor madrid', '20', unit])
+    // As the postal union's sheet writes them.
+    expect(read('ES', 'Calle Huertas 18, 4º, C, 29400 Marbella')).toEqual(['calle huertas 29400 marbella', '18', '4o c'])
+    expect(read('ES', 'Plaza de las Descalzas 27, Esc 2, 3º, C, 45012 Toledo').slice(1)).toEqual(['27', 'esc 2 3o c'])
     expect(read('ES', 'Avinguda Diagonal 400 2n 1a Barcelona')).toEqual(['ave diagonal barcelona', '400', '2n 1a'])
     // No floor: a letter of the house, a town, a postcode.
     expect(read('ES', 'Calle Mayor 20 B Madrid').slice(1)).toEqual(['20b', null])
@@ -72,6 +75,10 @@ describe('the flat after a house number', () => {
     expect(line('DK', 'Nørrebrogade', 'tv')).toBe('Nørrebrogade 50, tv')
     expect(line('IS', 'Laugavegur', 'A')).toBe('Laugavegur 50A')
     expect(line('IS', 'Laugavegur', 'bakhús')).toBe('Laugavegur 50 bakhús')
+    expect(line('IT', 'Via Mazzola', 'A')).toBe('Via Mazzola 50/A')
+    expect(read('IT', 'Via Mazzola 50/A, 00142 Roma').slice(1)).toEqual(['50a', null])
+    expect(line('ES', 'Calle Huertas', '4º C')).toBe('Calle Huertas 50, 4º C')
+    expect(line('ES', 'Calle Mayor', 'D')).toBe('Calle Mayor 50 D')
     expect(line('EE', 'Lai tänav', '21')).toBe('Lai tänav 50-21')
     expect(line('EE', 'Lai tänav', 'Kontor')).toBe('Lai tänav 50 Kontor')
     for (const unit of ['1 tv', '2 12', 'st a19', 'kl mf'])

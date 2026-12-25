@@ -40,15 +40,20 @@ const READERS: Partial<Record<string, TailReader>> = {
     // `St. Heddinge` is a town.
     return low && beside ? 0 : 1
   },
-  ES(house, [floor, door]) {
+  // The postal union's sheet for Spain: `Calle Huertas 18, 4º, C`, `Plaza de las Descalzas 27, Esc 2, 3º, C`.
+  ES(house, rest) {
+    const stairs = rest[1] && /^(?:esc|escalera)$/.test(rest[0]!.text) && rest[1].segment === rest[0]!.segment && /^(?:\d{1,2}|[a-z]|izqd?a?|dcha?)$/.test(rest[1].text) ? 2 : 0
+    const [floor, door, after] = rest.slice(stairs)
     if (!floor || floor.partial)
       return 0
-    const beside = door && door.segment === floor.segment && !door.partial ? door : undefined
+    // The door may stand between commas of its own.
+    const alone = door?.segment !== after?.segment && door?.segment === floor.segment + 1
+    const beside = door && (door.segment === floor.segment || alone) && !door.partial ? door : undefined
     const side = !!beside && SPANISH_SIDE.test(beside.text)
     // A bare number needs the comma or the side: the 3 of `20, 3` and of `20 3 izq`.
     if (!SPANISH_FLOOR.test(floor.text) && !(/^\d{1,2}$/.test(floor.text) && (side || floor.segment !== house.segment)))
       return 0
-    return side || (beside && /^(?:[a-z]|\d{1,2}[ao]?)$/.test(beside.text)) ? 2 : 1
+    return stairs + (side || (beside && /^(?:[a-z]|\d{1,2}[ao]?)$/.test(beside.text)) ? 2 : 1)
   },
   FI(house, [stairs, flat]) {
     const isFlat = (token: Token | undefined): boolean => token?.segment === house.segment && /^\d{1,3}$/.test(token.text)

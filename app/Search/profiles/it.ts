@@ -6,6 +6,8 @@ export default defineProfile({
   name: 'Italy',
   languages: ['it', 'de'],
   numberPosition: 'last',
+  // Poste Italiane's address specification: `Viale Mazzini 12/E`.
+  unitStyle: 'slash',
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
   codeFollowsCity: true,
   openingTypes: { v: 'via' },

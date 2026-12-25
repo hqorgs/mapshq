@@ -414,11 +414,13 @@ export function hasUnitDesignator(unit: string, profile: CountryProfile): boolea
  * - `addition`: part of the number, a register's letter straight after it and
  *   anything else after a hyphen (`2A`, `5-1`, `101B-A`, `113-BS`).
  * - `letter`: a letter straight after the number (`6A`), a word apart (`6 bakhús`).
+ * - `slash`: a letter after a slash (`58/A`).
  * - `flat`: a flat's number after a hyphen (`10-1`).
+ * - `comma`: a floor and door after a comma as they are (`18, 4º C`), a letter apart (`20 D`).
  * - `floor`: floor and door after a comma (`50, 1. tv`, `50, st.`).
  * - `box`: after the word for a box in the street's language (`16 bte 3`, `2 bus 3`).
  */
-export type UnitStyle = 'addition' | 'letter' | 'flat' | 'floor' | 'box'
+export type UnitStyle = 'addition' | 'letter' | 'slash' | 'comma' | 'flat' | 'floor' | 'box'
 
 /** The house number with its unit as the country writes them together, or null where the template places them. */
 function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string | null {
@@ -433,6 +435,10 @@ function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string |
       return /^\p{L}(?:-|$)/u.test(unit) && /\d$/.test(number) ? `${number}${unit}` : `${number}-${unit}`
     case 'letter':
       return /^\p{L}$/u.test(unit) && /\d$/.test(number) ? `${number}${unit.toUpperCase()}` : null
+    case 'slash':
+      return /^\p{L}$/u.test(unit) && /\d$/.test(number) ? `${number}/${unit.toUpperCase()}` : null
+    case 'comma':
+      return /\d/.test(unit) ? `${number}, ${unit}` : null
     case 'flat':
       return /^\p{L}?\d\S*$/u.test(unit) ? `${number}-${unit}` : null
     case 'floor': {
