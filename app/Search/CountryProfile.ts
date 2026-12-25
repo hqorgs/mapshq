@@ -130,6 +130,8 @@ export interface CountryProfile {
    * address without a number (`s/n`).
    */
   readonly numberParts?: 'point' | 'building' | 'none'
+  /** Many houses have a name and no number, registered as the house number of a village without streets (`Query/namedHouse.ts`, #293). */
+  readonly namedHouses: boolean
 }
 
 /**
@@ -184,6 +186,8 @@ export interface ProfileDefinition {
   numberSuffixes?: string[]
   /** See `CountryProfile.registryNumbers`. */
   registryNumbers?: boolean
+  /** See `CountryProfile.namedHouses`. */
+  namedHouses?: boolean
   /** See `CountryProfile.numberParts`. */
   numberParts?: 'point' | 'building' | 'none'
 }
@@ -268,6 +272,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     codeFollowsCity: def.codeFollowsCity ?? false,
     ...(def.unitStyle ? { unitStyle: def.unitStyle } : {}),
     registryNumbers: def.registryNumbers ?? false,
+    namedHouses: def.namedHouses ?? false,
     ...(def.numberParts ? { numberParts: def.numberParts } : {}),
   }
 }
@@ -509,6 +514,11 @@ function opensWithFrenchType(street: string): boolean {
   return STREET_TYPES.some(type => type.forms.fr?.includes(first)) && /\s/.test(street.trim())
 }
 
+/** Whether a house number is the house's name (`Tohvri`), in a country that has them (`CountryProfile.namedHouses`). */
+export function isHouseName(number: string, profile: CountryProfile): boolean {
+  return profile.namedHouses && /^\P{N}/u.test(number) && /\p{L}{3}/u.test(number)
+}
+
 /** A house number as people write it: Spain registers `S-N` where they write `s/n` (#292). */
 export function writtenNumber(number: string, profile: CountryProfile): string {
   return profile.numberParts === 'none' && /^s[/-]?n$/i.test(number) ? 's/n' : number
@@ -518,6 +528,11 @@ export function formatAddress(parts: AddressParts, profile: CountryProfile): str
   const joined = writtenWithUnit(parts, profile)
   if (joined)
     return formatAddress({ ...parts, number: joined, unit: null }, profile)
+  const street = parts.street?.trim() ?? ''
+  const number = parts.number?.trim() ?? ''
+  // A house's name comes first, and its village once: `Tohvri, Laeva küla`.
+  if (street && isHouseName(number, profile))
+    return formatAddress({ ...parts, number: null, street: street === parts.city?.trim() ? number : `${number}, ${street}` }, profile)
   const value = (key: keyof AddressParts): string => {
     const v = parts[key]?.trim() ?? ''
     if (key === 'number')

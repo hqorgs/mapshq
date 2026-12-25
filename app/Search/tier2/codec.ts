@@ -8,6 +8,7 @@
  * (`address-store.worker.ts`) both use it.
  */
 
+import { foldText } from '../normalize'
 import { readRegistryNumber, writeRegistryNumber } from '../registryNumber'
 
 /** Bumped on any change to the byte layout. The decoder refuses other versions. */
@@ -719,11 +720,11 @@ function searchTyped(houseNumber: string, search: (target: Target) => HouseNumbe
  * ` bis` and `bis` give `bis`; a fraction written apart (` 1/2`) gives
  * `_1/2`; a compound second number keeps its separator (`-14`, `/3`) so it
  * never collides with a letter suffix. Toronto's `624.0 A` is 624A (#292).
- * A verbatim value is only lower-cased.
+ * A verbatim value is folded as names are: `Vecstārasti` is found by `vecstarasti` (#293).
  */
 export function canonicalSuffix(suffix: string): string {
   if (suffix.startsWith(VERBATIM))
-    return suffix.toLowerCase()
+    return VERBATIM + (foldText(suffix.slice(1)) || suffix.slice(1).toLowerCase())
   const s = suffix.normalize('NFKC').toLowerCase().replace(/^\.0(?=\s)/, '')
   let m = /^[\s.\-/]*(\p{L}+)\.?$/u.exec(s)
   if (m)

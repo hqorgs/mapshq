@@ -182,6 +182,23 @@ describe('staging schema (#21)', () => {
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
+  it('takes an Estonian small place for the street of its village (#293)', async () => {
+    const file = join(root, 'estonia.parquet')
+    await writeOverture(file, [
+      ['e1', 'EE', null, '5', ['Tartu maakond', 'Kambja vald', 'Külitse alevik,Ülase väikekoht'], 'ee/countrywide', 26.59, 58.33],
+      ['e2', 'EE', 'Pikk tänav', '7', ['Saare maakond', 'Saaremaa vald', 'Kuressaare linn,Lossihoov'], 'ee/countrywide', 22.48, 58.25],
+      ['e3', 'EE', null, 'Tohvri', ['Tartu maakond', 'Tartu vald', 'Laeva küla'], 'ee/countrywide', 26.35, 58.47],
+      ['i1', 'IS', 'Vallholt', '1', ['Selfoss, dreifbýli'], 'is/countrywide', -21, 63.93],
+    ])
+    const read = async (country: string): Promise<unknown> => Array.fromAsync(duckdbRows(`SELECT street, number, locality FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country })}) ORDER BY source_id`))
+    expect(await read('EE')).toEqual([
+      { street: 'Ülase väikekoht', number: '5', locality: 'Külitse alevik' },
+      { street: 'Pikk tänav', number: '7', locality: 'Kuressaare linn' },
+      { street: null, number: 'Tohvri', locality: 'Laeva küla' },
+    ])
+    expect(await read('IS')).toEqual([{ street: 'Vallholt', number: '1', locality: 'Selfoss, dreifbýli' }])
+  })
+
   it('drops the decimal of a Canadian number with a letter or a fraction (#292)', async () => {
     const file = join(root, 'canada.parquet')
     await writeOverture(file, ['624.0 A', '345.0 1/2', '97.0', '10', '12.5'].map((number, i) => [`t${i}`, 'CA', 'King St', number, ['ON', 'Toronto'], 'ca/on', -79.4, 43.64]))

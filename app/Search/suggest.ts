@@ -33,6 +33,7 @@ import { resolveLocation } from './location'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { buildHypotheses } from './Query/hypotheses'
+import { namedHouses } from './Query/namedHouse'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
@@ -538,36 +539,41 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
 
   // 1. Parse into at most two readings.
-  const hypotheses = buildHypotheses(tokenize(q), {
+  const context = {
     ...(params.countries ? { countries: params.countries } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
     ...(params.biasCountry ? { ipCountry: params.biasCountry } : {}),
     limit: config.candidatesPerHypothesis,
-  })
+  }
+  const hypotheses = buildHypotheses(tokenize(q), context)
+  const wantsAddress = !params.types || params.types.includes('address')
+  // Searched along with them, and an answer only where the village has a house of that name (#293).
+  const houses = wantsAddress ? namedHouses(request.q, hypotheses[0], context) : []
   if (request.complete) {
-    for (const h of hypotheses) h.search.prefix = false
+    for (const h of [...hypotheses, ...houses]) h.search.prefix = false
   }
   lap('parse')
   if (!hypotheses.length && !units.length)
     return empty()
 
   const kinds = kindsFor(params.types, config)
-  const wantsAddress = !params.types || params.types.includes('address')
   const wantsStreet = !params.types || params.types.includes('street')
-  const searches: StreetHypothesis[] = hypotheses.map(h => ({
+  const toSearch = (h: Hypothesis): StreetHypothesis => ({
     limit: config.candidatesPerHypothesis,
     ...h.search,
-    ...(kinds ? { kinds } : {}),
+    ...(kinds && h.reason !== 'named-house' ? { kinds } : {}),
     ...(params.categories?.length ? { categories: params.categories } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
     ...(params.bbox ? { bbox: params.bbox } : {}),
-  }))
+  })
+  const searches = hypotheses.map(toSearch)
 
   // 2. Tier 1, within what is left of the deadline (falling back to on-disk prefix index in degraded mode, #9).
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
   const signal = AbortSignal.timeout(remaining())
-  const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-  let hitLists = tier1Result.hitLists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
+  const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+  const villages = tier1Result.hitLists.slice(searches.length)
+  let hitLists = tier1Result.hitLists.slice(0, searches.length).map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
   let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).
@@ -632,6 +638,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const { towns } = deps
   if (towns)
     hitLists = hitLists.map((list, i) => [...list, ...townsTyped(hypotheses[i]!, searches[i]!, list, towns)])
+  hypotheses.push(...houses)
+  // With the house's name found in it, every word typed is in the address.
+  hitLists.push(...villages.map(list => list.map(hit => ({ ...hit, textScore: 1 }))))
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
   lap('tier1')
@@ -749,6 +758,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           }))
         }
       }
+      if (h.reason === 'named-house' && resolution?.numberHit !== 'exact')
+        continue
       const isAddress = Boolean(resolution && resolution.numberHit !== 'none')
       if (hit.document.kind === 'street') {
         if (isAddress && !wantsAddress)
@@ -769,10 +780,10 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     }
   })
   const ranked = rank(candidates, {
-    hasNumber: wantsAddress && hypotheses.some(h => !!h.houseNumber),
+    hasNumber: wantsAddress && (hypotheses.some(h => !!h.houseNumber && h.reason !== 'named-house') || candidates.some(c => hypotheses[c.hypothesis!]!.reason === 'named-house')),
     hasProximity: !!params.proximity,
     queryText,
-    otherTexts: hypotheses.map(h => h.reason === 'other-spelling' ? h.search.text : undefined),
+    otherTexts: hypotheses.map(h => h.reason === 'other-spelling' || h.reason === 'named-house' ? h.search.text : undefined),
     limit: params.limit,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),

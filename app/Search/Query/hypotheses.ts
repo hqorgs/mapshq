@@ -78,9 +78,10 @@ export interface Hypothesis {
    * the query differently (`other-profile`), or a mistyped street type
    * corrected (`street-type-typo`), or a name in its other spelling
    * (`other-spelling`), or the query without the postcode it opens with
-   * (`without-postcode`).
+   * (`without-postcode`), or the name of a house and its village
+   * (`named-house`, `namedHouse.ts`).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'named-house'
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery

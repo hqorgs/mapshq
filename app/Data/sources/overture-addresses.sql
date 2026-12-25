@@ -27,6 +27,9 @@
 -- brigade ZNG`, 108., `brigade ZNG 63 Sibinj` is number 63 in Sibinj. `misread` puts the 10,415 rows of
 -- 2026-11-18.0 right: the place must repeat what follows the number in the street, then name a house and a town.
 --
+-- Estonia gives a small place in a village as one name, `Külitse alevik,Ülase väikekoht` (42,710 rows):
+-- the place is where another address has its street (#293).
+--
 -- Toronto's numbers with a letter or a fraction were decimals once: `624.0 A` is 624 A, `345.0 1/2` is
 -- 345 1/2 (#292).
 --
@@ -55,10 +58,12 @@ SELECT
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
   CASE WHEN misread.town <> '' THEN misread.town
     WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
+    WHEN country = 'EE' THEN nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 1)), '')
     WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
-  nullif(trim(street), '') AS street,
+  CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
+    ELSE nullif(trim(street), '') END AS street,
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)

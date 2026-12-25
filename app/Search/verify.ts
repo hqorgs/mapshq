@@ -30,7 +30,7 @@ import type { StreetDocument } from './StreetIndex'
 import type { SuggestConfig, SuggestDeps, SuggestStage } from './suggest'
 import type { MapsHqResult, ResultConfidence } from './types'
 import { formatPostcode, isPostcode } from '../Data/PostcodePatterns'
-import { canonicalWords, formatAddress } from './CountryProfile'
+import { canonicalWords, formatAddress, isHouseName } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { houseNumberForms } from './registryNumber'
@@ -192,6 +192,11 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
   const street = typeof props.street === 'string' ? props.street : ''
   if (!street.trim())
     return 'not-a-street'
+  // A house with a name (#293): the line is that name, and may leave out its village.
+  const houseName = profile && typeof props.housenumber === 'string' && isHouseName(props.housenumber, profile) ? foldText(props.housenumber) : ''
+  if (houseName && ` ${foldText(input.line)} `.includes(` ${houseName} `))
+    return localityConflict(props, input)
+
   // The words that name the street: not its type, and not a direction many streets share.
   const types = new Set(profile?.streetTypes.values() ?? [])
   const named = streetWords(street, profile).filter(word => !types.has(word) && !DIRECTIONS.has(word))
@@ -210,7 +215,11 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
     gotNumbers.push(foldHouseNumber(`${gotNumber}${props.unit}`), foldHouseNumber(`${gotNumber}-${props.unit}`))
   if (wantNumber && gotNumber && !gotNumbers.includes(wantNumber))
     return 'house-number'
+  return localityConflict(props, input)
+}
 
+/** `locality` when the postcode and the city both disagree. */
+function localityConflict(props: NonNullable<MapsHqResult['properties']>, input: VerifyAddressInput): string | null {
   const wantPc = compactCode(input.postalCode)
   const gotPc = compactCode(props.postcode as string | undefined)
   const wantCity = foldText(input.city)
@@ -277,6 +286,9 @@ function buildLine(result: MapsHqResult, input: VerifyAddressInput, country: str
   const unit = typeof props.unit === 'string' ? props.unit.trim() : ''
   if (!profile)
     return [houseNumber, street, unit].filter(Boolean).join(' ')
+  // `Tohvri` in the city `Laeva küla`, which is the street too.
+  if (street === props.city && isHouseName(houseNumber, profile))
+    return houseNumber
   return standardLine(profile, street, houseNumber || undefined, unit || undefined)
 }
 
@@ -457,7 +469,9 @@ export function assessDeliverability(input: VerifyAddressInput, result: Verified
     corrected.push('unit')
 
   const missing: string[] = []
-  if (!lineHouseNumber(input.line, profile) && !lineHouseNumber(result.line, profile))
+  // A house with a name has no number, and only the house itself is better than its village.
+  const named = profile?.namedHouses && result.confidence !== 'street'
+  if (!named && !lineHouseNumber(input.line, profile) && !lineHouseNumber(result.line, profile))
     missing.push('house_number')
 
   const unconfirmed: string[] = []
