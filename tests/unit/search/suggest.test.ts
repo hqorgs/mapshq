@@ -400,6 +400,39 @@ describe('suggest pipeline (#53)', () => {
     expect(asked).toEqual(['rue de la paix paris'])
   })
 
+  it('mian street boston, pakr avenue: corrects a word of four letters when nothing has all the words (#326)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: kind === 'street' ? [foldText(town)] : [], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('short')
+    await index.import('short', [
+      doc('9701', 'place', 'US', 'boston', 'Boston', 900_000),
+      doc('9702', 'street', 'US', 'main st', 'Boston', 700_000),
+      doc('9703', 'street', 'US', 'mian st', 'Ferndale', 300_000),
+      doc('9704', 'street', 'US', 'park ave', 'New York', 800_000),
+      doc('9705', 'place', 'US', 'new york', 'New York', 990_000),
+      doc('9706', 'place', 'IT', 'roma', 'Roma', 950_000),
+      doc('9707', 'street', 'IT', 'via del corso', 'Roma', 800_000),
+      doc('9708', 'place', 'IT', 'romano banco', 'Romano Banco', 200_000),
+    ])
+    await index.activate('short')
+    const asked: Array<boolean | undefined> = []
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.shortTypos))
+      return search(hypotheses, options)
+    }
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('mian street boston', 'US'))[0]).toBe('mhq:street:9702')
+    expect((await find('350 pakr avenue new york', 'US'))[0]).toBe('mhq:street:9704')
+    expect((await find('via del cors roma', 'IT'))[0]).toBe('mhq:street:9707')
+    // A street that has the words as typed is the one meant, and nothing more is asked.
+    asked.length = 0
+    expect((await find('mian street ferndale', 'US'))[0]).toBe('mhq:street:9703')
+    expect(asked.some(Boolean)).toBe(false)
+  })
+
   it('rue sherbrooke est montréal: Montréal read by the rules of Canada, not France (#296)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', name: string, town: string, folded: string, importance: number) =>

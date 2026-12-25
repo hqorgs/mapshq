@@ -373,7 +373,7 @@ export class ZigSearchStreetIndex implements StreetIndex {
 
     const fields = h.fields?.length ? h.fields : [...STREET_FIELDS]
     const fieldMask = fieldsMaskOf(fields)
-    const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
+    const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token, h.shortTypos))
     const wantPrefix = h.prefix !== false
     const limit = h.limit ?? 30
     // The engine cannot filter by the first locality, so a town is picked from as many candidates as it gives.

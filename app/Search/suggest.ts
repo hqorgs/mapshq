@@ -21,7 +21,8 @@ import type { Resolution } from './resolveHouseNumber'
 import type { BigTowns } from './BigTowns'
 import type { LatLng, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { unitAsWritten } from './CountryProfile'
-import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, ownTowns, STREET_KINDS } from './StreetIndex'
+import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS, STREET_KINDS } from './StreetIndex'
+import { tokenMatch } from './MemoryStreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -208,6 +209,11 @@ function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
   return search.text.split(' ').filter(word => word !== reading.postcodeWord)
 }
 
+/** Whether a hit has every word typed, or all but the postcode: a wrong one is no reason to look for another street. */
+function hasAllWords({ document, droppedTokens }: StreetHit, reading: Hypothesis, search: StreetHypothesis): boolean {
+  return !droppedTokens || (!!reading.postcodeWord && tokenMatch(document, addressWords(reading, search), search.fields ?? STREET_FIELDS, search.prefix !== false) !== null)
+}
+
 /** The hits without a document's second one. */
 function distinctHits(hits: readonly StreetHit[]): StreetHit[] {
   const ids = new Set<string>()
@@ -224,6 +230,12 @@ function withoutLinkWords(search: StreetHypothesis, country: string): string | u
   const words = search.text.split(' ')
   const left = words.filter((word, i) => i === 0 || (search.prefix !== false && i === words.length - 1) || !links.has(word))
   return left.length > 1 && left.length < words.length ? left.join(' ') : undefined
+}
+
+/** Whether a word typed out has as few letters as only `StreetHypothesis.shortTypos` corrects. */
+function hasShortWord({ text, prefix, typos }: StreetHypothesis): boolean {
+  const words = text.split(' ')
+  return typos !== false && words.some((word, i) => word.length === MIN_SHORT_TYPO_LETTERS && !/\d/.test(word) && (prefix === false || i < words.length - 1))
 }
 
 /** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
@@ -703,13 +715,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // spoken (#320: `via di mone tarpeo roma`). Of the streets elsewhere, only
   // those in the town typed are left: `roberta hira iela` is no Rue Jean Robert
   // Hira, while Santa Barbara has a Calle Real. And ask without the small words:
-  // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325).
+  // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325). This
+  // time a word of four letters may have a typo too: `mian street` (#326).
   const { spokenIn } = hypotheses[0]!
-  const again = !tier1Result.degraded && hitLists.every(list => list.every(hit => hit.droppedTokens))
+  const again = !tier1Result.degraded && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
     ? searches.flatMap((typed, i) => {
-        const search = spokenIn ? { ...typed, countries: spokenIn } : typed
+        const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
-        return [...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn ? [{ i, search }] : [])]
+        return [...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []
   if (again.length) {

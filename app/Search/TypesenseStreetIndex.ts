@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
-import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, ownTowns, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
 const CELL_SCALE = 2
@@ -494,7 +494,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       // The last token is a prefix while typing; `region` never is (ADR 0001).
       prefix: fields.map(f => (prefix && f !== 'region' ? 'true' : 'false')).join(','),
       num_typos: h.typos === false ? 0 : s.numTypos,
-      min_len_1typo: s.minLen1Typo,
+      min_len_1typo: h.shortTypos ? Math.min(s.minLen1Typo, MIN_SHORT_TYPO_LETTERS) : s.minLen1Typo,
       min_len_2typo: 100,
       typo_tokens_threshold: s.typoTokensThreshold,
       drop_tokens_threshold: h.dropTokens ? 1 : 0,
@@ -783,10 +783,10 @@ export class TypesenseStreetIndex implements StreetIndex {
         typos = 0
       }
       else {
-        match = tokenMatch(document, tokens, fields, prefix)
+        match = tokenMatch(document, tokens, fields, prefix, h.shortTypos)
         while (match === null && h.dropTokens && dropped < tokens.length - 1) {
           dropped++
-          match = tokenMatch(document, tokens.slice(0, tokens.length - dropped), fields, false)
+          match = tokenMatch(document, tokens.slice(0, tokens.length - dropped), fields, false, h.shortTypos)
         }
         // Typesense 30.2 goes on dropping words from the left once dropping
         // from the right leaves one that matches nothing, which the contract

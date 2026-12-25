@@ -57,6 +57,19 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
     })
 
+    it('allows a typo in four letters only where a search asks for it (#326)', async () => {
+      const street = (id: string, name: string): StreetDocument =>
+        ({ id, kind: 'street', name, locality: ['boston'], country: 'US', location: { lat: 42.36, lng: -71.06 }, importance: 100 })
+      await index.createRelease('short')
+      await index.import('short', [street('400', 'main st'), street('401', 'park ave'), street('402', 'elm st'), street('403', '1234 rd')])
+      await index.activate('short')
+      const found = async (text: string, shortTypos: boolean) => (await index.search([{ text, prefix: false, ...(shortTypos ? { shortTypos } : {}) }]))[0]!.map(h => [h.document.id, h.typos])
+      expect([await found('mian st boston', false), await found('pakr ave', false)]).toEqual([[], []])
+      expect([await found('mian st boston', true), await found('pakr ave', true)]).toEqual([[['400', 1]], [['401', 1]]])
+      // Five letters as ever; three and numbers never.
+      expect([await found('main st bostn', true), await found('eml st', true), await found('1243 rd', true)]).toEqual([[['400', 1]], [], []])
+    })
+
     it('matches without typos when a reading allows none', async () => {
       expect((await index.search([{ text: 'downimg st', prefix: false, typos: false }]))[0]).toEqual([])
       expect((await index.search([{ text: 'pennsylvania ave pittsbrg', typos: false }]))[0]).toEqual([])

@@ -49,6 +49,8 @@ import {
   DEFAULT_FIELD_WEIGHTS,
   haversineMeters,
   IndexUnavailableError,
+  MIN_SHORT_TYPO_LETTERS,
+  MIN_TYPO_LETTERS,
   STREET_FIELDS,
 } from './StreetIndex'
 
@@ -116,8 +118,6 @@ export function findPrefixIndexPath(dir: string, release?: string): string | nul
 const LAYOUT = 3
 /** A word in no more documents than this is searched alone, and all else checked on them. */
 const RARE_WORD = 500
-/** Letters a word needs for a mistake in it to be corrected (`config.mapshq.typesense.search.minLen1Typo`). */
-const MIN_CORRECTED = 5
 /** Corrections of one word that are searched, the commonest words first. */
 const MAX_CORRECTIONS = 24
 /** Words whose corrections are kept: the readings of one text, and the next letter typed, share most of theirs. */
@@ -498,15 +498,16 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   }
 
   /** Whether the file holds a word, or one starting with it, and the ones it holds that are one mistake away; the commonest first. */
-  private correctionsOf(word: string, prefix: boolean): { known: boolean, words: string[] } {
-    const key = prefix ? `${word}*` : word
+  private correctionsOf(word: string, prefix: boolean, letters: number): { known: boolean, words: string[] } {
+    const corrected = word.length >= letters
+    const key = `${word}${prefix ? '*' : ''}${corrected ? '' : '='}`
     let found = this.corrections.get(key)
     if (!found) {
       const after = `${word}\u{10FFFF}`
       const known = prefix
         ? this.db.query('SELECT 1 FROM words WHERE word >= ? AND word < ? LIMIT 1').get(word, after) !== null
         : this.db.query('SELECT 1 FROM words WHERE word = ?').get(word) !== null
-      const near = word.length >= MIN_CORRECTED ? JSON.stringify(oneMistakeAway(word, prefix)) : null
+      const near = corrected ? JSON.stringify(oneMistakeAway(word, prefix)) : null
       const rows = near === null
         ? []
         : this.db.query(prefix
@@ -530,7 +531,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       return []
     const read = tokens.map((token, i) => /\d/.test(token)
       ? { known: true, words: [] }
-      : this.correctionsOf(token, prefixLast && i === tokens.length - 1))
+      : this.correctionsOf(token, prefixLast && i === tokens.length - 1, h.shortTypos ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS))
     if (read.some(word => !word.known && !word.words.length))
       return []
     const words = tokens.map((token, i): Word => read[i]!.known ? [token] : read[i]!.words)

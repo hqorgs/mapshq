@@ -1,5 +1,5 @@
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
-import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
+import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, MIN_TYPO_LETTERS, STREET_FIELDS } from './StreetIndex'
 
 const TOKEN_SEP = /[\s\-/'.,]+/
 
@@ -142,10 +142,10 @@ export function editDistance(a: string, b: string, max: number): number {
   return ans <= max ? ans : max + 1
 }
 
-/** One typo is allowed from five characters (ADR: num_typos=1, min_len_1typo=5); numbers never get typos. */
-export function typoBudget(token: string): number {
+/** One typo is allowed from five characters, or from four (`StreetHypothesis.shortTypos`); numbers never get typos. */
+export function typoBudget(token: string, short = false): number {
   const len = token.length
-  if (len < 5) return 0
+  if (len < (short ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS)) return 0
   for (let i = 0; i < len; i++) {
     const c = token.charCodeAt(i)
     if (c < 48 || c > 57) return 1
@@ -296,7 +296,7 @@ export function buildDocFieldTokens(doc: StreetDocument, fields: readonly Street
  * the tokens matched in. Engines that match natively (Typesense) use it to
  * report `typos` and `matchedFields` the way this one does.
  */
-export function tokenMatch(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean): { typos: number, fields: StreetField[] } | null {
+export function tokenMatch(doc: StreetDocument, tokens: readonly string[], fields: readonly StreetField[], prefix: boolean, short = false): { typos: number, fields: StreetField[] } | null {
   const fieldTokens = buildDocFieldTokens(doc, fields)
   const mask = ALL_FIELDS_MASK
   let typos = 0
@@ -304,7 +304,7 @@ export function tokenMatch(doc: StreetDocument, tokens: readonly string[], field
   const lastIdx = tokens.length - 1
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!
-    if (!matchTokenIn(tok, typoBudget(tok), prefix && i === lastIdx, fieldTokens, mask))
+    if (!matchTokenIn(tok, typoBudget(tok, short), prefix && i === lastIdx, fieldTokens, mask))
       return null
     if (MATCH_OUT.kind === 1) typos++
     hitMask |= MATCH_OUT.bit
@@ -425,7 +425,7 @@ export class MemoryStreetIndex implements StreetIndex {
           return b.document.importance - a.document.importance || a.document.id.localeCompare(b.document.id)
         }).slice(0, h.limit ?? 30)
       }
-      const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
+      const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token, h.shortTypos))
       const attempts = h.dropTokens ? tokens.length : 1
       for (let dropped = 0; dropped < attempts; dropped++) {
         const kept = tokens.length - dropped

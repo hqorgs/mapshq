@@ -101,6 +101,10 @@ export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'countr
   return doc.kind === 'street' && ownTowns(doc).includes(town)
 }
 
+/** Letters a word needs for a typo in it to be corrected, and with `StreetHypothesis.shortTypos` (Typesense `min_len_1typo`). */
+export const MIN_TYPO_LETTERS = 5
+export const MIN_SHORT_TYPO_LETTERS = 4
+
 /** One way of reading the user's query, produced by the hypothesis builder (#48). */
 export interface StreetHypothesis {
   /** Folded query text for Tier 1 (house number and unit already removed). */
@@ -144,6 +148,12 @@ export interface StreetHypothesis {
    * Street South. Default true.
    */
   typos?: boolean
+  /**
+   * Whether words of four letters may match with a typo too (`mian street`),
+   * not only those of five and more. They have many neighbours, so only for a
+   * search that found nothing with all its words (#326). Default false.
+   */
+  shortTypos?: boolean
 }
 
 export interface StreetHit {
