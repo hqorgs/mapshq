@@ -1,0 +1,42 @@
+/**
+ * The largest towns of every country, kept in memory (#285).
+ *
+ * An engine completes a half-typed word to a few of the words that start with
+ * it, over all countries and fields together: for `mar` those are streets and
+ * villages called Marie and Martin, never Marseille. More of them cost time on
+ * every keystroke (#6). A few dozen towns a country cost one small query when a
+ * release starts serving, and nothing after.
+ */
+
+import type { StreetDocument, StreetIndex } from './StreetIndex'
+import { PROFILE_COUNTRIES } from './profiles'
+
+/** How many towns are kept of each country: down to about 100,000 people in a large one. */
+export const BIG_TOWNS_PER_COUNTRY = 50
+
+export class BigTowns {
+  private readonly towns: ReadonlyArray<{ document: StreetDocument, names: readonly string[] }>
+
+  constructor(documents: readonly StreetDocument[]) {
+    this.towns = [...documents]
+      .sort((a, b) => b.importance - a.importance || (a.id < b.id ? -1 : 1))
+      .map(document => ({ document, names: [...new Set([document.name, ...(document.name_alt ?? [])])] }))
+  }
+
+  get size(): number {
+    return this.towns.length
+  }
+
+  /** Towns with a name that starts with `text` (folded), the largest first. */
+  startingWith(text: string, countries?: readonly string[]): StreetDocument[] {
+    return this.towns
+      .filter(({ document, names }) => (!countries?.length || countries.includes(document.country)) && names.some(name => name.startsWith(text)))
+      .map(({ document }) => document)
+  }
+}
+
+/** Reads the towns of the release `index` serves; undefined for an engine that cannot list them. */
+export async function loadBigTowns(index: StreetIndex, countries: readonly string[] = PROFILE_COUNTRIES): Promise<BigTowns | undefined> {
+  const documents = await index.largestTowns?.(countries, BIG_TOWNS_PER_COUNTRY)
+  return documents && new BigTowns(documents)
+}

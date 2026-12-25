@@ -462,6 +462,13 @@ export class MemoryStreetIndex implements StreetIndex {
       .slice(0, query.limit ?? 5)
   }
 
+  async largestTowns(countries: readonly string[], limit: number): Promise<StreetDocument[]> {
+    const docs = this.active === null ? undefined : this.releases.get(this.active)
+    if (!docs) throw new IndexUnavailableError()
+    const places = docs.map(d => d.doc).filter(doc => doc.kind === 'place').sort((a, b) => b.importance - a.importance || a.id.localeCompare(b.id))
+    return countries.flatMap(country => places.filter(doc => doc.country === country).slice(0, limit))
+  }
+
   /** Documents matching every one of `tokens[0..kept-1]`; scores are scaled by the share of the query's `total` tokens kept. */
   private scan(
     docs: IndexedDoc[],

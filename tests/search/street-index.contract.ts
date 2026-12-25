@@ -129,6 +129,15 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(nowhere).toEqual([])
     })
 
+    it('lists the most important places of each country, where it can (#285)', async () => {
+      if (!index.largestTowns) return
+      const place = (id: string, country: string, importance: number, kind: 'place' | 'street' = 'place') => ({ ...FIXTURE[0]!, id, kind, name: `town ${id}`, country, importance })
+      await index.createRelease('towns')
+      await index.import('towns', [place('301', 'FR', 10), place('302', 'FR', 30), place('303', 'FR', 20), place('304', 'PL', 5), place('305', 'FR', 90, 'street')])
+      await index.activate('towns')
+      expect((await index.largestTowns(['PL', 'FR', 'DE'], 2)).map(town => town.id)).toEqual(['304', '302', '303'])
+    })
+
     it('gets documents by id in the order asked, leaving out ids it does not have', async () => {
       expect((await index.get(['8', '404', '1'])).map(d => d.id)).toEqual(['8', '1'])
       expect((await index.get(['7']))[0]).toMatchObject({ name: 'rue de rivoli', country: 'FR', location: { lat: 48.8606, lng: 2.3376 } })

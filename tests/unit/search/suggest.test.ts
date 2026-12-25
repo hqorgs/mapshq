@@ -1,6 +1,7 @@
 import type { GeoParams } from '../../../app/Search/params'
 import type { StreetIndex } from '../../../app/Search/StreetIndex'
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { profileFor } from '../../../app/Search/profiles'
@@ -230,6 +231,49 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('via venti settembre camogli')).toBe('mhq:street:9301')
     expect(await find('corso vittorio emanuele ii 20 milano')).toBe('mhq:street:9303')
     expect(await find('corso vittorio emanuele ii 20 bari')).toBe('mhq:street:9304')
+  })
+
+  it('marszałkowska war: the street in Warsaw while its name is typed, though the engine completes "war" to others (#285)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, alt: string[], town: string, importance: number, region: string[] = []) =>
+      ({ ...base, id, kind, name, name_alt: alt, country, locality: kind === 'street' ? [town.toLowerCase()] : [], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const documents = [
+      doc('9401', 'place', 'PL', 'warsaw', ['warszawa'], 'Warsaw', 900_000),
+      doc('9402', 'place', 'PL', 'warta', [], 'Warta', 100_000),
+      doc('9403', 'street', 'PL', 'marszalkowska', [], 'Warszawa', 700_000),
+      doc('9404', 'street', 'PL', 'marszalkowska', [], 'Wegorzewo', 800_000, ['warminsko mazurskie']),
+      doc('9411', 'place', 'FR', 'marseille', [], 'Marseille', 900_000),
+      doc('9412', 'street', 'FR', 'rue de la republique', [], 'Marseille', 700_000),
+      doc('9413', 'street', 'FR', 'rue de la republique', [], 'Sainte Marie', 600_000),
+      doc('9414', 'street', 'FR', 'rue du general leclerc', [], 'Lyon', 600_000),
+      doc('9415', 'place', 'FR', 'gennevilliers', [], 'Gennevilliers', 800_000),
+    ]
+    const europe = new MemoryStreetIndex()
+    await europe.createRelease('typed')
+    await europe.import('typed', documents)
+    await europe.activate('typed')
+    // An engine that never completes a word to one of the two cities.
+    const asked: Array<string | undefined> = []
+    const search = europe.search.bind(europe)
+    europe.search = async (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.town))
+      return (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => !['9401', '9403', '9411', '9412'].includes(hit.document.id)))
+    }
+    const towns = (await loadBigTowns(europe))!
+    expect(towns.size).toBe(4)
+    const find = async (q: string, country: string, extra: Partial<GeoParams> = {}) => {
+      asked.length = 0
+      return (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index: europe, store: null, attribution, towns }, CONFIG)).body.results.map(r => r.id)
+    }
+    expect((await find('marszałkowska war', 'PL'))[0]).toBe('mhq:street:9403')
+    expect(await find('rue de la république mar', 'FR')).toContain('mhq:street:9412')
+    expect((await find('mar', 'FR', { types: ['place'] }))[0]).toBe('mhq:place:9411')
+    // A word of the street's own name is not a town, though one starts with it.
+    expect((await find('rue du gen', 'FR'))[0]).toBe('mhq:street:9414')
+    expect(asked.filter(Boolean)).toEqual([])
+    // Nothing is asked of a town in another country, nor when places are not wanted.
+    expect(await find('marszałkowska mar', 'PL')).not.toContain('mhq:street:9412')
+    expect(await find('mar', 'FR', { types: ['street'] })).not.toContain('mhq:place:9411')
   })
 
   it('a city that is only a district\'s or a borough\'s: the same streets as without looking in the town (#273)', async () => {

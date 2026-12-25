@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { AddressStore, readRelease } from './AddressStore'
+import { BigTowns, loadBigTowns } from './BigTowns'
 import { creditLine, groupByCountry, loadSourceCredits } from './attribution'
 import { streetIndex } from './engine'
 import { MemoryStreetIndex } from './MemoryStreetIndex'
@@ -55,6 +56,8 @@ let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefin
 let pinned: StreetIndex | undefined
 /** The pointer this process serves, as `release|dir|activatedAt`; undefined until first read. */
 let followed: string | undefined
+/** The largest towns of the release being served (#285), once they are read. */
+let towns: { release: string, failedAt?: number, value?: BigTowns } | undefined
 let followCheckedAt = 0
 let following: Promise<void> | undefined
 let failedKey: string | undefined
@@ -338,14 +341,33 @@ export function ensureTier1(): Promise<void> {
   return tier1
 }
 
+/**
+ * The release's largest towns, read once in the background: a search does not
+ * wait for them, and finds a half-typed city as the engine does until then.
+ */
+function bigTowns(index: StreetIndex, id: string): BigTowns | undefined {
+  if (towns?.release !== id || (towns.failedAt !== undefined && Date.now() - towns.failedAt >= STORE_RETRY_MS)) {
+    const entry: NonNullable<typeof towns> = { release: id }
+    towns = entry
+    loadBigTowns(index).then((value) => { entry.value = value }, (error) => {
+      entry.failedAt = Date.now()
+      log.warn('[search] could not read the largest towns; a half-typed city may be missed until they are', error)
+    })
+  }
+  return towns.value
+}
+
 /** Everything `suggest()` needs, from this process's engine, store and credits. */
 export async function suggestDeps(): Promise<SuggestDeps> {
   await followPointer()
   const [, store, credits] = await Promise.all([ensureTier1(), addressStore(), sourceCredits()])
   const current = activeRelease()
   const degradedIndex = degradedPrefixIndex()
+  const index = servingIndex()
+  const largest = bigTowns(index, current?.id ?? '')
   return {
-    index: servingIndex(),
+    index,
+    ...(largest ? { towns: largest } : {}),
     ...(degradedIndex ? { degradedIndex } : {}),
     store,
     ...(current?.id ? { release: current.id } : {}),
@@ -385,6 +407,7 @@ export async function closeRuntime(): Promise<void> {
   tier1 = undefined
   pinned = undefined
   followed = undefined
+  towns = undefined
   followCheckedAt = 0
   failedKey = undefined
   openPrefix?.close()

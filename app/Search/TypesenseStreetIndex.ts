@@ -276,6 +276,9 @@ function totalHits(result: SearchEngineMultiSearchResult | undefined): number {
 }
 
 /** The fields whose words the last token may begin: all but `region` (ADR 0001). */
+/** Countries whose towns are asked for in one request (`largestTowns`). */
+const TOWN_COUNTRIES_AT_ONCE = 10
+
 const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
 
 /** Whether a word of `fields` begins with `letter`, as Typesense matches a one-letter prefix there. */
@@ -858,6 +861,28 @@ export class TypesenseStreetIndex implements StreetIndex {
       typos: 0,
       distanceMeters: Number(hit._meta?.geoDistanceMeters?.location ?? 0),
     }))
+  }
+
+  async largestTowns(countries: readonly string[], limit: number): Promise<StreetDocument[]> {
+    const collection = this.requireActive()
+    const towns: StreetDocument[] = []
+    // A few countries at a time: nobody waits for this, and the engine answers searches meanwhile.
+    for (let i = 0; i < countries.length; i += TOWN_COUNTRIES_AT_ONCE) {
+      const { results } = await this.guarded('largest towns', signal => this.askPages(countries.slice(i, i + TOWN_COUNTRIES_AT_ONCE).map(country => ({
+        index: collection,
+        q: '*',
+        query_by: 'name',
+        exclude_fields: 'cell,town',
+        limit,
+        sort_by: 'importance:desc',
+        filter_by: [listFilter('kind', ['place']), listFilter('country', [country])].join(' && '),
+      })), signal), undefined, UPKEEP_TIMEOUT_MS)
+      for (const result of results) {
+        if (result.error) throw new Error(`Typesense largest towns failed: ${result.error.message}`)
+        for (const hit of result.hits as Array<Record<string, any>>) towns.push(fromEngine(hit))
+      }
+    }
+    return towns
   }
 
   async health(): Promise<IndexHealth> {

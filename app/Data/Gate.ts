@@ -29,6 +29,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runCoverageQa } from '../Coverage/qa'
 import { AddressStore } from '../Search/AddressStore'
+import { loadBigTowns } from '../Search/BigTowns'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { goldenRowsFor } from '../Search/goldenSearch'
 import { loadRelease } from '../Search/release'
@@ -215,7 +216,8 @@ export async function withReleaseSearch<T>(index: StreetIndex, release: string, 
   await loadRelease(index, release, dir)
   const store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 2_000 })
   try {
-    const deps = { index, store, release, attribution: () => '' }
+    const towns = await loadBigTowns(index)
+    const deps = { index, store, release, attribution: () => '', ...(towns ? { towns } : {}) }
     return await fn(async (q, params = {}) => {
       const started = performance.now()
       const { body } = await suggest({ q, params: { limit: 5, ...(params.proximity ? { proximity: params.proximity } : {}), ...(params.countries ? { countries: params.countries } : {}), ...(params.types ? { types: params.types } : {}) } }, deps, { ...suggestConfig(), deadlineMs: 10_000 })

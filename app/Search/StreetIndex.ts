@@ -230,6 +230,8 @@ export interface StreetIndex {
   readonly boundedReads?: boolean
   /** Documents nearest `point`, closest first, each with `distanceMeters` (Typesense: geo sort on `location`). */
   nearest: (query: NearestQuery, options?: SearchOptions) => Promise<StreetHit[]>
+  /** The `limit` most important places of each of these countries, for `BigTowns` (#285). Absent where listing them means reading the whole index. */
+  largestTowns?: (countries: readonly string[], limit: number) => Promise<StreetDocument[]>
   health: () => Promise<IndexHealth>
   stats: () => Promise<IndexStats>
   /** Create an empty, inactive release. Fails if it exists. */

@@ -18,9 +18,10 @@ import type { GeoParams } from './params'
 import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
-import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import type { BigTowns } from './BigTowns'
+import type { LatLng, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { unitAsWritten } from './CountryProfile'
-import { IndexBusyError, IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
+import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -89,6 +90,8 @@ export interface SuggestDeps {
     /** Nearest address points from Tier 2 zoom-16 quadkey cells (#140, `GET /v1/reverse`). */
     lookupReverseCells?: (point: LatLng, options: { radiusMeters: number, limit: number, country?: string }) => Promise<ReverseCellLookup>
   } | null
+  /** The release's largest towns, for one that is still being typed (#285). */
+  towns?: BigTowns
   /** Active release id, reported in `X-MapsHQ-Release` even when Tier 2 is not probed. */
   release?: string
   /** Credit lines for the sources behind the results (#44). */
@@ -302,6 +305,59 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
   return undefined
 }
 
+/** Most names of towns a street is looked for in, when the town is still being typed. */
+const MAX_TOWNS_ASKED = 3
+
+/** The names a town's streets may have it under, those that start with what was typed first. */
+function namesOf(town: StreetDocument, typed: string): string[] {
+  const names = [...new Set([town.name, ...(town.name_alt ?? [])])]
+  return [...names.filter(name => name.startsWith(typed)), ...(town.name.startsWith(typed) ? [] : [town.name])]
+}
+
+/**
+ * The large town a query stops in the middle of, when nothing found is in it
+ * (#285): `marszalkowska war` offered Warta and `rue de la republique mar`
+ * Sainte-Marie, for the engine completes a word to a few of those that start
+ * with it. Undefined when most of the streets found have the word in their
+ * name: `rue du gen` is General de Gaulle's street, not one in Gennevilliers.
+ */
+function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): { towns: string[], street: string } | undefined {
+  if (search.prefix === false)
+    return undefined
+  const words = addressWords(reading, search)
+  const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
+  for (const n of [3, 2, 1]) {
+    if (n >= words.length)
+      continue
+    const tail = words.slice(-n).join(' ')
+    if (tail.length < MIN_TOWN_PREFIX || !/^[a-z]/.test(tail))
+      continue
+    const found = towns.startingWith(tail, search.countries)
+    if (!found.length)
+      continue
+    const largest = new Set(namesOf(found[0]!, tail))
+    const named = streets.filter(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${name}`.includes(` ${tail}`)))
+    if (named.length * 2 > streets.length || streets.some(hit => hit.document.locality.some(town => largest.has(town))))
+      return undefined
+    return { towns: [...new Set(found.flatMap(town => namesOf(town, tail)))].slice(0, MAX_TOWNS_ASKED), street: words.slice(0, -n).join(' ') }
+  }
+  return undefined
+}
+
+/** The largest towns that start with all of what was typed: `mar` for Marseille (#285). */
+function townsTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): StreetHit[] {
+  const { text, countries, kinds, proximity } = search
+  if (search.prefix === false || reading.houseNumber || reading.postcode || text.length < MIN_TOWN_PREFIX || (kinds && !kinds.includes('place')))
+    return []
+  const known = new Set(hits.map(hit => hit.document.id))
+  return towns.startingWith(text, countries).slice(0, MAX_TOWNS_ASKED).filter(town => !known.has(town.id)).map(document => ({
+    document,
+    textScore: 1,
+    typos: 0,
+    ...(proximity ? { distanceMeters: haversineMeters(proximity, document.location) } : {}),
+  }))
+}
+
 export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
   const now = deps.now ?? (() => performance.now())
   const start = now()
@@ -502,9 +558,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
   if (!tier1Result.degraded) {
     const inTown = searches.flatMap((search, i) => {
-      const missed = townMissed(hypotheses[i]!, search, hitLists[i] ?? [])
-      if (!missed) return []
-      return [{ i, search: { ...search, text: missed.street, town: missed.town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }]
+      if (kinds && !kinds.includes('street')) return []
+      const hits = hitLists[i] ?? []
+      const missed = townMissed(hypotheses[i]!, search, hits)
+      const typed = missed ? { street: missed.street, towns: [missed.town] } : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
+      return (typed?.towns ?? []).map(town => ({ i, search: { ...search, text: typed!.street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }))
     })
     if (inTown.length) {
       try {
@@ -519,6 +577,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     }
   }
+  const { towns } = deps
+  if (towns)
+    hitLists = hitLists.map((list, i) => [...list, ...townsTyped(hypotheses[i]!, searches[i]!, list, towns)])
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
   lap('tier1')
