@@ -25,7 +25,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
 import matrix from '../../database/data/coverage-matrix.json'
-import type { CoverageCountry, CoverageMatrix, CoverageSource } from '../../database/data/coverage-matrix.schema'
+import type { CoverageCountry, CoverageMatrix, CoverageRegion, CoverageSource } from '../../database/data/coverage-matrix.schema'
 import { COVERAGE_LEVELS } from '../Models/CountryCoverage'
 import { parseRegions } from './regions'
 import type { SourceCredit, SourceDates } from '../Search/attribution'
@@ -73,8 +73,8 @@ export interface CountryReport {
   knownGaps: string[]
   /** The administrative levels the live release's boundary index has for the country (#155), largest first; empty without one. */
   adminLevels: string[]
-  /** Regions the matrix records separately (German Länder), with their expected level. */
-  regions: Array<{ code: string, name: string, expectedLevel: string, note: string | null }>
+  /** Regions the matrix records separately (German Länder): what the live release reaches there, and the level planned. */
+  regions: Array<{ code: string, name: string, level: string, expectedLevel: string, note: string | null }>
   /** The live release's addresses against homes per US state or German Land, lowest first; empty for other countries (#23, #25). */
   regionCoverage: RegionCoverage[]
   /**
@@ -206,6 +206,20 @@ export function roundTripSummary(raw: unknown): RoundTripSummary | null {
   return { sampled: rt.sampled, top1: full.top1, top5: full.top5, levelVerified: rt.levelVerified === true }
 }
 
+/** The address and street sources the matrix plans for a country. */
+function plannedSources(plan: CoverageCountry | undefined): string[] {
+  return plan ? [...new Set([...plan.address.sources, ...plan.street.sources])] : []
+}
+
+const isIngested = (source: CoverageSource | undefined): boolean => source?.status === 'approved' || source?.status === 'conditional'
+
+/** A region reaches its planned level once the live release has one of its sources; until then it has its places. */
+function regionLevel(region: CoverageRegion, country: ReportLevel, live: readonly string[]): string {
+  if (country === 'not_covered')
+    return country
+  return [...region.address.sources, ...region.street?.sources ?? []].some(slug => live.includes(slug)) ? region.expectedLevel : 'place'
+}
+
 async function buildCoverageReport(): Promise<CoverageReport> {
   const release = activeRelease()
   const credits = await sourceCredits()
@@ -234,6 +248,11 @@ async function buildCoverageReport(): Promise<CoverageReport> {
     const blocked = named.filter(slug => !credits.has(slug))
     if (blocked.length)
       knownGaps.push(`Left out because the licence review did not approve them: ${blocked.map(s => matrixSources.get(s)?.name ?? s).join(', ')}.`)
+    // The matrix is what the next build reads. A source added since the live
+    // release is not in it, and the page must not claim it is.
+    const waiting = level === 'not_covered' ? [] : plannedSources(plan).filter(slug => !named.includes(slug) && isIngested(matrixSources.get(slug)))
+    if (waiting.length)
+      knownGaps.push(`Not in the live release yet: ${waiting.map(s => matrixSources.get(s)!.name).join('; ')}.`)
     if (!row && release)
       knownGaps.push('The live release has no data for this country yet.')
 
@@ -250,7 +269,7 @@ async function buildCoverageReport(): Promise<CoverageReport> {
       sources: usable.map(slug => presentSource(slug, credits.get(slug), matrixSources.get(slug), release?.dates)),
       knownGaps,
       adminLevels: boundaries?.levelsFor(code) ?? [],
-      regions: (plan?.regions ?? []).map(r => ({ code: r.code, name: r.name, expectedLevel: r.expectedLevel, note: r.note ?? null })),
+      regions: (plan?.regions ?? []).map(r => ({ code: r.code, name: r.name, level: regionLevel(r, level, usable), expectedLevel: r.expectedLevel, note: r.note ?? null })),
       regionCoverage: level === 'not_covered' ? [] : parseRegions(row?.regions),
       roundTrip: level === 'not_covered' ? null : roundTripSummary(row?.round_trip),
       updatedAt: row ? updatedAt : null,

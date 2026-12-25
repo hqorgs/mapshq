@@ -113,6 +113,9 @@ describe('public coverage (#128)', () => {
     await DataSource.create({ slug: 'geonames-pt', name: 'GeoNames', country: 'PT', provider: 'geonames', tier: 'place', status: 'approved', licenseSpdx: 'CC-BY-4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', attributionText: 'GeoNames (geonames.org), CC BY 4.0' })
     await DataSource.create({ slug: 'osm-gb', name: 'OpenStreetMap', country: 'GB', provider: 'osm', tier: 'address', status: 'blocked', licenseSpdx: 'ODbL-1.0', shareAlike: true, attributionText: '© OpenStreetMap contributors' })
 
+    await DataSource.create({ slug: 'overture-de-be', name: 'Berlin addresses', country: 'DE', provider: 'overture', tier: 'address', status: 'approved', licenseSpdx: 'CC-BY-4.0', attributionText: 'Berlin' })
+    await DataSource.create({ slug: 'basis-dlm-de-by', name: 'ATKIS Basis-DLM: streets of Bavaria', country: 'DE', provider: 'national', tier: 'street', status: 'conditional', licenseSpdx: 'CC-BY-4.0', attributionText: 'Bayerische Vermessungsverwaltung' })
+
     await seedBuild('cov-r1', [
       { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000, roundTrip: { country: 'FR', level: 'rooftop', kind: 'address', sampled: 2000, variants: { full: { queries: 2000, top1: 0.962, top5: 0.991 } }, confidence: { rooftop: 1900, interpolated: 24 }, threshold: { top1: 0.9, top5: 0.97 }, passed: true, levelVerified: true, misses: [] } },
       { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000, regions: regionCoverage('US', { TX: 12_150_000, VT: 34_000 }) },
@@ -311,6 +314,37 @@ describe('public coverage (#128)', () => {
       expect(html).toMatch(/data-region="US-NV"[\s\S]*?data-region-level="street">\s*Street/)
       expect(html).toMatch(/data-region="US-TX"[\s\S]*?data-region-level="rooftop">\s*Address points/)
       expect(html).toContain('finds the street and not the house')
+    }
+    finally {
+      goLive('cov-r1')
+      clearCoverageReport()
+    }
+  })
+
+  it('claims a new source only once the live release has it: Bavaria\'s streets (#25)', async () => {
+    await seedBuild('cov-by-before', [{ country: 'DE', level: 'rooftop', sources: ['overture-de-be'], addressPoints: 400_000, streets: 10_000 }])
+    await seedBuild('cov-by-after', [{ country: 'DE', level: 'rooftop', sources: ['overture-de-be', 'basis-dlm-de-by'], addressPoints: 400_000, streets: 226_120 }])
+    const germany = async (release: string): Promise<{ bavaria: unknown, berlin: unknown, waiting: string | undefined, html: string }> => {
+      goLive(release)
+      clearCoverageReport()
+      const r = await report()
+      expect(validateSchema(schema as never, r)).toEqual([])
+      const de = byCode(r, 'DE') as unknown as { knownGaps: string[], regions: Array<{ code: string, level: string, expectedLevel: string }> }
+      const level = (code: string): unknown => { const found = de.regions.find(x => x.code === code)!; return [found.level, found.expectedLevel] }
+      return { bavaria: level('DE-BY'), berlin: level('DE-BE'), waiting: de.knownGaps.find(g => g.startsWith('Not in the live release yet')), html: (await page('coverage/[country].stx', { country: 'de' })).html }
+    }
+    try {
+      const before = await germany('cov-by-before')
+      expect(before.bavaria).toEqual(['place', 'street'])
+      expect(before.berlin).toEqual(['rooftop', 'rooftop'])
+      expect(before.waiting).toContain('ATKIS Basis-DLM: streets of Bavaria')
+      // A source still in licence review is not "coming": nobody has decided that.
+      expect(before.waiting).not.toContain('OpenStreetMap')
+      expect(before.html).toMatch(/<strong>Bavaria<\/strong>: Places only/)
+      const after = await germany('cov-by-after')
+      expect(after.bavaria).toEqual(['street', 'street'])
+      expect(after.waiting ?? '').not.toContain('Basis-DLM')
+      expect(after.html).toMatch(/<strong>Bavaria<\/strong>: Street/)
     }
     finally {
       goLive('cov-r1')

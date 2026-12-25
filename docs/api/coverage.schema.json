@@ -61,10 +61,11 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["code", "name", "expectedLevel", "note"],
+              "required": ["code", "name", "level", "expectedLevel", "note"],
               "properties": {
                 "code": { "type": "string" },
                 "name": { "type": "string" },
+                "level": { "description": "What the live release reaches there; expectedLevel is the level planned", "type": "string", "enum": ["rooftop", "street", "place", "not_covered"] },
                 "expectedLevel": { "type": "string", "enum": ["rooftop", "street", "place"] },
                 "note": { "type": ["string", "null"] }
               }

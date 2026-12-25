@@ -129,7 +129,7 @@ const reportLine = country
     <Section id="regions" :title="tr.t('coverage.country.regions_title')" :description="tr.t('coverage.country.regions_description')" width="prose">
       <ul class="space-y-2 text-fg" data-coverage="regions">
         @foreach(country.regions as region)
-          <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.expectedLevel).label }}@if(region.note). {{ region.note }}@endif</li>
+          <li><strong>{{ region.name }}</strong>: {{ levelInfo(region.level).label }}@if(region.note). {{ region.note }}@endif</li>
         @endforeach
       </ul>
     </Section>

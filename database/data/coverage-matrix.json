@@ -804,7 +804,7 @@
       },
       "expectedLevel": "rooftop",
       "knownGaps": [
-        "Bavaria is at street level: its house coordinates are sold, not open, so streets come from the state's own landscape model (Basis-DLM) without house numbers. The separate OSM gap layer would add house numbers after counsel review.",
+        "Bavaria has no house numbers: the state sells its house coordinates. Its streets come from the state's open landscape model (Basis-DLM). The separate OSM gap layer would add house numbers after counsel review.",
         "Overture describes German coverage as partial without saying where; #25 measures each Land against household counts."
       ],
       "owners": [
@@ -844,7 +844,7 @@
             ]
           },
           "expectedLevel": "street",
-          "note": "Not in Overture, and the state sells its house coordinates. Streets come from its open landscape model (Basis-DLM), without house numbers; places from GeoNames. The OSM gap layer would add house numbers after counsel review."
+          "note": "The state sells its house coordinates, so there are no house numbers. Streets come from its open landscape model (Basis-DLM), from the first release that has it."
         },
         {
           "code": "DE-BE",
