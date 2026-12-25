@@ -718,13 +718,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325). This
   // time a word of four letters may have a typo too: `mian street` (#326).
   const { spokenIn } = hypotheses[0]!
-  const again = !tier1Result.degraded && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
-    ? searches.flatMap((typed, i) => {
-        const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
-        const text = withoutLinkWords(typed, hypotheses[i]!.country)
-        return [...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
-      })
-    : []
+  const again: Array<{ i: number, search: StreetHypothesis }> = []
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
