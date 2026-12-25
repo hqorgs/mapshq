@@ -76,6 +76,22 @@ describe('country selection order', () => {
     expect(queryLanguage(tokenize('rue de'))).toBe('fr')
   })
 
+  it('reads a shortened street type at the start in the language that writes it so (#250, #252)', () => {
+    const language = (q: string) => queryLanguage(tokenize(q))
+    expect(['c/ mayor 10 madrid', 'C. Mayor 10, Madrid'].map(language)).toEqual(['es', 'es'])
+    expect(['c.so buenos aires 10 milano', 'p.zza duomo 1 milano', 'v. dante 4 milano'].map(language)).toEqual(['it', 'it', 'it'])
+    expect(language('r. augusta 10 lisboa')).toBe('pt')
+    // Where the letter follows the name it is still the type there.
+    expect(['trzaska c. 5 ljubljana', 'kossuth u. 5 budapest'].map(language)).toEqual(['sl', 'hu'])
+    // A letter counts less than a word.
+    expect(['avenue c new york', 'c street nw washington'].map(language)).toEqual(['en', 'en'])
+    expect(language('rosenørns alle 9 frederiksberg c')).toBe('da')
+
+    const text = (q: string) => buildHypotheses(tokenize(q)).map(h => h.search.text)
+    expect(text('c/ mayor 10 madrid')[0]).toBe('calle mayor madrid')
+    expect(text('c.so buenos aires 10 milano')[0]).toBe('corso buenos aires milano')
+  })
+
   it('falls back to the default profile', () => {
     expect(selectProfiles(tokenize('1600 pennsy'))).toMatchObject([{ source: 'default' }])
   })

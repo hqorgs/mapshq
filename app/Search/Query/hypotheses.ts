@@ -90,6 +90,14 @@ const FORM_LANGUAGES: ReadonlyMap<string, readonly Language[]> = (() => {
   return map
 })()
 
+/**
+ * The language a single letter opening a line is most likely the street type
+ * of: `C/ Mayor`, `V. Dante`, `R. Augusta`. Several languages use these
+ * letters (a Slovenian `c.` is a cesta, a French `r.` a rue); the one where
+ * people write a street that way every day is the guess.
+ */
+const OPENING_LETTER_LANGUAGE: ReadonlyMap<string, Language> = new Map([['c', 'es'], ['v', 'it'], ['r', 'pt']])
+
 /** Glued street-type suffix to the languages that glue it, longest first. */
 const COMPOUND_LANGUAGES: ReadonlyArray<[string, readonly Language[]]> = (() => {
   const map = new Map<string, Language[]>()
@@ -107,7 +115,8 @@ const LANGUAGE_ORDER: readonly Language[] = [...new Set(PROFILES.flatMap(p => p.
  * Which language the street words of the query are in, if any: each
  * street-type form counts for the languages that use it, weighted by how
  * specific it is (`rue` is French only; `pl` is shared by many). A word
- * still being typed counts half.
+ * still being typed counts half. A type the tokenizer takes apart (`c.so`,
+ * `p.zza`) counts as the one word it is.
  */
 export function queryLanguage(query: TokenizedQuery): Language | undefined {
   let scores: Map<Language, number> | undefined
@@ -125,9 +134,22 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     if (token.shape !== 'word')
       continue
     const weight = token.partial ? 0.5 : 1
+    const next = tokens[ti + 1]
+    const joined = next && !next.partial && next.segment === token.segment ? FORM_LANGUAGES.get(`${token.text} ${next.text}`) : undefined
+    if (joined) {
+      add(joined, weight)
+      ti++
+      continue
+    }
+    const opening = ti === 0 && next ? OPENING_LETTER_LANGUAGE.get(token.text) : undefined
+    if (opening) {
+      add([opening], weight)
+      continue
+    }
     const languages = FORM_LANGUAGES.get(token.text)
     if (languages) {
-      add(languages, weight)
+      // A letter is a weaker sign than a word: `avenue c` is not Slovenian.
+      add(languages, token.text.length === 1 ? weight / 2 : weight)
       continue
     }
     if (token.partial || token.text.length < MIN_COMPOUND_STEM + 2)
