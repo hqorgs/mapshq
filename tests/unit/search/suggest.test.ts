@@ -173,6 +173,30 @@ describe('suggest pipeline (#53)', () => {
     expect(asked.filter(Boolean)).toEqual([])
   })
 
+  it('a city that is only a district\'s or a borough\'s: the same streets as without looking in the town (#273)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, name: string, country: string, locality: string[], region: string[]) => ({ ...base, id, name, name_alt: [], country, locality, region, postcodes: [], importance: 600_000, display: { street: name, locality: locality[0]! } })
+    const cities = new MemoryStreetIndex()
+    await cities.createRelease('cities')
+    await cities.import('cities', [
+      street('9301', 'invaliden str', 'DE', ['mitte', 'berlin'], ['be']),
+      street('9302', 'downing st', 'GB', ['city of westminster'], ['london']),
+    ])
+    await cities.activate('cities')
+    const asked: Array<string | undefined> = []
+    const search = cities.search.bind(cities)
+    cities.search = (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.town))
+      return search(hypotheses, options)
+    }
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index: cities, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect(await find('invalidenstr berlin', 'DE')).toEqual(['mhq:street:9301'])
+    expect(asked.filter(Boolean)).toEqual(['berlin'])
+    asked.length = 0
+    expect(await find('downing st london', 'GB')).toEqual(['mhq:street:9302'])
+    expect(asked.filter(Boolean)).toEqual([])
+  })
+
   it('plein den haag: the square called just Plein, among all that end in plein (#267)', async () => {
     const squares = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!
