@@ -163,7 +163,7 @@ export class Studio {
   }
 }
 
-/** Runs `steps` in a fresh launch; when one fails, a last picture says where it was. */
+/** Runs `steps` in a fresh launch; when one fails, last pictures say where it was. */
 export async function launch(app: string, output: string, name: string, steps: (studio: Studio) => Promise<void>): Promise<void> {
   const studio = new Studio(app, output, name)
   try {
@@ -172,6 +172,8 @@ export async function launch(app: string, output: string, name: string, steps: (
     process.stdout.write(`${name}: passed\n`)
   }
   catch (error) {
+    // The whole screen first: a question from macOS is in no picture the app takes of itself.
+    Bun.spawnSync(['screencapture', '-x', join(output, `failed-${name}-screen.png`)])
     await studio.picture(`failed-${name}`).catch(() => undefined)
     throw error
   }
