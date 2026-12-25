@@ -8,7 +8,11 @@
  *
  * Writes public/favicon-32x32.png, favicon-192x192.png, favicon-512x512.png,
  * apple-touch-icon.png (full-bleed: iOS rounds the corners itself),
- * favicon.ico (16 and 32) and images/og-default.png (1200 × 630).
+ * favicon.ico (16 and 32) and images/og-default.png (1200 × 630), and for the
+ * apps (#265) in resources/assets/images: app-icon.png (macOS: the rounded mark
+ * on Apple's grid, with its margin and shadow) and app-icon-phone.png
+ * (full-bleed: iOS and Android cut the shape themselves), and
+ * resources/desktop/launch-lockup.png, which the launch screen starts from.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -73,6 +77,24 @@ function icon(svg: string, size: number): string {
     <body><img src="${dataUrl(svg)}" width="${size}" height="${size}" alt=""></body></html>`
 }
 
+/** The Mac app icon: 824 of 1024 points for the shape, as Apple's icon grid has it. */
+function macIcon(): string {
+  return `<!doctype html><html><head><style>html,body{margin:0;background:transparent}img{display:block;margin:100px;filter:drop-shadow(0 10px 10px rgba(0,0,0,.3))}</style></head>
+    <body><img src="${dataUrl(mark)}" width="824" height="824" alt=""></body></html>`
+}
+
+/** The launch screen's mark and wordmark at twice its 249 × 84 points; the letters sit where `_splashGlyphs` in Main.stx takes over. */
+function lockup(): string {
+  return `<!doctype html><html><head><style>
+    @font-face { font-family: Geist; src: url(data:font/woff2;base64,${geist}) format('woff2'); font-weight: 100 900; }
+    html, body { margin: 0; background: transparent; }
+    body { width: 498px; height: 168px; position: relative; overflow: hidden; }
+    img { position: absolute; left: 15px; top: 27px; }
+    div { position: absolute; left: 170px; top: 31px; font: 700 78px/112px Geist; letter-spacing: -0.035em; color: #fbfbfc; white-space: nowrap; }
+    span { color: #34d399; }
+  </style></head><body><img src="${dataUrl(mark)}" width="114" height="114" alt=""><div>Maps<span>HQ</span></div></body></html>`
+}
+
 /** An .ico holding each PNG as it is (Vista and later read PNG entries). */
 function ico(images: Array<{ size: number, png: Buffer }>): Buffer {
   const header = Buffer.alloc(6 + images.length * 16)
@@ -122,6 +144,9 @@ try {
   write('public/favicon-192x192.png', await shot(icon(mark, 192), 192, 192))
   write('public/favicon-512x512.png', await shot(icon(mark, 512), 512, 512))
   write('public/apple-touch-icon.png', await shot(icon(square, 180), 180, 180))
+  write('resources/assets/images/app-icon.png', await shot(macIcon(), 1024, 1024))
+  write('resources/assets/images/app-icon-phone.png', await shot(icon(square, 1024), 1024, 1024))
+  write('resources/desktop/launch-lockup.png', await shot(lockup(), 498, 168))
   write('public/images/og-default.png', await shot(card(), 1200, 630))
 
   console.info(written.map(line => `  ${line}`).join('\n'))

@@ -32,6 +32,8 @@ const look = {
   backgroundColorDark: '#181c1e',
   // Back, the bar's buttons and the selected tab.
   tintColor: '#059669',
+  // Full-bleed: each system cuts its own shape (scripts/brand-assets.ts). The launch screen shows it as well.
+  appIcon: 'resources/assets/images/app-icon-phone.png',
 } as const
 
 const tabs = [

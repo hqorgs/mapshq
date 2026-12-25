@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
@@ -41,6 +42,10 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(mobileConfig.android?.tabs).toEqual(mobileConfig.ios?.tabs)
     expect(mobileConfig.android?.nativeScreens).toEqual(mobileConfig.ios?.nativeScreens)
     expect([mobileConfig.ios?.tintColor, mobileConfig.android?.tintColor]).toEqual(['#059669', '#059669'])
+    // One full-bleed square for both: the systems cut the shape (#265).
+    expect(mobileConfig.android?.appIcon).toBe(mobileConfig.ios?.appIcon)
+    const icon = readFileSync(join(ROOT, mobileConfig.ios!.appIcon!))
+    expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([1024, 1024])
     expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
     // Android push needs the Firebase google-services.json; without it the app builds without push.
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))
