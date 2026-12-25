@@ -173,6 +173,44 @@ function inBbox(hit: Pick<StreetHit, 'document'>, bbox: NonNullable<GeoParams['b
   return w <= e ? lng >= w && lng <= e : lng >= w || lng <= e
 }
 
+/** Whether a search found nothing, or only what is left when half its words or more are dropped. */
+function missed(hits: readonly StreetHit[], text: string): boolean {
+  const words = text.split(' ').length
+  return hits.every(hit => (hit.droppedTokens ?? 0) * 2 >= words)
+}
+
+/** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
+const MIN_TOWN_WORD = 3
+
+/**
+ * The town a query ends in, when no street or address of it was found (#264).
+ * The engine drops words from the end when nothing has them all, so the town
+ * goes first and the street the index does not have stays. Some countries have
+ * towns only until the licences of their streets are cleared (ADR 0003), and
+ * `andrassy ut 60 budapest` should still answer Budapest there.
+ */
+async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number): Promise<StreetHit[]> {
+  const words = search.text.split(' ').filter(word => word !== reading.postcode)
+  if (words.length < 2 || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
+    return []
+  const tails = [...new Set([2, 1].filter(n => n < words.length).map(n => words.slice(-n).join(' ')))]
+  const { proximity, countries, bbox, prefix, limit } = search
+  const { hitLists } = await searchTier1(deps, tails.map(text => ({
+    text,
+    kinds: ['place' as const],
+    dropTokens: false,
+    typos: false,
+    ...(prefix !== undefined ? { prefix } : {}),
+    ...(limit ? { limit } : {}),
+    ...(countries ? { countries } : {}),
+    ...(proximity ? { proximity } : {}),
+    ...(bbox ? { bbox } : {}),
+  })), { signal: AbortSignal.timeout(remaining), cutoffMs: remaining })
+  const at = hitLists.findIndex(list => list.length > 0)
+  const missing = words.length - (at < 0 ? 0 : tails[at]!.split(' ').length)
+  return (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing }))
+}
+
 export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
   const now = deps.now ?? (() => performance.now())
   const start = now()
@@ -356,6 +394,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
   let hitLists = tier1Result.hitLists
+  if (!tier1Result.degraded && (!kinds || kinds.includes('place')) && hitLists.every((list, i) => missed(list, searches[i]!.text))) {
+    const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining())
+    if (towns.length)
+      hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
+  }
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
   lap('tier1')

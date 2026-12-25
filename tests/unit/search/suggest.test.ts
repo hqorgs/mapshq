@@ -46,6 +46,28 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties!.confidence).toBe('rooftop')
   })
 
+  it('answers the town of an address whose street the index does not have (#264)', async () => {
+    const towns = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const town = (id: string, name: string, country: string) => ({ ...base, id, kind: 'place' as const, name: name.toLowerCase(), name_alt: [], locality: [], postcodes: [], country, addresses: 0, display: { locality: name } })
+    await towns.createRelease('towns')
+    await towns.import('towns', [town('1', 'Budapest', 'HU'), town('2', 'Dublin', 'IE'), { ...base, id: '3', name: 'n grafton st', name_alt: ['north grafton street'], locality: ['dublin'], region: ['tx'], country: 'US', display: { street: 'North Grafton Street', locality: 'Dublin', region: 'TX' } }])
+    await towns.activate('towns')
+    let searches = 0
+    const counted = { engine: towns.engine, search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
+    const find = async (q: string, countries?: string[]) => {
+      searches = 0
+      const { body } = await suggest({ q, params: params(countries ? { countries } : {}) }, { index: counted, store: null, attribution }, CONFIG)
+      return [body.results[0]?.id, body.results[0]?.placeType, searches]
+    }
+    expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
+    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 2])
+    expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
+    // Found at the first try: no second search. One or two letters are no town yet.
+    expect(await find('grafton street dublin', ['US'])).toEqual(['mhq:street:3', 'address', 1])
+    expect((await find('andrassy ut bu', ['HU']))[2]).toBe(1)
+  })
+
   it('finds a street whose type is too short to be allowed a typo, below one really named that (#59)', async () => {
     const streets = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!

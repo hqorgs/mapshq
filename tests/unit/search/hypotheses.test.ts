@@ -316,3 +316,33 @@ describe('ambiguity rules', () => {
     expect(buildHypotheses('  , ')).toEqual([])
   })
 })
+
+describe('a country named at the end (#264)', () => {
+  const read = (q: string, context = {}) => buildHypotheses(tokenize(q), context).map(h => [h.search.text, h.search.countries?.join() ?? 'any'])
+
+  it('is where the search looks, and not a word to look for', () => {
+    expect(read('oxford street, london, uk', { ipCountry: 'US' })).toEqual([['oxford st london', 'GB']])
+    expect(read('Kärntner Straße 10, Wien, Österreich')[0]![1]).toBe('AT')
+    expect(read('350 5th ave, new york, ny, united states')[0]).toEqual(['5th ave new york ny', 'US'])
+  })
+
+  it('leaves the query as typed as a second reading when no comma sets it apart', () => {
+    expect(read('grafton street dublin ireland')).toEqual([['grafton st dublin', 'IE'], [expect.stringContaining('ireland'), 'any']])
+    expect(read('main st, holland', { ipCountry: 'US' }).map(r => r[1])).toEqual(['NL', 'any'])
+  })
+
+  it('is not read into a street, a town or a region of that name', () => {
+    for (const q of ['rue de france', 'via italia', 'albuquerque new mexico', 'stylida central greece', 'bank of ireland', 'france', 'tell us', 'paseo de la reforma 222 mexico df'])
+      expect(read(q).every(r => r[1] === 'any'), q).toBe(true)
+  })
+
+  it('keeps a name that is also a town in the search', () => {
+    expect(read('rue de la gare luxembourg')[0]).toEqual([expect.stringContaining('luxembourg'), 'LU'])
+    expect(read('rue de la gare luxembourg', { countries: ['LU'] })).toHaveLength(1)
+  })
+
+  it('never leaves the countries the request asks for', () => {
+    expect(read('oxford street, london, uk', { countries: ['CA'] }).every(r => r[1] === 'CA')).toBe(true)
+    expect(read('oxford street, london, uk', { countries: ['CA', 'GB'] })).toEqual([['oxford st london', 'GB']])
+  })
+})

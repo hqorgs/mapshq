@@ -22,6 +22,7 @@ import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/
 import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
+import { countryNamed } from './countryNamed'
 import { tokenize } from './tokenize'
 
 /** Never more than this many hypotheses for one query. */
@@ -541,12 +542,22 @@ function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
  * is ambiguous: a leading number that could be the postcode, a second
  * profile that reads the query differently, or a street type with a typo in
  * it. Never more than two.
+ *
+ * A country named at the end (#264) is a filter like `countries`. Without a
+ * comma before it, the query as typed is the second reading.
  */
 export function buildHypotheses(input: TokenizedQuery | string, context: HypothesisContext = {}): Hypothesis[] {
   const query = typeof input === 'string' ? tokenize(input) : input
   if (!query.tokens.length)
     return []
+  const named = countryNamed(query, context.countries)
+  if (!named)
+    return readings(query, context)
+  const inCountry = readings(named.rest, { ...context, countries: [named.country] })
+  return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile' }]
+}
 
+function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
   const [primary, secondary] = selectProfiles(query, context)
   const out: Hypothesis[] = []
   const add = (h: Hypothesis): void => {
