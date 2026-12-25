@@ -462,6 +462,29 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('mulholland avenue san francisco', 'US'))[0]).toBe('mhq:place:8103')
   })
 
+  it('sherbrooke street west montreal: the French street, and the half that was typed (#315)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, importance = 600_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('CA')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'CA', locality: [foldText(town)], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('montreal')
+    await index.import('montreal', [
+      doc('8301', 'street', 'rue Sherbrooke O', 'Montréal'),
+      doc('8302', 'street', 'rue Sherbrooke E', 'Montréal', 700_000),
+      doc('8303', 'street', 'rue Sainte-Catherine O', 'Montréal'),
+      doc('8304', 'street', 'rue Sainte-Catherine E', 'Montréal', 700_000),
+      doc('8305', 'street', 'rue Crescent', 'Montréal'),
+      doc('8306', 'street', 'Crescent ST', 'Toronto', 700_000),
+      doc('8307', 'place', 'Montréal', 'Montréal', 800_000),
+    ])
+    await index.activate('montreal')
+    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['CA'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    for (const [q, id] of [['sherbrooke street west montreal', '8301'], ['sherbrooke st w montreal', '8301'], ['sherbrooke ouest montreal', '8301'], ['sherbrooke street east montreal', '8302'], ['saint catherine street west montreal', '8303'], ['sainte catherine st e montreal', '8304'], ['crescent street montreal', '8305'], ['crescent street toronto', '8306']] as const)
+      expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
+  })
+
   it('madrid madrid: the town in a region of its name, before the streets (#309)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string, importance: number) =>

@@ -335,7 +335,10 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
     const before = words.slice(0, -n)
     const town = words.slice(-n).join(' ')
-    const telling = tellingWords(before, reading.country)
+    let telling = tellingWords(before, reading.country)
+    // `crescent street montreal`, rue Crescent: a name that is a type itself, before the type.
+    if (!telling.length && before.length === 2 && before.every(word => types?.has(word)))
+      telling = before.slice(0, 1)
     // What is left out has to be a type, and what is left has to name something.
     if (telling.length && town.length >= MIN_TOWN_PREFIX && before.some(word => types?.has(word)))
       splits.push({ street: telling.join(' '), town })

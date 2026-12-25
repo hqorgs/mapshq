@@ -492,9 +492,24 @@ export function namesOtherType(words: readonly string[], doc: Pick<StreetHit['do
   return own.size === 1 && !own.has([...typed][0]!)
 }
 
+/** The compass words of Canada's two languages, to the English letter: the west of Montréal is `ouest`, `o`, `west` and `w`. */
+const CANADIAN_COMPASS: ReadonlyMap<string, string> = new Map([
+  ...Object.entries(NORTH_AMERICAN_DIRECTIONALS).flatMap(([word, letter]) => [[word, letter], [letter, letter]] as const),
+  ...Object.entries(FRENCH_DIRECTIONALS).flatMap(([word, letter]) => [word, letter].map(form => [form, letter === 'o' ? 'w' : letter] as const)),
+])
+
+/** Whether the query names one half of a Canadian street and this is the other: `saint catherine street west` is not rue Sainte-Catherine E (#315). */
+function namesOtherHalf(words: readonly string[], doc: StreetHit['document']): boolean {
+  if (doc.kind !== 'street' || doc.country !== 'CA')
+    return false
+  const own = CANADIAN_COMPASS.get(doc.name.split(' ').at(-1)!)
+  const typed = new Set(words.slice(1).flatMap(word => CANADIAN_COMPASS.get(word) ?? []))
+  return !!own && typed.size === 1 && !typed.has(own)
+}
+
 /** What a document agrees with the query, less `OTHER_TYPE_TYPED` when that applies. */
 function lessOtherType(agrees: number, words: readonly string[], doc: StreetHit['document']): number {
-  return agrees > OTHER_TYPE_TYPED && namesOtherType(words, doc) ? agrees - OTHER_TYPE_TYPED : agrees
+  return agrees > OTHER_TYPE_TYPED && (namesOtherType(words, doc) || namesOtherHalf(words, doc)) ? agrees - OTHER_TYPE_TYPED : agrees
 }
 
 /**

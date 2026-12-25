@@ -165,6 +165,9 @@ const checks: Check[] = [
   [307, 'calle miguel de unamuno zaragoza', 'es', /^Calle Miguel de Unamuno, .*Zaragoza/],
   [307, 'highway 6 nakusp', 'ca', /^Highway 6, .*Nakusp/i],
   [313, '75008 avenue des champs élysées 50', '', /^50 Avenue des Champs[- ][ÉE]lys[ée]es, 75008/i],
+  [315, 'sherbrooke street west montreal', 'ca', /^rue Sherbrooke O, Montréal/],
+  [315, 'saint catherine street west montreal', 'ca', /^rue Sainte-Catherine O, Montréal/],
+  [315, 'crescent street montreal', 'ca', /^rue Crescent, Montréal/],
   [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
