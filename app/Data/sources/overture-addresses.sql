@@ -75,6 +75,11 @@
 -- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), and says `SIN VALOR`,
 -- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number.
 --
+-- Canada's register ends a street in Canada Post's symbol for its type (#317). The usual ones (`ST`, `BLVD`) are
+-- read as they are; `Marina LANDNG SE`, `Queensville SIDERD W` and `Alison Korn PVT` are nothing people type, so they
+-- are written out, and a type that is a whole word (`Ninth LINE`) loses its capitals. Geneva writes the person a
+-- street is named after in capitals (`Chemin MASSENET`), and Serbia runs a date together (`7.JULA`).
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
   SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
@@ -149,6 +154,17 @@ WITH source AS (
       OR list_contains(['ave avenue', 'av avenue', 'st street', 'rd road', 'dr drive', 'ln lane', 'ct court', 'cir circle', 'pl place', 'blvd boulevard', 'trl trail', 'ter terrace', 'hwy highway', 'pkwy parkway', 'lp loop', 'aly alley'], lower(w[-2] || ' ' || w[-1])))
     THEN list_concat(w[1:len(w) - 2], [w[-1]]) ELSE w END AS us_words
   FROM once_directed
+), ending AS (
+  SELECT *, CASE
+    WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) (\p{Lu}{2,})( (?:[NSEWO]|NE|NW|SE|SW|NO|SO))?$', ['name', 'type', 'side'])
+    WHEN country = 'CH' THEN regexp_extract(trim(street), '^((?:Allée|Avenue|Boulevard|Chemin|Cour|Impasse|Parc|Passage|Place|Promenade|Quai|Rampe|Route|Rue|Ruelle|Sentier|Square)(?: .+)?) (\p{Lu}{4,})()$', ['name', 'type', 'side']) END AS tail
+  FROM once_typed
+), written AS (
+  -- A name in capitals throughout is cased as a whole when it is shown.
+  SELECT *, CASE WHEN tail.type <> '' AND regexp_matches(tail.name, '[\p{Ll}\d]') THEN coalesce(
+      CASE WHEN country = 'CA' THEN MAP {'BAY': 'Bay', 'ROW': 'Row', 'RUN': 'Run', 'KEY': 'Key', 'END': 'End', 'PVT': 'Private', 'HTS': 'Heights', 'PK': 'Park', 'PT': 'Point', 'LANDNG': 'Landing', 'SIDERD': 'Sideroad', 'CRSSNG': 'Crossing', 'EXTEN': 'Extension', 'CIRCT': 'Circuit', 'VILLGE': 'Village', 'PTWAY': 'Pathway', 'DRVWAY': 'Driveway', 'LANEWY': 'Laneway', 'PSSGE': 'Passage', 'PASSGE': 'Passage', 'PROM': 'Promenade', 'PRMNDE': 'Promenade', 'RLE': 'Ruelle', 'CROIS': 'Croissant', 'TLINE': 'Townline', 'SUBDIV': 'Subdivision', 'GRNWAY': 'Greenway', 'CONC': 'Concession', 'DIVERS': 'Diversion', 'LKOUT': 'Lookout', 'HARBR': 'Harbour', 'HGHLDS': 'Highlands', 'CTR': 'Centre', 'CNNCTR': 'Connector', 'CRNRS': 'Corners', 'WLKWAY': 'Walkway', 'RDWAY': 'Roadway', 'ESPL': 'Esplanade', 'GTEWAY': 'Gateway', 'CRSSRD': 'Crossroad', 'TRNABT': 'Turnabout', 'TRNRND': 'Turnaround', 'TRNPKE': 'Turnpike', 'RTOFWY': 'Right of Way', 'FRRTE': 'Fire Route', 'GRNDS': 'Grounds', 'LMTS': 'Limits', 'CDS': 'Cul-de-sac', 'PLAT': 'Plateau', 'MTN': 'Mountain', 'RG': 'Range'}[tail.type] END,
+      CASE WHEN length(tail.type) >= 4 AND NOT regexp_matches(tail.type, '^([IVXLC]+|ROUTE|HIGHWAY)$') THEN tail.type[1] || lower(tail.type[2:]) END) END AS last_word
+  FROM ending
 )
 SELECT
   coalesce(
@@ -179,6 +195,8 @@ SELECT
     WHEN country = 'MX' AND split_part(trim(street), ' ', 1) = split_part(trim(street), ' ', 2) AND split_part(trim(street), ' ', 3) <> ''
     THEN trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
+    WHEN last_word IS NOT NULL THEN tail.name || ' ' || last_word || tail.side
+    WHEN country = 'RS' THEN nullif(regexp_replace(trim(street), '^(\d+)\.(\p{L}{3})', '\1. \2'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
       '^((?:old|crowsnest|provincial trunk|\d{4,}) )?(\d+[a-z]?(?:\+\d+[a-z]?)?) (?:hwy|highway)( [nsew])?$', '\1Highway \2\3', 'i'),
       '^(\d+[a-z]?) (?:rte|route)( [nsew])?$', 'Route \1\2', 'i'), '')
@@ -201,4 +219,4 @@ SELECT
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
   CASE WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
-FROM once_typed
+FROM written

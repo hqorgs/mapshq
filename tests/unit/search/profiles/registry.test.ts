@@ -132,6 +132,20 @@ describe('reference queries from the architecture ADR', () => {
     expect(profileFor('GB')!.shortEndings.size).toBe(0)
   })
 
+  it('finds a Canadian street by the short form of its type, and leaves French names alone (#317)', () => {
+    const ca = profileFor('CA')!
+    for (const [short, long] of [['Slopes Pt SW', 'Slopes Point SW'], ['Mount Gibraltar Hts SE', 'Mount Gibraltar Heights SE'], ['Prairie Springs Pk SW', 'Prairie Springs Park SW'], ['Alison Korn Pvt', 'Alison Korn Private']] as const) {
+      const typed = canonicalStreet(short, ca)
+      expect([typed.name, ...typed.alt]).toContain(canonicalStreet(long, ca).name)
+    }
+    // The compass letters stay last, where the search looks for them (#315).
+    expect(canonicalStreet('Marina Landing SE', ca).name).toBe('marina landing se')
+    // The street's own name comes first; the written-out one is only another way to it.
+    expect(canonicalStreet('rue du Pt', ca).name).toBe('rue du pt')
+    for (const name of ['rue du Pont', 'chemin du Parc', 'rue de la Pointe', 'rue Sherbrooke O'])
+      expect(canonicalStreet(name, ca).alt.filter(alt => /\b(point|park)\b/.test(alt))).toEqual([])
+  })
+
   it('gives a US Plaza one name, however the address register and the Census shorten it', () => {
     const us = profileFor('US')!
     expect(canonicalStreet('South 68th Plz', us).name).toBe(canonicalStreet('South 68th Plaza', us).name)

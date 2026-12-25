@@ -264,13 +264,33 @@ describe('staging schema (#21)', () => {
       // These are names as they are.
       'Route 230 E': 'Route 230 E',
       'Trans Canada - RTE 1 HWY': 'Trans Canada - RTE 1 HWY',
-      '4th LINE': '4th LINE',
       '53222 Range Road 272': '53222 Range Road 272',
     }
     await writeOverture(file, Object.keys(roads).map((street, i) => [`t${String(i).padStart(2, '0')}`, 'CA', street, '12', ['BC', 'Nakusp'], 'ca/countrywide', -117.8, 50.24]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })
     const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))
     expect(rows.map(row => row.street)).toEqual(Object.values(roads))
+  })
+
+  it('writes out the street types nobody types as they are registered (#317)', async () => {
+    const file = join(root, 'endings.parquet')
+    const streets: Array<[country: string, line: string, street: string]> = [
+      ['CA', 'Marina LANDNG SE', 'Marina Landing SE'], ['CA', 'Queensville SIDERD W', 'Queensville Sideroad W'], ['CA', 'Alison Korn PVT', 'Alison Korn Private'],
+      ['CA', 'Devaney Marsh RTOFWY', 'Devaney Marsh Right of Way'], ['CA', 'Lower Cove Rd EXTEN', 'Lower Cove Rd Extension'], ['CA', '4th LINE', '4th Line'],
+      ['CA', 'Grande ALLÉE', 'Grande Allée'], ['CA', 'Queens QUAY W', 'Queens Quay W'], ['CA', 'Masson BAIE O', 'Masson Baie O'],
+      ['CH', 'Chemin MASSENET', 'Chemin Massenet'], ['CH', 'Rue du Docteur BOISSIER', 'Rue du Docteur Boissier'],
+      ['RS', '7.JULA', '7. JULA'], ['RS', '22.Decembra 1941', '22. Decembra 1941'],
+      // The usual types are cased when shown, and these are no types.
+      ...['Yonge ST', '15 AVE SW', 'rue des PME', 'ch. PT', 'Rang XXIII', 'Pope John Paul II SQ', 'MAIN LINE', 'Trans Canada HWY', 'rue Sherbrooke O'].map(name => ['CA', name, name === 'ch. PT' ? 'ch. Point' : name] as [string, string, string]),
+      ...['Route des CFF', 'Bahnhofstrasse', 'Via Centro TV'].map(name => ['CH', name, name] as [string, string, string]),
+      ['RS', 'Kralja Petra 1.', 'Kralja Petra 1.'],
+    ]
+    for (const country of ['CA', 'CH', 'RS']) {
+      const own = streets.filter(([c]) => c === country)
+      await writeOverture(file, own.map(([, street], i) => [`t${String(i).padStart(2, '0')}`, country, street, '12', country === 'CA' ? ['ON', 'Ottawa'] : ['Town'], 'test', -75, 45]))
+      const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country })}) ORDER BY source_id`))
+      expect(rows.map(row => row.street)).toEqual(own.map(([,, street]) => street))
+    }
   })
 
   it('takes a US line apart into its street, number and flat (#307)', async () => {

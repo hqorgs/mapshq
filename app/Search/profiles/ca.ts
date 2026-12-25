@@ -16,6 +16,12 @@ export default defineProfile({
   streetPostcodeArea: true,
   // Quebec's register writes `rue Sherbrooke O`.
   words: { ...NORTH_AMERICAN_DIRECTIONALS, ...FRENCH_DIRECTIONALS },
+  // The register's symbols are written out while staging (#317); people type these for them.
+  shortEndings: new Map([
+    ['cg', 'crossing'], ['ctr', 'centre'], ['cv', 'cove'], ['ext', 'extension'], ['gdns', 'gardens'], ['grn', 'green'], ['hts', 'heights'],
+    ['landng', 'landing'], ['lndg', 'landing'], ['mnr', 'manor'], ['mtn', 'mountain'], ['pk', 'park'], ['pt', 'point'], ['pvt', 'private'],
+    ['prom', 'promenade'], ['siderd', 'sideroad'], ['sdrd', 'sideroad'], ['tline', 'townline'], ['vlg', 'village'], ['xing', 'crossing'],
+  ]),
   regions: {
     AB: 'Alberta',
     BC: 'British Columbia',
