@@ -1,13 +1,15 @@
 # ADR 0002: Availability on a single box
 
-- Status: accepted (decision by Chris, 2026-12-01). Restart timings to be filled in from benchmark B4 (#7).
+- Status: accepted (decision by Chris, 2026-12-01). Restart times measured on 2026-12-25 (benchmark B4, #7).
 - Issue: #9
 
 ## Context
 
 MapsHQ serves typeahead from one EC2 box. Typesense keeps the street index in RAM and rebuilds it
-from disk on every start; for the planned index (21 to 32 million street documents) the cold start
-is estimated at 20 to 70 minutes, during which Typesense answers nothing. The Tier 2 store (house
+from disk on every start, and answers nothing until it has. For the 15.5 million documents served
+today that takes **5 min 43 s on the HQ host**, 7 min 51 s after a clean stop and 8 min 15 s after
+`kill -9` on a scratch machine whose disk cache was empty ([B4](../benchmarks/b4.md)). This was
+decided on an estimate of 20 to 70 minutes; with Typesense's default settings it takes 23 to 24. The Tier 2 store (house
 numbers, postcodes, reverse cells) is read-only SQLite on disk and is available immediately.
 
 ## Decision
@@ -34,8 +36,8 @@ answers until the index has loaded again, as after an unplanned restart.
 
 | Option | Extra monthly cost | Effort | Failure modes | Latency |
 |---|---|---|---|---|
-| A. Accept the outage | $0 | none | every unplanned restart is a 20 to 70 minute outage | unchanged |
-| **B. Degraded mode (chosen)** | $0 (about 2 to 3 GB more disk) | medium: one more artifact and a fallback path | lower quality while degraded: prefix only, no typo tolerance, simpler ranking | degraded answers are SQLite reads, expected within the p95 target |
+| A. Accept the outage | $0 | none | every unplanned restart is a 6 to 9 minute outage | unchanged |
+| **B. Degraded mode (chosen)** | $0 (11 GB more disk per release) | medium: one more artifact and a fallback path | lower quality while degraded: prefix only, no typo tolerance, simpler ranking | p50 15 to 20 ms and p95 200 to 350 ms while degraded, against a p95 target of 60 ms |
 | C. Warm standby box | about $120 (a second m7g.xlarge) | medium: health checks, address switch | two boxes to keep in step | unchanged |
 
 ## Consequences
@@ -48,6 +50,31 @@ answers until the index has loaded again, as after an unplanned restart.
 - Readiness (#68) reports `degraded` rather than `down` while Typesense loads; StatusHQ (#106,
   #107) shows the API as degraded, not down.
 - SLOs and runbooks (#111) state the degraded window and quality; the restart time is taken from B4.
+
+## Amendment, 2026-12-25: what a real restart showed
+
+A system update restarted Typesense on the HQ host at 06:02 UTC, and degraded mode did not take over:
+most searches failed until the index had loaded. Two faults kept requests from the index on disk
+(#276). With those fixed, a drill on a full release showed a third: the index could not carry the
+traffic. It scored every match before picking twenty, so a short prefix read millions of rows, and one
+worker answered everything.
+
+The file now holds its rows most important first and its filters as terms, so a search reads a few
+hundred rows whatever it matches, and up to three workers share the searches. Uncached searches
+against 15.5 million documents, with the engine stopped and the disk cache emptied first:
+
+| Index file | Searches a second | Answered | p50 | p95 |
+|---|---:|---:|---:|---:|
+| built before this, code before this | 5 | 1% | | |
+| built before this | 5 | 95% | 40 to 55 ms | 820 ms to 1 s |
+| built since | 5 | 100% | 15 to 30 ms | 270 to 350 ms |
+| built since | 20 | 99.8% | 15 to 18 ms | 200 to 260 ms |
+| built since, the engine loading beside it | 10 | 100% | 12 to 15 ms | 190 to 230 ms |
+
+The 5 of 2,201 that failed at 20 a second came in the first half minute, from an empty cache. With
+whole queries it finds the right address first for 96.5% of 1,000 golden queries, as the earlier file
+did (96.6%); what it lacks is typo tolerance. Files built before the change are still read, so the
+release live on that day gets the second row and the next one built gets the others.
 
 ## Amendment, 2026-12-08: optional EU replica in eu-central-1 (#99)
 
