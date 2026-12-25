@@ -40,7 +40,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord } from './rank'
+import { hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -284,7 +284,9 @@ function typedUnit(h: Hypothesis, country: string): string {
  * important streets, so `via verdi 5 milano` did not find the one in Milan
  * (#273). With the words before it, which name the street. Undefined when a
  * street of the town itself is among them, or when the word is in a street's
- * name: `via roma` is asked in every town.
+ * name: `via roma` is asked in every town. A street of the town that has no
+ * word of the name typed does not count: all of Tallinn is found for `harju
+ * tänav tallinn`, because it lies in Harju maakond.
  */
 function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, street: string } | undefined {
   const words = addressWords(reading, search)
@@ -296,12 +298,15 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     const typed = (town: string | undefined): boolean => town === tail
       || (search.prefix !== false && tail.length >= MIN_TOWN_PREFIX && !!town?.startsWith(tail))
     const inName = (name: string): boolean => ` ${name} `.includes(` ${tail}${search.prefix === false ? ' ' : ''}`)
-    if (streets.some(hit => typed(hit.document.locality[0]) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
+    const street = words.slice(0, -n)
+    // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by.
+    const named = (hit: StreetHit): boolean => hit.typos > 0 || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
+    if (streets.some(hit => (typed(hit.document.locality[0]) && named(hit)) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
       return undefined
     for (const hit of streets) {
-      const town = hit.document.locality.slice(1).find(typed)
+      const town = hit.document.locality.find(typed)
       if (town)
-        return { town, street: words.slice(0, -n).join(' ') }
+        return { town, street: street.join(' ') }
     }
   }
   return undefined
@@ -371,7 +376,9 @@ const MAX_REGION_WORDS = 3
  * the engine left words out and has the town, and when the word is whole in a
  * street's name: `springfield main` is Main Street, not Springfield in Maine.
  * A region's code (`chicago il`) is whole as it stands, and the streets found
- * need not be in the town: Illinois has a Chicago Road in many others.
+ * need not be in the town: Illinois has a Chicago Road in many others. Nor for
+ * a name typed twice, the town and its region of the same name (`madrid
+ * madrid`): the streets found are Avenida Madrid in every town but Madrid.
  */
 function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, region: string } | undefined {
   if (reading.houseNumber || reading.postcode)
@@ -380,6 +387,10 @@ function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: r
   const coded = words.length > 1 ? regionOfCode(words.at(-1)!, reading.country) : undefined
   if (coded)
     return { town: words.slice(0, -1).join(' '), region: coded }
+  const half = words.slice(0, words.length / 2).join(' ')
+  // Not where the double name is the name: Baden-Baden, Walla Walla.
+  if (half.length >= MIN_REGION_PREFIX && search.text === `${half} ${half}` && !hits.some(({ document }) => document.name === search.text || !!document.name_alt?.includes(search.text)))
+    return { town: half, region: half }
   if (search.prefix === false)
     return undefined
   const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
@@ -392,6 +403,40 @@ function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: r
     return whole ? undefined : { town, region }
   }
   return undefined
+}
+
+/** Most words of a query that may be the name of a town: `santa cruz de tenerife`, `villeneuve saint georges sur seine`. */
+const MAX_TOWN_WORDS = 5
+
+/**
+ * The query, when it can be a town's whole name and no place of that name was
+ * found (#310): the engine offers the most important of what has the words, and
+ * the streets of Dornbirn all have them, in their town. Not while the last
+ * word is being typed, which nothing found has in full, and with a street type
+ * in it (`spring valley`, `rue de rivoli`) only where a street found lies in a
+ * town called that. Nor when the query is a street found and its town:
+ * `springfield main`.
+ */
+function townNamed(queryText: string, reading: Hypothesis, hits: readonly StreetHit[]): { town: string } | undefined {
+  const words = queryText.split(' ')
+  if (reading.houseNumber || reading.postcode || queryText.length < MIN_TOWN_PREFIX || words.length > MAX_TOWN_WORDS)
+    return undefined
+  const namesOf = ({ document }: StreetHit): string[] => [document.name, ...(document.name_alt ?? [])]
+  if (hits.some(hit => hit.document.kind === 'place' && namesOf(hit).includes(queryText)))
+    return undefined
+  if (hits.some(hit => hit.document.locality.includes(queryText)))
+    return { town: queryText }
+  const types = profileFor(reading.country)?.streetTypes
+  if (words.length > 1 && words.some(word => types?.has(word)))
+    return undefined
+  const isAddress = hits.some(hit => hit.document.locality.some((town) => {
+    const street = queryText.startsWith(`${town} `) ? queryText.slice(town.length + 1) : queryText.endsWith(` ${town}`) ? queryText.slice(0, -town.length - 1) : ''
+    return street && namesOf(hit).some(name => ` ${name} `.includes(` ${street} `))
+  }))
+  if (isAddress)
+    return undefined
+  const last = words.at(-1)!
+  return hits.some(hit => [...namesOf(hit), ...hit.document.locality].some(name => ` ${name} `.includes(` ${last} `))) ? { town: queryText } : undefined
 }
 
 export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
@@ -621,15 +666,16 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
   if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
     const asked = searches.flatMap((search, i) => {
-      const typed = townBeforeRegion(hypotheses[i]!, search, hitLists[i] ?? [])
-      return typed ? [{ i, ...typed, search: { ...search, text: typed.town, kinds: ['place' as const], prefix: false, typos: false, dropTokens: false } }] : []
+      const hits = hitLists[i] ?? []
+      const typed: Array<{ town: string, region?: string } | undefined> = [townBeforeRegion(hypotheses[i]!, search, hits), townNamed(foldText(q), hypotheses[i]!, hits)]
+      return typed.flatMap(name => name ? [{ i, ...name, search: { ...search, text: name.town, fields: ['name' as const, 'name_alt' as const], kinds: ['place' as const], prefix: false, typos: false, dropTokens: false } }] : [])
     })
     if (asked.length) {
       try {
         const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
         asked.forEach(({ i, town, region }, n) => {
           const named = more.hitLists[n]!.filter(({ document }) => (document.name === town || !!document.name_alt?.includes(town))
-            && !!document.region?.some(name => name.startsWith(region)))
+            && (region === undefined || !!document.region?.some(name => name.startsWith(region))))
             // Every word typed is in it, also where the first search had it without its region.
             .map(hit => ({ ...hit, textScore: 1 }))
           const ids = new Set(named.map(hit => hit.document.id))

@@ -152,6 +152,14 @@ describe('a large town typed at the end (#296)', () => {
     expect(chosen('rue de rivoli paris')).toEqual(['FR town'])
   })
 
+  it('is not misled by a name that ends like a street type of another language', () => {
+    expect(queryLanguage(tokenize('avenue bertie albrecht paris'))).toBe('en')
+    expect(queryLanguage(tokenize('boulevard de la sortie lyon'))).not.toBe('fi')
+    // An ending does count where no type is written, or where it is of the same language.
+    expect(queryLanguage(tokenize('mannerheimintie 5 helsinki'))).toBe('fi')
+    expect(queryLanguage(tokenize('hauptstraße am alten weg'))).toBe('de')
+  })
+
   it('takes a French compass word for a sign too, but only with such a town (#250)', () => {
     expect(chosen('sherbrooke ouest montreal')).toEqual(['CA town'])
     expect(chosen('5000 sherbrooke est montréal qc')).toEqual(['CA town'])

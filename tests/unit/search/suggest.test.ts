@@ -24,6 +24,15 @@ beforeAll(async () => {
   await index.activate('sample')
 })
 
+/** As Typesense answers a town's name once the town has many streets: they are more important, and the town is not among the first. */
+function onlyStreetsAtFirst(index: MemoryStreetIndex): void {
+  const search = index.search.bind(index)
+  index.search = async (hypotheses, options) => {
+    const lists = await search(hypotheses, options)
+    return lists.map((list, i) => hypotheses[i]!.kinds?.join() === 'place' ? list : list.filter(hit => hit.document.kind === 'street'))
+  }
+}
+
 const run = (q: string, extra: Partial<GeoParams> = {}, store: ReturnType<typeof sampleStore> | null = sampleStore()) =>
   suggest({ q, params: params(extra) }, { index, store, attribution }, CONFIG)
 
@@ -368,6 +377,34 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('rafína att', 'GR', { types: ['street'] })).toEqual(['mhq:street:9502'])
   })
 
+  it('harju tänav tallinn: the street, though all of Tallinn is in Harju maakond', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, name: string, town: string, importance: number) => ({ ...base, id, name, name_alt: [], country: 'EE', locality: [town.toLowerCase()], region: ['harju maakond'], postcodes: [], importance, display: { street: name, locality: town } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('tallinn')
+    const documents = [...Array.from({ length: 8 }, (_, i) => street(`971${i}`, `linna${i} tn`, 'Tallinn', 900_000 - i)), street('9799', 'harju tn', 'Tallinn', 100)]
+    await index.import('tallinn', documents)
+    await index.activate('tallinn')
+    let searches = 0
+    const search = index.search.bind(index)
+    // Typesense finds every word of the query in any street of the town, one of them in its region, and offers the most important ones.
+    index.search = async (hypotheses, options) => {
+      searches++
+      const lists = await search(hypotheses, options)
+      return lists.map((list, i) => hypotheses[i]!.town || !hypotheses[i]!.text.startsWith('harju')
+        ? list
+        : documents.filter(d => d.id !== '9799').map(document => ({ document, textScore: 1, typos: 0 })))
+    }
+    const first = async (q: string) => {
+      searches = 0
+      return (await suggest({ q, params: params({ countries: ['EE'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    }
+    expect(await first('harju tänav tallinn')).toBe('mhq:street:9799')
+    // A street found by its name needs no second look.
+    expect(await first('linna3 tänav tallinn')).toBe('mhq:street:9713')
+    expect(searches).toBe(1)
+  })
+
   it('finds a number on either stretch of a street that reads the same, and lists the street once (#306)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const stretch = (id: string, lng: number, importance: number) => ({ ...base, id, name: 'e main st', name_alt: ['east main st'], country: 'US', locality: ['sun prairie'], region: ['wi'], postcodes: ['53590'], importance, location: { lat: 43.18, lng }, display: { street: 'East Main Street', locality: 'Sun Prairie', region: 'WI', postcode: '53590' } })
@@ -388,6 +425,66 @@ describe('suggest pipeline (#53)', () => {
     expect(await texts('east main st sun prairie')).toEqual(['East Main Street, Sun Prairie, WI 53590'])
     expect((await texts('4000 east main st sun prairie'))[0]).toBe('4000 East Main Street, Sun Prairie, WI 53590')
     expect((await texts('100 east main st sun prairie'))[0]).toBe('100 East Main Street, Sun Prairie, WI 53590')
+  })
+
+  it('madrid madrid: the town in a region of its name, before the streets (#309)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: [town.toLowerCase()], region: [region], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('double')
+    await index.import('double', [
+      doc('9901', 'place', 'ES', 'madrid', 'Madrid', 'madrid', 300_000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`991${i}`, 'street', 'ES', 'avenida madrid', `Town ${i}`, 'madrid', 700_000 + i)),
+      doc('9902', 'place', 'LI', 'triesen', 'Triesen', 'triesen', 5000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`992${i}`, 'street', 'LI', `gasse${i}`, 'Triesen', 'triesen', 700_000 + i)),
+      doc('9903', 'place', 'DE', 'baden baden', 'Baden-Baden', 'baden wurttemberg', 300_000),
+      doc('9904', 'place', 'DE', 'baden', 'Baden', 'baden wurttemberg', 1000),
+    ])
+    await index.activate('double')
+    onlyStreetsAtFirst(index)
+    const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('madrid madrid', 'ES')).toBe('mhq:place:9901')
+    expect(await first('triesen triesen', 'LI')).toBe('mhq:place:9902')
+    expect(await first('baden-baden', 'DE')).toBe('mhq:place:9903')
+  })
+
+  it('dornbirn: the town typed by its whole name, before the streets that lie in it (#310)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: [town.toLowerCase()], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('towns')
+    await index.import('towns', [
+      doc('8001', 'place', 'AT', 'dornbirn', 'Dornbirn', 540_000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`801${i}`, 'street', 'AT', `gasse${i}`, 'Dornbirn', 700_000 + i)),
+      doc('8002', 'place', 'FR', 'narbonne', 'Narbonne', 540_000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`802${i}`, 'street', 'US', 'narbonne ave', `Town ${i}`, 700_000 + i)),
+      doc('8003', 'place', 'US', 'spring valley', 'Spring Valley', 540_000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`803${i}`, 'street', 'US', `lane${i}`, 'Spring Valley', 700_000 + i)),
+    ])
+    await index.activate('towns')
+    onlyStreetsAtFirst(index)
+    let searches = 0
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => (searches++, search(hypotheses, options))
+    const find = async (q: string, extra: Partial<GeoParams> = {}) => {
+      searches = 0
+      return (await suggest({ q, params: params(extra) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    }
+    expect((await find('Dornbirn', { countries: ['AT'] }))[0]).toBe('mhq:place:8001')
+    expect((await find('spring valley', { countries: ['US'] }))[0]).toBe('mhq:place:8003')
+    // Streets of that very name come first, but never without the town.
+    const narbonne = await find('narbonne')
+    expect(narbonne[0]).toStartWith('mhq:street:802')
+    expect(narbonne[1]).toBe('mhq:place:8002')
+    // A name still being typed asks for no town, nor does an address, nor a search for streets.
+    await find('narbo')
+    expect(searches).toBe(1)
+    await find('gasse3 dornbirn', { countries: ['AT'] })
+    expect(searches).toBe(1)
+    expect(await find('dornbirn', { countries: ['AT'], types: ['street'] })).not.toContain('mhq:place:8001')
+    expect(searches).toBe(1)
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

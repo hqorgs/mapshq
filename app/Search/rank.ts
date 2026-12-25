@@ -232,11 +232,21 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
   return phraseInQuery(words, core.join(' '), 1) ? 'compass' : 'none'
 }
 
-/** Whether a name has a word of the query that says which street it is: not `rue`, `de` or `st`, which thousands have. */
-export function sharesNameWord(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'country'>): boolean {
-  const profile = profileFor(doc.country)
+/** The words that say which street is meant: not `rue`, `de` or `st`, which thousands have. */
+function tellingWords(words: readonly string[], country: string): string[] {
+  const profile = profileFor(country)
   const links = linkWordsOf(profile?.languages ?? [])
-  const telling = words.filter(word => word.length > 1 && !links.has(word) && !profile?.streetTypes.has(word))
+  return words.filter(word => word.length > 1 && !links.has(word) && !profile?.streetTypes.has(word))
+}
+
+/** Whether any of the words says which street is meant. */
+export function hasTellingWord(words: readonly string[], country: string): boolean {
+  return tellingWords(words, country).length > 0
+}
+
+/** Whether a name has a word of the query that says which street it is (`tellingWords`). */
+export function sharesNameWord(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'country'>): boolean {
+  const telling = tellingWords(words, doc.country)
   return [doc.name, ...(doc.name_alt ?? [])].some(name => name.split(' ').some(word => telling.includes(word)))
 }
 
@@ -483,13 +493,13 @@ export function regionOfCode(word: string, country: string): string | undefined 
   return code && profile?.regions[code] ? foldText(profile.regions[code]) : undefined
 }
 
-/** Whether the query is a place's name, however small it is, and the beginning of its region (`rafina att`, #291) or its region's code (`chicago il`). */
+/** Whether the query is a place's name, however small it is, and its region (`triesen triesen`), as far as it is typed (`rafina att`, #291), or its region's code (`chicago il`). */
 function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country'>): boolean {
   return doc.kind === 'place' && [doc.name, ...(doc.name_alt ?? [])].some((name) => {
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
     const coded = rest && regionOfCode(rest, doc.country)
     return (!!coded && !!doc.region?.includes(coded))
-      || (rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region !== rest && region.startsWith(rest)))
+      || (rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region.startsWith(rest)))
   })
 }
 
@@ -559,6 +569,23 @@ function withoutTwins(ranked: readonly RankedCandidate[], limit: number): Ranked
   return kept
 }
 
+/** Whether the query is, in full, the name of a place. */
+const isCalled = (queryText: string, { kind, name, name_alt }: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt'>): boolean =>
+  kind === 'place' && (name === queryText || !!name_alt?.includes(queryText))
+
+/**
+ * The town the query names in full, second at the latest (#310): `narbonne`
+ * offers a Narbonne Avenue first, but never five of them without Narbonne.
+ */
+function withNamedTown(ranked: RankedCandidate[], queryText: string): RankedCandidate[] {
+  const at = ranked.findIndex(({ hit }) => isCalled(queryText, hit.document))
+  if (at < 2)
+    return ranked
+  const town = ranked[at]!
+  town.relevance = ranked[1]!.relevance
+  return [ranked[0]!, town, ...ranked.slice(1, at), ...ranked.slice(at + 1)]
+}
+
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
   const limit = Math.max(0, ctx.limit)
   if (candidates.length === 0 || limit === 0)
@@ -575,7 +602,12 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const hasQuery = words.length > 0
   const queryText = words.join(' ')
   const unfinished = !hasNumber && lastWordUnfinished(queryText, words, candidates)
-  const withStreets = (doc: StreetHit['document']): boolean => doc.kind === 'street' || isPlaceBeforeRegion(queryText, doc) || isNamedCity(queryText, doc) || (unfinished && isCityBeingTyped(queryText, doc))
+  // `baden baden` is Baden-Baden where there is one, not Baden in Baden-Württemberg.
+  const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
+  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : isPlaceBeforeRegion(queryText, doc)
+  /** A street that only lies in the town typed, or has a part of its name, comes after the town. */
+  const isNamedSo = (doc: StreetHit['document']): boolean => [doc.name, ...(doc.name_alt ?? [])].some(name => ` ${name} `.includes(` ${queryText} `))
+  const withStreets = (doc: StreetHit['document']): boolean => isPlaceName ? (doc.kind === 'street' ? isNamedSo(doc) : isNamedCity(queryText, doc)) : doc.kind === 'street' || isBeforeRegion(doc) || isNamedCity(queryText, doc) || (unfinished && isCityBeingTyped(queryText, doc))
   const otherWords = ctx.otherTexts?.map(text => text?.split(' '))
   /** The words a hit has to agree with: the query's, or those of the other spelling that found it. */
   const wordsFor = (hypothesis: number | undefined): readonly string[] => (hypothesis === undefined ? undefined : otherWords?.[hypothesis]) ?? words
@@ -595,7 +627,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (bucket < 0) bucket = 0
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
-    const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
+    const beforeRegion = isPlace && isBeforeRegion(doc)
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
@@ -636,7 +668,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return v
   }
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const sliced = ctx.shown ? withoutTwins(out, limit) : out.length > limit ? out.slice(0, limit) : out
+  const sliced = ctx.shown ? withoutTwins(isPlaceName ? withNamedTown(out, queryText) : out, limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {
       const entry = sliced[i]!
@@ -645,7 +677,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       if (bucket < 0) bucket = 0
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
-      const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
+      const beforeRegion = isPlace && isBeforeRegion(doc)
       const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0

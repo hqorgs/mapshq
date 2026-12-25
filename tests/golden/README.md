@@ -43,8 +43,8 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   answers its town (#264).
 - `de.jsonl`: hand-pinned rows from the full release (#51): a Berlin street found by the city's
   name, since Berlin is a city-state and its streets list a district; and Munich and Cologne by
-  their German and English names (#239). An address in Munich, whose streets the
-  index does not have, answers the city (#269). Below them, 150 sampled addresses like the ones that follow.
+  their German and English names (#239). An address in Munich answers its
+  street, or the city in a release without Bavaria's streets (#269, #309). Below them, 150 sampled addresses like the ones that follow.
 - `at`, `be`, `ca`, `ch`, `de`, `dk`, `ee`, `es`, `fi`, `fo`, `hr`, `is`, `it`, `lt`, `lu`, `lv`, `mx`, `nl`,
   `no`, `pl`, `si`: 150 addresses each, sampled with `buddy maps:golden --country <CC> --sample 150`
   from the release `buddy maps:sample --preset global` builds, which cuts one or two city centres per

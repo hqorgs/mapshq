@@ -126,12 +126,17 @@ const COMPOUND_LANGUAGES: ReadonlyArray<[string, readonly Language[]]> = (() => 
 /** Languages in the order their main country appears in the registry, for breaking ties. */
 const LANGUAGE_ORDER: readonly Language[] = [...new Set(PROFILES.flatMap(p => p.languages))]
 
+/** Least letters of a street type that is a word and not a short form: `st` is also Saint, in `St. Gallerstrasse`. */
+const MIN_WRITTEN_TYPE = 4
+
 /**
  * Which language the street words of the query are in, if any: each
  * street-type form counts for the languages that use it, weighted by how
  * specific it is (`rue` is French only; `pl` is shared by many). A word
  * still being typed counts half. A type the tokenizer takes apart (`c.so`,
- * `p.zza`) counts as the one word it is.
+ * `p.zza`) counts as the one word it is. A word that only ends like a type
+ * says nothing against one written out: `avenue bertie albrecht` is not in
+ * Finnish, whose roads end in `tie`.
  */
 export function queryLanguage(query: TokenizedQuery): Language | undefined {
   let scores: Map<Language, number> | undefined
@@ -144,6 +149,7 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     }
   }
   const tokens = query.tokens
+  const written = tokens.filter(token => token.shape === 'word' && !token.partial && token.text.length >= MIN_WRITTEN_TYPE).flatMap(token => FORM_LANGUAGES.get(token.text) ?? [])
   for (let ti = 0; ti < tokens.length; ti++) {
     const token = tokens[ti]!
     if (token.shape !== 'word')
@@ -172,7 +178,9 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     for (let ci = 0; ci < COMPOUND_LANGUAGES.length; ci++) {
       const entry = COMPOUND_LANGUAGES[ci]!
       if (token.text.length - entry[0].length >= MIN_COMPOUND_STEM && token.text.endsWith(entry[0])) {
-        add(entry[1], weight)
+        const languages = written.length ? entry[1].filter(language => written.includes(language)) : entry[1]
+        if (languages.length)
+          add(languages, weight)
         break
       }
     }

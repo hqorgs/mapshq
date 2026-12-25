@@ -1,5 +1,5 @@
 {"q":"straße des 17. juni berlin","class":"clean","country":"DE","countries":["DE"],"expectText":"Straße des 17. Juni, 10","pinned":true,"asWritten":true}
-{"q":"marienplatz 1 munich","class":"clean","country":"DE","countries":["DE"],"expectText":"Bavaria","pinned":true,"asWritten":true}
+{"q":"marienplatz 1 munich","class":"clean","country":"DE","countries":["DE"],"expectIds":["mhq:street:3871344959766423824","mhq:place:8613287254227375981"],"pinned":true,"asWritten":true}
 {"q":"unter den linden 1 berlin","class":"clean","country":"DE","countries":["DE"],"expectId":"mhq:address:5177301451275480134:1","pinned":true}
 {"q":"münchen","class":"clean","country":"DE","types":["place"],"expectText":"Bavaria","pinned":true,"asWritten":true}
 {"q":"munich","class":"clean","country":"DE","types":["place"],"expectText":"Bavaria","pinned":true,"asWritten":true}
