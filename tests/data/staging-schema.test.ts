@@ -9,6 +9,7 @@ import { checkOvertureSchemaVersion, readMappingSql, resolveSourceSlug, SOURCE_M
 import { overtureAddressesPath } from '../../app/Data/sources/overture'
 import { MixedReleaseError, renderMappingSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { columnProblems, STAGING_COLUMN_NAMES, StagingSchemaError } from '../../app/Data/StagingSchema'
+import { foldText } from '../../app/Search/normalize'
 
 // Each case runs several DuckDB processes.
 setDefaultTimeout(60_000)
@@ -291,6 +292,9 @@ describe('staging schema (#21)', () => {
       ['LUGAR CHOUSELAS, AS - PQ BOLMEN', 'Sober', 'LUGAR AS CHOUSELAS - PQ BOLMEN', null],
       ['CAMINO MORALES, DE LOS (CENERO)', 'Gijón', 'CAMINO DE LOS MORALES (CENERO)', null],
       ['AVENIDA ROBLES DE LOS', 'Torrelodones', 'AVENIDA DE LOS ROBLES', null],
+      ['CALLE LOMA (DE LA)', 'Benahavís', 'CALLE DE LA LOMA', null],
+      ['CALLEJA, CALLEJON SEVILLANAS (DE LAS)', 'Pilas', 'CALLEJON DE LAS SEVILLANAS', 'CALLEJA DE LAS SEVILLANAS'],
+      ['CALLE A (VEGA)', 'Gijón', 'CALLE A (VEGA)', null],
       ['PLAZA RELOJ DEL', 'Estepona', 'PLAZA DEL RELOJ', null],
       ['CALLE UNAMUNO, MIGUEL DE', 'Zaragoza', 'CALLE MIGUEL DE UNAMUNO', null],
       ['DISEMINADOS DISEMINADO P019', 'Casinos', 'DISEMINADO P019', null],
@@ -313,6 +317,34 @@ describe('staging schema (#21)', () => {
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'ES' })
     const rows = await Array.fromAsync(duckdbRows<{ street: string, street_alt: string | null }>(`SELECT street, street_alt FROM (${sql}) ORDER BY source_id`))
     expect(rows.map(row => [row.street, row.street_alt])).toEqual(streets.map(row => [row[2], row[3]]))
+  })
+
+  it('gives Italian names their accents, under the same id', async () => {
+    const file = join(root, 'italy.parquet')
+    const streets: Record<string, string> = {
+      'PIAZZA LIBERTA\'': 'PIAZZA LIBERTÀ',
+      'LOCALITA\' CANNAS DI SOPRA': 'LOCALITÀ CANNAS DI SOPRA',
+      'VIA GIOSUE\' CARDUCCI': 'VIA GIOSUÈ CARDUCCI',
+      'VIA NICOLO` FERRACCIU': 'VIA NICOLÒ FERRACCIU',
+      'VIA FORLI\'': 'VIA FORLÌ',
+      'VIA GESU\'': 'VIA GESÙ',
+      'VIA FABRIZIO DE ANDRE\'': 'VIA FABRIZIO DE ANDRÉ',
+      'VICOLO UNITA` D` ITALIA': 'VICOLO UNITÀ D\'ITALIA',
+      'PIAZZA DELL\'UNIVERSITA\'': 'PIAZZA DELL\'UNIVERSITÀ',
+      'VICOLO SANT` ANTONIO': 'VICOLO SANT\'ANTONIO',
+      'VIA DELL\' AMORE': 'VIA DELL\'AMORE',
+      // These words are shortened and keep their apostrophe.
+      'VIA CA\' DE BO\'': 'VIA CA\' DE BO\'',
+      'VIA DE\' SERENAI': 'VIA DE\' SERENAI',
+      'VIA FRA\' NICOLA': 'VIA FRA\' NICOLA',
+      'LOCALITA\' CASA\' POZZINO': 'LOCALITÀ CASA\' POZZINO',
+      'VIA ROMA': 'VIA ROMA',
+    }
+    await writeOverture(file, Object.keys(streets).map((street, i) => [`i${String(i).padStart(2, '0')}`, 'IT', street, '4', ['Torino'], 'it/countrywide', 7.68, 45.07]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'IT' })
+    const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => row.street)).toEqual(Object.values(streets))
+    expect(Object.entries(streets).filter(([old, now]) => foldText(old) !== foldText(now))).toEqual([])
   })
 
   it('puts a Croatian house number back that was taken from the street name', async () => {

@@ -45,17 +45,23 @@
 -- 49532163; 291,793 rows). It has a street and no number.
 --
 -- Spain's register gives a street's type as a code, and names its streets back to front. `spanish` and the
--- steps after it write about 1.1M of the 15.6M rows of 2026-12-16.0 the way people do:
+-- steps after it write about 1.3M of the 15.6M rows of 2026-12-16.0 the way people do:
 --   * A code with two meanings was written out as both: `ALDEA, ALAMEDA REQUEJO` is the hamlet Requejo.
 --     A calleja is a callejon and a pasaje a pasadizo, so those keep one; the others say nothing certain.
 --   * In the Balearics a street without a known type became a `PUERTO`: 282,610 rows, `PUERTO MANACOR` for
 --     Carrer de Manacor. Most are a carrer, one in seven is not, so the name is shown without a type.
---   * The article comes last, with a comma or without: `CALLE CAÑADA, LA`, `AVENIDA ROBLES DE LOS`. Names are
+--   * The article comes last, after a comma, in brackets or bare: `CALLE CAÑADA, LA`, `CALLE LOMA (DE LA)`,
+--     `AVENIDA ROBLES DE LOS`. Other brackets are places (`(CENERO)`, a parish of Gijón) and stay. Names are
 --     cut at 25 letters, where a last `DE LA` may have lost its noun, so without a comma only shorter ones
 --     turn. A last `A`, `O` or `SA` can be a block or a company and stays.
 --   * Zaragoza and Lugo file people by surname: `CALLE UNAMUNO, MIGUEL DE`.
 --   * A type given twice is one: `DISEMINADOS DISEMINADO P019`.
 -- What was left out is kept in `street_alt`, for search only.
+--
+-- Italy's register types an accent as an apostrophe or a backtick after the letter: `PIAZZA LIBERTA'`,
+-- `LOCALITA' CANNAS`, `VIA NICOLO` FERRACCIU` (1.03M of 26.8M rows). Words of four letters and more get their
+-- accent back; `CA'`, `DE'` and `FRA'` are shortened words that end in an apostrophe. `D' UNGHERIA` is D'Ungheria.
+-- Folding drops accents and apostrophes alike, so the street ids stay.
 --
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
@@ -84,6 +90,8 @@ WITH source AS (
     WHEN address_levels[len(address_levels)].value IN ('Zaragoza', 'Lugo', 'San Mateo de Gállego', 'Quinto', 'Nuez de Ebro', 'Gelsa')
       AND regexp_matches(es.name, '^[^,;()\-]+, \p{L}{3,}( \p{L}+)*$') AND NOT regexp_matches(es.name, ', (LAS|LOS|DEL|DAS|DOS)\b| (GRP|SGR)$')
     THEN regexp_replace(es.name, '^([^,]+), (.+)$', '\2 \1')
+    WHEN regexp_matches(es.name, '^[^()]+ ?\((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|O|A|OS|AS)\)$|^[^()]+ ?\((?:DE|DEL|DA|DO|DAS|DOS)\)$')
+    THEN regexp_replace(es.name, '^([^()]+?) ?\((.+)\)$', '\2 \1')
     WHEN es.name LIKE '%,%'
     THEN replace(regexp_replace(es.name, '^([^,]+), ?((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|LES|ELS|ES|SA|SES|O|A|OS|AS)|DE|DEL|DELS|DES|DA|DO|DAS|DOS|D''|DE L''|L'')( ?- .*| \(.*)?$', '\2 \1\3'), ''' ', '''')
     WHEN length(es.name) < 24 THEN regexp_replace(es.name, '^(.+?) ((?:DE )?(?:LA|EL|LAS|LOS)|DE|DEL|DELS|DES|LES|ELS|SES|DA|DO)$', '\2 \1')
@@ -97,6 +105,15 @@ WITH source AS (
     WHEN es.code = 'CARRER' THEN regexp_replace(es_name, '^(?:(?:de|del|dels|des|en|na) |d['']en |d['']es |d[''])+(.)', '\1', 'i')
     ELSE trim(es.kind || ' ' || es_name) END AS es_street
   FROM turned
+), accented AS (
+  SELECT *, CASE WHEN country = 'IT' AND regexp_matches(street, '[`´’'']')
+    THEN replace(replace(replace(replace(replace(replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(trim(street),
+      '[`´’]', '''', 'g'),
+      '\b(D|L|S|SANT|\p{L}*LL)'' +', '\1''', 'g'),
+      '\b(ANDR|JOS|PERCH|VENTITR)E''( |$)', '\1É\2', 'g'),
+      '(\p{L}{3}[AEIOU])''( |$|[,.\-])', '\1<accent>\2', 'g'),
+      'CASA<accent>', 'CASA'''), 'A<accent>', 'À'), 'E<accent>', 'È'), 'I<accent>', 'Ì'), 'O<accent>', 'Ò'), 'U<accent>', 'Ù') END AS it_street
+  FROM named
 )
 SELECT
   coalesce(
@@ -116,6 +133,7 @@ SELECT
   nullif(trim(postcode), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'ES' THEN nullif(es_street, '')
+    WHEN it_street <> '' THEN it_street
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
       '^((?:old|crowsnest|provincial trunk|\d{4,}) )?(\d+[a-z]?(?:\+\d+[a-z]?)?) (?:hwy|highway)( [nsew])?$', '\1Highway \2\3', 'i'),
@@ -134,4 +152,4 @@ SELECT
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
   CASE WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
-FROM named
+FROM accented
