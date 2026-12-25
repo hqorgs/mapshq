@@ -334,6 +334,16 @@ export interface CanonicalStreet {
 }
 
 /**
+ * A canonical street name without the ordinary word for a street in front, or
+ * undefined where there is none or nothing else: Warsaw registers `ulica
+ * Marszałkowska`, Poznań `Marszałkowska`, and people type the second (#287).
+ */
+export function withoutOpeningType(name: string, profile: CountryProfile): string | undefined {
+  const { openingType } = profile.optionalWords
+  return openingType && name.startsWith(`${openingType} `) ? name.slice(openingType.length + 1) : undefined
+}
+
+/**
  * Index-side street name: the canonical form for `name` plus the forms a
  * prefix search needs in `name_alt` (the name as written, with street types
  * written out, and glued for compound languages), so a query matches

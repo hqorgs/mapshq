@@ -149,3 +149,4 @@
 {"q":"6 ulica profesorska warszawa","class":"clean","country":"PL","expectId":"mhq:address:2839039758503047087:6"}
 {"q":"41 ulica wspólna warszawa","class":"clean","country":"PL","expectId":"mhq:address:3846026271359661844:41"}
 {"q":"1a ulica miedziana warszawa","class":"clean","country":"PL","expectId":"mhq:address:1529356607805643024:1A"}
+{"q":"marszałkowska","class":"clean","country":"PL","countries":["PL"],"expectText":"Marszałkowska, 00-","pinned":true,"asWritten":true}

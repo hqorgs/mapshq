@@ -9,7 +9,7 @@
  */
 
 import { canonicalPostcode } from '../../Data/PostcodePatterns'
-import { canonicalStreet } from '../CountryProfile'
+import { canonicalStreet, withoutOpeningType } from '../CountryProfile'
 import { foldText } from '../normalize'
 import { numberedForms } from '../numberedStreets'
 import { profileFor } from '../profiles'
@@ -35,12 +35,14 @@ export function verifyKeyOf(country: string, postcode: string | null | undefined
 /**
  * Every key the store files an address under: its own, and for a numbered
  * street one per spelling (`5 Avenue` is also asked about as `5th Avenue` and
- * `Fifth Avenue`, #239).
+ * `Fifth Avenue`, #239), and for one registered with `ulica` in front its name
+ * alone (#287).
  */
 export function verifyKeysOf(country: string, postcode: string | null | undefined, street: string | null | undefined): VerifyKey[] {
   const key = verifyKeyOf(country, postcode, street)
   const profile = profileFor(country)
   if (!key || !profile)
     return key ? [key] : []
-  return [key, ...numberedForms(key.name, profile).map(name => ({ postcode: key.postcode, name }))]
+  const short = withoutOpeningType(key.name, profile)
+  return [key, ...[...short ? [short] : [], ...numberedForms(key.name, profile)].map(name => ({ postcode: key.postcode, name }))]
 }
