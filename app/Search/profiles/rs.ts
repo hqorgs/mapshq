@@ -7,6 +7,8 @@ export default defineProfile({
   languages: ['sr'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  // Cadastral municipalities of one town: `Topola (varošica)`, the town, and `Topola (selo)`, its village (#316).
+  townName: name => name.replace(/ \((grad|van grad|varoš|varošica|selo)\)$/i, ''),
   optionalWords: { openingType: 'ul' },
   // The register names the cadastral municipality. These make up the city
   // itself; Surčin, Kaluđerica, Sremčica and the others around it are towns.

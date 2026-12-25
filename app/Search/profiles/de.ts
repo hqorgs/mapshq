@@ -3,6 +3,11 @@ import { defineProfile } from '../CountryProfile'
 /** Berlin and Hamburg are Länder that are each one municipality. */
 const CITY_STATES: Readonly<Record<string, string>> = { BE: 'Berlin', HH: 'Hamburg' }
 
+/** What a register writes after a town's name: `Hannover, Landeshauptstadt`, `Adelebsen, Flecken` (#316). */
+const TITLE = /, ?(\p{Lu}\p{Ll}*(stadt|flecken|bad|gemeinde)|Stadt|St\.|Flecken|Kurort|Kirchspiel)$/u
+/** Two towns have it in front; Stadt Wehlen is called that. */
+const TITLE_FIRST = /^Stadt (?=(Artern|Bleicherode)$)/
+
 /** Germany. */
 export default defineProfile({
   code: 'DE',
@@ -13,7 +18,7 @@ export default defineProfile({
   blockStreets: true,
   cityRegions: CITY_STATES,
   // Berlin's register names the district (`Mitte`) and never the city.
-  townName: (name, within) => CITY_STATES[within?.region ?? ''] ?? name,
+  townName: (name, within) => CITY_STATES[within?.region ?? ''] ?? name.replace(TITLE, '').replace(TITLE_FIRST, ''),
   townNames: {
     Braunschweig: ['Brunswick'],
     Hannover: ['Hanover'],

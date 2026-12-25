@@ -8,6 +8,8 @@ export default defineProfile({
   numberPosition: 'last',
   numberParts: 'point',
   template: '{street} {number} {unit}, {postcode} {city}',
+  // The post's numbered delivery areas: `Lausanne 26`, `Laax GR 2`, `Root D4` (#316).
+  townName: name => name.replace(/ D?\d+$/, ''),
   openingTypes: { r: 'rue' },
   townNames: {
     Basel: ['Basle', 'Bâle'],

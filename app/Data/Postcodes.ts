@@ -46,7 +46,7 @@ import { freshWriter } from './sink'
  * (2: street-only rows, which carry a postcode district and no address, are
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
  * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266;
- * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314).
+ * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314, and a town no register's title, #316).
  */
 export const POSTCODES_VERSION = 9
 

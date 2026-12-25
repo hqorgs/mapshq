@@ -52,6 +52,40 @@ describe('the town names people write (#246)', () => {
     expect(street('DE', 'Hauptstraße', 'Mitte', null, 'SN').shown).toBe('Mitte')
   })
 
+  it('leaves out what registers add to a town (#316)', () => {
+    const names = (country: string, list: string[]): string[] => list.map(name => profileFor(country)!.townName(name))
+    expect(names('DE', ['Hannover, Landeshauptstadt', 'Lübeck, Hansestadt', 'Halle (Saale), Stadt', 'Adelebsen, Flecken', 'Quedlinburg, Welterbestadt', 'Dissen am Teutob.Wald,St.', 'Wangerooge, Nordseebad', 'Stadt Artern']))
+      .toEqual(['Hannover', 'Lübeck', 'Halle (Saale)', 'Adelebsen', 'Quedlinburg', 'Dissen am Teutob.Wald', 'Wangerooge', 'Artern'])
+    const kept = ['Stadt Wehlen', 'Weil der Stadt', 'Gronau (Westf.)', 'Frankfurt (Oder)', 'Burkersdorf, Mulde', 'Bad Arolsen', 'Darmstadt']
+    expect(names('DE', kept)).toEqual(kept)
+    expect(names('IS', ['Selfoss, dreifbýli', 'Akureyri, utan Glerár', 'Reykjavík'])).toEqual(['Selfoss', 'Akureyri', 'Reykjavík'])
+    expect(names('RS', ['Ćuprija (grad)', 'Ćuprija (van Grad)', 'Topola (varošica)', 'Topola (selo)', 'Novi Sad'])).toEqual(['Ćuprija', 'Ćuprija', 'Topola', 'Topola', 'Novi Sad'])
+    expect(names('HR', ['Donje Vratno-dio', 'Sušobreg-dio (Donji Sušobreg)', '12 Vela Luka', '2 Korčula', 'Split'])).toEqual(['Donje Vratno', 'Sušobreg', 'Vela Luka', 'Korčula', 'Split'])
+    expect(names('CH', ['Lausanne 26', 'Laax GR 2', 'Root D4', 'Biel/Bienne', 'Rüthi (Rheintal)'])).toEqual(['Lausanne', 'Laax GR', 'Root', 'Biel/Bienne', 'Rüthi (Rheintal)'])
+
+    const hannover = street('DE', 'Varrelheide', 'Hannover, Landeshauptstadt', null, 'NI')
+    expect(hannover.found).toEqual(expect.arrayContaining(['hannover', 'hannover landeshauptstadt']))
+    expect(hannover.found[0]).toBe('hannover')
+  })
+
+  it('writes an Austrian town as its municipality does (#316)', () => {
+    const shown = (name: string, municipality: string): string => profileFor('AT')!.townName(name, { region: municipality })
+    for (const [name, municipality] of [
+      ['Klagenfurt/Wörthersee', 'Klagenfurt am Wörthersee'], ['Bruck/Mur', 'Bruck an der Mur'], ['St.Veit/Glan', 'St. Veit an der Glan'],
+      ['Ebenthal/Ktn.', 'Ebenthal in Kärnten'], ['Micheldorf/OÖ', 'Micheldorf in Oberösterreich'], ['Buch/T', 'Buch in Tirol'], ['Gerasdorf b.Wien', 'Gerasdorf bei Wien'],
+      ['Wartberg o.d.Aist', 'Wartberg ob der Aist'], ['St.Pölten', 'St. Pölten'], ['Saalfelden/Steinernen Meer', 'Saalfelden am Steinernen Meer'], ['St.Michael/Stmk.', 'Sankt Michael in Obersteiermark'],
+    ] as const)
+      expect(shown(name, municipality)).toBe(municipality)
+    // A place inside another municipality, or in one of the same first name, keeps its own.
+    expect(shown('Thunau/Kamp', 'Gars am Kamp')).toBe('Thunau/Kamp')
+    expect(shown('St.Georgen/Reith', 'St. Georgen am Ybbsfelde')).toBe('St. Georgen/Reith')
+    expect(shown('St.Andrä', 'St. Andrä-Wördern')).toBe('St. Andrä')
+    expect(shown('Mauer b.Amstetten', 'Amstetten')).toBe('Mauer bei Amstetten')
+    expect(shown('Wien', 'Wien')).toBe('Wien')
+    const bruck = street('AT', 'Wiener Straße', 'Bruck/Mur', null, 'Bruck an der Mur')
+    expect(bruck).toEqual({ shown: 'Bruck an der Mur', found: expect.arrayContaining(['bruck an der mur', 'bruck mur']) })
+  })
+
   it('names a postcode\'s town the same way', () => {
     const totals = new AreaTotals()
     totals.add({ n: 3, points: 3, lat: 54.68, lon: 25.28, min_lon: 25.2, min_lat: 54.6, max_lon: 25.3, max_lat: 54.7, localities: [{ name: 'Vilniaus m.', n: 3 }], region: null, source: 'overture-lt' } as never)
