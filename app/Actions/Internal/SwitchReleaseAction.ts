@@ -1,7 +1,8 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { refuseWithoutSecret, switchToPrepared, validRelease } from '../../Data/releaseControl'
+import { refuseWithoutSecret, switchToPrepared } from '../../Data/releaseControl'
 import { PublishError } from '../../Search/publish'
+import { checkInput } from '../../Support/actionInput'
 
 /** `POST /api/internal/release/switch` (#99): switch this box to a release it prepared. 409 when it did not. */
 export default new Action({
@@ -13,9 +14,10 @@ export default new Action({
     const refused = refuseWithoutSecret(request)
     if (refused)
       return refused
-    const release = validRelease(request.get('release'))
-    if (!release)
-      return response.json({ error: 'release is a release id' }, 422)
+    const input = await checkInput<{ release: string }>({ release: request.get('release') }, { release: 'ReleaseId' })
+    if (!input.ok)
+      return response.json({ error: input.message }, 422)
+    const { release } = input.value
     try {
       return response.json(await switchToPrepared(release))
     }
