@@ -23,7 +23,7 @@ describe('production\'s Typesense flags elsewhere (#6, #38)', () => {
     const [out, code] = await Promise.all([new Response(run.stdout).text(), run.exited])
     expect(code).toBe(0)
     expect(out.trim().split('\n')).toEqual(flags)
-  })
+  }, 30_000) // It starts a Bun of its own, which takes over 5 s with nothing cached.
 
   it('starts both the benchmark\'s and the gate\'s engine with them', () => {
     expect(readFileSync(join(ROOT, 'app/Data/bench/localTypesense.ts'), 'utf8')).toContain('...productionTypesenseFlags()')

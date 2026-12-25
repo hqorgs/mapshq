@@ -11,5 +11,5 @@ dependencies:
   sqlite: ^3.47.2
   github.com/mail-os/mail: ^0.3.2
   github.com/p7zip-project/p7zip: ^17.5.0
-  duckdb.org: ^1.4.0
+  duckdb.org: ^1.5.6
   typesense.org: ^30.2.0

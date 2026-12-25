@@ -47,7 +47,7 @@ export const config: PantryConfig = {
     // Not Info-ZIP's unzip: Pantry builds it without ZIP64 support.
     'github.com/p7zip-project/p7zip': '^17.5.0',
     // Benchmarks and the address build query Overture GeoParquet with DuckDB.
-    'duckdb.org': '^1.4.0',
+    'duckdb.org': '^1.5.6',
     // Tier 1 search engine (ADR 0002, 0004); the version ts-cloud provisions in production.
     'typesense.org': '^30.2.0',
     // Craft's SDK is managed as craft-native in package.json. Desktop builds
