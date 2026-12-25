@@ -169,7 +169,7 @@ async function recordSampleCountry(buildId: number, country: string, counts: { a
     places: counts.places,
     postcodes: counts.postcodes,
     interpolated: counts.interpolated,
-    level: coverageLevel(counts),
+    level: coverageLevel(country, counts),
     sources: JSON.stringify(counts.sources),
   }
   const prior = await CountryCoverage.where('index_build_id', buildId).where('country', country).first()

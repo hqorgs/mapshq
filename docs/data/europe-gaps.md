@@ -1,6 +1,6 @@
 # European gap countries: Ireland, Sweden, Hungary, Romania, Bulgaria, Cyprus, Malta (#27)
 
-Eight European launch countries had no address dataset in Overture `2026-11-18.0`. **Greece** has an open one, the Hellenic Cadastre's addresses, and is staged from it ([OpenAddresses in Europe](./openaddresses-europe.md)). The other seven, **Ireland (IE)**, **Sweden (SE)**, **Hungary (HU)**, **Romania (RO)**, **Bulgaria (BG)**, **Cyprus (CY)** and **Malta (MT)**, stay at place level. This document records the national registers looked at for each and why they are not staged.
+Eight European launch countries had no address dataset in Overture `2026-11-18.0`. **Greece** has an open one, the Hellenic Cadastre's addresses, and is staged from it ([OpenAddresses in Europe](./openaddresses-europe.md)). The other seven, **Ireland (IE)**, **Sweden (SE)**, **Hungary (HU)**, **Romania (RO)**, **Bulgaria (BG)**, **Cyprus (CY)** and **Malta (MT)**, stay at place level. In Ireland, Sweden, Hungary, Romania and Bulgaria a build also has the streets and houses where a business has its address ([Streets from business addresses](pipeline.md#streets-from-business-addresses-323)). This document records the national registers looked at for each and why they are not staged.
 
 ## Country-by-country evaluation
 

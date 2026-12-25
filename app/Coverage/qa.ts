@@ -90,7 +90,7 @@ export interface CoverageQaInput {
 export async function runCoverageQa(input: CoverageQaInput): Promise<CoverageQaReport> {
   const codes = Object.keys(input.countries).map(c => c.toUpperCase()).sort()
   const levels: Record<string, CoverageLevel> = {}
-  for (const code of codes) levels[code] = coverageLevel(input.countries[code]!)
+  for (const code of codes) levels[code] = coverageLevel(code, input.countries[code]!)
   const samples = await sampleRoundTrips(input.dir, { levels, count: input.settings.sample, seed: input.settings.seed })
   const countries: CoverageQaCountry[] = []
   const flagged: string[] = []

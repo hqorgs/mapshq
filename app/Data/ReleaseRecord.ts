@@ -106,7 +106,7 @@ export async function recordReleaseBuild(release: string, dir: string, manifest:
       places: counts.places,
       postcodes: counts.postcodes,
       // The level the build reported; from the counts, as the build sets it, when the report has none.
-      level: checked?.level ?? coverageLevel(counts),
+      level: checked?.level ?? coverageLevel(country, counts),
       sources: JSON.stringify(sources.get(country) ?? []),
       ...(checked?.regions?.length ? { regions: JSON.stringify(checked.regions) } : {}),
       ...(checked?.roundTrip ? { roundTrip: JSON.stringify(checked.roundTrip) } : {}),
