@@ -322,7 +322,28 @@ const LINK_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
   nl: ['de', 'den', 'der', 'het', 't', 'van'],
 }
 
+/** The words after which a town's official name says where it lies (`Krems an der Donau`, `Villefranche-sur-Saône`), by language, folded. */
+const TOWN_SITE_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  de: ['am', 'an', 'auf', 'bei', 'im', 'in', 'ob', 'unter', 'vor'],
+  fr: ['de', 'du', 'd', 'en', 'la', 'les', 'sous', 'sur'],
+  it: ['al', 'd', 'del', 'della', 'di', 'in', 'nell', 'sul', 'sulla'],
+  es: ['de', 'del', 'la'],
+  pt: ['da', 'de', 'do'],
+  nl: ['aan', 'bij', 'in', 'op'],
+  en: ['by', 'in', 'le', 'on', 'under', 'upon'],
+  cs: ['na', 'nad', 'pod', 'u', 'v'],
+  sk: ['nad', 'pod', 'pri'],
+  pl: ['nad'],
+  sl: ['na', 'ob', 'pri', 'v'],
+  hr: ['na', 'nad'],
+}
+
 const linkWordSets = new Map<string, ReadonlySet<string>>()
+
+/** Whether `word`, in the name of a town where any of `languages` is spoken, begins what only says where the town lies. */
+export function saysWhereTownLies(word: string, languages: readonly Language[]): boolean {
+  return languages.some(language => !!TOWN_SITE_WORDS[language]?.includes(word))
+}
 
 /** The small words (`LINK_WORDS`) of any of `languages`. */
 export function linkWordsOf(languages: readonly Language[]): ReadonlySet<string> {

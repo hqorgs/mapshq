@@ -40,7 +40,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
+import { goesBy, hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -437,6 +437,9 @@ function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: r
   return undefined
 }
 
+/** Least letters of a word that is looked for as a town although nothing found has it in full. */
+const MIN_WHOLE_TOWN = 5
+
 /** Most words of a query that may be the name of a town: `santa cruz de tenerife`, `villeneuve saint georges sur seine`. */
 const MAX_TOWN_WORDS = 5
 
@@ -447,7 +450,8 @@ const MAX_TOWN_WORDS = 5
  * word is being typed, which nothing found has in full, and with a street type
  * in it (`spring valley`, `rue de rivoli`) only where a street found lies in a
  * town called that. Nor when the query is a street found and its town:
- * `springfield main`.
+ * `springfield main`. Where streets are written in one word, a town's name is
+ * seldom whole in theirs: `kempten` finds Kemptener Straße (#312).
  */
 function townNamed(queryText: string, reading: Hypothesis, hits: readonly StreetHit[]): { town: string } | undefined {
   const words = queryText.split(' ')
@@ -468,6 +472,8 @@ function townNamed(queryText: string, reading: Hypothesis, hits: readonly Street
   if (isAddress)
     return undefined
   const last = words.at(-1)!
+  if (words.length === 1 && last.length >= MIN_WHOLE_TOWN && hits.length && profileFor(reading.country)?.compoundSuffixes.length)
+    return { town: queryText }
   return hits.some(hit => [...namesOf(hit), ...hit.document.locality].some(name => ` ${name} `.includes(` ${last} `))) ? { town: queryText } : undefined
 }
 
@@ -709,7 +715,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       try {
         const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
         asked.forEach(({ i, town, region }, n) => {
-          const named = more.hitLists[n]!.filter(({ document }) => (document.name === town || !!document.name_alt?.includes(town))
+          const named = more.hitLists[n]!.filter(({ document }) => (document.name === town || !!document.name_alt?.includes(town) || goesBy(town, document))
             && (region === undefined || !!document.region?.some(name => name.startsWith(region))))
             // Every word typed is in it, also where the first search had it without its region.
             .map(hit => ({ ...hit, textScore: 1 }))

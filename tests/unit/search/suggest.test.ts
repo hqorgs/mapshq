@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 import { loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { foldText } from '../../../app/Search/normalize'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
@@ -519,6 +520,38 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
     expect(await find('dornbirn', { countries: ['AT'], types: ['street'] })).not.toContain('mhq:place:8001')
     expect(searches).toBe(1)
+  })
+
+  it('krems: the town that goes by the start of its official name, second at the latest (#312)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const town = (id: string, country: string, shown: string, importance = 520_000) => ({ ...base, id, kind: 'place' as const, name: foldText(shown), name_alt: [], country, locality: [], region: [], postcodes: [], importance, addresses: 0, display: { locality: shown } })
+    const streets = (id: string, country: string, shown: string) => Array.from({ length: 6 }, (_, i) => {
+      const { name, alt } = canonicalStreet(shown, profileFor(country)!)
+      return { ...base, id: `${id}${i}`, name, name_alt: alt, country, locality: [`ort ${i}`], region: [], postcodes: [], importance: 700_000 + i, display: { street: shown, locality: `Ort ${i}` } }
+    })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('short')
+    await index.import('short', [
+      town('8201', 'AT', 'Krems an der Donau'), ...streets('821', 'AT', 'Kremser Straße'),
+      town('8202', 'DE', 'Kempten (Allgäu)'), ...streets('822', 'DE', 'Kemptener Straße'),
+      town('8203', 'FR', 'Villefranche-sur-Saône'), town('8204', 'FR', 'Villefranche-de-Rouergue', 510_000), ...streets('823', 'FR', 'Rue Villefranche'),
+      town('8205', 'GB', 'Stratford-upon-Avon'), ...streets('825', 'GB', 'Stratford Avenue'),
+      // A village of just that name does not hide the town, nor a small town the city.
+      town('8206', 'DE', 'Rothenburg ob der Tauber'), town('8207', 'DE', 'Rothenburg', 400_000), ...streets('827', 'DE', 'Rothenburg Straße'),
+      town('8208', 'ES', 'Palma', 640_000), town('8209', 'ES', 'Palma del Río'), ...streets('828', 'ES', 'Calle Palma'),
+      // Its name goes on in another way: that is another name.
+      town('8210', 'US', 'Spring Valley'), ...streets('829', 'US', 'Spring Street'),
+    ])
+    await index.activate('short')
+    onlyStreetsAtFirst(index)
+    const find = async (q: string, country: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [['krems', 'AT', '8201'], ['Kempten', 'DE', '8202'], ['villefranche', 'FR', '8203'], ['stratford', 'GB', '8205'], ['rothenburg', 'DE', '8206']] as const)
+      expect([q, (await find(q, country)).slice(0, 2).includes(`mhq:place:${id}`)]).toEqual([q, true])
+    const palma = await find('palma', 'ES')
+    expect(palma[0]).toBe('mhq:place:8208')
+    expect(palma[1]).not.toBe('mhq:place:8209')
+    expect((await find('spring', 'US')).slice(0, 3)).not.toContain('mhq:place:8210')
+    expect(await find('stratford', 'GB', { types: ['street'] })).not.toContain('mhq:place:8205')
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

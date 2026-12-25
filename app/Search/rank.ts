@@ -33,7 +33,7 @@ import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
-import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies } from './profiles/languages'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -591,11 +591,34 @@ const isCalled = (queryText: string, { kind, name, name_alt }: Pick<StreetHit['d
   kind === 'place' && (name === queryText || !!name_alt?.includes(queryText))
 
 /**
+ * Whether the query is what people call a town whose official name adds where
+ * it lies (#312): `krems` is Krems an der Donau and `kempten` Kempten (Allgäu),
+ * but `spring` is not Spring Valley.
+ */
+export function goesBy(queryText: string, { kind, name, name_alt, country, display }: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'country' | 'display'>): boolean {
+  if (kind !== 'place')
+    return false
+  const [shown, inBrackets] = (display?.locality ?? '').split('(')
+  if (inBrackets && foldText(shown!) === queryText)
+    return true
+  const languages = profileFor(country)?.languages ?? []
+  return [name, ...(name_alt ?? [])].some(full => full.startsWith(`${queryText} `) && saysWhereTownLies(full.slice(queryText.length + 1).split(' ')[0]!, languages))
+}
+
+/**
  * The town the query names in full, second at the latest (#310): `narbonne`
- * offers a Narbonne Avenue first, but never five of them without Narbonne.
+ * offers a Narbonne Avenue first, but never five of them without Narbonne. So
+ * is one that goes by that name, unless a larger one has it in full (#312).
  */
 function withNamedTown(ranked: RankedCandidate[], queryText: string): RankedCandidate[] {
-  const at = ranked.findIndex(({ hit }) => isCalled(queryText, hit.document))
+  const called = ranked.find(({ hit }) => isCalled(queryText, hit.document))
+  const known = ranked.find(({ hit }) => goesBy(queryText, hit.document))
+  const lifted = called ? secondAtLatest(ranked, called) : ranked
+  return known && (!called || known.hit.document.importance > called.hit.document.importance) ? secondAtLatest(lifted, known) : lifted
+}
+
+function secondAtLatest(ranked: RankedCandidate[], entry: RankedCandidate): RankedCandidate[] {
+  const at = ranked.indexOf(entry)
   if (at < 2)
     return ranked
   const town = ranked[at]!
@@ -688,7 +711,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return v
   }
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const sliced = ctx.shown ? withoutTwins(isPlaceName ? withNamedTown(out, queryText) : out, limit) : out.length > limit ? out.slice(0, limit) : out
+  const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText), limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {
       const entry = sliced[i]!
