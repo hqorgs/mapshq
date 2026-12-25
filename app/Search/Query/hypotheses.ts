@@ -131,6 +131,19 @@ const LANGUAGE_ORDER: readonly Language[] = [...new Set(PROFILES.flatMap(p => p.
 /** Least letters of a street type that is a word and not a short form: `st` is also Saint, in `St. Gallerstrasse`. */
 const MIN_WRITTEN_TYPE = 4
 
+/** Those of `languages` that have every small word from token `at` on: French, Spanish and Portuguese for `de`, Spanish alone for `de los`. */
+function linkedLanguages(languages: readonly Language[], tokens: TokenizedQuery['tokens'], at: number): readonly Language[] {
+  let linked: readonly Language[] = []
+  for (let i = at; i < tokens.length; i++) {
+    const { shape, partial, text } = tokens[i]!
+    const left = shape === 'word' && !partial ? (i === at ? languages : linked).filter(language => linkWordsOf([language]).has(text)) : []
+    if (!left.length)
+      break
+    linked = left
+  }
+  return linked
+}
+
 /**
  * Which language the street words of the query are in, if any: each
  * street-type form counts for the languages that use it, weighted by how
@@ -139,8 +152,8 @@ const MIN_WRITTEN_TYPE = 4
  * `p.zza`) counts as the one word it is. A word that only ends like a type
  * says nothing against one written out: `avenue bertie albrecht` is not in
  * Finnish, whose roads end in `tie`. The small word after a type tells its
- * languages apart: `avenue des champs elysees` is not English, and `avenida
- * da` is Portuguese (#313).
+ * languages apart: `avenue des champs elysees` is not English, `avenida da`
+ * is Portuguese (#313), and `av. de los` is Spanish (#325).
  */
 export function queryLanguage(query: TokenizedQuery): Language | undefined {
   let scores: Map<Language, number> | undefined
@@ -175,7 +188,7 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     if (languages) {
       // A letter is a weaker sign than a word: `avenue c` is not Slovenian.
       add(languages, token.text.length === 1 ? weight / 2 : weight)
-      const linked = next?.shape === 'word' && !next.partial ? languages.filter(language => linkWordsOf([language]).has(next.text)) : []
+      const linked = linkedLanguages(languages, tokens, ti + 1)
       if (linked.length)
         add(linked, weight / 2)
       continue

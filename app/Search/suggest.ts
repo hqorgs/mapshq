@@ -32,6 +32,7 @@ import { formatResults } from './format'
 import { resolveLocation } from './location'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
+import { linkWordsOf } from './profiles/languages'
 import { numberOnStreet } from './Query/classify'
 import { buildHypotheses } from './Query/hypotheses'
 import { namedHouses, villagesTyped } from './Query/namedHouse'
@@ -205,6 +206,24 @@ function missingPostcode(hit: StreetHit, reading: Hypothesis): StreetHit {
 /** The words of a reading that may name its street and town: all but its postcode. */
 function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
   return search.text.split(' ').filter(word => word !== reading.postcodeWord)
+}
+
+/** The hits without a document's second one. */
+function distinctHits(hits: readonly StreetHit[]): StreetHit[] {
+  const ids = new Set<string>()
+  return hits.filter(({ document }) => !ids.has(document.id) && !!ids.add(document.id))
+}
+
+/**
+ * The text of a search without the small words of the country's languages, for
+ * a street typed with one it does not have. The first word and the one being
+ * typed stay. Undefined when it has none, or nothing would be left to go by.
+ */
+function withoutLinkWords(search: StreetHypothesis, country: string): string | undefined {
+  const links = linkWordsOf(profileFor(country)?.languages ?? [])
+  const words = search.text.split(' ')
+  const left = words.filter((word, i) => i === 0 || (search.prefix !== false && i === words.length - 1) || !links.has(word))
+  return left.length > 1 && left.length < words.length ? left.join(' ') : undefined
 }
 
 /** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
@@ -683,15 +702,24 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // common words of all countries, so ask again where the street's language is
   // spoken (#320: `via di mone tarpeo roma`). Of the streets elsewhere, only
   // those in the town typed are left: `roberta hira iela` is no Rue Jean Robert
-  // Hira, while Santa Barbara has a Calle Real.
+  // Hira, while Santa Barbara has a Calle Real. And ask without the small words:
+  // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325).
   const { spokenIn } = hypotheses[0]!
-  if (!tier1Result.degraded && spokenIn && hitLists.every(list => list.every(hit => hit.droppedTokens))) {
+  const again = !tier1Result.degraded && hitLists.every(list => list.every(hit => hit.droppedTokens))
+    ? searches.flatMap((typed, i) => {
+        const search = spokenIn ? { ...typed, countries: spokenIn } : typed
+        const text = withoutLinkWords(typed, hypotheses[i]!.country)
+        return [...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn ? [{ i, search }] : [])]
+      })
+    : []
+  if (again.length) {
     try {
-      const there = await searchTier1(deps, searches.map(search => ({ ...search, countries: spokenIn })), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-      hitLists = marked(there.hitLists).map((list, i) => {
-        const ids = new Set(list.map(hit => hit.document.id))
+      const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+      const lists = marked(hypotheses.map((_, i) => distinctHits(there.hitLists.filter((_, n) => again[n]!.i === i).flat())))
+      hitLists = hitLists.map((before, i) => {
+        const list = lists[i]!
         const words = addressWords(hypotheses[i]!, searches[i]!)
-        return [...list, ...hitLists[i]!.filter(hit => !ids.has(hit.document.id) && (!list.length || isWhereTyped(hit, words, searches[i]!.prefix !== false)))]
+        return distinctHits([...list, ...before.filter(hit => !spokenIn || !list.length || isWhereTyped(hit, words, searches[i]!.prefix !== false))])
       })
       townsDegraded = there.degraded
     }

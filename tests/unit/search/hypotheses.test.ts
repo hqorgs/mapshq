@@ -81,6 +81,8 @@ describe('country selection order', () => {
     expect(['avenue des champs élysées 50', 'place de la concorde', "place d'armes 3", 'boulevard de waterloo 10'].map(language)).toEqual(['fr', 'fr', 'fr', 'fr'])
     expect(['avenida da liberdade 10', 'avenida dos aliados', 'avenida de la constitución 3', 'plaza del sol'].map(language)).toEqual(['pt', 'pt', 'es', 'es'])
     expect(['avenue of the americas', 'avenue a', 'park avenue', 'place'].map(language)).toEqual(['en', 'en', 'en', 'en'])
+    // All of them count, not only the first (#325).
+    expect(['av. de los insurgentes sur 1602', 'av de las américas', 'av. de la grande armée'].map(language)).toEqual(['es', 'es', 'fr'])
     // So the postcode and the number are told apart.
     expect(buildHypotheses(tokenize('75008 avenue des champs élysées 50'))[0]).toMatchObject({ country: 'FR', postcode: '75008', houseNumber: { number: '50' } })
   })

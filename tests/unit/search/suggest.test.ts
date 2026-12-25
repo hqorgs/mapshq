@@ -369,6 +369,37 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('54 ulic polna warszawa'))[0]).toBe('mhq:street:9507')
   })
 
+  it('av. de los insurgentes sur: finds a street typed with a small word too many (#325)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: kind === 'street' ? [foldText(town)] : [], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('links')
+    await index.import('links', [
+      doc('9601', 'place', 'MX', 'ciudad insurgentes', 'Ciudad Insurgentes', 500_000),
+      doc('9602', 'street', 'MX', 'ave insurgentes sur', 'Ciudad de México', 700_000),
+      doc('9603', 'street', 'MX', 'ave de los insurgentes', 'Irapuato', 600_000),
+      doc('9604', 'place', 'FR', 'paris', 'Paris', 990_000),
+      doc('9605', 'street', 'FR', 'rue de rivoli', 'Paris', 700_000),
+      doc('9606', 'street', 'FR', 'rue de la paix', 'Paris', 700_000),
+    ])
+    await index.activate('links')
+    const asked: string[] = []
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.text))
+      return search(hypotheses, options)
+    }
+    const find = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('av. de los insurgentes sur 1602'))[0]).toBe('mhq:street:9602')
+    expect((await find('av. de los insurgentes sur 1602', { countries: ['MX'] }))[0]).toBe('mhq:street:9602')
+    expect((await find('rue de la rivoli paris', { countries: ['FR'] }))[0]).toBe('mhq:street:9605')
+    asked.length = 0
+    // Found as typed: nothing more is asked.
+    expect(await find('rue de la paix paris', { countries: ['FR'] })).toEqual(['mhq:street:9606'])
+    expect(asked).toEqual(['rue de la paix paris'])
+  })
+
   it('rue sherbrooke est montréal: Montréal read by the rules of Canada, not France (#296)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', name: string, town: string, folded: string, importance: number) =>

@@ -178,6 +178,8 @@ const checks: Check[] = [
   [324, 'sheppard avenue east toronto', 'ca', /^Sheppard Ave E, (North York|Scarborough|Toronto)/i],
   [324, 'march road ottawa', 'ca', /^March Rd, Kanata/i],
   [324, 'portland street halifax', 'ca', /^Portland St, (Dartmouth|Halifax)/i],
+  [325, 'av. de los insurgentes sur 1602', '', /^Avenida Insurgentes Sur 1602, .*Ciudad de México/i],
+  [325, 'rue de la rivoli paris', 'fr', /^Rue de Rivoli, .*Paris/i],
   [320, '1 roberta hira iela rīga', '', /^Roberta Hirša iela 1, Rīga/],
   [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]
