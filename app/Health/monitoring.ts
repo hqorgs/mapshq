@@ -86,6 +86,8 @@ export interface SearchProbeReport {
   /** Server time of the search, in milliseconds. */
   ms: number
   budgetMs: number
+  /** Took longer than `budgetMs`. Reported, never a failure: people got their answer. */
+  slow: boolean
   /** Why it is not ok; empty when it is. */
   reason: string
 }
@@ -111,14 +113,18 @@ export interface SearchProbeOptions {
 /**
  * `GET /api/health/search/<region>`: one known query through the search
  * pipeline. Ok only when its expected result is in the top `maxRank` (3
- * unless the query says otherwise) and the search took no longer than the
- * budget. A 200 with the wrong answer is exactly what this is here to catch.
+ * unless the query says otherwise). A 200 with the wrong answer is exactly
+ * what this is here to catch. A right answer that took longer than the budget
+ * is `slow`, not down: StatusHQ shows a 503 to customers as an outage, and
+ * lasting slowness has its own alert, on what visitors waited (`mapshq.slo`).
+ * A search that fails is tried once more, so one that ran out of time beside a
+ * costly one is not an outage either (#262).
  */
 export async function searchProbe(region: string, options: SearchProbeOptions = {}): Promise<SearchProbeReport> {
   const queries = options.queries ?? config.mapshq.monitoring.queries[region] ?? []
   const budgetMs = options.budgetMs ?? Number(config.mapshq.monitoring.budgetMs)
   if (!queries.length)
-    return { ok: false, region, q: '', expected: '', rank: null, maxRank: 0, ms: 0, budgetMs, reason: `No monitoring queries are configured for ${region}.` }
+    return { ok: false, region, q: '', expected: '', rank: null, maxRank: 0, ms: 0, budgetMs, slow: false, reason: `No monitoring queries are configured for ${region}.` }
 
   const query = queryAt(queries, options.now ?? new Date())
   const maxRank = query.maxRank ?? 3
@@ -127,21 +133,18 @@ export async function searchProbe(region: string, options: SearchProbeOptions = 
   const base = { region, q: query.q, expected, maxRank, budgetMs }
   try {
     const search = options.search ?? await localSearch()
+    const ask = () => search({ q: query.q, ...(query.countries ? { countries: query.countries } : {}), ...(query.proximity ? { proximity: query.proximity } : {}) })
     const started = clock()
-    const hits = await search({ q: query.q, ...(query.countries ? { countries: query.countries } : {}), ...(query.proximity ? { proximity: query.proximity } : {}) })
+    const hits = await ask().catch(ask)
     const ms = Math.round((clock() - started) * 10) / 10
     const rank = rankOf(hits, { ...query, class: 'clean', country: query.countries?.[0] ?? '' })
-    const reasons: string[] = []
-    if (rank === null)
-      reasons.push(`"${expected}" is not among the ${hits.length} results`)
-    else if (rank > maxRank)
-      reasons.push(`"${expected}" came back at rank ${rank}, below the top ${maxRank}`)
-    if (ms > budgetMs)
-      reasons.push(`the search took ${ms} ms, over the ${budgetMs} ms budget`)
-    return { ...base, ok: reasons.length === 0, rank, ms, reason: reasons.join('; ') }
+    const reason = rank === null
+      ? `"${expected}" is not among the ${hits.length} results`
+      : rank > maxRank ? `"${expected}" came back at rank ${rank}, below the top ${maxRank}` : ''
+    return { ...base, ok: !reason, rank, ms, slow: ms > budgetMs, reason }
   }
   catch (error) {
-    return { ...base, ok: false, rank: null, ms: 0, reason: `search failed: ${error instanceof Error ? error.message : String(error)}` }
+    return { ...base, ok: false, rank: null, ms: 0, slow: false, reason: `search failed: ${error instanceof Error ? error.message : String(error)}` }
   }
 }
 

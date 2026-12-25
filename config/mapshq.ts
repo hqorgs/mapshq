@@ -108,8 +108,9 @@ const mapshq = {
    *   country; 503 with no release, or one older than `refresh.staleDays`.
    * - `GET /api/health/search/<region>`: one of `queries[region]` in turn
    *   through the search pipeline; 503 unless its expected result is in the
-   *   top `maxRank` (default 3) within `budgetMs`. One route per region, so
-   *   probes from North America and Europe report separately.
+   *   top `maxRank` (default 3). Over `budgetMs` it is reported as `slow`,
+   *   not as down. One route per region, so probes from North America and
+   *   Europe report separately.
    * - `GET /api/health/tiles`: the latest tile check (#170); 503 when it found
    *   the tiles failed or stale, or when no check ran in
    *   `tileCheckMaxAgeMinutes`.

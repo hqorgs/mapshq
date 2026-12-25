@@ -147,11 +147,25 @@ describe('synthetic checks for StatusHQ (#107)', () => {
       expect(lenient.ok).toBe(true)
     })
 
-    it('fails when the right answer is too slow', async () => {
+    it('says when the right answer was slow, which is not an outage (#262)', async () => {
       const { search, clock } = fakeSearch(['12 Rue Jadin'], 250)
       const report = await searchProbe('eu', { queries: [QUERY], search, clock, budgetMs: 120 })
-      expect(report).toMatchObject({ ok: false, rank: 1, ms: 250 })
-      expect(report.reason).toBe('the search took 250 ms, over the 120 ms budget')
+      expect(report).toMatchObject({ ok: true, slow: true, rank: 1, ms: 250, reason: '' })
+      expect(healthResponse(report).status).toBe(200)
+      expect((await searchProbe('eu', { queries: [QUERY], ...fakeSearch(['12 Rue Jadin'], 120), budgetMs: 120 })).slow).toBe(false)
+    })
+
+    it('tries a search that failed once more, and only once (#262)', async () => {
+      let asked = 0
+      const failing = (times: number): GoldenSearch => async () => {
+        if (asked++ < times) throw new Error('Search did not answer in time')
+        return [{ id: '1', text: '12 Rue Jadin' }]
+      }
+      expect(await searchProbe('eu', { queries: [QUERY], search: failing(1) })).toMatchObject({ ok: true, rank: 1 })
+      expect(asked).toBe(2)
+      asked = 0
+      expect(await searchProbe('eu', { queries: [QUERY], search: failing(5) })).toMatchObject({ ok: false, reason: 'search failed: Search did not answer in time' })
+      expect(asked).toBe(2)
     })
 
     it('fails when the search throws, or when the region has no queries', async () => {

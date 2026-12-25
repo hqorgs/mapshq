@@ -977,7 +977,7 @@ const envSchema = defineEnv({
     default: 60,
   },
 
-  // Server-time budget of the search health checks StatusHQ polls (#107, config/mapshq.ts `monitoring`).
+  // Server time above which the search health checks StatusHQ polls report `slow` (#107, config/mapshq.ts `monitoring`).
   MAPS_MONITORING_BUDGET_MS: {
     validation: schema.number(),
     default: 120,
