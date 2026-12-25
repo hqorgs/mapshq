@@ -159,6 +159,12 @@ describe('query-side canonicalization', () => {
     expect(text('MX', 'c. madero 10 puebla')).toBe('calle madero puebla')
     expect(text('IT', 'v. dante 7 milano')).toBe('via dante milano')
     expect(text('ES', 'passeig de gracia 43 barcelona')).toBe('po gracia barcelona')
+    expect(text('ES', 'paseo de la castellana 100 madrid')).toBe('po castellana madrid')
+    expect(text('ES', 'la rambla 50 barcelona')).toBe('rambla barcelona')
+    expect(text('ES', 'ronda de la universitat 10 barcelona')).toBe('rda universitat barcelona')
+    expect(text('ES', 'la rambla barc')).toBe('rambla barc')
+    expect(text('ES', 'la cor')).toBe('la cor')
+    expect(text('ES', 'la ')).toBe('la')
     expect(text('PL', 'ul. florianska 10 krakow')).toBe('florianska krakow')
     expect(text('CA', '1000 rue sherbrooke ouest montreal')).toBe('rue sherbrooke o montreal')
     // A letter inside the line, a word still being typed, and a type alone stay.

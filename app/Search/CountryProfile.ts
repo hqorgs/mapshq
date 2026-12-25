@@ -72,10 +72,11 @@ export interface CountryProfile {
   /**
    * Words a query may have and the register leave out, so a search does not
    * ask for them: the `de` of `Passeig de Gràcia` (registered `PASEO GRACIA`)
-   * anywhere before the word being typed, and the ordinary word for a street
-   * (`ul.`) where it opens the line.
+   * anywhere before the word being typed, the article of `Paseo de la
+   * Castellana` (`PASEO CASTELLANA`) there and at the start of the line
+   * (#278), and the ordinary word for a street (`ul.`) where it opens the line.
    */
-  readonly optionalWords: { readonly between: ReadonlySet<string>, readonly openingType?: string }
+  readonly optionalWords: { readonly between: ReadonlySet<string>, readonly articles: ReadonlySet<string>, readonly openingType?: string }
   /**
    * Regions that are one city, such as a city-state: region code or name (upper case)
    * to the city's name. Every street in such a region lies in that city, so
@@ -146,7 +147,7 @@ export interface ProfileDefinition {
   /** See `CountryProfile.openingTypes`. */
   openingTypes?: Record<string, string>
   /** See `CountryProfile.optionalWords`. */
-  optionalWords?: { between?: string[], openingType?: string }
+  optionalWords?: { between?: string[], articles?: string[], openingType?: string }
   /** See `CountryProfile.cityRegions`. */
   cityRegions?: Record<string, string>
   /** See `CityDistricts`. */
@@ -236,7 +237,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     townNames: new Map(Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))),
     blockStreets: def.blockStreets ?? false,
     openingTypes: new Map(Object.entries(def.openingTypes ?? {})),
-    optionalWords: { between: new Set(def.optionalWords?.between ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
+    optionalWords: { between: new Set(def.optionalWords?.between ?? []), articles: new Set(def.optionalWords?.articles ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
     townName: def.townName ?? (name => name),

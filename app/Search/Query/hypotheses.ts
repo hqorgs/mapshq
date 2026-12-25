@@ -378,7 +378,8 @@ function hypothesisFrom(
     }
     else if ((best.class === 'word' || best.class === 'streetType') && !token.partial) {
       const word = best.value ?? token.text
-      if (words.length ? profile.optionalWords.between.has(word) : best.class === 'streetType' && word === profile.optionalWords.openingType)
+      const { between, articles, openingType } = profile.optionalWords
+      if (articles.has(word) || (words.length ? between.has(word) : best.class === 'streetType' && word === openingType))
         optional.add(words.length)
       words.push(word)
     }
@@ -388,6 +389,9 @@ function hypothesisFrom(
     lastInText = token
   }
 
+  // `la cor` is all there is to go by while the word is being typed.
+  if (lastInText?.partial && words.length - optional.size === 1)
+    optional.clear()
   const asked = words.filter((_, i) => !optional.has(i))
   const search: StreetHypothesis = {
     // Never down to nothing: `ul ` alone is still a search.
