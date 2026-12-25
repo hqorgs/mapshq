@@ -37,13 +37,13 @@
  * are read in order, so the documents still come out sorted by id.
  */
 
-import type { CityDistricts, CountryProfile } from '../Search/CountryProfile'
+import type { CountryProfile } from '../Search/CountryProfile'
 import type { StreetImportDocument } from './StreetDocument'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
 import { streetDocumentProblems } from './StreetDocument'
-import { canonicalStreet, placeNameForms, withoutOpeningType } from '../Search/CountryProfile'
+import { canonicalStreet, inCityBox, placeNameForms, withoutOpeningType } from '../Search/CountryProfile'
 import { displayCase } from '../Search/displayCase'
 import { numberedForms } from '../Search/numberedStreets'
 import { princelyForms } from '../Search/princelyStreets'
@@ -61,8 +61,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290). */
-export const CLUSTERING_VERSION = 21
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290; 22: a street in Cancún and other Mexican cities is not shown under its municipality, #299). */
+export const CLUSTERING_VERSION = 22
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -472,18 +472,13 @@ function cityOfRegion(row: Pick<DocumentRow, 'region' | 'regions'>, profile: Cou
   return [...cities]
 }
 
-function within(box: CityDistricts['box'], point: { lat: number, lon: number }): boolean {
-  const [west, south, east, north] = box
-  return point.lon >= west && point.lon <= east && point.lat >= south && point.lat <= north
-}
-
 /** The names of a city known here only by its districts (`CountryProfile.cityDistricts`), for a street in one. */
 function cityOfDistrict(row: Pick<DocumentRow, 'locality' | 'localities' | 'lat' | 'lon'>, profile: CountryProfile | undefined): string[] {
   if (!profile?.cityDistricts.length)
     return []
   const places = new Set([row.locality, ...(row.localities ?? [])].filter(v => v !== null).map(foldText))
   return profile.cityDistricts
-    .filter(city => within(city.box, row) && city.districts.some(district => places.has(foldText(district))))
+    .filter(city => inCityBox(city, row) && city.districts.some(district => places.has(foldText(district))))
     .flatMap(city => city.names)
 }
 
@@ -512,7 +507,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   const village = display === ''
   // A source that names no city at all: the municipality the street's points lie in (#29).
   const registered = row.locality ?? row.postal_cities?.[0] ?? row.municipalities?.[0] ?? ''
-  const townName = (place: string): string => profile?.townName(place, { district: row.districts?.[0], region: row.region }) ?? place
+  const townName = (place: string): string => profile?.townName(place, { district: row.districts?.[0], region: row.region, at: row }) ?? place
   const dLocality = townName(registered)
   let name: string
   let alt: string[]

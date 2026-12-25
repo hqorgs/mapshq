@@ -163,6 +163,31 @@ describe('a city known only by its districts (production: "makedonska 30 beograd
   })
 })
 
+describe('a city its register gives by the municipality only (production: "avenida tulum cancún", #299)', () => {
+  const row = (locality: string, lat: number, lon: number) => ({
+    id: '44', country: 'MX', street: 'AVENIDA TULUM', locality, region: 'Quintana Roo', postcode: '77500',
+    localities: [locality], postal_cities: null, districts: null, regions: null, postcodes: ['77500'],
+    n_addr: 40, lat, lon, min_lon: lon - 0.01, min_lat: lat - 0.01, max_lon: lon + 0.01, max_lat: lat + 0.01, locality_addresses: 4000, source: 'overture-mx',
+  })
+
+  it('shows Cancún for a street there, and still lists Benito Juárez', () => {
+    const doc = toDocument(row('Benito Juárez', 21.162, -86.827))
+    expect(doc.d_locality).toBe('Cancún')
+    expect(doc.locality).toEqual(['cancun', 'benito juarez'])
+  })
+
+  it('leaves another Benito Juárez, and a village outside the city, alone', () => {
+    // The borough of Mexico City, and Leona Vicario in Cancún's own municipality.
+    expect(toDocument(row('Benito Juárez', 19.38, -99.16))).toMatchObject({ d_locality: 'Benito Juárez', locality: ['benito juarez'] })
+    expect(toDocument(row('Benito Juárez', 20.989, -87.202)).d_locality).toBe('Benito Juárez')
+  })
+
+  it('tells the two cities of Los Cabos apart', () => {
+    expect(toDocument(row('Los Cabos', 22.89, -109.91)).d_locality).toBe('Cabo San Lucas')
+    expect(toDocument(row('Los Cabos', 23.06, -109.7)).d_locality).toBe('San José del Cabo')
+  })
+})
+
 describe('the locality table and clustering (#29)', () => {
   let root: string
   let zip: string

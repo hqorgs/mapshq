@@ -27,6 +27,8 @@ export type NumberPosition = 'first' | 'last'
 export interface TownWithin {
   district?: string | null
   region?: string | null
+  /** Where the street is, for a register that names a city's district or municipality (`CityDistricts.isTown`). */
+  at?: { lat: number, lon: number }
 }
 
 export interface CountryProfile {
@@ -147,6 +149,31 @@ export interface CityDistricts {
   readonly districts: readonly string[]
   /** West, south, east, north, in degrees. */
   readonly box: readonly [number, number, number, number]
+  /**
+   * The first of `names` is the town of an address there, as people and the
+   * post write it: Cancún, which Mexico's register gives by its municipality,
+   * Benito Juárez (#299). Belgrade's addresses do name the district.
+   */
+  readonly isTown?: boolean
+}
+
+/** Whether a point lies in a city's box. */
+export function inCityBox(city: CityDistricts, point: { lat: number, lon: number }): boolean {
+  const [west, south, east, north] = city.box
+  return point.lon >= west && point.lon <= east && point.lat >= south && point.lat <= north
+}
+
+/** `CountryProfile.townName`, with the city that the place is a municipality of put first. */
+function townNameOf(def: ProfileDefinition): CountryProfile['townName'] {
+  const written = def.townName ?? (name => name)
+  const cities = (def.cityDistricts ?? []).filter(city => city.isTown).map(city => ({ city, districts: new Set(city.districts.map(foldText)) }))
+  if (!cities.length)
+    return written
+  return (name, within) => {
+    const at = within?.at
+    const found = at && cities.find(({ city, districts }) => inCityBox(city, at) && districts.has(foldText(name)))
+    return found ? found.city.names[0]! : written(name, within)
+  }
 }
 
 export interface ProfileDefinition {
@@ -270,7 +297,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
     districtIsPlace: def.districtIsPlace ?? true,
-    townName: def.townName ?? (name => name),
+    townName: townNameOf(def),
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
     codeFollowsCity: def.codeFollowsCity ?? false,

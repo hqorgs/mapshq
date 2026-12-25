@@ -150,3 +150,7 @@
 {"q":"85 calle juan a. mateos cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:4717128255860792712:85"}
 {"q":"av hidalgo ciudad de méxico","class":"clean","country":"MX","countries":["MX"],"expectText":"Avenida Hidalgo, ","pinned":true,"asWritten":true}
 {"q":"calle andador 105-a mz 5 lt 9 iztacalco","class":"clean","country":"MX","countries":["MX"],"expectText":"MZ 5 LOTE 9","asWritten":true}
+{"q":"avenida tulum cancún","class":"clean","country":"MX","countries":["MX"],"expectText":"Avenida Tulum, 77500 Cancún","asWritten":true}
+{"q":"calle ceibo 29 cancún","class":"clean","country":"MX","countries":["MX"],"expectText":"Calle Ceibo 29, 77500 Cancún","asWritten":true}
+{"q":"calle 60 mérida","class":"clean","country":"MX","countries":["MX"],"expectText":"Calle 60, 97","asWritten":true}
+{"q":"avenida juárez #20 guadalajara","class":"clean","country":"MX","countries":["MX"],"expectText":"Avenida Juárez 20, 44100 Guadalajara","asWritten":true}

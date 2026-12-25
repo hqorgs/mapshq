@@ -44,9 +44,10 @@ import { freshWriter } from './sink'
  * Bump when the documents or units change for the same conflated input
  * (2: street-only rows, which carry a postcode district and no address, are
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
- * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266).
+ * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266;
+ * 7: an area of Cancún is not shown under its municipality, #299).
  */
-export const POSTCODES_VERSION = 6
+export const POSTCODES_VERSION = 7
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -253,7 +254,7 @@ export function toPostcodeDocument(country: string, area: string, totals: AreaTo
   const profile = profileFor(country)
   const registered = ranked(totals.localities).slice(0, MAX_POSTCODE_LOCALITIES)
   const region = ranked(totals.regions)[0] ?? ''
-  const localityNames = [...new Set(registered.map(name => profile?.townName(name, { region }) ?? name))]
+  const localityNames = [...new Set(registered.map(name => profile?.townName(name, { region, at: { lat: totals.lat / totals.points, lon: totals.lon / totals.points } }) ?? name))]
   const locality = new Set<string>()
   for (const name of [...localityNames, ...registered]) for (const form of placeNameForms(name, profile)) locality.add(form)
   const pattern = POSTCODE_PATTERNS[country]!
