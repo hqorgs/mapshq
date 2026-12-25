@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
-import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, ownTowns, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
 const CELL_SCALE = 2
@@ -93,8 +93,8 @@ const usesIndexedLocation = (kinds?: readonly StreetKind[]): boolean =>
 /**
  * The collection schema (#45, #221): searchable text pre-folded by the shared
  * normalizer; display fields and street coordinates stored unindexed.
- * `town` is the own town of a street (`townKey`), to look for a street in the
- * town that was typed (#273). Neither `cell` nor `town` is ever sorted by, and
+ * `town` holds a street's own towns (`ownTowns`, `townKey`), to look for a
+ * street in the town that was typed (#273). Neither `cell` nor `town` is ever sorted by, and
  * without its sort index `cell` takes 20 bytes a street less, `town` 4 more.
  * `location` is only indexed for non-street documents (places, postcodes and
  * points of interest), saving
@@ -112,7 +112,7 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'country', type: 'string' },
     { name: 'location', type: 'geopoint', optional: true },
     { name: 'cell', type: 'int32', sort: false, optional: true },
-    { name: 'town', type: 'int32', sort: false, optional: true },
+    { name: 'town', type: 'int32[]', sort: false, optional: true },
     { name: 'lat', type: 'float', index: false, optional: true },
     { name: 'lng', type: 'float', index: false, optional: true },
     { name: 'importance', type: 'int32' },
@@ -207,7 +207,7 @@ export function toEngine(doc: StreetDocument): Record<string, unknown> {
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
-    ...(isStreet && doc.locality?.[0] ? { town: townKey(doc.locality[0]) } : {}),
+    ...(isStreet && doc.locality?.length ? { town: ownTowns({ locality: doc.locality, country: doc.country }).map(townKey) } : {}),
     importance: doc.importance,
     ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
     ...(doc.display?.number !== undefined ? { d_number: doc.display.number } : {}),

@@ -110,7 +110,7 @@
     },
     {
       "name": "town",
-      "type": "int32",
+      "type": "int32[]",
       "index": true,
       "optional": true,
       "facet": false,

@@ -42,6 +42,7 @@ import type {
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { PROFILES } from './profiles'
 import {
   compareHits,
   DEFAULT_FIELD_WEIGHTS,
@@ -49,6 +50,9 @@ import {
   IndexUnavailableError,
   STREET_FIELDS,
 } from './StreetIndex'
+
+/** The countries whose streets are in every town they list (`ownTowns`), as an SQL list. */
+const ALL_TOWNS_OWN = PROFILES.filter(profile => !profile.districtIsPlace).map(profile => `'${profile.code}'`).join(', ')
 
 const FTS_COLUMN_INDEX: Record<StreetField, number> = {
   name: 0,
@@ -618,8 +622,10 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       const town = ftsTokens(h.town)
       if (town.length)
         match.push(wordsQuery(town.map(word => [word]), ['locality'], false))
-      clauses.push('d.kind = \'street\' AND json_extract(d.doc_json, \'$.locality[0]\') = ?')
-      binds.push(h.town)
+      // The towns a street is in itself (`ownTowns`): the first, or all where no district is among them.
+      clauses.push(`d.kind = 'street' AND (json_extract(d.doc_json, '$.locality[0]') = ? OR (json_extract(d.doc_json, '$.country') IN (${ALL_TOWNS_OWN})
+        AND EXISTS (SELECT 1 FROM json_each(d.doc_json, '$.locality') WHERE value = ?)))`)
+      binds.push(h.town, h.town)
     }
     const box = h.bbox ?? (h.proximity && h.radiusMeters !== undefined ? boxAround(h.proximity, h.radiusMeters) : null)
     const cells = tagged && box ? cellsOf(box) : null

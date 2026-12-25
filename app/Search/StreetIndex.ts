@@ -7,6 +7,8 @@
  * this interface and passes `tests/search/street-index.contract.ts`.
  */
 
+import { profileFor } from './profiles'
+
 /** Searchable fields, in the default weight order. */
 export const STREET_FIELDS = ['name', 'name_alt', 'locality', 'postcodes', 'region'] as const
 export type StreetField = typeof STREET_FIELDS[number]
@@ -60,9 +62,19 @@ export interface StreetDocument {
   categories?: string[]
 }
 
+/**
+ * The towns a street is in itself. The first it lists; what follows may be its
+ * province, which has the name of a city. Every one where a district is no
+ * part of an address: a street in the United States lists its post town and
+ * its municipality, and people write either (#314).
+ */
+export function ownTowns(doc: Pick<StreetDocument, 'locality' | 'country'>): readonly string[] {
+  return profileFor(doc.country)?.districtIsPlace === false ? doc.locality : doc.locality.slice(0, 1)
+}
+
 /** Whether the document is a street of `town` itself, not of a village that lists it as its province. */
-export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality'>, town: string): boolean {
-  return doc.kind === 'street' && doc.locality[0] === town
+export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country'>, town: string): boolean {
+  return doc.kind === 'street' && ownTowns(doc).includes(town)
 }
 
 /** One way of reading the user's query, produced by the hypothesis builder (#48). */

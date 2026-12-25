@@ -21,7 +21,7 @@ import type { Resolution } from './resolveHouseNumber'
 import type { BigTowns } from './BigTowns'
 import type { LatLng, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { unitAsWritten } from './CountryProfile'
-import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
+import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, ownTowns, STREET_KINDS } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -301,7 +301,7 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     const street = words.slice(0, -n)
     // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by.
     const named = (hit: StreetHit): boolean => hit.typos > 0 || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
-    if (streets.some(hit => (typed(hit.document.locality[0]) && named(hit)) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
+    if (streets.some(hit => (ownTowns(hit.document).some(typed) && named(hit)) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
       return undefined
     for (const hit of streets) {
       const town = hit.document.locality.find(typed)

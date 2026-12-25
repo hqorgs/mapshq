@@ -129,6 +129,18 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(nowhere).toEqual([])
     })
 
+    it('finds a street of the United States by its post town and by its municipality (#314)', async () => {
+      const main = (id: string, country: string, locality: string[]): StreetDocument =>
+        ({ id, kind: 'street', name: 'main st', locality, country, location: { lat: 42.97, lng: -78.8 }, importance: 100 })
+      await index.createRelease('towns')
+      await index.import('towns', [main('300', 'US', ['buffalo', 'amherst']), main('301', 'US', ['buffalo']), main('302', 'CA', ['buffalo', 'amherst'])])
+      await index.activate('towns')
+      const [amherst, buffalo, none] = await index.search(['amherst', 'buffalo', 'amher'].map(town => ({ text: 'main st', town, prefix: false, typos: false, limit: 20 })))
+      expect(ids(amherst)).toEqual(['300'])
+      expect(ids(buffalo).sort()).toEqual(['300', '301', '302'])
+      expect(none).toEqual([])
+    })
+
     it('lists the most important places of each country, where it can (#285)', async () => {
       if (!index.largestTowns) return
       const place = (id: string, country: string, importance: number, kind: 'place' | 'street' = 'place') => ({ ...FIXTURE[0]!, id, kind, name: `town ${id}`, country, importance })
