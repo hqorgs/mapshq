@@ -63,6 +63,10 @@ describe('suggest pipeline (#53)', () => {
       return [body.results[0]?.id, body.results[0]?.placeType, searches]
     }
     expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
+    // A postcode the index does not have, and the town alone.
+    expect(await find('1051 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
+    expect(await find('1051 budapest andrassy ut 60', ['HU'])).toEqual(['mhq:place:1', 'place', 1])
+    expect(await find('nowhere', ['HU'])).toEqual([undefined, undefined, 1])
     expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 2])
     expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
     // Without the comma too: only without its last word does a street in Texas match.

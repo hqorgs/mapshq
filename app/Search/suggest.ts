@@ -239,9 +239,11 @@ function isInOneOf({ document }: StreetHit, towns: readonly StreetHit[], words: 
  */
 async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number, exact: boolean): Promise<{ towns: StreetHit[], degraded: boolean }> {
   const words = addressWords(reading, search)
-  if (words.length < 2 || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
+  // `münchen` alone was looked for already; `80331 münchen` was not without its postcode (#288).
+  const least = reading.postcode ? 0 : 1
+  if (words.length <= least || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
     return { towns: [], degraded: false }
-  const tails = [...new Set([2, 1].filter(n => n < words.length).map(n => words.slice(-n).join(' ')))]
+  const tails = [...new Set([2, 1].filter(n => n <= words.length - least).map(n => words.slice(-n).join(' ')))]
   const { proximity, countries, bbox, prefix, limit } = search
   const { hitLists, degraded } = await searchTier1(deps, tails.map(text => ({
     text,
@@ -257,7 +259,7 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
   if (exact)
     hitLists.forEach((list, i) => { hitLists[i] = list.filter(hit => hit.document.name === tails[i] || !!hit.document.name_alt?.includes(tails[i]!)) })
   const at = hitLists.findIndex(list => list.length > 0)
-  const missing = words.length - (at < 0 ? 0 : tails[at]!.split(' ').length)
+  const missing = words.length + (reading.postcode ? 1 : 0) - (at < 0 ? 0 : tails[at]!.split(' ').length)
   return { towns: (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing })), degraded }
 }
 
