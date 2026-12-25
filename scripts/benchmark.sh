@@ -10,6 +10,9 @@
 #                        latency-sqlite (the same on the engine of #224),
 #                        latency-prefix (the same on the index on disk that
 #                        answers in degraded mode, #3),
+#                        answers (the gate's golden queries and coverage
+#                        round trip on both engines, #224), answers-prefix
+#                        (on the index on disk alone),
 #                        recall (real addresses found, by country, #319),
 #                        refresh-sharded or refresh-whole (B4: ten cycles),
 #                        swap (#41: publish, roll back and lose the engine
@@ -37,11 +40,11 @@ case "${MAPS_BENCH_RUN:-}" in
   latency) kinds=streets,addr,addr_manifest ;;
   latency-sqlite) kinds=streets,addr,addr_manifest,tier1 ;;
   latency-prefix) kinds=streets,addr,addr_manifest,prefix ;;
-  answers | checks | recall) kinds= ;;
+  answers | answers-prefix | checks | recall) kinds= ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
   # maps:publish fetches what it needs, as it does in production.
   swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
-  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, answers, checks, recall, refresh-sharded, refresh-whole or swap"; exit 1 ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, answers, answers-prefix, checks, recall, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
 token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
@@ -115,11 +118,13 @@ case "$MAPS_BENCH_RUN" in
   latency-prefix)
     measure "b2-$instance-prefix.md" bench:latency --engine sqlite-prefix --instance "$instance" --state warm,cold --rps 5,20,50,100 --context none,proximity,countries,both --release "$release_dir" || status=1
     ;;
-  answers)
+  answers | answers-prefix)
     # The whole release: the gate's golden queries and coverage round trip, one engine after the other.
     # MAPS_BENCH_REFUSED=1 takes a trial build, which the gate refused.
     ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir" ${MAPS_BENCH_REFUSED:+--refused}
-    for engine in typesense sqlite-prefix; do
+    engines='typesense sqlite-prefix'
+    [ "$MAPS_BENCH_RUN" = answers-prefix ] && engines=sqlite-prefix
+    for engine in $engines; do
       step "answers on $engine"
       MAPS_TYPESENSE_TIMEOUT_MS=10000 bun scripts/bench-street-engines.ts --engine "$engine" --dir "$release_dir" --start-engine "$WORKDIR/engine-$engine" --out "$JOB_ARTIFACT_DIR/answers-$engine.json" || status=1
       rm -rf "$WORKDIR/engine-$engine"

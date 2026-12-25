@@ -12,7 +12,10 @@
  * in a word of five letters or more, as Typesense is set to. The corrections of
  * a word are a few hundred, and the ones that exist are looked up in `words`,
  * the file's own vocabulary (layout 3), so a mistake costs a few milliseconds
- * where comparing it with every word costs hundreds. The list also says how
+ * where comparing it with every word costs hundreds. Before a search gives up
+ * a word (`dropTokens`), it reads the last one as finished, so a letter too
+ * many in it counts (`40 trinity place bosjton`), and corrects words of four
+ * letters (`7 rue darcet pari 17e`). The list also says how
  * many documents have a word: a search with a rare one reads those documents
  * and checks the rest on them (`omak` in `north end omak lake rd`), where FTS5
  * would go through every street that has `north` or is in the country.
@@ -473,10 +476,15 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
 
     const attempt = (words: readonly string[], prefix: boolean, dropped: number): StreetHit[] => {
       const exact = this.runFtsAttempt(words.map(word => [word]), fields, prefix, h, limit, options, dropped, 0)
-      return exact.length || h.typos === false ? exact : this.runCorrected(words, fields, prefix, h, limit, options, dropped)
+      return exact.length || h.typos === false ? exact : this.runCorrected(words, fields, prefix, h, limit, options, dropped, h.shortTypos ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS)
     }
     let hits = attempt(tokens, allowPrefix, 0)
     if (hits.length === 0 && h.dropTokens && tokens.length > 1) {
+      // Before a word is given up a short one is corrected too: the other words must match beside it.
+      if (h.typos !== false)
+        hits = this.runCorrected(tokens, fields, false, h, limit, options, 0, MIN_SHORT_TYPO_LETTERS)
+      if (hits.length)
+        return hits
       const maxDrop = Math.min(2, tokens.length - 1)
       for (let drop = 1; drop <= maxDrop; drop++) {
         hits = attempt(tokens.slice(0, tokens.length - drop), false, drop)
@@ -498,8 +506,8 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   }
 
   /** Whether the file holds a word, or one starting with it, and the ones it holds that are one mistake away; the commonest first. */
-  private correctionsOf(word: string, prefix: boolean, letters: number): { known: boolean, words: string[] } {
-    const corrected = word.length >= letters
+  private correctionsOf(word: string, prefix: boolean, minLetters: number): { known: boolean, words: string[] } {
+    const corrected = word.length >= minLetters
     const key = `${word}${prefix ? '*' : ''}${corrected ? '' : '='}`
     let found = this.corrections.get(key)
     if (!found) {
@@ -526,12 +534,12 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
    * hold, and if they all exist, or that finds nothing either, one more, since a
    * mistake can make another word (`pari`, `mite`).
    */
-  private runCorrected(tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, limit: number, options: SearchOptions, droppedTokens: number): StreetHit[] {
+  private runCorrected(tokens: readonly string[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, limit: number, options: SearchOptions, droppedTokens: number, minLetters: number): StreetHit[] {
     if (this.layout < 3)
       return []
     const read = tokens.map((token, i) => /\d/.test(token)
       ? { known: true, words: [] }
-      : this.correctionsOf(token, prefixLast && i === tokens.length - 1, h.shortTypos ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS))
+      : this.correctionsOf(token, prefixLast && i === tokens.length - 1, minLetters))
     if (read.some(word => !word.known && !word.words.length))
       return []
     const words = tokens.map((token, i): Word => read[i]!.known ? [token] : read[i]!.words)

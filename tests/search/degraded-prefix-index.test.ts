@@ -64,8 +64,8 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
   })
 
   it('drops trailing unmatched tokens when dropTokens is true, with lower score', async () => {
-    expect((await index.search([{ text: 'rue de rivoli pari', prefix: false }]))[0]).toEqual([])
-    const [dropped] = await index.search([{ text: 'rue de rivoli pari', prefix: false, dropTokens: true }])
+    expect((await index.search([{ text: 'rue de rivoli lyon', prefix: false }]))[0]).toEqual([])
+    const [dropped] = await index.search([{ text: 'rue de rivoli lyon', prefix: false, dropTokens: true }])
     expect(ids(dropped!)).toEqual(['7'])
     expect(dropped![0]!.droppedTokens).toBe(1)
 
@@ -225,6 +225,23 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect(await found({ text: 'pennsylvania ave pittsbrg' })).toEqual([['2', 1]])
       expect(await found({ text: 'pennsylvania ave pittdbu' })).toEqual([['2', 1]])
       expect(await found({ text: 'pennsylvania ave pitttsb' })).toEqual([])
+    })
+
+    it('reads the last word as finished, and a short one as a mistake, before it gives a word up', async () => {
+      const street = (id: string, name: string, town: string): StreetDocument => ({ ...FIXTURE[0]!, id, name, locality: [town] })
+      const file = join(root, prefixIndexFileName('given-up'))
+      await buildPrefixIndex(file, [street('1', 'trinity pl', 'boston'), street('2', 'trinity pl', 'albany'), street('3', 'rue darcet', 'paris 17e arrondissement')], 'given-up')
+      const streets = SqlitePrefixStreetIndex.open(file)
+      const asked = async (text: string, dropTokens: boolean): Promise<Array<[string, number, number]>> => (await streets.search([{ text, dropTokens }]))[0]!.map(hit => [hit.document.id, hit.typos, hit.droppedTokens ?? 0])
+      try {
+        expect(await asked('trinity pl bosjton', true)).toEqual([['1', 1, 0]])
+        expect(await asked('trinity pl bosjton', false)).toEqual([])
+        expect(await asked('rue darcet pari 17e arrondissement', true)).toEqual([['3', 1, 0]])
+        expect(await asked('trinity pl nowhere', true)).toEqual([['1', 0, 1], ['2', 0, 1]])
+      }
+      finally {
+        streets.close()
+      }
     })
 
     it('scores a corrected word below the same word typed right', async () => {
