@@ -26,6 +26,7 @@
 
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
+import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
@@ -319,6 +320,39 @@ function cityOfRegion(doc: { region?: string[], country?: string }): string[] {
 
 /** What a name counts for with its street type or a first name left out, against 0.5 for the name as written. */
 const PART_LEFT_OUT = 0.4
+/** What a misspelled name counts for, as a part of what it would count for spelled right. */
+const MISSPELLED = 0.8
+/** A shorter word one letter away is another word (`via` and `vie`). */
+const MIN_MISSPELLED = 4
+
+/**
+ * The words with one of them spelled as the street's name has it, when the
+ * two are a letter apart (`ramblas` for Rambla, `rivol` for Rivoli), or null.
+ * Never a word the name already has, a number, or the first letter.
+ */
+function spelledAs(words: readonly string[], name: string): string[] | null {
+  const parts = name.split(' ')
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!
+    if (word.length < MIN_MISSPELLED || parts.includes(word) || /\d/.test(word))
+      continue
+    const meant = parts.find(part => part.length >= MIN_MISSPELLED - 1 && part[0] === word[0] && !words.includes(part) && editDistance(word, part, 1) === 1)
+    if (meant)
+      return words.with(i, meant)
+  }
+  return null
+}
+
+/** What the names count for as a phrase of the query, 0 to 0.5 (`agreementOf`). */
+function nameAgreement(words: readonly string[], names: readonly string[], doc: { country?: string, locality?: string[] }): number {
+  if (names.some(n => nameInQuery(words, n)))
+    return 0.5
+  if (!doc.country)
+    return 0
+  if (names.some(n => linkWordsLeftOut(words, n, doc.country!)))
+    return 0.5
+  return names.some(n => typeLeftOut(words, n, doc.country!) || firstNameLeftOut(words, n, doc.country!, doc.locality ?? [])) ? PART_LEFT_OUT : 0
+}
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
 const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
@@ -327,7 +361,9 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * (or an alternative name) as a phrase of the query (`nameInQuery`), its
  * small words left out or not (`linkWordsLeftOut`), a little less when its
  * street type was left out (`typeLeftOut`): "dam amsterdam" is Dam before
- * Damstraat (#267), or a first name (`firstNameLeftOut`). The other half for the query naming its own locality (the first in its list), a quarter when the query
+ * Damstraat (#267), or a first name (`firstNameLeftOut`), and less again with
+ * one word misspelled (#282): "ramblas barcelona" is Rambla before Rambla
+ * Prim. The other half for the query naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
@@ -338,21 +374,24 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * importance decides between them (#239).
  */
 export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display' | 'region'> & { country?: string, kind?: StreetHit['document']['kind'] }): number {
+  const names = [doc.name, ...(doc.name_alt ?? [])]
   let score = 0
-  if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n))) {
-    if (doc.kind === 'place')
+  if (doc.kind === 'place') {
+    if (names.some(n => nameInQuery(words, n)))
       return 1
-    score += 0.5
   }
-  else if (doc.country && doc.kind !== 'place') {
-    const names = [doc.name, ...(doc.name_alt ?? [])]
-    if (names.some(n => linkWordsLeftOut(words, n, doc.country!)))
-      score += 0.5
-    else if (names.some(n => typeLeftOut(words, n, doc.country!) || firstNameLeftOut(words, n, doc.country!, doc.locality ?? [])))
-      score += PART_LEFT_OUT
+  else {
+    score = nameAgreement(words, names, doc)
+    if (score === 0) {
+      for (const name of names) {
+        const spelled = spelledAs(words, name)
+        if (spelled)
+          score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
+      }
+    }
   }
   const queryText = words.join(' ')
-  const nameEndsQuery = [doc.name, ...(doc.name_alt ?? [])].some(n => queryText === n || queryText.endsWith(` ${n}`))
+  const nameEndsQuery = names.some(n => queryText === n || queryText.endsWith(` ${n}`))
   const named = (town: string): boolean => phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.

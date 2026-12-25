@@ -3,6 +3,7 @@
 {"q":"calle de la princesa 10 madrid","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Princesa 10, 28008","pinned":true,"asWritten":true}
 {"q":"la diagonal 400 barcelona","class":"clean","country":"ES","countries":["ES"],"expectText":"Avinguda Diagonal 400","pinned":true,"asWritten":true}
 {"q":"la rambla 50 barcelona","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Rambla 50, 08002","pinned":true,"asWritten":true}
+{"q":"las ramblas 50 barcelona","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Rambla 50, 08002","pinned":true,"asWritten":true}
 {"q":"7 calle principe anglona madrid","class":"clean","country":"ES","expectId":"mhq:address:8881957520457216941:7","countries":["ES"]}
 {"q":"4 calle martires de alcala madrid","class":"clean","country":"ES","expectId":"mhq:address:3795816219622043065:4","countries":["ES"]}
 {"q":"9 paseo recoletos madrid","class":"clean","country":"ES","expectId":"mhq:address:123234645354823241:9","countries":["ES"]}

@@ -32,6 +32,15 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['10', 'downing', 'st', 'st'], missouri)).toBe(0.75)
     expect(agreementOf(['10', 'downing', 'st', 'stockton'], missouri)).toBe(0.75)
     // Written out, it still names the town of the same name.
+    // One word misspelled still names the street, for less than the name as written (#282).
+    const rambla = (name: string) => agreementOf(['ramblas', 'barcelona'], { name, locality: ['barcelona'], country: 'ES' })
+    expect(rambla('rambla')).toBeCloseTo(0.9)
+    expect(rambla('calle rambla')).toBeCloseTo(0.82)
+    expect(rambla('rambla prim')).toBe(0.5)
+    expect(agreementOf(['rue', 'de', 'rivol', 'paris'], { name: 'rue de rivoli', locality: ['paris'], country: 'FR' })).toBeCloseTo(0.9)
+    // Another number, another first letter, a second mistake or a short word is another street.
+    for (const [words, name] of [[['35th', 'ave'], '36th ave'], [['hanover', 'st'], 'canover st'], [['oxfrd', 'strret'], 'oxford street'], [['via', 'po'], 'vie po']] as const)
+      expect(agreementOf(words, { name, locality: ['x'] })).toBe(0)
     expect(agreementOf(['york'], { name: 'york', locality: ['york'], country: 'US' })).toBe(1)
   })
 
