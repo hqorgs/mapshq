@@ -11,7 +11,7 @@ import { codesInListing, codesOfStates, downloadTigerLayer, tigerCacheDir, tiger
 import { CONFLICT_RADIUS_M, currentTigerRanges, joinRangesSql, joinTigerRanges, rangeParity, rangesFile, stagedRangesFile, stageRangeSide, stageTigerRanges, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
-import { scanHouseNumber } from '../../app/Search/tier2/codec'
+import { MAX_NUMERIC_HOUSE_NUMBER, parseHouseNumber, scanHouseNumber } from '../../app/Search/tier2/codec'
 import { openStoreFile } from '../../app/Search/tier2/reader'
 import DataSource from '../../app/Models/DataSource'
 import SourceRelease from '../../app/Models/SourceRelease'
@@ -195,8 +195,17 @@ describe('staging a side (#28)', () => {
     expect(stageRangeSide(raw({ street: null }), '11001', matchKey)).toBe('no_street')
     expect(stageRangeSide(raw({ street: '  ' }), '11001', matchKey)).toBe('no_street')
     expect(stageRangeSide(raw({ end_lat: null }), '11001', matchKey)).toBe('no_geometry')
+    // One of these stopped the US build of 2026-12-16.2 at its address store.
+    expect(stageRangeSide(raw({ from_hn: '1711486301', to_hn: '1711486399' }), '11001', matchKey)).toBe('too_large')
+    expect(stageRangeSide(raw({ to_hn: '1711486399' }), '11001', matchKey)).toBe('too_large')
+    expect(stageRangeSide(raw({ from_hn: '000000000100' }), '11001', matchKey)).toMatchObject({ from_hn: 100 })
     expect(stageRangeSide(raw({ zip: '2050' }), '11001', matchKey)).toMatchObject({ zip: null })
     expect(stageRangeSide(raw({ offset_flag: 'Y' }), '11001', matchKey)).toMatchObject({ offset: true })
+  })
+
+  it('takes exactly the numbers the address store keeps as numbers', () => {
+    expect(parseHouseNumber(String(MAX_NUMERIC_HOUSE_NUMBER))).toEqual({ number: MAX_NUMERIC_HOUSE_NUMBER, suffix: '' })
+    expect(parseHouseNumber(String(MAX_NUMERIC_HOUSE_NUMBER + 1)).number).toBe(0)
   })
 })
 
@@ -284,7 +293,7 @@ describe('staging and joining a county (#28)', () => {
 
   it('stages every numbered side and counts what it drops', () => {
     // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8, both of edge 7.
-    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 12, staged: 10, dropped: { no_street: 1, non_numeric: 1, no_geometry: 0 } })
+    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 12, staged: 10, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
     expect(JSON.parse(readFileSync(tigerReportFile(root), 'utf8')).join).toEqual(report.join)
   })
 

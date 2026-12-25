@@ -89,6 +89,8 @@ export class Tier2FormatError extends Error {
 const VERBATIM = '\u0000'
 /** In a stored suffix, what follows is the registry number of `677/10` (#241): number 10, suffix `<mark>677`. */
 const REGISTRY = '\u0002'
+/** The largest house number kept as a number; a longer one is kept as text, which no range can start or end at. */
+export const MAX_NUMERIC_HOUSE_NUMBER = 999_999_999
 /** The widest range entry allowed (TIGER ranges are one block face, far narrower). */
 export const MAX_RANGE_SPAN = 10_000
 

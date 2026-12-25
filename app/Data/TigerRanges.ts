@@ -40,7 +40,7 @@ import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
 import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
-import { MAX_RANGE_SPAN } from '../Search/tier2/codec'
+import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
@@ -48,12 +48,12 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 3
+export const TIGER_RANGES_VERSION = 4
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
 
-export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'no_geometry'] as const
+export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'too_large', 'no_geometry'] as const
 export type TigerDropReason = typeof TIGER_DROP_REASONS[number]
 
 export type RangeParity = 'odd' | 'even' | 'all'
@@ -174,6 +174,10 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
   const toText = raw.to_hn?.trim() || fromText
   if (!WHOLE.test(fromText) || !WHOLE.test(toText))
     return 'non_numeric'
+  // The Census has a few slips of ten digits (1711486399), which no address
+  // store entry can hold as a number.
+  if (Number(fromText) > MAX_NUMERIC_HOUSE_NUMBER || Number(toText) > MAX_NUMERIC_HOUSE_NUMBER)
+    return 'too_large'
   if ([raw.start_lat, raw.start_lng, raw.end_lat, raw.end_lng].some(v => typeof v !== 'number' || !Number.isFinite(v)))
     return 'no_geometry'
   const from = Number(fromText)
