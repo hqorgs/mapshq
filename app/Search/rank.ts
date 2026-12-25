@@ -634,11 +634,13 @@ export function goesBy(queryText: string, { kind, name, name_alt, country, displ
 /**
  * The town the query names in full, second at the latest (#310): `narbonne`
  * offers a Narbonne Avenue first, but never five of them without Narbonne. So
- * is one that goes by that name, unless a larger one has it in full (#312).
+ * is the largest that goes by that name, unless a larger one has it in full
+ * (#312): `alcala` is Alcalá de Henares before Alcalá del Río.
  */
 function withNamedTown(ranked: RankedCandidate[], queryText: string): RankedCandidate[] {
   const called = ranked.find(({ hit }) => isCalled(queryText, hit.document))
-  const known = ranked.find(({ hit }) => goesBy(queryText, hit.document))
+  const known = ranked.reduce<RankedCandidate | undefined>((largest, entry) =>
+    goesBy(queryText, entry.hit.document) && !(largest && largest.hit.document.importance >= entry.hit.document.importance) ? entry : largest, undefined)
   const lifted = called ? secondAtLatest(ranked, called) : ranked
   return known && (!called || known.hit.document.importance > called.hit.document.importance) ? secondAtLatest(lifted, known) : lifted
 }

@@ -40,7 +40,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { goesBy, hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
+import { goesBy, hasTellingWord, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -461,8 +461,10 @@ function townNamed(queryText: string, reading: Hypothesis, hits: readonly Street
   if (reading.houseNumber || reading.postcode || queryText.length < MIN_TOWN_PREFIX || words.length > MAX_TOWN_WORDS)
     return undefined
   const namesOf = ({ document }: StreetHit): string[] => [document.name, ...(document.name_alt ?? [])]
-  if (hits.some(hit => hit.document.kind === 'place' && namesOf(hit).includes(queryText)))
-    return undefined
+  const called = hits.filter(hit => hit.document.kind === 'place' && namesOf(hit).includes(queryText))
+  // One small place of that name may hide a town that goes by it: Neustadt is a part of Hamburg too (#312).
+  if (called.length)
+    return words.length === 1 && called.every(hit => hit.document.importance < NAMED_CITY_IMPORTANCE) ? { town: queryText } : undefined
   if (hits.some(hit => hit.document.locality.includes(queryText)))
     return { town: queryText }
   const types = profileFor(reading.country)?.streetTypes

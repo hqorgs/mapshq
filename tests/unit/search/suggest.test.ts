@@ -562,13 +562,20 @@ describe('suggest pipeline (#53)', () => {
       // A village of just that name does not hide the town, nor a small town the city.
       town('8206', 'DE', 'Rothenburg ob der Tauber'), town('8207', 'DE', 'Rothenburg', 400_000), ...streets('827', 'DE', 'Rothenburg Straße'),
       town('8208', 'ES', 'Palma', 640_000), town('8209', 'ES', 'Palma del Río'), ...streets('828', 'ES', 'Calle Palma'),
+      // The larger of two, also where the smaller has the short name as a second one, and is all that was found at first.
+      { ...town('8211', 'ES', 'Alcalá del Río', 500_000), name_alt: ['alcala'] }, town('8212', 'ES', 'Alcalá de Henares', 590_000), ...streets('824', 'ES', 'Calle Alcalá'),
       // Its name goes on in another way: that is another name.
       town('8210', 'US', 'Spring Valley'), ...streets('829', 'US', 'Spring Street'),
     ])
     await index.activate('short')
     onlyStreetsAtFirst(index)
+    // The first search finds one small place of the name.
+    const search = index.search.bind(index)
+    index.search = async (hypotheses, options) => (await search(hypotheses, options)).map((list, i) => hypotheses[i]!.text === 'alcala' && !hypotheses[i]!.kinds
+      ? [...list, { document: { ...town('8211', 'ES', 'Alcalá del Río', 500_000), name_alt: ['alcala'] }, textScore: 1, typos: 0 }]
+      : list)
     const find = async (q: string, country: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
-    for (const [q, country, id] of [['krems', 'AT', '8201'], ['Kempten', 'DE', '8202'], ['villefranche', 'FR', '8203'], ['stratford', 'GB', '8205'], ['rothenburg', 'DE', '8206']] as const)
+    for (const [q, country, id] of [['krems', 'AT', '8201'], ['Kempten', 'DE', '8202'], ['villefranche', 'FR', '8203'], ['stratford', 'GB', '8205'], ['rothenburg', 'DE', '8206'], ['alcala', 'ES', '8212']] as const)
       expect([q, (await find(q, country)).slice(0, 2).includes(`mhq:place:${id}`)]).toEqual([q, true])
     const palma = await find('palma', 'ES')
     expect(palma[0]).toBe('mhq:place:8208')
