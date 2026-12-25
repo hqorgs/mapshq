@@ -34,6 +34,7 @@ beforeAll(async () => {
     street('3', 'ES', 'calle inazares', 'Calle Inazares', 'Murcia', 'murcia', '30120'),
     street('5', 'MX', 'calle andador 105 a', 'Calle Andador 105-A', 'Iztacalco', 'iztacalco', '08700'),
     street('6', 'AT', 'blumen weg', 'Blumenweg', 'Feldkirchen', 'feldkirchen', '8073'),
+    street('7', 'RS', 'dunavska', 'Dunavska', 'Beograd', 'beograd', '11000'),
     street('4', 'CA', 'king st', 'King St', 'Toronto', 'toronto', 'M5V1J2'),
   ])
   await index.activate('parts')
@@ -44,6 +45,7 @@ beforeAll(async () => {
     ['3', blob('30120', 'S-N', '1')],
     ['5', blob('08700', 'MZ 5 LOTE 9', 'MZA 7 LOTE 15', 'LOTE 3', '9')],
     ['6', blob('8073', '2 - 8', '8', '2')],
+    ['7', blob('11000', '2', '2D', '2Đ', '4Đ', '6D', '24\u0410', '8C', '8Ć')],
     ['4', blob('M5V 1J2', '624', '624.0 A', '345.0 1/2')],
   ])
   deps = {
@@ -150,5 +152,16 @@ describe('the address of such a number', () => {
       const { result } = await verifyAddress(input, deps)
       expect([line, assessDeliverability(input, result)]).toEqual([line, { verdict: 'deliverable', corrected_fields: [], missing_components: [], unconfirmed_components: [] }] as never)
     }
+  })
+})
+
+describe('the letter after a number (#295)', () => {
+  it('keeps the mark it was typed with, and is found without one', async () => {
+    for (const [typed, number] of [['2đ', '2Đ'], ['2 Đ', '2Đ'], ['2d', '2D'], ['4d', '4Đ'], ['24a', '24\u0410'], ['24\u0430', '24\u0410'], ['6\u0434', '6D'], ['8ć', '8Ć'], ['8c', '8C']] as const) {
+      const result = await top(`dunavska ${typed} beograd`, 'RS')
+      expect([typed, result.properties.house_number, result.properties.confidence]).toEqual([typed, number, 'rooftop'])
+    }
+    // 6Đ is not 6D.
+    expect((await top('dunavska 6đ beograd', 'RS')).properties.confidence).toBe('interpolated')
   })
 })

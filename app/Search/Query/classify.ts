@@ -11,6 +11,7 @@
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
 import { canonicalSingleWord } from '../CountryProfile'
+import { foldText } from '../normalize'
 import { isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
@@ -88,6 +89,12 @@ function postcodeCandidate(token: Token, profile: CountryProfile): Candidate | u
   return undefined
 }
 
+/** The letters after a number as they were typed, where the fold took a mark or an alphabet from them: the `đ` of `2đ` is not a `d` (#295). */
+function typedLetters(raw: string, folded: string): string {
+  const letters = /^\d*(\p{L}+)$/u.exec(raw.normalize('NFC').toLowerCase())?.[1]
+  return letters && foldText(letters) === folded ? letters : folded
+}
+
 function numberCandidate(token: Token): Candidate | undefined {
   const { text, shape } = token
   if (shape === 'number') {
@@ -100,7 +107,7 @@ function numberCandidate(token: Token): Candidate | undefined {
     const lettered = ALNUM_NUMBER.exec(text)
     if (lettered && lettered[1]!.charCodeAt(0) !== 48) {
       const ordinal = ORDINAL_SUFFIXES.has(lettered[2]!)
-      return { class: 'number', confidence: ordinal ? 0.3 : 0.9, houseNumber: { number: lettered[1]!, suffix: lettered[2]! } }
+      return { class: 'number', confidence: ordinal ? 0.3 : 0.9, houseNumber: { number: lettered[1]!, suffix: typedLetters(token.raw, lettered[2]!) } }
     }
     return undefined
   }
@@ -196,7 +203,7 @@ function joinHouseNumber(a: Token, b: Token | undefined, profile: CountryProfile
     && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
   if (!fraction && !suffixWord && !letter)
     return undefined
-  const houseNumber: HouseNumber = { number: a.text, suffix: fraction ? ` ${b.text}` : b.text }
+  const houseNumber: HouseNumber = { number: a.text, suffix: fraction ? ` ${b.text}` : typedLetters(b.raw, b.text) }
   return merged([a, b], `${a.text} ${b.text}`, [{ class: 'number', confidence: 0.9, houseNumber }])
 }
 

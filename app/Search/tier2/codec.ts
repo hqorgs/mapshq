@@ -691,7 +691,7 @@ interface Target { number: number, suffix: string, registry?: string }
  */
 function searchTyped(houseNumber: string, search: (target: Target) => HouseNumberMatch, registered: () => HouseNumberEntry[]): HouseNumberMatch {
   const typed = parseHouseNumber(houseNumber)
-  const plain = search(typed)
+  const plain = withLetterMarks(search(typed), typed.suffix)
   if (plain.exact.length)
     return plain
   const pair = readRegistryNumber(houseNumber)
@@ -737,6 +737,23 @@ export function canonicalSuffix(suffix: string): string {
   if (m)
     return `${m[1] === '/' ? '/' : '-'}${m[2]}${m[3]}`
   return s.replace(/\s+/g, '')
+}
+
+const ASCII = /^[\0-\x7F]*$/
+const LATIN = /^[\0-\x7F\p{Script=Latin}]*$/u
+
+/**
+ * The match with a letter found by its plain form where the street has none
+ * written as typed (#295): `2d` finds 2Đ, and `24a` the 24А a register wrote
+ * with a Cyrillic letter. A mark that was typed is meant: `2đ` is never 2D.
+ */
+function withLetterMarks(match: HouseNumberMatch, typed: string): HouseNumberMatch {
+  if (match.exact.length || !typed || typed.startsWith(VERBATIM))
+    return match
+  const plain = foldText(canonicalSuffix(typed))
+  const marked = !ASCII.test(typed) && LATIN.test(typed)
+  const exact = !plain ? [] : match.sameNumber.filter(({ suffix }) => (ASCII.test(suffix) ? !marked && !ASCII.test(typed) : true) && foldText(canonicalSuffix(suffix)) === plain)
+  return exact.length ? { ...match, exact } : match
 }
 
 const sameSuffix = (a: string, b: string): boolean => a === b || canonicalSuffix(a) === canonicalSuffix(b)
