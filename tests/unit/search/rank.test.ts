@@ -25,6 +25,16 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['kurfurstendamm', 'berlin'], { name: 'kurfurstendamm', locality: ['halensee', 'berlin'], region: ['be'], display: { locality: 'Halensee' }, country: 'DE' })).toBe(1)
   })
 
+  it('does not take the word that ends the street\'s name for the start of a town as well (#266)', () => {
+    const missouri = { name: 'downing st', locality: ['unincorporated', 'stockton'], display: { locality: 'Unincorporated' }, country: 'US' }
+    expect(agreementOf(['10', 'downing', 'st'], missouri)).toBe(0.5)
+    // Typed after the name, it is the start of a town again.
+    expect(agreementOf(['10', 'downing', 'st', 'st'], missouri)).toBe(0.75)
+    expect(agreementOf(['10', 'downing', 'st', 'stockton'], missouri)).toBe(0.75)
+    // Written out, it still names the town of the same name.
+    expect(agreementOf(['york'], { name: 'york', locality: ['york'], country: 'US' })).toBe(1)
+  })
+
   it('puts a street named exactly as typed before a busier one whose type was left out (#267)', () => {
     const street = (id: string, name: string, alt: string[], importance: number, numberHit: Resolution['numberHit']): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, name_alt: alt, country: 'NL', locality: ['amsterdam'], display: { locality: 'Amsterdam' }, importance }), resolution: res(numberHit, '20') })

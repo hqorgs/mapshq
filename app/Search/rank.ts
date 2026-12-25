@@ -273,6 +273,8 @@ const TYPE_LEFT_OUT = 0.4
  * street type was left out (`typeLeftOut`): "dam amsterdam" is Dam before
  * Damstraat (#267). The other half for the query naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
+ * The word being typed is not the start of a town when it already ends the
+ * street's name: the `st` of "10 downing st" is not Stockton (#266).
  * A region that is one city counts as the town of every street in it: Oxford
  * Street is filed under the City of Westminster, in London (#268).
  * A place is its own locality, by any of its names: "new york" names New York
@@ -293,12 +295,15 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
     else if (names.some(n => typeLeftOut(words, n, doc.country!)))
       score += TYPE_LEFT_OUT
   }
+  const queryText = words.join(' ')
+  const nameEndsQuery = [doc.name, ...(doc.name_alt ?? [])].some(n => queryText === n || queryText.endsWith(` ${n}`))
+  const named = (town: string): boolean => phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
-  if ((own && phraseInQuery(words, own)) || cityOfRegion(doc).some(city => phraseInQuery(words, city)))
+  if ((own && named(own)) || cityOfRegion(doc).some(named))
     score += 0.5
-  else if (localities.some(l => l !== own && phraseInQuery(words, l)))
+  else if (localities.some(l => l !== own && named(l)))
     score += 0.25
   return score
 }
