@@ -12,7 +12,10 @@
  * in a word of five letters or more, as Typesense is set to. The corrections of
  * a word are a few hundred, and the ones that exist are looked up in `words`,
  * the file's own vocabulary (layout 3), so a mistake costs a few milliseconds
- * where comparing it with every word costs hundreds.
+ * where comparing it with every word costs hundreds. The list also says how
+ * many documents have a word: a search with a rare one reads those documents
+ * and checks the rest on them (`omak` in `north end omak lake rd`), where FTS5
+ * would go through every street that has `north` or is in the country.
  *
  * While the engine restarts this file answers every request, from a disk, so
  * no search may read in proportion to what it matches: `vo` begins a word in
@@ -99,6 +102,8 @@ export function findPrefixIndexPath(dir: string, release?: string): string | nul
 
 /** The layout `buildPrefixIndex` writes; a file without one is layout 1. */
 const LAYOUT = 3
+/** A word in no more documents than this is searched alone, and all else checked on them. */
+const RARE_WORD = 500
 /** Letters a word needs for a mistake in it to be corrected (`config.mapshq.typesense.search.minLen1Typo`). */
 const MIN_CORRECTED = 5
 /** Corrections of one word that are searched, the commonest words first. */
@@ -210,6 +215,13 @@ function hasLetterWord(doc: StreetDocument, words: readonly Word[], fields: read
   const typed = new Set(words.slice(0, -1).flat())
   const held = fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens)
   return held.some(word => word.startsWith(letter) && !typed.has(word))
+}
+
+/** Whether a document has every typed word, as `wordsQuery` asks it of FTS5. */
+function hasWords(doc: StreetDocument, words: readonly Word[], fields: readonly StreetField[], prefixLast: boolean): boolean {
+  const held = new Set(fields.flatMap(field => fieldValues(doc, field)).flatMap(ftsTokens))
+  return words.every((word, i) => word.some(term => held.has(term))
+    || (prefixLast && i === words.length - 1 && word.some(term => [...held].some(h => h.startsWith(term)))))
 }
 
 /** The words of a document that answer the typed ones: for a corrected word, the correction it holds. */
@@ -346,10 +358,10 @@ export async function buildPrefixIndex(
     db.exec('COMMIT')
 
     db.exec(`INSERT INTO docs_fts(docs_fts) VALUES('optimize');`)
-    // Numbers are never corrected, so only words are kept.
+    // Every column a word is in counts, so `docs` is never less than the documents that have it.
     db.exec(`
       CREATE VIRTUAL TABLE temp.vocabulary USING fts5vocab(main, docs_fts, 'col');
-      INSERT INTO words SELECT term, sum(doc) FROM temp.vocabulary WHERE col <> 'tags' AND term NOT GLOB '*[0-9]*' GROUP BY term;
+      INSERT INTO words SELECT term, sum(doc) FROM temp.vocabulary WHERE col <> 'tags' GROUP BY term;
       DROP TABLE temp.vocabulary;
     `)
     return { imported, release, filePath }
@@ -467,6 +479,12 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     return this.finalizeHits(this.candidates([], [], false, h, Math.max(limit * 4, MIN_CANDIDATES)), [], [], false, h, limit, false, 0, 0)
   }
 
+  /** The documents a word is in, at most; for several terms, those of all of them. */
+  private documentsWith(word: Word): number {
+    const count = this.db.query<{ docs: number }, [string]>('SELECT docs FROM words WHERE word = ?')
+    return word.reduce((sum, term) => sum + (count.get(term)?.docs ?? 0), 0)
+  }
+
   /** Whether the file holds a word, or one starting with it, and the ones it holds that are one mistake away; the commonest first. */
   private correctionsOf(word: string, prefix: boolean): { known: boolean, words: string[] } {
     const key = prefix ? `${word}*` : word
@@ -557,7 +575,26 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
 
   /** The first `wanted` documents matching the words and filters: the most important ones, in a layout 2 file. */
   private candidates(tokens: readonly Word[], fields: readonly StreetField[], prefixLast: boolean, h: StreetHypothesis, wanted: number): Candidate[] {
-    const match: string[] = tokens.length ? [wordsQuery(tokens, fields, prefixLast)] : []
+    const whole = prefixLast ? tokens.slice(0, -1) : tokens
+    let rare: { word: Word, docs: number } | null = null
+    if (this.layout >= 3) {
+      for (const word of whole) {
+        const docs = this.documentsWith(word)
+        if (docs === 0)
+          return []
+        if (docs <= RARE_WORD && (!rare || docs < rare.docs))
+          rare = { word, docs }
+      }
+    }
+    if (rare) {
+      const rows = this.matching([wordsQuery([rare.word], fields, false)], h, rare.docs, false)
+      return rows.filter(row => hasWords(JSON.parse(row.doc_json) as StreetDocument, tokens, fields, prefixLast)).slice(0, wanted)
+    }
+    return this.matching(tokens.length ? [wordsQuery(tokens, fields, prefixLast)] : [], h, wanted, this.layout >= 2)
+  }
+
+  /** The first `wanted` documents matching the FTS5 terms and the filters, which are terms as well when `tagged`. */
+  private matching(match: string[], h: StreetHypothesis, wanted: number, tagged: boolean): Candidate[] {
     const clauses: string[] = []
     const binds: (string | number)[] = []
     const among = (column: string, values: readonly string[]): void => {
@@ -565,7 +602,6 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       binds.push(...values)
     }
 
-    const tagged = this.layout >= 2
     if (h.countries?.length) {
       if (tagged) match.push(anyOf(h.countries.map(countryTag)))
       else among('d.country', h.countries.map(c => c.toUpperCase()))

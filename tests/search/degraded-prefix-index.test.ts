@@ -154,6 +154,54 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     })
   })
 
+  it('answers a rare word as a search of every word does, whatever the filters (#224)', async () => {
+    // The same documents in a file without the use of its word list: what FTS5 finds for all the words.
+    const names = ['omak lake rd', 'north omak rd', 'lake rd', 'north lake st', 'omaha st', 'end rd']
+    const docs = Array.from({ length: 1800 }, (_, n): StreetDocument => ({
+      id: String(n + 1),
+      kind: n % 5 ? 'street' : 'poi',
+      name: names[n % 7 < 4 ? 2 + n % 4 : n % 6]!,
+      ...(n % 40 === 0 ? { name_alt: ['omak trail'] } : {}),
+      locality: [n % 3 ? 'omak' : `town${n % 50}`, 'north county'].slice(0, n % 11 ? 1 : 2),
+      region: ['wa'],
+      postcodes: [String(98000 + n % 300)],
+      country: n % 2 ? 'US' : 'CA',
+      location: { lat: 48 + (n % 100) / 25, lng: -120 + (n % 90) / 30 },
+      importance: n % 13,
+      categories: n % 5 ? [] : ['cafe'],
+    }))
+    const open = async (name: string, layout: number): Promise<SqlitePrefixStreetIndex> => {
+      const file = join(root, prefixIndexFileName(name))
+      await buildPrefixIndex(file, docs, name)
+      const db = new Database(file)
+      db.query(`UPDATE meta SET value = ? WHERE key = 'layout'`).run(String(layout))
+      db.close()
+      return SqlitePrefixStreetIndex.open(file)
+    }
+    const [byRare, byAll] = [await open('rare', 3), await open('all', 2)]
+    const filters: Array<Partial<StreetHypothesis>> = [
+      {}, { countries: ['CA'] }, { kinds: ['poi'] }, { categories: ['cafe'] }, { fields: ['name'] }, { prefix: false },
+      { bbox: [-119.5, 48.5, -118.5, 50] }, { proximity: { lat: 49, lng: -119 } }, { proximity: { lat: 49, lng: -119 }, radiusMeters: 40_000 },
+      { countries: ['US'], proximity: { lat: 50, lng: -118 } }, { town: 'town7' }, { dropTokens: true },
+    ]
+    try {
+      let found = 0
+      for (const text of ['omak', 'lake rd 98012', '98012 north', 'omak trail l', 'trail om', 'north lake town7', 'omaha st town9', 'end rd nowhere', 'rd 98299 omak']) {
+        for (const filter of filters) {
+          const h = { text, typos: false, limit: 200, ...filter }
+          const [[rare], [all]] = [await byRare.search([h]), await byAll.search([h])]
+          expect(rare, JSON.stringify(h)).toEqual(all!)
+          found += rare!.length
+        }
+      }
+      expect(found).toBeGreaterThan(500)
+    }
+    finally {
+      byRare.close()
+      byAll.close()
+    }
+  }, 30_000)
+
   describe('typing mistakes (#224)', () => {
     const found = async (h: StreetHypothesis): Promise<Array<[string, number]>> => (await index.search([h]))[0]!.map(hit => [hit.document.id, hit.typos])
 
