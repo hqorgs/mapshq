@@ -319,7 +319,9 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   numbers are not plain integers (the hyphenated Queens style), and sides without a line.
 - **Join** (`tiger/country=US/ranges.parquet`). Needs the build's clustered US addresses, whose
   street ids are final. Each edge side is kept once, whatever its names, and joined to the street
-  with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. An
+  with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. A range that finds none
+  takes the street of its name with a point within 300 m (`SAME_STREET_M`, `by_place`), since many
+  address points carry no ZIP code or the one across the road. An
   edge that a street without addresses was made from (#270) belongs to that street. The street names are keyed in Bun and handed to DuckDB, never folded in SQL.
 - **Conflicts.** For each joined range, the address points it covers (in the range, same parity)
   are compared with where interpolation along the edge would put them. A range with a point more
@@ -332,7 +334,8 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   `accuracy: 'range'` and credits `tiger-us`; it is never counted or listed as an address.
 - **Report.** `tiger/country=US/report.json`: counties, sides read, staged and dropped by reason,
   then for the join the share of ranges with a ZIP code that found a street (`joinRate`), the same for
-  each state (`states`), and the
+  each state (`states`), how many were found by their place and how those agree with the points they
+  cover (`byPlace`), and the
   share of ranges with points that conflict (`conflictRate`), and how many are `served`, with the
   SHA-256 of the clustered addresses it was joined against. Only ranges staged for every state are
   reused by a build.

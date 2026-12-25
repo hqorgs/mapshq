@@ -21,8 +21,11 @@
  * **Join.** A range belongs to the street document whose addresses (#34's
  * Tier 2 input, so split and merged streets keep their final ids) share its
  * match key and ZIP code. Where several do (one name in two localities of a
- * ZIP), the one whose points are nearest the range's midpoint wins. An edge listed under several names keeps the name
- * that joins, so each edge side appears once.
+ * ZIP), the one whose points are nearest the range's midpoint wins. Many
+ * address points carry no ZIP code, or the one across the road, so a range
+ * that finds no street that way takes the one of its name with a point within
+ * `SAME_STREET_M` of it (`by_place`). An edge listed under several names keeps
+ * the name that joins, so each edge side appears once.
  *
  * **Conflicts.** A range conflicts with the address points it covers (same
  * street, a number inside the span, the side's parity) when a point lies
@@ -48,10 +51,13 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 4
+export const TIGER_RANGES_VERSION = 5
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
+
+/** A street of the range's name with a point this near its middle is its street, whatever their ZIP codes say. */
+export const SAME_STREET_M = 300
 
 export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'too_large', 'no_geometry'] as const
 export type TigerDropReason = typeof TIGER_DROP_REASONS[number]
@@ -273,6 +279,8 @@ export interface TigerJoinReport {
   joinRate: number
   /** The same by USPS state code, every state with a range. */
   states: Record<string, { joinable: number, joined: number, joinRate: number }>
+  /** Of those joined, the ones found by their place: how many, and how they agree with the points they cover. */
+  byPlace: { joined: number, withPoints: number, conflicted: number }
   /** Joined ranges covering at least one address point. */
   withPoints: number
   conflicted: number
@@ -335,6 +343,10 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
 const metresSql = (lat1: string, lng1: string, lat2: string, lng2: string): string =>
   `111320.0 * sqrt(pow(${lat1} - ${lat2}, 2) + pow((${lng1} - ${lng2}) * cos(radians((${lat1} + ${lat2}) / 2)), 2))`
 
+/** Grid cells, in degrees, at least `SAME_STREET_M` across anywhere in the United States, so the streets near a range are found by equality. */
+const CELL_LAT = 0.005
+const CELL_LNG = 0.01
+
 /**
  * The statements that join staged ranges to the clustered streets and write
  * `out`. `streetOnly` holds the streets no address point names
@@ -364,7 +376,7 @@ CREATE TEMP TABLE s AS
   SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon
   FROM (SELECT street_id, street_match, zip, lat, lon FROM a UNION ALL SELECT street_id, street_match, zip, lat, lon FROM o)
   WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
-CREATE TEMP TABLE best AS
+CREATE TEMP TABLE by_zip AS
   SELECT * EXCLUDE (d, rn) FROM (
     SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY street_id IS NULL, d, street) AS rn
     FROM (
@@ -376,6 +388,30 @@ CREATE TEMP TABLE best AS
       LEFT JOIN s ON s.street_match = r.street_match AND s.zip = r.zip
     )
   ) WHERE rn = 1;
+CREATE TEMP TABLE lost AS
+  SELECT r.tlid, r.side, r.street, r.street_match, ${midLat} AS lat, ${midLng} AS lon
+  FROM read_parquet(${quoteSql(input.staged)}) r
+  ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
+-- The points of the streets those could be, one for each 50 metres or so.
+CREATE TEMP TABLE near AS
+  SELECT street_id, street_match, avg(lat) AS lat, avg(lon) AS lon, CAST(floor(avg(lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(lon) / ${CELL_LNG}) AS INTEGER) AS cx
+  FROM (SELECT street_id, street_match, lat, lon FROM a UNION ALL SELECT street_id, street_match, lat, lon FROM o) q
+  SEMI JOIN (SELECT DISTINCT street_match FROM lost) l ON l.street_match = q.street_match
+  GROUP BY street_id, street_match, floor(lat * 2000), floor(lon * 2000);
+CREATE TEMP TABLE found AS
+  SELECT tlid, side, street, street_id FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY d, street_id, street) AS rn
+    FROM (
+      SELECT c.tlid, c.side, c.street, near.street_id, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
+      FROM (
+        SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
+        FROM (SELECT *, unnest(range(9)) AS cell FROM lost)
+      ) c JOIN near ON near.street_match = c.street_match AND near.cy = c.cy AND near.cx = c.cx
+    ) WHERE d <= ${SAME_STREET_M}
+  ) WHERE rn = 1;
+CREATE TEMP TABLE best AS
+  SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street), f.street_id IS NOT NULL AS by_place
+  FROM by_zip b LEFT JOIN found f ON f.tlid = b.tlid AND f.side = b.side;
 CREATE TEMP TABLE conf AS
   SELECT b.tlid, b.side, count(*) AS points,
     count(*) FILTER (WHERE ${metresSql(expectedLat, expectedLng, 'a.lat', 'a.lon')} > ${CONFLICT_RADIUS_M}) AS conflicts
@@ -453,10 +489,10 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   renameSync(tmp, out)
   rmSync(matches, { force: true })
 
-  let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number, served: number } | undefined
-  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served FROM read_parquet(${quoteSql(out)})`))
+  let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number, served: number, place: number, place_points: number, place_conflicts: number } | undefined
+  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served, count(*) FILTER (WHERE by_place) AS place, count(*) FILTER (WHERE by_place AND points > 0) AS place_points, count(*) FILTER (WHERE by_place AND conflict) AS place_conflicts FROM read_parquet(${quoteSql(out)})`))
     counts = row
-  const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0, served: 0 }
+  const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0, served: 0, place: 0, place_points: 0, place_conflicts: 0 }
   const ratio = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 10_000) / 10_000 : 0)
   const states: TigerJoinReport['states'] = {}
   for await (const row of duckdbRows<{ state: string, joinable: number, joined: number }>(`SELECT state, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined FROM read_parquet(${quoteSql(out)}) GROUP BY state ORDER BY state`))
@@ -470,6 +506,7 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
     joined: Number(c.joined),
     joinRate: ratio(Number(c.joined), Number(c.joinable)),
     states,
+    byPlace: { joined: Number(c.place), withPoints: Number(c.place_points), conflicted: Number(c.place_conflicts) },
     withPoints: Number(c.with_points),
     conflicted: Number(c.conflicted),
     conflictRate: ratio(Number(c.conflicted), Number(c.with_points)),

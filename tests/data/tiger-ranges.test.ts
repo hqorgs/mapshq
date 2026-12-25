@@ -227,6 +227,9 @@ const EDGES: Edge[] = [
   [6, 'Oak St', null, null, '120', '138', null, 'E', null, '20003', '-76.9002 38.9000, -76.9008 38.9000'],
   [7, 'Oak St', '201', '299', '200', '298', 'O', 'E', '20003', '20003', '-76.9010 38.9000, -76.9030 38.9000'],
   [8, 'Oak St', null, null, '300', '398', null, 'E', null, '20003', '-76.9030 38.9000, -76.9100 38.9000'],
+  // Birch Road's only point carries no ZIP code; the one Cedar Lane there is lies a kilometre off, in another.
+  [9, 'Birch Rd', null, null, '2', '40', null, 'E', null, '20004', '-76.9500 38.9000, -76.9510 38.9000'],
+  [10, 'Cedar Ln', null, null, '2', '40', null, 'E', null, '20005', '-76.9600 38.9000, -76.9610 38.9000'],
 ]
 
 const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`)
@@ -260,6 +263,8 @@ const POINTS: Point[] = [
   [202, 'Main Street', '20002', '9', 38.9300, -76.9500],
   [301, 'Oak Street', '20003', '100', 38.9001, -76.9000],
   [301, 'Oak Street', '20003', '140', 38.9001, -76.9009],
+  [401, 'Birch Road', '', '20', 38.9001, -76.9505],
+  [501, 'Cedar Lane', '20006', '20', 38.9100, -76.9605],
 ]
 
 async function writeAddresses(buildDir: string): Promise<void> {
@@ -292,13 +297,13 @@ describe('staging and joining a county (#28)', () => {
   const range = (tlid: string, side: string): Joined | undefined => rows.find(r => String(r.tlid) === tlid && r.side === side)
 
   it('stages every numbered side and counts what it drops', () => {
-    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8, both of edge 7.
-    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 12, staged: 10, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
+    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 10, both of edge 7.
+    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 14, staged: 12, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
     expect(JSON.parse(readFileSync(tigerReportFile(root), 'utf8')).join).toEqual(report.join)
   })
 
   it('keeps each edge side once, under the name that joins', () => {
-    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '2R', '5L', '6R', '7L', '7R', '8R'])
+    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '10R', '2R', '5L', '6R', '7L', '7R', '8R', '9R'])
     expect(range('1', 'R')).toMatchObject({ street: 'Pennsylvania Ave NW', street_id: '101' })
     expect(range('1', 'L')!.street_id).toBe('101')
   })
@@ -311,19 +316,27 @@ describe('staging and joining a county (#28)', () => {
     expect(Number(range('2', 'R')!.to_hn)).toBe(198)
   })
 
+  it('finds a street whose points have no ZIP code by its place, and never one further off', () => {
+    expect(range('9', 'R')).toMatchObject({ street: 'Birch Rd', street_id: '401', conflict: false, served: true })
+    expect(range('10', 'R')).toMatchObject({ street_id: null, served: false })
+    expect(report.join!.byPlace).toEqual({ joined: 1, withPoints: 1, conflicted: 0 })
+  })
+
   it('looks each range\'s street up, instead of comparing it with every street of the country', async () => {
     // The whole United States are some 40 million ranges and 5 million streets:
     // a join DuckDB cannot hash is a day's work there, and not seen on one county.
     const matches = join(root, 'matches.ndjson')
     writeFileSync(matches, `${JSON.stringify({ street: 'Main Street', street_match: 'main st' })}\n`)
     const statements = joinRangesSql({ staged: stagedRangesFile(root), addresses: tier2InputFile(root, 'US'), matches, out: join(root, 'unused.parquet'), maxGapMeters: 200 }).split(/;\n/)
-    const best = statements.findIndex(s => s.includes('CREATE TEMP TABLE best'))
-    expect(best).toBeGreaterThan(0)
-    const plan = join(root, 'plan.json')
-    await duckdbExec(`${statements.slice(0, best).join(';\n')}; PRAGMA enable_profiling = 'json'; SET profiling_output = '${plan}'; ${statements[best]};`)
-    const text = readFileSync(plan, 'utf8')
-    expect(text).toContain('HASH_JOIN')
-    expect(text).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
+    for (const table of ['by_zip', 'found']) {
+      const at = statements.findIndex(s => s.includes(`CREATE TEMP TABLE ${table} AS`))
+      expect(at).toBeGreaterThan(0)
+      const plan = join(root, `plan-${table}.json`)
+      await duckdbExec(`${statements.slice(0, at).join(';\n')}; PRAGMA enable_profiling = 'json'; SET profiling_output = '${plan}'; ${statements[at]};`)
+      const text = readFileSync(plan, 'utf8')
+      expect(text).toContain('HASH_JOIN')
+      expect(text).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
+    }
   })
 
   it(`flags a range whose covered points lie more than ${CONFLICT_RADIUS_M} m from where it puts them`, () => {
@@ -349,7 +362,7 @@ describe('staging and joining a county (#28)', () => {
 
   it('places a number from a served range in the address store, without counting it as an address', async () => {
     const { manifest, path } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))), { outDir: join(root, 'tier2'), shard: 'us', verify: true })
-    expect(manifest).toMatchObject({ streets: 4, addresses: POINTS.length, ranges: 3 })
+    expect(manifest).toMatchObject({ streets: 6, addresses: POINTS.length, ranges: 4 })
     const store = openStoreFile(path)
     try {
       const { hn } = store.db.query('SELECT hn FROM street WHERE id = 301').get() as { hn: Uint8Array }
@@ -386,7 +399,7 @@ describe('staging and joining a county (#28)', () => {
   })
 
   it('reports the join rate and the conflicts', () => {
-    expect(report.join).toMatchObject({ ranges: 8, joinable: 8, joined: 7, joinRate: 0.875, withPoints: 3, conflicted: 1, conflictRate: 0.3333, served: 3 })
+    expect(report.join).toMatchObject({ ranges: 10, joinable: 10, joined: 8, joinRate: 0.8, withPoints: 4, conflicted: 1, conflictRate: 0.25, served: 4 })
     expect(report.join!.addressesSha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
