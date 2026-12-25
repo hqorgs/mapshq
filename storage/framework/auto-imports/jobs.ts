@@ -56,6 +56,7 @@ export { default as ReportTestErrorJob } from '../../../app/Jobs/ReportTestError
 export { default as SendUsageNoticesJob } from '../../../app/Jobs/SendUsageNoticesJob'
 export { default as SendWelcomeEmail } from '../../../app/Jobs/SendWelcomeEmail'
 export { default as StageSourceJob } from '../../../app/Jobs/StageSourceJob'
+export { default as StageStreetGapsJob } from '../../../app/Jobs/StageStreetGapsJob'
 export { default as PruneAnalyticsEventsJob } from '@stacksjs/defaults/app/Jobs/Analytics/PruneAnalyticsEventsJob.ts'
 export { default as RollupDailyAnalyticsJob } from '@stacksjs/defaults/app/Jobs/Analytics/RollupDailyAnalyticsJob.ts'
 export { default as DispatchAbandonedCartRecoveryJob } from '@stacksjs/defaults/app/Jobs/Commerce/DispatchAbandonedCartRecoveryJob.ts'

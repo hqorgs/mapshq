@@ -34,11 +34,11 @@ case "${MAPS_BENCH_RUN:-}" in
   latency) kinds=streets,addr,addr_manifest ;;
   latency-sqlite) kinds=streets,addr,addr_manifest,tier1 ;;
   latency-prefix | latency-disk-first) kinds=streets,addr,addr_manifest,prefix ;;
-  answers) kinds= ;;
+  answers | checks) kinds= ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
   # maps:publish fetches what it needs, as it does in production.
   swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
-  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, latency-disk-first, answers, refresh-sharded, refresh-whole or swap"; exit 1 ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, latency-disk-first, answers, checks, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
 token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
@@ -124,6 +124,11 @@ case "$MAPS_BENCH_RUN" in
       MAPS_TYPESENSE_TIMEOUT_MS=10000 bun scripts/bench-street-engines.ts --engine "$engine" --dir "$release_dir" --start-engine "$WORKDIR/engine-$engine" --out "$JOB_ARTIFACT_DIR/answers-$engine.json" || status=1
       rm -rf "$WORKDIR/engine-$engine"
     done
+    ;;
+  checks)
+    # Under its own id, where the API looks for a release.
+    ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$WORKDIR/releases/$MAPS_BENCH_RELEASE" ${MAPS_BENCH_REFUSED:+--refused}
+    MAPS_ARTIFACTS_PATH="$WORKDIR/releases" measure "checks.json" bench:checks --release "$MAPS_BENCH_RELEASE" || status=1
     ;;
   refresh-*)
     mode="${MAPS_BENCH_RUN#refresh-}"

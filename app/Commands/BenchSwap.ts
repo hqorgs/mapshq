@@ -6,30 +6,18 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { createApiKey } from '@stacksjs/auth'
 import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
-import { INTERNAL_SCOPE } from '../Billing/meter'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
+import { benchKey } from '../Data/bench/benchKey'
 import { recordServedBefore } from '../Data/bench/servedBefore'
 import { formatSwapMarkdown, judgeSwap, runSwap } from '../Data/bench/swap'
 import { LocalSwapStage } from '../Data/bench/swapStage'
-import Project from '../Models/Project'
 import { prefixStreams } from '../Search/loadtest'
-import { KEY_SCOPES, projectOwner } from '../Support/apiKeys'
-import { ensureDevAccount } from '../Support/devAccount'
 import { loadAddresses } from './MapsLoadtest'
 
 interface Options { from?: string, to?: string, rps: string, steady: string, instance: string, out?: string, kill?: boolean }
-
-/** A key with no rate limit and no bill, on the development account: refused outside a local environment. */
-async function loadKey(): Promise<string> {
-  const { projectUuid } = await ensureDevAccount()
-  const project = await Project.where('uuid', projectUuid).first()
-  const { plaintext } = await createApiKey({ owner: projectOwner(Number(project!.id)), name: 'bench:swap', kind: 'secret', scopes: [...KEY_SCOPES, INTERNAL_SCOPE] })
-  return plaintext
-}
 
 function positive(value: string, name: string): number {
   const n = Number(value)
@@ -57,8 +45,8 @@ export default defineCommand((cli) => {
         const rps = positive(options.rps, 'rps')
         const steadySec = positive(options.steady, 'steady')
         mkdirSync(dir, { recursive: true })
-        // Both are published releases, which this machine cannot know (#41). `loadKey` has refused any database but a local one.
-        const key = await loadKey()
+        // Both are published releases, which this machine cannot know (#41). `benchKey` has refused any database but a local one.
+        const key = await benchKey('bench:swap')
         for (const release of [options.from, options.to])
           await recordServedBefore(release)
         stage = new LocalSwapStage({ dir, releases: config.mapshq.artifacts.path, port: BENCH_PORT + 10, key })

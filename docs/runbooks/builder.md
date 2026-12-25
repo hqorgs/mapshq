@@ -8,6 +8,8 @@ gates and uploads the release to `s3://mapshq-artifacts/releases/`, then shuts i
 A release the gate refused, or whose build broke after it was assembled, goes to
 `s3://mapshq-artifacts/jobs/refused/` instead and is deleted after 30 days. Nothing publishes from
 there. To look at one: `buddy maps:fetch --refused --release <id> --kinds streets,places,gate`.
+To ask one the search questions the open issues wait on, fetch all of it on a rented machine and run
+`buddy bench:checks --release <id> --out checks.json` (`MAPS_BENCH_RUN=checks` in `scripts/benchmark.sh`).
 
 ## Start a build
 

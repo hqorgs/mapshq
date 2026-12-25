@@ -1,11 +1,13 @@
 // Checks of the issues that wait for a full data build, against any MapsHQ API.
 //   BASE=http://localhost:3008 KEY_FILE=/path/to/key bun scripts/release-checks.ts [--json out.json]
-// KEY_FILE holds a publishable key of that server. Reads only; a request every PAUSE ms (default 350).
+// KEY_FILE holds a key of that server. Reads only; a request every PAUSE ms (default 350).
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'https://api.mapshq.org'
 const KEY = process.env.KEY_FILE ? readFileSync(process.env.KEY_FILE, 'utf8').trim() : ''
 const PAUSE = Number(process.env.PAUSE ?? 350)
+/** A publishable key answers a site it is meant for; a secret key is refused from any. */
+const ORIGIN: Record<string, string> = KEY.startsWith('mapshq_sk_') ? {} : { Origin: 'https://mapshq.org' }
 
 /** issue, query, countries, what must match, among the first n (default 1), types. */
 type Check = [number, string, string, RegExp, number?, string?]
@@ -115,7 +117,7 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
-  const response = await fetch(url, { headers: { 'X-MapsHQ-Key': KEY, 'Origin': 'https://mapshq.org' }, signal: AbortSignal.timeout(15_000) })
+  const response = await fetch(url, { headers: { 'X-MapsHQ-Key': KEY, ...ORIGIN }, signal: AbortSignal.timeout(15_000) })
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text) ?? []

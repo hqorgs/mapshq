@@ -4,19 +4,31 @@
 // `ValidatorTypeMap` preserves each validator's inferred type without loading
 // validator modules eagerly at runtime.
 export const validators = {
+  'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'ReleaseId': '../../../app/Validators/ReleaseId.ts',
+  'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
+  'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'ThemeSlug': '../../../app/Validators/ThemeSlug.ts',
+  'Timezone': '@stacksjs/defaults/app/Validators/Timezone.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
+  'Uuid': '@stacksjs/defaults/app/Validators/Uuid.ts',
 } as const
 
 export interface ValidatorTypeMap {
+  'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'ReleaseId': typeof import('../../../app/Validators/ReleaseId.ts')['default']
+  'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
+  'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'ThemeSlug': typeof import('../../../app/Validators/ThemeSlug.ts')['default']
+  'Timezone': typeof import('@stacksjs/defaults/app/Validators/Timezone.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
+  'Uuid': typeof import('@stacksjs/defaults/app/Validators/Uuid.ts')['default']
 }
 
 export type DefaultValidatorAliases = typeof import('@stacksjs/defaults/app/Validators.ts')['default']

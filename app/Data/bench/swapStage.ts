@@ -1,7 +1,8 @@
 /**
  * The machine `bench:swap` (#41) runs on: a throwaway Typesense, the API
  * server and the publish commands, each its own process as in production, on
- * their own ports and pointed at their own release pointer.
+ * their own ports and pointed at their own release pointer. `bench:checks` asks
+ * a release its questions on the same stage.
  */
 
 import type { Subprocess } from 'bun'
@@ -32,7 +33,7 @@ export class LocalSwapStage implements SwapStage {
   private api?: Subprocess
   private readonly engine: LocalTypesense
   private readonly env: Record<string, string>
-  private readonly baseUrl: string
+  readonly baseUrl: string
   /** Where the stage's own `maps:publish` records which release is live. */
   private readonly pointer: string
 
@@ -58,10 +59,17 @@ export class LocalSwapStage implements SwapStage {
     }
   }
 
-  /** Take `release` live on an empty engine and start the API on it. */
-  async open(release: string): Promise<void> {
+  /**
+   * Take `release` live on an empty engine and start the API on it. `load`
+   * skips the publish steps, for a trial build the gate refused: `maps:load`
+   * runs on a development machine only.
+   */
+  async open(release: string, how: 'publish' | 'load' = 'publish'): Promise<void> {
     await this.engine.start()
-    await this.buddy('maps:publish', '--release', release, '--no-confirm')
+    if (how === 'load')
+      await this.buddy('maps:load', '--release', release)
+    else
+      await this.buddy('maps:publish', '--release', release, '--no-confirm')
     const log = Bun.file(join(this.options.dir, 'api.log'))
     // Its own process group, so closing the stage ends everything it started.
     this.api = Bun.spawn(API_SERVER, { cwd: path.projectPath(), env: this.env, stdout: log, stderr: log, detached: true })
