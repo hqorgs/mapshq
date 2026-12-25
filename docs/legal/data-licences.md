@@ -18,7 +18,7 @@ licence, the row says so and the source is blocked until someone does.
 |---|---|---|
 | Approved | 7 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
 | Approved with conditions | 38 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
-| Blocked | 7 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Blocked | 12 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
 Headline decisions:
@@ -62,7 +62,8 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S59) are stable so ingest issues can cite them.
+Row ids (S01 to S59) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
 
@@ -74,7 +75,6 @@ Row ids (S01 to S59) are stable so ingest issues can cite them.
 | S04 | US California (most counties) and Florida (most counties, Florida Department of Revenue files), "public domain by judicial interpretation / decision" per Overture, citing the Harvard state copyright resource | Public domain claim, not a licence. Proposed `LicenseRef-US-State-PD-Judicial` | Courtesy credit by county name (Overture's line, e.g. "Bradford County data from Florida Department of Revenue"). Response | Yes, if the public-domain reading holds. **Interpretation:** Overture relies on case law that county GIS data in these states is a public record without copyright; I did not read the cases | Yes, if the reading holds | Approved with conditions (counsel question 6) |
 | S05 | US Minnesota (MnGeo) | No licence; MnGeo disclaimer. Proposed `LicenseRef-MnGeo-Disclaimer` | Courtesy credit "MnGeo". When data is shared, the sharer is responsible for including "appropriate content, limitation, warranty and liability information": carry the MnGeo disclaimer in docs and customer terms | Yes: users may use the data "for any purpose" | Yes, with the disclaimer passed on | Approved with conditions |
 | S06 | US Michigan county licences: Allegan, Kent, Muskegon | County licence agreements. Proposed `LicenseRef-MI-County-Licence` | "Reproduced with permission granted by …" notice on any derivative work | Unclear. The Muskegon agreement (read) grants a "non-exclusive, limited, and revocable" licence, says "only the County and its agents shall have the right to alter … or otherwise modify the Data", requires indemnity for any third party's use of derivative works, and requires its disclaimer in every downstream use agreement. Kent and Allegan pages returned 403; Overture names them the same kind of "geospatial data license agreement" | No reliable answer: revocable, and modification is reserved to the county | Blocked |
-| S07 | US local sources with their own terms, unread on 2026-12-01 | Split on 2026-12-25 into S54 to S59, when all but New York City's terms were read | | | | See S54 to S59 |
 | S54 | US Colorado, statewide address points (Governor's Office of Information Technology) | Publisher's own terms, not public domain as Overture and OpenAddresses say. Proposed `LicenseRef-Colorado-OIT` | "State of Colorado Public addresses were accessed on [DATE] from https://gis.colorado.gov/public/rest/services/Address_and_Parcel", in the application's documentation | Yes for applications, subscriptions included: "Commercial use of the data is allowed so long as the State of Colorado is attributed" | Unclear. "Resale of this data is strictly forbidden", which it explains as downloading, repackaging and reselling the service. Whether a customer's stored results or a bulk export count is not said | Blocked (read; needs an answer from the publisher or counsel question 9) |
 | S55 | US Oregon, address points (GEOHub) | GEOHub Terms of Use, version 1.0. Proposed `LicenseRef-Oregon-GEOHub` | None required. Courtesy credit to the State of Oregon | Yes: "Use of the data, including for any commercial purpose, must not violate applicable laws or regulations". No release agreement is needed | Not named; no restriction found | Blocked (read, nothing found against it; owner to accept) |
 | S56 | US Michigan, Oakland County | Open Data Terms of Use Agreement. Proposed `LicenseRef-Oakland-County-Open-Data` | None in the agreement; OpenAddresses marks a credit as required | Yes: users may "copy, modify, translate, adapt, distribute, sort, search, and reuse" the data for any lawful purpose | Yes, under the same sentence | Blocked (read; use accepts a duty to indemnify and defend the County, so the owner must accept it) |

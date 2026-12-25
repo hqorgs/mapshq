@@ -66,11 +66,12 @@ describe('Overture dataset rules (#22)', () => {
       ['us/fl/miami-dade', 'overture-us-ca-fl-public-record'],
       ['us/mn/statewide', 'overture-us-mn'],
       ['us/mi/kent', 'overture-us-mi-counties'],
-      ['us/mi/oakland', 'overture-us-unread-local'],
-      ['us/ms/statewide-east', 'overture-us-unread-local'],
-      ['us/ms/alcorn', 'overture-us-unread-local'],
-      ['us/co/statewide', 'overture-us-unread-local'],
-      ['us/ny/city_of_new_york', 'overture-us-unread-local'],
+      ['us/mi/oakland', 'overture-us-mi-oakland'],
+      ['us/ms/statewide-east', 'overture-us-ms'],
+      ['us/ms/alcorn', 'overture-us-ms'],
+      ['us/co/statewide', 'overture-us-co'],
+      ['us/or/statewide', 'overture-us-or'],
+      ['us/ny/city_of_new_york', 'overture-us-ny-nyc'],
     ]
     for (const [dataset, slug] of cases)
       expect(resolveSourceSlug(us, dataset), dataset).toBe(slug)

@@ -165,7 +165,12 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-us-ca-fl-public-record` | S04 | overture | address | LicenseRef-US-State-PD-Judicial | conditional | County address data from California counties and the Florida Department of Revenue |
 | `overture-us-mn` | S05 | overture | address | LicenseRef-MnGeo-Disclaimer | conditional | MnGeo |
 | `overture-us-mi-counties` | S06 | overture | address | LicenseRef-MI-County-Licence | blocked | Reproduced with permission granted by Allegan, Kent and Muskegon counties |
-| `overture-us-unread-local` | S54 to S59 | overture | address | Various local terms, not accepted | blocked | Address data from Colorado, Oregon, Oakland County MI, Mississippi MARIS and DeSoto County, New York City and Carson City NV |
+| `overture-us-co` | S54 | overture | address | LicenseRef-Colorado-OIT | blocked | State of Colorado Public addresses |
+| `overture-us-or` | S55 | overture | address | LicenseRef-Oregon-GEOHub | blocked | State of Oregon, GEOHub |
+| `overture-us-mi-oakland` | S56 | overture | address | LicenseRef-Oakland-County-Open-Data | blocked | Oakland County, Michigan |
+| `overture-us-ms` | S57 | overture | address | No licence found for the address points | blocked | Address data from Mississippi MARIS and DeSoto County |
+| `overture-us-ny-nyc` | S58 | overture | address | NYC Open Data Terms of Use (not read) | blocked | City of New York |
+| `overture-us-nv-carson-city` | S59 | overture | address | Conditions on the dataset, no licence granted | blocked | Carson City |
 | `nad-us` | S33 | nad | address | LicenseRef-USGov-PD | conditional | National Address Database (NAD) from the U.S. Department of Transportation |
 | `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line® |
 | `overture-ca-statcan` | S08 | overture | address | LicenseRef-StatCan-Open-Licence | conditional | Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product. |
