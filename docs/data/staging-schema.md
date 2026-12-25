@@ -21,13 +21,13 @@ Conflation (#33) and street clustering (#34) read only these columns, never a so
 | `locality` | VARCHAR | The municipality or settlement the address belongs to |
 | `postal_city` | VARCHAR | The postal town where it differs from the locality |
 | `postcode` | VARCHAR | As written |
-| `street` | VARCHAR | Street name as written; NULL for addresses in villages without street names; an Estonian small place (`Ülase väikekoht` of `Külitse alevik,Ülase väikekoht`) is the street of its village |
+| `street` | VARCHAR | Street name as written; NULL for addresses in villages without street names; an Estonian small place (`Ülase väikekoht` of `Külitse alevik,Ülase väikekoht`) is the street of its village; a Spanish `CALLE CAÑADA, LA` is `CALLE LA CAÑADA` |
 | `number` | VARCHAR | House number with any suffix, as written; a Czech or Slovak one is both numbers, `677/10` (registry number, then street number); a Croatian one misread from the street's name (`Ulica 53`) is put right; a Canadian `624.0 A` is `624 A`; the eight digits Baden-Württemberg gives a building without a number are none; an Estonian or Latvian one may be the house's name (`Tohvri`); NULL for a street source's rows, which place a street, not an address |
 | `unit` | VARCHAR | Flat, suite or unit designator, as written |
 | `lat`, `lon` | DOUBLE | WGS 84 |
 | `placement` | VARCHAR | `rooftop`, `entrance`, `parcel`, `range` or `unknown` |
 | `retired` | BOOLEAN | The source marks the record retired or its lifecycle ended |
-| `street_alt` | VARCHAR | The same street's name in the area's other language (Welsh, Scottish Gaelic), searchable but never displayed; NULL where the source gives none |
+| `street_alt` | VARCHAR | The same street's name in the area's other language (Welsh, Scottish Gaelic), or with the street type a Spanish record leaves uncertain, searchable but never displayed; NULL where the source gives none |
 
 Text columns are trimmed and empty strings become NULL; nothing is folded here. Folding (#31)
 happens where keys are built, with `foldText`, so the staged files keep the source's spelling for

@@ -279,6 +279,42 @@ describe('staging schema (#21)', () => {
     expect(new Set(rows.map(row => row.street))).toEqual(new Set(['Alte Straße']))
   })
 
+  it('writes Spanish streets forwards, with one type or none', async () => {
+    const file = join(root, 'spain.parquet')
+    const streets: Array<[string, string, string, string | null, number?, number?]> = [
+      ['ALDEA, ALAMEDA REQUEJO,EL', 'Mieres', 'EL REQUEJO', 'ALAMEDA EL REQUEJO'],
+      ['CALLEJA, CALLEJON DEL MONTE', 'Melilla', 'CALLEJON DEL MONTE', 'CALLEJA DEL MONTE'],
+      ['PASAJE, PASADIZO DIAZ, LOS', 'Cartagena', 'PASAJE LOS DIAZ', 'PASADIZO LOS DIAZ'],
+      ['CALLE CAÑADA, LA', 'San Javier', 'CALLE LA CAÑADA', null],
+      ['CALLE GARDENIA, DE LA', 'Montserrat', 'CALLE DE LA GARDENIA', null],
+      ["CALLE ANGLATERRA,D'", 'Terrassa', "CALLE D'ANGLATERRA", null],
+      ['LUGAR CHOUSELAS, AS - PQ BOLMEN', 'Sober', 'LUGAR AS CHOUSELAS - PQ BOLMEN', null],
+      ['CAMINO MORALES, DE LOS (CENERO)', 'Gijón', 'CAMINO DE LOS MORALES (CENERO)', null],
+      ['AVENIDA ROBLES DE LOS', 'Torrelodones', 'AVENIDA DE LOS ROBLES', null],
+      ['PLAZA RELOJ DEL', 'Estepona', 'PLAZA DEL RELOJ', null],
+      ['CALLE UNAMUNO, MIGUEL DE', 'Zaragoza', 'CALLE MIGUEL DE UNAMUNO', null],
+      ['DISEMINADOS DISEMINADO P019', 'Casinos', 'DISEMINADO P019', null],
+      ['DISEMINADOS DISEMINADOS', 'Yecla', 'DISEMINADOS', null],
+      ['PUERTO MANACOR', 'Palma', 'MANACOR', 'CARRER MANACOR', 39.57, 2.66],
+      ['PUERTO DE LA MAR', 'Calvià', 'LA MAR', 'CARRER DE LA MAR', 39.51, 2.51],
+      ['PUERTO 5', 'Palma', 'CARRER 5', null, 39.57, 2.66],
+      ['PUERTO 44 - 3', 'Palma', 'CARRER 44 - 3', null, 39.57, 2.66],
+      ['PUERTO A', 'Palma', 'CARRER A', null, 39.57, 2.66],
+      // These are names as they are.
+      ['PUERTO GINESTA', 'Sitges', 'PUERTO GINESTA', null, 41.25, 1.92],
+      ['CALLE B, AG MONTE SODETO', 'Alberuela de Tubo', 'CALLE B, AG MONTE SODETO', null],
+      ['CALLE RIBERA, LA GRP', 'Zaragoza', 'CALLE RIBERA, LA GRP', null],
+      ['CALLE MAQUEDA SA', 'Escalona', 'CALLE MAQUEDA SA', null],
+      ['CALLE COMTESSA DE CARLET Y SU DE LA', 'Carlet', 'CALLE COMTESSA DE CARLET Y SU DE LA', null],
+      ['CALLE', 'Peligros', 'CALLE', null],
+      ['CALLE MARIA ZAYAS', 'Peligros', 'CALLE MARIA ZAYAS', null],
+    ]
+    await writeOverture(file, streets.map(([street, place,,, lat = 40.4, lon = -3.7], i) => [`s${String(i).padStart(2, '0')}`, 'ES', street, '4', [place], 'es/countrywide', lon, lat]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'ES' })
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, street_alt: string | null }>(`SELECT street, street_alt FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => [row.street, row.street_alt])).toEqual(streets.map(row => [row[2], row[3]]))
+  })
+
   it('puts a Croatian house number back that was taken from the street name', async () => {
     const file = join(root, 'croatia.parquet')
     await writeOverture(file, [
