@@ -10,11 +10,14 @@
 #                        latency-sqlite (the same on the engine of #224),
 #                        latency-prefix (the same on the index on disk that
 #                        answers in degraded mode, #3),
+#                        recall (real addresses found, by country, #319),
 #                        refresh-sharded or refresh-whole (B4: ten cycles),
 #                        swap (#41: publish, roll back and lose the engine
 #                        while requests keep arriving)
 #   MAPS_BENCH_RELEASE   the published release to measure
 #   MAPS_BENCH_FROM      swap only: the release it replaces
+#   MAPS_BENCH_OVERTURE  recall only: the Overture release the addresses are
+#                        drawn from; the same one makes two runs comparable
 #   MAPS_BUILDER_COMMIT  the commit to measure with (default: main)
 #
 # A missed budget is a result, not a failure: the run fails only when a report
@@ -34,11 +37,11 @@ case "${MAPS_BENCH_RUN:-}" in
   latency) kinds=streets,addr,addr_manifest ;;
   latency-sqlite) kinds=streets,addr,addr_manifest,tier1 ;;
   latency-prefix) kinds=streets,addr,addr_manifest,prefix ;;
-  answers | checks) kinds= ;;
+  answers | checks | recall) kinds= ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
   # maps:publish fetches what it needs, as it does in production.
   swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
-  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, answers, checks, refresh-sharded, refresh-whole or swap"; exit 1 ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, answers, checks, recall, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
 token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
@@ -126,6 +129,11 @@ case "$MAPS_BENCH_RUN" in
     # Under its own id, where the API looks for a release.
     ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$WORKDIR/releases/$MAPS_BENCH_RELEASE" ${MAPS_BENCH_REFUSED:+--refused}
     MAPS_ARTIFACTS_PATH="$WORKDIR/releases" measure "checks.json" bench:checks --release "$MAPS_BENCH_RELEASE" || status=1
+    ;;
+  recall)
+    # Addresses businesses give of themselves, which the release was not built from (#319).
+    ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$WORKDIR/releases/$MAPS_BENCH_RELEASE" ${MAPS_BENCH_REFUSED:+--refused}
+    MAPS_ARTIFACTS_PATH="$WORKDIR/releases" measure "recall.json" bench:recall --release "$MAPS_BENCH_RELEASE" ${MAPS_BENCH_OVERTURE:+--overture "$MAPS_BENCH_OVERTURE"} || status=1
     ;;
   refresh-*)
     mode="${MAPS_BENCH_RUN#refresh-}"

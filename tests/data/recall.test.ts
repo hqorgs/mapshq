@@ -1,0 +1,68 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
+import { judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { duckdbExec } from '../../app/Data/duckdb'
+
+const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
+  country: 'DE', line: 'Unter den Linden 77', town: 'Berlin', postcode: '10117', region: null, lat: 52.5163, lng: 13.3802, near: 40, street: 'Unter den Linden', number: '77', ...over,
+})
+const answer = (number: string | null, lat: number, lng: number, placeType = 'address'): RecallAnswer => ({ text: 'x', center: { lat, lng }, placeType, properties: { house_number: number } })
+
+describe('real addresses found (#319)', () => {
+  let dir = ''
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-recall-test-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('asks the way an address is written, with the state where people write one', () => {
+    expect(recallQuery(address())).toBe('Unter den Linden 77, 10117 Berlin')
+    expect(recallQuery(address({ country: 'US', line: '350 5th Ave', town: 'New York', postcode: '10118', region: 'NY' }))).toBe('350 5th Ave, 10118 New York, NY')
+    expect(recallQuery(address({ postcode: null }))).toBe('Unter den Linden 77, Berlin')
+  })
+
+  it('counts a house by its number and place, however the street is spelt', () => {
+    expect(judgeRecall(address(), [answer('77', 52.5165, 13.3799)])).toBe('house')
+    expect(judgeRecall(address(), [answer(null, 52.517, 13.389), answer('77a', 52.5165, 13.3799)])).toBe('house')
+    // Another number, the same number in another town, a town, and nothing at all.
+    expect(judgeRecall(address(), [answer('7', 52.5165, 13.3799)])).toBe('street')
+    expect(judgeRecall(address(), [answer('77', 48.1, 11.5)])).toBe('other')
+    expect(judgeRecall(address(), [answer(null, 52.5165, 13.3799, 'place')])).toBe('other')
+    expect(judgeRecall(address(), [])).toBe('none')
+  })
+
+  it('draws addresses without names, and finds the house the open data has nearby', async () => {
+    const places = join(dir, 'places.parquet')
+    const addresses = join(dir, 'addresses.parquet')
+    const out = join(dir, 'sample.jsonl')
+    const box = (lng: number, lat: number): string => `{'xmin': ${lng}, 'xmax': ${lng}, 'ymin': ${lat}, 'ymax': ${lat}}`
+    const place = (id: string, freeform: string, country: string, confidence: number, lng: number, lat: number): string =>
+      `('${id}', {'primary': 'Secret Name'}, [{'freeform': '${freeform}', 'locality': 'Berlin', 'postcode': '10117', 'region': NULL::VARCHAR, 'country': '${country}'}], ${confidence}, ${box(lng, lat)})`
+    await duckdbExec(`
+COPY (SELECT * FROM (VALUES ${[
+  place('a', 'Unter den Linden 77', 'DE', 0.97, 13.3802, 52.5163),
+  place('b', 'Friedrichstr. 5', 'DE', 0.97, 13.4, 52.6),
+  place('f', 'Obchodná 20', 'SK', 0.97, 17.11, 48.147),
+  place('c', 'Unsure 1', 'DE', 0.4, 13.38, 52.51),
+  place('d', 'No number here', 'DE', 0.97, 13.38, 52.51),
+  place('e', 'Rua Augusta 100', 'BR', 0.97, -46.6, -23.5),
+].join(', ')}) t(id, names, addresses, confidence, bbox)) TO '${places}' (FORMAT parquet);
+COPY (SELECT * FROM (VALUES ('Unter den Linden', '77', ${box(13.3801, 52.5164)}), ('Neustädtische Kirchstraße', '77', ${box(13.3809, 52.517)}), ('Obchodná', '503/20', ${box(17.1101, 48.1471)}), ('Unter den Linden', '75', ${box(13.3804, 52.5164)})) t(street, number, bbox)) TO '${addresses}' (FORMAT parquet);`)
+    await duckdbExec(recallSampleSql('2026-12-16.0', { perCountry: 10, out, places, addresses }))
+    const text = await Bun.file(out).text()
+    expect(text).not.toContain('Secret Name')
+    const rows = text.trim().split('\n').map(line => JSON.parse(line) as RecallAddress).sort((a, b) => a.line.localeCompare(b.line))
+    expect(rows.map(r => [r.line, r.near, r.street, r.number])).toEqual([['Friedrichstr. 5', 0, null, null], ['Obchodná 20', 1, 'Obchodná', '503/20'], ['Unter den Linden 77', 3, 'Unter den Linden', '77']])
+  })
+
+  it('tells what the data lacks from what the search misses, worst country first', () => {
+    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, got: null })
+    const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'none', null)]
+    expect(summarizeRecall(rows)).toEqual([
+      { country: 'MX', asked: 4, house: 1, street: 1, known: 2, knownFound: 1 },
+      { country: 'DE', asked: 2, house: 2, street: 0, known: 1, knownFound: 1 },
+    ])
+    expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 50.0% | 50.0% |')
+  })
+})

@@ -10,6 +10,9 @@ A release the gate refused, or whose build broke after it was assembled, goes to
 there. To look at one: `buddy maps:fetch --refused --release <id> --kinds streets,places,gate`.
 To ask one the search questions the open issues wait on, fetch all of it on a rented machine and run
 `buddy bench:checks --release <id> --out checks.json` (`MAPS_BENCH_RUN=checks` in `scripts/benchmark.sh`).
+`buddy bench:recall --release <id> --out recall.json` (`MAPS_BENCH_RUN=recall`) asks it for addresses that
+businesses give of themselves in Overture's places, which it was not built from, and says by country how
+many it finds and whether a miss is a gap in the open data (#319).
 
 ## Start a build
 
@@ -59,7 +62,7 @@ refresh under load ([swap.md](../benchmarks/swap.md)).
 MAPS_BENCH_RUN=latency MAPS_BENCH_INSTANCE=r7g.large MAPS_BENCH_RELEASE=2026-12-13.2 cloud job:run benchmark
 ```
 
-`MAPS_BENCH_RUN` is `latency`, `latency-sqlite`, `latency-prefix`, `refresh-sharded`, `refresh-whole` or `swap`, which also needs the
+`MAPS_BENCH_RUN` is `latency`, `latency-sqlite`, `latency-prefix`, `answers`, `checks`, `recall`, `refresh-sharded`, `refresh-whole` or `swap`, which also needs the
 release that serves first in `MAPS_BENCH_FROM`. The reports are in
 `s3://mapshq-artifacts/jobs/benchmark/<run>/` when it ends, and `ReapBuilderJob` mails ops and cleans up as
 for a build. The production API is not involved.

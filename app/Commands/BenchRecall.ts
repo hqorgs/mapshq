@@ -1,0 +1,69 @@
+// `buddy bench:recall --release <id>`: ask a release for addresses it was not
+// built from, and say how many it finds in each country (#319).
+import type { RecallAddress, RecallAnswer, RecallRow } from '../Data/bench/recall'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { defineCommand, log } from '@stacksjs/cli'
+import { config } from '@stacksjs/config'
+import { ExitCode } from '@stacksjs/types'
+import { benchKey } from '../Data/bench/benchKey'
+import { BENCH_PORT } from '../Data/bench/localTypesense'
+import { judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
+import { LocalSwapStage } from '../Data/bench/swapStage'
+import { duckdbExec } from '../Data/duckdb'
+
+export default defineCommand((cli) => {
+  cli
+    .command('bench:recall', 'Ask a release for real addresses it was not built from, on this machine')
+    .option('--release <id>', 'Release id, a directory under config.mapshq.artifacts.path')
+    .option('--overture <release>', 'Overture release the addresses are drawn from; config.mapshq.build.overtureRelease by default')
+    .option('--per-country <n>', 'Addresses of each country, five times that for the United States', { default: 300 })
+    .option('--out <file>', 'Write every address and its verdict to a JSON file, and the table beside it as .md')
+    .action(async (options: { release?: string, overture?: string, perCountry?: number | string, out?: string }) => {
+      const dir = join(tmpdir(), `mapshq-recall-${Date.now()}`)
+      let stage: LocalSwapStage | null = null
+      try {
+        if (!options.release)
+          throw new Error('--release is required')
+        const perCountry = Number(options.perCountry ?? 300)
+        if (!Number.isInteger(perCountry) || perCountry < 1)
+          throw new Error(`--per-country is a whole number above zero, not ${options.perCountry}`)
+        mkdirSync(dir, { recursive: true })
+        const sampleFile = join(dir, 'sample.jsonl')
+        await duckdbExec(recallSampleSql(options.overture ?? config.mapshq.build.overtureRelease, { perCountry, out: sampleFile }), { s3: true })
+        const sample = (await Bun.file(sampleFile).text()).split('\n').filter(Boolean).map(line => JSON.parse(line) as RecallAddress)
+        log.info(`${sample.length} addresses drawn`)
+        const key = await benchKey('bench:recall')
+        stage = new LocalSwapStage({ dir, releases: resolve(config.mapshq.artifacts.path), port: BENCH_PORT + 20, key })
+        await stage.open(options.release, 'load')
+        log.info(`the API serves ${options.release}`)
+        const rows: RecallRow[] = []
+        for (const address of sample) {
+          const url = new URL('/v1/search', stage.baseUrl)
+          url.search = new URLSearchParams({ q: recallQuery(address), countries: address.country.toLowerCase(), limit: '5' }).toString()
+          const response = await fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
+          if (!response.ok)
+            throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
+          const { results } = await response.json() as { results: RecallAnswer[] }
+          rows.push({ ...address, verdict: judgeRecall(address, results), got: results[0]?.text ?? null })
+        }
+        const report = recallMarkdown(rows, options.release)
+        if (options.out) {
+          writeFileSync(options.out, JSON.stringify(rows))
+          writeFileSync(options.out.replace(/(\.json)?$/, '.md'), report)
+        }
+        console.log(report)
+        process.exitCode = ExitCode.Success
+      }
+      catch (error) {
+        log.error(error instanceof Error ? error.message : String(error))
+        process.exitCode = ExitCode.FatalError
+      }
+      finally {
+        await stage?.close().catch(() => {})
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+})
