@@ -25,6 +25,7 @@ import type { KeptSource } from '../KeptSources'
 import type { SourceRule } from './index'
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { displayCase } from '../../Search/displayCase'
 import { US_TYPES_AFTER } from '../../Search/profiles/usStreetTypes'
 import { duckdbExec, duckdbRows } from '../duckdb'
 import { keptSource } from '../KeptSources'
@@ -80,6 +81,8 @@ export interface UsCitySource {
   files: Readonly<Record<string, CityFile | CityLayer>>
   /** A SELECT over the downloaded files giving `US_CITIES_INPUT_COLUMNS` but the first. */
   sql: (path: (name: string) => string) => string
+  /** It writes street names in capitals. They are recased here: a town's other sources may outnumber them, and then `capitalsSql` leaves them. */
+  capitals?: true
   /** Fewer addresses than this is a changed or cut-off file, not the city. */
   minRows: number
 }
@@ -148,6 +151,7 @@ const MILWAUKEE: UsCitySource = {
     ST_Y(parcels.p) AS lat, ST_X(parcels.p) AS lon, 'parcel' AS placement
   FROM read_csv(${quoteSql(path('addresses'))}, header = true, all_varchar = true) a JOIN parcels ON parcels.tax_key = trim(a.TAXKEY)
   WHERE coalesce(trim(a.SFX), '') NOT IN ('ADJ', 'AD', 'EXT') AND trim(a.STREET) <> '' AND regexp_matches(trim(a.HSE_NBR), '^[1-9][0-9]*$')`,
+  capitals: true,
   minRows: 250_000,
 }
 
@@ -197,6 +201,7 @@ const ALLEGHENY: UsCitySource = {
     concat(p.house, CASE WHEN regexp_matches(p.fraction, '^[A-Z]$') THEN p.fraction WHEN regexp_matches(p.fraction, '^\\d/\\d$') THEN ' ' || p.fraction END) AS number,
     nullif(regexp_replace(p.unit, '^UNIT\\s+', ''), '') AS unit, c.lat, c.lon, 'parcel' AS placement
   FROM named p JOIN centroids c ON c.PIN = p.PARID`,
+  capitals: true,
   minRows: 400_000,
 }
 
@@ -294,6 +299,7 @@ const SANDY_SPRINGS: UsCitySource = {
     trim(Street_Num) AS number, ${text('Street_Apa')} AS unit, lat, lon, 'unknown' AS placement
   FROM ${layerRows(path('points'), SANDY_SPRINGS_POINTS)}
   WHERE regexp_matches(trim(Street_Num), '^[1-9]') AND trim(Street_Nam) <> ''`,
+  capitals: true,
   minRows: 55_000,
 }
 
@@ -367,6 +373,15 @@ async function downloadLayer(source: CityLayer, to: string, get: typeof fetch, n
     throw new Error(`${name}: received ${rows} of ${expected} rows from ${source.layer}`)
 }
 
+/** `file` with its streets out of capitals, as a SELECT; `names` is where the pairs of names go. */
+async function recasedSql(file: string, names: string): Promise<string> {
+  const sink = Bun.file(names).writer()
+  for await (const { street } of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(file)}) WHERE street IS NOT NULL`))
+    sink.write(`${JSON.stringify({ street, cased: displayCase(street, ['en'], { capitals: true }) })}\n`)
+  await sink.end()
+  return `SELECT rows.* REPLACE (names.cased AS street) FROM read_parquet(${quoteSql(file)}) rows LEFT JOIN read_json(${quoteSql(names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', cased: 'VARCHAR'}) names USING (street)`
+}
+
 /** One snapshot of every listed city as Parquet (see the module comment); returns the file's path. */
 export async function prepareUsCities(options: PrepareUsCitiesOptions): Promise<string> {
   const { version, dir } = options
@@ -409,7 +424,7 @@ export async function prepareUsCities(options: PrepareUsCitiesOptions): Promise<
       if (Number(counted?.n ?? 0) < source.minRows)
         throw new SourceMappingError(`${source.sourceKey} gave ${Number(counted?.n ?? 0)} addresses, fewer than the ${source.minRows} expected; review its files and its mapping`)
       await progress(`${source.sourceKey}: ${Number(counted!.n)} addresses`)
-      selects.push(`SELECT * FROM read_parquet(${quoteSql(city)})`)
+      selects.push(source.capitals ? await recasedSql(city, join(work, `${i}-names.ndjson`)) : `SELECT * FROM read_parquet(${quoteSql(city)})`)
     }
     await duckdbExec(`COPY (SELECT * FROM (${selects.join(' UNION ALL ')}) ORDER BY source_key, street, number, unit, source_id) TO ${quoteSql(part)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(US_CITIES_VERSION_KEY)}: ${quoteSql(version)}, ${quoteSql(US_CITIES_LIST_KEY)}: ${quoteSql(listOf(sources))} })`)
     renameSync(part, out)

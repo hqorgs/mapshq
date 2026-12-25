@@ -80,11 +80,11 @@ describe('address files US cities publish (#305)', () => {
     const staged = quoteSql(stagedFile(buildDir, 'US', 'us-cities'))
     const rows = await Array.fromAsync(duckdbRows<Record<string, string | number | null>>(`SELECT number, street, unit, locality, region, postcode, placement, round(lat, 3) AS lat, round(lon, 3) AS lon FROM read_parquet(${staged}) ORDER BY street, number`))
     expect(rows).toEqual([
-      { number: '1328', street: 'North ASTOR Street', unit: '2', locality: 'Milwaukee', region: 'WI', postcode: '53202', placement: 'parcel', lat: 43.048, lon: -87.899 },
+      { number: '1328', street: 'North Astor Street', unit: '2', locality: 'Milwaukee', region: 'WI', postcode: '53202', placement: 'parcel', lat: 43.048, lon: -87.899 },
       // An owner's postcode in another state says nothing about the house.
-      { number: '1330A', street: 'North ASTOR Street', unit: null, locality: 'Milwaukee', region: 'WI', postcode: null, placement: 'parcel', lat: 43.048, lon: -87.899 },
-      { number: '722', street: 'North WATER Street', unit: null, locality: 'Milwaukee', region: 'WI', postcode: '53202', placement: 'parcel', lat: 43.039, lon: -87.909 },
-      { number: '2100', street: 'West KINNICKINNIC RIVER Parkway', unit: null, locality: 'Milwaukee', region: 'WI', postcode: '53215', placement: 'parcel', lat: 43.048, lon: -87.899 },
+      { number: '1330A', street: 'North Astor Street', unit: null, locality: 'Milwaukee', region: 'WI', postcode: null, placement: 'parcel', lat: 43.048, lon: -87.899 },
+      { number: '722', street: 'North Water Street', unit: null, locality: 'Milwaukee', region: 'WI', postcode: '53202', placement: 'parcel', lat: 43.039, lon: -87.909 },
+      { number: '2100', street: 'West Kinnickinnic River Parkway', unit: null, locality: 'Milwaukee', region: 'WI', postcode: '53215', placement: 'parcel', lat: 43.048, lon: -87.899 },
     ])
     // Owners' names stay in the city's file.
     expect(readFileSync(input).includes('PRIVATE OWNER')).toBe(false)
@@ -109,12 +109,12 @@ describe('address files US cities publish (#305)', () => {
     const rows = await Array.fromAsync(duckdbRows<Record<string, string | number | null>>(`SELECT number, street, unit, locality, postal_city, postcode, lat, lon, placement FROM read_parquet(${quoteSql(file)}) ORDER BY source_id`))
     const at = { lon: -79.99, placement: 'parcel' }
     expect(rows).toEqual([
-      { number: '414', street: 'GRANT Street', unit: null, locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15219', lat: 40.43, ...at },
-      { number: '1114', street: 'East CARSON Street', unit: '5', locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15203', lat: 40.431, ...at },
-      { number: '185 1/2', street: 'SMITH Street West', unit: null, locality: 'McKeesport', postal_city: 'MCKEESPORT', postcode: '15132', lat: 40.432, ...at },
+      { number: '414', street: 'Grant Street', unit: null, locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15219', lat: 40.43, ...at },
+      { number: '1114', street: 'East Carson Street', unit: '5', locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15203', lat: 40.431, ...at },
+      { number: '185 1/2', street: 'Smith Street West', unit: null, locality: 'McKeesport', postal_city: 'MCKEESPORT', postcode: '15132', lat: 40.432, ...at },
       { number: '31A', street: 'E Street', unit: null, locality: 'Mount Lebanon', postal_city: 'PITTSBURGH', postcode: '15228', lat: 40.433, ...at },
-      { number: '33', street: 'MAPLE STREET Extension', unit: null, locality: 'Elizabeth Township', postal_city: 'ELIZABETH', postcode: null, lat: 40.434, ...at },
-      { number: '35', street: 'Boulevard OF THE ALLIES', unit: null, locality: 'Green Tree', postal_city: 'PITTSBURGH', postcode: '15220', lat: 40.435, ...at },
+      { number: '33', street: 'Maple Street Extension', unit: null, locality: 'Elizabeth Township', postal_city: 'ELIZABETH', postcode: null, lat: 40.434, ...at },
+      { number: '35', street: 'Boulevard of the Allies', unit: null, locality: 'Green Tree', postal_city: 'PITTSBURGH', postcode: '15220', lat: 40.435, ...at },
     ])
   })
 
@@ -178,7 +178,7 @@ describe('address files US cities publish (#305)', () => {
       { ...ga, Street_Num: 7, Street_Dir: 'W', Street_Nam: 'BELLE ISLE', Street_Suf: 'RD', Post_Stree: 'NE' },
       { ...ga, Street_Num: 9, Street_Nam: 'HUNTCLIFF', Street_Suf: '' },
     ])
-    expect(sandy.rows.map(r => `${r[0]} ${r[1]}`)).toEqual(['5555 GLENRIDGE Connector', '420 MEADOW GATE Close', '7 West BELLE ISLE Road Northeast', '9 HUNTCLIFF'])
+    expect(sandy.rows.map(r => `${r[0]} ${r[1]}`)).toEqual(['5555 Glenridge Connector', '420 Meadow Gate Close', '7 West Belle Isle Road Northeast', '9 Huntcliff'])
   })
 
   it('refuses a layer that gives fewer rows than it counts, or an error with status 200', async () => {
