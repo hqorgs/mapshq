@@ -1,12 +1,14 @@
 /**
  * A throwaway local Typesense for the memory benchmarks (B1, #5; points of
  * interest, #145): the project's own `typesense-server` on a private port and
- * data directory, started empty and deleted when stopped.
+ * data directory, with production's flags, started empty and deleted when
+ * stopped.
  */
 
 import type { Subprocess } from 'bun'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { path } from '@stacksjs/path'
+import { productionTypesenseFlags } from '../../Support/typesenseFlags'
 
 export const BENCH_PORT = 8118
 export const BENCH_API_KEY = 'bench-local-key'
@@ -33,7 +35,7 @@ export class LocalTypesense {
   }
 
   private async launch(timeoutMs: number): Promise<void> {
-    const proc = Bun.spawn([binary(), `--data-dir=${this.dir}`, `--api-key=${KEY}`, `--api-port=${this.port}`, `--peering-port=${this.port + 1}`, '--enable-cors=false'], { stdout: 'ignore', stderr: 'ignore' })
+    const proc = Bun.spawn([binary(), `--data-dir=${this.dir}`, `--api-key=${KEY}`, `--api-port=${this.port}`, `--peering-port=${this.port + 1}`, '--enable-cors=false', ...productionTypesenseFlags()], { stdout: 'ignore', stderr: 'ignore' })
     this.proc = proc
     const deadline = performance.now() + timeoutMs
     while (performance.now() < deadline) {

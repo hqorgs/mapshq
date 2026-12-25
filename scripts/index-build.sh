@@ -53,11 +53,13 @@ step "search engine (typesense)"
 # and asks it the golden and coverage queries: tens of thousands of searches
 # over the whole index. The in-memory reference engine scans every document per
 # query and would take days, so the builder runs the project's own Typesense on
-# a private data directory, stopped when the run ends.
+# a private data directory, with production's flags, stopped when the run ends.
 ts_dir="$work/typesense"
 ts_key="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 rm -rf "$ts_dir" && mkdir -p "$ts_dir"
-typesense-server --data-dir="$ts_dir" --api-key="$ts_key" --api-address=127.0.0.1 --api-port=8108 --peering-port=8107 --enable-cors=false >"$work/typesense.log" 2>&1 &
+mapfile -t ts_flags < <(bun scripts/typesense-flags.ts)
+[ "${#ts_flags[@]}" -gt 0 ] || { echo "[index-build] no Typesense flags from config/cloud.ts"; exit 1; }
+typesense-server "${ts_flags[@]}" --data-dir="$ts_dir" --api-key="$ts_key" --api-address=127.0.0.1 --api-port=8108 --peering-port=8107 --enable-cors=false >"$work/typesense.log" 2>&1 &
 ts_pid=$!
 trap 'kill "$ts_pid" 2>/dev/null || true' EXIT
 for _ in $(seq 1 120); do

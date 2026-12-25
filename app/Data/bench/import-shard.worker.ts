@@ -7,6 +7,7 @@
 
 import type { StreetDocument } from '../../Search/StreetIndex'
 import type { ImportShardMessage, ImportShardReply } from './latencyTarget'
+import { overridesReady } from '@stacksjs/config'
 import { useTypesense } from '@stacksjs/search-engine'
 import { TypesenseStreetIndex } from '../../Search/TypesenseStreetIndex'
 import { benchDocuments, pointAtBenchEngine } from './latencyTarget'
@@ -17,6 +18,8 @@ const post = (reply: ImportShardReply): void => self.postMessage(reply)
 let stopped = false
 
 async function run(message: Extract<ImportShardMessage, { type: 'start' }>): Promise<void> {
+  // A worker reads the app's config for itself, and it is not there at once.
+  await overridesReady
   pointAtBenchEngine(message.port)
   const index = new TypesenseStreetIndex(await useTypesense())
   let sent = 0
