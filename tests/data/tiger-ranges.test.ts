@@ -8,7 +8,7 @@ import { tigerSourceRelease } from '../../app/Data/TigerRelease'
 import { tier2InputFile } from '../../app/Data/Clustering'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { codesInListing, codesOfStates, downloadTigerLayer, tigerCacheDir, tigerFileName, tigerLayerDir } from '../../app/Data/sources/tiger'
-import { CONFLICT_RADIUS_M, currentTigerRanges, joinRangesSql, joinTigerRanges, rangeParity, rangesFile, stagedRangesFile, stageRangeSide, stageTigerRanges, tigerReportFile, undirectedKey, usStreetMatcher } from '../../app/Data/TigerRanges'
+import { CONFLICT_RADIUS_M, currentTigerRanges, joinRangesSql, joinTigerRanges, rangeParity, rangesFile, stagedRangesFile, stageRangeSide, stageTigerRanges, streetParts, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
 import { MAX_NUMERIC_HOUSE_NUMBER, parseHouseNumber, scanHouseNumber } from '../../app/Search/tier2/codec'
@@ -373,9 +373,16 @@ describe('staging and joining a county (#28)', () => {
     expect(range('12', 'R')).toMatchObject({ street: 'W Old Potash Hwy', street_id: '602', conflict: false })
     expect(range('13', 'R')!.street_id).toBeNull()
     expect(['14', '15', '16'].map(id => [range(id, 'R')!.street_id, range(id, 'R')!.served])).toEqual([['604', false], ['604', false], ['604', true]])
-    const types = new Set(['st', 'dr'])
-    expect(['n timpview dr', 'e 400 s', 'n broadway', 'n st', 'main st nw', 'northern ave'].map(key => undirectedKey(key, types)))
-      .toEqual(['timpview dr', '400 s', 'broadway', 'n st', 'main st nw', 'northern ave'])
+    const types = new Set(['st', 'dr', 'ave'])
+    const parts = (key: string): [string, string] => {
+      const { name, compass } = streetParts(key, types)
+      return [name, compass]
+    }
+    expect(['n timpview dr', 'timpview dr n', 'n broadway', 'main st nw', 'e 15 st s', 'county rd c2 w', 'cedar and pine st'].map(parts))
+      .toEqual([['timpviewdr', 'n'], ['timpviewdr', 'n'], ['broadway', 'n'], ['mainst', 'nw'], ['15st', 'e s'], ['countyrdc2', 'w'], ['cedarpinest', '']])
+    // A compass word that is the name stays: North Street, Avenue E, County Road E, and 400 South in Utah.
+    expect(['n st', 'northern ave', 'ave e', 'county rd e', 'county rd e w', '400 s', 'e 400 s'].map(parts))
+      .toEqual([['nst', ''], ['northernave', ''], ['avee', ''], ['countyrde', ''], ['countyrde', 'w'], ['400s', ''], ['400s', 'e']])
   })
 
   it('looks each range\'s street up, instead of comparing it with every street of the country', async () => {
@@ -384,7 +391,7 @@ describe('staging and joining a county (#28)', () => {
     const matches = join(root, 'matches.ndjson')
     writeFileSync(matches, `${JSON.stringify({ street: 'Main Street', street_match: 'main st' })}\n`)
     const undirected = join(root, 'undirected.ndjson')
-    writeFileSync(undirected, `${JSON.stringify({ street_match: 'main st', name: 'mainst', direction: '', bare: 'main', compass: '' })}\n`)
+    writeFileSync(undirected, `${JSON.stringify({ street_match: 'main st', name: 'mainst', bare: 'main', compass: '' })}\n`)
     const statements = joinRangesSql({ staged: stagedRangesFile(root), addresses: tier2InputFile(root, 'US'), matches, undirected, out: join(root, 'unused.parquet'), maxGapMeters: 200 }).split(/;\n/)
     for (const table of ['by_zip', 'found', 'fitted', 'twice']) {
       const at = statements.findIndex(s => s.includes(`CREATE TEMP TABLE ${table} AS`))
