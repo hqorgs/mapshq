@@ -141,6 +141,9 @@ city. Cities replace their files daily, so `MAPS_US_CITIES_VERSION` names a snap
 for it takes the files and keeps the result, and later builds read the kept copy. A changed list of cities needs
 a new version.
 
+Every build counts the house numbers around the centre of each city of more than 30,000 people, and the release
+gate's report names those with fewer than 500 (`app/Coverage/cities.ts`), so a city that drops out is noticed.
+
 | City | Files | Addresses | Position |
 |---|---|---:|---|
 | Milwaukee | Master Address Index and parcel map, joined on the tax key | 334,632 records, all joined | On the parcel (`parcel`) |

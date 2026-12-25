@@ -308,6 +308,8 @@ export interface GateInput {
   golden: Omit<GoldenGateInput, 'dir' | 'release' | 'countries'> | null
   /** Round-trip coverage QA (#43). */
   coverage?: CoverageGateInput | null
+  /** Findings of the build's own steps that a reader of the report should see (cities without houses, #305). */
+  notes?: string[]
   /** Extra structural problems found elsewhere (id collisions in the build directory). */
   structure?: string[]
   override?: string
@@ -335,7 +337,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const structure = [...await checkStructure(input.dir, input.manifest, input.expected), ...(input.structure ?? [])]
   const failures = [...counts.failures, ...structure]
   const ids = became && { ...became, countries: Object.fromEntries(Object.entries(became.countries).filter(([country]) => input.expected.includes(country))) }
-  const warnings = [...counts.warnings, ...(ids ? lostIds(ids.countries, input.maxIdsGone ?? 0.01) : [])]
+  const warnings = [...counts.warnings, ...(ids ? lostIds(ids.countries, input.maxIdsGone ?? 0.01) : []), ...(input.notes ?? [])]
   let golden: GateReport['golden'] = null
   let coverage: CoverageQaReport | null = null
   const timings: Array<{ q: string, ms: number }> = []

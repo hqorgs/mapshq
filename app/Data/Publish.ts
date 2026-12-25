@@ -19,6 +19,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
+import { emptyCitiesWarning, readEmptyCities } from '../Coverage/cities'
 import { COVERAGE_QA_FILE, buildRegions, coverageHistory, recordRoundTrips, writeCoverageQa } from '../Coverage/qa'
 import { fillCredit } from '../Search/attribution'
 import { createStreetIndex } from '../Search/engine'
@@ -196,6 +197,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
       maxIdsGone: config.mapshq.gate.maxIdsGone,
       golden: options.golden === false ? null : { index, thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
       coverage: options.coverage === false ? null : { index, settings: config.mapshq.coverage.roundTrip, history: await coverageHistory(buildId, Object.keys(manifest.countries)), regions: await buildRegions(buildId) },
+      notes: Object.keys(manifest.countries).sort().flatMap(country => emptyCitiesWarning(countryName(country), readEmptyCities(work, country)) ?? []),
       structure,
       override: options.override,
     })
