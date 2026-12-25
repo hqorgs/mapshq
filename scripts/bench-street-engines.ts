@@ -11,11 +11,16 @@
  * the queries.
  *
  * Usage:
- *   bun scripts/bench-street-engines.ts --engine sqlite|typesense --dir <release dir> [--sqlite-dir <dir>]
+ *   bun scripts/bench-street-engines.ts --engine sqlite|typesense|disk-first --dir <release dir> [--sqlite-dir <dir>]
+ *     [--start-engine <data dir>]
  *     [--pid <engine pid>] [--cgroup <cgroup dir>] [--reuse] [--out <file.json>] [--no-coverage]
  *
  * `--engine typesense` uses the TYPESENSE_* settings; give it the builder's
  * budget (MAPS_TYPESENSE_TIMEOUT_MS=10000), as the gate judges answers, not speed.
+ *
+ * `--engine disk-first` searches the release's index on disk, and Typesense for the
+ * readings that finds nothing for (app/Search/DiskFirstStreetIndex.ts).
+ * `--start-engine` starts a Typesense of its own on that directory.
  *
  * `--reuse` keeps the loaded release between runs (no drop at the end, no
  * import when it is already there), so the queries can be run again under a
@@ -30,6 +35,10 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { config } from '@stacksjs/config'
 import { runGate } from '../app/Data/Gate'
+import { LocalTypesense } from '../app/Data/bench/localTypesense'
+import { pointAtBenchEngine } from '../app/Data/bench/latencyTarget'
+import { DiskFirstStreetIndex } from '../app/Search/DiskFirstStreetIndex'
+import { findPrefixIndexPath, SqlitePrefixStreetIndex } from '../app/Search/SqlitePrefixStreetIndex'
 import { SqliteStreetIndex } from '../app/Search/SqliteStreetIndex'
 import { GOLDEN_BASELINE } from '../app/Search/goldenSearch'
 import { TypesenseStreetIndex } from '../app/Search/TypesenseStreetIndex'
@@ -39,6 +48,7 @@ const { values: args } = parseArgs({
     'engine': { type: 'string' },
     'dir': { type: 'string' },
     'sqlite-dir': { type: 'string' },
+    'start-engine': { type: 'string' },
     'pid': { type: 'string' },
     'cgroup': { type: 'string' },
     'reuse': { type: 'boolean', default: false },
@@ -104,11 +114,23 @@ function makeIndex(engine: string): StreetIndex {
       return new SqliteStreetIndex({ dir: args['sqlite-dir'] ?? join(dir, '..', 'tier1') })
     case 'typesense':
       return new TypesenseStreetIndex()
+    case 'disk-first': {
+      const file = findPrefixIndexPath(dir)
+      if (!file)
+        throw new Error(`${dir} has no index on disk`)
+      return new DiskFirstStreetIndex(SqlitePrefixStreetIndex.open(file), new TypesenseStreetIndex())
+    }
     default:
       throw new Error(`unknown engine ${engine}`)
   }
 }
 
+const START_PORT = 8199
+const ownEngine = args['start-engine'] ? new LocalTypesense(args['start-engine'], START_PORT) : null
+if (ownEngine) {
+  pointAtBenchEngine(START_PORT)
+  await ownEngine.start()
+}
 const base = makeIndex(args.engine)
 let importMs: number | null = null
 let imported: number | null = null
@@ -186,6 +208,8 @@ const out = {
   totalSeconds: Math.round(totalMs / 100) / 10,
   fileBytes: base instanceof SqliteStreetIndex ? base.fileBytes(`gate-${manifest.release}`) : undefined,
   latency: report.latency,
+  /** How many readings the index on disk left to Typesense. */
+  asked: base instanceof DiskFirstStreetIndex ? base.asked : undefined,
   golden: report.golden && {
     verdict: report.golden.verdict,
     reports: report.golden.reports.map(r => ({ country: r.country, byClass: r.byClass, failures: r.failures.slice(0, 20) })),
@@ -200,4 +224,5 @@ const out = {
 const json = JSON.stringify(out, null, 2)
 if (args.out) writeFileSync(args.out, json)
 console.log(JSON.stringify({ ...out, samples: samples.length, golden: out.golden?.verdict, coverage: undefined }, null, 2))
+await ownEngine?.stop()
 process.exit(0)

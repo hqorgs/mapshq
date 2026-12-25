@@ -72,13 +72,14 @@ const ENGINE_NOTES: Record<B2Engine, string> = {
   'typesense': 'Typesense',
   'sqlite': 'SQLite, whose memory is the whole process with the load generator',
   'sqlite-prefix': 'the index on disk (no typo tolerance), whose memory is the whole process with the load generator',
+  'disk-first': 'the index on disk, with Typesense for the readings it finds nothing for; the memory is Typesense and the whole process with the load generator',
 }
 
 export default defineCommand((cli) => {
   cli
     .command('bench:latency', 'Run Benchmark B2: typeahead latency by load, index state and query form (#6)')
     .option('--release <dir>', 'A built release directory to load and take addresses from; without one, made-up streets')
-    .option('--engine <name>', `The engine to load it into: ${B2_ENGINES.join(' or ')}. the last two take the file the release ships, or build one`, { default: 'typesense' })
+    .option('--engine <name>', `The engine to load it into: ${B2_ENGINES.join(' or ')}. the SQLite ones take the file the release ships, or build one`, { default: 'typesense' })
     .option('--docs <n>', 'How many made-up streets to load without --release', { default: '20000' })
     .option('--base-url <url>', 'Measure this running API instead; its addresses come from --release or made-up streets, and only the warm state is possible')
     .option('--key <key>', 'X-MapsHQ-Key to send with --base-url')
@@ -105,7 +106,7 @@ export default defineCommand((cli) => {
           throw new Error('no --rps given')
         if (options.baseUrl && states.some(s => s !== 'warm'))
           throw new Error('--base-url measures a server as it stands: only --state warm. Run without it, on the machine to measure, for cold and importing.')
-        if (engine !== 'typesense' && states.includes('importing'))
+        if (engine.startsWith('sqlite') && states.includes('importing'))
           throw new Error(`--engine ${engine} has no importing state: a host on SQLite takes a finished file`)
         const problem = options.release ? releaseProblem(options.release) : null
         if (problem)

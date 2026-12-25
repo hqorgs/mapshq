@@ -3,7 +3,8 @@
  * release (or made-up streets), searched through the production pipeline in
  * this process, and put in the state the cell names. The engine is Typesense,
  * the SQLite file of #224, or the index on disk that answers in degraded mode
- * (`sqlite-prefix`), which has no typo tolerance.
+ * (`sqlite-prefix`), which has no typo tolerance. `disk-first` is that index with
+ * Typesense behind it for the readings it finds nothing for.
  *
  * - `warm`: other addresses are typed first, unmeasured.
  * - `cold`: the engine is stopped and started again on its data, and the
@@ -23,6 +24,7 @@ import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { useTypesense } from '@stacksjs/search-engine'
 import { AddressStore } from '../../Search/AddressStore'
+import { DiskFirstStreetIndex } from '../../Search/DiskFirstStreetIndex'
 import { runLoad } from '../../Search/loadtest'
 import { streamStreetDocuments } from '../../Search/release'
 import { suggestConfig } from '../../Search/runtime'
@@ -36,7 +38,7 @@ import { evictFile } from './pageCache'
 import { syntheticStreets } from './syntheticStreets'
 
 /** Where the documents come from: a built release's directory, or this many made-up streets. */
-export const B2_ENGINES = ['typesense', 'sqlite', 'sqlite-prefix'] as const
+export const B2_ENGINES = ['typesense', 'sqlite', 'sqlite-prefix', 'disk-first'] as const
 export type B2Engine = typeof B2_ENGINES[number]
 
 export type B2Source = { release: string } | { docs: number }
@@ -182,6 +184,40 @@ async function openPrefix(source: B2Source, options: { dir: string }): Promise<B
   return engine
 }
 
+/** Both: the index on disk first, Typesense for what it does not find (#224). */
+async function openDiskFirst(source: B2Source, options: { dir: string, port: number }): Promise<BenchEngine> {
+  const main = await openTypesense(source, options)
+  try {
+    const disk = await openPrefix(source, { dir: `${options.dir}-disk` })
+    const engine: BenchEngine = {
+      index: new DiskFirstStreetIndex(disk.index, main.index),
+      documents: main.documents,
+      importPort: main.importPort,
+      restart: async () => {
+        await Promise.all([disk.restart(), main.restart()])
+        engine.index = new DiskFirstStreetIndex(disk.index, main.index)
+      },
+      residentBytes: async () => await main.residentBytes() + await disk.residentBytes(),
+      stop: async () => {
+        await disk.stop()
+        await main.stop()
+      },
+    }
+    return engine
+  }
+  catch (error) {
+    await main.stop().catch(() => {})
+    throw error
+  }
+}
+
+const OPEN: Record<B2Engine, (source: B2Source, options: { dir: string, port: number }) => Promise<BenchEngine>> = {
+  'typesense': openTypesense,
+  'sqlite': openSqlite,
+  'sqlite-prefix': openPrefix,
+  'disk-first': openDiskFirst,
+}
+
 /** The whole machine's CPU in use since the last call, 0 to 100, over every core. */
 function cpuMeter(): () => number {
   const read = (): { busy: number, all: number } => cpus().reduce((sum, { times }) => {
@@ -220,9 +256,7 @@ export class B2Target {
   }
 
   static async open(source: B2Source, options: { dir: string, port: number, engine?: B2Engine }): Promise<B2Target> {
-    const engine = options.engine === 'sqlite'
-      ? await openSqlite(source, options)
-      : options.engine === 'sqlite-prefix' ? await openPrefix(source, options) : await openTypesense(source, options)
+    const engine = await OPEN[options.engine ?? 'typesense'](source, options)
     let store: AddressStore | null = null
     try {
       const dir = 'release' in source ? source.release : null
