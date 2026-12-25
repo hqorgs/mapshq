@@ -121,6 +121,12 @@ describe('reference queries from the architecture ADR', () => {
       expect(reachable.some(text => text.startsWith(canonicalText(partial, de, { keepLast: true })))).toBe(true)
   })
 
+  it('gives a US Plaza one name, however the address register and the Census shorten it', () => {
+    const us = profileFor('US')!
+    expect(canonicalStreet('South 68th Plz', us).name).toBe(canonicalStreet('South 68th Plaza', us).name)
+    expect(canonicalStreet('Wright Plz', us).name).toBe(canonicalStreet('WRIGHT PLAZA', us).name)
+  })
+
   it('keeps the written-out street type in name_alt for prefix matching', () => {
     const doc = canonicalStreet('Downing Street', profileFor('GB')!)
     expect(doc.name).toBe('downing st')

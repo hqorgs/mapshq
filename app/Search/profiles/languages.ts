@@ -91,7 +91,8 @@ export const STREET_TYPES: readonly StreetType[] = [
   {
     canonical: 'pl',
     forms: {
-      en: ['place', 'pl', 'plaza'],
+      // `plz` is how the US Postal Service and the Census write Plaza.
+      en: ['place', 'pl', 'plaza', 'plz'],
       fr: ['place', 'pl'],
       de: ['platz', 'pl'],
       pl: ['plac', 'pl'],

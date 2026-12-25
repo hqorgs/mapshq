@@ -94,6 +94,7 @@ const checks: Check[] = [
   [293, 'Stopiņu pag. Ezermalas', 'lv', /^Ezermalas, Stopiņu pag\./],
   [293, 'Vecstārasti, Amatnieki', 'lv', /^Vecstārasti, Amatnieki/],
   [293, 'Ülase väikekoht 5, Külitse alevik', 'ee', /^Ülase väikekoht 5, (\d{5} )?Külitse alevik/],
+  [300, 'wright plz omaha', 'us', /^Wright Plaza, Omaha/],
   [299, 'avenida tulum cancún', 'mx', /^Avenida Tulum.*Cancún/],
   [299, 'avenida 27 de febrero villahermosa', 'mx', /^Avenida 27 de Febrero.*Villahermosa/],
   [299, 'quinta avenida playa del carmen', 'mx', /Playa del Carmen, Quintana Roo$/],
