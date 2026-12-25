@@ -8,6 +8,8 @@
 #
 #   MAPS_BENCH_RUN       latency (B2: every load, state and query form),
 #                        latency-sqlite (the same on the engine of #224),
+#                        latency-prefix (the same on the index on disk that
+#                        answers in degraded mode, #3),
 #                        refresh-sharded or refresh-whole (B4: ten cycles),
 #                        swap (#41: publish, roll back and lose the engine
 #                        while requests keep arriving)
@@ -31,10 +33,11 @@ step() { echo "[benchmark] $*"; }
 case "${MAPS_BENCH_RUN:-}" in
   latency) kinds=streets,addr,addr_manifest ;;
   latency-sqlite) kinds=streets,addr,addr_manifest,tier1 ;;
+  latency-prefix) kinds=streets,addr,addr_manifest,prefix ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
   # maps:publish fetches what it needs, as it does in production.
   swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
-  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, refresh-sharded, refresh-whole or swap"; exit 1 ;;
+  *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
 token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
@@ -104,6 +107,9 @@ case "$MAPS_BENCH_RUN" in
     ;;
   latency-sqlite)
     measure "b2-$instance-sqlite.md" bench:latency --engine sqlite --instance "$instance" --state warm,cold --rps 5,20,50,100 --context none,proximity,countries,both --release "$release_dir" || status=1
+    ;;
+  latency-prefix)
+    measure "b2-$instance-prefix.md" bench:latency --engine sqlite-prefix --instance "$instance" --state warm,cold --rps 5,20,50,100 --context none,proximity,countries,both --release "$release_dir" || status=1
     ;;
   refresh-*)
     mode="${MAPS_BENCH_RUN#refresh-}"
