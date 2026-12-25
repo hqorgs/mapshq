@@ -29,8 +29,33 @@ throughout, every prefix of the golden queries:
   7.5 GB soft limit, but the rest of it was page cache, given back with 0.4 s of waiting in all.
 - **The switch took 0.3 to 1.3 s.** The rest of a rollback is checking the files and asking the canary.
 
-Not judged here: whether every answer came from the release named at that moment. The benchmark below
-checks that, and its run on two full releases is under way.
+## Benchmark on two full releases, 2026-12-25
+
+`bench:swap` on a rented r7g.xlarge (4 vCPUs, 32 GiB) that ran the engine, the API, the publish and the
+load, at 20 requests a second. It checks the release each answer came from:
+
+| Phase | Took | Requests | Failed | Degraded | From 2026-11-18.0 | From 2026-12-13.2 | p50 (ms) | p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before | 2.0 min | 2,400 | 363 | 36 | 2,037 | 0 | 71 | 917 |
+| publish | 36.8 min | 44,159 | 4,477 | 750 | 39,672 | 10 | 17 | 645 |
+| published | 2.0 min | 2,400 | 6 | 0 | 0 | 2,394 | 4 | 96 |
+| rollback | 3.4 min | 4,070 | 4 | 2 | 7 | 4,059 | 4 | 111 |
+| rolled back | 2.0 min | 2,400 | 3 | 0 | 2,397 | 0 | 12 | 281 |
+| engine killed | 15.5 min | 18,625 | 110 | 17,917 | 18,515 | 0 | 7 | 379 |
+| engine back | 2.0 min | 2,400 | 8 | 0 | 2,392 | 0 | 5 | 86 |
+
+- **No answer came from the wrong release.** The two never answered side by side: both served for 0 ms
+  at the publish and 0 ms at the rollback.
+- **Rolling back under load works.** It took 3.4 minutes and 4 of 4,070 requests failed.
+- **It does not pass, because requests failed.** All were refused with 503. 15% failed in the two minutes
+  before the publish, when nothing was cached, and 10% during it. After the publish it was at most 0.3%.
+  The import is not the main cause, since the phase before it was worse. The engine cannot keep up with
+  20 uncached searches a second beside the load generator ([b2.md](b2.md), #262).
+- **A killed engine takes 15.5 minutes to come back** with a full release. The index on disk answered
+  99.4% of the requests in that time, marked as degraded.
+
+Both releases were built before ca04373, so a search the engine had no room for was refused. Releases
+built since carry an index on disk that can answer those searches too.
 
 ## Local run, 2026-12-24
 
