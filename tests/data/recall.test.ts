@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { engineMs, engineTimes, HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { askAgainAfter, engineMs, engineTimes, HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -95,6 +95,12 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
     expect(recallMarkdown(rows, 'r1')).toContain('in three tries: 2 of 12.')
     expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
+  })
+
+  it('asks again after a 503, and after a 429 as long as it says, three times in all', () => {
+    expect([1, 2, 3].map(tries => askAgainAfter(503, null, tries))).toEqual([1_000, 5_000, null])
+    expect([null, '0', '2', '60', '61', '604800', 'soon'].map(after => askAgainAfter(429, after, 1))).toEqual([1_000, 1_000, 2_000, 60_000, null, null, null])
+    expect([200, 400, 401, 500].map(status => askAgainAfter(status, '1', 1))).toEqual([null, null, null, null])
   })
 
   it('reads the street index\'s time from an answer', () => {

@@ -10,23 +10,24 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { benchKey } from '../Data/bench/benchKey'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
-import { engineMs, judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
+import { askAgainAfter, engineMs, judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
 /** Rows between two writes of the report, so a run cut short still says what it found. */
 const WRITE_EVERY = 500
-/** Waits before a search the API could not answer is asked again. */
-const AGAIN_AFTER_MS = [1_000, 5_000]
 
 async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[] | null, engineMs: number | null }> {
   const url = new URL('/v1/search', baseUrl)
   url.search = new URLSearchParams({ q: recallQuery(address), limit: '5', ...(withCountry ? { countries: address.country.toLowerCase() } : {}) }).toString()
   const get = (): Promise<Response> => fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
   let response = await get()
-  for (const wait of AGAIN_AFTER_MS) {
-    if (response.status !== 503)
+  for (let tries = 1; ; tries++) {
+    const wait = askAgainAfter(response.status, response.headers.get('Retry-After'), tries)
+    if (wait === null)
       break
+    if (response.status === 429)
+      log.warn(`"${recallQuery(address)}" answered 429, asking again in ${wait} ms: ${await response.text()}`)
     await Bun.sleep(wait)
     response = await get()
   }
@@ -34,7 +35,7 @@ async function ask(baseUrl: string, key: string, address: RecallAddress, withCou
   if (response.status === 503)
     return { results: null, engineMs: null }
   if (!response.ok)
-    throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
+    throw new Error(`"${recallQuery(address)}" answered ${response.status}: ${await response.text()}`)
   return { results: (await response.json() as { results: RecallAnswer[] }).results, engineMs: engineMs(response.headers.get('Server-Timing')) }
 }
 
