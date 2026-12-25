@@ -52,7 +52,7 @@ refresh under load ([swap.md](../benchmarks/swap.md)).
 MAPS_BENCH_RUN=latency MAPS_BENCH_INSTANCE=r7g.large MAPS_BENCH_RELEASE=2026-12-13.2 cloud job:run benchmark
 ```
 
-`MAPS_BENCH_RUN` is `latency`, `refresh-sharded`, `refresh-whole` or `swap`, which also needs the
+`MAPS_BENCH_RUN` is `latency`, `latency-sqlite`, `refresh-sharded`, `refresh-whole` or `swap`, which also needs the
 release that serves first in `MAPS_BENCH_FROM`. The reports are in
 `s3://mapshq-artifacts/jobs/benchmark/<run>/` when it ends, and `ReapBuilderJob` mails ops and cleans up as
 for a build. The production API is not involved.

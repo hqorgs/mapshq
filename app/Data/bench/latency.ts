@@ -13,7 +13,7 @@ import type { StreetDocument } from '../../Search/StreetIndex'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatAddress } from '../../Search/CountryProfile'
-import { budgetFailures, prefixStreams, runLoad } from '../../Search/loadtest'
+import { budgetFailures, parseServerTiming, prefixStreams, runLoad } from '../../Search/loadtest'
 import { profileFor } from '../../Search/profiles'
 import { decodeStreet } from '../../Search/tier2/codec'
 import { openStoreFile } from '../../Search/tier2/reader'
@@ -79,6 +79,20 @@ export interface B2CellResult {
   importedDocuments: number | null
   passedTarget: boolean
   failures: string[]
+  /** Where the time went by what was typed, the costliest first. */
+  shapes: B2ShapeCost[]
+}
+
+/** What the requests of one shape cost, in the search stages alone. */
+export interface B2ShapeCost {
+  shape: string
+  answered: number
+  failed: number
+  p50Ms: number
+  p95Ms: number
+  /** Share of all the time the cell's answered requests spent in search. */
+  share: number
+  slowest: { q: string, ms: number }
 }
 
 /** FNV-1a: an order that is the same on every run and is not the id order. */
@@ -184,6 +198,37 @@ export function buildB2Queries(
   return { queries, addresses: typed.length }
 }
 
+/**
+ * What kind of typing a query is, by what decides its cost: how much of the
+ * last word is there, and whether whole words before it narrow the search.
+ */
+export function queryShape(q: string): string {
+  const words = q.trim().split(/[\s,]+/).filter(Boolean)
+  const last = words.at(-1) ?? ''
+  const length = [...last].length
+  const ending = /^\d+$/.test(last) ? 'a number' : length === 1 ? 'one letter' : length <= 3 ? `${length} letters` : 'four letters or more'
+  return `${words.length === 1 ? 'one word' : words.length === 2 ? 'two words' : 'three words or more'}, ending in ${ending}`
+}
+
+/** `samples` by shape, the shape that took the most time first. A failed request (`ms` null) has no time. */
+export function costByShape(samples: ReadonlyArray<{ q: string, ms: number | null }>): B2ShapeCost[] {
+  const shapes = new Map<string, Array<{ q: string, ms: number | null }>>()
+  for (const sample of samples) {
+    const shape = queryShape(sample.q)
+    if (!shapes.has(shape)) shapes.set(shape, [])
+    shapes.get(shape)!.push(sample)
+  }
+  const total = samples.reduce((sum, s) => sum + (s.ms ?? 0), 0)
+  const spent = new Map<B2ShapeCost, number>()
+  for (const [shape, of] of shapes) {
+    const timed = of.filter((s): s is { q: string, ms: number } => s.ms !== null).sort((a, b) => a.ms - b.ms)
+    const at = (p: number): number => timed[Math.min(timed.length - 1, Math.ceil(p * timed.length) - 1)]?.ms ?? 0
+    const ms = timed.reduce((sum, s) => sum + s.ms, 0)
+    spent.set({ shape, answered: timed.length, failed: of.length - timed.length, p50Ms: at(0.5), p95Ms: at(0.95), share: total ? ms / total : 0, slowest: timed.at(-1) ?? { q: '', ms: 0 } }, ms)
+  }
+  return [...spent].sort((a, b) => b[1] - a[1]).map(([cost]) => cost)
+}
+
 /** Why a cell misses the budget; none when it holds. Judged on the time spent in search, as `maps:loadtest` is. */
 export function evaluateB2Cell(report: LoadReport): { passed: boolean, failures: string[] } {
   const failures = budgetFailures(report, { p50: B2_TARGET.p50Ms, p95: B2_TARGET.p95Ms, errorRate: B2_TARGET.maxErrorRate })
@@ -197,6 +242,8 @@ export async function runB2Cell(options: {
   send: (query: LoadQuery) => Promise<{ status: number, serverTiming: string | null }>
   sampleSystem?: () => Promise<B2SystemSample>
   sampleEveryMs?: number
+  /** The search pipeline runs in this process (`B2Target`), not behind HTTP. */
+  inProcess?: boolean
 }): Promise<B2CellResult> {
   const trace: B2CellResult['trace'] = []
   const started = performance.now()
@@ -208,11 +255,25 @@ export async function runB2Cell(options: {
       .catch(() => {})
       .finally(() => { reading = null })
   }
+  const samples: Array<{ q: string, ms: number | null }> = []
+  const send = async (query: LoadQuery): Promise<{ status: number, serverTiming: string | null }> => {
+    try {
+      const answer = await options.send(query)
+      const stages = Object.values(parseServerTiming(answer.serverTiming))
+      if (answer.status < 200 || answer.status >= 400) samples.push({ q: query.q, ms: null })
+      else if (stages.length) samples.push({ q: query.q, ms: stages.reduce((a, b) => a + b, 0) })
+      return answer
+    }
+    catch (error) {
+      samples.push({ q: query.q, ms: null })
+      throw error
+    }
+  }
   const poll = options.sampleSystem ? setInterval(read, options.sampleEveryMs ?? 1000) : null
   try {
-    const report = await runLoad({ queries: options.queries, rps: options.config.rps, durationSec: options.config.durationSec, send: options.send })
+    const report = await runLoad({ queries: options.queries, rps: options.config.rps, durationSec: options.config.durationSec, send, inProcess: options.inProcess })
     const { passed, failures } = evaluateB2Cell(report)
-    return { config: options.config, report, trace, importedDocuments: null, passedTarget: passed, failures }
+    return { config: options.config, report, trace, importedDocuments: null, passedTarget: passed, failures, shapes: costByShape(samples) }
   }
   finally {
     if (poll) clearInterval(poll)
@@ -260,6 +321,11 @@ export function formatB2Markdown(results: readonly B2CellResult[], about: readon
     for (const band of r.report.histogram) {
       lines.push(`| ${band.leMs === null ? `over ${from} ms` : `${from} to ${band.leMs} ms`} | ${band.count} |`)
       from = band.leMs ?? from
+    }
+    if (r.shapes.length) {
+      lines.push('', '| What was typed | Answered | Failed | p50 (ms) | p95 (ms) | Share of the time | Slowest |', '|---|---:|---:|---:|---:|---:|---|')
+      for (const s of r.shapes)
+        lines.push(`| ${s.shape} | ${s.answered} | ${s.failed} | ${s.p50Ms.toFixed(1)} | ${s.p95Ms.toFixed(1)} | ${(s.share * 100).toFixed(0)}% | ${s.answered ? `\`${s.slowest.q.replaceAll('|', ' ').replaceAll('`', ' ')}\`, ${s.slowest.ms.toFixed(0)} ms` : ''} |`)
     }
     if (r.trace.length) {
       const memory = r.trace.map(s => s.engineRssMb)

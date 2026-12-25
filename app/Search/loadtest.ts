@@ -227,6 +227,12 @@ export interface RunOptions {
    * one people use ends as soon as its verdict is certain (#262).
    */
   stopAfterErrors?: number
+  /**
+   * The server searches in this process, so work of one request keeps the next
+   * from starting. How long each started after it was due is then part of its
+   * time, as the stage `wait`: over HTTP the server's own queue would show it.
+   */
+  inProcess?: boolean
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
@@ -254,11 +260,12 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
     if (stop()) break
     const query = options.queries[i % options.queries.length]!
     const sent = now()
+    const late: Record<string, number> = options.inProcess ? { wait: Math.max(0, sent - due) } : {}
     inFlight.push(options.send(query).then(
       (r) => {
         const cache = parseCacheOutcome(r.serverTiming)
         if (isError(r.status)) errors++
-        return { ms: now() - sent, status: r.status, stages: parseServerTiming(r.serverTiming), ...(cache ? { cache } : {}) }
+        return { ms: now() - sent, status: r.status, stages: { ...parseServerTiming(r.serverTiming), ...late }, ...(cache ? { cache } : {}) }
       },
       () => {
         errors++

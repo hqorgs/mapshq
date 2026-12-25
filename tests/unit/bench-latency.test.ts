@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'bun:test'
-import { buildB2Queries, evaluateB2Cell, formatB2Markdown, runB2Cell, sampleB2Addresses } from '../../app/Data/bench/latency'
+import { buildB2Queries, costByShape, evaluateB2Cell, formatB2Markdown, queryShape, runB2Cell, sampleB2Addresses } from '../../app/Data/bench/latency'
 import { syntheticStreets } from '../../app/Data/bench/syntheticStreets'
-import { summarize } from '../../app/Search/loadtest'
+import { runLoad, summarize } from '../../app/Search/loadtest'
 import { streamStreetDocuments } from '../../app/Search/release'
 import { makeSampleRelease } from '../fixtures/release'
 
@@ -108,18 +108,55 @@ describe('Benchmark B2 cells (#6)', () => {
     expect(result.trace.map(s => s.engineRssMb)).not.toContain(200)
   })
 
+  it('says which typing took the time, and counts what got no answer', async () => {
+    expect(['w', '120', 'ave k', '31 west k', '10 Rue de la Paix, 750', 'main st'].map(queryShape)).toEqual([
+      'one word, ending in one letter', 'one word, ending in a number', 'two words, ending in one letter',
+      'three words or more, ending in one letter', 'three words or more, ending in a number', 'two words, ending in 2 letters',
+    ])
+    const result = await runB2Cell({
+      config: cell({ rps: 40, durationSec: 0.1 }),
+      queries: [{ q: 'ave k' }, { q: 'boston' }],
+      send: async ({ q }) => {
+        if (q === 'boston') throw new Error('timed out')
+        return { status: 200, serverTiming: 'tier1;dur=30, tier2;dur=10' }
+      },
+    })
+    expect(result.shapes).toEqual([
+      { shape: 'two words, ending in one letter', answered: 2, failed: 0, p50Ms: 40, p95Ms: 40, share: 1, slowest: { q: 'ave k', ms: 40 } },
+      { shape: 'one word, ending in four letters or more', answered: 0, failed: 2, p50Ms: 0, p95Ms: 0, share: 0, slowest: { q: '', ms: 0 } },
+    ])
+  })
+
+  it('counts the wait for a search that holds the process, which a server would queue', async () => {
+    const run = (inProcess: boolean) => runLoad({
+      queries: [{ q: 'boston' }],
+      rps: 100,
+      durationSec: 0.1,
+      inProcess,
+      send: async () => {
+        Bun.sleepSync(30)
+        return { status: 200, serverTiming: 'tier1;dur=30' }
+      },
+    })
+    expect((await run(false)).server!.p95).toBe(30)
+    // Ten requests 10 ms apart, 30 ms of work each: the last starts about 180 ms late.
+    expect((await run(true)).server!.p95).toBeGreaterThan(180)
+  })
+
   it('reports each cell with its histogram and its CPU and memory over time', () => {
     const report = summarize([...answered(4, 60), ...answered(15, 35), ...answered(70, 5)], 50, 2000)
     const trace = [10, 20, 90].map((cpuPct, i) => ({ atSec: i, engineRssMb: 1000 + i, pipelineRssMb: 80, cpuPct }))
     const md = formatB2Markdown([
-      { config: cell({ rps: 50, state: 'importing', variant: both }), report, trace, importedDocuments: 12_000, passedTarget: true, failures: [] },
-      { config: cell({ tier2Included: null }), report, trace: [], importedDocuments: null, passedTarget: false, failures: ['server p95 70.0 ms >= 60 ms'] },
+      { config: cell({ rps: 50, state: 'importing', variant: both }), report, trace, importedDocuments: 12_000, passedTarget: true, failures: [], shapes: costByShape([{ q: '31 west k', ms: 900 }, { q: '31 west k', ms: null }, { q: 'boston', ms: 100 }]) },
+      { config: cell({ tier2Included: null }), report, trace: [], importedDocuments: null, passedTarget: false, failures: ['server p95 70.0 ms >= 60 ms'], shapes: [] },
     ], ['Index: 5 documents'])
     expect(md).toContain('- Index: 5 documents')
     expect(md).toContain('| m7g.xlarge | 50 | importing | yes | yes | yes | 4.0 | 15.0 | 70.0 | 0.00% | 90 | 1002 | PASS |')
     expect(md).toContain('| m7g.xlarge | 40 | warm | no | no | unknown | 4.0 | 15.0 | 70.0 | 0.00% | n/a | n/a | FAIL |')
     expect(md).toContain('12,000 documents were imported beside the searches.')
     expect(md).toContain('| 0 to 5 ms | 60 |')
+    expect(md).toContain('| three words or more, ending in one letter | 1 | 1 | 900.0 | 900.0 | 90% | `31 west k`, 900 ms |')
+    expect(md).toContain('| one word, ending in four letters or more | 1 | 0 | 100.0 | 100.0 | 10% | `boston`, 100 ms |')
     expect(md).toContain('| 10 to 20 ms | 35 |')
     expect(md).toContain('| 60 to 100 ms | 5 |')
     expect(md).toContain('CPU, 0 to 100%         ▁▂█')

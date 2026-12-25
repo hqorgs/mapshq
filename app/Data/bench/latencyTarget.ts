@@ -1,17 +1,19 @@
 /**
- * What a B2 cell (#6) is measured against: a throwaway Typesense holding a
+ * What a B2 cell (#6) is measured against: a throwaway engine holding a
  * release (or made-up streets), searched through the production pipeline in
- * this process, and put in the state the cell names.
+ * this process, and put in the state the cell names. The engine is Typesense,
+ * or the SQLite file of #224.
  *
  * - `warm`: other addresses are typed first, unmeasured.
  * - `cold`: the engine is stopped and started again on its data, and the
- *   Tier 2 files are dropped from the page cache. Once every document is back,
- *   the first request is measured.
- * - `importing`: warm, while a worker loads a shard beside it.
+ *   Tier 2 files are dropped from the page cache, with SQLite's own file. Once
+ *   every document is back, the first request is measured.
+ * - `importing`: warm, while a worker loads a shard beside it. Typesense only:
+ *   a host on SQLite takes a finished file and imports nothing.
  */
 
 import type { LoadQuery } from '../../Search/loadtest'
-import type { StreetDocument } from '../../Search/StreetIndex'
+import type { StreetDocument, StreetIndex } from '../../Search/StreetIndex'
 import type { B2State, B2SystemSample } from './latency'
 import { existsSync, readdirSync } from 'node:fs'
 import { cpus } from 'node:os'
@@ -23,6 +25,7 @@ import { AddressStore } from '../../Search/AddressStore'
 import { runLoad } from '../../Search/loadtest'
 import { streamStreetDocuments } from '../../Search/release'
 import { suggestConfig } from '../../Search/runtime'
+import { SqliteStreetIndex, tier1FileName } from '../../Search/SqliteStreetIndex'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { collectionName, TypesenseStreetIndex } from '../../Search/TypesenseStreetIndex'
 import { BENCH_API_KEY, LocalTypesense } from './localTypesense'
@@ -30,6 +33,9 @@ import { evictFile } from './pageCache'
 import { syntheticStreets } from './syntheticStreets'
 
 /** Where the documents come from: a built release's directory, or this many made-up streets. */
+export const B2_ENGINES = ['typesense', 'sqlite'] as const
+export type B2Engine = typeof B2_ENGINES[number]
+
 export type B2Source = { release: string } | { docs: number }
 
 export type ImportShardMessage = { type: 'start', port: number, source: B2Source, shards: number } | { type: 'stop' }
@@ -47,6 +53,82 @@ export async function* benchDocuments(source: B2Source): AsyncGenerator<StreetDo
 /** Point the production search driver at the throwaway engine, before its first call. */
 export function pointAtBenchEngine(port: number): void {
   config.searchEngine.typesense = { ...config.searchEngine.typesense, host: '127.0.0.1', port, protocol: 'http', apiKey: BENCH_API_KEY }
+}
+
+/** The engine under test: how it is stopped, started and weighed. */
+interface BenchEngine {
+  index: StreetIndex
+  documents: number
+  /** Start again on the same data; resolves once every document can be found. */
+  restart: () => Promise<void>
+  residentBytes: () => Promise<number>
+  stop: () => Promise<void>
+  /** Where a worker can import beside the searches, on an engine that imports while it serves. */
+  importPort?: number
+}
+
+async function importInto(index: StreetIndex, source: B2Source): Promise<number> {
+  await index.createRelease(RELEASE)
+  const loaded = await index.import(RELEASE, benchDocuments(source))
+  if (loaded.failed)
+    throw new Error(`${loaded.failed} documents were refused, first: ${loaded.errors[0]}`)
+  if (!loaded.imported)
+    throw new Error('there are no documents to search')
+  return loaded.imported
+}
+
+async function openTypesense(source: B2Source, options: { dir: string, port: number }): Promise<BenchEngine> {
+  const engine = new LocalTypesense(options.dir, options.port)
+  pointAtBenchEngine(options.port)
+  try {
+    await engine.start()
+    const index = new TypesenseStreetIndex(await useTypesense())
+    const documents = await importInto(index, source)
+    await index.activate(RELEASE)
+    return {
+      index,
+      documents,
+      importPort: options.port,
+      restart: async () => { await engine.restart('clean', async () => await engine.documentCount(collectionName(RELEASE)) === documents) },
+      residentBytes: () => engine.residentBytes(),
+      stop: () => engine.stop(),
+    }
+  }
+  catch (error) {
+    await engine.stop().catch(() => {})
+    throw error
+  }
+}
+
+/** The SQLite engine on the file the release ships, or on one imported here when it ships none. */
+async function openSqlite(source: B2Source, options: { dir: string }): Promise<BenchEngine> {
+  const { maxCandidates, candidates, cacheMb, buckets } = config.mapshq.sqlite
+  const index = new SqliteStreetIndex({ dir: options.dir, maxCandidates, candidates, cacheMb, buckets })
+  const shipped = 'release' in source ? readdirSync(source.release).find(f => /^tier1-.+\.sqlite$/.test(f)) : undefined
+  const release = shipped ? shipped.slice('tier1-'.length, -'.sqlite'.length) : RELEASE
+  try {
+    const documents = shipped && 'release' in source
+      ? (await index.adopt(release, join(source.release, shipped))).documents
+      : await importInto(index, source)
+    await index.activate(release)
+    const file = join(options.dir, tier1FileName(release))
+    return {
+      index,
+      documents,
+      restart: async () => {
+        index.close()
+        evictFile(file)
+        await index.activate(release)
+      },
+      // It has no process of its own: the search pipeline and the load generator are in this number too.
+      residentBytes: async () => process.memoryUsage.rss(),
+      stop: async () => index.close(),
+    }
+  }
+  catch (error) {
+    index.close()
+    throw error
+  }
 }
 
 /** The whole machine's CPU in use since the last call, 0 to 100, over every core. */
@@ -72,37 +154,29 @@ export class B2Target {
 
   private constructor(
     private readonly source: B2Source,
-    private readonly engine: LocalTypesense,
-    private readonly index: TypesenseStreetIndex,
+    private readonly engine: BenchEngine,
     private readonly store: AddressStore | null,
     private readonly storeFiles: readonly string[],
-    readonly documents: number,
   ) {}
+
+  get documents(): number {
+    return this.engine.documents
+  }
 
   /** Whether house numbers are read from Tier 2: the release has stores. */
   get tier2(): boolean {
     return this.store !== null
   }
 
-  static async open(source: B2Source, options: { dir: string, port: number }): Promise<B2Target> {
-    const engine = new LocalTypesense(options.dir, options.port)
-    pointAtBenchEngine(options.port)
+  static async open(source: B2Source, options: { dir: string, port: number, engine?: B2Engine }): Promise<B2Target> {
+    const engine = options.engine === 'sqlite' ? await openSqlite(source, options) : await openTypesense(source, options)
     let store: AddressStore | null = null
     try {
-      await engine.start()
-      const index = new TypesenseStreetIndex(await useTypesense())
-      await index.createRelease(RELEASE)
-      const loaded = await index.import(RELEASE, benchDocuments(source))
-      if (loaded.failed)
-        throw new Error(`${loaded.failed} documents were refused, first: ${loaded.errors[0]}`)
-      if (!loaded.imported)
-        throw new Error('there are no documents to search')
-      await index.activate(RELEASE)
       const dir = 'release' in source ? source.release : null
       const files = dir ? readdirSync(dir).filter(f => /^addr-[a-z]{2}\.sqlite$/.test(f)).map(f => join(dir, f)) : []
       const { workers, mmapBytes, timeoutMs } = config.mapshq.store
       store = files.length ? await AddressStore.open({ path: dir!, workers, mmapBytes, timeoutMs }) : null
-      return new B2Target(source, engine, index, store, files, loaded.imported)
+      return new B2Target(source, engine, store, files)
     }
     catch (error) {
       await store?.close()
@@ -115,7 +189,7 @@ export class B2Target {
   readonly send = async (query: LoadQuery): Promise<{ status: number, serverTiming: string | null }> => {
     const { timings } = await suggest(
       { q: query.q, params: { limit: 5, ...(query.proximity ? { proximity: query.proximity } : {}), ...(query.countries ? { countries: query.countries } : {}) } },
-      { index: this.index, store: this.store, release: RELEASE, attribution: () => '' },
+      { index: this.engine.index, store: this.store, release: RELEASE, attribution: () => '' },
       suggestConfig(),
     )
     return { status: 200, serverTiming: serverTiming(timings) }
@@ -124,7 +198,7 @@ export class B2Target {
   /** Put the engine in `state`. `warmup` is typing no cell measures. */
   async enter(state: B2State, warmup: { queries: readonly LoadQuery[], rps: number, durationSec: number }): Promise<void> {
     if (state === 'cold') {
-      await this.engine.restart('clean', async () => await this.engine.documentCount(collectionName(RELEASE)) === this.documents)
+      await this.engine.restart()
       for (const file of this.storeFiles) evictFile(file)
       return
     }
@@ -134,6 +208,9 @@ export class B2Target {
   }
 
   private async startImport(): Promise<void> {
+    const port = this.engine.importPort
+    if (port === undefined)
+      throw new Error('this engine imports nothing while it serves')
     const worker = new Worker(new URL('./import-shard.worker.ts', import.meta.url).href)
     const began = Promise.withResolvers<void>()
     const ended = Promise.withResolvers<number>()
@@ -145,7 +222,7 @@ export class B2Target {
       ended.reject(error)
     }
     worker.onmessage = (event: MessageEvent<ImportShardReply>) => {
-      if (event.data.type === 'ready') worker.postMessage({ type: 'start', port: this.engine.port, source: this.source, shards: IMPORT_SHARDS } satisfies ImportShardMessage)
+      if (event.data.type === 'ready') worker.postMessage({ type: 'start', port, source: this.source, shards: IMPORT_SHARDS } satisfies ImportShardMessage)
       else if (event.data.type === 'importing') began.resolve()
       else if (event.data.type === 'stopped') ended.resolve(event.data.documents)
       else fail(event.data.message)
@@ -172,9 +249,8 @@ export class B2Target {
   }
 
   readonly sampleSystem = async (): Promise<B2SystemSample> => {
-    const metrics = await (await this.engine.call('GET', '/metrics.json')).json() as Record<string, string>
     return {
-      engineRssMb: Number(metrics.typesense_memory_resident_bytes) / 1_048_576,
+      engineRssMb: await this.engine.residentBytes() / 1_048_576,
       pipelineRssMb: process.memoryUsage.rss() / 1_048_576,
       cpuPct: this.cpu(),
     }

@@ -3,6 +3,7 @@
 // through the search pipeline, or with --base-url measures a running API.
 // One value each for --rps, --state and --context is one cell; lists are the matrix.
 import type { B2CellResult, B2QueryVariant, B2State } from '../Data/bench/latency'
+import type { B2Engine } from '../Data/bench/latencyTarget'
 import type { LoadQuery } from '../Search/loadtest'
 import { writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir, totalmem } from 'node:os'
@@ -11,7 +12,7 @@ import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, B2_RATES, B2_STATES, buildB2Queries, formatB2Markdown, runB2Cell, sampleB2Addresses } from '../Data/bench/latency'
-import { B2Target, benchDocuments, releaseProblem } from '../Data/bench/latencyTarget'
+import { B2_ENGINES, B2Target, benchDocuments, releaseProblem } from '../Data/bench/latencyTarget'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
 
 const CONTEXTS: Record<string, B2QueryVariant> = {
@@ -23,6 +24,7 @@ const CONTEXTS: Record<string, B2QueryVariant> = {
 
 interface Options {
   release?: string
+  engine: string
   docs: string
   baseUrl?: string
   key?: string
@@ -70,6 +72,7 @@ export default defineCommand((cli) => {
   cli
     .command('bench:latency', 'Run Benchmark B2: typeahead latency by load, index state and query form (#6)')
     .option('--release <dir>', 'A built release directory to load and take addresses from; without one, made-up streets')
+    .option('--engine <name>', `The engine to load it into: ${B2_ENGINES.join(' or ')}. sqlite takes the file the release ships, or imports one`, { default: 'typesense' })
     .option('--docs <n>', 'How many made-up streets to load without --release', { default: '20000' })
     .option('--base-url <url>', 'Measure this running API instead; its addresses come from --release or made-up streets, and only the warm state is possible')
     .option('--key <key>', 'X-MapsHQ-Key to send with --base-url')
@@ -88,6 +91,7 @@ export default defineCommand((cli) => {
         const rates = list(options.rps).map(v => positive(v, 'rps'))
         const states = oneOf<B2State>(list(options.state), B2_STATES, 'state')
         const contexts = oneOf(list(options.context), Object.keys(CONTEXTS), 'context')
+        const engine = oneOf<B2Engine>([options.engine], B2_ENGINES, 'engine')[0]!
         const durationSec = positive(options.duration, 'duration')
         const warmupSec = positive(options.warmup, 'warmup')
         const wanted = positive(options.addresses, 'addresses')
@@ -95,6 +99,8 @@ export default defineCommand((cli) => {
           throw new Error('no --rps given')
         if (options.baseUrl && states.some(s => s !== 'warm'))
           throw new Error('--base-url measures a server as it stands: only --state warm. Run without it, on the machine to measure, for cold and importing.')
+        if (engine === 'sqlite' && states.includes('importing'))
+          throw new Error('--engine sqlite has no importing state: a host on SQLite takes a finished file')
         const problem = options.release ? releaseProblem(options.release) : null
         if (problem)
           throw new Error(problem)
@@ -104,7 +110,7 @@ export default defineCommand((cli) => {
         if (!addresses.length)
           throw new Error('no addresses could be sampled')
         if (!options.baseUrl)
-          target = await B2Target.open(source, { dir: join(tmpdir(), `mapshq-b2-${Date.now()}`), port: BENCH_PORT + 4 })
+          target = await B2Target.open(source, { dir: join(tmpdir(), `mapshq-b2-${Date.now()}`), port: BENCH_PORT + 4, engine })
         const send = target?.send ?? httpSend(options.baseUrl!, options.key)
 
         const results: B2CellResult[] = []
@@ -128,6 +134,7 @@ export default defineCommand((cli) => {
                 queries,
                 send,
                 sampleSystem: target?.sampleSystem,
+                inProcess: target !== null,
               })
               result.importedDocuments = await target?.leave() ?? null
               results.push(result)
@@ -140,7 +147,7 @@ export default defineCommand((cli) => {
 
         const markdown = formatB2Markdown(results, [
           `Machine: ${options.instance}, ${availableParallelism()} CPUs, ${(totalmem() / 2 ** 30).toFixed(0)} GiB of memory${options.baseUrl ? ' (the load generator; the server is elsewhere)' : ''}`,
-          `Index: ${target ? `${target.documents.toLocaleString('en-US')} documents, ${options.release ? 'a built release' : 'made-up streets'}, through the search pipeline in process, without the HTTP server or the result cache` : 'a running API'}`,
+          `Index: ${target ? `${target.documents.toLocaleString('en-US')} documents, ${options.release ? 'a built release' : 'made-up streets'}, in ${engine === 'sqlite' ? 'SQLite, whose memory is the whole process with the load generator' : 'Typesense'}, through the search pipeline in process, without the HTTP server or the result cache` : 'a running API'}`,
           `Typing: ${addresses.length.toLocaleString('en-US')} addresses sampled, ${Math.min(typed, addresses.length).toLocaleString('en-US')} typed in the measured cells, every prefix from three characters, about 7% with one typo`,
           `Each cell: ${durationSec} seconds. The budget is p50 under 20 ms and p95 under 60 ms.`,
         ])

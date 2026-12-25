@@ -6,6 +6,8 @@ import { config } from '@stacksjs/config'
 import { B2_VARIANTS, buildB2Queries, runB2Cell, sampleB2Addresses } from '../../app/Data/bench/latency'
 import { B2Target, benchDocuments } from '../../app/Data/bench/latencyTarget'
 import { BENCH_PORT, hasLocalTypesense } from '../../app/Data/bench/localTypesense'
+import { streamStreetDocuments } from '../../app/Search/release'
+import { buildTier1File } from '../../app/Search/SqliteStreetIndex'
 import { makeSampleRelease } from '../fixtures/release'
 
 /** B2's three index states (#6) on a throwaway Typesense of its own; skipped where there is none to start. */
@@ -51,6 +53,46 @@ describe.skipIf(!hasLocalTypesense())('Benchmark B2 target (#6)', () => {
         expect(imported).toBeGreaterThan(0)
       else
         expect(imported).toBeNull()
+    }, 60_000)
+  }
+})
+
+/** The same cells on the SQLite engine (#224), with the file a release ships and without one. */
+describe('Benchmark B2 on SQLite (#6, #224)', () => {
+  for (const shipped of [true, false]) {
+    it(`answers from both tiers, warm and cold, from ${shipped ? 'the file the release ships' : 'a file it imports itself'}`, async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mapshq-b2-sqlite-'))
+      const release = join(dir, 'release')
+      let target: B2Target | undefined
+      try {
+        await makeSampleRelease(release, 'r')
+        if (shipped)
+          await buildTier1File(release, 'r', streamStreetDocuments(release))
+        target = await B2Target.open({ release }, { dir: join(dir, 'engine'), port: 0, engine: 'sqlite' })
+        expect(target.documents).toBeGreaterThan(0)
+        const addresses = await sampleB2Addresses(benchDocuments({ release }), { count: 20, dir: release })
+        const { queries } = buildB2Queries(addresses, B2_VARIANTS[3]!, { requests: 40 })
+        for (const state of ['warm', 'cold'] as const) {
+          await target.enter(state, { queries: queries.slice(0, 5), rps: 20, durationSec: 0.25 })
+          const { report, trace } = await runB2Cell({
+            config: { instanceType: 'test', rps: 40, state, durationSec: 0.5, variant: B2_VARIANTS[3]!, tier2Included: target.tier2 },
+            queries,
+            send: target.send,
+            sampleSystem: target.sampleSystem,
+            sampleEveryMs: 100,
+            inProcess: true,
+          })
+          expect(await target.leave()).toBeNull()
+          expect(report.errorRate).toBe(0)
+          expect(Object.keys(report.stages)).toEqual(expect.arrayContaining(['tier1', 'tier2', 'wait']))
+          expect(trace.length).toBeGreaterThan(0)
+        }
+        await expect(target.enter('importing', { queries: queries.slice(0, 5), rps: 20, durationSec: 0.1 })).rejects.toThrow('imports nothing')
+      }
+      finally {
+        await target?.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
     }, 60_000)
   }
 })
