@@ -51,6 +51,17 @@ describe('verifyConflict', () => {
     expect(ask('37 Main St')).toBe('house-number')
   })
 
+  it('accepts a unit written as part of the number, and refuses another one (#277)', () => {
+    const house = candidate({ housenumber: '2', unit: 'A', street: 'Plein', city: 'Den Haag', postcode: '2511CR', country_code: 'nl' })
+    const ask = (number: string) => verifyConflict(house, { line: `Plein ${number}`, city: 'Den Haag', postalCode: '2511 CR', country: 'NL' })
+    expect(ask('2a')).toBeNull()
+    expect(ask('2A')).toBeNull()
+    expect(ask('2')).toBeNull()
+    expect(ask('2b')).toBe('house-number')
+    const floor = candidate({ housenumber: '5', unit: '1', street: 'Herengracht', city: 'Amsterdam', postcode: '1015BA', country_code: 'nl' })
+    expect(verifyConflict(floor, { line: 'Herengracht 5-1', city: 'Amsterdam', postalCode: '1015 BA', country: 'NL' })).toBeNull()
+  })
+
   it('accepts either number of a Czech house, and refuses a third (#241)', () => {
     const house = candidate({ housenumber: '677/10', street: 'Vodičkova', city: 'Praha', postcode: '11000', country_code: 'cz' })
     const ask = (number: string) => verifyConflict(house, { line: `Vodičkova ${number}`, city: 'Praha', postalCode: '110 00', country: 'CZ' })

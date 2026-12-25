@@ -558,6 +558,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         resolution = resolveHouseNumber({
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
+          hasUnit: !!h.unit,
           street: hit.document.location,
           geometry: found?.geometry,
           streetBbox: hit.document.bbox,
@@ -594,6 +595,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           else if (unitVal) {
             matchedUnit = unitVal
           }
+        }
+        else if (resolution.unit) {
+          matchedUnit = resolution.unit.unit
         }
         else if (!h.unit && !request.complete && resolution.numberHit === 'exact' && entryUnits?.length && entryUnits.length <= FEW_UNITS_AUTO_EXPAND) {
           // Small multi-unit building: offer base address (if it is one) plus its units as follow-up suggestions (#147).

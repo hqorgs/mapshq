@@ -58,6 +58,27 @@ describe('house-number resolution (#50)', () => {
     expect(resolve(m({ exact: [e(5, 'parcel'), e(5, 'entrance')] }), '5').accuracy).toBe('entrance')
   })
 
+  it('reads a suffix that is a unit of the plain number as that address (#277)', () => {
+    const units = ['A', 'B-A', 'BS', '1', 'H'].map((unit, i) => ({ unit, latE6: 10 + i, lngE6: 0 }))
+    const house = e(5, 'rooftop', 1, { units: units as never })
+    const ask = (typed: string, over: Partial<HouseNumberMatch> = {}) => resolve(m({ sameNumber: [house], ...over }), typed)
+    for (const [typed, unit] of [['5a', 'A'], ['5b-a', 'B-A'], ['5bs', 'BS'], ['5-1', '1'], ['5/1', '1'], ['5h', 'H'], ['5-h', 'H']] as const) {
+      const r = ask(typed)
+      expect([typed, r.houseNumber, r.unit?.unit, r.numberHit, r.confidence]).toEqual([typed, '5', unit, 'exact', 'rooftop'])
+      expect(r.location!.lat).toBeCloseTo(units.find(u => u.unit === unit)!.latE6 / 1e6, 9)
+    }
+    // A suffix the house does not have is still a guess, under the number as typed.
+    const missing = ask('5-9')
+    expect([missing.houseNumber, missing.unit, missing.confidence]).toEqual(['5-9', undefined, 'interpolated'])
+    // `12-14` is a run of houses, though 12 has a flat 14.
+    const run = resolve(m({ sameNumber: [e(12, 'rooftop', 1, { units: [{ unit: '14', latE6: 9, lngE6: 0 }] as never })] }), '12-14')
+    expect([run.houseNumber, run.unit]).toEqual(['12-14', undefined])
+    // A house registered as 5a wins, a parcel is never a rooftop, and a query with a unit of its own is left alone.
+    expect(ask('5a', { exact: [e(5, 'rooftop', 7, { suffix: 'a', houseNumber: '5a' })] }).unit).toBeUndefined()
+    expect(resolve(m({ sameNumber: [e(5, 'parcel', 1, { units: units as never })] }), '5a').confidence).toBe('interpolated')
+    expect(resolveHouseNumber({ match: m({ sameNumber: [house] }), houseNumber: '5a', hasUnit: true, maxInterpolationGapMeters: 300 }).unit).toBeUndefined()
+  })
+
   it('interpolates linearly by number between same-parity neighbours', () => {
     const r = resolve(m({ below: e(10, 'rooftop', 0), above: e(20, 'rooftop', 1000) }), '14')
     expect(r.numberHit).toBe('interpolated')

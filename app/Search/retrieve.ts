@@ -89,7 +89,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     const found = lookup.status === 'ok' ? lookup.streets[0] : undefined
     if (lookup.status === 'ok') release = lookup.release || release
     else degraded = true
-    const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, street: doc.location, geometry: found?.geometry, streetBbox: doc.bbox, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
+    const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, hasUnit: !!ref.unit, street: doc.location, geometry: found?.geometry, streetBbox: doc.bbox, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
     if (lookup.status === 'ok' && res.numberHit === 'none') {
       // The street merged into one without this number: the address is gone, not unknown.
       if (redirected) throw new ApiError('gone', `The address ${id} is not in the current data`)
@@ -102,7 +102,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
       ? { lat: toDegrees(matchedUnit.latE6), lng: toDegrees(matchedUnit.lngE6) }
       : res.location
     // An id from before two-part numbers were read (#241) names the street number as a unit.
-    const unit = res.entry?.registry !== undefined && ref.unit === `${res.entry.number}${res.entry.suffix}` ? undefined : ref.unit
+    const unit = res.entry?.registry !== undefined && ref.unit === `${res.entry.number}${res.entry.suffix}` ? undefined : ref.unit ?? res.unit?.unit
     candidate = {
       ...candidate,
       id: encodeFeatureId(ref),

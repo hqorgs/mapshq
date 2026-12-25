@@ -8,8 +8,11 @@
 import type { Token, TokenizedQuery, TokenShape } from './types'
 import { foldText, foldWords } from '../normalize'
 
-/** Digits (optionally lettered) joined by `/` or `-`, or a country prefix on a postcode. */
-const COMPOUND = /^(?:\d+[a-z]?(?:[/-]\d+[a-z]?)+|[a-z]{1,3}-\d{3,7})$/i
+/**
+ * Digits (optionally lettered) joined by `/` or `-`, a number with a register's
+ * addition (`101B-A`, `10-A12`, #277), or a country prefix on a postcode.
+ */
+const COMPOUND = /^(?:\d+[a-z]?(?:[/-]\d+[a-z]?)+|\d+[a-z]-[a-z]{1,4}|\d+[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?|[a-z]{1,3}-\d{3,7})$/i
 /** A letter that belongs to the word after it: `'s-Gravenhage`, `s-Gravenhage`, `'t`. */
 const OPENS_NAME = /^(?:['’‘`][a-z]|[a-z]-[a-z]{2})/i
 const ENDS_IN_SEPARATOR = /[\s,]$/u

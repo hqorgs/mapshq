@@ -128,7 +128,7 @@ function foldHouseNumber(value: string): string {
 /** The house number written in a street line (`1600 Pennsylvania Ave`, `Hauptstraße 12a`), folded, or null. */
 function lineHouseNumber(line: string): string | null {
   for (const token of line.split(/[\s,]+/).map(foldHouseNumber)) {
-    if (/^\d+[a-z]?(?:[-/]\d+[a-z]?)?$/.test(token))
+    if (/^\d+[a-z]?(?:[-/]\d+[a-z]?|-[a-z]{1,4}|-[a-z]{1,2}\d{1,4}[a-z]?)?$/.test(token))
       return token
   }
   return null
@@ -194,6 +194,9 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
   const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber) : ''
   // Where houses have two numbers, `10` and `677` both ask for `677/10` (#241).
   const gotNumbers = profile?.registryNumbers ? houseNumberForms(gotNumber) : [gotNumber]
+  // `2a` and `5-1` are answered as 2 with a unit A, and 5 with a unit 1 (#277).
+  if (gotNumber && typeof props.unit === 'string' && props.unit)
+    gotNumbers.push(foldHouseNumber(`${gotNumber}${props.unit}`), foldHouseNumber(`${gotNumber}-${props.unit}`))
   if (wantNumber && gotNumber && !gotNumbers.includes(wantNumber))
     return 'house-number'
 
@@ -356,7 +359,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
     const unitLookup = requestedUnitRaw && resolution.entry?.units?.length
       ? matchUnit(resolution.entry.units, requestedUnitRaw).exact
       : undefined
-    const resolvedUnit = unitLookup ? unitLookup.unit : unitText
+    const resolvedUnit = unitLookup?.unit ?? unitText ?? resolution.unit?.unit
     const location = unitLookup ? { lat: toDegrees(unitLookup.latE6), lng: toDegrees(unitLookup.lngE6) } : (resolution.location ?? doc.location)
     const number = resolution.numberHit === 'none' ? houseNumber : (resolution.houseNumber ?? houseNumber)
     const source = resolution.sources[0] ?? doc.source ?? 'mapshq'
@@ -399,7 +402,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
     const found = lookup.streets[i]
     return {
       doc,
-      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
+      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, hasUnit: !!requestedUnitRaw, street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
     }
   })
   // The number written on exactly one of the streets is the address; on two, it is ambiguous.
@@ -409,6 +412,11 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   if (candidates.length === 1)
     return answer(candidates[0]!)
   return answer(unique(candidates.filter(c => c.resolution.numberHit === 'interpolated')))
+}
+
+/** A line folded for comparing, a letter joined to its number: `10a`, `10 A` and `10-A` are one address, `5-1` and `51` are not. */
+function foldLine(line: string): string {
+  return foldText(line).replace(/(\d) +(?=[a-z])/g, '$1')
 }
 
 export function assessDeliverability(input: VerifyAddressInput, result: VerifiedAddress | null): DeliverabilityReport {
@@ -425,7 +433,7 @@ export function assessDeliverability(input: VerifyAddressInput, result: Verified
   }
 
   const corrected: string[] = []
-  if (foldText(input.line) !== foldText(result.line))
+  if (foldLine(input.line) !== foldLine(result.line))
     corrected.push('line')
   if (foldText(input.city) !== foldText(result.city))
     corrected.push('city')

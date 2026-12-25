@@ -39,5 +39,11 @@ profileTable('NL', {
   ],
   formats: [
     [{ number: '1', street: 'Kalverstraat', city: 'Amsterdam', postcode: '1012nx' }, 'Kalverstraat 1, 1012 NX Amsterdam'],
+    // An addition is written into the number, as the national register does (#277).
+    [{ number: '2', street: 'Plein', unit: 'A', city: 'Den Haag', postcode: '2511cr' }, 'Plein 2A, 2511 CR Den Haag'],
+    [{ number: '5', street: 'Herengracht', unit: '1', city: 'Amsterdam', postcode: '1015ba' }, 'Herengracht 5-1, 1015 BA Amsterdam'],
+    [{ number: '101', street: 'Biltstraat', unit: 'B-A', city: 'Utrecht', postcode: '3572al' }, 'Biltstraat 101B-A, 3572 AL Utrecht'],
+    [{ number: '113', street: 'Biltstraat', unit: 'BS', city: 'Utrecht', postcode: '3572an' }, 'Biltstraat 113-BS, 3572 AN Utrecht'],
+    [{ number: '2', street: 'Plein', unit: 'app 26', city: 'Den Haag', postcode: '2511cr' }, 'Plein 2 app 26, 2511 CR Den Haag'],
   ],
 })

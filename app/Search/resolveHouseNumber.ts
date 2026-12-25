@@ -13,6 +13,7 @@
  * | exact number + suffix, rooftop point          | `rooftop`      | `rooftop`      |
  * | exact number + suffix, entrance point         | `rooftop`      | `entrance`     |
  * | exact number + suffix, parcel centroid        | `interpolated` | `parcel`       |
+ * | suffix that is a unit of the plain number      | as an exact hit | that point's placement |
  * | suffix the data lacks, the plain number found | `interpolated` | that point's placement |
  * | a TIGER-style range covering the number       | `interpolated` | `range`        |
  * | same-parity neighbours within the gap         | `interpolated` | `interpolated` |
@@ -23,11 +24,12 @@
  * pure: suggest, search and verify all call it, and so does the B5 bench.
  */
 
-import type { HouseNumberEntry, HouseNumberMatch, Placement } from './tier2/codec'
+import type { HouseNumberEntry, HouseNumberMatch, Placement, UnitEntry } from './tier2/codec'
 import type { LatLng } from './StreetIndex'
 import type { ResultAccuracy, ResultConfidence } from './types'
 import { parseHouseNumber, toDegrees } from './tier2/codec'
 import { interpolateHouseNumber } from './tier2/Interpolate'
+import { canonicalUnitValue } from './tier2/UnitCodec'
 
 /** `properties.confidence` (ADR 0004, ts-maps `AddressConfidence`). */
 export type Confidence = ResultConfidence
@@ -44,6 +46,8 @@ export interface ResolveInput {
   match?: HouseNumberMatch | null
   /** The number the user typed, as classified (`12`, `12a`, `12 bis`, `12-14`). */
   houseNumber?: string | null
+  /** The query names a unit of its own (`12a apt 3`), so the suffix is not read as one. */
+  hasUnit?: boolean
   /** The street's own point (Tier 1 `location`), used when nothing better is found. */
   street?: LatLng | null
   /** Simplified street centreline polyline from Tier 2 `geometry` table (#146). */
@@ -62,6 +66,8 @@ export interface Resolution {
   location: LatLng | null
   /** The entry the location came from, for exact and plain-number hits. */
   entry?: HouseNumberEntry
+  /** The unit the typed suffix names (`2a` where the data has 2 with a unit A). Its number is then `houseNumber`. */
+  unit?: UnitEntry
   /** The house number the location stands for (the source's spelling on a hit, else what was typed). */
   houseNumber?: string
   /**
@@ -104,6 +110,27 @@ function streetFallback(input: ResolveInput): Resolution {
   return { confidence: 'street', accuracy: 'centroid', numberHit: 'none', location: input.street ?? null, sources: [], ...(input.houseNumber ? { houseNumber: input.houseNumber } : {}) }
 }
 
+/**
+ * The unit a typed suffix names. The registers of the Netherlands, Belgium,
+ * Spain and Italy keep the `A` of `2A` and the `1` of `5-1` as a unit of 2 and
+ * 5, and people write them as part of the number (#277). A larger number of
+ * the same parity ends a run of houses instead (`12-14`), and is no unit.
+ */
+function unitOfSuffix(match: HouseNumberMatch, suffix: string): { entry: HouseNumberEntry, unit: UnitEntry } | undefined {
+  const typed = suffix.replace(/^[\s/-]+/, '')
+  const wanted = canonicalUnitValue(typed)
+  if (!wanted)
+    return undefined
+  for (const entry of match.sameNumber) {
+    if (/^\d+$/.test(typed) && Number(typed) > entry.number && (Number(typed) - entry.number) % 2 === 0)
+      continue
+    const unit = entry.suffix === '' ? entry.units?.find(u => canonicalUnitValue(u.unit) === wanted) : undefined
+    if (unit)
+      return { entry, unit }
+  }
+  return undefined
+}
+
 export function resolveHouseNumber(input: ResolveInput): Resolution {
   const { match, houseNumber } = input
   if (!match || !houseNumber)
@@ -128,7 +155,24 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
   if (number === 0)
     return streetFallback(input)
 
-  // 2. A suffix (`12b`, `12-14`, `12/3`) the street does not have: the plain
+  // 2. A suffix that is a unit of the plain number: that very address.
+  const named = suffix && !match.target && !input.hasUnit ? unitOfSuffix(match, suffix) : undefined
+  if (named) {
+    const { entry, unit } = named
+    return {
+      confidence: entry.placement === 'parcel' ? 'interpolated' : 'rooftop',
+      accuracy: entry.placement as Accuracy,
+      numberHit: 'exact',
+      location: { lat: toDegrees(unit.latE6), lng: toDegrees(unit.lngE6) },
+      entry,
+      unit,
+      houseNumber: entry.houseNumber,
+      ...(entry.postcode ? { postcode: entry.postcode } : {}),
+      sources: sourcesOf(entry),
+    }
+  }
+
+  // 3. A suffix (`12b`, `12-14`, `12/3`) the street does not have: the plain
   //    number stands in. Same building or plot as far as the data knows, so
   //    never better than `interpolated`.
   //    So does the house at the street number when its registry number is another (#241).
@@ -148,7 +192,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 3. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
+  // 4. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
   // Preserve legacy preference: when a range covers the number and there are no same-parity neighbours, range wins.
   const interpolated = interpolateHouseNumber({
     number,

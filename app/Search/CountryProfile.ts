@@ -107,6 +107,12 @@ export interface CountryProfile {
    * Publication 28, § 213: the pound sign when the designator is not known).
    */
   readonly unitMark?: string
+  /**
+   * A bare unit is written as part of the house number (#277): a register's
+   * letter straight after it, any other addition after a hyphen (`2A`, `5-1`,
+   * `101B-A`, `113-BS`).
+   */
+  readonly unitJoinsNumber: boolean
   /** Houses have a registry number and a street number, written `677/10` (#241, `registryNumber.ts`). */
   readonly registryNumbers: boolean
 }
@@ -153,6 +159,10 @@ export interface ProfileDefinition {
   codeFollowsCity?: boolean
   /** See `CountryProfile.unitMark`. */
   unitMark?: string
+  /** See `CountryProfile.unitJoinsNumber`. */
+  unitJoinsNumber?: boolean
+  /** Words that extend a house number in this country only, folded. */
+  numberSuffixes?: string[]
   /** See `CountryProfile.registryNumbers`. */
   registryNumbers?: boolean
 }
@@ -219,7 +229,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     words,
     units: new Set(gather(UNIT_DESIGNATORS)),
     numberMarkers: new Set(gather(NUMBER_MARKERS)),
-    numberSuffixes: new Set(gather(NUMBER_SUFFIXES)),
+    numberSuffixes: new Set([...gather(NUMBER_SUFFIXES), ...(def.numberSuffixes ?? [])]),
     regions,
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
@@ -233,6 +243,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
     codeFollowsCity: def.codeFollowsCity ?? false,
+    unitJoinsNumber: def.unitJoinsNumber ?? false,
     registryNumbers: def.registryNumbers ?? false,
   }
 }
@@ -401,7 +412,19 @@ export function hasUnitDesignator(unit: string, profile: CountryProfile): boolea
   return !(/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(v) && (/\d/.test(v) || [...v].length === 1))
 }
 
+/** The house number with a bare unit written into it, or null where the two stand apart. */
+function joinedNumber(parts: AddressParts, profile: CountryProfile): string | null {
+  const number = parts.number?.trim()
+  const unit = parts.unit?.trim()
+  if (!profile.unitJoinsNumber || !number || !unit || !/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(unit))
+    return null
+  return /^\p{L}(?:-|$)/u.test(unit) && /\d$/.test(number) ? `${number}${unit}` : `${number}-${unit}`
+}
+
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
+  const joined = joinedNumber(parts, profile)
+  if (joined)
+    return formatAddress({ ...parts, number: joined, unit: null }, profile)
   const value = (key: keyof AddressParts): string => {
     const v = parts[key]?.trim() ?? ''
     // A valid postcode is shown in its display form; anything else (an outward
