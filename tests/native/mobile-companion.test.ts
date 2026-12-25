@@ -40,6 +40,7 @@ describe('MapsHQ mobile companion app (#137)', () => {
     expect(mobileConfig.ios?.tabs?.map(tab => tab.id)).toEqual(['/', '/alerts'])
     expect(mobileConfig.android?.tabs).toEqual(mobileConfig.ios?.tabs)
     expect(mobileConfig.android?.nativeScreens).toEqual(mobileConfig.ios?.nativeScreens)
+    expect([mobileConfig.ios?.tintColor, mobileConfig.android?.tintColor]).toEqual(['#059669', '#059669'])
     expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
     // Android push needs the Firebase google-services.json; without it the app builds without push.
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))

@@ -30,6 +30,8 @@ const look = {
   appearance: 'system',
   backgroundColor: '#f4fbf8',
   backgroundColorDark: '#181c1e',
+  // Back, the bar's buttons and the selected tab.
+  tintColor: '#059669',
 } as const
 
 const tabs = [
@@ -40,7 +42,6 @@ const tabs = [
 export default {
   ios: {
     ...look,
-    tintColor: '#059669',
     renderer: 'native',
     nativeScreens,
     tabs,
