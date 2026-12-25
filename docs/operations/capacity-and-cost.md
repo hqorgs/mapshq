@@ -15,13 +15,23 @@ trigger reached.
 box is an `r8g.xlarge` (4 vCPU, 32 GiB) that MapsHQ shares with about 60 other apps' databases and
 services, so the budget is judged per component, not on the whole host.
 
-| Component | Budget (ADR 0001) | Measured |
-|---|---:|---:|
-| Typesense, streets and places (active) | 3.0 GB | 3.32 GB, 11% over |
-| Bun site, API and workers (cgroups) | 1.66 GB | 1.34 GB: API 0.34, site 0.51, two queue workers and the scheduler 0.49 |
-| Postgres and Redis | 0.35 GB | shared by every app: 3.3 GB and 0.43 GB, page cache included; MapsHQ's database is 17 MB |
-| OS | 0.35 GB | not separable on the shared box |
-| Left for page cache | 2.8 GB | 6.4 GB in use as page cache, 11.3 GB available |
+| Component | Budget (ADR 0001) | Measured | Where |
+|---|---:|---:|---|
+| Typesense, streets | 2.5 GB | 2.45 GB | production, 25 December: 2.92 GB in all, less the next row |
+| Typesense, places and the engine itself | 0.5 GB | 0.47 GB | the release's 131,007 places alone in an engine of their own, on a Mac; empty it takes 0.05 GB |
+| Bun site, API and workers (cgroups) | 1.66 GB | 1.34 GB | production: API 0.34, site 0.51, two queue workers and the scheduler 0.49 |
+| Postgres and Redis | 0.35 GB | 0.10 GB | a rented `m7g.large`: Postgres 0.08 with 15 clients at work, Redis 0.03 with 196,000 keys |
+| OS | 0.35 GB | 0.26 GB | the same machine, idle, before anything was installed |
+| **Left for page cache on 8 GiB** | **2.8 GB** | **3.5 GB** | 8.13 GB usable, less the rows above |
+
+- **Every part fits its budget, but the address files outgrew theirs.** ADR 0001 expected 2.4 to 2.8 GB
+  of Tier 2 files; this release has 5.57 GB. An 8 GiB box would keep about 63% of them in memory, below
+  the 75% at which lookups stay under 1 ms. The shared host has 8.0 GB of page cache in use.
+- **Postgres and Redis had to be measured elsewhere.** On the shared box they serve every app: 3.3 GB and
+  0.43 GB, page cache included. The rented machine ran Ubuntu 24.04 with the settings `config/cloud.ts`
+  budgets for (64 MB of shared buffers, 20 connections) and a made-up database of 23 MB; MapsHQ's is
+  17 MB. Its Postgres was version 16 and its Redis 7.0, where production runs Postgres 19 and Valkey 9.2.
+- **Typesense's figure moves.** It read 3.32 GB on 24 December and 2.92 GB a day later on the same index.
 
 Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 December, page cache included.
 
