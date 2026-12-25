@@ -222,6 +222,13 @@ is written).
   streets, all of them placed, in under two seconds. Roxbury, Dorchester and Jamaica Plain streets
   gain "boston"; Brookline's keep "brookline".
 
+**Former towns.** Cities that merged with their neighbours have streets people file under another
+name than the register does (#324). Where the register names the old town (`North York`), the
+country profile's `cityDistricts` adds the city. Where it names the city (`Gatineau`), GeoNames'
+postal code file adds the old town, `Hull`, by the first three characters of the code
+(`app/Data/PostTowns.ts`). Either way the street is found by both names, and its id and the town
+it is shown with stay as the register has them.
+
 ## Clustering
 
 - One document per street key. Points are binned into 1.5 km cells; cells that touch, diagonals

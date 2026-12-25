@@ -18,6 +18,12 @@
  * is not shown in Buffalo, its post town, but is found there. For the same
  * reason a street keeps its municipality in its key, or the Main Streets of
  * both would be one; only a county or a missing name gives way.
+ *
+ * Canada's register names one town, and in Quebec that is the city of today:
+ * a street in Hull is filed under Gatineau, one in Sainte-Foy under Québec
+ * (#324). People still write the old name. GeoNames gives it for the first
+ * three characters of a postal code, and a Canadian street is found by it, and
+ * keyed and shown as before.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -27,10 +33,39 @@ import { geonamesSourceFor } from './GeoNames'
 import { quoteSql } from './Staging'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
-/** Countries whose addresses are written with the post town, with the fewest codes their file may hold: a cut-off download must not pass. */
-const POST_TOWN_COUNTRIES: Readonly<Record<string, { minCodes: number }>> = {
-  US: { minCodes: 35_000 },
+interface PostTownCountry {
+  /** The fewest codes the country's file may hold: a cut-off download must not pass. */
+  minCodes: number
+  /** Characters of a postcode that name the town. */
+  codeLength: number
+  /** The codes to read, a regular expression; every one when left out. */
+  codes?: string
+  /** Addresses are written with this town. Without it a street is only found by it. */
+  shown: boolean
+  /** A DuckDB expression for the town in a file's place name, null for a name that is none. */
+  town?: (name: string) => string
 }
+
+/**
+ * The town in a Canadian name: `Hull Southwest`, `Quebec City Inner North`, `Cap-de-la-Madeleine
+ * Central and southeast` and `Willowdale East (Willowdale)` without the part of town. Offices with
+ * a code of their own (`Quebec Provincial Government`) and lists of towns are none.
+ */
+const PART_OF_TOWN = '( (Inner|Outer|Upper|Lower))*( ((Mid-)?Riverbank|Outskirts|Extremities|RCM)| (North|South|East|West)(east|west)? Central| (Northeast|Northwest|Southeast|Southwest|North|South|East|West|Central))( (and|&) \\w+)?$'
+const NO_CANADIAN_TOWN = 'Government|Business Reply|PO Boxes|^Reserved|[,þ&]| and$'
+
+function canadianTown(name: string): string {
+  const town = `regexp_replace(trim(regexp_replace(${name}, '\\s*\\(.*$', '')), ${quoteSql(PART_OF_TOWN)}, '')`
+  // A town of its own until 2002, and the one name the rule above cannot give back.
+  return `CASE WHEN regexp_matches(${town}, ${quoteSql(NO_CANADIAN_TOWN)}) THEN NULL WHEN ${town} = 'Montreal North' THEN 'Montréal-Nord' ELSE nullif(${town}, '') END`
+}
+
+/** Countries whose postcodes name a town their register does not. Canada's codes with a zero (`J0E`) are the countryside's, named after a region. */
+const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
+  US: { minCodes: 35_000, codeLength: 5, shown: true },
+  CA: { minCodes: 1_400, codeLength: 3, codes: '^[A-Z][1-9][A-Z]$', shown: false, town: canadianTown },
+}
+const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
 
 /** A register's county, which many streets of the same name share. RE2 and JavaScript both read these. */
 const COUNTY = ' (county|parish)$'
@@ -44,13 +79,13 @@ const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter
  */
 const NEW_YORK_CITY = '^(10[0-4]|11[1-4]|116)'
 
-export const showsPostTown = (country: string): boolean => country.toUpperCase() in POST_TOWN_COUNTRIES
+export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(country.toUpperCase())
 
-const inPostTownCountry = (row: string): string => `${row}.country IN (${Object.keys(POST_TOWN_COUNTRIES).map(code => `'${code}'`).join(', ')})`
+const inPostTownCountry = (row: string): string => `${row}.country IN (${SHOWN_IN.map(code => `'${code}'`).join(', ')})`
 
 /** The place that tells a row's street from others of its name; null when it names none. */
 export const keyTownSql = (row: string): string =>
-  `coalesce(CASE WHEN ${inPostTownCountry(row)} AND regexp_matches(${row}.locality, '${COUNTY}', 'i') THEN coalesce(${row}.postal_city, ${row}.post_town) END, ${row}.locality, ${row}.postal_city, ${row}.post_town)`
+  `coalesce(CASE WHEN ${inPostTownCountry(row)} AND regexp_matches(${row}.locality, '${COUNTY}', 'i') THEN coalesce(${row}.postal_city, ${row}.post_town) END, ${row}.locality, ${row}.postal_city, CASE WHEN ${inPostTownCountry(row)} THEN ${row}.post_town END)`
 
 /** The town an address is written with, for a ZIP code's own towns. */
 export const writtenTownSql = (row: string): string =>
@@ -116,11 +151,11 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
     await Bun.write(text, new Response(zipEntryStream(zip, entry)))
     // country, postal code, place name, admin name 1, admin code 1, …
     await duckdbExec(`COPY (
-  SELECT column01 AS postcode, any_value(column04) AS region, min(trim(column02)) AS town
-  FROM read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11'])
-  WHERE trim(column02) <> '' AND NOT regexp_matches(column02, ${quoteSql(NO_TOWN)}) AND NOT regexp_matches(column01, ${quoteSql(NEW_YORK_CITY)})
-  GROUP BY column01 HAVING count(DISTINCT trim(column02)) = 1
-  ORDER BY column01
+  SELECT code AS postcode, any_value(region) AS region, min(town) AS town
+  FROM (SELECT column01 AS code, column04 AS region, ${known.town?.('column02') ?? 'nullif(trim(column02), \'\')'} AS town FROM read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11']))
+  WHERE town IS NOT NULL AND NOT regexp_matches(town, ${quoteSql(NO_TOWN)}) AND ${known.codes ? `regexp_matches(code, ${quoteSql(known.codes)})` : `NOT regexp_matches(code, ${quoteSql(NEW_YORK_CITY)})`}
+  GROUP BY code HAVING count(DISTINCT town) = 1
+  ORDER BY code
 ) TO ${quoteSql(partial)} (FORMAT parquet)`)
     const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::INTEGER AS n FROM read_parquet(${quoteSql(partial)})`))
     const least = options.minCodes ?? known.minCodes
@@ -136,8 +171,9 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
 
 /** `rows` (a FROM clause) with a `post_town` column: the town of its code for each row that names no postal city. */
 export function postTownRowsSql(rows: string, postTowns?: string): string {
+  const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
   if (!postTowns)
     return `(SELECT s.*, CAST(NULL AS VARCHAR) AS post_town FROM ${rows} s)`
   return `(SELECT s.*, CASE WHEN s.postal_city IS NULL THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
-    ON t.postcode = left(trim(s.postcode), 5) AND (s.region IS NULL OR t.region = s.region))`
+    ON t.postcode = left(trim(s.postcode), ${length}) AND (s.region IS NULL OR t.region = s.region))`
 }

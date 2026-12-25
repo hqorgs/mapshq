@@ -56,7 +56,7 @@ const ROWS: Row[] = [
 const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
 
 let root: string
-const answer = (text: string): typeof fetch => (async () => new Response(zipBytes([{ name: 'readme.txt', text: 'x' }, { name: 'US.txt', text }]))) as unknown as typeof fetch
+const answer = (text: string, country = 'US'): typeof fetch => (async () => new Response(zipBytes([{ name: 'readme.txt', text: 'x' }, { name: `${country}.txt`, text }]))) as unknown as typeof fetch
 
 describe('US post towns (#314)', () => {
   beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'mapshq-post-towns-')) })
@@ -150,5 +150,61 @@ describe('US post towns (#314)', () => {
     const codes = await read(report.docsFile)
     const town = (zip: string): string => codes.find(d => d.d_postcode === zip)?.d_locality
     expect([town('02816'), town('08742')]).toEqual(['Coventry', 'Point Pleasant Beach'])
+  })
+})
+
+describe('the former towns of Canadian cities (production: "boulevard saint-joseph hull", #324)', () => {
+  const name = (postcode: string, place: string, region = 'QC'): string => ['CA', postcode, place, 'Province', region, '', '', '', '', '45.0', '-75.0', '6'].join('\t')
+  const NAMES = [
+    name('J8Y', 'Hull Central'), name('J9A', 'Hull Southwest'), name('J8P', 'Gatineau Southeast'), name('G8T', 'Cap-de-la-Madeleine Central and southeast'),
+    name('G2J', 'Quebec City Inner North'), name('G1J', 'Quebec City Lower Riverbank'), name('H3H', 'Downtown Montreal South & West'), name('H1G', 'Montreal North North'),
+    name('H3C', 'Griffintown (Includes Île Notre-Dame & Île Sainte-Hélène)'), name('H2J', 'Plateau Mont-Royal North Central'),
+    name('M2N', 'Willowdale South (Willowdale)', 'ON'), name('V7S', 'West Vancouver North', 'BC'),
+    // Offices, lists of towns, a name spoilt in the file, the countryside, and a full code.
+    name('G1A', 'Quebec Provincial Government'), name('E2E', 'Rothesay, Quispamsis', 'NB'), name('H7B', 'Saint-Franþois'), name('J0E', 'Estrie-Ouest (Fulford)'), name('V3Y 0H2', 'Pitt Meadows', 'BC'),
+  ].join('\n')
+  let dir: string
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-ca-towns-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('reads the town out of the name of a part of it', async () => {
+    const file = await postTownsFile({ country: 'CA', cacheDir: dir, approved: APPROVED, fetch: answer(NAMES, 'CA'), minCodes: 3 })
+    const towns = await Array.fromAsync(duckdbRows<{ postcode: string, town: string }>(`SELECT postcode, town FROM read_parquet('${file}')`))
+    expect(Object.fromEntries(towns.map(row => [row.postcode, row.town]))).toEqual({
+      G1J: 'Quebec City', G2J: 'Quebec City', G8T: 'Cap-de-la-Madeleine', H1G: 'Montréal-Nord', H2J: 'Plateau Mont-Royal', H3C: 'Griffintown', H3H: 'Downtown Montreal',
+      J8P: 'Gatineau', J8Y: 'Hull', J9A: 'Hull', M2N: 'Willowdale', V7S: 'West Vancouver',
+    })
+  })
+
+  it('finds a street by its former town, and shows and keys it as before', async () => {
+    const rows: Array<[string, string | null, string | null, string, string, number, number]> = [
+      ['hull', 'Gatineau', 'J8Y 3X6', 'Boulevard Saint-Joseph', '100', 45.4433, -75.7345],
+      ['gatineau', 'Gatineau', 'J8P 1A1', 'Rue Notre-Dame', '5', 45.4771, -75.6402],
+      // With neither town nor code it takes its neighbour's town, not the old one.
+      ['none', null, null, 'Rue Montcalm', '7', 45.4434, -75.7344],
+    ]
+    const build = async (buildDir: string, postTowns?: string): Promise<Array<Record<string, any>>> => {
+      const stage = join(buildDir, 'stage', 'country=CA')
+      mkdirSync(stage, { recursive: true })
+      const staged = rows.map(([id, locality, postcode, street, number, lat, lon]) => {
+        const row: Partial<Record<keyof StagingRow, string>> = {
+          source_slug: '\'overture-ca-qc\'', source_id: lit(id), country: '\'CA\'', region: '\'QC\'', locality: lit(locality), postcode: lit(postcode),
+          street: lit(street), number: lit(number), lat: `${lat}::DOUBLE`, lon: `${lon}::DOUBLE`, placement: '\'rooftop\'', retired: 'false',
+        }
+        return `(${STAGING_COLUMN_NAMES.map(column => row[column as keyof StagingRow] ?? 'NULL::VARCHAR').join(', ')})`
+      })
+      await duckdbExec(`COPY (SELECT * FROM (VALUES ${staged.join(', ')}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+      await conflateCountry({ buildDir, country: 'CA', sources: sourceTable([{ slug: 'overture-ca-qc', provider: 'overture' }]), postTowns })
+      await clusterCountry({ buildDir, country: 'CA' })
+      return new TextDecoder().decode(Bun.zstdDecompressSync(await Bun.file(countryDocsFile(buildDir, 'CA')).bytes())).trim().split('\n').map(line => JSON.parse(line))
+    }
+    const postTowns = await postTownsFile({ country: 'CA', cacheDir: dir, approved: APPROVED })
+    const before = await build(join(dir, 'before'))
+    const after = await build(join(dir, 'after'), postTowns)
+    const by = (docs: Array<Record<string, any>>, street: string): Record<string, any> => docs.find(d => d.d_street === street)!
+    expect(by(after, 'Boulevard Saint-Joseph').locality).toEqual(['gatineau', 'hull'])
+    expect(by(after, 'Rue Montcalm').locality).toEqual(['gatineau'])
+    expect(by(after, 'Rue Notre-Dame').locality).toEqual(['gatineau'])
+    expect(after.map(d => [d.id, d.d_street, d.d_locality]).sort()).toEqual(before.map(d => [d.id, d.d_street, d.d_locality]).sort())
   })
 })

@@ -36,7 +36,7 @@ import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalitySourceOf } from './LocalityTable'
 import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
-import { keyTownSql, postTownRowsSql } from './PostTowns'
+import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -49,9 +49,9 @@ import { freshWriter } from './sink'
  * source that is staged itself, #23; 4: a row without a city is keyed by its
  * postcode's area or a map cell, #22; 5: a row that names no place takes its
  * nearest neighbour's, #242; 6: carries `post_town`, the town of a US ZIP code,
- * which keys a street instead of a county, #314).
+ * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324).
  */
-export const CONFLATION_VERSION = 6
+export const CONFLATION_VERSION = 7
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -70,17 +70,17 @@ export function stagedGlob(buildDir: string, country: string): string {
 }
 
 /** A neighbour lends its post town where that is what an address is written with, else its municipality. */
-const placeColumn = (postTowns?: string): PlaceColumn => postTowns ? 'post_town' : 'locality'
+const placeColumn = (country: string, postTowns?: string): PlaceColumn => postTowns && showsPostTown(country) ? 'post_town' : 'locality'
 
-/** What fills in a row's town: `places` found for rows that name none (#242), and the `postTowns` of postcodes (#314). */
-export interface TownFiles { places?: string, postTowns?: string }
+/** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, and the `postTowns` of postcodes (#314). */
+export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string }
 
 /** The staged rows conflation reads: every file, without the `superseded` sources, with the towns filled in. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, postTowns }: TownFiles = {}): string {
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns }: TownFiles = {}): string {
   const files = `read_parquet(${quoteSql(staged)})`
   const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
   const placed = postTownRowsSql(rows, postTowns)
-  return places ? placedRowsSql(placed, places, placeColumn(postTowns)) : placed
+  return places ? placedRowsSql(placed, places, lent) : placed
 }
 
 /** The area a postcode names, without a ZIP's +4 or a Canadian code's block, which one street has many of. */
@@ -246,8 +246,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     await progress(2, `${country}: naming places`)
     const { postTowns } = options
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
-    missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(postTowns))
-    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, postTowns }
+    missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(country, postTowns))
+    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns }
 
     await progress(5, `${country}: listing street keys`)
     await duckdbExec(`${keyTuplesSql(staged, keys, copies, towns)};`)
