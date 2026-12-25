@@ -87,10 +87,10 @@ COPY (
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 
-/** `rows` with the places `missingPlacesSql` wrote to `places` filled in. */
+/** `rows` with the places `missingPlacesSql` wrote to `places` filled in. Equalities only, as in `postTownRowsSql`: a row with a place has no key. */
 export function placedRowsSql(rows: string, places: string, column: PlaceColumn = 'locality'): string {
   return `(SELECT s.* REPLACE (coalesce(s.${column}, p.place) AS ${column}) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
-    ON ${placeless('s')} AND p.region = coalesce(s.region, '') AND p.street = coalesce(s.street, '') AND p.lat = s.lat AND p.lon = s.lon)`
+    ON p.region = CASE WHEN ${placeless('s')} THEN coalesce(s.region, '') END AND p.street = coalesce(s.street, '') AND p.lat = s.lat AND p.lon = s.lon)`
 }
 
 /** How many rows name no place, and how many of them `places` names one for. Writes `places` only when there are any. */

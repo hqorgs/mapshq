@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
-import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { duckdbExec, duckdbPlan, duckdbRows } from '../../app/Data/duckdb'
+import { placedRowsSql } from '../../app/Data/MissingPlaces'
 import { buildCountryPostcodes } from '../../app/Data/Postcodes'
-import { postTownsFile, postTownsUrl, shownTown, showsPostTown } from '../../app/Data/PostTowns'
+import { postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown } from '../../app/Data/PostTowns'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { zipBytes } from '../fixtures/ip'
@@ -88,6 +89,19 @@ describe('US post towns (#314)', () => {
     expect(await postTownsFile({ country: 'FR', cacheDir, approved: APPROVED })).toBeUndefined()
     expect(existsSync(join(cacheDir, 'post-towns-US.parquet'))).toBe(false)
     expect([showsPostTown('us'), showsPostTown('CA')]).toEqual([true, false])
+  })
+
+  it('is joined by equality, as 100M rows with 40,000 codes have to be', async () => {
+    const [rows, codes, places] = ['rows', 'codes', 'places'].map(name => join(root, `plan-${name}.parquet`)) as [string, string, string]
+    await duckdbExec(`COPY (SELECT 'US' AS country, CASE WHEN i % 3 > 0 THEN 'NY' END AS region, 'Main Street' AS street, i / 1000 AS lat, 0.5 AS lon, NULL::VARCHAR AS locality, CASE WHEN i % 5 = 0 THEN 'Albany' END AS postal_city, CASE WHEN i % 2 = 0 THEN lpad((i % 50)::VARCHAR, 5, '0') END AS postcode FROM range(5000) t(i)) TO '${rows}' (FORMAT parquet);
+      COPY (SELECT lpad(i::VARCHAR, 5, '0') AS postcode, CASE WHEN i < 40 THEN 'NY' ELSE 'NJ' END AS region, 'Town ' || i AS town FROM range(4000) t(i)) TO '${codes}' (FORMAT parquet);
+      COPY (SELECT region, street, lat, lon, 'Troy' AS place FROM (SELECT DISTINCT coalesce(region, '') AS region, street, lat, lon FROM read_parquet('${rows}'))) TO '${places}' (FORMAT parquet)`)
+    const from = placedRowsSql(postTownRowsSql(`read_parquet('${rows}')`, codes), places, 'post_town')
+    const plan = await duckdbPlan(`SELECT post_town, count(*) FROM ${from} GROUP BY ALL`)
+    expect(plan).toContain('HASH_JOIN')
+    expect(plan).not.toContain('NL_JOIN')
+    const [count] = await Array.fromAsync(duckdbRows<Record<string, number>>(`SELECT count(*)::INTEGER AS n, count(*) FILTER (post_town = 'Troy')::INTEGER AS lent, count(*) FILTER (post_town = 'Troy' AND (postcode IS NOT NULL OR postal_city IS NOT NULL))::INTEGER AS wrong, count(*) FILTER (postcode >= '00040' AND region = 'NY' AND post_town IS NOT NULL)::INTEGER AS elsewhere, count(*) FILTER (postcode IS NOT NULL AND postal_city IS NULL AND region IS NULL AND post_town IS NULL)::INTEGER AS unknown FROM ${from}`))
+    expect(count).toEqual({ n: 5000, lent: 2000, wrong: 0, elsewhere: 0, unknown: 0 })
   })
 
   it('keeps a municipality people write, and gives up a legal division', () => {

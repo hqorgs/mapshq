@@ -85,6 +85,15 @@ export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Prom
     throw new Error(`duckdb exited ${code}: ${err.trim()}`)
 }
 
+/** The plan DuckDB makes for a query, as text: a `NL_JOIN` in it compares every row with every row. */
+export async function duckdbPlan(sql: string): Promise<string> {
+  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude({}), '-cmd', '.output', '-c', `EXPLAIN ${sql}`], { stdout: 'pipe', stderr: 'pipe' })
+  const [plan, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+  if (code !== 0)
+    throw new Error(`duckdb exited ${code}: ${err.trim()}`)
+  return plan
+}
+
 /** Stream the rows of one query. */
 export async function* duckdbRows<T>(sql: string, options: DuckDbOptions = {}): AsyncGenerator<T> {
   // Run the prelude with `.output /dev/null` so `CREATE SECRET` never emits `{"Success":true}` before the query's rows.

@@ -169,11 +169,15 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
   }
 }
 
-/** `rows` (a FROM clause) with a `post_town` column: the town of its code for each row that names no postal city. */
+/**
+ * `rows` (a FROM clause) with a `post_town` column: the town of its code for each row that names no
+ * postal city. The file has a code once. The join has an equality only: with any other condition in
+ * a left join DuckDB compares every row with every code, which 100M rows never get through.
+ */
 export function postTownRowsSql(rows: string, postTowns?: string): string {
   const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
   if (!postTowns)
     return `(SELECT s.*, CAST(NULL AS VARCHAR) AS post_town FROM ${rows} s)`
-  return `(SELECT s.*, CASE WHEN s.postal_city IS NULL THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
-    ON t.postcode = left(trim(s.postcode), ${length}) AND (s.region IS NULL OR t.region = s.region))`
+  return `(SELECT s.*, CASE WHEN s.postal_city IS NULL AND (s.region IS NULL OR t.region = s.region) THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
+    ON t.postcode = left(trim(s.postcode), ${length}))`
 }
