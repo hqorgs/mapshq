@@ -149,7 +149,7 @@ function processCwd(pid: number): string | null {
   }
 }
 
-/** Recursively sums/** Recursively sums file sizes under `dir` (0 when missing). */
+/** Recursively sums file sizes under `dir` (0 when missing). */
 export function directorySizeBytes(dir: string): number {
   if (!dir || !existsSync(dir))
     return 0
@@ -162,6 +162,15 @@ export function directorySizeBytes(dir: string): number {
       total += statSync(full).size
   }
   return total
+}
+
+/** The Tier 2 address files at `path`, a release directory or one such file; the release's other files are not Tier 2. */
+export function storeSizeBytes(path: string): number {
+  if (!path || !existsSync(path))
+    return 0
+  if (statSync(path).isFile())
+    return statSync(path).size
+  return readdirSync(path).filter(name => /^addr-.+\.sqlite$/.test(name)).reduce((sum, name) => sum + statSync(join(path, name)).size, 0)
 }
 
 const gb = (b: number): string => `${(b / 1e9).toFixed(2)} GB`
@@ -269,7 +278,7 @@ export async function collectCapacitySnapshot(options: {
       artifactsBytes: directorySizeBytes(options.artifactsPath),
       releases,
       storePath: options.storePath,
-      storeBytes: directorySizeBytes(options.storePath),
+      storeBytes: storeSizeBytes(options.storePath),
     },
     suggest,
     triggers: evaluateCapacityTriggers({

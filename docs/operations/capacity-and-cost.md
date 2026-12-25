@@ -28,16 +28,39 @@ Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 Decembe
 - **The site was short of memory.** It needs 0.51 GB and was limited to 0.26, so half of it sat in swap.
   It reached its limit 4,423 times in 15 minutes, and pages took over ten seconds when StatusHQ checked
   every route at once. Its limit is now 768M, and `CheckSiteMemoryJob` alerts before this can recur.
-- **Suggest latency: not known.** The router told MapsHQ every request took 0 ms in production, so the
-  request windows held no real latency for the 197,000 requests up to this date. Measure it again once
-  the Stacks release that times requests is live.
+- **Suggest latency: p95 about 82 ms, over the 60 ms budget.** Over the 81,074 suggests from 03:00 to 09:00 UTC on
+  25 December, 73% took at most 10 ms, 93% at most 50 ms and 96% at most 100 ms. Before 03:00 the router
+  told MapsHQ every request took 0 ms, so a `maps:capacity` reading that reaches further back is too low.
 - **Disk per release:** 18.5 GB, 11.3 GB of it `prefix-<release>.sqlite`, the index degraded mode answers
   from. Two releases stay on the box, the live one and the one before.
 - **`data-disk` is reached:** `/data` is 79% full and `/` 89%. `maps:publish` removes the older release
   before it fetches a new one, so a release still fits.
 
-Not measured yet: memory and CPU at a set request rate, which needs the load test on a box that does not
-also serve the other apps.
+## During a refresh and under load
+
+Measured on 25 December 2026 on rented machines that serve nothing else, with the same release.
+
+**A refresh** loads the new index beside the live one ([B4](../benchmarks/b4.md)). On an `m7g.xlarge`
+Typesense peaked at 5.42 GB with the whole index in one go, and 4.66 GB in four shards. It keeps some of
+that memory afterwards, about 105 or 85 MB a refresh, until it restarts. With production's settings and
+memory limits, and ten searches a second arriving, it peaked at 4.7 GB ([swap](../benchmarks/swap.md)).
+
+**Under load**, `m7g.xlarge` (4 vCPU, 16 GiB), warm, a minute each, new typing every time
+([B2](../benchmarks/b2.md)):
+
+| Requests a second | p95 (ms), text only | p95 (ms), with a place to be near | Refused, text only | Highest CPU | Highest Typesense memory |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 177 | 581 | 0% | 69% | 2.52 GB |
+| 20 | 233 | 653 | 0.2% | 100% | 2.52 GB |
+| 50 | 365 | 798 | 2.8% | 99% | 2.53 GB |
+| 100 | 418 | 849 | 11.1% | 100% | 2.53 GB |
+
+- **There is no rate at which this machine keeps the 60 ms p95.** At five a second hardly anything queues
+  and it is already missed, so more machines of this type do not fix it. The time goes into one kind of
+  search: a common street word and one or two letters of the next (`8 Rue d`, 1.5 s).
+- **Memory does not depend on the rate.** CPU does: all four cores are busy at times from 20 a second.
+- **Not directly comparable with the production figure above.** Production answers a repeated search from
+  a cache, and much of its traffic that night was our own checks. These runs never repeat a search.
 
 ## Monthly cost, from the bill
 

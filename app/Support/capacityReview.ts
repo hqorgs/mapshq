@@ -7,6 +7,7 @@ import type { NotificationPayload } from '@stacksjs/notifications'
 import type { CapacitySnapshot } from './capacity'
 import { config } from '@stacksjs/config'
 import { windowStart } from '../Billing/request-stats'
+import { readPointer } from '../Search/release'
 import { sloSettings, suggestLatency } from '../Slo/slo'
 import { collectCapacitySnapshot, formatCapacityMarkdown } from './capacity'
 
@@ -23,7 +24,7 @@ export function readCapacity(options: CapacityReadingOptions = {}): Promise<Capa
   const defaultUrl = ts?.host ? `${ts.protocol || 'http'}://${ts.host}:${ts.port || 8108}` : undefined
   return collectCapacitySnapshot({
     artifactsPath: config.mapshq.artifacts.path,
-    storePath: config.mapshq.store.path,
+    storePath: readPointer()?.dir ?? config.mapshq.store.path,
     typesenseUrl: options.typesenseUrl || defaultUrl,
     typesenseApiKey: options.typesenseApiKey || ts?.apiKey || undefined,
     suggest: async () => {

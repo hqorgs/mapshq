@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { collectCapacitySnapshot, componentMemory, directorySizeBytes, evaluateCapacityTriggers, formatCapacityMarkdown, hostMemory } from '../../app/Support/capacity'
+import { collectCapacitySnapshot, componentMemory, directorySizeBytes, evaluateCapacityTriggers, formatCapacityMarkdown, hostMemory, storeSizeBytes } from '../../app/Support/capacity'
 import { capacityReviewMail } from '../../app/Support/capacityReview'
 
 let root: string
@@ -23,6 +23,18 @@ describe('capacity report (#98)', () => {
     expect(directorySizeBytes(join(root, 'artifacts'))).toBe(2048)
     expect(directorySizeBytes(join(root, 'store'))).toBe(4096)
     expect(directorySizeBytes(join(root, 'nonexistent'))).toBe(0)
+  })
+
+  it('counts the address files of a release as Tier 2, and nothing else in its directory', () => {
+    const release = join(root, 'release')
+    mkdirSync(release)
+    writeFileSync(join(release, 'addr-us.sqlite'), 'a'.repeat(300))
+    writeFileSync(join(release, 'addr-fr.sqlite'), 'a'.repeat(200))
+    writeFileSync(join(release, 'prefix-r1.sqlite'), 'p'.repeat(9000))
+    writeFileSync(join(release, 'streets-eu-west.jsonl.zst'), 's'.repeat(700))
+    expect(storeSizeBytes(release)).toBe(500)
+    expect(storeSizeBytes(join(release, 'addr-us.sqlite'))).toBe(300)
+    expect(storeSizeBytes(join(root, 'nonexistent'))).toBe(0)
   })
 
   const calm = {
