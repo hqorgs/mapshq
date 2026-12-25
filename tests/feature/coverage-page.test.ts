@@ -42,7 +42,7 @@ interface ReportCountry {
   sources: Array<{ slug: string, license: string | null, credit: string }>
   knownGaps: string[]
   roundTrip: { sampled: number, top1: number, top5: number, levelVerified: boolean } | null
-  regionCoverage: Array<{ code: string, name: string, addresses: number, homes: number, ratio: number }>
+  regionCoverage: Array<{ code: string, name: string, addresses: number, homes: number, ratio: number, streets?: number, streetsWithoutAddresses?: number, level?: string }>
   updatedAt: string | null
 }
 interface Report {
@@ -292,7 +292,30 @@ describe('public coverage (#128)', () => {
     expect(byCode(r, 'FR').regionCoverage).toEqual([])
     const us = (await page('coverage/[country].stx', { country: 'us' })).html
     expect(us).toMatch(/data-region="US-VT"[\s\S]*?34,000[\s\S]*?340,000[\s\S]*?0\.10/)
+    // A release from before streets were counted says nothing of levels.
+    expect(us).not.toContain('data-region-level')
     expect((await page('coverage/[country].stx', { country: 'fr' })).html).not.toContain('data-coverage="region-coverage"')
+  })
+
+  it('says at what level a US state is found, once a release has counted its streets (#270)', async () => {
+    await seedBuild('cov-levels', [
+      { country: 'US', level: 'rooftop', sources: ['overture-us-nad'], addressPoints: 90_000_000, streets: 9_000_000, regions: regionCoverage('US', { TX: 12_150_000, NV: 28_401 }, { TX: { streets: 500_000, withoutAddresses: 20_000 }, NV: { streets: 40_000, withoutAddresses: 38_000 } }) },
+    ])
+    goLive('cov-levels')
+    clearCoverageReport()
+    try {
+      const r = await report()
+      expect(byCode(r, 'US').regionCoverage.find(s => s.code === 'US-NV')).toEqual({ code: 'US-NV', name: 'Nevada', addresses: 28_401, homes: 1_330_000, ratio: 0.021, streets: 40_000, streetsWithoutAddresses: 38_000, level: 'street' })
+      expect(validateSchema(schema as never, r)).toEqual([])
+      const { html } = await page('coverage/[country].stx', { country: 'us' })
+      expect(html).toMatch(/data-region="US-NV"[\s\S]*?data-region-level="street">\s*Street/)
+      expect(html).toMatch(/data-region="US-TX"[\s\S]*?data-region-level="rooftop">\s*Address points/)
+      expect(html).toContain('finds the street and not the house')
+    }
+    finally {
+      goLive('cov-r1')
+      clearCoverageReport()
+    }
   })
 
   // #130: the same pages at /de/, with the report's numbers, dates and country names in German.

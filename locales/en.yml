@@ -470,6 +470,8 @@ coverage:
     region_name: 'Region'
     region_homes: 'Homes'
     region_ratio: 'Addresses per home'
+    region_level: 'Found at'
+    region_level_note: 'Where most streets have no address, a search finds the street and not the house.'
     boundaries_title: 'Boundaries'
     boundaries_description: 'The administrative levels GET /v1/boundaries answers for this country, largest first.'
     boundaries_more: '{levels}. See {link} for what each level means.'

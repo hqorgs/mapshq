@@ -40,9 +40,14 @@ describe('coverage by region (#23, #25)', () => {
   it('counts conflated house numbers once, and neither duplicates nor bare streets', async () => {
     const file = conflatedFile(root, 'DE')
     mkdirSync(dirname(file), { recursive: true })
-    await duckdbExec(`COPY (SELECT * FROM (VALUES ('BE', '1', false), ('BE', '2', false), ('BE', '2', true), ('BE', NULL, false), (NULL, '9', false)) t(region, number, duplicate)) TO '${file}' (FORMAT parquet)`)
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ('BE', '1', false, 1), ('BE', '2', false, 1), ('BE', '2', true, 1), ('BE', NULL, false, 1), ('BE', NULL, false, 2), (NULL, '9', false, 3), ('HB', NULL, false, 4), ('HB', NULL, false, 5), ('HB', '7', false, 6)) t(region, number, duplicate, street_id)) TO '${file}' (FORMAT parquet)`)
     const laender = (await measureRegions(root, 'DE'))!
-    expect(laender.find(l => l.code === 'DE-BE')!.addresses).toBe(2)
-    expect(laender.reduce((n, l) => n + l.addresses, 0)).toBe(2)
+    // A street with one address is an addressed street, also when a bare row names it too.
+    expect(laender.find(l => l.code === 'DE-BE')).toMatchObject({ addresses: 2, streets: 2, streetsWithoutAddresses: 1, level: 'rooftop' })
+    expect(laender.find(l => l.code === 'DE-HB')).toMatchObject({ addresses: 1, streets: 3, streetsWithoutAddresses: 2, level: 'street' })
+    expect(laender.reduce((n, l) => n + l.addresses, 0)).toBe(3)
+    // Nothing is known of a Land without a row, so nothing is claimed.
+    expect(laender.find(l => l.code === 'DE-BY')).toMatchObject({ streets: 0, streetsWithoutAddresses: 0 })
+    expect(laender.find(l => l.code === 'DE-BY')!.level).toBeUndefined()
   })
 })

@@ -71,7 +71,7 @@
             }
           },
           "regionCoverage": {
-            "description": "Addresses against homes (housing units or households) per US state or German Land, lowest first; empty for other countries",
+            "description": "Addresses against homes (housing units or households) per US state or German Land, lowest first; empty for other countries. The street figures are absent for a release built before they were counted",
             "type": "array",
             "items": {
               "type": "object",
@@ -82,7 +82,10 @@
                 "name": { "type": "string" },
                 "addresses": { "type": "integer", "minimum": 0 },
                 "homes": { "type": "integer", "minimum": 1 },
-                "ratio": { "type": "number", "minimum": 0 }
+                "ratio": { "type": "number", "minimum": 0 },
+                "streets": { "type": "integer", "minimum": 0 },
+                "streetsWithoutAddresses": { "type": "integer", "minimum": 0 },
+                "level": { "type": "string", "enum": ["rooftop", "street"] }
               }
             }
           },

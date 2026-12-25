@@ -470,6 +470,8 @@ coverage:
     region_name: 'Region'
     region_homes: 'Haushalte'
     region_ratio: 'Adressen je Haushalt'
+    region_level: 'Gefunden als'
+    region_level_note: 'Wo die meisten Straßen keine Adresse haben, findet eine Suche die Straße und nicht das Haus.'
     boundaries_title: 'Grenzen'
     boundaries_description: 'Die Verwaltungsebenen, die GET /v1/boundaries für dieses Land liefert, die größte zuerst.'
     boundaries_more: '{levels}. Was jede Ebene bedeutet, beschreibt die {link}.'

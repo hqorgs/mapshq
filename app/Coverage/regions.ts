@@ -25,6 +25,16 @@ export interface RegionCoverage {
   homes: number
   /** Addresses per home. Above 1 where a source also lists businesses and units. */
   ratio: number
+  /** Named streets, and those of them no address names (#270). Absent on a build from before they were counted. */
+  streets?: number
+  streetsWithoutAddresses?: number
+  /** `street` where most streets have no address: a search there finds the street, not the house. */
+  level?: 'rooftop' | 'street'
+}
+
+export interface RegionStreets {
+  streets: number
+  withoutAddresses: number
 }
 
 interface RegionBaseline {
@@ -50,7 +60,7 @@ const BASELINES: Readonly<Record<string, RegionBaseline>> = {
 export const REGION_COUNTRIES = Object.keys(BASELINES)
 
 /** Every region of `country`, the lowest first; null for a country without baselines. */
-export function regionCoverage(country: string, counts: Readonly<Record<string, number>>): RegionCoverage[] | null {
+export function regionCoverage(country: string, counts: Readonly<Record<string, number>>, streets?: Readonly<Record<string, RegionStreets>>): RegionCoverage[] | null {
   const baseline = BASELINES[country.toUpperCase()]
   if (!baseline)
     return null
@@ -60,10 +70,22 @@ export function regionCoverage(country: string, counts: Readonly<Record<string, 
     if (code)
       addresses.set(code, (addresses.get(code) ?? 0) + n)
   }
+  const named = new Map<string, RegionStreets>()
+  for (const [raw, n] of Object.entries(streets ?? {})) {
+    const code = baseline.resolve(raw)
+    if (!code)
+      continue
+    const known = named.get(code)
+    named.set(code, { streets: (known?.streets ?? 0) + n.streets, withoutAddresses: (known?.withoutAddresses ?? 0) + n.withoutAddresses })
+  }
   return baseline.regions
     .map((region) => {
       const n = addresses.get(region.code) ?? 0
-      return { ...region, addresses: n, ratio: Math.round(n / region.homes * 1000) / 1000 }
+      const row: RegionCoverage = { ...region, addresses: n, ratio: Math.round(n / region.homes * 1000) / 1000 }
+      if (!streets)
+        return row
+      const { streets: all, withoutAddresses } = named.get(region.code) ?? { streets: 0, withoutAddresses: 0 }
+      return { ...row, streets: all, streetsWithoutAddresses: withoutAddresses, ...(all > 0 ? { level: withoutAddresses * 2 > all ? 'street' as const : 'rooftop' as const } : {}) }
     })
     .sort((a, b) => a.ratio - b.ratio || a.code.localeCompare(b.code))
 }
@@ -74,11 +96,17 @@ export async function measureRegions(buildDir: string, country: string): Promise
   if (!BASELINES[country.toUpperCase()] || !existsSync(file))
     return null
   const counts: Record<string, number> = {}
-  for await (const row of duckdbRows<{ region: string, n: number | bigint }>(`
-    SELECT region, count(*) AS n FROM read_parquet(${quoteSql(file)})
-    WHERE NOT duplicate AND number IS NOT NULL AND region IS NOT NULL GROUP BY region`))
-    counts[row.region] = Number(row.n)
-  return regionCoverage(country, counts)
+  const streets: Record<string, RegionStreets> = {}
+  for await (const row of duckdbRows<{ region: string, addresses: number | bigint, streets: number | bigint, without: number | bigint }>(`
+    SELECT region, CAST(sum(n) AS BIGINT) AS addresses, count(*) AS streets, count(*) FILTER (WHERE n = 0) AS without
+    FROM (
+      SELECT region, street_id, count(number) AS n FROM read_parquet(${quoteSql(file)})
+      WHERE NOT duplicate AND region IS NOT NULL GROUP BY region, street_id
+    ) GROUP BY region`)) {
+    counts[row.region] = Number(row.addresses)
+    streets[row.region] = { streets: Number(row.streets), withoutAddresses: Number(row.without) }
+  }
+  return regionCoverage(country, counts, streets)
 }
 
 /** The regions a `country_coverages.regions` value holds; empty for none. */

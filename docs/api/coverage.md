@@ -57,6 +57,9 @@ a minute per IP.
   its homes (`{ code, name, addresses, homes, ratio }`), lowest first. Homes are housing units
   (US Census) or households (Destatis). An apartment
   building can be one address, so dense cities read low without gaps. It is empty for other countries.
+  `streets` and `streetsWithoutAddresses` count the named streets there and those no address names, and
+  `level` is `street` where those are the majority: a search finds the street, and in the United States
+  places a house number between the ends of its block. Releases built before these were counted omit them.
 - `attribution` is exactly the line `GET /v1/attribution?format=text` gives for the release.
 - Countries are sorted by English name. A country outside the launch matrix that a build produced
   appears with `group: "other"`.
