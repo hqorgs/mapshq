@@ -327,7 +327,8 @@ CREATE TEMP TABLE best AS
       SELECT r.*, s.street_id,
         CASE WHEN s.street_id IS NULL THEN NULL ELSE ${metresSql(midLat, midLng, 's.lat', 's.lon')} END AS d
       FROM read_parquet(${quoteSql(input.staged)}) r
-      LEFT JOIN s ON r.zip IS NOT NULL AND s.street_match = r.street_match AND s.zip = r.zip
+      -- Equalities only: with any other condition DuckDB compares every range with every street.
+      LEFT JOIN s ON s.street_match = r.street_match AND s.zip = r.zip
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE conf AS

@@ -8,7 +8,7 @@ import { tigerSourceRelease } from '../../app/Data/TigerRelease'
 import { tier2InputFile } from '../../app/Data/Clustering'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { codesInListing, codesOfStates, downloadTigerLayer, tigerCacheDir, tigerFileName, tigerLayerDir } from '../../app/Data/sources/tiger'
-import { CONFLICT_RADIUS_M, currentTigerRanges, joinTigerRanges, rangeParity, rangesFile, stageRangeSide, stageTigerRanges, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
+import { CONFLICT_RADIUS_M, currentTigerRanges, joinRangesSql, joinTigerRanges, rangeParity, rangesFile, stagedRangesFile, stageRangeSide, stageTigerRanges, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
 import { scanHouseNumber } from '../../app/Search/tier2/codec'
@@ -300,6 +300,21 @@ describe('staging and joining a county (#28)', () => {
     expect(range('2', 'R')).toMatchObject({ street_id: null, start_lng_e6: -77010000 })
     expect(Number(range('2', 'R')!.from_hn)).toBe(100)
     expect(Number(range('2', 'R')!.to_hn)).toBe(198)
+  })
+
+  it('looks each range\'s street up, instead of comparing it with every street of the country', async () => {
+    // The whole United States are some 40 million ranges and 5 million streets:
+    // a join DuckDB cannot hash is a day's work there, and not seen on one county.
+    const matches = join(root, 'matches.ndjson')
+    writeFileSync(matches, `${JSON.stringify({ street: 'Main Street', street_match: 'main st' })}\n`)
+    const statements = joinRangesSql({ staged: stagedRangesFile(root), addresses: tier2InputFile(root, 'US'), matches, out: join(root, 'unused.parquet'), maxGapMeters: 200 }).split(/;\n/)
+    const best = statements.findIndex(s => s.includes('CREATE TEMP TABLE best'))
+    expect(best).toBeGreaterThan(0)
+    const plan = join(root, 'plan.json')
+    await duckdbExec(`${statements.slice(0, best).join(';\n')}; PRAGMA enable_profiling = 'json'; SET profiling_output = '${plan}'; ${statements[best]};`)
+    const text = readFileSync(plan, 'utf8')
+    expect(text).toContain('HASH_JOIN')
+    expect(text).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
   })
 
   it(`flags a range whose covered points lie more than ${CONFLICT_RADIUS_M} m from where it puts them`, () => {
