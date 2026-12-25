@@ -32,6 +32,11 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['10', 'downing', 'st', 'st'], missouri)).toBe(0.75)
     expect(agreementOf(['10', 'downing', 'st', 'stockton'], missouri)).toBe(0.75)
     // Written out, it still names the town of the same name.
+    // A street type counts in any of its forms, as the index spells it (#284).
+    for (const type of ['avenida', 'avda', 'av', 'ave'])
+      expect(agreementOf([type, 'hidalgo', 'mexico'], { name: 'ave hidalgo', name_alt: ['avenida hidalgo'], locality: ['iztapalapa'], country: 'MX' })).toBe(0.5)
+    expect(agreementOf(['blvd', 'haussmann', 'paris'], { name: 'blvd haussmann', name_alt: ['boulevard haussmann'], locality: ['paris'], country: 'FR' })).toBe(1)
+    expect(agreementOf(['bd', 'haussmann', 'paris'], { name: 'blvd haussmann', name_alt: ['boulevard haussmann'], locality: ['paris'], country: 'FR' })).toBe(1)
     // Quebec's compass word, read under Canada's profile or another's (#283).
     for (const ouest of ['ouest', 'o']) {
       const catherine = (name: string) => agreementOf(['rue', 'ste', 'catherine', ouest, 'montreal'], { name, locality: ['montreal'], country: 'CA' })

@@ -26,6 +26,7 @@
 
 import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
+import { canonicalWords } from './CountryProfile'
 import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
@@ -345,13 +346,25 @@ function spelledAs(words: readonly string[], name: string): string[] | null {
   return null
 }
 
+/** `indexSpelling` of a query's words, by country: every candidate of one asks for the same few. */
+const spellings = new WeakMap<readonly string[], Map<string, readonly string[]>>()
+
 /**
- * The words as the index of `country` spells them: `ouest` is `o` in Canada,
- * also when the query was read under another country's profile (#283).
+ * The words as the index of `country` spells a street's name: `av` and `avda`
+ * are `ave`, `ouest` is `o` in Canada (#283, #284). By the street's own
+ * country, whatever the query was read as. The last word stays as typed.
  */
-function spelledIn(country: string | undefined, words: readonly string[]): readonly string[] {
-  const spelling = country ? profileFor(country)?.words : undefined
-  return spelling && words.some(word => spelling.has(word)) ? words.map(word => spelling.get(word) ?? word) : words
+function indexSpelling(words: readonly string[], country: string | undefined): readonly string[] {
+  const profile = country ? profileFor(country) : undefined
+  if (!profile)
+    return words
+  let known = spellings.get(words)
+  if (!known)
+    spellings.set(words, known = new Map())
+  let spelled = known.get(profile.code)
+  if (!spelled)
+    known.set(profile.code, spelled = canonicalWords(words, profile, { keepLast: true }))
+  return spelled
 }
 
 /** What the names count for as a phrase of the query, 0 to 0.5 (`agreementOf`). */
@@ -392,18 +405,18 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       return 1
   }
   else {
-    const spelledHere = spelledIn(doc.country, words)
-    score = nameAgreement(spelledHere, names, doc)
+    const indexed = indexSpelling(words, doc.country)
+    score = Math.max(nameAgreement(words, names, doc), nameAgreement(indexed, names, doc))
     if (score === 0) {
       for (const name of names) {
-        const spelled = spelledAs(spelledHere, name)
+        const spelled = spelledAs(indexed, name)
         if (spelled)
           score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
       }
     }
   }
-  const queryText = words.join(' ')
-  const nameEndsQuery = names.some(n => queryText === n || queryText.endsWith(` ${n}`))
+  const ends = (text: string): boolean => names.some(n => text === n || text.endsWith(` ${n}`))
+  const nameEndsQuery = ends(words.join(' ')) || ends(indexSpelling(words, doc.country).join(' '))
   const named = (town: string): boolean => phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
