@@ -177,6 +177,11 @@ To check a release without publishing it, build it on a Mac with a throwaway key
 STUDIO_VERSION=1.0.0 ./buddy release:desktop --dry-run
 ```
 
+`.github/workflows/desktop.yml` rehearses the update itself whenever Studio changes: it installs an older
+build, updates it from this checkout's own server (`DESKTOP_UPDATE_FEED_URL`) and withdraws the release
+again. Those builds have no Developer ID, so the check that an update comes from the same developer is
+only made between two published releases.
+
 **Withdraw a bad release.** Run the workflow by hand with its version, or, with the `studio` identity's
 key in the environment:
 
