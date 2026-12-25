@@ -27,8 +27,8 @@ replace. Planned index refreshes are done in place (#41): the new release is imp
 collection beside the live one, canaried, and switched by the release pointer, which every API
 process follows atomically. Peak memory during a refresh is two copies of the index, and the
 replaced release stays loaded for 24 hours for an instant rollback. Typesense upgrades and host
-patching are host events, shared with the other HQ apps, and restart Typesense: until degraded
-mode is built, they are the outage described under unplanned restarts.
+patching are host events, shared with the other HQ apps, and restart Typesense: degraded mode
+answers until the index has loaded again, as after an unplanned restart.
 
 ## Options considered
 
