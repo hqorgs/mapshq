@@ -33,7 +33,7 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * 11: US cities' names out of capitals, #305, Spanish and Canadian names written forwards, and no German
  * record id for a house number; Italian accents, US lines taken apart and nothing said twice, #307;
  * New Jersey towns without their county, #314; Canadian street types written out, Serbian dates apart and
- * no doubled spaces, #317).
+ * no doubled spaces or underscores, #317).
  */
 export const STAGING_VERSION = 11
 
@@ -96,7 +96,7 @@ const NAME_COLUMNS = ['street', 'street_alt', 'locality', 'postal_city'] as cons
  * document whose name folded to the empty string. Modifier letters (Lm, such
  * as U+02BB `ʻ`) do not count: folding drops them too.
  */
-const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN CASE WHEN contains(${col}, '  ') THEN regexp_replace(${col}, ' {2,}', ' ', 'g') ELSE ${col} END END AS ${col}`
+const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN CASE WHEN regexp_matches(${col}, '  |_') THEN trim(regexp_replace(${col}, '[ _]{2,}|_', ' ', 'g')) ELSE ${col} END END AS ${col}`
 
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {

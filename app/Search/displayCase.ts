@@ -3,10 +3,12 @@
  * US registers (Massachusetts, many NAD contributors) publish `AGUADILLA
  * STREET`, `BOSTON`; a result line in capitals reads as a shout and matches
  * no other source. A name with any lower-case letter is the source's own
- * spelling and is left alone, with two exceptions (#236), both for registers
+ * spelling and is left alone, with three exceptions (#236, #318), all for registers
  * that keep the parts of a name in separate columns: a street type in
  * capitals (`Main ST`), and any word in capitals where the caller knows the
- * place writes its names that way (`MAIN Street`, but not `JFK Drive`).
+ * place writes its names that way (`MAIN Street`, but not `JFK Drive`), and
+ * in English, French and Spanish a word of four letters or more that reads as
+ * a word: `CHURCH Street`, `Rue Simone VEIL`, but not `BNSF Road`.
  *
  * The rules are the ones postal styles use for Latin-script names: each word
  * capitalised; joining words of the profile's languages in lower case except
@@ -49,6 +51,15 @@ const ORDINALS: Partial<Record<Language, readonly string[]>> = {
 }
 /** English initials that are said as letters or as one name, never as a word. */
 const INITIALS = new Set(['US', 'JFK', 'MLK', 'FDR', 'LBJ', 'VFW', 'NASA'])
+/** Initials with a vowel, which could pass for a word where the rest of a name is written normally (#318). */
+const WORDLIKE_INITIALS = new Set([
+  'ACEC', 'AFPA', 'BIA', 'BLM', 'CEA', 'CERN', 'DMC', 'EDF', 'EMS', 'ENSAM', 'IBM', 'IKEA', 'INRA', 'INSA', 'NATO', 'NFS', 'NOAA', 'OPAC', 'OTAN', 'PGA', 'RCA', 'UCLA', 'UNESCO',
+  'UNLV', 'UPS', 'URSS', 'USA', 'USAA', 'USAF', 'USF', 'USFS', 'USGS', 'USMC', 'WPA', 'YMCA', 'YWCA', 'ZAC', 'ZAE', 'ZAET', 'ZUP',
+])
+/** Languages whose registers write the name in capitals beside a type that is not. Elsewhere such a word is an abbreviation (Croatia's `ZAVNOH`). */
+const SHOUTING: readonly Language[] = ['en', 'fr', 'es']
+/** Three letters alone say little; these are street names. */
+const SHORT_NAMES = new Set(['ANN', 'ASH', 'BAY', 'BIG', 'DRY', 'ELK', 'ELM', 'FIR', 'FOX', 'IVY', 'JAY', 'LEE', 'OAK', 'OLD', 'OWL', 'RAY', 'RED', 'RIO', 'SKY', 'SUN'])
 /** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
 const ROUTE_CODES = new Set(['FM', 'RM', 'CR', 'SR', 'SH', 'TR', 'IH'])
 /** Missouri and Wisconsin name roads by a letter or the letter doubled (`Highway EE`). */
@@ -57,6 +68,12 @@ const HAS_LOWER = /\p{Ll}/u
 const HAS_LETTER = /\p{L}/u
 /** Serbian `Љ`, `Њ` and `Џ` in capitals, transliterated as if they began a word: `VELjKA`, `NjEGOŠEVA`, `DžONA`. */
 const SERBIAN_PAIR = /(?<=[LN])j|(?<=D)ž/g
+
+/** Whether a word in capitals is a name written that way, not initials or a numeral. */
+function isShouted(word: string): boolean {
+  const name = word.replace(/^\p{L}['’]/u, '')
+  return /^\p{Lu}{4,}$/u.test(name) && /[AEIOUYÀ-Ü]/.test(name) && !/^[IVX]+$/.test(name) && !INITIALS.has(name) && !WORDLIKE_INITIALS.has(name)
+}
 
 function capitalise(word: string): string {
   // Lower-cased whole, so a Greek final sigma is written as one (`ΑΣ` to `Ας`).
@@ -113,9 +130,15 @@ export function displayCase(text: string, languages: readonly Language[] = [], o
   const mixed = HAS_LOWER.test(text)
   if (mixed && !options.capitals && !options.types)
     return text
-  const kept = (word: string, first: boolean): boolean => mixed
-    && (HAS_LOWER.test(word) || !(options.capitals || (!first && options.types?.has(word.toLowerCase()))))
   const joining = new Set(languages.flatMap(l => JOINING_WORDS[l] ?? []))
+  const mayShout = mixed && !options.capitals && languages.some(l => SHOUTING.includes(l))
+  const shouted = mayShout && text.split(/[\s/-]+/).some(word => (isShouted(word) && !options.types?.has(word.toLowerCase())) || (languages.includes('en') && SHORT_NAMES.has(word)))
+  // Beside a shouted word its small neighbours are shouted too: `VAN NESS Avenue`, `Rue Jean DE LA ROCHE`.
+  const recased = (word: string): boolean => isShouted(word)
+    || (languages.includes('en') && SHORT_NAMES.has(word))
+    || (shouted && (joining.has(word.toLowerCase()) || (/^\p{Lu}{3}$/u.test(word) && /[AEIOUY]/.test(word) && !INITIALS.has(word) && !WORDLIKE_INITIALS.has(word))))
+  const kept = (word: string, first: boolean): boolean => mixed
+    && ((HAS_LOWER.test(word) && !(mayShout && isShouted(word))) || !(options.capitals || (mayShout && recased(word)) || (!first && options.types?.has(word.toLowerCase()))))
   // Words are split on spaces and slashes, then hyphens; separators are kept.
   // A hyphenated token with a digit is one code (`US-1`, `I-95`).
   let seen = 0
@@ -131,7 +154,9 @@ export function displayCase(text: string, languages: readonly Language[] = [], o
       if (j % 2 === 1)
         return part
       const first = seen++ === 0
-      return kept(part, first) ? part : caseWord(part, first, languages, joining, tokens[i + 2])
+      // What follows a dash starts anew: `Le Cardenal - La Sesquiere`.
+      const starts = first || (j === 0 && /^-+$/.test(tokens[i - 2] ?? ''))
+      return kept(part, first) ? part : caseWord(part, starts, languages, joining, tokens[i + 2])
     }).join('')
   }).join('')
 }

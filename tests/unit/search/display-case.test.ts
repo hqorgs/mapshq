@@ -40,10 +40,28 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('Main ST', en, { types })).toBe('Main St')
     expect(displayCase('King ST W', en, { types })).toBe('King St W')
     expect(displayCase('JFK Drive', en, { types })).toBe('JFK Drive')
-    expect(displayCase('ACME Way', en, { types })).toBe('ACME Way')
+    expect(displayCase('NASA Way', en, { types })).toBe('NASA Way')
     expect(displayCase('South OAK Street', en, { capitals: true })).toBe('South Oak Street')
     expect(displayCase('McDONALD Street NW', en, { capitals: true })).toBe('McDONALD Street NW')
     expect(displayCase('MCDONALD Street NW', en, { capitals: true })).toBe('McDonald Street NW')
+  })
+
+  it('recases a name written in capitals beside a type that is not (#318)', () => {
+    const types = new Set(['street', 'st', 'avenue', 'road', 'way', 'rue', 'calle'])
+    const cased = (name: string, languages: readonly ('en' | 'fr' | 'es' | 'hr' | 'de')[] = en): string => displayCase(name, languages, { types })
+    expect(['CHURCH Street', 'VAN NESS Avenue', 'SAN BERNARDINO Avenue', 'East WASHINGTON Street', 'OAK Street', 'SUN ORO Drive', 'OLD MILL Road', 'McDONALD Street'].map(name => cased(name)))
+      .toEqual(['Church Street', 'Van Ness Avenue', 'San Bernardino Avenue', 'East Washington Street', 'Oak Street', 'Sun Oro Drive', 'Old Mill Road', 'McDONALD Street'])
+    expect(['Rue Simone VEIL', 'Rue Jean DE LA ROCHE', 'Route des PLAGES', 'Avenue du 21 AOÛT', 'Place de l\'ÉGLISE'].map(name => cased(name, ['fr'])))
+      .toEqual(['Rue Simone Veil', 'Rue Jean de la Roche', 'Route des Plages', 'Avenue du 21 Août', 'Place de l\'Église'])
+    expect(cased('CALLE 1o DE MAYO', ['es'])).toBe('Calle 1o de Mayo')
+    // Initials, numerals and codes stay, and so does all of it where a word in capitals is an abbreviation.
+    for (const name of ['BNSF Road', 'NASA Road 1', 'VFW Road', 'BIA Road 12', 'JFK Drive', 'AVE G Northwest', 'County Road FF', 'Bay St NE'])
+      expect(cased(name)).toBe(name)
+    expect(cased('Le Cardenal - LA SESQUIERE', ['fr'])).toBe('Le Cardenal - La Sesquiere')
+    for (const name of ['Rue de l\'UNESCO', 'Rue Vilain XIIII', 'Rue des ACEC', 'Avenue Jean XXIII', 'Rue Louis XVIII', 'Rue de la 2e DB'])
+      expect(cased(name, ['fr'])).toBe(name)
+    expect(cased('Ulica ZAVNOH', ['hr'])).toBe('Ulica ZAVNOH')
+    expect(cased('Straße der OPFER', ['de'])).toBe('Straße der OPFER')
   })
 
   it('writes ordinals with the ending in lower case', () => {

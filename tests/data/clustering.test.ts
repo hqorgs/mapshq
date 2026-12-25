@@ -142,7 +142,7 @@ describe('street clustering (#34)', () => {
     const { report } = await clusterCountry({ buildDir: dir, country: 'US' })
     const streets = (city: string): string[] => readDocs(report.docsFile).filter(d => d.d_locality === city).map(d => d.d_street).sort()
     expect(streets('Saint Charles')).toEqual(['Clay Street', 'County Road 200', 'Jefferson Street', 'Main Street', 'South Oak Street', 'US Highway 94'])
-    expect(streets('Houston')).toEqual(['Church St', 'JFK Drive', 'MARSHALL Drive', 'Main Street', 'Maple Avenue', 'NASA Parkway', 'Willow Lane'])
+    expect(streets('Houston')).toEqual(['Church St', 'JFK Drive', 'Main Street', 'Maple Avenue', 'Marshall Drive', 'NASA Parkway', 'Willow Lane'])
   })
 
   it('makes street-only documents from a street source: no addresses, the other-language name searchable (#26)', async () => {
