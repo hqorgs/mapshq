@@ -424,7 +424,7 @@ export class MemoryStreetIndex implements StreetIndex {
           return b.document.importance - a.document.importance || a.document.id.localeCompare(b.document.id)
         }).slice(0, h.limit ?? 30)
       }
-      const budgets = tokens.map(typoBudget)
+      const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
       const attempts = h.dropTokens ? tokens.length : 1
       for (let dropped = 0; dropped < attempts; dropped++) {
         const kept = tokens.length - dropped

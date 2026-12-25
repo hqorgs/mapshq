@@ -57,6 +57,12 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: '20501', prefix: false }]))[0]).toEqual([])
     })
 
+    it('matches without typos when a reading allows none', async () => {
+      expect((await index.search([{ text: 'downimg st', prefix: false, typos: false }]))[0]).toEqual([])
+      expect((await index.search([{ text: 'pennsylvania ave pittsbrg', typos: false }]))[0]).toEqual([])
+      expect(ids((await index.search([{ text: 'downing st', prefix: false, typos: false }]))[0])).toEqual(['6'])
+    })
+
     it('matches a typed prefix with a letter left out, but not with one too many', async () => {
       // As Typesense's fuzzy prefix search: a letter left out is one typo, as a wrong one is.
       expect((await index.search([{ text: 'pennsylvania ave pittsbrg' }]))[0].map(h => [h.document.id, h.typos])).toEqual([['2', 1]])

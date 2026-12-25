@@ -468,11 +468,18 @@ function withRegisterTown(text: string, profile: CountryProfile): string | undef
  * (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`), or, in English,
  * a possessive with and without its apostrophe. `King's Road` is indexed as
  * `king s rd` and `Kings Road` as `kings rd`, and people write either for both.
+ * A respelled street has to match without typos, or `charles st boston`
+ * finds Charles Street South by `charle s`.
  */
-export function otherSpelling(text: string, profile: CountryProfile): string | undefined {
+export function otherSpelling(text: string, profile: CountryProfile): { text: string, typos?: false } | undefined {
   const town = withRegisterTown(text, profile)
   if (town)
-    return town
+    return { text: town }
+  const name = withOtherName(text, profile)
+  return name ? { text: name, typos: false } : undefined
+}
+
+function withOtherName(text: string, profile: CountryProfile): string | undefined {
   const words = text.split(' ')
   for (const forms of synonymsFor(profile.languages)) {
     for (const form of forms) {
@@ -569,9 +576,9 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
 
   if (out.length < MAX_HYPOTHESES) {
     const first = out[0]!
-    const text = otherSpelling(first.search.text, primary!.profile)
-    if (text)
-      add({ ...first, search: { ...first.search, text }, reason: 'other-spelling' })
+    const other = otherSpelling(first.search.text, primary!.profile)
+    if (other)
+      add({ ...first, search: { ...first.search, ...other }, reason: 'other-spelling' })
   }
   return out
 }

@@ -500,7 +500,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       query_by_weights: weights.join(','),
       // The last token is a prefix while typing; `region` never is (ADR 0001).
       prefix: fields.map(f => (prefix && f !== 'region' ? 'true' : 'false')).join(','),
-      num_typos: s.numTypos,
+      num_typos: h.typos === false ? 0 : s.numTypos,
       min_len_1typo: s.minLen1Typo,
       min_len_2typo: 100,
       typo_tokens_threshold: s.typoTokensThreshold,

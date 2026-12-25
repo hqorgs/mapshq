@@ -159,7 +159,7 @@ describe('query-side canonicalization', () => {
     expect(second('US', 'martin luther king jr blvd lubbock')!.search.text).toBe('mlk jr blvd lubbock')
     expect(second('US', '100 jfk blvd philadelphia')).toMatchObject({ search: { text: 'john f kennedy blvd philadelphia' }, houseNumber: { number: '100' } })
     // A possessive, whether its apostrophe is typed or not.
-    expect(second('GB', 'kings road london')!.search.text).toBe('king s rd london')
+    expect(second('GB', 'kings road london')!.search).toMatchObject({ text: 'king s rd london', typos: false })
     expect(second('GB', "king's road london")!.search.text).toBe('kings rd london')
     expect(second('GB', 'st marys rd southampton')!.search.text).toBe('st mary s rd southampton')
     // Nothing to add: no other form, a title's letters that are the street type, a short or double s.
@@ -183,6 +183,8 @@ describe('query-side canonicalization', () => {
     expect(second('NL', 'kerkstraat 10 den haag')).toMatchObject({ reason: 'other-spelling', search: { text: 'kerk str s gravenhage' }, houseNumber: { number: '10', suffix: '' } })
     expect(second('NL', 'kerkstraat 10, 2514 KP Den Haag ')!.search.text).toBe('kerk str 2514kp s gravenhage')
     expect(second('IT', 'via condotti 10 rome')!.search.text).toBe('via condotti roma')
+    // The street may still be mistyped.
+    expect(second('IT', 'via condoti 10 rome')!.search.typos).toBeUndefined()
     expect(second('IT', 'via venice 5 milan')!.search.text).toBe('via venice milano')
     expect(second('CH', 'rue du rhone 10 geneva')!.search.text).toBe('rue du rhone geneve')
     expect(second('MX', 'avenida juarez 50 mexico city')!.search.text).toBe('ave juarez ciudad de mexico')

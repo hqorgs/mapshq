@@ -95,6 +95,12 @@ export interface StreetHypothesis {
    * as a prefix. Default false.
    */
   dropTokens?: boolean
+  /**
+   * Whether a word may match with a typo. Not in a reading that respells a
+   * name itself: `charle s st` for `charles st` is one letter from Charles
+   * Street South. Default true.
+   */
+  typos?: boolean
 }
 
 export interface StreetHit {

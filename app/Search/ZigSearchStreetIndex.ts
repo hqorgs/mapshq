@@ -372,7 +372,7 @@ export class ZigSearchStreetIndex implements StreetIndex {
 
     const fields = h.fields?.length ? h.fields : [...STREET_FIELDS]
     const fieldMask = fieldsMaskOf(fields)
-    const budgets = tokens.map(typoBudget)
+    const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
     const wantPrefix = h.prefix !== false
     const limit = h.limit ?? 30
     const candidateLimit = Math.min(250, Math.max(limit * 4, 60))

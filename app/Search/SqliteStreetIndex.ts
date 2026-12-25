@@ -382,7 +382,7 @@ export class SqliteStreetIndex implements StreetIndex {
     const fields = h.fields?.length ? STREET_FIELDS.filter(f => h.fields!.includes(f)) : [...STREET_FIELDS]
     const prefixFields = PREFIX_FIELDS.filter(f => fields.includes(f))
     const nameFields: StreetField[] = fields.filter(f => f === 'name' || f === 'name_alt')
-    const budgets = tokens.map(typoBudget)
+    const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
     const fieldMask = fieldsMaskOf(fields)
     // A word's candidates are the same at every level of dropping that keeps it.
     const memo = new Map<string, WordCandidates>()
