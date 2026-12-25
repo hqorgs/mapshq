@@ -24,6 +24,7 @@ import { createZstdDecompress } from 'node:zlib'
 import { config } from '@stacksjs/config'
 import { dispatchAsync } from '@stacksjs/events'
 import { streetDocumentProblems, toSearchDocument } from '../Data/StreetDocument'
+import { needsZstdDecoder } from '../Support/zstd'
 import { SqliteStreetIndex, tier1FileName } from './SqliteStreetIndex'
 
 export interface ReleasePointer {
@@ -145,7 +146,7 @@ function parseStreetLine(file: string, line: number, row: string): StreetDocumen
 export async function* streamStreetDocuments(dir: string): AsyncGenerator<StreetDocument> {
   for (const file of streetFiles(dir)) {
     const raw = createReadStream(file)
-    const input = file.endsWith('.zst') ? raw.pipe(createZstdDecompress()) : raw
+    const input = needsZstdDecoder(file) ? raw.pipe(createZstdDecompress()) : raw
     const rl = createInterface({ input, crlfDelay: Infinity })
     let line = 0
     try {
@@ -171,7 +172,7 @@ export function* readStreetDocuments(dir: string): Generator<StreetDocument> {
   const decoder = new TextDecoder()
   for (const file of streetFiles(dir)) {
     const raw = readFileSync(file)
-    const text = decoder.decode(file.endsWith('.zst') ? Bun.zstdDecompressSync(raw) : raw)
+    const text = decoder.decode(needsZstdDecoder(file) ? Bun.zstdDecompressSync(raw) : raw)
     let line = 0
     let pos = 0
     const len = text.length

@@ -35,6 +35,7 @@ import { config } from '@stacksjs/config'
 import type { ManifestFileKind } from './ArtifactKinds'
 import { NORMALIZATION_VERSION } from '../Search/normalize'
 import { TIER2_FORMAT_VERSION } from '../Search/tier2/codec'
+import { needsZstdDecoder } from '../Support/zstd'
 import { MANIFEST_FILE_KINDS } from './ArtifactKinds'
 import { CLUSTERING_VERSION } from './Clustering'
 import { CONFLATION_VERSION } from './Conflation'
@@ -179,7 +180,7 @@ async function describeJsonl(file: string): Promise<{ sha256: string, bytes: num
     fileHasher.update(chunk as Buffer)
     bytes += (chunk as Buffer).length
   })
-  const content = file.endsWith('.zst') ? raw.pipe(createZstdDecompress()) : raw.pipe(new PassThrough())
+  const content = needsZstdDecoder(file) ? raw.pipe(createZstdDecompress()) : raw.pipe(new PassThrough())
   content.on('data', chunk => contentHasher.update(chunk as Buffer))
   const lines = createInterface({ input: content, crlfDelay: Infinity })
   let rows = 0

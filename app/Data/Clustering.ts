@@ -601,7 +601,8 @@ export const ZSTD_FRAME_BYTES = 8 * 1024 * 1024
 /**
  * Writes lines as zstd while hashing the uncompressed text. Frames are cut
  * at fixed uncompressed sizes, so the same lines always give the same bytes
- * (a streaming compressor's frame boundaries follow write timing).
+ * (a streaming compressor's frame boundaries follow write timing). No lines at
+ * all give one empty frame: a 0-byte file is not a zstd stream.
  */
 export async function writeZstdLines(lines: AsyncIterable<string>, out: string): Promise<{ sha256: string, lines: number, bytes: number }> {
   const hasher = new Bun.CryptoHasher('sha256')
@@ -611,7 +612,6 @@ export async function writeZstdLines(lines: AsyncIterable<string>, out: string):
   let size = 0
   let count = 0
   const flush = async (): Promise<void> => {
-    if (size === 0) return
     writer.write(Bun.zstdCompressSync(encoder.encode(parts.join('')), { level: 9 }))
     parts = []
     size = 0
@@ -625,7 +625,7 @@ export async function writeZstdLines(lines: AsyncIterable<string>, out: string):
     count++
     if (size >= ZSTD_FRAME_BYTES) await flush()
   }
-  await flush()
+  if (size > 0 || count === 0) await flush()
   await writer.end()
   return { sha256: hasher.digest('hex'), lines: count, bytes: Bun.file(out).size }
 }

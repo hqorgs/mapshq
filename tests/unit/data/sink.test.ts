@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { createZstdDecompress } from 'node:zlib'
 import { writeZstdLines } from '../../../app/Data/Clustering'
 import { freshWriter } from '../../../app/Data/sink'
 
@@ -23,5 +25,20 @@ describe('build outputs written over earlier ones', () => {
     const written = await writeZstdLines((async function* () { yield* lines })(), file)
     expect(statSync(file).size).toBe(written.bytes)
     expect(new TextDecoder().decode(Bun.zstdDecompressSync(readFileSync(file)))).toBe(`${lines.join('\n')}\n`)
+  })
+
+  it('write a zstd stream even when there are no lines', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'sink-')), 'postcodes-ee.jsonl.zst')
+    const written = await writeZstdLines((async function* (): AsyncGenerator<string> {})(), file)
+    // Bun 1.5 and Node refuse to decompress a 0-byte file.
+    expect(written).toMatchObject({ lines: 0, bytes: statSync(file).size })
+    expect(written.bytes).toBeGreaterThan(0)
+    expect(Bun.zstdDecompressSync(readFileSync(file)).length).toBe(0)
+    // Shards are the countries' files one after another: an empty one in the middle changes nothing.
+    const line = Bun.zstdCompressSync(Buffer.from('{"a":1}\n'))
+    const shard = Buffer.concat([line, readFileSync(file), line])
+    let text = ''
+    for await (const chunk of Readable.from([shard]).pipe(createZstdDecompress())) text += String(chunk)
+    expect(text).toBe('{"a":1}\n{"a":1}\n')
   })
 })

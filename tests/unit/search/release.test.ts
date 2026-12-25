@@ -5,8 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { describeFile } from '../../../app/Data/Manifest'
 import { loadRelease, readPointer, readReleaseInfo, readStreetDocuments, ReleaseError, releaseDir, streamStreetDocuments, writePointer, writeReleaseInfo } from '../../../app/Search/release'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
+import { needsZstdDecoder } from '../../../app/Support/zstd'
 import { sampleDocuments } from '../../fixtures/sample'
 
 const root = mkdtempSync(join(tmpdir(), 'mapshq-release-'))
@@ -49,6 +51,20 @@ describe('releases (#15)', () => {
     expect(readPointer(path)).toBeNull()
     writePointer('sample', '/srv/releases/sample', path)
     expect(readPointer(path)).toMatchObject({ release: 'sample', dir: '/srv/releases/sample' })
+  })
+
+  it('loads a release with a 0-byte file for a country without postcodes', async () => {
+    const lines = sampleDocuments().map(importLine)
+    const dir = writeRelease('empty-postcodes', lines)
+    const empty = join(dir, 'postcodes-ee.jsonl.zst')
+    writeFileSync(empty, '')
+    expect(needsZstdDecoder(empty)).toBe(false)
+    expect(needsZstdDecoder(join(dir, 'streets-sample.jsonl.zst'))).toBe(true)
+    expect([...readStreetDocuments(dir)].length).toBe(lines.length)
+    let streamed = 0
+    for await (const _doc of streamStreetDocuments(dir)) streamed++
+    expect(streamed).toBe(lines.length)
+    expect(await describeFile(dir, 'postcodes-ee.jsonl.zst')).toMatchObject({ kind: 'postcodes', shard: 'ee', bytes: 0, rows: 0 })
   })
 
   it('reads compressed and plain documents, and names the file and line of a bad one', async () => {
