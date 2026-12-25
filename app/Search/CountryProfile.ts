@@ -12,9 +12,11 @@ import { formatPostcode, isPostcode, POSTCODE_PATTERNS } from '../Data/PostcodeP
 import { foldText, foldWords } from './normalize'
 import {
   COMPOUND_SUFFIXES,
+  GLUED_SHORT_FORMS,
   MIN_COMPOUND_STEM,
   NUMBER_MARKERS,
   NUMBER_SUFFIXES,
+  OPENING_PAIRS,
   STREET_TYPES,
   UNIT_DESIGNATORS,
   WORD_FORMS,
@@ -51,7 +53,9 @@ export interface CountryProfile {
   readonly shortEndings: ReadonlyMap<string, string>
   /** Street-type forms written glued to the name, longest first. */
   readonly compoundSuffixes: readonly string[]
-  /** Other shortened words (`saint` to `st`, `north` to `n`). */
+  /** Shortened endings of a glued name, to the ending in full (`GLUED_SHORT_FORMS`). */
+  readonly gluedShortForms: ReadonlyMap<string, string>
+  /** Other shortened words (`saint` to `st`, `north` to `n`, `rbla` to `rambla`). */
   readonly words: ReadonlyMap<string, string>
   readonly units: ReadonlySet<string>
   readonly numberMarkers: ReadonlySet<string>
@@ -294,6 +298,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     // A state's code after a street is the state: `ky` is Kentucky, not Key.
     shortEndings: new Map([...def.shortEndings ?? []].filter(([form]) => !streetTypes.has(form) && !words.has(form) && !regionCodes.has(form))),
     compoundSuffixes,
+    gluedShortForms: new Map(def.languages.flatMap(language => Object.entries(GLUED_SHORT_FORMS[language] ?? {}))),
     words,
     units: new Set(gather(UNIT_DESIGNATORS)),
     numberMarkers: new Set(gather(NUMBER_MARKERS)),
@@ -322,9 +327,24 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
   }
 }
 
+/** The street type two words are together, `p zza` or `c so`, where they may be one (`OPENING_PAIRS`). */
+export function pairType(first: string, second: string, opens: boolean, profile: CountryProfile): string | undefined {
+  const pair = `${first} ${second}`
+  return opens || !OPENING_PAIRS.has(pair) ? profile.streetTypes.get(pair) : undefined
+}
+
+/** A glued name with its shortened ending written out: `prinsengr` is `prinsengracht` (#329). */
+function gluedInFull(word: string, profile: CountryProfile): string | undefined {
+  for (const [ending, full] of profile.gluedShortForms) {
+    if (word.length - ending.length >= MIN_COMPOUND_STEM && word.endsWith(ending))
+      return word.slice(0, -ending.length) + full
+  }
+  return undefined
+}
+
 /** The canonical form of one word: a street type, a shortened word, or split compound parts. */
 function canonicalWord(word: string, profile: CountryProfile): string[] {
-  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word)
+  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word) ?? gluedInFull(word, profile)
   if (mapped !== undefined)
     return [mapped]
   const suffixes = profile.compoundSuffixes
@@ -341,7 +361,7 @@ function canonicalWord(word: string, profile: CountryProfile): string[] {
  * on the common case where the word is not a compound street name.
  */
 export function canonicalSingleWord(word: string, profile: CountryProfile): string {
-  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word)
+  const mapped = profile.streetTypes.get(word) ?? profile.words.get(word) ?? gluedInFull(word, profile)
   if (mapped !== undefined)
     return mapped
   const suffixes = profile.compoundSuffixes
@@ -377,7 +397,7 @@ export function canonicalWords(words: readonly string[], profile: CountryProfile
       continue
     }
     if (i + 1 < last) {
-      const pair = profile.streetTypes.get(`${word} ${words[i + 1]}`)
+      const pair = pairType(word, words[i + 1]!, i === 0, profile)
       if (pair !== undefined) {
         out.push(pair)
         i++
@@ -454,7 +474,7 @@ export function canonicalStreet(raw: string, profile: CountryProfile): Canonical
   for (let i = 0; i < folded.length; i++) {
     const word = folded[i]!
     if (i + 1 < folded.length) {
-      const pair = profile.streetTypes.get(`${word} ${folded[i + 1]}`)
+      const pair = pairType(word, folded[i + 1]!, i === 0, profile)
       if (pair !== undefined) {
         expanded.push(profile.expansions.get(pair) ?? `${word} ${folded[i + 1]}`)
         i++

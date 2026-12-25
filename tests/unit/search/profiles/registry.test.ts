@@ -3,6 +3,7 @@ import { config } from '@stacksjs/config'
 import { SHARDS } from '../../../../app/Data/Clustering'
 import { canonicalStreet, canonicalText, nameForms, placeNameForms } from '../../../../app/Search/CountryProfile'
 import { PROFILE_COUNTRIES, PROFILES, profileFor } from '../../../../app/Search/profiles'
+import { OPENING_PAIRS } from '../../../../app/Search/profiles/languages'
 
 /** The launch countries (North America and Europe), from `config.mapshq.countries` (#16). */
 const LAUNCH = config.mapshq.countries
@@ -81,8 +82,8 @@ describe('country profile registry', () => {
   it('maps every abbreviation to the same string on the index and the query side', () => {
     for (const profile of PROFILES) {
       for (const [form, canonical] of profile.streetTypes) {
-        const indexed = canonicalStreet(`Alpha ${form}`, profile).name
-        expect(canonicalText(`alpha ${canonical}`, profile)).toBe(indexed)
+        const named = (type: string): string => OPENING_PAIRS.has(form) ? `${type} alpha` : `alpha ${type}`
+        expect(canonicalText(named(canonical), profile)).toBe(canonicalStreet(named(form), profile).name)
       }
     }
   })

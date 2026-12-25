@@ -10,7 +10,7 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
-import { canonicalSingleWord } from '../CountryProfile'
+import { canonicalSingleWord, pairType } from '../CountryProfile'
 import { foldText } from '../normalize'
 import { linkWordsOf, STREET_TYPES } from '../profiles/languages'
 import { isVerbatimNumber } from './numberParts'
@@ -239,10 +239,10 @@ function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, p
 }
 
 /** Join a street type written as two words by the fold (`p zza`, `c so`, `v le`). */
-function joinStreetType(a: Token, b: Token | undefined, profile: CountryProfile): ClassifiedToken | undefined {
+function joinStreetType(a: Token, b: Token | undefined, opens: boolean, profile: CountryProfile): ClassifiedToken | undefined {
   if (!b || b.partial || a.segment !== b.segment)
     return undefined
-  const type = profile.streetTypes.get(`${a.text} ${b.text}`)
+  const type = pairType(a.text, b.text, opens, profile)
   if (type === undefined)
     return undefined
   return merged([a, b], `${a.text} ${b.text}`, [
@@ -258,7 +258,7 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
     const next = tokens[i + 1]
-    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, tokens[i + 2], profile) ?? joinStreetType(token, next, profile)
+    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, tokens[i + 2], profile) ?? joinStreetType(token, next, !out.some(before => before.shape === 'word'), profile)
     if (joined) {
       out.push(joined)
       i++

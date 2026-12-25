@@ -18,6 +18,7 @@ profileTable('NL', {
     ['Wilhelminalaan', 'wilhelmina laan'],
   ],
   queries: [
+    ['prinsengr.', 'prinsengracht'],
     ['kalverstr.', 'kalver str'],
     ['kalver straat', 'kalver str'],
   ],

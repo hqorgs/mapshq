@@ -2,6 +2,7 @@ import { profileTable } from './table'
 
 profileTable('ES', {
   streets: [
+    ['Rambla Prim', 'rambla prim'],
     ['Calle de Alcalá', 'calle de alcala'],
     ['Gran Vía', 'gran via'],
     ['Paseo de la Castellana', 'po de la castellana'],
@@ -18,6 +19,9 @@ profileTable('ES', {
     ['Avda. de la Constitución', 'ave de la constitucion'],
   ],
   queries: [
+    ['rbla prim', 'rambla prim'],
+    ['cta. san vicente', 'cuesta san vicente'],
+    ['urb. los olivos', 'urbanizacion los olivos'],
     ['avda diagonal', 'ave diagonal'],
     ['pza mayor', 'pl mayor'],
     ['pº de la castellana', 'po de la castellana'],

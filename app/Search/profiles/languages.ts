@@ -165,6 +165,9 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'via', forms: { it: ['via'] } },
   { canonical: 'viale', forms: { it: ['viale', 'v le', 'vle'] } },
   { canonical: 'corso', forms: { it: ['corso', 'c so', 'cso'] } },
+  { canonical: 'piazzale', forms: { it: ['piazzale', 'p le', 'ple'] } },
+  { canonical: 'piazzetta', forms: { it: ['piazzetta', 'p tta', 'ptta'] } },
+  { canonical: 'contrada', forms: { it: ['contrada', 'c da'] } },
   { canonical: 'vicolo', forms: { it: ['vicolo', 'vic', 'v lo'] } },
 
   // Iberian
@@ -230,15 +233,34 @@ export const COMPOUND_SUFFIXES: Partial<Record<Language, readonly string[]>> = {
   lb: ['strooss'],
 }
 
+/**
+ * Short forms of two words that are one only where they open a name: `C.da San
+ * Nicola` is a contrada, `Via C. da Sesto` a street after Cesare da Sesto (#329).
+ */
+export const OPENING_PAIRS: ReadonlySet<string> = new Set(['c da'])
+
 /** A compound split leaves at least this many letters of the name. */
 export const MIN_COMPOUND_STEM = 3
 
-/** Words shortened in street names that are not street types. */
+/**
+ * Endings of a glued name that people shorten and registers write out
+ * (`Prinsengr.` is Prinsengracht, #329). The name stays one word.
+ */
+export const GLUED_SHORT_FORMS: Partial<Record<Language, Readonly<Record<string, string>>>> = {
+  nl: { gr: 'gracht' },
+}
+
+/**
+ * Words shortened in street names that are not street types: to the short form
+ * where registers write either, to the full word where only people shorten it (#329).
+ */
 export const WORD_FORMS: Partial<Record<Language, Readonly<Record<string, string>>>> = {
   en: { saint: 'st', mount: 'mt', fort: 'ft', doctor: 'dr' },
   fr: { saint: 'st', sainte: 'ste' },
   de: { sankt: 'st' },
   nl: { sint: 'st' },
+  es: { rbla: 'rambla', cta: 'cuesta', cda: 'cerrada', prol: 'prolongacion', cto: 'circuito', urb: 'urbanizacion', pje: 'pasaje', psje: 'pasaje' },
+  it: { loc: 'localita', fraz: 'frazione' },
 }
 
 /** Quebec's compass words, which end a street's name: `rue Sherbrooke O`. */

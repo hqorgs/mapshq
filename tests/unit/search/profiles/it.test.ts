@@ -2,6 +2,10 @@ import { profileTable } from './table'
 
 profileTable('IT', {
   streets: [
+    ['Piazzale Loreto', 'piazzale loreto'],
+    ['P.le Loreto', 'piazzale loreto'],
+    ['Contrada San Nicola', 'contrada san nicola'],
+    ['Via C. da Sesto', 'via c da sesto'],
     ['Via Roma', 'via roma'],
     ['Via del Corso', 'via del corso'],
     ['Piazza San Marco', 'pl san marco'],
@@ -18,6 +22,10 @@ profileTable('IT', {
     ['Piazza Walther', 'pl walther'],
   ],
   queries: [
+    ['p.le loreto', 'piazzale loreto'],
+    ['p.tta nilo', 'piazzetta nilo'],
+    ['c.da san nicola', 'contrada san nicola'],
+    ['loc. san martino', 'localita san martino'],
     ['piazza navona', 'pl navona'],
     ['pza san marco', 'pl san marco'],
     ['c so buenos aires', 'corso buenos aires'],

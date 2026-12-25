@@ -2,6 +2,7 @@ import { profileTable } from './table'
 
 profileTable('MX', {
   streets: [
+    ['Cerrada de la Paz', 'cerrada de la paz'],
     ['Avenida Paseo de la Reforma', 'ave po de la reforma'],
     ['Calle Madero', 'calle madero'],
     ['Avenida Insurgentes Sur', 'ave insurgentes sur'],
@@ -16,6 +17,9 @@ profileTable('MX', {
     ['Avenida Chapultepec', 'ave chapultepec'],
   ],
   queries: [
+    ['cda. de la paz', 'cerrada de la paz'],
+    ['prol. reforma', 'prolongacion reforma'],
+    ['cto. interior', 'circuito interior'],
     ['av insurgentes sur', 'ave insurgentes sur'],
     ['calz de tlalpan', 'calz de tlalpan'],
   ],
