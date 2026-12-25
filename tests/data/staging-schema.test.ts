@@ -224,6 +224,23 @@ describe('staging schema (#21)', () => {
     expect(rows.map(row => row.number)).toEqual(['11', '8', '44A', '12', 'NORBERT', 'LOTE 15'])
   })
 
+  it('takes the flat off a house number in Belgium and Quebec', async () => {
+    const file = join(root, 'flats.parquet')
+    await writeOverture(file, [
+      ['a', 'BE', 'Watervoort', '46_2', ['Herentals'], 'be/flanders', 4.83, 51.17],
+      ['b', 'BE', 'Poseidonlaan', '1_0119', ['De Haan'], 'be/flanders', 3.03, 51.27],
+      ['c', 'BE', 'Steenstraat', '4A_8', ['Middelkerke'], 'be/flanders', 2.82, 51.18],
+      ['d', 'BE', 'Rue du Village', '7/1', ['Celles'], 'be/wallonia', 3.45, 50.71],
+      ['e', 'BE', 'Rue du Village', '9', ['Celles'], 'be/wallonia', 3.45, 50.71, '3'],
+      ['f', 'CA', 'rte Édouard-VII', '221 101', ['QC'], 'ca/qc/province', -73.5, 45.3],
+      ['g', 'CA', '10 AVE', '136.0 A', ['BC'], 'ca/bc/province', -123.1, 49.2],
+      ['h', 'CA', 'av. Queen', '1 1/2', ['QC'], 'ca/qc/province', -73.8, 45.4],
+    ])
+    const read = async (country: string): Promise<unknown[]> => (await Array.fromAsync(duckdbRows<{ number: string, unit: string | null }>(`SELECT number, unit FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country })}) ORDER BY source_id`))).map(r => [r.number, r.unit])
+    expect(await read('BE')).toEqual([['46', '2'], ['1', '0119'], ['4A', '8'], ['7/1', null], ['9', '3']])
+    expect(await read('CA')).toEqual([['221', '101'], ['136 A', null], ['1 1/2', null]])
+  })
+
   it('writes out the types and titles of the Portuguese register (#321)', async () => {
     const file = join(root, 'portugal-names.parquet')
     const names: [string, string][] = [

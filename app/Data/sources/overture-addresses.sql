@@ -73,6 +73,9 @@
 --   * The type or direction twice: `SW RODGERS AVE AVE SW` (DeSoto County, Florida), `Grand Ave Avenue`.
 --   * Remarks in brackets (`LINK RD (NO ACCESS)`), and `<Null>` for an empty field.
 --
+-- Quebec has the flat behind the house number too (`221 101` in 8,379 rows), and Belgium joins them with a line:
+-- `46_2` is flat 2 of number 46 (16,128 rows, many of houses with no row of their own).
+--
 -- Charleroi puts the letters of its section behind the name (`Rue de la Paix (MT)`, 20,522 rows). It becomes the
 -- postal city, as the register's own postcodes confirm: MT is 6061, Montignies-sur-Sambre.
 --
@@ -143,7 +146,8 @@ WITH source AS (
 ), housed AS (
   SELECT *,
     regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
-    CASE WHEN country = 'US' THEN regexp_extract(trim(number), '^(\d+) (\d+)$', ['house', 'unit']) END AS pair
+    CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) (\d+)$', ['house', 'unit'])
+      WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit']) END AS pair
   FROM american
 ), worded AS (
   SELECT *, str_split(coalesce(nullif(flat.street, ''), us_line), ' ') AS w FROM housed
@@ -231,9 +235,11 @@ SELECT
     WHEN country = 'US' THEN nullif(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')), '^0+([1-9]|$)', '\1'), '')
     WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(number), '^0+([1-9])', '\1'), '')
-    WHEN country = 'CA' THEN nullif(regexp_replace(trim(number), '^(\d+)\.0( |$)', '\1\2'), '') ELSE nullif(trim(number), '') END AS number,
+    WHEN country = 'CA' THEN nullif(regexp_replace(trim(coalesce(nullif(pair.house, ''), number)), '^(\d+)\.0( |$)', '\1\2'), '')
+    WHEN country = 'BE' THEN nullif(trim(coalesce(nullif(pair.house, ''), number)), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL
     WHEN country = 'US' THEN coalesce(nullif(trim(unit), ''), nullif(trim(flat.unit), ''), CASE WHEN pair.unit <> pair.house THEN nullif(regexp_replace(pair.unit, '^0+$', ''), '') END)
+    WHEN country IN ('CA', 'BE') THEN nullif(concat_ws(' ', nullif(pair.unit, ''), nullif(trim(unit), '')), '')
     ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
