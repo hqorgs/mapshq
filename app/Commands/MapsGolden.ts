@@ -73,7 +73,7 @@ export default defineCommand((cli) => {
           .filter(r => !options.pois || !options.country || r.country === options.country.toUpperCase())
         const rows = expandRows(clean, seed)
 
-        const http = { key: options.key, onUnreachable: (status: number) => log.warn(`the API could not be reached (HTTP ${status}) at ${new Date().toISOString()}; trying again`) }
+        const http = { key: options.key, onDegraded: (q: string) => log.warn(`"${q}" was answered in part only, four times`), onUnreachable: (status: number) => log.warn(`the API could not be reached (HTTP ${status}) at ${new Date().toISOString()}; trying again`) }
         const search = options.baseUrl ? httpSearch(options.baseUrl, http) : await localSearch()
         // The rows may be newer than what a running API serves. A release being built has to have them all.
         const inRelease = options.baseUrl ? httpInRelease(options.baseUrl, http) : undefined

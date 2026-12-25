@@ -35,7 +35,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { rank } from './rank'
+import { rank, sharesNameWord } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -184,21 +184,32 @@ function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
   return search.text.split(' ').filter(word => word !== reading.postcode)
 }
 
-/**
- * Whether every hit had to leave words out, the last one among them: not one
- * has it in its name, town or region. `marienplatz 1 münchen` is then a house
- * in another city (#269); `10 main st springfield 99999` is not, for only the
- * postcode went.
- */
-function lostLastWord(hits: readonly StreetHit[], word: string): boolean {
-  return hits.every((hit) => {
-    const { name, name_alt, locality, region } = hit.document
-    return !!hit.droppedTokens && ![name, ...(name_alt ?? []), ...locality, ...(region ?? [])].some(text => text.split(' ').includes(word))
-  })
-}
-
 /** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
 const MIN_TOWN_WORD = 3
+
+/**
+ * Whether a hit that had to leave words out still has the last of `words`,
+ * which names the town, in its name, town or region, and a word of the
+ * street's name. `marienplatz 1 münchen` finds houses in other cities (#269);
+ * `10 main st springfield 99999` one in Springfield, for only the postcode
+ * went. So does `6 aia tnav tallinn` in Tallinn: the typo stops the engine
+ * before it gets to the town, and the street is there all the same.
+ */
+function isWhereTyped({ document, droppedTokens }: StreetHit, words: readonly string[], prefix: boolean): boolean {
+  if (!droppedTokens)
+    return true
+  const last = words[words.length - 1]!
+  const typed = (word: string): boolean => word === last || (prefix && last.length >= MIN_TOWN_WORD && word.startsWith(last))
+  const { name, name_alt, locality, region } = document
+  return [name, ...(name_alt ?? []), ...locality, ...(region ?? [])].some(text => text.split(' ').some(typed))
+    && sharesNameWord(words.slice(0, -1), document)
+}
+
+/** Whether a hit is in one of these towns, by any of its names: `vilnus` is how Lithuania's sources have Vilnius too. */
+function isInOneOf({ document }: StreetHit, towns: readonly StreetHit[], words: readonly string[]): boolean {
+  const names = new Set(towns.flatMap(town => [town.document.name, ...(town.document.name_alt ?? [])]))
+  return document.kind === 'street' && document.locality.some(town => names.has(town)) && sharesNameWord(words, document)
+}
 
 /**
  * The town a query ends in, when no street or address of it was found (#264).
@@ -453,10 +464,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
   if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
     const nothing = hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))
-    const last = addressWords(hypotheses[0]!, searches[0]!).at(-1)
-    if (nothing || (last && hitLists.every((list, i) => lostLastWord(found(list, i), last)))) {
+    const words = addressWords(hypotheses[0]!, searches[0]!)
+    const hits = hitLists.flatMap((list, i) => found(list, i))
+    if (words.length && !hits.some(hit => isWhereTyped(hit, words, searches[0]!.prefix !== false))) {
       const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
-      if (towns.length)
+      if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words)))
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
     }
   }

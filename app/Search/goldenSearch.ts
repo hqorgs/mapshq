@@ -62,6 +62,8 @@ export interface HttpSearchOptions {
   attempts?: number
   /** Told of each answer that says the API could not be reached, with its status. */
   onUnreachable?: (status: number) => void
+  /** Told of each question the API could only answer in part, on every try: such an answer says nothing about relevance. */
+  onDegraded?: (q: string) => void
   /** For tests. */
   fetch?: (url: URL, init: { headers: Record<string, string> }) => Promise<Response>
   sleep?: (ms: number) => Promise<void>
@@ -110,6 +112,7 @@ function asker(options: HttpSearchOptions): Ask {
 /** Search through a running API. */
 export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): GoldenSearch {
   const ask = asker(options)
+  const sleep = options.sleep ?? (ms => Bun.sleep(ms))
   return async ({ q, proximity, countries, types }) => {
     const url = new URL('/v1/suggest', baseUrl)
     url.searchParams.set('q', q)
@@ -117,7 +120,17 @@ export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): Go
     if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
     if (countries) url.searchParams.set('countries', countries.join(','))
     if (types) url.searchParams.set('types', types.join(','))
-    const res = await ask(url)
+    let res = await ask(url)
+    // The house numbers or part of the index did not answer in time: a street without its number is no miss of the ranking.
+    for (let attempt = 1; res.ok && res.headers.get('x-mapshq-degraded') === '1'; attempt++) {
+      if (attempt >= (options.attempts ?? 4)) {
+        options.onDegraded?.(q)
+        break
+      }
+      await res.body?.cancel()
+      await sleep(attempt * 1000)
+      res = await ask(url)
+    }
     if (!res.ok) throw new Error(`${url.pathname}?q=${q}: HTTP ${res.status}`)
     const body = await res.json() as { results: Array<{ id?: string, text: string }> }
     return body.results.map(r => ({ id: r.id, text: r.text }))

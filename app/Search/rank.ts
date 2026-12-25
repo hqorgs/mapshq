@@ -223,6 +223,14 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
   return phraseInQuery(words, core.join(' '), 1) ? 'compass' : 'none'
 }
 
+/** Whether a name has a word of the query that says which street it is: not `rue`, `de` or `st`, which thousands have. */
+export function sharesNameWord(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'country'>): boolean {
+  const profile = profileFor(doc.country)
+  const links = linkWordsOf(profile?.languages ?? [])
+  const telling = words.filter(word => word.length > 1 && !links.has(word) && !profile?.streetTypes.has(word))
+  return [doc.name, ...(doc.name_alt ?? [])].some(name => name.split(' ').some(word => telling.includes(word)))
+}
+
 /**
  * Whether the query names the street in full but leaves out its type, as
  * people do: "viru 4 tallinn" is Viru tänav (#247). Not when the query names

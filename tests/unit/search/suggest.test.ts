@@ -100,6 +100,41 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('10 main st springfield 99999')).toEqual(['mhq:street:3', 1])
   })
 
+  it('keeps the street in the town that was typed when a typo made the engine leave the town out (#269)', async () => {
+    const index = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, name: string, locality: string[], country: string) => ({ ...base, id, name, name_alt: [], locality, region: [], postcodes: [], country, display: { street: name, locality: locality[0]! } })
+    const town = (id: string, name: string, country: string, alt: string[] = []) => ({ ...street(id, name, [], country), kind: 'place' as const, name_alt: alt, addresses: 0, display: { locality: name } })
+    await index.createRelease('typed')
+    await index.import('typed', [
+      street('1', 'aia tanav', ['kesklinna linnaosa', 'tallinn'], 'EE'),
+      town('2', 'tallinn', 'EE'),
+      street('3', 'rue darcet', ['paris 17e arrondissement', 'paris'], 'FR'),
+      town('4', 'paris 17 batignolles monceau', 'FR', ['paris 17e arrondissement']),
+      street('5', 'totoriu g', ['vilnius'], 'LT'),
+      town('6', 'vilnius', 'LT', ['vilnus']),
+      // Only its type is in the query: no reason to answer it for a street in Warsaw.
+      street('7', 'rue lepic', ['lyon'], 'FR'),
+      town('8', 'bordeaux', 'FR'),
+    ])
+    await index.activate('typed')
+    // An engine that gives up on the words from the first one it cannot find, as Typesense does.
+    const search = async (q: string, countries: string[], hits: string[]) => {
+      const real = index.search.bind(index)
+      const engine = { engine: index.engine, search: async (hypotheses: Parameters<StreetIndex['search']>[0], options: Parameters<StreetIndex['search']>[1]) => {
+        if (hypotheses.some(h => h.kinds?.length === 1 && h.kinds[0] === 'place')) return real(hypotheses, options)
+        const all = (await real([{ text: hits[0]!, countries, limit: 10 }], options))[0]!
+        return hypotheses.map(() => all.map(hit => ({ ...hit, droppedTokens: q.split(' ').length - 2 })))
+      } } as unknown as StreetIndex
+      return (await suggest({ q, params: params({ countries }) }, { index: engine, store: null, attribution }, CONFIG)).body.results[0]?.id
+    }
+    expect(await search('6 aia tnav tallinn', ['EE'], ['aia'])).toBe('mhq:street:1')
+    expect(await search('7 rue darcet pari 17e arrondissement', ['FR'], ['darcet'])).toBe('mhq:street:3')
+    // The town by a name its streets do not have.
+    expect(await search('28a totoriu g vilnus', ['LT'], ['totoriu'])).toBe('mhq:street:5')
+    expect(await search('7 rue sainte catherine bordeaux', ['FR'], ['lepic'])).toBe('mhq:place:8')
+  })
+
   it('finds a street whose type is too short to be allowed a typo, below one really named that (#59)', async () => {
     const streets = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!

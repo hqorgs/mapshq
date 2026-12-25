@@ -50,6 +50,20 @@ describe('the golden suite against a running API (#59)', () => {
     expect(server.waited).toEqual([1000, 2000])
   })
 
+  it('asks again when an answer came without its house numbers, and says so when it stays that way (#262)', async () => {
+    const partly = () => new Response(answer().body, { headers: { 'X-MapsHQ-Degraded': '1' } })
+    const seen: string[] = []
+    const moment = api([partly(), partly(), answer()])
+    expect(await httpSearch('https://api.example', { ...moment, onDegraded: q => seen.push(q) })({ q: 'high street' })).toHaveLength(1)
+    expect(moment.waited).toEqual([1000, 2000])
+    expect(seen).toEqual([])
+
+    const stays = api([partly(), partly(), partly(), partly()])
+    expect(await httpSearch('https://api.example', { ...stays, onDegraded: q => seen.push(q) })({ q: 'high street' })).toHaveLength(1)
+    expect(stays.asked).toHaveLength(4)
+    expect(seen).toEqual(['high street'])
+  })
+
   it('gives an API that cannot be reached half a minute to come back, and says so (#262)', async () => {
     const seen: number[] = []
     const restart = api([busy(521), busy(521), busy(502), answer()])
