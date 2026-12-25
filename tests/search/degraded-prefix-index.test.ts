@@ -190,10 +190,10 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
   it('does not run a lookup its caller has stopped waiting for', async () => {
     const worker = new Worker(new URL('../../app/Search/prefix-index.worker.ts', import.meta.url).href)
     try {
-      const answered: number[] = []
+      const answered: Array<[number, string]> = []
       const done = new Promise<void>((resolve) => {
         worker.onmessage = ({ data }) => {
-          answered.push(data.req)
+          answered.push([data.req, data.type])
           if (data.req === 3) resolve()
         }
       })
@@ -201,7 +201,7 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       worker.postMessage({ type: 'search', req: 2, hypotheses: [{ text: 'rue' }], deadline: Date.now() - 1 })
       worker.postMessage({ type: 'search', req: 3, hypotheses: [{ text: 'rue' }], deadline: Date.now() + 60_000 })
       await done
-      expect(answered).toEqual([1, 3])
+      expect(answered).toEqual([[1, 'ok'], [2, 'error'], [3, 'ok']])
     }
     finally {
       worker.terminate()
@@ -250,6 +250,24 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       inWorker.close()
     }
     await expect(inWorker.search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+  })
+
+  it('gives a busy moment more workers, up to its limit, and closes them all', async () => {
+    const pool = new WorkerPrefixStreetIndex(dbPath, 'r1', 5000, 3)
+    const { lanes } = pool as unknown as { lanes: unknown[] }
+    try {
+      await pool.search([{ text: 'baker' }])
+      await pool.search([{ text: 'baker' }])
+      expect(lanes.length).toBeLessThanOrEqual(2) // the first may still have been opening the file
+      const many = await Promise.all(Array.from({ length: 12 }, () => pool.search([{ text: 'rue de riv' }])))
+      expect(lanes).toHaveLength(3)
+      expect(new Set(many.map(([hits]) => ids(hits!).join())).size).toBe(1)
+      expect(many[0]![0]!.length).toBeGreaterThan(0)
+    }
+    finally {
+      pool.close()
+    }
+    await expect(pool.search([{ text: 'x' }])).rejects.toBeInstanceOf(IndexUnavailableError)
   })
 
   it('is unavailable, not stuck, when its file is missing', async () => {

@@ -590,6 +590,13 @@ const mapshq = {
      * request is shed with 503 rather than left waiting on the disk.
      */
     prefixTimeoutMs: 1000,
+    /**
+     * How many of those searches may run at once in one API process. The
+     * index answers from the disk, so a rare slow one (a single letter) would
+     * otherwise hold up every search behind it. Workers past the first start
+     * only when the engine is down and the others are busy.
+     */
+    prefixWorkers: 3,
   },
 
   /** Private per-project address overlays (#153, `app/Search/Overlay/OverlayLookup.ts`). */

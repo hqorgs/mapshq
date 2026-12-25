@@ -101,7 +101,7 @@ function openDegradedPrefix(dir = storePath(), releaseId?: string): WorkerPrefix
   if (!file)
     return null
   try {
-    return new WorkerPrefixStreetIndex(file, releaseId ?? 'unknown', config.mapshq.store.prefixTimeoutMs)
+    return new WorkerPrefixStreetIndex(file, releaseId ?? 'unknown', config.mapshq.store.prefixTimeoutMs, config.mapshq.store.prefixWorkers)
   }
   catch (error) {
     log.warn(`[search] could not open degraded prefix index at ${file}`, error)

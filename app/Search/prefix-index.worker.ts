@@ -64,7 +64,7 @@ self.onmessage = (event: MessageEvent<PrefixWorkerRequest>) => {
   const msg = event.data
   // Its caller has been told already, and running it would make the next one late too.
   if (msg.deadline !== undefined && Date.now() > msg.deadline)
-    return
+    return reply({ type: 'error', req: msg.req, message: 'Its caller stopped waiting', unavailable: false })
   answer(msg).then(
     value => reply({ type: 'ok', req: msg.req, value }),
     (error: unknown) => reply({
