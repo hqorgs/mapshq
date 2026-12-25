@@ -533,9 +533,23 @@ function namesOtherHalf(words: readonly string[], doc: StreetHit['document']): b
   return !!own && typed.size === 1 && !typed.has(own)
 }
 
-/** What a document agrees with the query, less `OTHER_TYPE_TYPED` when that applies. */
-function lessOtherType(agrees: number, words: readonly string[], doc: StreetHit['document']): number {
-  return agrees > OTHER_TYPE_TYPED && (namesOtherType(words, doc) || namesOtherHalf(words, doc)) ? agrees - OTHER_TYPE_TYPED : agrees
+/** What a street loses for a small word typed that it does not have: enough to come after one that has it, and no more. */
+const SMALL_WORD_LACKED = 0.01
+
+/** Whether the query has a small word the street lacks: `rue de la piax` is Rue de la Paix before Rue Piat (#326). */
+function lacksSmallWord(words: readonly string[], doc: StreetHit['document']): boolean {
+  const links = linkWordsOf(profileFor(doc.country)?.languages ?? [])
+  const typed = doc.kind === 'street' ? words.filter((word, i) => i > 0 && links.has(word)) : []
+  if (!typed.length)
+    return false
+  const own = new Set([doc.name, ...(doc.name_alt ?? []), ...doc.locality].flatMap(name => name.split(' ')))
+  return typed.some(word => !own.has(word))
+}
+
+/** What a document agrees with the query, less `OTHER_TYPE_TYPED` and `SMALL_WORD_LACKED` where they apply. */
+function lessWhatDiffers(agrees: number, words: readonly string[], doc: StreetHit['document']): number {
+  const left = agrees > OTHER_TYPE_TYPED && (namesOtherType(words, doc) || namesOtherHalf(words, doc)) ? agrees - OTHER_TYPE_TYPED : agrees
+  return left > SMALL_WORD_LACKED && lacksSmallWord(words, doc) ? left - SMALL_WORD_LACKED : left
 }
 
 /**
@@ -729,7 +743,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
-    const agreement = lessOtherType(agrees, words, doc)
+    const agreement = lessWhatDiffers(agrees, words, doc)
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
     const imp = doc.importance > 0 ? doc.importance : 0
@@ -780,7 +794,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
-      const agreement = lessOtherType(agrees, words, doc)
+      const agreement = lessWhatDiffers(agrees, words, doc)
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
       const imp = doc.importance > 0 ? doc.importance : 0

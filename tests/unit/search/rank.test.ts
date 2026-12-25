@@ -25,6 +25,13 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['kurfurstendamm', 'berlin'], { name: 'kurfurstendamm', locality: ['halensee', 'berlin'], region: ['be'], display: { locality: 'Halensee' }, country: 'DE' })).toBe(1)
   })
 
+  it('puts a street with the small words typed before one without, all else alike (#326)', () => {
+    const paris = (id: string, name: string, importance: number): RankCandidate => ({ hit: { document: { id, kind: 'street', name, locality: ['paris'], country: 'FR', location: { lat: 48.9, lng: 2.3 }, importance, display: { locality: 'Paris' } }, textScore: 1, typos: 1 } })
+    const order = (q: string) => rank([paris('piat', 'rue piat', 650_000), paris('paix', 'rue de la paix', 600_000)], { hasNumber: false, hasProximity: false, queryText: q, limit: 5 }).map(r => r.id)
+    expect(order('rue de la piax paris')).toEqual(['paix', 'piat'])
+    expect(order('rue piax paris')).toEqual(['piat', 'paix'])
+  })
+
   it('knows the town of a street without what says where it lies (#330)', () => {
     const street = (q: string, town: string, country: string) => agreementOf(q.split(' '), { name: 'berliner str', locality: [town], display: { locality: town }, country })
     expect(street('berliner str 10 frankfurt', 'frankfurt am main', 'DE')).toBe(1)
