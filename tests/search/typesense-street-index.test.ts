@@ -1,3 +1,4 @@
+import type { StreetDocument, StreetHypothesis } from '../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { collectionName, TypesenseStreetIndex } from '../../app/Search/TypesenseStreetIndex'
@@ -47,6 +48,36 @@ if (reachable) {
       const [hits] = await adapter.search([{ text: 'main st', countries: ['CA'], prefix: false }])
       expect(hits!.map(h => h.document.id)).toEqual(['2'])
       await adapter.activate('country-filter')
+    })
+
+    it('finds the letter after a word too common to look through, beside a country filter (#262)', async () => {
+      const adapter = new TypesenseStreetIndex(driver)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('one-letter')) await driver.deleteIndex(index.name)
+      }
+      const street = (id: string, name: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
+        ({ id, kind: 'street', name, locality: ['troy'], country: 'US', location: { lat: 42.7, lng: -73.7 }, importance: 1, ...extra })
+      // More than the pages looked through, all above the streets that are wanted.
+      const common = Array.from({ length: 300 }, (_, i) => street(`w${i}`, `w ${['main', 'oak', 'elm'][i % 3]} st`, { importance: 1000 - i }))
+      await adapter.createRelease('one-letter')
+      await adapter.import('one-letter', [
+        ...common,
+        street('king', 'w king st'),
+        street('kent', 'w pine st', { locality: ['kent'] }),
+        street('kane', 'w pine st', { name_alt: ['west kane street'] }),
+        street('toronto', 'w king st', { country: 'CA' }),
+        // The region is never matched by a prefix (ADR 0001).
+        street('kansas', 'w pine st', { region: ['kansas'] }),
+        street('postcode', 'w pine st', { postcodes: ['70119'] }),
+      ])
+      await adapter.activate('one-letter')
+      const ids = async (text: string, extra: Partial<StreetHypothesis> = {}): Promise<string[]> =>
+        (await adapter.search([{ text, countries: ['US'], ...extra }]))[0]!.map(h => h.document.id).sort()
+      expect(await ids('w k')).toEqual(['kane', 'kent', 'king'])
+      expect(await ids('w k', { countries: undefined })).toEqual(['kane', 'kent', 'king', 'toronto'])
+      expect(await ids('w k', { fields: ['name'] })).toEqual(['king'])
+      expect(await ids('w 7')).toEqual(['postcode'])
+      expect(await ids('w z')).toEqual([])
     })
   })
 

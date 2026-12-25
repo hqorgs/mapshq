@@ -9,7 +9,7 @@ import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean | ((q: string) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>>, found?: number } = {}) {
+function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
@@ -17,11 +17,13 @@ function fakeDriver(options: { hang?: boolean | ((q: string) => boolean), refuse
       calls.push(searches)
       if (options.refuse)
         throw new Error('Unable to connect. Is the computer able to access the url? (ECONNREFUSED)')
-      if (typeof options.hang === 'function' ? options.hang(String(searches[0]!.q)) : options.hang) {
+      if (typeof options.hang === 'function' ? options.hang(searches[0]!) : options.hang) {
         await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('The operation timed out.'))))
       }
-      const hits = options.hits ?? []
-      return { results: searches.map(s => ({ index: s.index, hits, query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: options.found ?? hits.length })) }
+      return { results: searches.map((s) => {
+        const hits = typeof options.hits === 'function' ? options.hits(s) : options.hits ?? []
+        return { index: s.index, hits, query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: options.found ?? hits.length }
+      }) }
     },
   } as unknown as SearchEngineDriver
   return { driver, calls }
@@ -219,12 +221,23 @@ describe('Typesense adapter (#46)', () => {
     await new TypesenseStreetIndex(pages.driver, { release: 'r1' }).search([{ text: 'hopeman c' }])
     expect(pages.calls[1]!.map(c => [c.q, c.offset])).toEqual([['hopeman', 50], ['hopeman', 100]])
 
-    // More than letterHintPages pages: the query is searched as typed.
-    const many = fakeDriver({ hits: [doc('1', 'Westfield'), doc('2', 'Westfield Drive')], found: 5031 })
-    const [typed] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'westfield d' }])
-    expect(many.calls.map(c => [c[0]!.q, c[0]!.prefix])).toEqual([['westfield', 'false,false,false,false,false'], ['westfield', 'false,false,false,false,false'], ['westfield d', 'true,true,true,true,false']])
-    expect(many.calls[1]!.map(c => c.offset)).toEqual([50, 100, 150])
-    expect(typed!.map(h => h.document.name)).toEqual(['Westfield', 'Westfield Drive'])
+    // More than letterHintPages pages: the engine looks for the letter, as a filter beside the others (#262).
+    const letterD = '(name: d* || name_alt: d* || locality: d* || postcodes: d*)'
+    const filtered = (search: Record<string, unknown>): boolean => String(search.filter_by ?? '').includes(': d*')
+    const many = fakeDriver({ hits: s => filtered(s) ? [doc('2', 'Westfield Drive')] : [doc('1', 'Westfield')], found: 5031 })
+    const [found] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'westfield d', countries: ['US'] }])
+    expect(many.calls.map(c => c.map(s => [s.q, s.filter_by]))).toEqual([[['westfield', 'country:=[`US`]']], [['westfield', `country:=[\`US\`] && ${letterD}`]]])
+    expect(many.calls[1]![0]).toMatchObject({ prefix: 'false,false,false,false,false', max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
+    expect(many.calls[0]![0]!.max_filter_by_candidates).toBeUndefined()
+    expect(found!.map(h => h.document.name)).toEqual(['Westfield Drive'])
+    // Only the fields the reading searches, and no filter of its own without another.
+    const names = fakeDriver({ hits: [doc('1', 'Westfield')], found: 5031 })
+    await new TypesenseStreetIndex(names.driver, { release: 'r1' }).search([{ text: 'westfield d', fields: ['name', 'region'] }])
+    expect(names.calls[1]!.map(s => s.filter_by)).toEqual(['(name: d*)'])
+    // None anywhere: the words without the letter, as dropped, when that is asked for.
+    const nowhere = fakeDriver({ hits: s => filtered(s) ? [] : [doc('1', 'Westfield')], found: 5031 })
+    const [without] = await new TypesenseStreetIndex(nowhere.driver, { release: 'r1' }).search([{ text: 'westfield d', dropTokens: true }])
+    expect(without!.map(h => [h.document.name, h.droppedTokens])).toEqual([['Westfield', 1]])
 
     // Unless the first page already fills the answer with names it starts a word of (#230):
     // one call, and a street that only borrows the letter from its town is left out.
@@ -235,38 +248,43 @@ describe('Typesense adapter (#46)', () => {
     expect(filled.calls.map(c => c.map(s => s.q))).toEqual([['28th']])
     expect(quick!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
 
-    // One name short: the other pages are looked through, and fill it.
-    const second = fakeDriver({ hits: [town, ...streets], found: 4000 })
+    // One name short: the letter search fills it, and the town's street stays out.
+    const second = fakeDriver({ hits: s => String(s.filter_by ?? '').includes('s*') ? [town, ...streets, doc('7', '28th Street')] : [town, ...streets], found: 4000 })
     const [paged] = await new TypesenseStreetIndex(second.driver, { release: 'r1' }).search([{ text: '28th s', limit: 7 }])
-    expect(second.calls.map(c => c.map(s => [s.q, s.offset]))).toEqual([[['28th', undefined]], [['28th', 50], ['28th', 100], ['28th', 150]]])
-    expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(second.calls.map(c => c.length)).toEqual([1, 1])
+    expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
 
-    // A letter only towns have, on any page: as typed.
-    const none230 = fakeDriver({ hits: [town, doc('9', '28th Avenue')], found: 4000 })
-    await new TypesenseStreetIndex(none230.driver, { release: 'r1' }).search([{ text: '28th h', limit: 6 }])
-    expect(none230.calls.map(c => c[0]!.q)).toEqual(['28th', '28th', '28th h'])
+    // A letter only towns have: their streets are the answer.
+    const towns = fakeDriver({ hits: [{ ...town, locality: ['Hull'] }, doc('9', '28th Avenue')], found: 4000 })
+    const [byTown] = await new TypesenseStreetIndex(towns.driver, { release: 'r1' }).search([{ text: '28th u', limit: 6 }])
+    expect(byTown).toEqual([])
+    const [hull] = await new TypesenseStreetIndex(towns.driver, { release: 'r1' }).search([{ text: '28th h', limit: 6 }])
+    expect(hull!.map(h => h.document.id)).toEqual(['0', '9'])
+
+    // A sign is no letter: as typed.
+    expect(letterHint(['main', '&'], true)).toBeUndefined()
 
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main st' }, { text: 'r' }])
     expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main st', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
   })
 
-  it('answers with what it has found when a trailing letter searched as typed runs out of time (#262)', async () => {
+  it('answers with what it has found when the search for a trailing letter runs out of time (#262)', async () => {
     const doc = (id: string, name: string, town = 'Leeds') => ({ id, kind: 'street', name, locality: [town], country: 'GB', location: [53.8, -1.5], importance: 0.5, _meta: { textMatch: 100 } })
     config.mapshq.typesense.timeoutMs = 20
-    const hang = (q: string): boolean => q.endsWith(' h')
+    const hang = (search: Record<string, unknown>): boolean => String(search.filter_by ?? '').includes(': h*')
     const search = async (hits: Array<Record<string, unknown>>, signal?: AbortSignal) => {
       const { driver, calls } = fakeDriver({ hits, found: 4000, hang })
       let partial = 0
       const answer = await new TypesenseStreetIndex(driver, { release: 'r1' })
         .search([{ text: 'west h', dropTokens: true }], { onPartial: () => { partial++ }, ...(signal ? { signal } : {}) })
         .then(lists => lists[0]!.map(h => h.document.name), (error: unknown) => error)
-      return { answer, partial, asked: calls.map(c => c[0]!.q) }
+      return { answer, partial, calls: calls.length }
     }
 
     // A name and a town with the letter, and not West Road, which has it nowhere.
     const found = [doc('1', 'West Hill'), doc('2', 'West Street', 'Halifax'), doc('3', 'West Road')]
-    expect(await search(found)).toEqual({ answer: ['West Hill', 'West Street'], partial: 1, asked: ['west', 'west', 'west h'] })
+    expect(await search(found)).toEqual({ answer: ['West Hill', 'West Street'], partial: 1, calls: 2 })
     // The same when it is the caller's own deadline that passes first.
     config.mapshq.typesense.timeoutMs = 5000
     expect(await search(found, AbortSignal.timeout(20))).toMatchObject({ answer: ['West Hill', 'West Street'], partial: 1 })

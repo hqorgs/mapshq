@@ -309,11 +309,16 @@ function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS
 /**
  * The letter a query ends in after whole words, when it is typed as a prefix
  * (#6): `hopeman c` ends in `c`. Not for a lone letter, which has no words to
- * search instead.
+ * search instead. `foldText` leaves only a to z and digits, in any script.
  */
 export function letterHint(tokens: readonly string[], prefix: boolean): string | undefined {
   const last = tokens[tokens.length - 1]
-  return prefix && tokens.length >= 2 && last !== undefined && [...last].length === 1 ? last : undefined
+  return prefix && tokens.length >= 2 && last !== undefined && /^[a-z0-9]$/.test(last) ? last : undefined
+}
+
+/** Typesense's filter for documents with a word starting with `letter` in one of `fields`: what `startsAWord` checks. */
+export function letterFilter(letter: string, fields: readonly string[]): string {
+  return `(${fields.map(f => `${f}: ${letter}*`).join(' || ')})`
 }
 
 const listFilter = (field: string, values: readonly string[]): string => `${field}:=[${values.map(v => `\`${v}\``).join(',')}]`
@@ -534,15 +539,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean }> = []
-    // A trailing letter's search as typed, by search index: sent only when the
-    // words before the letter match more than `letterHintDepth` (#6).
-    const asTyped = new Map<number, SearchEngineMultiSearchQuery>()
     const { cutoffMs } = options
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
       const idx = searches.length
       searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs) })
-      if (p.hint)
-        asTyped.set(idx, { index: collection, ...this.searchParams(p.h, p.tokens, cells, cutoffMs) })
       return idx
     }
     for (const p of searchable) {
@@ -573,8 +573,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     // that ("28th s": thousands of streets are called 28th), the first page is
     // enough when it fills the answer with names the letter starts a word of,
     // as it often does for the letters people type most ("s" for street, "a"
-    // for avenue). If not, the other pages are looked through too, and only
-    // then is the query searched as typed, which is slow (#230).
+    // for avenue). If not ("west k"), the engine looks for the letter itself,
+    // as a filter: a page of a word this common costs as much as the first, and
+    // three more of them left no time for an answer (#262).
     const named = (hit: StreetHit, h: StreetHypothesis, letter: string): boolean =>
       startsAWord(hit.document, (['name', 'name_alt'] as const).filter(f => !h.fields || h.fields.includes(f)), letter)
     const fillsAnswer = (entry: typeof plan[number], i: number): boolean => {
@@ -587,65 +588,62 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
     const depth = this.settings.letterHintDepth
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
-    const deeper: typeof plan = []
+    const add = (i: number, search: SearchEngineMultiSearchQuery): void => {
+      followUps.push({
+        search,
+        apply: (r) => {
+          const base = results[i]
+          if (!base || base.error || r.error)
+            throw new Error(`Typesense search failed: ${r.error?.message ?? 'no result'}`)
+          results[i] = { ...base, hits: [...base.hits, ...r.hits] }
+        },
+      })
+    }
+    const unsettled: typeof plan = []
     for (const entry of plan) {
       if (!entry.hinted) continue
       const found = Math.max(...entry.indices.map(i => totalHits(results[i])))
       if (found <= depth) continue
       if (found > depth * this.settings.letterHintPages) {
-        entry.namesOnly = true
-        if (entry.indices.every(i => fillsAnswer(entry, i))) continue
-        deeper.push(entry)
-      }
-      for (const i of entry.indices) {
-        if (entry.namesOnly && fillsAnswer(entry, i)) continue
-        for (let page = 2; page <= Math.min(this.settings.letterHintPages, Math.ceil(totalHits(results[i]) / depth)); page++) {
-          followUps.push({
-            search: { ...searches[i]!, offset: (page - 1) * depth },
-            apply: (r) => {
-              const base = results[i]
-              if (!base || base.error || r.error)
-                throw new Error(`Typesense search failed: ${r.error?.message ?? 'no result'}`)
-              results[i] = { ...base, hits: [...base.hits, ...r.hits] }
-            },
+        entry.namesOnly = entry.indices.every(i => fillsAnswer(entry, i))
+        if (entry.namesOnly) continue
+        const letter = letterFilter(entry.p.hint!, PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f)))
+        for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
+          const search = searches[i]!
+          add(i, {
+            ...search,
+            filter_by: search.filter_by ? `${search.filter_by} && ${letter}` : letter,
+            // As many words as the search tries itself: its default is 4, and 1,024 took 6 to 14 s at 6M documents.
+            max_filter_by_candidates: this.settings.maxCandidates,
           })
         }
       }
-    }
-    if (followUps.length) {
-      const again = await this.guarded('search', signal => this.driver.multiSearch(
-        followUps.map(f => f.search),
-        {},
-        { signal },
-      ), options.signal)
-      followUps.forEach((f, n) => f.apply(again.results[n]!))
+      else {
+        for (const i of entry.indices) {
+          for (let page = 2; page <= Math.ceil(totalHits(results[i]) / depth); page++)
+            add(i, { ...searches[i]!, offset: (page - 1) * depth })
+        }
+      }
+      unsettled.push(entry)
     }
     let outOfTime: { error: unknown } | undefined
-    const typed = deeper.filter(entry => !entry.indices.every(i => fillsAnswer(entry, i)))
-    if (typed.length) {
-      const indices = typed.flatMap(entry => entry.indices)
+    if (followUps.length) {
       try {
-        const last = await this.guarded('search', signal => this.driver.multiSearch(
-          indices.map(i => asTyped.get(i)!),
+        const again = await this.guarded('search', signal => this.driver.multiSearch(
+          followUps.map(f => f.search),
           {},
           { signal },
         ), options.signal)
-        indices.forEach((i, n) => { results[i] = last.results[n]! })
-        for (const entry of typed) {
-          entry.hinted = false
-          entry.namesOnly = false
-        }
+        followUps.forEach((f, n) => f.apply(again.results[n]!))
+        for (const entry of unsettled)
+          entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && entry.indices.every(i => fillsAnswer(entry, i))
       }
       catch (error) {
-        // Out of time ("25 west h", over 1.5 s on production, #262): the pages
-        // looked through may hold matches, so those are the answer. Below, the
-        // error is thrown after all when they hold none.
+        // Out of time (#262): the first page may hold matches, so those are the
+        // answer. Below, the error is thrown after all when it holds none.
         if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
         outOfTime = { error }
-        for (const entry of typed) {
-          entry.namesOnly = false
-          entry.partial = true
-        }
+        for (const entry of unsettled) entry.partial = true
       }
     }
 

@@ -304,15 +304,17 @@ const mapshq = {
     /**
      * A one-letter last word after whole words ("hopeman c", "westfield d"):
      * Typesense expands the letter into indexed words and intersects each
-     * with the rest, 300 to 1300 ms at 15.5M documents with any
-     * `max_candidates` (#6). The words before it are searched instead, as
-     * whole words (1 to 15 ms a page), and the hits with a word starting with
-     * the letter are kept. Pages of `letterHintDepth` hits (at most 50, the
-     * most a page of this Typesense answers), up to `letterHintPages` of them;
-     * when the words match more than that ("westfield", 5,031), those pages
-     * are used if they hold `letterHintEnough` names the letter starts a word
-     * of ("28th s" and its 28th Streets, #230): the most results an answer
-     * shows. Otherwise the query is searched as typed.
+     * with the rest, 300 to over 1,500 ms at 15.5M documents with any
+     * `max_candidates` (#6, #262). The words before it are searched instead, as
+     * whole words, and the hits with a word starting with the letter are kept.
+     * Pages of `letterHintDepth` hits (at most 50, the most a page of this
+     * Typesense answers), up to `letterHintPages` of them. When the words match
+     * more than that ("westfield", 5,031), the first page is used if it holds
+     * `letterHintEnough` names the letter starts a word of ("28th s" and its
+     * 28th Streets, #230): the most results an answer shows. Otherwise the
+     * words are searched once more with the letter as a filter, over the
+     * `maxCandidates` most common words that start with it: at 6M documents
+     * 50 to 450 ms, where three more pages took up to 3,400 ms.
      */
     letterHintEnough: 10,
     letterHintDepth: 50,
