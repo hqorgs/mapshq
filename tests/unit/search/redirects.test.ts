@@ -83,6 +83,13 @@ describe('id redirects (#58)', () => {
       expect(successorOf(before, after).redirects.get('1')!.successor).toBe('10')
     })
 
+    it('leads from a house once read as a street of its own to its street', () => {
+      // 'Ulica 8. marta 48, Kneževi Vinogradi', read as a street with a town called 'marta 48 knezevi vinogradi' (#261).
+      const before = us('1', 'ul 8 marta', 'marta 48 knezevi vinogradi', 45.7472, 18.726, [18.726, 45.7472, 18.726, 45.7472])
+      const after = us('10', '8 marta', 'knezevi vinogradi', 45.748, 18.727, [18.725, 45.746, 18.729, 45.75], { name_alt: ['ul 8 marta'] })
+      expect(successorOf(before, after).redirects.get('1')!.successor).toBe('10')
+    })
+
     it('is not taken for a street that only crosses it and shares one of its names', () => {
       const before = us('1', 'east 5th street', 'austin', 30.265, -97.74, [-97.76, 30.264, -97.72, 30.266], { name_alt: ['5th'] })
       const crossing = us('10', '5th avenue', 'austin', 30.265, -97.74, [-97.741, 30.25, -97.739, 30.28], { name_alt: ['5th'] })

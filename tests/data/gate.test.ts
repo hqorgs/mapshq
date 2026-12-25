@@ -34,6 +34,14 @@ describe('release gate: counts (#40)', () => {
     expect(failures).toEqual(['Netherlands (NL) has no data in this release.'])
   })
 
+  it('compares only the places of a country a trial did not build', () => {
+    const { checks, failures } = compareCounts({ FR: counts(10_000), AT: counts(0, 0, 10, 0) }, { FR: counts(10_000), AT: counts(5_000) }, ['FR'], THRESHOLDS)
+    expect(failures).toEqual([])
+    expect(checks.filter(c => c.country === 'AT').map(c => c.metric)).toEqual(['places'])
+    // One the build was asked for and came back without is a failure, by every count.
+    expect(compareCounts({ AT: counts(0, 0, 10, 0) }, { AT: counts(5_000) }, ['AT'], THRESHOLDS).failures.join(' ')).toContain('Austria (AT) lost 100.0% of its address points')
+  })
+
   it('has nothing to compare for the first release', () => {
     const { checks, failures } = compareCounts({ FR: counts(10) }, null, ['FR'], THRESHOLDS)
     expect(failures).toEqual([])

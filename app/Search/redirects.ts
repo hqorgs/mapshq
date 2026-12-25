@@ -9,9 +9,10 @@
  *   locality, within `MERGE_RADIUS_METERS`; the nearest wins;
  * - it is a street whose town or name was corrected, which changes its id, a
  *   hash of both (#289). The successor is then the street that covers the
- *   place where the old one was and has its name, whatever its town. Under
- *   another of its names it must also cover the same ground
- *   (`RENAMED_OVERLAP`), since streets that only cross share a name's words;
+ *   place where the old one was and is called what it was, or is still known
+ *   by that name, whatever its town. One that only shares another name must
+ *   also cover the same ground (`RENAMED_OVERLAP`), as streets that cross do
+ *   share those;
  * - it was removed.
  *
  * The first two redirect to the successor's id; removals are tombstones. Rows from the previous
@@ -46,7 +47,7 @@ export const MERGE_RADIUS_METERS = 1500
 /** How far outside a street's box the old street's place may lie: positions move a little between releases. */
 export const SAME_PLACE_METERS = 60
 
-/** The share of ground (intersection over union of the two boxes) a street found by another of its names must have in common. */
+/** The share of ground (intersection over union of the two boxes) a street that only shares another name must have in common. */
 export const RENAMED_OVERLAP = 0.5
 
 /** What an old id became: its successor, or `null` when it was removed, and the date it left the data (YYYY-MM-DD). */
@@ -191,18 +192,20 @@ class SuccessorSearch {
 
   private samePlace(doc: Dropped): string | null {
     const cell = `${cellOf(doc.location.lng)}:${cellOf(doc.location.lat)}`
-    const found = new Map<string, StandIn>()
+    const own = doc.names[0]
+    const found = new Map<string, { id: string, trust: number, shared: number }>()
     for (const name of doc.names) {
       for (const standIn of this.byPlace.get(`${name}\u0000${cell}`) ?? []) {
-        if (contains(standIn.box, doc.location))
-          found.set(standIn.id, standIn)
+        if (found.has(standIn.id) || !contains(standIn.box, doc.location))
+          continue
+        // Called what this one was, or still known by it, or only sharing a name with it, as streets that cross can.
+        const trust = standIn.name === own ? 2 : name === own ? 1 : 0
+        const shared = overlap(standIn.box, doc.box)
+        if (trust > 0 || shared >= RENAMED_OVERLAP)
+          found.set(standIn.id, { id: standIn.id, trust, shared })
       }
     }
-    // Its own name first. Of several, the one on the same ground.
-    const ranked = [...found.values()]
-      .map(standIn => ({ id: standIn.id, sameName: standIn.name === doc.names[0], shared: overlap(standIn.box, doc.box) }))
-      .filter(c => c.sameName || c.shared >= RENAMED_OVERLAP)
-      .sort((a, b) => Number(b.sameName) - Number(a.sameName) || b.shared - a.shared || (a.id < b.id ? -1 : 1))
+    const ranked = [...found.values()].sort((a, b) => b.trust - a.trust || b.shared - a.shared || (a.id < b.id ? -1 : 1))
     return ranked[0]?.id ?? null
   }
 

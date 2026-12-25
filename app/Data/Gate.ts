@@ -131,9 +131,10 @@ function percent(fraction: number): string {
 
 /**
  * Compare each country's counts with the previous release. `expected` is the
- * countries the build was asked for: one of them with no counts fails, while
- * a country the previous release had and this build did not cover is not
- * compared (a partial build is not a regression).
+ * countries the build was asked for: one of them with no counts fails. Of a
+ * country the previous release had and this build did not cover, only the
+ * places are compared, which come with every build (a partial build is not a
+ * regression).
  */
 export function compareCounts(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, expected: readonly string[], thresholds: CountThresholds): { checks: CountCheck[], failures: string[], warnings: string[] } {
   const checks: CountCheck[] = []
@@ -146,7 +147,11 @@ export function compareCounts(current: Record<string, CountryCounts>, previous: 
   }
   for (const country of Object.keys(current).sort()) {
     const before = previous?.[country]
+    // Places come with every build, so a trial of some countries lists others without a street of theirs.
+    const onlyPlaces = !expected.includes(country) && current[country]!.addressPoints === 0 && current[country]!.streets === 0
     for (const metric of thresholds.metrics) {
+      if (onlyPlaces && metric !== 'places')
+        continue
       const now = Number(current[country]![metric] ?? 0)
       const then = before ? Number(before[metric] ?? 0) : null
       const change = then ? (now - then) / then : null
@@ -317,7 +322,8 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const counts = compareCounts(input.manifest.countries, input.previous?.countries ?? null, input.expected, input.counts)
   const structure = [...await checkStructure(input.dir, input.manifest, input.expected), ...(input.structure ?? [])]
   const failures = [...counts.failures, ...structure]
-  const ids = readStreetIdCounts(input.dir)
+  const became = readStreetIdCounts(input.dir)
+  const ids = became && { ...became, countries: Object.fromEntries(Object.entries(became.countries).filter(([country]) => input.expected.includes(country))) }
   const warnings = [...counts.warnings, ...(ids ? lostIds(ids.countries, input.maxIdsGone ?? 0.01) : [])]
   let golden: GateReport['golden'] = null
   let coverage: CoverageQaReport | null = null
