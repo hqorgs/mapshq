@@ -76,11 +76,13 @@ usually a scrape that bypasses the cache or a runaway sync.
 
 1. Check that `X-Origin-Verify` still refuses direct requests (DEPLOY.md, "Checking the edge").
 2. Look at the top keys in `/admin/customers` and `/admin/abuse`.
-3. `ssh ubuntu@184.197.11.148 'sudo nethogs -t -c 5'` (or `iftop`) for the process.
+3. `ssh ubuntu@184.197.11.148 'sudo ss -tnpiOH state established'` lists each connection with its
+   process (`users:`) and the bytes it has sent (`bytes_sent:`). Run it twice, a few seconds apart:
+   the process whose numbers climb is the one sending.
 
 ### Host memory
 
-1. `ssh ubuntu@184.197.11.148 'free -h; systemctl status typesense-server mapshq-api@* mapshq-main@*'`
+1. `ssh ubuntu@184.197.11.148 'free -h; systemctl status ts-cloud-typesense mapshq-api@* mapshq-main@*'`
 2. MapsHQ's share is set in `config/cloud.ts` (`memoryHigh`/`memoryMax`) and
    `docs/runbooks/memory.md`; a MapsHQ process over its share is restarted by systemd.
 

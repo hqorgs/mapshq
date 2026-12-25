@@ -57,17 +57,19 @@ Stripe's webhooks are handled as they arrive at `POST /webhooks/payments`
 for up to three days, so a failure delays plan changes; it does not lose them. What they trigger
 afterwards (mail, customer webhooks) runs on the queue.
 
-`queue-backlog` means the oldest runnable job has waited more than 15 minutes:
+`queue-backlog` means the oldest runnable job has waited more than 15 minutes. On the host, from
+`/var/www/mapshq-main/current`:
 
 ```bash
-./buddy queue:status                 # are the workers running
-./buddy queue:list --status pending  # what is waiting
-./buddy queue:failed                 # what failed, and why
-journalctl -u 'mapshq-main@*' --since '30 min ago' | grep -i queue | tail -50
+systemctl list-units 'mapshq-main-queue-*'  # are the workers running
+sudo ./buddy queue:status                   # how many jobs wait, run and failed
+sudo ./buddy queue:list --status pending    # what is waiting
+sudo ./buddy queue:failed                   # what failed, and why
+journalctl -u 'mapshq-main-queue-*' --since '30 min ago' | tail -50
 ```
 
-- **No worker running.** The worker runs with the `main` site; restart it
-  (`sudo systemctl restart 'mapshq-main@*'`).
+- **No worker running.** Each worker is a unit of its own; restart them
+  (`sudo systemctl restart mapshq-main-queue-0 mapshq-main-queue-1`).
 - **A job class failing over and over.** `queue:failed` shows the error; BugHQ has the stack trace
   (failed jobs are reported once their tries run out). Fix the cause, then `queue:retry`.
 - **Stripe deliveries failing.** Stripe's dashboard (Developers → Webhooks) lists failed

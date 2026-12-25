@@ -31,8 +31,10 @@ problem that showed up later.
 
 ## Index release
 
+On the host, from `/var/www/mapshq-main/current`:
+
 ```bash
-./buddy maps:rollback
+sudo ./buddy maps:rollback
 ```
 
 The pointer remembers the release the live one replaced. A release that has served before is let
@@ -46,7 +48,7 @@ Either way it runs the canary before switching, waits for the API to report the 
 (`/api/health/data`), and marks the bad build `rolled_back` on `/admin/builds`.
 
 To go to a release other than the previous one, publish it:
-`./buddy maps:publish --release <id>`.
+`sudo ./buddy maps:publish --release <id>`.
 
 ## After
 

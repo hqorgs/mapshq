@@ -12,7 +12,7 @@ anything is killed. The budget is in `config/cloud.ts` and ADR 0001.
 
 ```bash
 curl -s https://api.mapshq.org/api/health/ready | jq '.services[] | {name, latencyMs}'
-./buddy search:status
+sudo ./buddy search:status                     # on the host, from /var/www/mapshq-main/current
 ```
 
 - The p95 in the alert is server-side over the last 30 minutes; the request windows break it down
@@ -25,12 +25,12 @@ curl -s https://api.mapshq.org/api/health/ready | jq '.services[] | {name, laten
 ## 2. Typesense
 
 ```bash
-systemctl status typesense                     # memory against its MemoryHigh and MemoryMax
-systemctl show typesense -p MemoryCurrent -p MemoryHigh -p MemoryMax
+systemctl status ts-cloud-typesense            # memory against its MemoryHigh and MemoryMax
+systemctl show ts-cloud-typesense -p MemoryCurrent -p MemoryHigh -p MemoryMax
 ```
 
 - Near `MemoryHigh`: systemd is reclaiming from it and it slows down. Past `MemoryMax` it is
-  killed, and every start reloads the whole index ([restart](restart.md#3-typesense)).
+  killed, and every start reloads the whole index ([restart](restart.md#3-the-search-engine)).
 - More than one `streets_*` collection in `search:status`: the live release, plus the one it
   replaced for up to 24 hours after a publish (kept for `maps:rollback`). Each holds a full copy of
   the index. `PruneEngineReleasesJob` drops anything else, and the replaced release once the 24

@@ -26,7 +26,8 @@ The alert mail lists what readiness reported at that moment (`unreachable`, `tim
 
 ## 2. The API process
 
-On the host:
+On the host, from `/var/www/mapshq-main/current`, which is where every `./buddy` below runs too.
+It needs `sudo` there: the release belongs to root.
 
 ```bash
 systemctl list-units 'mapshq-*' --all
@@ -50,15 +51,15 @@ file under `MAPS_SQLITE_DIR`, and the API is ready once it opens it. If the `sea
 in `/api/health/ready` fails, its reason says which: `no-active-release` (no release is active)
 or `engine-unavailable` (the active release's file is missing or will not open). On the host,
 `ls -l "$MAPS_SQLITE_DIR"` lists the release files. Republish the live release
-(`./buddy maps:publish --release <live release>`) or roll back ([rollback](rollback.md)). The
+(`sudo ./buddy maps:publish --release <live release>`) or roll back ([rollback](rollback.md)). The
 first queries after a restart are slower while the page cache fills.
 
 **Typesense (`MAPS_ENGINE=typesense`).**
 
 ```bash
-./buddy search:status          # the engine's own answer, its memory, the active release
-systemctl status typesense
-journalctl -u typesense --since '30 min ago' | tail -50
+sudo ./buddy search:status     # the engine's own answer, its memory, the active release
+systemctl status ts-cloud-typesense
+journalctl -u ts-cloud-typesense --since '30 min ago' | tail -50
 ```
 
 **Typesense rebuilds its whole index in memory every time it starts.** While it loads,
@@ -74,7 +75,7 @@ loading. So:
   it; that starts the load over. The time has not been measured on the production index yet
   (#7); ADR 0001 estimates 20 to 70 minutes for the full street index.
 - **Down** (not running, or failing to start): restart it once, `sudo systemctl restart
-  typesense`, and watch the journal. It serves every HQ app on the host: say so in the
+  ts-cloud-typesense`, and watch the journal. It serves every HQ app on the host: say so in the
   incident.
 - **Killed for memory**: see [memory](memory.md) before restarting, or it will be killed again
   when the load finishes.
@@ -92,8 +93,8 @@ cat /data/maps/current.json
 ls -la "$(jq -r .dir /data/maps/current.json)"
 ```
 
-Publish a release that is complete, `./buddy maps:publish --release <id>` (it checks every file
-against the release manifest before anything moves), or go back with `./buddy maps:rollback`. See
+Publish a release that is complete, `sudo ./buddy maps:publish --release <id>` (it checks every file
+against the release manifest before anything moves), or go back with `sudo ./buddy maps:rollback`. See
 [rollback](rollback.md#index-release).
 
 ## 5. Postgres or Redis
