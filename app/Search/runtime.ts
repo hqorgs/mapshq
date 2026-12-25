@@ -26,6 +26,7 @@ import { WorkerPrefixStreetIndex } from './WorkerPrefixStreetIndex'
 import { TypesenseStreetIndex } from './TypesenseStreetIndex'
 import type { ReleasePointer } from './release'
 import type { StreetIndex } from './StreetIndex'
+import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
 import { loadRelease, readPointer, readReleaseInfo } from './release'
 
 type Store = NonNullable<SuggestDeps['store']>
@@ -186,8 +187,18 @@ async function swapIfMoved(): Promise<void> {
   const index = streetIndex()
   // First sight: when the engine serves nothing yet, or already this release,
   // the lazily opened store and engine serve this pointer; nothing to switch.
+  // An engine that is down has nothing to switch either, and must not fail the
+  // request: a process that started while Typesense was loading answered 500
+  // to everything instead of searching the index on disk (ADR 0004).
   if (followed === undefined) {
-    const live = pointer ? (await index.stats()).activeRelease : null
+    let live: string | null = null
+    try {
+      live = pointer ? (await index.stats()).activeRelease : null
+    }
+    catch (error) {
+      if (error instanceof IndexUnavailableError || error instanceof IndexTimeoutError) return
+      throw error
+    }
     if (!pointer || live === null || live === pointer.release) {
       followed = key
       return

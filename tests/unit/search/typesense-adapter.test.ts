@@ -124,6 +124,14 @@ describe('Typesense adapter (#46)', () => {
     await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
   })
 
+  it('reports an engine that is still loading its index as unavailable too', async () => {
+    const loading = async () => { throw Object.assign(new Error('[search/typesense] POST /multi_search failed (503): Not Ready or Lagging'), { status: 503 }) }
+    const driver = { multiSearch: loading, metrics: loading } as unknown as SearchEngineDriver
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    await expect(index.search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
+    await expect(index.stats()).rejects.toBeInstanceOf(IndexUnavailableError)
+  })
+
   it('opens the circuit for an engine it cannot reach, never for timeouts', async () => {
     config.mapshq.typesense.timeoutMs = 20
     config.mapshq.typesense.maxInFlight = 0 // the hanging calls would otherwise hold every slot

@@ -390,7 +390,8 @@ export class TypesenseStreetIndex implements StreetIndex {
   }
 
   /**
-   * Runs a driver call. An engine that cannot be reached becomes
+   * Runs a driver call. An engine that cannot be reached, or that answers 503
+   * because it is still loading its index after a start, becomes
    * `IndexUnavailableError` (degraded mode may answer); one that is up but
    * did not answer within `timeoutMs`, or had no slot free within
    * `queueTimeoutMs`, becomes `IndexTimeoutError` (the request is shed). The
@@ -430,7 +431,8 @@ export class TypesenseStreetIndex implements StreetIndex {
     catch (error) {
       if (outer?.aborted) throw error
       const message = error instanceof Error ? error.message : String(error)
-      const unreachable = /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
+      const notReady = (error as { status?: number })?.status === 503
+      const unreachable = notReady || /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
       const timedOut = !unreachable && ((error as Error)?.name === 'TimeoutError' || /timed? ?out/i.test(message))
       if (timedOut)
         throw new IndexTimeoutError(queued ? `Typesense ${what} had no slot free within ${queueTimeoutMs} ms` : `Typesense ${what} did not answer within ${timeoutMs} ms`)
