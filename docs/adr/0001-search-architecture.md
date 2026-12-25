@@ -15,7 +15,8 @@ whole index in RAM and rebuilds it from disk on every start.
 areas.
 
 - `streets`: `name`, `name_alt[]`, `locality[]`, `region[]`, `postcodes[]`, `country` (filter only,
-  no facet), `cell` (int32 0.5° coarse grid cell for proximity filtering, #221), `importance` (int32,
+  no facet), `cell` (int32 0.5° coarse grid cell for proximity filtering, #221), `town` (int32 hash of the street's
+  own town, to look for a street in the town typed, #273), `importance` (int32,
   default sort); street coordinates (`lat`, `lng`) and display fields (`d_street`, `d_locality`,
   `d_region`, `d_postcode`, `d_names`, `n_addr`) are stored with `index: false`. Places and postcode
   areas keep `location` (geopoint). No facets, no infix. Token separators `- / ' . ,`.
@@ -78,7 +79,10 @@ Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75
   **~2.54 GB** (under the 2.6 GB target), leaving **~2.8 GB** of page cache on the 8 GiB box — more
   than all of Tier 2. `TypesenseStreetIndex` pairs each proximity query with a 3×3 `cell` filter
   sub-query and lets the reranker score exact haversine distance; address-level reverse geocoding
-  reads Tier 2's zoom-16 quadkey `cell` table directly (#140) with coarse-cell street fallback.
+  reads Tier 2's zoom-16 quadkey cell tables directly (#140, #275).
+  The +4 B left out the sort index Typesense gives every number: on 4 million made-up streets
+  `cell` took 24 B with it and 4 B with `sort: false` (Typesense 30.2, linux/amd64, 2026-12-25).
+  It is off for `cell` and for `town` (+4 B, #273), so a street takes 16 B less than before both.
   `buddy bench:index-ram` exposes the `coarse-cell` variant to re-verify on full country imports.
 
 ## Points of interest (#145)

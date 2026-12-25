@@ -60,6 +60,11 @@ export interface StreetDocument {
   categories?: string[]
 }
 
+/** Whether the document is a street of `town` itself, not of a village that lists it as its province. */
+export function isInTown(doc: Pick<StreetDocument, 'kind' | 'locality'>, town: string): boolean {
+  return doc.kind === 'street' && doc.locality[0] === town
+}
+
 /** One way of reading the user's query, produced by the hypothesis builder (#48). */
 export interface StreetHypothesis {
   /** Folded query text for Tier 1 (house number and unit already removed). */
@@ -72,6 +77,8 @@ export interface StreetHypothesis {
   countries?: string[]
   /** Restrict to these kinds. */
   kinds?: StreetKind[]
+  /** Restrict to streets whose own town, the first of their localities, is exactly this one (#273). */
+  town?: string
   /** Restrict POI hits to these public categories (#145, #151). */
   categories?: string[]
   /** Bias ranking toward this point (ties within a text-match bucket break by distance). */

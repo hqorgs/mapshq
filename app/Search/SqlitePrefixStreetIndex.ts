@@ -371,6 +371,10 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       clauses.push(`d.kind IN (${h.kinds.map(() => '?').join(', ')})`)
       binds.push(...h.kinds)
     }
+    if (h.town !== undefined) {
+      clauses.push('d.kind = \'street\' AND json_extract(d.doc_json, \'$.locality[0]\') = ?')
+      binds.push(h.town)
+    }
     if (h.bbox) {
       const [west, south, east, north] = h.bbox
       clauses.push('d.lng >= ? AND d.lng <= ? AND d.lat >= ? AND d.lat <= ?')

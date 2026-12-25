@@ -232,6 +232,38 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
   return (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing }))
 }
 
+/** Least letters of a town being typed to look for it: `mil` for Milano. */
+const MIN_TOWN_PREFIX = 3
+
+/**
+ * The town a query ends in, when streets were found only outside it: every
+ * commune of the province lists "milano" too, and the index offers its most
+ * important streets, so `via verdi 5 milano` did not find the one in Milan
+ * (#273). With the words before it, which name the street. Undefined when a
+ * street of the town itself is among them, or when the word is in a street's
+ * name: `via roma` is asked in every town.
+ */
+function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, street: string } | undefined {
+  const words = addressWords(reading, search)
+  const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
+  for (const n of [3, 2, 1]) {
+    if (n >= words.length)
+      continue
+    const tail = words.slice(-n).join(' ')
+    const typed = (town: string | undefined): boolean => town === tail
+      || (search.prefix !== false && tail.length >= MIN_TOWN_PREFIX && !!town?.startsWith(tail))
+    const inName = (name: string): boolean => ` ${name} `.includes(` ${tail}${search.prefix === false ? ' ' : ''}`)
+    if (streets.some(hit => typed(hit.document.locality[0]) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
+      return undefined
+    for (const hit of streets) {
+      const town = hit.document.locality.slice(1).find(typed)
+      if (town)
+        return { town, street: words.slice(0, -n).join(' ') }
+    }
+  }
+  return undefined
+}
+
 export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
   const now = deps.now ?? (() => performance.now())
   const start = now()
@@ -415,6 +447,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
   let hitLists = tier1Result.hitLists
+  let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).
   const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
@@ -425,6 +458,25 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
       if (towns.length)
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
+    }
+  }
+  if (!tier1Result.degraded) {
+    const inTown = searches.flatMap((search, i) => {
+      const missed = townMissed(hypotheses[i]!, search, hitLists[i] ?? [])
+      if (!missed) return []
+      return [{ i, search: { ...search, text: missed.street, town: missed.town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }]
+    })
+    if (inTown.length) {
+      try {
+        const more = await searchTier1(deps, inTown.map(t => t.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        inTown.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
+        townsDegraded = more.degraded
+      }
+      catch (error) {
+        // The streets around the town are still an answer, only not one to keep.
+        if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+        townsDegraded = true
+      }
     }
   }
   if (params.bbox)
@@ -603,7 +655,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
   lap('format')
 
-  return { body, timings, degraded: tier1Result.degraded || degraded || unitsDegraded, ...(release ? { release } : {}) }
+  return { body, timings, degraded: tier1Result.degraded || townsDegraded || degraded || unitsDegraded, ...(release ? { release } : {}) }
 }
 
 interface PostcodeSuggestState {

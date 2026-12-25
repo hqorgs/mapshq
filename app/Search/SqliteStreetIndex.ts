@@ -40,7 +40,7 @@ import { Database } from 'bun:sqlite'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { buildDocFieldTokens, fieldsFromMask, fieldsMaskOf, SCORE_OUT, scoreFieldTokens, tokenize, typoBudget } from './MemoryStreetIndex'
-import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 import { cellsInBbox, geoCell, proximityCells } from './TypesenseStreetIndex'
 
 export interface SqliteStreetIndexOptions {
@@ -462,6 +462,7 @@ export class SqliteStreetIndex implements StreetIndex {
     for (const { doc, tokens: fieldTokens } of docs) {
       if (wantedCats && !(doc.categories ?? []).some(c => wantedCats.has(c))) continue
       if (h.bbox && !inBbox(doc, h.bbox)) continue
+      if (h.town !== undefined && !isInTown(doc, h.town)) continue
       if (!scoreFieldTokens(fieldTokens, tokens, budgets, kept, fieldMask, prefix)) continue
       const distanceMeters = h.proximity ? haversineMeters(h.proximity, doc.location) : undefined
       if (distanceMeters !== undefined && h.radiusMeters !== undefined && doc.kind !== 'street' && distanceMeters > h.radiusMeters) continue

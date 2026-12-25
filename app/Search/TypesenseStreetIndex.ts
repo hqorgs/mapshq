@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
-import { compareHits, haversineMeters, IndexTimeoutError, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexTimeoutError, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
 const CELL_SCALE = 2
@@ -35,6 +35,11 @@ export function geoCell(lat: number, lng: number): number {
   const normLng = (((lng + 180) % 360) + 360) % 360
   const lngIdx = Math.min(LNG_CELLS - 1, Math.floor(normLng * CELL_SCALE))
   return (latIdx << 10) | lngIdx
+}
+
+/** A town's folded name as a positive int32: a number filters in a few bytes a street, a string in many. Two towns may share one, so hits are checked by name. */
+export function townKey(town: string): number {
+  return Bun.hash.xxHash32(town) & 0x7FFFFFFF
 }
 
 /** 3×3 neighborhood of 0.5° cells (~165 km span) for quantized proximity search. */
@@ -88,6 +93,9 @@ const usesIndexedLocation = (kinds?: readonly StreetKind[]): boolean =>
 /**
  * The collection schema (#45, #221): searchable text pre-folded by the shared
  * normalizer; display fields and street coordinates stored unindexed.
+ * `town` is the own town of a street (`townKey`), to look for a street in the
+ * town that was typed (#273). Neither `cell` nor `town` is ever sorted by, and
+ * without its sort index `cell` takes 20 bytes a street less, `town` 4 more.
  * `location` is only indexed for non-street documents (places, postcodes and
  * points of interest), saving
  * ~61 B/street (~1.1 GB net across 20M streets) while `cell` supports coarse
@@ -103,7 +111,8 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'postcodes', type: 'string[]', optional: true },
     { name: 'country', type: 'string' },
     { name: 'location', type: 'geopoint', optional: true },
-    { name: 'cell', type: 'int32', optional: true },
+    { name: 'cell', type: 'int32', sort: false, optional: true },
+    { name: 'town', type: 'int32', sort: false, optional: true },
     { name: 'lat', type: 'float', index: false, optional: true },
     { name: 'lng', type: 'float', index: false, optional: true },
     { name: 'importance', type: 'int32' },
@@ -198,6 +207,7 @@ export function toEngine(doc: StreetDocument): Record<string, unknown> {
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
+    ...(isStreet && doc.locality?.[0] ? { town: townKey(doc.locality[0]) } : {}),
     importance: doc.importance,
     ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
     ...(doc.display?.number !== undefined ? { d_number: doc.display.number } : {}),
@@ -317,6 +327,7 @@ export class TypesenseStreetIndex implements StreetIndex {
   readonly streetsByDistance = false
   private active: string | null
   private consecutiveFailures = 0
+  private townsIn: { collection: string, kept: boolean } | undefined
   private circuitOpenUntil = 0
   /** Calls Typesense is working on, answered or not: see `acquire`. */
   private inFlight = 0
@@ -441,6 +452,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const filters: string[] = []
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
     if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
+    if (h.town !== undefined) filters.push(`kind:=street && town:=${townKey(h.town)}`)
     if (h.categories?.length) filters.push(listFilter('categories', h.categories))
     if (cells?.length) filters.push(`cell:=[${cells.join(',')}]`)
     const isWildcard = tokens.length === 0 && Boolean(h.categories?.length)
@@ -488,7 +500,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       limit: h.limit ?? s.perPage,
       ...(effectiveCutoff > 0 ? { search_cutoff_ms: effectiveCutoff } : {}),
       highlight_fields: 'none',
-      exclude_fields: 'cell',
+      exclude_fields: 'cell,town',
       use_cache: true,
       cache_ttl: s.cacheTtlSeconds,
       sort_by: sort.join(','),
@@ -527,6 +539,15 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
   }
 
+  /** Whether `collection` has the `town` field. A release imported before it does not, and finds nothing by town. */
+  private async keepsTowns(collection: string, signal?: AbortSignal): Promise<boolean> {
+    if (this.townsIn?.collection !== collection) {
+      const index = await this.guarded('town field', () => this.driver.getIndex(collection), signal) as { fields?: Array<{ name: string }> }
+      this.townsIn = { collection, kept: !!index.fields?.some(field => field.name === 'town') }
+    }
+    return this.townsIn.kept
+  }
+
   async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
     const collection = this.requireActive()
     const prepared = hypotheses.map((h) => {
@@ -539,7 +560,8 @@ export class TypesenseStreetIndex implements StreetIndex {
         : { h, tokens }
       return { h, tokens, hint, engine }
     })
-    const searchable = prepared.filter(p => p.tokens.length || p.h.categories?.length)
+    const towns = prepared.some(p => p.h.town !== undefined) && await this.keepsTowns(collection, options.signal)
+    const searchable = prepared.filter(p => (p.tokens.length || p.h.categories?.length) && (p.h.town === undefined || towns))
     if (!searchable.length) return hypotheses.map(() => [])
 
     // Build one multi-search request per keystroke. When a hypothesis requests
@@ -736,6 +758,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const hit of hits) {
       const _meta = hit._meta
       const document = fromEngine(hit)
+      if (h.town !== undefined && !isInTown(document, h.town)) continue
       // Fast path: Typesense's `text_match_info` tells us when every token
       // matched with zero typos (typo_prefix_score === 0 for exact, or <= 1
       // when prefix is enabled and all tokens matched). Otherwise compute the
@@ -790,7 +813,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       index: collection,
       q: '*',
       query_by: 'name',
-      exclude_fields: 'cell',
+      exclude_fields: 'cell,town',
       limit: ids.length,
       filter_by: `id:=[${ids.map(id => `\`${id}\``).join(',')}]`,
     }], signal), options.signal)
@@ -816,7 +839,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       index: collection,
       q: '*',
       query_by: 'name',
-      exclude_fields: 'cell',
+      exclude_fields: 'cell,town',
       limit,
       sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
       filter_by: [

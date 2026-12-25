@@ -137,6 +137,42 @@ describe('suggest pipeline (#53)', () => {
     expect((await find({}))[0]!.id).toBe(`mhq:address:${us!.id}:1600`)
   })
 
+  it('via verdi 5 milano: the street in Milan, among a province full of them (#273)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const via = (id: string, name: string, localities: string[], importance: number) => ({ ...base, id, name, name_alt: [], country: 'IT', locality: localities.map(l => l.toLowerCase()), region: [], postcodes: [], importance, display: { street: name, locality: localities[0]! } })
+    const italy = new MemoryStreetIndex()
+    await italy.createRelease('italy')
+    await italy.import('italy', [
+      ...Array.from({ length: 40 }, (_, i) => via(String(9100 + i), 'via verdi', [`Comune${i}`, 'Milano'], 600_000 + i)),
+      ...Array.from({ length: 40 }, (_, i) => via(String(9200 + i), 'via milano', [`Comune${i}`, 'Milano'], 600_000 + i)),
+      via('9001', 'via giuseppe verdi', ['Milano'], 500_000),
+      via('9002', 'via torino', ['Milano'], 700_000),
+    ])
+    await italy.activate('italy')
+    const asked: Array<string | undefined> = []
+    const search = italy.search.bind(italy)
+    italy.search = (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.town))
+      return search(hypotheses, options)
+    }
+    const find = async (q: string) => {
+      asked.length = 0
+      const { body, degraded } = await suggest({ q, params: params({ countries: ['IT'] }) }, { index: italy, store: null, attribution }, CONFIG)
+      expect(degraded).toBe(q.includes('5'))
+      return body.results.map(r => r.id)
+    }
+    expect((await find('via verdi 5 milano'))[0]).toBe('mhq:street:9001')
+    expect((await find('via verdi milano'))[0]).toBe('mhq:street:9001')
+    // The town still being typed.
+    expect((await find('via verdi mila'))[0]).toBe('mhq:street:9001')
+    // A street called after the town is one of many, and the town is not asked for.
+    expect(await find('via milano')).not.toContain('mhq:street:9002')
+    expect(asked.filter(Boolean)).toEqual([])
+    // Nor when the first search has a street of the town.
+    expect((await find('via torino milano'))[0]).toBe('mhq:street:9002')
+    expect(asked.filter(Boolean)).toEqual([])
+  })
+
   it('plein den haag: the square called just Plein, among all that end in plein (#267)', async () => {
     const squares = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!

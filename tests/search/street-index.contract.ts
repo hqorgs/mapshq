@@ -108,6 +108,27 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(await index.nearest({ point: { lat: 40.0, lng: -40.0 }, maxMeters: 50_000 })).toEqual([])
     })
 
+    it('finds only streets of the town itself when asked for one, not of the towns that list it (#273)', async () => {
+      const verdi = (id: string, name: string, locality: string[], importance: number): StreetDocument =>
+        ({ id, kind: 'street', name, locality, country: 'IT', location: { lat: 45.46, lng: 9.19 }, importance })
+      await index.createRelease('towns')
+      await index.import('towns', [
+        ...Array.from({ length: 60 }, (_, i) => verdi(String(100 + i), 'via verdi', [`comune ${i}`, 'milano'], 5000 + i)),
+        verdi('200', 'via giuseppe verdi', ['milano'], 10),
+        verdi('201', 'via cavour', ['milano'], 9000),
+        { ...verdi('202', 'verdi', ['milano'], 9000), kind: 'place' },
+      ])
+      await index.activate('towns')
+      const [found, prefix, nowhere] = await index.search([
+        { text: 'via verdi', town: 'milano', fields: ['name', 'name_alt'], prefix: false, typos: false, countries: ['IT'], limit: 20 },
+        { text: 'via ver', town: 'milano', limit: 20 },
+        { text: 'via verdi', town: 'mila', limit: 20 },
+      ])
+      expect(ids(found)).toEqual(['200'])
+      expect(ids(prefix)).toEqual(['200'])
+      expect(nowhere).toEqual([])
+    })
+
     it('gets documents by id in the order asked, leaving out ids it does not have', async () => {
       expect((await index.get(['8', '404', '1'])).map(d => d.id)).toEqual(['8', '1'])
       expect((await index.get(['7']))[0]).toMatchObject({ name: 'rue de rivoli', country: 'FR', location: { lat: 48.8606, lng: 2.3376 } })

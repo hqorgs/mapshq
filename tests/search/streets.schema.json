@@ -17,6 +17,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -27,6 +28,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -37,6 +39,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -47,6 +50,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -57,6 +61,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -67,6 +72,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -77,6 +83,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -87,6 +94,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": true,
       "locale": ""
     },
     {
@@ -97,6 +105,18 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
+      "locale": ""
+    },
+    {
+      "name": "town",
+      "type": "int32",
+      "index": true,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -107,6 +127,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": true,
       "locale": ""
     },
     {
@@ -117,6 +138,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": true,
       "locale": ""
     },
     {
@@ -127,6 +149,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": true,
       "locale": ""
     },
     {
@@ -137,6 +160,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -147,6 +171,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -157,6 +182,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -167,6 +193,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -177,6 +204,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -187,6 +215,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -197,6 +226,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -207,6 +237,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -217,6 +248,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": true,
       "locale": ""
     },
     {
@@ -227,6 +259,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -237,6 +270,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -247,6 +281,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     },
     {
@@ -257,6 +292,7 @@
       "facet": false,
       "infix": false,
       "stem": false,
+      "sort": false,
       "locale": ""
     }
   ]

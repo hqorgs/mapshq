@@ -1,5 +1,5 @@
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
-import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 
 const TOKEN_SEP = /[\s\-/'.,]+/
 
@@ -488,6 +488,7 @@ export class MemoryStreetIndex implements StreetIndex {
       const doc = entry.doc
       if (countries && !countries.includes(doc.country)) continue
       if (kinds && !kinds.includes(doc.kind)) continue
+      if (h.town !== undefined && !isInTown(doc, h.town)) continue
       if (categories) {
         const docCats = doc.categories
         if (!docCats || !categories.some(c => docCats.includes(c))) continue

@@ -1,7 +1,7 @@
 import type { StreetDocument, StreetHypothesis } from '../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
 import { useSearchEngine } from '@stacksjs/search-engine'
-import { collectionName, TypesenseStreetIndex } from '../../app/Search/TypesenseStreetIndex'
+import { collectionName, STREET_COLLECTION_SCHEMA, toEngine, TypesenseStreetIndex } from '../../app/Search/TypesenseStreetIndex'
 import fixture from './streets.schema.json'
 import { streetIndexContract } from './street-index.contract'
 
@@ -24,7 +24,7 @@ if (reachable) {
       const adapter = new TypesenseStreetIndex(driver)
       await adapter.createRelease('schema-snapshot')
       const live = await driver.getIndex(collectionName('schema-snapshot')) as unknown as Record<string, any>
-      const pick = (f: Record<string, any>) => ({ name: f.name, type: f.type, index: f.index, optional: f.optional, facet: f.facet, infix: f.infix, stem: f.stem, locale: f.locale })
+      const pick = (f: Record<string, any>) => ({ name: f.name, type: f.type, index: f.index, optional: f.optional, facet: f.facet, infix: f.infix, stem: f.stem, sort: f.sort, locale: f.locale })
       expect({
         default_sorting_field: live.default_sorting_field,
         token_separators: live.token_separators,
@@ -32,6 +32,21 @@ if (reachable) {
         fields: live.fields.map(pick),
       }).toEqual(fixture)
       await adapter.drop('schema-snapshot')
+    })
+
+    it('finds nothing by town, and everything else, in a release imported before streets had one (#273)', async () => {
+      const name = collectionName('no-towns')
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === name) await driver.deleteIndex(index.name)
+      }
+      await driver.createIndex(name, { schema: { ...STREET_COLLECTION_SCHEMA, fields: STREET_COLLECTION_SCHEMA.fields.filter(f => f.name !== 'town') } })
+      const adapter = new TypesenseStreetIndex(driver, { release: 'no-towns' })
+      await driver.importDocuments(name, [toEngine({ id: '1', kind: 'street', name: 'via verdi', locality: ['milano'], country: 'IT', location: { lat: 45.5, lng: 9.2 }, importance: 1 })], { action: 'create' })
+      const [plain, town] = await adapter.search([{ text: 'via verdi' }, { text: 'via verdi', town: 'milano' }])
+      expect(plain!.map(h => h.document.id)).toEqual(['1'])
+      expect(town).toEqual([])
+      expect((await adapter.search([{ text: 'via verdi', town: 'milano' }]))).toEqual([[]])
+      await driver.deleteIndex(name)
     })
 
     it('filters by country although country is not a facet', async () => {

@@ -16,7 +16,7 @@
 
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
 import { buildDocFieldTokens, fieldsFromMask, fieldsMaskOf, SCORE_OUT, scoreFieldTokens, tokenize, typoBudget } from './MemoryStreetIndex'
-import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexTimeoutError, IndexUnavailableError, STREET_FIELDS } from './StreetIndex'
+import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexTimeoutError, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 
 export interface ZigSearchStreetIndexConfig {
   url: string
@@ -376,7 +376,8 @@ export class ZigSearchStreetIndex implements StreetIndex {
     const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token))
     const wantPrefix = h.prefix !== false
     const limit = h.limit ?? 30
-    const candidateLimit = Math.min(250, Math.max(limit * 4, 60))
+    // The engine cannot filter by the first locality, so a town is picked from as many candidates as it gives.
+    const candidateLimit = h.town !== undefined ? 250 : Math.min(250, Math.max(limit * 4, 60))
 
     const filterParts: string[] = []
     if (h.countries?.length)
@@ -431,6 +432,8 @@ export class ZigSearchStreetIndex implements StreetIndex {
         if (h.categories?.length && !doc.categories?.some(c => h.categories!.includes(c)))
           continue
         if (h.bbox && !inBbox(doc, h.bbox))
+          continue
+        if (h.town !== undefined && !isInTown(doc, h.town))
           continue
         const distanceMeters = h.proximity ? haversineMeters(h.proximity, doc.location) : undefined
         if (distanceMeters !== undefined && h.radiusMeters !== undefined && distanceMeters > h.radiusMeters)
