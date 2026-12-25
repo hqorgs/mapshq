@@ -77,6 +77,17 @@ project: it is public, so it must not be `BUGHQ_KEY`. Production and staging pag
 input is never captured, and clicks and console output are not recorded, since a suggestion's button
 is an address. Unset, no page loads anything.
 
+Both BugHQ keys below are encrypted in `.env.production`. To replace one, create another on the machine
+that runs BugHQ, deploy MapsHQ with it, then end the old one:
+
+```bash
+./buddy project:token <BUGHQ_PROJECT_ID> --scope browser --name "MapsHQ pages" --out <file>
+./buddy project:token <BUGHQ_PROJECT_ID> --scope browser --list
+./buddy project:token <BUGHQ_PROJECT_ID> --scope browser --revoke <id>
+```
+
+`--scope upload` does the same for `BUGHQ_UPLOAD_TOKEN`.
+
 Web UIs report caught client errors through `reportError()` (`resources/functions/reportError.ts`) to `POST /api/client-errors` (`app/Actions/ClientErrorReportAction.ts`), which forwards into `report()` server-side so no BugHQ ingest key is exposed to browsers and marketing pages pay zero third-party SDK weight.
 
 - **Noise filtering (`app/Support/browserErrors.ts`):** drops browser-extension stack traces (`chrome-extension://`, `moz-extension://`, `safari-extension://`), `AbortError` from cancelled typeahead requests, `ResizeObserver loop`, and opaque `Script error.`.
