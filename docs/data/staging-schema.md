@@ -63,6 +63,7 @@ Applied at staging, counted per source in the report and the job log:
 | `retired` | `retired` is true |
 | `outside_country` | No coordinates, or the point is outside every bounding box of the country |
 | `no_street_or_locality` | Street and locality are both empty |
+| `nameless_street` | The register's words for a street without a name (`CALLE NINGUNO` in Mexico, `SourceMapping.namelessStreets`) |
 
 A row with no street but a locality is kept: that is how villages without street names are
 addressed (#34).

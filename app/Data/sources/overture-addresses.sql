@@ -32,6 +32,9 @@
 --
 -- Portugal has `N 11` (número) in 4,526 rows for number 11 (#294).
 --
+-- Mexico's register writes `OTRO` (other) or `SIN REFERENCIA` for a street type it has none for:
+-- `OTRO CARRETERA NACIONAL` is Carretera Nacional (#302).
+--
 -- Toronto's numbers with a letter or a fraction were decimals once: `624.0 A` is 624 A, `345.0 1/2` is
 -- 345 1/2 (#292).
 --
@@ -65,6 +68,7 @@ SELECT
   nullif(trim(postal_city), '') AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
+    WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
     ELSE nullif(trim(street), '') END AS street,
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL

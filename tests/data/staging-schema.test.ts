@@ -99,13 +99,30 @@ describe('staging schema (#21)', () => {
     expect(row!.inside).toBe(true) // Réunion
   })
 
+  it('leaves out a Mexican street called "none", and keeps its postcode (production: "Calle Ninguno 5", #302)', async () => {
+    const file = join(root, 'overture-mx.parquet')
+    const at = (id: string, street: string): Row => [id, 'MX', street, '5', ['Chihuahua', 'Delicias'], 'mx/test', -105.47, 28.19]
+    await writeOverture(file, [
+      at('m1', 'CALLE NINGUNO'), at('m2', 'OTRO SIN REFERENCIA'), at('m3', 'RASGO ARROYO'), at('m4', 'CALLE SN'), at('m5', 'PEATONAL CERRADA NINGUNO'),
+      at('m6', 'OTRO CARRETERA NACIONAL'), at('m7', 'CALLE NO REELECCIÓN'), at('m8', 'CIRCUITO SN ANTONIO'),
+    ])
+    const dir = join(root, 'build-nameless')
+    const mx = { ...mapping, sourceSlugs: () => [{ pattern: 'mx/*', slug: 'overture-mx' }] }
+    const { report } = await stageCountry({ ...base, mapping: mx, country: 'MX', buildDir: dir, input: file })
+    expect(report.dropped.nameless_street).toBe(5)
+    const streets = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM '${stagedFile(dir, 'MX', 'overture-addresses')}' ORDER BY source_id`))
+    expect(streets.map(row => row.street)).toEqual(['CARRETERA NACIONAL', 'CALLE NO REELECCIÓN', 'CIRCUITO SN ANTONIO'])
+    const codes = await Array.fromAsync(duckdbRows<{ code: string, locality: string, region: string, source_slug: string }>(`SELECT code, locality, region, source_slug FROM read_parquet('${report.postcodes!.file}', hive_partitioning = false)`))
+    expect(codes).toEqual([{ code: '75001', locality: 'Delicias', region: 'Chihuahua', source_slug: 'overture-mx' }])
+  })
+
   it('stages one country with the filters applied and counted', async () => {
     const dir = join(root, 'build-a')
     const { report, skipped } = await stageCountry({ ...base, buildDir: dir, input })
     expect(skipped).toBe(false)
     expect(report.rowsBefore).toBe(7)
     expect(report.rowsStaged).toBe(4)
-    expect(report.dropped).toEqual({ blocked: 1, retired: 0, outside_country: 1, no_street_or_locality: 1 })
+    expect(report.dropped).toEqual({ blocked: 1, retired: 0, outside_country: 1, no_street_or_locality: 1, nameless_street: 0 })
     expect(report.sources).toEqual({ 'overture-fr': 4 })
     expect(report.schemaVersion).toBe('2.0.0.post3')
 

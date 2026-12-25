@@ -23,7 +23,7 @@
 {"q":"14-b calle seminario cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:5233688361648726903:14-B"}
 {"q":"65 calle república del salvador cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:4313216026067818750:65"}
 {"q":"50 calle río atoyac cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:616935557840259963:50"}
-{"q":"8 calle ninguno cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:5853161842682042573:8"}
+{"q":"calle hidalgo 20 tapachula","class":"clean","country":"MX","countries":["MX"],"expectText":"Calle Hidalgo 20, 30796 Tapachula","asWritten":true}
 {"q":"26 calle juan a. de la fuente cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:6968934305657114670:26"}
 {"q":"11 calle callejón nezahualcóyotl cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:7176446957695789184:11"}
 {"q":"17 calle turín cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:4989643265171596869:17"}
@@ -36,7 +36,7 @@
 {"q":"50-c calle atlixco cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:3887390367446190082:50-C"}
 {"q":"44 avenida insurgentes centro cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:2650196749052655698:44"}
 {"q":"10 calle serapio rendón cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:997286706301693871:10"}
-{"q":"21 rasgo glorieta cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:260240844862947670:21"}
+{"q":"avenida central oriente 500 tuxtla gutiérrez","class":"clean","country":"MX","countries":["MX"],"expectText":"Avenida Central Oriente 500, 29","asWritten":true}
 {"q":"87 calle tláloc miguel hidalgo","class":"clean","country":"MX","expectId":"mhq:address:7808965781856171128:87"}
 {"q":"22 calle uruapan cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:4892581332141151378:22"}
 {"q":"419 avenida campeche cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:2906383548357353705:419"}

@@ -28,9 +28,10 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * record's only address level is its region, not its city, #22; 5: `Unincorporated` is no city, #236;
  * 6: a Canadian number without its `.0`, #292, and an
  * Estonian small place as the street, #293; 7: a Portuguese number without its `N`, #294;
- * 8: the US Virgin Islands are inside the US, #28).
+ * 8: the US Virgin Islands are inside the US, #28;
+ * 9: no street called "none" in Mexico, Portugal, Spain and Finland, #302).
  */
-export const STAGING_VERSION = 8
+export const STAGING_VERSION = 9
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -73,11 +74,11 @@ export function renderMappingSql(sql: string, vars: { input: string, country: st
 }
 
 /** Why a row is not staged, in the order the reasons are tested. */
-export const DROP_REASONS = ['blocked', 'retired', 'outside_country', 'no_street_or_locality'] as const
+export const DROP_REASONS = ['blocked', 'retired', 'outside_country', 'no_street_or_locality', 'nameless_street'] as const
 export type DropReason = typeof DROP_REASONS[number]
 
 /** Reasons decided in SQL; `blocked` is decided per source key from the slug. */
-const ROW_REASONS = ['retired', 'outside_country', 'no_street_or_locality'] as const
+const ROW_REASONS = ['retired', 'outside_country', 'no_street_or_locality', 'nameless_street'] as const
 
 const blank = (col: string): string => `(${col} IS NULL OR trim(${col}) = '')`
 
@@ -94,7 +95,7 @@ const NAME_COLUMNS = ['street', 'street_alt', 'locality', 'postal_city'] as cons
 const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN ${col} END AS ${col}`
 
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
-export function classifiedSql(mappingSql: string, country: string): string {
+export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {
   return `WITH raw AS (
 ${mappingSql.trim().replace(/;\s*$/, '')}
 ), mapped AS (
@@ -105,7 +106,8 @@ SELECT
   CASE
     WHEN m.retired THEN 'retired'
     WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'
-    WHEN ${blank('m.street')} AND ${blank('m.locality')} AND ${blank('m.postal_city')} THEN 'no_street_or_locality'
+    WHEN ${blank('m.street')} AND ${blank('m.locality')} AND ${blank('m.postal_city')} THEN 'no_street_or_locality'${nameless ? `
+    WHEN regexp_matches(upper(trim(m.street)), ${quoteSql(nameless)}) THEN 'nameless_street'` : ''}
   END AS drop_reason
 FROM mapped m`
 }
@@ -117,6 +119,7 @@ export interface SourceKeyCount {
   retired: number
   outside_country: number
   no_street_or_locality: number
+  nameless_street: number
   bad_placement: number
 }
 
@@ -253,12 +256,13 @@ export interface StagedPostcodes {
 export async function stagePostcodes(options: { buildDir: string, mapping: SourceMapping, country: string, input: string, blockedSlugs: readonly string[] }): Promise<StagedPostcodes> {
   const { mapping, country, input } = options
   const spec = mapping.postcodes
+  const s3 = input.startsWith('s3://')
   if (!spec)
     throw new SourceMappingError(`${mapping.name} has no unit postcodes`)
-  const described = await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(input)})`, false)
+  const described = await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(input)})`, s3)
   assertColumns(described, spec.inputColumns, { allowExtra: true, what: `${mapping.name} postcodes input` })
   const sql = renderMappingSql(readMappingSql(`${mapping.name}-postcodes`), { input, country }).trim().replace(/;\s*$/, '')
-  const mapped = await rows<DescribedColumn>(`DESCRIBE ${sql}`, false)
+  const mapped = await rows<DescribedColumn>(`DESCRIBE ${sql}`, s3)
   const mappedColumns = Object.fromEntries(Object.entries(STAGED_POSTCODE_COLUMNS).filter(([name]) => name !== 'source_slug'))
   assertColumns(mapped, { source_key: 'VARCHAR', ...mappedColumns }, { what: `${mapping.name}-postcodes mapping` })
 
@@ -269,7 +273,7 @@ export async function stagePostcodes(options: { buildDir: string, mapping: Sourc
 FROM (${sql}) m`
   const counts = (await rows<{ source_key: string | null, rows: number, kept: number, no_code: number, outside_country: number }>(
     `SELECT source_key, count(*) AS rows, count(*) FILTER (WHERE drop_reason IS NULL) AS kept, count(*) FILTER (WHERE drop_reason = 'no_code') AS no_code, count(*) FILTER (WHERE drop_reason = 'outside_country') AS outside_country FROM (${classified}) GROUP BY source_key ORDER BY source_key`,
-    false,
+    s3,
   )).map(c => ({ ...c, rows: Number(c.rows), kept: Number(c.kept), no_code: Number(c.no_code), outside_country: Number(c.outside_country), slug: resolveSourceSlug(mapping.sourceSlugs(country), c.source_key) }))
   const unknown = counts.filter(c => c.slug === undefined)
   if (unknown.length > 0)
@@ -291,7 +295,7 @@ FROM (${sql}) m`
   JOIN slugs s USING (source_key)
   WHERE c.drop_reason IS NULL
   ORDER BY code, source_slug, lat, lon
-) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
+) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`, { s3 })
     // The path's `country=CC` is not a column of the file.
     assertColumns(await rows<DescribedColumn>(`DESCRIBE SELECT * FROM read_parquet(${quoteSql(tmp)}, hive_partitioning = false)`, false), STAGED_POSTCODE_COLUMNS, { what: 'staged postcodes' })
     renameSync(tmp, out)
@@ -359,7 +363,7 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
   assertColumns(mappedColumns, { source_key: 'VARCHAR' }, { allowExtra: true, what: `${mapping.name} mapping` })
   assertStagingColumns([{ column_name: 'source_slug', column_type: 'VARCHAR' }, ...mappedColumns.filter(c => c.column_name !== 'source_key')])
 
-  const classified = classifiedSql(mappingSql, country)
+  const classified = classifiedSql(mappingSql, country, mapping.namelessStreets?.[country])
 
   await progress(20, `${country}: counting rows per source`)
   const counts = (await rows<SourceKeyCount>(countsSql(classified), s3)).map(c => ({
@@ -405,14 +409,14 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
   }
 
   let postcodes: StagedPostcodes | undefined
-  if (mapping.postcodes) {
+  if (mapping.postcodes && (mapping.postcodes.countries?.includes(country) ?? true)) {
     await progress(80, `${country}: staging unit postcodes`)
     postcodes = await stagePostcodes({ buildDir, mapping, country, input: mapping.postcodes.input(input), blockedSlugs: options.blockedSlugs })
   }
 
   await progress(90, `${country}: checksumming`)
   const blockedRows = resolved.filter(c => blocked.has(c.slug!)).reduce((s, c) => s + c.rows, 0)
-  const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, no_street_or_locality: 0 }
+  const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, no_street_or_locality: 0, nameless_street: 0 }
   for (const c of staged) {
     for (const r of ROW_REASONS) dropped[r] += c[r]
   }

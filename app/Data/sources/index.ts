@@ -57,12 +57,20 @@ export interface SourceMapping {
    */
   checkSchemaVersion?: (metadata: Readonly<Record<string, string>>) => string
   /**
+   * Per country, what the register writes for a street without a name: a
+   * regular expression on the mapped street in capitals. Such a row is not
+   * staged, since a number on a street called "none" finds no house (#302).
+   */
+  namelessStreets?: Readonly<Record<string, string>>
+  /**
    * Unit postcodes the source publishes on their own, staged beside its rows
    * by `app/Data/sources/<name>-postcodes.sql` (`source_key`, then the
    * `STAGED_POSTCODE_COLUMNS` but `source_slug`). `input` is the file next to
    * the staged input; slugs come from the same `sourceSlugs` rules.
    */
   postcodes?: {
+    /** Only these countries; every country the mapping covers when left out. */
+    countries?: readonly string[]
     input: (stagedInput: string) => string
     inputColumns: Readonly<Record<string, string>>
   }
@@ -134,6 +142,16 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     },
     sourceSlugs: country => OVERTURE_DATASETS[country.toUpperCase()] ?? [],
     checkSchemaVersion: checkOvertureSchemaVersion,
+    // Mexico: `CALLE NINGUNO`, `PRIVADA SIN NOMBRE`, `CALLE SN`; `RASGO ARROYO` is a feature (here a stream), not a street.
+    namelessStreets: {
+      MX: '^(\\S+ ){0,2}(NINGUN[OA]|SIN NOMBRE|SIN REFERENCIA|NO DISPONIBLE|NO APLICA)$|^(CALLE|AVENIDA|PRIVADA|CERRADA|ANDADOR|CALLEJÓN|CIRCUITO|CAMINO|RETORNO|PEATONAL) S/?N$|^RASGO ',
+    },
+    // Of Mexico's 20,705 postcodes, 1,458 are only on addresses without a street name (2026-11-18.0).
+    postcodes: {
+      countries: ['MX'],
+      input: staged => staged,
+      inputColumns: { country: 'VARCHAR', postcode: 'VARCHAR', address_levels: 'STRUCT', sources: 'STRUCT', bbox: 'STRUCT' },
+    },
   },
   'os-open-names': {
     name: 'os-open-names',
