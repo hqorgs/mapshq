@@ -28,7 +28,7 @@ attribution output and the coverage page all need one list of sources to agree o
    `approved`, approved with conditions → `conditional`, blocked → `blocked`, needs counsel →
    `pending`. The test reads the licence review and fails if a status drifts.
 3. **Overture is the primary address feed**, admitted source by source. Blocked Overture sources
-   (Michigan counties S06, unread US local sources S07, Yukon S10, Portugal S21)
+   (Michigan counties S06, US local sources S54 to S59, Yukon S10, Portugal S21)
    stay in the matrix as `blockedSources` so staging can filter their rows out; they are never a
    tier source.
 4. **Germany is recorded per Land.** Overture has sources for 15 Länder and none for Bavaria, which
@@ -165,7 +165,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-us-ca-fl-public-record` | S04 | overture | address | LicenseRef-US-State-PD-Judicial | conditional | County address data from California counties and the Florida Department of Revenue |
 | `overture-us-mn` | S05 | overture | address | LicenseRef-MnGeo-Disclaimer | conditional | MnGeo |
 | `overture-us-mi-counties` | S06 | overture | address | LicenseRef-MI-County-Licence | blocked | Reproduced with permission granted by Allegan, Kent and Muskegon counties |
-| `overture-us-unread-local` | S07 | overture | address | Various local terms (not read) | blocked | Address data from Colorado, Oregon, Oakland County MI, Mississippi MARIS and DeSoto County, New York City and Carson City NV |
+| `overture-us-unread-local` | S54 to S59 | overture | address | Various local terms, not accepted | blocked | Address data from Colorado, Oregon, Oakland County MI, Mississippi MARIS and DeSoto County, New York City and Carson City NV |
 | `nad-us` | S33 | nad | address | LicenseRef-USGov-PD | conditional | National Address Database (NAD) from the U.S. Department of Transportation |
 | `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line® |
 | `overture-ca-statcan` | S08 | overture | address | LicenseRef-StatCan-Open-Licence | conditional | Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product. |

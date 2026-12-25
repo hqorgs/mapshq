@@ -41,8 +41,8 @@ Headline decisions:
    and the US NAD carries a mailing-list prohibition. The bigger open question is the reverse: our
    own "temporary use" terms may conflict with CC BY 4.0's ban on extra restrictions. That is
    question 3 for counsel.
-5. Blocked: Michigan county sources (Kent, Allegan, Muskegon), US local sources whose terms could
-   not be read, Yukon, Portugal (no licence found), Northern Ireland postcodes,
+5. Blocked: Michigan county sources (Kent, Allegan, Muskegon), US local sources whose own
+   terms the owner has not accepted (S54 to S59), Yukon, Portugal (no licence found), Northern Ireland postcodes,
    Overture divisions and the other ODbL Overture themes for the search index.
 
 ## Status definitions and columns
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S53) are stable so ingest issues can cite them.
+Row ids (S01 to S59) are stable so ingest issues can cite them.
 
 ### Overture addresses: North America
 
@@ -74,10 +74,16 @@ Row ids (S01 to S53) are stable so ingest issues can cite them.
 | S04 | US California (most counties) and Florida (most counties, Florida Department of Revenue files), "public domain by judicial interpretation / decision" per Overture, citing the Harvard state copyright resource | Public domain claim, not a licence. Proposed `LicenseRef-US-State-PD-Judicial` | Courtesy credit by county name (Overture's line, e.g. "Bradford County data from Florida Department of Revenue"). Response | Yes, if the public-domain reading holds. **Interpretation:** Overture relies on case law that county GIS data in these states is a public record without copyright; I did not read the cases | Yes, if the reading holds | Approved with conditions (counsel question 6) |
 | S05 | US Minnesota (MnGeo) | No licence; MnGeo disclaimer. Proposed `LicenseRef-MnGeo-Disclaimer` | Courtesy credit "MnGeo". When data is shared, the sharer is responsible for including "appropriate content, limitation, warranty and liability information": carry the MnGeo disclaimer in docs and customer terms | Yes: users may use the data "for any purpose" | Yes, with the disclaimer passed on | Approved with conditions |
 | S06 | US Michigan county licences: Allegan, Kent, Muskegon | County licence agreements. Proposed `LicenseRef-MI-County-Licence` | "Reproduced with permission granted by …" notice on any derivative work | Unclear. The Muskegon agreement (read) grants a "non-exclusive, limited, and revocable" licence, says "only the County and its agents shall have the right to alter … or otherwise modify the Data", requires indemnity for any third party's use of derivative works, and requires its disclaimer in every downstream use agreement. Kent and Allegan pages returned 403; Overture names them the same kind of "geospatial data license agreement" | No reliable answer: revocable, and modification is reserved to the county | Blocked |
-| S07 | US local sources with their own terms that could not be read: Colorado ("public data", no link), Oregon GeoHub terms (page did not render), Oakland County MI, Mississippi MARIS and DeSoto County, New York City Open Data terms, Carson City NV | Various | Unknown | Unknown | Unknown | Blocked (unread; cheap to unblock: read each page and add a row) |
+| S07 | US local sources with their own terms, unread on 2026-12-01 | Split on 2026-12-25 into S54 to S59, when all but New York City's terms were read | | | | See S54 to S59 |
+| S54 | US Colorado, statewide address points (Governor's Office of Information Technology) | Publisher's own terms, not public domain as Overture and OpenAddresses say. Proposed `LicenseRef-Colorado-OIT` | "State of Colorado Public addresses were accessed on [DATE] from https://gis.colorado.gov/public/rest/services/Address_and_Parcel", in the application's documentation | Yes for applications, subscriptions included: "Commercial use of the data is allowed so long as the State of Colorado is attributed" | Unclear. "Resale of this data is strictly forbidden", which it explains as downloading, repackaging and reselling the service. Whether a customer's stored results or a bulk export count is not said | Blocked (read; needs an answer from the publisher or counsel question 9) |
+| S55 | US Oregon, address points (GEOHub) | GEOHub Terms of Use, version 1.0. Proposed `LicenseRef-Oregon-GEOHub` | None required. Courtesy credit to the State of Oregon | Yes: "Use of the data, including for any commercial purpose, must not violate applicable laws or regulations". No release agreement is needed | Not named; no restriction found | Blocked (read, nothing found against it; owner to accept) |
+| S56 | US Michigan, Oakland County | Open Data Terms of Use Agreement. Proposed `LicenseRef-Oakland-County-Open-Data` | None in the agreement; OpenAddresses marks a credit as required | Yes: users may "copy, modify, translate, adapt, distribute, sort, search, and reuse" the data for any lawful purpose | Yes, under the same sentence | Blocked (read; use accepts a duty to indemnify and defend the County, so the owner must accept it) |
+| S57 | US Mississippi: MARIS, and county layers (DeSoto read) | MARIS parcel data: disclaimer only. County address points and DeSoto: no licence found | None found | MARIS parcel data: "There are no restrictions on the use of this data distributed by MARIS." County address points: no statement | As left | Blocked (which MARIS layer Overture's points come from is not confirmed, and DeSoto publishes no terms to back Overture's "no commercial usage restrictions") |
+| S58 | US New York City address points | NYC Open Data Terms of Use, **not read** (403). Admin Code § 23-502(d), read in an unofficial copy, says public data sets are available without a licence requirement or restrictions on their use | The City may require source, version and modifications to be named | Likely, by the Admin Code | Likely, by the Admin Code | Blocked (terms unread: needs a person with a browser) |
+| S59 | US Nevada, Carson City | Conditions on the dataset, no express grant | Must be "conspicuously credited to Carson City", with a notice that the City does not answer for its accuracy and that changes were made without it | Neither granted nor refused | Neither granted nor refused | Blocked (read; no grant, and use accepts a duty to indemnify the City with attorney's fees) |
 | S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
 | S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
-| S10 | Canada, Yukon | Open Government Licence – Yukon. Page returned 403; not read | Unknown | Unknown | Unknown | Blocked (unread) |
+| S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
 | S11 | Mexico, INEGI | INEGI Términos de Libre Uso. Proposed `LicenseRef-INEGI-Libre-Uso` | Must credit INEGI as author and, where technically possible, "Fuente: INEGI, *product*" with the update date (Overture's credit names "Censos Económicos"). Must tell the end user about any analysis or transformation and not present it as INEGI's. Copies must not alter or remove INEGI's metadata. Response (credit and a "transformed by MapsHQ" note), docs | Yes: commercial exploitation "as an input to generate other products or services" is expressly allowed | Yes; credit and transformation notice should travel. INEGI may change the terms at any time; disputes go to Mexico City federal courts | Approved with conditions |
 
 ### Overture addresses: Europe (including Greenland and the Faroe Islands)
@@ -377,7 +383,7 @@ Mitigations and fallback:
 
 | Issue | Rows it may use | Notes |
 |---|---|---|
-| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S07 blocked; NAD mailing-list rule into #87 |
+| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
 | #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row; S21 blocked |
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
@@ -412,6 +418,8 @@ Mitigations and fallback:
    cover these counties.)
 8. **Spain.** Is a per-result credit in the API response plus a customer obligation to display it
    enough for IGN's requirement that the credit be "visible together with the data"?
+9. **Colorado (S54).** Does letting a customer store results, or export a batch of geocoded
+   addresses, count as the resale that the State's terms forbid?
 
 ## Sources read (2026-12-01)
 
@@ -509,9 +517,22 @@ IP geolocation (S44 to S47; read 2026-12-01, IP2Location's terms re-read 2026-12
 - DB-IP Lite overview and licence: https://db-ip.com/db/lite.php
 - CC BY-SA 4.0 legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
 
+Read on 2026-12-25 for S54 to S59 and S10:
+
+- Colorado public addresses, feature service: https://www.arcgis.com/sharing/rest/content/items/5adef0b3cdce44c5925be0f6e2c0e3d7?f=json
+- Colorado, the file OpenAddresses takes (a warranty disclaimer only): https://www.arcgis.com/sharing/rest/content/items/b6e244650e7c472ba53667f19ee01181?f=json
+- Oregon address points: https://www.arcgis.com/sharing/rest/content/items/36a8e51b74cf4053ae2273f95006fc61?f=json
+- GEOHub Terms of Use: https://geohub.oregon.gov/pages/terms-of-use
+- Oakland County site addresses, with the agreement: https://www.arcgis.com/sharing/rest/content/items/32a0c4826b8f44bd9a33712320626ef3?f=json
+- MARIS cadastral disclaimer: https://maris.mississippi.edu/HTML/DATA/data_Cadastral/DataDisclaimer_2026.pdf
+- DeSoto County addresses (no licence stated): https://www.arcgis.com/sharing/rest/content/items/2715150d72044d0cbc9df442dd633dfa?f=json
+- New York City Admin Code § 23-502, unofficial copy: https://nycadmincode.readthedocs.io/t23/c05/index.html
+- Carson City addresses: https://www.arcgis.com/sharing/rest/content/items/9664c726767d4c16a86c919477c996c8?f=json
+- Yukon addresses: https://www.arcgis.com/sharing/rest/content/items/eddc69448d7b423b935bbde02799984e?f=json
+
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent
-and Allegan County licences (403), NYC Open Data terms, Oregon GeoHub terms, EUR-Lex text of Regulation (EU) 2023/138.
+and Allegan County licences (403), NYC Open Data terms, EUR-Lex text of Regulation (EU) 2023/138.
 Secondary sources used only for context: the LDBV open-data leaflet and netzpolitik.org's 2026
 report on the Munich appeal ruling (Bavaria), and data.europa.eu's note on the high-value datasets
 application date.

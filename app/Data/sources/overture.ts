@@ -42,11 +42,10 @@ export const OVERTURE_DATASETS: Readonly<Record<string, readonly SourceRule[]>> 
   MX: [
     { pattern: 'mx/countrywide', slug: 'overture-mx-inegi' },
   ],
-  // Licence rows S01-S07: county and city sources are named before the
+  // Licence rows S01-S06 and S54-S59: county and city sources are named before the
   // California and Florida catch-alls. Colorado, Oregon, Oakland County MI,
-  // New York City, Carson City NV and every Mississippi layer (MARIS, DeSoto
-  // and the county layers the licence review has not read) are blocked until
-  // their terms are read, and staging drops them.
+  // New York City, Carson City NV and every Mississippi layer are blocked
+  // until the owner accepts their terms, and staging drops them.
   US: [
     { pattern: 'National Address Database', slug: 'overture-us-nad' },
     { pattern: 'us/ca/los_angeles', slug: 'overture-us-public-domain' },

@@ -14,7 +14,7 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 | S04 | Overture US CA & FL public-record counties | `overture-us-ca-fl-public-record` | Approved with conditions | Counsel question 6 |
 | S05 | Overture US Minnesota (MnGeo) | `overture-us-mn` | Approved with conditions | Carry MnGeo disclaimer |
 | S06 | Michigan county licence agreements (Allegan, Kent, Muskegon) | `overture-us-mi-counties` | **Blocked** | Revocable / modification reserved; dropped at staging |
-| S07 | US local sources with unread terms (CO, OR, Oakland MI, MS, NYC, Carson City NV) | `overture-us-unread-local` | **Blocked** | Dropped at staging until terms are read and approved |
+| S54 to S59 | US local sources with their own terms (CO, OR, Oakland MI, MS, NYC, Carson City NV) | `overture-us-unread-local` | **Blocked** | Dropped at staging until the owner accepts their terms, read on 2026-12-25; New York City's are still unread |
 | S33 | USDOT National Address Database direct download | `nad-us` | Approved with conditions | Staged by `app/Data/sources/us-nad.sql` with `placement` and `retired` lifecycle columns |
 | S34 | US Census TIGER/Line ADDRFEAT ranges | `tiger-us` | Approved with conditions | Address ranges for interpolated fallback (#28), and the names of streets no address point names (#270) |
 | S35 | OpenAddresses US distributor | per-publisher row required | Approved with conditions | Never ingested under a blanket slug; each state/county needs its own licence row |
