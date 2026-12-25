@@ -72,7 +72,6 @@ const ENGINE_NOTES: Record<B2Engine, string> = {
   'typesense': 'Typesense',
   'sqlite': 'SQLite, whose memory is the whole process with the load generator',
   'sqlite-prefix': 'the index on disk, which corrects one mistake a word, whose memory is the whole process with the load generator',
-  'disk-first': 'the index on disk, with Typesense for the readings it finds nothing for; the memory is Typesense and the whole process with the load generator',
 }
 
 export default defineCommand((cli) => {
