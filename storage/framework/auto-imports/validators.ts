@@ -5,12 +5,16 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'ReleaseId': '../../../app/Validators/ReleaseId.ts',
+  'ThemeSlug': '../../../app/Validators/ThemeSlug.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
 } as const
 
 export interface ValidatorTypeMap {
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'ReleaseId': typeof import('../../../app/Validators/ReleaseId.ts')['default']
+  'ThemeSlug': typeof import('../../../app/Validators/ThemeSlug.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
 }
