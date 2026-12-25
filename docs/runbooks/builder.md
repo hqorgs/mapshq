@@ -20,7 +20,8 @@ sudo systemd-run --quiet --wait --pipe --collect -p WorkingDirectory=$R -p Envir
   -p Environment=PATH=/usr/local/bin:/usr/bin:/bin $R/buddy maps:build:remote --release 2026-11-18.0
 ```
 
-- `--countries FR,DE` builds some countries only (a trial; its gate compares only those).
+- `--countries FR,DE` builds some countries only: a trial. Its gate compares only those, and the
+  release is kept under `jobs/refused/` and never published, also when it passes.
 - `--spot` rents a Spot machine: about a third of the price, but AWS may take it back mid-build
   (the reaper then fails the build with "instance-terminated-no-capacity"). Full builds run on-demand.
 - `--commit <sha>` builds another commit than the one deployed.

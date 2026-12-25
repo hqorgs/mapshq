@@ -13,7 +13,7 @@ import { canonicalStreet } from '../../app/Search/CountryProfile'
 import { profileFor } from '../../app/Search/profiles'
 import { buildAddressStore } from '../../app/Search/tier2/build'
 import { fromDegrees } from '../../app/Search/tier2/codec'
-import { gateAndPublish } from '../../app/Data/Publish'
+import { countriesLeftOut, gateAndPublish } from '../../app/Data/Publish'
 import BuildArtifact from '../../app/Models/BuildArtifact'
 import CountryCoverage from '../../app/Models/CountryCoverage'
 import IndexBuild from '../../app/Models/IndexBuild'
@@ -40,14 +40,14 @@ afterAll(() => {
  * leaves it. Its documents are placeholders, so the relevance checks
  * (golden queries, coverage round trip) are left to `searchable`.
  */
-async function assembled(release: string, addressPoints: number) {
+async function assembled(release: string, addressPoints: number, country = 'LU') {
   const dir = join(root, release)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `streets-${shardOf('LU')}.jsonl`), '{"id":"1"}\n{"id":"2"}\n')
   await buildAddressStore([{ id: 6871826377820123061n, addresses: [{ houseNumber: '10', placement: 'rooftop', latE6: fromDegrees(49.6117), lngE6: fromDegrees(6.13), postcode: 'L-1660', source: 'overture-lu' }] }], { outDir: dir, shard: 'lu', release, verify: true })
   writeFileSync(join(dir, 'addr-lu.manifest.json'), JSON.stringify({ addresses: addressPoints }))
   const build = await IndexBuild.create({ release, status: 'emitting', startedAt: new Date().toISOString() })
-  await CountryCoverage.create({ index_build_id: build.id, country: 'LU', addressPoints, interpolated: 0, streets: 2, places: 0, postcodes: 0, level: 'rooftop', sources: JSON.stringify(['overture-lu']) })
+  await CountryCoverage.create({ index_build_id: build.id, country, addressPoints, interpolated: 0, streets: 2, places: 0, postcodes: 0, level: 'rooftop', sources: JSON.stringify(['overture-lu']) })
   return { dir, build }
 }
 
@@ -112,6 +112,22 @@ describe('gate and publish (#39, #40)', () => {
     const latest = await readLatest()
     expect(latest).toMatchObject({ release: '2026-12-01.0', gate: { passed: false, override: { reason } } })
   })
+
+  it('never publishes a trial of some countries, however good it is', async () => {
+    const { dir, build } = await assembled('2026-12-03.0', 1_000, 'BE')
+    const { report, uploaded } = await gateAndPublish(build.id as number, { dir, countries: [], golden: false, coverage: false })
+    expect(report.passed).toBe(true)
+    expect(uploaded).toBe(false)
+    expect(String(IndexBuild.find(build.id as number)!.error)).toBe('2026-12-03.0 passed the gate and is not published: it is a trial without Luxembourg (LU), which 2026-12-01.0 has')
+    expect((await readLatest())?.release).toBe('2026-12-01.0')
+    expect((await readRemoteManifest('2026-12-03.0', 'refused'))?.release).toBe('2026-12-03.0')
+
+    const some = { addressPoints: 1, interpolated: 0, streets: 1, places: 1, postcodes: 1 }
+    const placesOnly = { ...some, addressPoints: 0, streets: 0 }
+    expect(countriesLeftOut({ FR: some, LU: placesOnly }, { FR: some, LU: some, HU: placesOnly, XX: some }, ['FR', 'LU', 'HU'])).toEqual(['LU'])
+    expect(countriesLeftOut({ FR: some }, null, ['FR', 'LU'])).toEqual([])
+  })
+
   it('runs the coverage round trip on a searchable release: coverage.json in the manifest and the bucket, figures on the coverage row', async () => {
     const release = '2027-01-01.0'
     const dir = join(root, release)

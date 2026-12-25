@@ -31,7 +31,7 @@ import IndexBuild from '../Models/IndexBuild'
 import { artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease } from './Artifacts'
 import { buildDir, enterStatus, failBuild, loadBuild } from './BuildProgress'
 import { assertNoBuildCollisions, BuildIdCollisionError } from './Conflation'
-import { GATE_MARKDOWN_FILE, GATE_REPORT_FILE, gateAccepts, runGate, writeGateReport } from './Gate'
+import { countryName, GATE_MARKDOWN_FILE, GATE_REPORT_FILE, gateAccepts, runGate, writeGateReport } from './Gate'
 import { buildManifest, withFiles, writeManifest } from './Manifest'
 
 type Build = ReturnType<typeof loadBuild>
@@ -129,6 +129,18 @@ export interface PublishResult {
 }
 
 /**
+ * The countries people would lose if this release replaced the previous one:
+ * it had their streets, this one has none of them, and they are still on the
+ * launch list. That is a trial of some countries (`maps:build --countries`),
+ * however good it is, so it is never published. A country taken off the list
+ * may go.
+ */
+export function countriesLeftOut(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, launch: readonly string[]): string[] {
+  const covered = (counts: CountryCounts | undefined): boolean => !!counts && (counts.addressPoints > 0 || counts.streets > 0)
+  return Object.keys(previous ?? {}).filter(country => launch.includes(country) && covered(previous![country]) && !covered(current[country])).sort()
+}
+
+/**
  * Keeps a release that will not be published in the bucket, apart from the
  * published ones: the builder's disk goes with the machine, and a refused
  * release is the one somebody has to look at. Failing to keep it changes
@@ -204,6 +216,13 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
     }
     if (report.override)
       log.warn(`[gate] ${manifest.release} failed the gate and is accepted by override: ${report.override.reason}`)
+
+    const leftOut = countriesLeftOut(manifest.countries, previous?.countries ?? null, config.mapshq.countries)
+    if (leftOut.length && options.upload !== false) {
+      await failBuild(build, new Error(`${manifest.release} passed the gate and is not published: it is a trial without ${leftOut.map(countryName).join(', ')}, which ${previous!.release} has`))
+      await keepRefused(dir, manifest, unpublished.previous, options)
+      return { report, manifest, uploaded: false }
+    }
 
     if (options.upload === false || !config.mapshq.artifacts.bucket) {
       log.info(`[gate] ${manifest.release} passed; not uploaded (${options.upload === false ? 'upload off' : 'MAPS_ARTIFACTS_BUCKET is not set'}), load it locally with buddy maps:load --release ${manifest.release}`)
