@@ -29,7 +29,11 @@ binary search; a full-postcode table (UK, CA, NL unit postcodes); a verification
 cells for reverse geocoding. Page cache only, read in workers off the event loop.
 
 **Query flow.** Normalize, classify tokens, pick a country profile (#32, #47), build at most two
-hypotheses (#48) and send them in one Typesense multi-search, probe Tier 2 for the top streets when
+hypotheses (#48) and send them in one Typesense multi-search. In Estonia and Latvia, a query that
+names no street sends up to four more searches in that same multi-search, for a house's name and its
+village (#293). A second multi-search follows only when the first one shows that a town was typed and
+its street is missing (#273, #285), or a town with the start of its region (#291). Then probe Tier 2
+for the top streets when
 a house number was typed (#50), rerank on text score, number hit, distance and importance (#51),
 format as ts-maps `GeocodingResult` (#52). Engines sit behind the `StreetIndex` interface and pass
 its conformance suite (#14).
@@ -76,7 +80,7 @@ Tier 2 measures 2.4 to 2.8 GB (B5). Lookups stay under 1 ms p95 with at least 75
 - **The indexed geopoint is replaced on street documents (#221).** B1 measured 110 bytes per
   street without `location` against 171 with it; adding an `int32` 0.5° coarse `cell` field (+4 B)
   and storing `lat`/`lng` unindexed (`index: false`) brings Tier 1 at the B0 upper bound down to
-  **~2.54 GB** (under the 2.6 GB target), leaving **~2.8 GB** of page cache on the 8 GiB box — more
+  **~2.54 GB** (under the 2.6 GB target), leaving **~2.8 GB** of page cache on the 8 GiB box, more
   than all of Tier 2. `TypesenseStreetIndex` pairs each proximity query with a 3×3 `cell` filter
   sub-query and lets the reranker score exact haversine distance; address-level reverse geocoding
   reads Tier 2's zoom-16 quadkey cell tables directly (#140, #275).
