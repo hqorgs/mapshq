@@ -877,13 +877,16 @@ export class TypesenseStreetIndex implements StreetIndex {
     return { activeRelease: this.active, releases, documents: active?.documents ?? 0 }
   }
 
+  /** Whether the engine has the collection. Only a 404 says it has not: one that is loading or down does not know. */
   private async exists(name: string): Promise<boolean> {
     try {
       await this.driver.getIndex(name)
       return true
     }
-    catch {
-      return false
+    catch (error) {
+      if ((error as { status?: number })?.status === 404)
+        return false
+      throw error
     }
   }
 

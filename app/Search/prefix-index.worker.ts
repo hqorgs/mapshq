@@ -10,7 +10,8 @@ import { SqlitePrefixStreetIndex } from './SqlitePrefixStreetIndex'
 
 declare const self: Worker
 
-export type PrefixWorkerRequest =
+/** `deadline` (epoch ms) is when the caller stops waiting: a lookup still queued then is not run. */
+export type PrefixWorkerRequest = { deadline?: number } & (
   | { type: 'open', req: number, file: string, release: string }
   | { type: 'search', req: number, hypotheses: StreetHypothesis[], explain?: boolean }
   | { type: 'get', req: number, ids: string[] }
@@ -18,6 +19,7 @@ export type PrefixWorkerRequest =
   | { type: 'stats', req: number }
   | { type: 'health', req: number }
   | { type: 'close', req: number }
+)
 
 export type PrefixWorkerReply =
   | { type: 'ok', req: number, value: unknown }
@@ -60,6 +62,9 @@ async function answer(msg: PrefixWorkerRequest): Promise<unknown> {
 
 self.onmessage = (event: MessageEvent<PrefixWorkerRequest>) => {
   const msg = event.data
+  // Its caller has been told already, and running it would make the next one late too.
+  if (msg.deadline !== undefined && Date.now() > msg.deadline)
+    return
   answer(msg).then(
     value => reply({ type: 'ok', req: msg.req, value }),
     (error: unknown) => reply({

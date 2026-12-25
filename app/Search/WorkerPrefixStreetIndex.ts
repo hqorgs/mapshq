@@ -21,7 +21,7 @@ import type {
 import type { PrefixWorkerReply, PrefixWorkerRequest } from './prefix-index.worker'
 import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
 
-type Call = PrefixWorkerRequest extends infer R ? R extends { req: number } ? Omit<R, 'req'> : never : never
+type Call = PrefixWorkerRequest extends infer R ? R extends { req: number } ? Omit<R, 'req' | 'deadline'> : never : never
 
 interface Waiting { resolve: (value: unknown) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }
 
@@ -71,7 +71,7 @@ export class WorkerPrefixStreetIndex implements StreetIndex {
         reject(new IndexTimeoutError(`The degraded prefix index did not answer within ${timeoutMs} ms`))
       }, timeoutMs > 0 ? timeoutMs : 2 ** 31 - 1)
       this.waiting.set(req, { resolve: resolve as (value: unknown) => void, reject, timer })
-      this.worker.postMessage({ ...message, req } as PrefixWorkerRequest)
+      this.worker.postMessage({ ...message, req, ...(timeoutMs > 0 ? { deadline: Date.now() + timeoutMs } : {}) } as PrefixWorkerRequest)
     })
   }
 

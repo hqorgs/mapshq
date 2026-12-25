@@ -132,6 +132,13 @@ describe('Typesense adapter (#46)', () => {
     await expect(index.stats()).rejects.toBeInstanceOf(IndexUnavailableError)
   })
 
+  it('says a release is missing only when the engine says so, not while it loads (#276)', async () => {
+    const failing = (status: number) => ({ getIndex: async () => { throw Object.assign(new Error(`[search/typesense] GET /collections/x failed (${status})`), { status }) } }) as unknown as SearchEngineDriver
+    await expect(new TypesenseStreetIndex(failing(404)).activate('r1')).rejects.toThrow('Release r1 does not exist')
+    await expect(new TypesenseStreetIndex(failing(503)).activate('r1')).rejects.toBeInstanceOf(IndexUnavailableError)
+    await expect(new TypesenseStreetIndex(failing(401)).activate('r1')).rejects.toThrow('(401)')
+  })
+
   it('opens the circuit for an engine it cannot reach, never for timeouts', async () => {
     config.mapshq.typesense.timeoutMs = 20
     config.mapshq.typesense.maxInFlight = 0 // the hanging calls would otherwise hold every slot
@@ -413,7 +420,7 @@ describe('Typesense adapter (#46)', () => {
     const deleted: string[] = []
     const driver = {
       getIndex: async (name: string) => {
-        if (!collections.has(name)) throw new Error('404')
+        if (!collections.has(name)) throw Object.assign(new Error('404'), { status: 404 })
         return {}
       },
       metrics: async () => ({ indexes: [...collections].map(name => ({ name, documents: 1 })) }),

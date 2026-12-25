@@ -1,9 +1,10 @@
 import type { SearchEngineDriver } from '@stacksjs/types'
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { writePointer } from '../../../app/Search/release'
@@ -61,10 +62,17 @@ describe('a process that starts while the engine does (ADR 0004)', () => {
       const { body, degraded } = await suggest({ q: 'pennsylvania', params: { limit: 5 } as never }, deps, runtime.suggestConfig())
       return [body.results.length > 0, degraded]
     }
+    const warned = spyOn(log, 'warn')
+    const failed = spyOn(log, 'error')
     expect(await ask()).toEqual([true, true])
     state = 'loading'
     expect(await ask()).toEqual([true, true])
     expect(searched).toBe(0)
+    // One line for the outage, not one for each request, and none that calls the release missing.
+    expect(warned.mock.calls.filter(([m]) => String(m).includes('the engine is not serving'))).toHaveLength(1)
+    expect(failed).not.toHaveBeenCalled()
+    warned.mockRestore()
+    failed.mockRestore()
     state = 'ready'
     expect((await ask())[1]).toBe(false)
     expect(searched).toBeGreaterThan(0)

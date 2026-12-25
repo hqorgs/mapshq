@@ -48,6 +48,8 @@ let degradedPrefix: WorkerPrefixStreetIndex | null | undefined
 let degradedPrefixOverride: StreetIndex | null | undefined
 let release: ActiveRelease | null | undefined
 let tier1: Promise<void> | undefined
+/** Whether the last try found the engine away, so it is logged once per outage. */
+let engineAway = false
 let credits: { at: number, value: Promise<Map<string, SourceCredit>> } | undefined
 /** The index pinned to the release the last swap installed (#41); until a swap, the process's own. */
 let pinned: StreetIndex | undefined
@@ -321,8 +323,16 @@ export function ensureTier1(): Promise<void> {
       return
     const { documents } = await loadRelease(index, pointer.release, pointer.dir)
     log.info(`[search] loaded release ${pointer.release} into the memory engine: ${documents} streets`)
-  })().catch((error) => {
+  })().then(() => { engineAway = false }, (error) => {
     tier1 = undefined // try again on the next request
+    // An engine that is restarting fails every request until it is back: say it once.
+    // The index on disk answers meanwhile, and readiness reports the engine.
+    if (error instanceof IndexUnavailableError) {
+      if (!engineAway)
+        log.warn(`[search] the engine is not serving; searching the index on disk until it is (${error.message})`)
+      engineAway = true
+      return
+    }
     log.error('[search] could not make the active release searchable', error)
   })
   return tier1

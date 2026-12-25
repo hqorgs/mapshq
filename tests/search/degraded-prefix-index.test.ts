@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import type { StreetDocument, StreetHypothesis } from '../../app/Search/StreetIndex'
+import { Database } from 'bun:sqlite'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { http } from '@stacksjs/testing'
@@ -106,6 +108,104 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect(ids(await index.nearest({ point: { lat: 48.857, lng: 2.352 }, kinds: ['street'], limit: 1 }))).toEqual(['7'])
     expect(await index.health()).toMatchObject({ ok: true, ready: true })
     expect(await index.stats()).toMatchObject({ activeRelease: 'r1', documents: FIXTURE.length })
+  })
+
+  describe('when far more documents match than are ranked', () => {
+    // 3,000 streets called Main Street, the least important ones first.
+    const crowd = Array.from({ length: 3000 }, (_, n): StreetDocument => ({
+      id: String(n + 1),
+      kind: 'street',
+      name: 'main street',
+      locality: [`town${n}`],
+      region: ['ohio'],
+      country: n % 2 ? 'US' : 'CA',
+      location: { lat: 30 + (n % 100) / 10, lng: -120 + Math.floor(n / 100) },
+      importance: n,
+    }))
+    const poi: StreetDocument = { id: '9001', kind: 'poi', name: 'main street cafe', locality: ['town7'], country: 'US', location: { lat: 30.7, lng: -119.9 }, importance: 0, category: 'cafe', categories: ['coffee', 'food_drink'] }
+    const namedMain: StreetDocument = { id: '9002', kind: 'street', name: 'ohio', locality: ['elsewhere'], country: 'US', location: { lat: 10, lng: 10 }, importance: 0 }
+    let crowded: SqlitePrefixStreetIndex
+    beforeAll(async () => {
+      const file = join(root, prefixIndexFileName('crowd'))
+      expect((await buildPrefixIndex(file, [...crowd, poi, namedMain], 'crowd')).imported).toBe(3002)
+      expect(existsSync(`${file}.staged`)).toBe(false)
+      crowded = SqlitePrefixStreetIndex.open(file)
+    })
+    afterAll(() => crowded.close())
+    const first = async (h: StreetHypothesis): Promise<string[]> => ids((await crowded.search([{ limit: 5, ...h }]))[0]!)
+
+    it('ranks the most important ones', async () => {
+      expect(await first({ text: 'main st' })).toEqual(['3000', '2999', '2998', '2997', '2996'])
+      expect(await first({ text: 'm' })).toEqual(['3000', '2999', '2998', '2997', '2996'])
+    })
+
+    it('finds the one a filter leaves, however unimportant', async () => {
+      expect(await first({ text: 'main st', countries: ['CA'] })).toEqual(['2999', '2997', '2995', '2993', '2991'])
+      expect(await first({ text: 'main', kinds: ['poi'] })).toEqual(['9001'])
+      expect(await first({ text: 'main', categories: ['food_drink'] })).toEqual(['9001'])
+      expect(await first({ text: '', kinds: ['poi'], categories: ['coffee'], proximity: { lat: 30.7, lng: -119.9 }, radiusMeters: 500 })).toEqual(['9001'])
+      expect(await first({ text: 'main st', bbox: [-120.05, 30.05, -119.95, 30.25] })).toEqual(['3', '2'])
+      expect(await first({ text: 'main st', town: 'town4' })).toEqual(['5'])
+    })
+
+    it('finds the nearest, and the one of that name, among more important ones', async () => {
+      expect((await first({ text: 'main st', proximity: { lat: 30.4, lng: -120 } }))[0]).toBe('5')
+      expect((await first({ text: 'ohio' }))[0]).toBe('9002')
+    })
+  })
+
+  it('takes a lone last letter as the start of another word', async () => {
+    expect(ids((await index.search([{ text: 'rue de r' }]))[0]!)).toContain('7')
+    expect(ids((await index.search([{ text: 'pennsylvania ave w' }]))[0]!)).toContain('1')
+    expect((await index.search([{ text: 'pennsylvania ave q' }]))[0]).toEqual([])
+  })
+
+  it('still answers from a file of the first layout', async () => {
+    const file = join(root, 'layout1.sqlite')
+    const db = new Database(file)
+    db.exec(`
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE docs (rowid INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, country TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+        importance REAL NOT NULL, categories TEXT, name TEXT NOT NULL, name_alt TEXT NOT NULL, locality TEXT NOT NULL, postcodes TEXT NOT NULL, region TEXT NOT NULL, doc_json TEXT NOT NULL);
+      CREATE VIRTUAL TABLE docs_fts USING fts5(name, name_alt, locality, postcodes, region, content='docs', content_rowid='rowid', tokenize='unicode61 remove_diacritics 0');
+      INSERT INTO meta VALUES ('release', 'old'), ('documents', '${FIXTURE.length}');
+    `)
+    const text = (values?: string[]): string => (values ?? []).join(' ')
+    for (const d of FIXTURE)
+      db.query('INSERT INTO docs (id, kind, country, lat, lng, importance, name, name_alt, locality, postcodes, region, doc_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(d.id, d.kind, d.country, d.location.lat, d.location.lng, d.importance, d.name, text(d.name_alt), text(d.locality), text(d.postcodes), text(d.region), JSON.stringify(d))
+    db.exec(`INSERT INTO docs_fts(docs_fts) VALUES('rebuild')`)
+    db.close()
+    const old = SqlitePrefixStreetIndex.open(file)
+    try {
+      expect(ids((await old.search([{ text: 'pennsy' }]))[0]!).sort()).toEqual(['1', '2', '3'])
+      expect((await old.search([{ text: 'pennsylvania', countries: ['DE'] }]))[0]).toEqual([])
+      expect(ids((await old.search([{ text: 'paris', kinds: ['place'] }]))[0]!)).toEqual(['9'])
+      expect(ids((await old.search([{ text: 'pennsylvania ave', proximity: { lat: 40.44, lng: -79.99 } }]))[0]!)[0]).toBe('2')
+    }
+    finally {
+      old.close()
+    }
+  })
+
+  it('does not run a lookup its caller has stopped waiting for', async () => {
+    const worker = new Worker(new URL('../../app/Search/prefix-index.worker.ts', import.meta.url).href)
+    try {
+      const answered: number[] = []
+      const done = new Promise<void>((resolve) => {
+        worker.onmessage = ({ data }) => {
+          answered.push(data.req)
+          if (data.req === 3) resolve()
+        }
+      })
+      worker.postMessage({ type: 'open', req: 1, file: dbPath, release: 'r1' })
+      worker.postMessage({ type: 'search', req: 2, hypotheses: [{ text: 'rue' }], deadline: Date.now() - 1 })
+      worker.postMessage({ type: 'search', req: 3, hypotheses: [{ text: 'rue' }], deadline: Date.now() + 60_000 })
+      await done
+      expect(answered).toEqual([1, 3])
+    }
+    finally {
+      worker.terminate()
+    }
   })
 
   it('falls back to degradedIndex in suggest() when Tier 1 throws IndexUnavailableError', async () => {
