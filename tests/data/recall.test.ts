@@ -56,13 +56,32 @@ COPY (SELECT * FROM (VALUES ('Unter den Linden', '77', ${box(13.3801, 52.5164)})
     expect(rows.map(r => [r.line, r.near, r.street, r.number])).toEqual([['Friedrichstr. 5', 0, null, null], ['Obchodná 20', 1, 'Obchodná', '503/20'], ['Unter den Linden 77', 3, 'Unter den Linden', '77']])
   })
 
+  it('takes the same few of each country, five times as many of the United States', async () => {
+    const places = join(dir, 'many.parquet')
+    const addresses = join(dir, 'none.parquet')
+    const out = join(dir, 'many.jsonl')
+    const box = `{'xmin': 10.0, 'xmax': 10.0, 'ymin': 50.0, 'ymax': 50.0}`
+    await duckdbExec(`
+COPY (SELECT c || i AS id, [{'freeform': 'Street ' || i, 'locality': 'Town', 'postcode': '1', 'region': NULL::VARCHAR, 'country': c}] AS addresses, 0.95 AS confidence, ${box} AS bbox
+  FROM range(40) r(i), (VALUES ('US'), ('DE')) t(c)) TO '${places}' (FORMAT parquet);
+COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${addresses}' (FORMAT parquet);`)
+    const draw = async (): Promise<string[]> => {
+      await duckdbExec(recallSampleSql('2026-12-16.0', { perCountry: 3, out, places, addresses }))
+      return (await Bun.file(out).text()).trim().split('\n').map((line) => { const row = JSON.parse(line) as RecallAddress; return `${row.country} ${row.line}` })
+    }
+    const first = await draw()
+    expect(first.filter(line => line.startsWith('US'))).toHaveLength(15)
+    expect(first.filter(line => line.startsWith('DE'))).toHaveLength(3)
+    expect(await draw()).toEqual(first)
+  })
+
   it('tells what the data lacks from what the search misses, worst country first', () => {
-    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, got: null })
+    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null })
     const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'none', null)]
     expect(summarizeRecall(rows)).toEqual([
-      { country: 'MX', asked: 4, house: 1, street: 1, known: 2, knownFound: 1 },
-      { country: 'DE', asked: 2, house: 2, street: 0, known: 1, knownFound: 1 },
+      { country: 'MX', asked: 4, house: 1, street: 1, worldwide: 0, known: 2, knownFound: 1 },
+      { country: 'DE', asked: 2, house: 2, street: 0, worldwide: 2, known: 1, knownFound: 1 },
     ])
-    expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 50.0% | 50.0% |')
+    expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
   })
 })

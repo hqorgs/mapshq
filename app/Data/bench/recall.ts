@@ -79,14 +79,16 @@ export function recallSampleSql(release: string, options: { perCountry: number, 
   const countries = (options.countries ?? RECALL_COUNTRIES).map(quoteSql).join(', ')
   const cell = (column: string): string => `floor(${column} * 400)::INTEGER`
   return `
-CREATE TEMP TABLE sample AS SELECT row_number() OVER (ORDER BY country, h) AS k, * EXCLUDE (h, i) FROM (
-  SELECT *, row_number() OVER (PARTITION BY country ORDER BY h) AS i FROM (
-    SELECT addresses[1].country AS country, trim(addresses[1].freeform) AS line, trim(addresses[1].locality) AS town, addresses[1].postcode AS postcode, addresses[1].region AS region,
-      (bbox.ymin + bbox.ymax) / 2 AS lat, (bbox.xmin + bbox.xmax) / 2 AS lng, md5(id) AS h
+-- Only the lowest few of each country are held: ranking every place filled a machine's disk.
+CREATE TEMP TABLE sample AS SELECT row_number() OVER (ORDER BY country, i) AS k, country, unnest(place) FROM (
+  SELECT country, unnest(top) AS place, generate_subscripts(top, 1) AS i FROM (
+    SELECT addresses[1].country AS country, min_by({'line': trim(addresses[1].freeform), 'town': trim(addresses[1].locality), 'postcode': addresses[1].postcode, 'region': addresses[1].region,
+      'lat': (bbox.ymin + bbox.ymax) / 2, 'lng': (bbox.xmin + bbox.xmax) / 2}, md5(id), ${options.perCountry * 5}) AS top
     FROM read_parquet(${quoteSql(places)})
     WHERE confidence > 0.9 AND addresses[1].country IN (${countries})
       AND regexp_matches(addresses[1].freeform, '\\d') AND regexp_matches(addresses[1].freeform, '\\p{L}{2}')
-      AND length(addresses[1].freeform) BETWEEN 5 AND 70 AND coalesce(trim(addresses[1].locality), '') <> ''))
+      AND length(addresses[1].freeform) BETWEEN 5 AND 70 AND coalesce(trim(addresses[1].locality), '') <> ''
+    GROUP BY 1))
 WHERE i <= CASE WHEN country = 'US' THEN ${options.perCountry * 5} ELSE ${options.perCountry} END;
 CREATE TEMP TABLE cells AS SELECT DISTINCT ${cell('lng')} + dx AS x, ${cell('lat')} + dy AS y FROM sample, (SELECT unnest([-1, 0, 1]) AS dx), (SELECT unnest([-1, 0, 1]) AS dy);
 CREATE TEMP TABLE points AS SELECT a.street, a.number, x, y FROM read_parquet(${quoteSql(addresses)}) a
@@ -101,8 +103,11 @@ COPY (SELECT country, line, town, postcode, region, round(lat, 6) AS lat, round(
 
 export interface RecallRow extends RecallAddress {
   verdict: RecallVerdict
+  /** The same address asked without saying which country it is in. */
+  worldwide: RecallVerdict
   /** The first answer's text. */
   got: string | null
+  gotWorldwide: string | null
 }
 
 export interface RecallSummary {
@@ -110,6 +115,8 @@ export interface RecallSummary {
   asked: number
   house: number
   street: number
+  /** Houses found without the country. */
+  worldwide: number
   /** Of the houses the open data has nearby: how many there are, and how many were found. */
   known: number
   knownFound: number
@@ -118,11 +125,12 @@ export interface RecallSummary {
 export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
   const by = new Map<string, RecallSummary>()
   for (const row of rows) {
-    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, known: 0, knownFound: 0 }
+    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, worldwide: 0, known: 0, knownFound: 0 }
     by.set(row.country, s)
     s.asked++
     if (row.verdict === 'house') s.house++
     if (row.verdict === 'street') s.street++
+    if (row.worldwide === 'house') s.worldwide++
     if (row.number) {
       s.known++
       if (row.verdict === 'house') s.knownFound++
@@ -139,8 +147,8 @@ export function recallMarkdown(rows: readonly RecallRow[], release: string): str
 
 Addresses businesses give of themselves (Overture places), asked of \`/v1/search\`. A house counts when an answer has its number within ${HOUSE_METERS} m.
 
-| Country | Asked | House found | Street only | The open data has the house | Of those, found |
-| --- | ---: | ---: | ---: | ---: | ---: |
-${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+| Country | Asked | House found | Street only | House found without the country | The open data has the house | Of those, found |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
 `
 }

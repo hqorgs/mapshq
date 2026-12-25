@@ -14,6 +14,15 @@ import { judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Da
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
+async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<RecallAnswer[]> {
+  const url = new URL('/v1/search', baseUrl)
+  url.search = new URLSearchParams({ q: recallQuery(address), limit: '5', ...(withCountry ? { countries: address.country.toLowerCase() } : {}) }).toString()
+  const response = await fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
+  if (!response.ok)
+    throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
+  return (await response.json() as { results: RecallAnswer[] }).results
+}
+
 export default defineCommand((cli) => {
   cli
     .command('bench:recall', 'Ask a release for real addresses it was not built from, on this machine')
@@ -41,13 +50,9 @@ export default defineCommand((cli) => {
         log.info(`the API serves ${options.release}`)
         const rows: RecallRow[] = []
         for (const address of sample) {
-          const url = new URL('/v1/search', stage.baseUrl)
-          url.search = new URLSearchParams({ q: recallQuery(address), countries: address.country.toLowerCase(), limit: '5' }).toString()
-          const response = await fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
-          if (!response.ok)
-            throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
-          const { results } = await response.json() as { results: RecallAnswer[] }
-          rows.push({ ...address, verdict: judgeRecall(address, results), got: results[0]?.text ?? null })
+          const results = await ask(stage.baseUrl, key, address, true)
+          const worldwide = await ask(stage.baseUrl, key, address, false)
+          rows.push({ ...address, verdict: judgeRecall(address, results), worldwide: judgeRecall(address, worldwide), got: results[0]?.text ?? null, gotWorldwide: worldwide[0]?.text ?? null })
         }
         const report = recallMarkdown(rows, options.release)
         if (options.out) {
