@@ -17,7 +17,7 @@ Conflation (#33) and street clustering (#34) read only these columns, never a so
 | `source_id` | VARCHAR | The record's id in its source (Overture: the GERS id) |
 | `country` | VARCHAR | ISO 3166-1 alpha-2, upper case |
 | `region` | VARCHAR | First-level division (state, province, Land), as written by the source |
-| `district` | VARCHAR | Intermediate division (county, Kreis, borough) |
+| `district` | VARCHAR | Intermediate division (county, Kreis, borough). Searched like a town, except where the country's profile says people never give it (`districtIsPlace`: US counties, #290) |
 | `locality` | VARCHAR | The municipality or settlement the address belongs to |
 | `postal_city` | VARCHAR | The postal town where it differs from the locality |
 | `postcode` | VARCHAR | As written |

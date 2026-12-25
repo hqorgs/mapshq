@@ -9,6 +9,7 @@ export default defineProfile({
   numberPosition: 'first',
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   unitMark: '#',
+  districtIsPlace: false,
   words: NORTH_AMERICAN_DIRECTIONALS,
   regions: {
     AL: 'Alabama',

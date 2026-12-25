@@ -67,6 +67,16 @@ describe('locality populations (#36)', () => {
     expect(village.locality).toEqual(['arluno', 'milano'])
   })
 
+  it('does not put a US street in a town called after its county (#290)', () => {
+    const row = (country: string, locality: string | null, districts: string[], region: string) => ({
+      id: '1', country, street: 'Pennsylvania Avenue', locality, region, postcode: null, localities: locality ? [locality] : null, postal_cities: null, districts, regions: [region], postcodes: null,
+      n_addr: 14, lat: 39.65, lon: -77.73, min_lon: -77.73, min_lat: 39.65, max_lon: -77.73, max_lat: 39.65, locality_addresses: 3_000, source: 'nad-us',
+    })
+    expect(toDocument(row('US', 'Hagerstown', ['Washington'], 'MD')).locality).toEqual(['hagerstown'])
+    expect(toDocument(row('US', null, ['Washington'], 'RI')).locality).toEqual([])
+    expect(toDocument(row('US', 'Washington', ['District of Columbia'], 'DC')).locality).toEqual(['washington'])
+  })
+
   it('counts a street in a district of a city state as the city\'s (#274)', () => {
     const row = (districts: string[] | null, region: string | null) => ({
       id: '1', country: 'DE', street: 'Torstraße', locality: 'Mitte', region, postcode: null, localities: ['Mitte'], postal_cities: null, districts, regions: region ? [region] : null, postcodes: null,

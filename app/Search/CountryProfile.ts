@@ -87,6 +87,12 @@ export interface CountryProfile {
   /** Cities whose addresses name only a district (#242). */
   readonly cityDistricts: readonly CityDistricts[]
   /**
+   * Whether people give a street's district (its province, its county) as where it is. In
+   * Italy they do; in the United States a county is no part of an address, and thirty of
+   * them are called Washington (#290).
+   */
+  readonly districtIsPlace: boolean
+  /**
    * The name people and the post write for a town, from the one the country's
    * register gives and the units above it (`Vilniaus m.` is Vilnius,
    * `Kesklinna linnaosa` of Tallinn and `Mitte` of the Land Berlin are
@@ -154,6 +160,8 @@ export interface ProfileDefinition {
   cityRegions?: Record<string, string>
   /** See `CityDistricts`. */
   cityDistricts?: CityDistricts[]
+  /** See `CountryProfile.districtIsPlace`; true when left out. */
+  districtIsPlace?: boolean
   /** See `CountryProfile.townName`. */
   townName?: (name: string, within?: TownWithin) => string
   /** Extra shortened words for this country only. */
@@ -245,6 +253,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     optionalWords: { between: new Set(def.optionalWords?.between ?? []), articles: new Set(def.optionalWords?.articles ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
+    districtIsPlace: def.districtIsPlace ?? true,
     townName: def.townName ?? (name => name),
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
