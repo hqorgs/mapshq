@@ -72,6 +72,34 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('andrassy ut bu', ['HU']))[2]).toBe(1)
   })
 
+  it('answers Munich for an address there, not a house in another city (#269)', async () => {
+    const towns = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, name: string, locality: string, country = 'DE', region: string[] = []) => ({ ...base, id, name, name_alt: [], locality: [locality.toLowerCase()], region, postcodes: [], country, display: { street: name, locality } })
+    await towns.createRelease('munich')
+    await towns.import('munich', [
+      street('1', 'marien pl', 'Ravensburg'),
+      { ...street('2', 'munchen', 'München'), kind: 'place' as const, name_alt: ['munich'], locality: [], addresses: 0 },
+      street('3', 'main st', 'Springfield', 'US', ['il']),
+      { ...street('4', 'springfield', 'Springfield', 'US'), kind: 'place' as const, locality: [], addresses: 0 },
+    ])
+    await towns.activate('munich')
+    let searches = 0
+    const counted = { engine: towns.engine, search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
+    const find = async (q: string) => {
+      searches = 0
+      const { body } = await suggest({ q, params: params() }, { index: counted, store: null, attribution }, CONFIG)
+      return [body.results.map(r => r.id).join(), searches]
+    }
+    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 2])
+    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 2])
+    // No town of exactly that name: what was found stays.
+    expect((await find('marienplatz 1 munichen'))[0]).toBe('mhq:street:1')
+    expect((await find('marienplatz 1 xyzzy'))[0]).toBe('mhq:street:1')
+    // Only the postcode was left out, so the street is in the right town and nothing more is asked.
+    expect(await find('10 main st springfield 99999')).toEqual(['mhq:street:3', 1])
+  })
+
   it('finds a street whose type is too short to be allowed a typo, below one really named that (#59)', async () => {
     const streets = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!

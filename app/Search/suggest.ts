@@ -179,6 +179,24 @@ function missed(hits: readonly StreetHit[], text: string): boolean {
   return hits.every(hit => (hit.droppedTokens ?? 0) * 2 >= words)
 }
 
+/** The words of a reading that may name its street and town: all but its postcode. */
+function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
+  return search.text.split(' ').filter(word => word !== reading.postcode)
+}
+
+/**
+ * Whether every hit had to leave words out, the last one among them: not one
+ * has it in its name, town or region. `marienplatz 1 münchen` is then a house
+ * in another city (#269); `10 main st springfield 99999` is not, for only the
+ * postcode went.
+ */
+function lostLastWord(hits: readonly StreetHit[], word: string): boolean {
+  return hits.every((hit) => {
+    const { name, name_alt, locality, region } = hit.document
+    return !!hit.droppedTokens && ![name, ...(name_alt ?? []), ...locality, ...(region ?? [])].some(text => text.split(' ').includes(word))
+  })
+}
+
 /** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
 const MIN_TOWN_WORD = 3
 
@@ -187,10 +205,11 @@ const MIN_TOWN_WORD = 3
  * The engine drops words from the end when nothing has them all, so the town
  * goes first and the street the index does not have stays. Some countries have
  * towns only until the licences of their streets are cleared (ADR 0003), and
- * `andrassy ut 60 budapest` should still answer Budapest there.
+ * `andrassy ut 60 budapest` should still answer Budapest there. With `exact`,
+ * only a town by exactly that name: the words before it did find something.
  */
-async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number): Promise<StreetHit[]> {
-  const words = search.text.split(' ').filter(word => word !== reading.postcode)
+async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number, exact: boolean): Promise<StreetHit[]> {
+  const words = addressWords(reading, search)
   if (words.length < 2 || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
     return []
   const tails = [...new Set([2, 1].filter(n => n < words.length).map(n => words.slice(-n).join(' ')))]
@@ -206,6 +225,8 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
     ...(proximity ? { proximity } : {}),
     ...(bbox ? { bbox } : {}),
   })), { signal: AbortSignal.timeout(remaining), cutoffMs: remaining })
+  if (exact)
+    hitLists.forEach((list, i) => { hitLists[i] = list.filter(hit => hit.document.name === tails[i] || !!hit.document.name_alt?.includes(tails[i]!)) })
   const at = hitLists.findIndex(list => list.length > 0)
   const missing = words.length - (at < 0 ? 0 : tails[at]!.split(' ').length)
   return (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing }))
@@ -397,10 +418,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).
   const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
-  if (!tier1Result.degraded && (!kinds || kinds.includes('place')) && hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))) {
-    const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining())
-    if (towns.length)
-      hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
+  if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
+    const nothing = hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))
+    const last = addressWords(hypotheses[0]!, searches[0]!).at(-1)
+    if (nothing || (last && hitLists.every((list, i) => lostLastWord(found(list, i), last)))) {
+      const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
+      if (towns.length)
+        hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
+    }
   }
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
