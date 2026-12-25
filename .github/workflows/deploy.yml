@@ -160,8 +160,8 @@ jobs:
       # back. What it cannot undo is the site deployed before the one that
       # failed, left on a different commit from the rest. This rolls back every
       # site whose live release is this commit, and only those, then fails the
-      # job. Add a smoke check after Deploy (give it `id: smoke`) and include it
-      # in the condition to roll back releases that are up but wrong as well.
+      # job. Whether searches answer is the last step's to say, and it rolls
+      # nothing back.
       #
       # Needs @stacksjs/ts-cloud 0.16.34 or newer for --all and --only-if-live.
       - name: Roll back what this deploy made live
@@ -172,4 +172,14 @@ jobs:
           exit 1
         env:
           DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The deploy checks that the site answers. This waits until the API says
+      # this commit is ready, search engine and release included, and fails the
+      # run when it is not after ten minutes (#276). It rolls nothing back: the
+      # engine is not part of a release.
+      - name: Wait until search is ready
+        if: steps.deploy.outcome == 'success' && (github.event.inputs.environment || 'production') == 'production'
+        run: bun scripts/wait-ready.ts "$TARGET_SHA"
+        env:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}

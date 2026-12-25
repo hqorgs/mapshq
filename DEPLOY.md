@@ -112,6 +112,10 @@ login to the shared host), `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (t
 `DEPLOY_AWS_SECRET_ACCESS_KEY` (the AWS account, below). The `DEPLOY_*` keys are never sent to the
 host.
 
+Its last step waits until `/api/health/ready` says that the new commit is ready, and fails the run
+when it is not after ten minutes (`scripts/wait-ready.ts`). Such a run has deployed and rolled
+nothing back: go to `docs/runbooks/restart.md`.
+
 ### Rotating secrets (#94)
 
 Every secret in `.env.production` is encrypted with dotenvx (`scripts/check-plaintext-secrets.ts` fails CI if a plaintext secret is committed). Rotate each credential in place, commit `.env.production`, and push so `.github/workflows/deploy.yml` rolls it out:
