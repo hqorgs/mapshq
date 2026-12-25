@@ -543,6 +543,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...(params.countries ? { countries: params.countries } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
     ...(params.biasCountry ? { ipCountry: params.biasCountry } : {}),
+    ...(deps.towns ? { towns: deps.towns } : {}),
     limit: config.candidatesPerHypothesis,
   }
   const hypotheses = buildHypotheses(tokenize(q), context)

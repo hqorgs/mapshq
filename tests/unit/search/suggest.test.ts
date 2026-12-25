@@ -276,6 +276,28 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('mar', 'FR', { types: ['street'] })).not.toContain('mhq:place:9411')
   })
 
+  it('rue sherbrooke est montréal: Montréal read by the rules of Canada, not France (#296)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', name: string, town: string, folded: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country: 'CA', locality: [folded], region: ['quebec', 'qc'], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const canada = new MemoryStreetIndex()
+    await canada.createRelease('canada')
+    await canada.import('canada', [
+      doc('9601', 'place', 'montreal', 'Montréal', 'montreal', 900_000),
+      doc('9602', 'street', 'rue sherbrooke e', 'Montréal', 'montreal', 500_000),
+      doc('9603', 'street', 'rue sherbrooke', 'Montréal-Est', 'montreal est', 600_000),
+    ])
+    await canada.activate('canada')
+    const deps = { index: canada, store: null, attribution }
+    const find = async (q: string, towns: Awaited<ReturnType<typeof loadBigTowns>>, extra: Partial<GeoParams> = {}) =>
+      (await suggest({ q, params: params(extra) }, { ...deps, ...(towns ? { towns } : {}) }, CONFIG)).body.results[0]?.id
+    const towns = await loadBigTowns(canada)
+    expect(await find('rue sherbrooke est montréal', undefined)).toBe('mhq:street:9603')
+    expect(await find('rue sherbrooke est montréal', towns)).toBe('mhq:street:9602')
+    expect(await find('rue sherbrooke est montréal', towns, { biasCountry: 'FR' })).toBe('mhq:street:9602')
+    expect(await find('rue sherbrooke montréal-est', towns)).toBe('mhq:street:9603')
+  })
+
   it('rafína att: the town in Attica, though a street of it starts the same (#291)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string[], importance = 500_000) =>

@@ -42,12 +42,14 @@ export interface HypothesisContext {
   proximity?: LatLng
   /** `CF-IPCountry`, passed only when the request demonstrably came through Cloudflare (#57, #93). */
   ipCountry?: string
+  /** The largest towns: one of them tells which of the countries that speak the query's language is meant (#296). */
+  towns?: { countriesOf: (name: string) => string[] }
   /** Maximum Tier 1 hits per hypothesis. */
   limit?: number
 }
 
 /** How the profile was chosen, strongest first. */
-export type ProfileSource = 'countries' | 'unit' | 'postcode' | 'proximity' | 'ip' | 'language' | 'default'
+export type ProfileSource = 'countries' | 'unit' | 'postcode' | 'proximity' | 'ip' | 'town' | 'language' | 'default'
 
 export interface ProfileChoice {
   profile: CountryProfile
@@ -227,13 +229,38 @@ function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
   return undefined
 }
 
+/** Longest name of a large town, in words: `ville de quebec`, `santiago de compostela`. */
+const TOWN_WORDS = 3
+
+/**
+ * The one country that speaks `language` and has the large town the query ends
+ * with (`rue sherbrooke est montréal`), with a province or a postcode after it
+ * or not. Undefined where two such countries have the town: Guadalajara.
+ */
+function countryOfTown({ tokens }: TokenizedQuery, language: Language, towns: HypothesisContext['towns']): string | undefined {
+  if (!towns)
+    return undefined
+  for (let end = tokens.length; end > 1; end--) {
+    for (let start = Math.max(1, end - TOWN_WORDS); start < end; start++) {
+      const countries = towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter(code => profileFor(code)?.languages.includes(language))
+      if (countries.length)
+        return countries.length === 1 ? countries[0] : undefined
+    }
+    const last = tokens[end - 1]!
+    if (last.shape === 'word' && last.text.length > 3)
+      return undefined
+  }
+  return undefined
+}
+
 /**
  * Candidate profiles, best first, at most two. Order of authority:
  * explicit `countries`, a flat or a postcode only one country writes so, the country
  * containing the proximity point,
- * `CF-IPCountry`, then the language implied by a street-type word. A
- * language that the chosen country does not speak adds its own profile as
- * a second candidate.
+ * `CF-IPCountry`, then the language implied by a street-type word, in the
+ * country of the large town typed (#296) or else the one that speaks it first.
+ * A language that the chosen country does not speak adds its own profile as
+ * a second candidate, and so does a town in another country that speaks it.
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   const language = queryLanguage(query)
@@ -275,8 +302,13 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
     choices.push({ profile: ipProfile, source: 'ip' })
 
   const spoken = language ? profileForLanguage(language) : undefined
-  if (spoken && language && !choices[0]?.profile.languages.includes(language))
-    choices.push({ profile: spoken, source: 'language' })
+  if (spoken && language) {
+    const town = profileFor(countryOfTown(query, language, context.towns) ?? '')
+    if (town && town !== choices[0]?.profile)
+      choices.push({ profile: town, source: 'town' })
+    else if (!choices[0]?.profile.languages.includes(language))
+      choices.push({ profile: spoken, source: 'language' })
+  }
 
   if (!choices.length)
     choices.push({ profile: profileFor(DEFAULT_COUNTRY)!, source: 'default' })

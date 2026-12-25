@@ -108,6 +108,38 @@ describe('country selection order', () => {
   })
 })
 
+describe('a large town typed at the end (#296)', () => {
+  const large: Record<string, string[]> = { 'montreal': ['CA'], 'quebec': ['CA'], 'trois rivieres': ['CA'], 'geneve': ['CH'], 'wien': ['AT'], 'guadalajara': ['ES', 'MX'], 'paris': ['FR'], 'madrid': ['ES'] }
+  const towns = { countriesOf: (name: string) => large[name] ?? [] }
+  const chosen = (q: string, context = {}) => selectProfiles(tokenize(q), { towns, ...context }).map(c => `${c.profile.code} ${c.source}`)
+
+  it('chooses between the countries that speak the language', () => {
+    expect(chosen('rue sherbrooke est montréal')).toEqual(['CA town'])
+    expect(chosen('10 grande allée est, québec qc')).toEqual(['CA town'])
+    expect(chosen('rue des forges trois-rivières')).toEqual(['CA town'])
+    expect(chosen('rue du rhône 10 genève 1204')).toEqual(['CH town'])
+    expect(chosen('mariahilfer straße 10 wien')).toEqual(['AT town'])
+    expect(chosen('calle mayor 5 madrid')).toEqual(['ES town'])
+    expect(chosen('rue de rivoli paris')).toEqual(['FR town'])
+  })
+
+  it('says nothing where two of them have the town, or it is not at the end', () => {
+    expect(chosen('calle reforma guadalajara')).toEqual(['MX language'])
+    expect(chosen('rue de montréal lyon')).toEqual(['FR language'])
+    expect(chosen('rue wien')).toEqual(['FR language'])
+    // English is spoken in Canada, but no word here says it is English.
+    expect(chosen('12 main montreal')).toEqual(['US default'])
+  })
+
+  it('is a second reading beside the country the person is in', () => {
+    expect(chosen('rue sherbrooke est montréal', { ipCountry: 'FR' })).toEqual(['FR ip', 'CA town'])
+    expect(chosen('rue sherbrooke est montréal', { ipCountry: 'US' })).toEqual(['US ip', 'CA town'])
+    expect(chosen('rue sherbrooke est montréal', { ipCountry: 'CA' })).toEqual(['CA ip'])
+    expect(chosen('rue de rivoli paris', { ipCountry: 'FR' })).toEqual(['FR ip'])
+    expect(chosen('rue sherbrooke est montréal', { countries: ['FR'] })).toEqual(['FR countries'])
+  })
+})
+
 describe('number position', () => {
   it('reads a leading number as the house number in number-first profiles', () => {
     expect(buildHypotheses('221b baker st', { countries: ['GB'] })[0]!.houseNumber).toEqual({ number: '221', suffix: 'b' })

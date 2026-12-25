@@ -27,6 +27,11 @@ export class BigTowns {
     return this.towns.length
   }
 
+  /** The countries with a town of this name (folded). */
+  countriesOf(name: string): string[] {
+    return [...new Set(this.towns.filter(({ names }) => names.includes(name)).map(({ document }) => document.country))]
+  }
+
   /** Towns with a name that starts with `text` (folded), the largest first. */
   startingWith(text: string, countries?: readonly string[]): StreetDocument[] {
     return this.towns
