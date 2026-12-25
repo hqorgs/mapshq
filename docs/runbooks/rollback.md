@@ -41,9 +41,12 @@ sudo ./buddy maps:rollback
 
 The pointer remembers the release the live one replaced. A release that has served before is let
 back in even when it misses queries pinned since (`tests/golden`); the log names them. That release stays loaded in Typesense
-for `release.keepPreviousHours` (24) after the swap, so rolling back within that time is a
-pointer change: every API process switches within a second, Tier 1 and Tier 2 together. After
-that, `maps:rollback` loads it again from `/data/maps/releases/<id>` (fetching it from the
+for `release.keepPreviousHours` (24) after the swap, so rolling back within that time loads nothing.
+**Allow three minutes:** the command first checks the release's 18 GB of files against their
+checksums (100 to 140 s), then asks the canary queries (30 s), and the live release goes on serving
+meanwhile. The switch itself takes about a second, Tier 1 and Tier 2 together. Measured in the
+drill of 2026-12-25, twice, with searches arriving: 173 s and 130 s. A file that no longer matches is
+fetched again, 7 minutes for the largest. After 24 hours, `maps:rollback` loads it again from `/data/maps/releases/<id>` (fetching it from the
 bucket, which keeps the last three releases, if it is gone), which takes as long as a publish.
 
 Either way it runs the canary before switching, waits for the API to report the release

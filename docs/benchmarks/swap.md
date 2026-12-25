@@ -8,7 +8,29 @@ The API server, the publish commands and Typesense are the ones production runs,
 Every request has to be answered, from the right release, in every phase but the last. The killed
 engine is an unplanned restart (ADR 0002): it is reported, not judged.
 
-**Not yet measured on two full releases.** The run below checks the method with two tiny ones.
+## Drill on two full releases, 2026-12-25
+
+A scratch r7g.xlarge (4 vCPUs, 32 GiB) set up by `buddy deploy` as production is, with the HQ host's
+memory limits for Typesense. Release 2026-12-13.2 was live, and ten uncached searches a second arrived
+throughout, every prefix of the golden queries:
+
+| Phase | Took | Searches | Refused (503) | p50 (ms) | p95 (ms) |
+|---|---:|---:|---:|---:|---:|
+| before | 1 min | 595 | 1.7% | 10 | 311 |
+| `maps:publish` 2026-11-18.0 | 33 min 36 s | 19,840 | 0.7% | 17 | 353 |
+| published | 3 min | 1,650 | 1.0% | 14 | 303 |
+| `maps:rollback`, twice | 173 s and 130 s | 3,200 | 0.6% | 7 to 19 | 100 to 550 |
+
+- **The canary costs searches; the import and the switch do not.** Refusals are searches that found no
+  free slot at the engine (#262), and as frequent before the publish as during its import. But 13 of the
+  100 searches in the ten seconds before the switch were refused, while the canary's queries kept the
+  engine busy too. With a release built since ca04373 those are answered from the index on disk.
+- **Two full releases fit.** Typesense's own memory went from 2.4 GB to 4.7 GB. Its cgroup touched the
+  7.5 GB soft limit, but the rest of it was page cache, given back with 0.4 s of waiting in all.
+- **The switch took 0.3 to 1.3 s.** The rest of a rollback is checking the files and asking the canary.
+
+Not judged here: whether every answer came from the release named at that moment. The benchmark below
+checks that, and its run on two full releases is under way.
 
 ## Local run, 2026-12-24
 
