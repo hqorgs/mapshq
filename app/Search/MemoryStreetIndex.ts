@@ -385,6 +385,7 @@ export const MEMORY_INDEX_MAX_DOCUMENTS = 1_000_000
  */
 export class MemoryStreetIndex implements StreetIndex {
   readonly engine = 'memory'
+  readonly streetsByDistance = true
   constructor(private readonly maxDocuments = MEMORY_INDEX_MAX_DOCUMENTS) {}
   private releases = new Map<string, IndexedDoc[]>()
   private byId = new Map<string, Map<string, StreetDocument>>()

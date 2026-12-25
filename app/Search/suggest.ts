@@ -85,7 +85,7 @@ export interface SuggestDeps {
     /** The streets a verification key names (#141, `POST /v1/verify`). */
     lookupStreetKey?: (country: string, postcode: string, name: string) => Promise<StreetKeyLookup>
     /** Nearest address points from Tier 2 zoom-16 quadkey cells (#140, `GET /v1/reverse`). */
-    lookupReverseCells?: (point: LatLng, options: { radiusMeters: number, limit: number, country?: string, distinctStreets?: boolean }) => Promise<ReverseCellLookup>
+    lookupReverseCells?: (point: LatLng, options: { radiusMeters: number, limit: number, country?: string }) => Promise<ReverseCellLookup>
   } | null
   /** Active release id, reported in `X-MapsHQ-Release` even when Tier 2 is not probed. */
   release?: string

@@ -235,6 +235,7 @@ export async function buildPrefixIndex(
  */
 export class SqlitePrefixStreetIndex implements StreetIndex {
   readonly engine = 'sqlite-prefix'
+  readonly streetsByDistance = true
   private db: Database
   private releaseName: string
   private docCount: number

@@ -65,6 +65,13 @@ export interface StreetAddresses {
   addresses: AddressRecord[]
 }
 
+/** A point on a street, in millionths of a degree. A street may have several. */
+export interface StreetPoint {
+  id: bigint
+  latE6: number
+  lngE6: number
+}
+
 export interface BuildAddressStoreOptions {
   /** Directory that receives `addr-<shard>.sqlite` and `addr-<shard>.manifest.json`. */
   outDir: string
@@ -78,6 +85,12 @@ export interface BuildAddressStoreOptions {
   collectSizes?: boolean
   /** Emit the zoom-16 quadkey `cell` table for address-level reverse geocoding (#140). Default true. */
   buildCells?: boolean
+  /**
+   * Points of the streets no address names, for the `street_cell` table: the
+   * street next to a coordinate where a country has no open house numbers
+   * (#275). No table when absent.
+   */
+  streetPoints?: AsyncIterable<StreetPoint> | Iterable<StreetPoint>
   /**
    * Full unit postcodes of the shard's country (#30, app/Data/Postcodes.ts), for the
    * `postcode` table `GET /v1/postcodes` reads (#156). No table when absent. A code
@@ -116,6 +129,8 @@ export interface AddressStoreManifest {
   streetKeys: number
   /** Rows of the zoom-16 quadkey `cell` table reverse geocoding reads (#140). */
   cells: number
+  /** Rows of the `street_cell` table: the same cells for streets without addresses (#275); 0 when the shard has none. */
+  streetCells: number
   sources: string[]
   quickCheck: string
   quickCheckMs: number
@@ -184,9 +199,18 @@ function openForWriting(path: string, create = false): Database {
   return new Database(path, { create, readwrite: true, strict: true, safeIntegers: true })
 }
 
-/** Moves the points staged in `cell_stage` into `cell`, one packed blob per quadkey, and drops the staging table. Returns the number of cells. */
-function writeCells(db: Database): number {
-  const insertCell = db.prepare('INSERT INTO cell (quadkey, entries) VALUES (?, ?)')
+type CellTable = 'cell' | 'street_cell'
+
+/** An empty cell table and the staging table its points are collected in. */
+function createCells(db: Database, table: CellTable): void {
+  db.run(`DROP TABLE IF EXISTS ${table}`)
+  db.run(`CREATE TABLE ${table} (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL)`)
+  db.run('CREATE TEMP TABLE cell_stage (quadkey INTEGER NOT NULL, street_id INTEGER NOT NULL, hn_index INTEGER NOT NULL, lat_e6 INTEGER NOT NULL, lng_e6 INTEGER NOT NULL)')
+}
+
+/** Moves the points staged in `cell_stage` into `table`, one packed blob per quadkey, and drops the staging table. Returns the number of cells. */
+function writeCells(db: Database, table: CellTable = 'cell'): number {
+  const insertCell = db.prepare(`INSERT INTO ${table} (quadkey, entries) VALUES (?, ?)`)
   const staged = db.query('SELECT quadkey, street_id, hn_index, lat_e6, lng_e6 FROM cell_stage ORDER BY quadkey, street_id, hn_index')
   let cells = 0
   let quadkey = -1
@@ -249,6 +273,7 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
   let postcodeStreetCount = 0
   let streetKeyCount = 0
   let cellCount = 0
+  let streetCellCount = 0
   const country = (options.country ?? options.shard).toUpperCase()
   const registryNumbers = profileFor(country)?.registryNumbers ?? false
   let verified = 0
@@ -266,10 +291,8 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     // Address verification's key index (#141): a full postcode and a canonical
     // street name to the streets with an address written that way.
     db.run('CREATE TABLE street_key (postcode TEXT NOT NULL, name TEXT NOT NULL, street_id INTEGER NOT NULL, PRIMARY KEY (postcode, name, street_id)) WITHOUT ROWID')
-    if (buildCells) {
-      db.run('CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL)')
-      db.run('CREATE TEMP TABLE cell_stage (quadkey INTEGER NOT NULL, street_id INTEGER NOT NULL, hn_index INTEGER NOT NULL, lat_e6 INTEGER NOT NULL, lng_e6 INTEGER NOT NULL)')
-    }
+    if (buildCells)
+      createCells(db, 'cell')
     const insert = db.prepare('INSERT INTO street (id, hn) VALUES (?, ?)')
     const addStreetKey = db.prepare('INSERT OR IGNORE INTO street_key (postcode, name, street_id) VALUES (?, ?, ?)')
     const addCellPoint = buildCells ? db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, ?, ?, ?)') : undefined
@@ -379,6 +402,17 @@ export async function buildAddressStore(streets: AsyncIterable<StreetAddresses> 
     if (buildCells)
       cellCount = writeCells(db)
 
+    if (options.streetPoints) {
+      createCells(db, 'street_cell')
+      const addPoint = db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, 0, ?, ?)')
+      db.run('BEGIN')
+      for await (const point of options.streetPoints)
+        addPoint.run(latLngToQuadkey(toDegrees(point.latE6), toDegrees(point.lngE6)), point.id, point.latE6, point.lngE6)
+      db.run('COMMIT')
+      addPoint.finalize()
+      streetCellCount = writeCells(db, 'street_cell')
+    }
+
     if (options.postcodes) {
       db.run(`CREATE TABLE postcode (
   code TEXT PRIMARY KEY,
@@ -444,6 +478,7 @@ ON CONFLICT (code) DO UPDATE SET
         postcode_streets: String(postcodeStreetCount),
         street_keys: String(streetKeyCount),
         cells: String(cellCount),
+        street_cells: String(streetCellCount),
       }
       for (const [k, v] of Object.entries(meta)) addMeta.run(k, v)
     })()
@@ -487,6 +522,7 @@ ON CONFLICT (code) DO UPDATE SET
     postcodeStreets: postcodeStreetCount,
     streetKeys: streetKeyCount,
     cells: cellCount,
+    streetCells: streetCellCount,
     sources,
     quickCheck,
     quickCheckMs: Math.round(quickCheckMs),
@@ -510,9 +546,7 @@ export async function populateCells(filePath: string): Promise<{ cells: number, 
     db.run('PRAGMA synchronous = OFF')
     db.run('PRAGMA locking_mode = EXCLUSIVE')
     db.run('PRAGMA cache_size = -65536')
-    db.run('DROP TABLE IF EXISTS cell')
-    db.run('CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL)')
-    db.run('CREATE TEMP TABLE cell_stage (quadkey INTEGER NOT NULL, street_id INTEGER NOT NULL, hn_index INTEGER NOT NULL, lat_e6 INTEGER NOT NULL, lng_e6 INTEGER NOT NULL)')
+    createCells(db, 'cell')
 
     const addCellPoint = db.prepare('INSERT INTO cell_stage (quadkey, street_id, hn_index, lat_e6, lng_e6) VALUES (?, ?, ?, ?, ?)')
     const streetRows = db.query('SELECT id, hn FROM street ORDER BY id')
@@ -674,6 +708,17 @@ export async function* groupStagedRows(rows: AsyncIterable<StagedAddressRow> | I
 }
 
 const quote = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
+
+/** The query that streams the points of the streets without addresses (`streetOnlyFile`, app/Data/Clustering.ts). */
+export function streetPointsSql(input: string): string {
+  return `SELECT CAST(street_id AS VARCHAR) AS street_id, lat_e6, lng_e6 FROM read_parquet(${quote(input)})`
+}
+
+/** Rows of `streetPointsSql` as the builder reads them. */
+export async function* streetPointsOf(rows: AsyncIterable<{ street_id: string, lat_e6: number, lng_e6: number }>): AsyncGenerator<StreetPoint> {
+  for await (const row of rows)
+    yield { id: BigInt(row.street_id), latE6: row.lat_e6, lngE6: row.lng_e6 }
+}
 
 /**
  * The query that streams a staging Parquet (`street_id BIGINT` plus the

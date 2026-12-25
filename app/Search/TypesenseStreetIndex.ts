@@ -54,32 +54,6 @@ export function proximityCells(lat: number, lng: number): number[] {
   return out
 }
 
-/** All 0.5° cells overlapping the circle of `radiusMeters` around `(lat, lng)`. */
-function cellsInRadius(lat: number, lng: number, radiusMeters: number): number[] {
-  const degLat = radiusMeters / 111_320
-  const cosLat = Math.max(0.05, Math.cos(lat * Math.PI / 180))
-  const degLng = Math.min(180, degLat / cosLat)
-  const minLatIdx = Math.max(0, Math.floor((lat - degLat + 90) * CELL_SCALE))
-  const maxLatIdx = Math.min(LAT_CELLS - 1, Math.floor((lat + degLat + 90) * CELL_SCALE))
-  const spanLng = Math.min(LNG_CELLS - 1, Math.ceil(degLng * CELL_SCALE) + 1)
-  const centerLngIdx = Math.min(LNG_CELLS - 1, Math.floor(((((lng + 180) % 360) + 360) % 360) * CELL_SCALE))
-  const fullLng = spanLng * 2 + 1 >= LNG_CELLS
-  const out: number[] = []
-  for (let la = minLatIdx; la <= maxLatIdx; la++) {
-    const row = la << 10
-    if (fullLng) {
-      for (let lo = 0; lo < LNG_CELLS; lo++) out.push(row | lo)
-    }
-    else {
-      for (let d = -spanLng; d <= spanLng; d++) {
-        const lo = ((centerLngIdx + d) % LNG_CELLS + LNG_CELLS) % LNG_CELLS
-        out.push(row | lo)
-      }
-    }
-  }
-  return out
-}
-
 /** Above this many cells a bbox is left to the caller's exact filter rather than sent to the engine. */
 const MAX_BBOX_CELLS = 512
 
@@ -340,6 +314,7 @@ export function isLeftDropped(document: StreetDocument, tokens: readonly string[
 
 export class TypesenseStreetIndex implements StreetIndex {
   readonly engine = 'typesense'
+  readonly streetsByDistance = false
   private active: string | null
   private consecutiveFailures = 0
   private circuitOpenUntil = 0
@@ -830,81 +805,33 @@ export class TypesenseStreetIndex implements StreetIndex {
   async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
     const collection = this.requireActive()
     const limit = query.limit ?? 5
-    const filters: string[] = []
-    if (query.kinds?.length) filters.push(listFilter('kind', query.kinds))
+    // Streets have no indexed location (`streetsByDistance`): asked for alone there is nothing to look for.
+    const kinds = query.kinds?.filter(kind => kind !== 'street')
+    if (query.kinds?.length && !kinds?.length) return []
+    const filters: string[] = [kinds?.length ? listFilter('kind', kinds) : 'kind:!=street']
     if (query.countries?.length) filters.push(listFilter('country', query.countries))
     if (query.categories?.length) filters.push(listFilter('categories', query.categories))
-
-    if (usesIndexedLocation(query.kinds)) {
-      const { results } = await this.guarded('nearest', signal => this.askPages([{
-        index: collection,
-        q: '*',
-        query_by: 'name',
-        exclude_fields: 'cell',
-        limit,
-        sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
-        filter_by: [
-          ...filters,
-          ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
-        ].join(' && ') || undefined,
-      }], signal), options.signal)
-      const result = results[0]
-      if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
-      return (result.hits as Array<Record<string, any>>).map(hit => ({
-        document: fromEngine(hit),
-        textScore: 0,
-        typos: 0,
-        distanceMeters: Number(hit._meta?.geoDistanceMeters?.location ?? 0),
-      }))
-    }
-
-    // Streets do not index `location` (#221). Query the coarse `cell` neighborhood
-    // and rank candidates by exact haversine distance.
-    const candidateLimit = Math.min(250, Math.max(limit * 10, 50))
-    const rankRaw = (rawHits: Array<Record<string, any>>): StreetHit[] => {
-      const hits: StreetHit[] = []
-      for (const hit of rawHits) {
-        const document = fromEngine(hit)
-        const distanceMeters = haversineMeters(query.point, document.location)
-        if (query.maxMeters !== undefined && distanceMeters > query.maxMeters) continue
-        hits.push({ document, textScore: 0, typos: 0, distanceMeters })
-      }
-      hits.sort((a, b) => (a.distanceMeters! - b.distanceMeters!) || (b.document.importance - a.document.importance) || a.document.id.localeCompare(b.document.id))
-      return hits.slice(0, limit)
-    }
-
-    const bounded = query.maxMeters !== undefined && query.maxMeters <= 250_000
-    const cells = bounded
-      ? cellsInRadius(query.point.lat, query.point.lng, query.maxMeters!)
-      : proximityCells(query.point.lat, query.point.lng)
 
     const { results } = await this.guarded('nearest', signal => this.askPages([{
       index: collection,
       q: '*',
       query_by: 'name',
       exclude_fields: 'cell',
-      limit: candidateLimit,
-      sort_by: 'importance:desc',
-      filter_by: [...filters, `cell:=[${cells.join(',')}]`].join(' && '),
+      limit,
+      sort_by: `location(${query.point.lat}, ${query.point.lng}):asc,importance:desc`,
+      filter_by: [
+        ...filters,
+        ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
+      ].join(' && '),
     }], signal), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
-    const local = rankRaw(result.hits as Array<Record<string, any>>)
-    if (bounded || local.length >= limit) return local
-
-    // Sparse area with no maxMeters (or > 250 km): fall back to wider scan.
-    const { results: fallbackResults } = await this.guarded('nearest', signal => this.askPages([{
-      index: collection,
-      q: '*',
-      query_by: 'name',
-      exclude_fields: 'cell',
-      limit: 250,
-      sort_by: 'importance:desc',
-      ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
-    }], signal), options.signal)
-    const fallback = fallbackResults[0]
-    if (!fallback || fallback.error) throw new Error(`Typesense nearest failed: ${fallback?.error?.message ?? 'no result'}`)
-    return rankRaw(fallback.hits as Array<Record<string, any>>)
+    return (result.hits as Array<Record<string, any>>).map(hit => ({
+      document: fromEngine(hit),
+      textScore: 0,
+      typos: 0,
+      distanceMeters: Number(hit._meta?.geoDistanceMeters?.location ?? 0),
+    }))
   }
 
   async health(): Promise<IndexHealth> {

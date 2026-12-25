@@ -308,6 +308,7 @@ function wordExpr(word: WordCandidates, fields: readonly string[], prefixFields:
 
 export class SqliteStreetIndex implements StreetIndex {
   readonly engine = 'sqlite'
+  readonly streetsByDistance = true
   private readonly dir: string
   private readonly maxCandidates: number
   private readonly candidates: number

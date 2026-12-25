@@ -8,9 +8,9 @@
  *    by geo sort for addresses.
  * 2. Nearest street within `max(radiusMeters, streetFallbackMeters)` when no
  *    address point is inside the radius (or when `types` omits `address`): by
- *    its nearest address in the same cells, else by its centroid. Typesense
- *    cannot sort streets by distance, so in a dense city its nearest centroid
- *    is only a guess among the important ones (#240).
+ *    its nearest address in the same cells, or its own points where it has no
+ *    address (`AddressStore.lookupReverseStreets`, #275). Only an engine that
+ *    keeps streets by distance (`streetsByDistance`) is asked after that.
  *    A district, region or country is never the nearest thing to a point: it is what the point lies in,
  *    which `include=boundaries` answers. Asking for only those types finds nothing.
  * 3. Nearest postcode when `types` explicitly asks for `postcode`.
@@ -24,7 +24,7 @@
 import type { AddressStore, ReverseCellAddress } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { ResultType } from './params'
-import type { LatLng, StreetIndex } from './StreetIndex'
+import type { LatLng, StreetDocument, StreetIndex } from './StreetIndex'
 import type { ResultAccuracy, ResultConfidence, ResultEnvelope } from './types'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
@@ -57,7 +57,7 @@ export const DEFAULT_REVERSE_CONFIG: ReverseConfig = {
 
 export interface ReverseDeps {
   index: StreetIndex
-  store?: Partial<Pick<AddressStore, 'lookupReverseCells'>> | null
+  store?: Partial<Pick<AddressStore, 'lookupReverseCells' | 'lookupReverseStreets'>> | null
   attribution: (sources: readonly string[]) => string
 }
 
@@ -81,13 +81,26 @@ export async function reverse(
   const streetFallbackMeters = config.streetFallbackMeters ?? DEFAULT_REVERSE_CONFIG.streetFallbackMeters!
   const formatOpts = config.language ? { language: config.language } : {}
   let degraded: string | undefined
-  /** The addresses (or, for `distinctStreets`, one per street) around the point; none when the store cannot say. */
-  const nearbyAddresses = async (meters: number, distinctStreets: boolean): Promise<ReverseCellAddress[]> => {
-    if (!deps.store || typeof deps.store.lookupReverseCells !== 'function') return []
-    const lookup = await deps.store.lookupReverseCells(point, { radiusMeters: meters, limit, ...(distinctStreets ? { distinctStreets } : {}) })
-    if (lookup.status === 'ok') return lookup.supported ? lookup.hits : []
+  const unavailable = (lookup: { reason: string, detail?: string }): [] => {
     degraded = lookup.detail ? `${lookup.reason}: ${lookup.detail}` : lookup.reason
     return []
+  }
+  /** The addresses around the point; none when the store cannot say. */
+  const nearbyAddresses = async (): Promise<ReverseCellAddress[]> => {
+    const lookup = await deps.store?.lookupReverseCells?.(point, { radiusMeters, limit })
+    if (!lookup) return []
+    return lookup.status === 'ok' ? lookup.supported ? lookup.hits : [] : unavailable(lookup)
+  }
+  /** The streets within `meters` of the point, closest first. */
+  const nearbyStreets = async (meters: number): Promise<Array<{ document: StreetDocument, distanceMeters?: number }>> => {
+    const lookup = await deps.store?.lookupReverseStreets?.(point, { radiusMeters: meters, limit })
+    const found = !lookup ? [] : lookup.status === 'ok' ? lookup.hits : unavailable(lookup)
+    if (found.length) {
+      const documents = new Map((await deps.index.get(found.map(s => s.streetId))).map(d => [d.id, d]))
+      const known = found.flatMap(s => documents.has(s.streetId) ? [{ document: documents.get(s.streetId)!, distanceMeters: s.distanceMeters }] : [])
+      if (known.length) return known
+    }
+    return deps.index.streetsByDistance ? deps.index.nearest({ point, kinds: ['street'], maxMeters: meters, limit }) : []
   }
   const answer = (envelope: ReverseEnvelope): ReverseEnvelope => degraded ? { ...envelope, degraded } : envelope
 
@@ -112,7 +125,7 @@ export async function reverse(
 
   // 1. Address-level reverse geocoding from Tier 2 quadkey cells (#140).
   if (allows(config.types, 'address')) {
-    const hits = await nearbyAddresses(radiusMeters, false)
+    const hits = await nearbyAddresses()
     if (hits.length > 0) {
       const uniqueIds = [...new Set(hits.map(h => h.streetId))]
       const docs = await deps.index.get(uniqueIds)
@@ -156,10 +169,7 @@ export async function reverse(
   // 2. Street fallback when no address is inside the radius.
   if (allows(config.types, 'street')) {
     const streetRadius = Math.max(radiusMeters, streetFallbackMeters)
-    const addressed = await nearbyAddresses(streetRadius, true)
-    const documents = new Map((addressed.length ? await deps.index.get(addressed.map(a => a.streetId)) : []).map(d => [d.id, d]))
-    const byAddress = addressed.flatMap(a => documents.has(a.streetId) ? [{ document: documents.get(a.streetId)!, distanceMeters: a.distanceMeters }] : [])
-    const streetHits = byAddress.length ? byAddress : await deps.index.nearest({ point, kinds: ['street'], maxMeters: streetRadius, limit })
+    const streetHits = await nearbyStreets(streetRadius)
     if (streetHits.length > 0) {
       const sources = new Set<string>()
       const candidates: ResultCandidate[] = streetHits.map((hit) => {

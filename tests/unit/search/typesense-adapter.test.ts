@@ -67,7 +67,7 @@ describe('Typesense adapter (#46)', () => {
 
     const wanted = Array.from({ length: 70 }, (_, n) => String(n))
     expect((await index.get(wanted)).map(d => d.id)).toEqual(wanted)
-    expect((await index.nearest({ point: { lat: 52, lng: 4 }, kinds: ['street'], maxMeters: 1000, limit: 10 })).length).toBe(10)
+    expect((await index.nearest({ point: { lat: 52, lng: 4 }, kinds: ['place'], maxMeters: 1000, limit: 60 })).length).toBe(60)
   })
 
   it('knows the page size the server is started with', () => {

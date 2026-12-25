@@ -15,7 +15,8 @@ import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { streetDocumentProblems } from '../../app/Data/StreetDocument'
 import { currentStreetGaps, findStreetGaps, stageStreetGaps, streetGapsFile, streetGapsSql, TIGER_STREETS_MAPPING, usStreetKeys } from '../../app/Data/StreetGaps'
 import { joinTigerRanges, rangesFile, roadNumberKey, stagedRangesFile, stageTigerRanges, usStreetMatcher } from '../../app/Data/TigerRanges'
-import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
+import { AddressStore } from '../../app/Search/AddressStore'
+import { buildAddressStore, groupStagedRows, stagedRowsSql, streetPointsOf, streetPointsSql } from '../../app/Search/tier2/build'
 import { scanHouseNumber } from '../../app/Search/tier2/codec'
 import { openStoreFile } from '../../app/Search/tier2/reader'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
@@ -183,6 +184,26 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
     expect(ranges.join!.states).toEqual({ NV: { joinable: 8, joined: 6, joinRate: 0.75 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('finds a street without address points by coordinate (#275)', async () => {
+    const outDir = join(root, 'tier2-streets')
+    const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))), {
+      outDir,
+      shard: 'us',
+      streetPoints: streetPointsOf(duckdbRows(streetPointsSql(streetOnlyFile(root, 'US')))),
+    })
+    expect(manifest.streetCells).toBeGreaterThan(0)
+    const fremont = docs.find(doc => doc.d_street === 'Fremont St')!
+    const [lat, lng] = fremont.location
+    const store = await AddressStore.open({ path: outDir, workers: 1 })
+    try {
+      const found = await store.lookupReverseStreets({ lat, lng }, { radiusMeters: 250, limit: 5 })
+      expect(found.status === 'ok' && found.hits[0]?.streetId).toBe(fremont.id)
+    }
+    finally {
+      await store.close()
+    }
   })
 
   it('places a house number on a street without address points, and calls it interpolated', async () => {

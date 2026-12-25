@@ -26,6 +26,8 @@ export interface StoreFile {
   streetKey?: Statement
   /** `SELECT entries FROM cell WHERE quadkey = ?`: zoom-16 spatial cells for reverse geocoding (#140). Absent in files built before it. */
   cell?: Statement
+  /** The same for streets without addresses (#275). Absent in files built before it. */
+  streetCell?: Statement
   /** `SELECT line FROM geometry WHERE street_id = ?`: simplified street centrelines for interpolation (#146). Absent when not built. */
   geometry?: Statement
   /** The global source table: index is `sourceId`, value is the slug. */
@@ -75,6 +77,7 @@ export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
     const postcodeStreets = hasTable('postcode_street') ? db.prepare('SELECT street_id FROM postcode_street WHERE code = ? ORDER BY street_id') : undefined
     const streetKey = hasTable('street_key') ? db.prepare('SELECT street_id FROM street_key WHERE postcode = ? AND name = ? ORDER BY street_id') : undefined
     const cell = hasTable('cell') ? db.prepare('SELECT entries FROM cell WHERE quadkey = ?') : undefined
+    const streetCell = hasTable('street_cell') ? db.prepare('SELECT entries FROM street_cell WHERE quadkey = ?') : undefined
     const geometry = hasTable('geometry') ? db.prepare('SELECT line FROM geometry WHERE street_id = ?') : undefined
     return {
       db,
@@ -83,6 +86,7 @@ export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
       postcodeStreets,
       streetKey,
       cell,
+      streetCell,
       geometry,
       sources,
       close: () => {
@@ -91,6 +95,7 @@ export function openStoreFile(file: string, mmapBytes = 0): StoreFile {
         postcodeStreets?.finalize()
         streetKey?.finalize()
         cell?.finalize()
+        streetCell?.finalize()
         geometry?.finalize()
         db.close()
       },

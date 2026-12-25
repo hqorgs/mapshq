@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { assertNotCancelled, buildDir, failBuild, loadBuild, markStep, parseSteps, reportProgress } from '../Data/BuildProgress'
-import { tier2InputFile } from '../Data/Clustering'
+import { streetOnlyFile, tier2InputFile } from '../Data/Clustering'
 import { duckdbRows } from '../Data/duckdb'
 import { hashFile } from '../Data/Manifest'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { rangesFile } from '../Data/TigerRanges'
-import { buildAddressStore, groupStagedRows, manifestFileName, stagedRowsSql, storeFileName } from '../Search/tier2/build'
+import { buildAddressStore, groupStagedRows, manifestFileName, stagedRowsSql, storeFileName, streetPointsOf, streetPointsSql } from '../Search/tier2/build'
 import BuildLocalitiesJob from './BuildLocalitiesJob'
 import ClusterStreetsJob from './ClusterStreetsJob'
 import ConflateCountryJob from './ConflateCountryJob'
@@ -34,7 +34,7 @@ export function tier2Dir(dir: string): string {
 }
 
 /** What a country's Tier 2 store was built from: a store is rebuilt when any input changes. */
-interface StoreInputs { release: string, addresses: string, units: string | null, ranges: string | null }
+interface StoreInputs { release: string, addresses: string, streets: string, units: string | null, ranges: string | null }
 
 function storeInputsFile(dir: string, shard: string): string {
   return join(tier2Dir(dir), `addr-${shard}.inputs.json`)
@@ -42,7 +42,7 @@ function storeInputsFile(dir: string, shard: string): string {
 
 /**
  * Builds `addr-<cc>.sqlite` (#35) from the country's clustered addresses,
- * address ranges (#28) and unit postcodes into the build's `tier2/` directory, unless a store built
+ * address ranges (#28), streets without addresses (#275) and unit postcodes into the build's `tier2/` directory, unless a store built
  * from the same inputs is already there.
  */
 async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: string): Promise<{ skipped: boolean, addresses: number }> {
@@ -54,13 +54,14 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
   const inputs: StoreInputs = {
     release: String(build.release),
     addresses: (await hashFile(tier2InputFile(dir, country))).sha256,
+    streets: (await hashFile(streetOnlyFile(dir, country))).sha256,
     units: postcodes.unitsFile ? (await hashFile(postcodes.unitsFile)).sha256 : null,
     ranges: ranges ? (await hashFile(ranges)).sha256 : null,
   }
   const manifestPath = join(out, manifestFileName(shard))
   const recorded = existsSync(storeInputsFile(dir, shard)) ? JSON.parse(readFileSync(storeInputsFile(dir, shard), 'utf8')) as StoreInputs : null
   if (recorded && existsSync(join(out, storeFileName(shard))) && existsSync(manifestPath)
-    && recorded.release === inputs.release && recorded.addresses === inputs.addresses && recorded.units === inputs.units && (recorded.ranges ?? null) === inputs.ranges)
+    && recorded.release === inputs.release && recorded.addresses === inputs.addresses && recorded.streets === inputs.streets && recorded.units === inputs.units && (recorded.ranges ?? null) === inputs.ranges)
     return { skipped: true, addresses: Number((JSON.parse(readFileSync(manifestPath, 'utf8')) as { addresses: number }).addresses) }
 
   const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(dir, country), ranges))), {
@@ -69,6 +70,7 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
     release: String(build.release),
     verify: true,
     collectSizes: false,
+    streetPoints: streetPointsOf(duckdbRows(streetPointsSql(streetOnlyFile(dir, country)))),
     ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}),
     onProgress: (streets, addresses) => reportProgress(build.id as number, 90, `addresses ${country}: ${streets.toLocaleString()} streets, ${addresses.toLocaleString()} addresses`),
   })

@@ -94,6 +94,7 @@ function inBbox(doc: StreetDocument, bbox: readonly [number, number, number, num
 
 export class ZigSearchStreetIndex implements StreetIndex {
   readonly engine = 'zig-search'
+  readonly streetsByDistance = true
   private readonly baseUrl: string
   private readonly apiKey: string
   private readonly alias: string

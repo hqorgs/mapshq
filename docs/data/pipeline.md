@@ -116,7 +116,7 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
 | Ranges (#28) | `BuildRangesJob` | the Tier 2 input, TIGER/Line ADDRFEAT (US only) | `tiger/country=US/ranges.parquet` | `app/Data/TigerRanges.ts`; see [US address ranges](#us-address-ranges-28) |
-| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes, the served ranges | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
+| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet` and `.streets.parquet` (streets without a number), the unit postcodes, the served ranges | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
 
 ## Release assembly
 

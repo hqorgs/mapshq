@@ -17,7 +17,7 @@ import matrix from '../../database/data/coverage-matrix.json'
 import { GLOBAL_GEONAMES_SOURCE } from '../../database/seeders/DataSourceSeeder'
 import { coverageLevel } from '../Coverage/level'
 import { buildConfig } from '../Data/BuildProgress'
-import { clusterCountry, emitShards, shardFile, shardOf, tier2InputFile } from '../Data/Clustering'
+import { clusterCountry, emitShards, shardFile, shardOf, streetOnlyFile, tier2InputFile } from '../Data/Clustering'
 import { conflateCountry } from '../Data/Conflation'
 import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
@@ -44,7 +44,7 @@ import { buildRedirects } from '../Search/idStability'
 import { MemoryStreetIndex } from '../Search/MemoryStreetIndex'
 import { activateRelease, loadRelease, readPointer, releaseDir, writeReleaseInfo } from '../Search/release'
 import { assertPointerChangeAllowed } from '../Support/environment'
-import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../Search/tier2/build'
+import { buildAddressStore, groupStagedRows, stagedRowsSql, streetPointsOf, streetPointsSql } from '../Search/tier2/build'
 
 /** Paris 8e: dense, mixed street types, and the reference query `75008 rue de`. */
 export const DEFAULT_SAMPLE_BBOX: [number, number, number, number] = [2.295, 48.866, 2.327, 48.884]
@@ -331,7 +331,7 @@ export default defineCommand((cli) => {
           catch (error) {
             log.warn(`No boundary index in this release, so /v1/boundaries answers unavailable: ${error instanceof Error ? error.message : String(error)}`)
           }
-          const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release, ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) })
+          const { manifest } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))), { outDir, shard: country.toLowerCase(), release: options.release, streetPoints: streetPointsOf(duckdbRows(streetPointsSql(streetOnlyFile(buildDir, country)))), ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) })
 
           const downloaded = new Date().toISOString().slice(0, 10)
           const dates: Record<string, { version: string, updated?: string, downloaded: string }> = {}
@@ -424,7 +424,7 @@ export default defineCommand((cli) => {
               copyFileSync(postcodes.docsFile, join(outDir, `postcodes-${country.toLowerCase()}.jsonl.zst`))
               const { manifest } = await buildAddressStore(
                 groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(buildDir, country)))),
-                { outDir, shard: country.toLowerCase(), release: options.release, ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) },
+                { outDir, shard: country.toLowerCase(), release: options.release, streetPoints: streetPointsOf(duckdbRows(streetPointsSql(streetOnlyFile(buildDir, country)))), ...(postcodes.unitsFile ? { postcodes: readPostcodeUnits(postcodes.unitsFile) } : {}) },
               )
               const countrySlugs = Object.keys(staged.sources)
               for (const slug of countrySlugs)

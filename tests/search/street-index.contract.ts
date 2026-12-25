@@ -99,9 +99,12 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
 
     it('answers the documents nearest a point, closest first, within a distance and kind', async () => {
       const near = await index.nearest({ point: { lat: 48.857, lng: 2.352 }, limit: 3 })
-      expect(ids(near)).toEqual(['9', '7', '8'])
+      expect(near[0]!.document.id).toBe('9')
       expect(near[0]!.distanceMeters).toBeLessThan(100)
-      expect(ids(await index.nearest({ point: { lat: 48.857, lng: 2.352 }, kinds: ['street'], limit: 1 }))).toEqual(['7'])
+      // An engine without a location for streets offers none, never one at a made-up distance.
+      expect(ids(near).filter(id => id !== '9').slice(0, 2)).toEqual(index.streetsByDistance ? ['7', '8'] : ids(near).slice(1, 3))
+      expect(near.some(hit => hit.document.kind === 'street')).toBe(index.streetsByDistance)
+      expect(ids(await index.nearest({ point: { lat: 48.857, lng: 2.352 }, kinds: ['street'], limit: 1 }))).toEqual(index.streetsByDistance ? ['7'] : [])
       expect(await index.nearest({ point: { lat: 40.0, lng: -40.0 }, maxMeters: 50_000 })).toEqual([])
     })
 

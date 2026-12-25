@@ -198,6 +198,11 @@ export interface StreetIndex {
   search: (hypotheses: StreetHypothesis[], options?: SearchOptions) => Promise<StreetHit[][]>
   /** Documents of the active release by id, in the order asked; missing ids are left out (`/v1/retrieve`, #54). */
   get: (ids: readonly string[], options?: SearchOptions) => Promise<StreetDocument[]>
+  /**
+   * Whether `nearest` finds streets too. Typesense keeps no location for them
+   * (#221), so there the address store answers which street is near (#275).
+   */
+  readonly streetsByDistance: boolean
   /** Documents nearest `point`, closest first, each with `distanceMeters` (Typesense: geo sort on `location`). */
   nearest: (query: NearestQuery, options?: SearchOptions) => Promise<StreetHit[]>
   health: () => Promise<IndexHealth>

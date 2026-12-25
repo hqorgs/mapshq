@@ -27,6 +27,7 @@ interface Waiting { resolve: (value: unknown) => void, reject: (error: Error) =>
 
 export class WorkerPrefixStreetIndex implements StreetIndex {
   readonly engine = 'sqlite-prefix'
+  readonly streetsByDistance = true
   private readonly worker: Worker
   private readonly waiting = new Map<number, Waiting>()
   private seq = 0

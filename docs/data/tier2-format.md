@@ -28,8 +28,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 - `source` is the store's global source table: blobs refer to sources by `source.id`, and the
   resolved address reports `source.slug`.
 - `meta` holds `format` (`mapshq-tier2`), `format_version`, `normalization_version`, `shard`,
-  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets`, `street_keys`, `cells` and
-  `geometries`.
+  `release`, `streets`, `addresses`, `postcodes`, `postcode_streets`, `street_keys`, `cells`,
+  `street_cells` and `geometries`.
 
 Every shard also carries the reverse-geocoding spatial cell table (#140):
 
@@ -45,6 +45,18 @@ CREATE TABLE cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL);
   their `street.hn` rows in the same worker turn.
 - The table is read only when it exists: a file built before it answers `supported: false`, and
   reverse geocoding falls back to street centroids and places.
+
+A shard also carries the same table for the streets no address names (#275): all of Great Britain's,
+and the US streets that come from Census edges.
+
+```sql
+CREATE TABLE street_cell (quadkey INTEGER PRIMARY KEY, entries BLOB NOT NULL);
+```
+
+- `street_cell.entries` packs those streets' own points, from `addresses/country=CC.streets.parquet`,
+  in the blob format of `cell`. `hnIndex` is always 0 and means nothing: the street has no `street` row.
+- `GET /v1/reverse` reads both tables for the street next to a coordinate. Typesense is not asked,
+  because it keeps no location for streets. A file built before this table answers from `cell` alone.
 
 A shard may also carry simplified street centrelines for curved-street interpolation (#146):
 

@@ -78,6 +78,30 @@ const STREET_ONLY: StreetDocument = {
   source: 'ban',
 }
 
+/** A British street: the country has no open house numbers, so nothing but its own points says where it is. */
+const DOWNING: StreetDocument = {
+  id: '5500574983276392794',
+  kind: 'street',
+  name: 'downing st',
+  locality: ['city of westminster'],
+  region: ['london'],
+  postcodes: ['sw1a'],
+  country: 'GB',
+  location: { lat: 51.503196, lng: -0.127032 },
+  importance: 194_494,
+  display: { street: 'Downing Street', locality: 'City of Westminster', region: 'London', postcode: 'SW1A' },
+  source: 'os-open-names-gb',
+}
+/** Busier streets of the same half-degree cell, all farther away: more than an engine looks through. */
+const LONDON: StreetDocument[] = Array.from({ length: 300 }, (_, i) => ({
+  ...DOWNING,
+  id: String(5_600_000_000_000_000_000n + BigInt(i)),
+  name: `busy st ${i}`,
+  location: { lat: 51.52 + i / 10_000, lng: -0.1 },
+  importance: 600_000 + i,
+  display: { ...DOWNING.display!, street: `Busy Street ${i}` },
+}))
+
 let auth: Record<string, string> = {}
 const reverse = (query: Record<string, string>) => http.get('/v1/reverse', { query, headers: auth })
 let server: ReturnType<typeof Bun.serve>
@@ -97,6 +121,8 @@ describe('GET /v1/reverse (#140, #56)', () => {
       STREET_RIVOLI,
       STREET_EDGE,
       STREET_ONLY,
+      DOWNING,
+      ...LONDON,
     ])
     await index.activate('reverse-sample')
 
@@ -116,6 +142,13 @@ describe('GET /v1/reverse (#140, #56)', () => {
         ],
       },
     ], { outDir: tmp, shard: 'fr', release: 'reverse-sample' })
+    const british = await buildAddressStore([], {
+      outDir: tmp,
+      shard: 'gb',
+      release: 'reverse-sample',
+      streetPoints: [...LONDON, DOWNING].map(s => ({ id: BigInt(s.id), latE6: fromDegrees(s.location.lat), lngE6: fromDegrees(s.location.lng) })),
+    })
+    expect(british.manifest.streetCells).toBeGreaterThan(1)
 
     store = await AddressStore.open({ path: tmp, workers: 1 })
     setAddressStore(store, { id: 'reverse-sample', sources: new Set(['ban', 'geonames-fr']) })
@@ -188,6 +221,27 @@ describe('GET /v1/reverse (#140, #56)', () => {
     try {
       const res = await reverse({ lat: '48.86175', lng: '2.33795', types: 'street' })
       expect((await res.json<Body>()).results.map(r => r.properties.street)).toEqual(['Rue de Rivoli'])
+    }
+    finally {
+      index.nearest = nearest
+    }
+  })
+
+  it('finds the street next to the point where a country has no house numbers, without asking the engine (#275)', async () => {
+    const index = streetIndex() as { nearest: typeof MemoryStreetIndex.prototype.nearest }
+    const nearest = index.nearest
+    const asked: unknown[] = []
+    index.nearest = async (query) => {
+      asked.push(query.kinds)
+      return []
+    }
+    try {
+      for (const query of [{}, { types: 'street' }, { types: 'street', limit: '10' }]) {
+        const res = await reverse({ lat: '51.5033', lng: '-0.1270', ...query })
+        expect(res.headers.get('x-mapshq-precision')).toBe('street')
+        expect((await res.json<Body>()).results.map(r => r.properties.street)).toEqual(['Downing Street'])
+      }
+      expect(asked).toEqual([])
     }
     finally {
       index.nearest = nearest
