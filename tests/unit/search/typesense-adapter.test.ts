@@ -38,7 +38,7 @@ describe('Typesense adapter (#46)', () => {
     const index = new TypesenseStreetIndex(driver, { release: 'r1' })
     await index.search([
       { text: 'pennsy', countries: ['US'] },
-      { text: 'penn sy', proximity: { lat: 40, lng: -75 } },
+      { text: 'penn sy', proximity: { lat: 40, lng: -75 }, dropTokens: true },
       { text: 'paris', kinds: ['place'], proximity: { lat: 48.85, lng: 2.35 } },
     ])
     expect(calls.length).toBe(1)
@@ -294,6 +294,29 @@ describe('Typesense adapter (#46)', () => {
     const nothing = await search([doc('3', 'West Road')])
     expect(nothing.answer).toBeInstanceOf(IndexTimeoutError)
     expect(nothing.partial).toBe(0)
+  })
+
+  it('searches a half-typed last word as a filter when no street has every word', async () => {
+    const hit = (id: string, name: string, locality: string) => ({ id, kind: 'street', name, locality: [locality], country: 'PL', location: { lat: 52, lng: 21 }, importance: 1, _meta: { textMatch: 1 } })
+    const elsewhere = hit('radom', 'srebrna', 'radom')
+    const wanted = hit('warsaw', 'ulica srebrna', 'warszawa')
+    const hits = (search: Record<string, unknown>) => String(search.filter_by ?? '').includes('warszaw*') ? [wanted] : [elsewhere]
+    const { driver, calls } = fakeDriver({ hits })
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const [found] = await index.search([{ text: 'srebrna warszaw', countries: ['PL'], dropTokens: true }])
+    expect(found!.map(h => h.document.id)).toEqual(['warsaw'])
+    expect(calls).toHaveLength(2)
+    expect(calls[1]![0]).toMatchObject({ q: 'srebrna', prefix: 'false', drop_tokens_threshold: 0, max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
+    expect(String(calls[1]![0]!.filter_by)).toBe('country:=[`PL`] && (name: warszaw* || name_alt: warszaw* || locality: warszaw* || postcodes: warszaw*)')
+
+    // Every word found, or the last one typed out: one search is enough.
+    await index.search([{ text: 'srebrna rad', dropTokens: true }])
+    await index.search([{ text: 'srebrna warszaw', prefix: false, dropTokens: true }])
+    expect(calls).toHaveLength(4)
+
+    // Nothing has it either: the street without its city, as before.
+    const none = new TypesenseStreetIndex(fakeDriver({ hits: s => String(s.filter_by ?? '').includes('*') ? [] : [elsewhere] }).driver, { release: 'r1' })
+    expect((await none.search([{ text: 'srebrna warszaw', dropTokens: true }]))[0]!.map(h => h.document.id)).toEqual(['radom'])
   })
 
   it('narrows a bbox to the cells it overlaps, for streets that have no indexed geopoint', async () => {

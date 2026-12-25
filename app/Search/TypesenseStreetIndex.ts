@@ -316,10 +316,12 @@ export function letterHint(tokens: readonly string[], prefix: boolean): string |
   return prefix && tokens.length >= 2 && last !== undefined && /^[a-z0-9]$/.test(last) ? last : undefined
 }
 
-/** Typesense's filter for documents with a word starting with `letter` in one of `fields`: what `startsAWord` checks. */
-export function letterFilter(letter: string, fields: readonly string[]): string {
-  return `(${fields.map(f => `${f}: ${letter}*`).join(' || ')})`
+/** Typesense's filter for documents with a word starting with `start` in one of `fields`: what `startsAWord` checks. */
+export function prefixFilter(start: string, fields: readonly string[]): string {
+  return `(${fields.map(f => `${f}: ${start}*`).join(' || ')})`
 }
+
+const and = (filter: unknown, more: string): string => filter ? `${filter} && ${more}` : more
 
 const listFilter = (field: string, values: readonly string[]): string => `${field}:=[${values.map(v => `\`${v}\``).join(',')}]`
 
@@ -538,7 +540,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean }> = []
     const { cutoffMs } = options
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
       const idx = searches.length
@@ -586,6 +588,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && named(hit, h, hint!))
         .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
     }
+    const prefixFields = (h: StreetHypothesis): Array<typeof PREFIX_FIELDS[number]> => PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const depth = this.settings.letterHintDepth
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
     const add = (i: number, search: SearchEngineMultiSearchQuery): void => {
@@ -607,12 +610,12 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (found > depth * this.settings.letterHintPages) {
         entry.namesOnly = entry.indices.every(i => fillsAnswer(entry, i))
         if (entry.namesOnly) continue
-        const letter = letterFilter(entry.p.hint!, PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f)))
+        const letter = prefixFilter(entry.p.hint!, prefixFields(entry.p.h))
         for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
           const search = searches[i]!
           add(i, {
             ...search,
-            filter_by: search.filter_by ? `${search.filter_by} && ${letter}` : letter,
+            filter_by: and(search.filter_by, letter),
             // As many words as the search tries itself: its default is 4, and 1,024 took 6 to 14 s at 6M documents.
             max_filter_by_candidates: this.settings.maxCandidates,
           })
@@ -625,6 +628,31 @@ export class TypesenseStreetIndex implements StreetIndex {
         }
       }
       unsettled.push(entry)
+    }
+    // No street has every word. The engine tries only the `maxCandidates` most
+    // common words that start with the one still being typed, over all fields
+    // together: for "srebrna warszaw" those are streets called Warszawska, never
+    // the city. As a filter that word gets as many in each field, so the words
+    // before it are searched beside it. Not when dropping words found nothing:
+    // then no street has the words before it.
+    if (!plan.some(entry => entry.hinted || entry.indices.some(i =>
+      this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, entry.p.h, entry.p.tokens, 1, false).some(hit => !hit.droppedTokens)))) {
+      for (const entry of plan) {
+        const { h, tokens } = entry.p
+        if (h.prefix === false || tokens.length < 2) continue
+        entry.completed = true
+        for (const i of entry.indices.filter(i => !h.dropTokens || totalHits(results[i]) > 0)) {
+          const search = searches[i]!
+          add(i, {
+            ...search,
+            q: tokens.slice(0, -1).join(' '),
+            prefix: 'false',
+            drop_tokens_threshold: 0,
+            filter_by: and(search.filter_by, prefixFilter(tokens[tokens.length - 1]!, prefixFields(h))),
+            max_filter_by_candidates: this.settings.maxCandidates,
+          })
+        }
+      }
     }
     let outOfTime: { error: unknown } | undefined
     if (followUps.length) {
@@ -674,7 +702,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         // As Typesense does with every token typed: only the hits that match
         // them all, or, when none does and tokens may be dropped, the rest.
         const letter = entry.p.hint!
-        const fields = PREFIX_FIELDS.filter(f => !entry.p.h.fields || entry.p.h.fields.includes(f))
+        const fields = prefixFields(entry.p.h)
         const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, letter))
         // Out of time, nobody knows that none does.
         hits = full.length || !entry.p.h.dropTokens || entry.partial ? full : hits
@@ -684,6 +712,10 @@ export class TypesenseStreetIndex implements StreetIndex {
           hits = hits.filter(hit => named(hit, entry.p.h, letter))
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
+      }
+      if (entry.completed) {
+        const full = hits.filter(hit => !hit.droppedTokens)
+        if (full.length) hits = full
       }
       if (entry.rerankProximity && entry.p.h.proximity) {
         const limit = entry.p.h.limit ?? this.settings.perPage

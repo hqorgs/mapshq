@@ -79,6 +79,31 @@ if (reachable) {
       expect(await ids('w 7')).toEqual(['postcode'])
       expect(await ids('w z')).toEqual([])
     })
+
+    it('finds a street by its half-typed city when many streets start with the same letters', async () => {
+      const adapter = new TypesenseStreetIndex(driver)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('half-city')) await driver.deleteIndex(index.name)
+      }
+      const street = (id: string, name: string, city: string, importance = 1): StreetDocument =>
+        ({ id, kind: 'street', name, locality: [city], country: 'PL', location: { lat: 52, lng: 21 }, importance })
+      const others = ['warszawska', 'warszawskie', 'warszawskiego', 'warszawskich', 'warszawianka', 'warszawiakow', 'warszawy', 'warszawiecka', 'warszawka', 'warszawinska']
+      await adapter.createRelease('half-city')
+      await adapter.import('half-city', [
+        ...others.flatMap((name, i) => Array.from({ length: 20 }, (_, n) => street(`${name}${n}`, name, 'radom', 1000 - i))),
+        street('radom', 'srebrna', 'radom', 50),
+        street('szczecin', 'srebrna', 'szczecin', 50),
+        street('warsaw', 'ulica srebrna', 'warszawa'),
+        // Above it, so the first search's page need not hold it.
+        ...Array.from({ length: 60 }, (_, i) => street(`town${i}`, 'srebrna', `town${i}`, 20)),
+      ])
+      await adapter.activate('half-city')
+      const ids = async (text: string): Promise<string[]> =>
+        (await adapter.search([{ text, dropTokens: true }]))[0]!.map(h => h.document.id)
+      expect(await ids('srebrna warszaw')).toEqual(['warsaw'])
+      expect(await ids('srebrna szcz')).toEqual(['szczecin'])
+      expect(await ids('srebrna xyz')).toContain('radom')
+    })
   })
 
   streetIndexContract('TypesenseStreetIndex', async () => {
