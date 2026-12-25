@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 7 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 38 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 39 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 12 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S59) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S60) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -81,6 +81,7 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S57 | US Mississippi: MARIS, and county layers (DeSoto read) | MARIS parcel data: disclaimer only. County address points and DeSoto: no licence found | None found | MARIS parcel data: "There are no restrictions on the use of this data distributed by MARIS." County address points: no statement | As left | Blocked (which MARIS layer Overture's points come from is not confirmed, and DeSoto publishes no terms to back Overture's "no commercial usage restrictions") |
 | S58 | US New York City address points | NYC Open Data Terms of Use, **not read** (403). Admin Code § 23-502(d), read in an unofficial copy, says public data sets are available without a licence requirement or restrictions on their use | The City may require source, version and modifications to be named | Likely, by the Admin Code | Likely, by the Admin Code | Blocked (terms unread: needs a person with a browser) |
 | S59 | US Nevada, Carson City | Conditions on the dataset, no express grant | Must be "conspicuously credited to Carson City", with a notice that the City does not answer for its accuracy and that changes were made without it | Neither granted nor refused | Neither granted nor refused | Blocked (read; no grant, and use accepts a duty to indemnify the City with attorney's fees) |
+| S60 | United States, City of Milwaukee (Master Address Index and Parcel Outlines on data.milwaukee.gov) | Creative Commons Attribution, version not stated (`LicenseRef-CC-BY`) | "City of Milwaukee, Master Address Index and Parcel Outlines, CC BY, modified by MapsHQ": credit, a link to the dataset and a notice of changes. Response, docs. The parcel file names owners, which are never read | Yes | Yes, credit travels | Approved with conditions |
 | S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
 | S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
@@ -529,6 +530,8 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - New York City Admin Code § 23-502, unofficial copy: https://nycadmincode.readthedocs.io/t23/c05/index.html
 - Carson City addresses: https://www.arcgis.com/sharing/rest/content/items/9664c726767d4c16a86c919477c996c8?f=json
 - Yukon addresses: https://www.arcgis.com/sharing/rest/content/items/eddc69448d7b423b935bbde02799984e?f=json
+- Milwaukee (S60), both marked Creative Commons Attribution: https://data.milwaukee.gov/dataset/mai and
+  https://data.milwaukee.gov/dataset/parcel-outlines
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent

@@ -54,7 +54,7 @@ function addressSources(sources: readonly Source[], country: string): Source[] {
 
 /** The release each staging mapping is pinned to. */
 export function stagingVersions(overture: string = buildConfig().overtureRelease): Record<string, string> {
-  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion, 'de-by-streets': buildConfig().bavariaStreetsVersion, 'openaddresses': OPENADDRESSES_VERSION }
+  return { 'overture-addresses': overture, 'os-open-names': buildConfig().osOpenNamesVersion, 'us-nad': buildConfig().usNadVersion, 'us-cities': buildConfig().usCitiesVersion, 'de-by-streets': buildConfig().bavariaStreetsVersion, 'openaddresses': OPENADDRESSES_VERSION }
 }
 
 /** Countries of `candidates` that have at least one approved or conditional address or street source, in order. */

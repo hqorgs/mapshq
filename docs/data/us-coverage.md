@@ -18,6 +18,7 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 | S33 | USDOT National Address Database direct download | `nad-us` | Approved with conditions | Staged by `app/Data/sources/us-nad.sql` with `placement` and `retired` lifecycle columns |
 | S34 | US Census TIGER/Line ADDRFEAT ranges | `tiger-us` | Approved with conditions | Address ranges for interpolated fallback (#28), and the names of streets no address point names (#270) |
 | S35 | OpenAddresses US distributor | per-publisher row required | Approved with conditions | Never ingested under a blanket slug; each state/county needs its own licence row |
+| S60 | City of Milwaukee's own address list and parcel map | `us-wi-milwaukee` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
 
 ## Direct USDOT NAD staging (`us-nad.sql`)
 
@@ -127,6 +128,22 @@ own licence row.
 | Clark County NV (Las Vegas), parcels | 820,050 | Nothing stated on the public service. The paid product may not be passed on without written consent |
 | Washoe County NV (Reno) | 268,542 | **Refused:** the data may not be resold, and its licence restricts passing it on |
 | Michigan, statewide structure points | unknown | No publisher terms found; the file is said to come from a records request |
+
+### Cities the NAD has no houses in (`us-cities`)
+
+Of the 1,732 US cities with more than 30,000 people, 156 had fewer than 500 addresses around their centre in
+Overture 2026-12-16.0, and 15.5 million people live in them: Philadelphia (36), Oklahoma City, Detroit, Las
+Vegas, Milwaukee, Honolulu, Corpus Christi and Pittsburgh (none), St. Louis (971). The towns around them are
+often covered (#305).
+
+`app/Data/sources/us-cities.ts` stages files such a city publishes itself, one statement and one licence row per
+city. Cities replace their files daily, so `MAPS_US_CITIES_VERSION` names a snapshot: the first build that asks
+for it takes the files and keeps the result, and later builds read the kept copy. A changed list of cities needs
+a new version.
+
+| City | Files | Addresses | Position |
+|---|---|---:|---|
+| Milwaukee | Master Address Index and parcel map, joined on the tax key | 334,632 records, all joined | On the parcel (`parcel`) |
 
 ### Rows that name only a state
 

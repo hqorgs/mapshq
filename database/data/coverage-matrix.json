@@ -157,7 +157,8 @@
           "overture-us-cc-by",
           "overture-us-ca-fl-public-record",
           "overture-us-mn",
-          "nad-us"
+          "nad-us",
+          "us-wi-milwaukee"
         ]
       },
       "street": {
@@ -168,6 +169,7 @@
           "overture-us-ca-fl-public-record",
           "overture-us-mn",
           "nad-us",
+          "us-wi-milwaukee",
           "tiger-us"
         ]
       },
@@ -175,6 +177,7 @@
         "sources": [
           "overture-us-nad",
           "nad-us",
+          "us-wi-milwaukee",
           "tiger-us"
         ]
       },
@@ -186,7 +189,7 @@
       "expectedLevel": "rooftop",
       "knownGaps": [
         "Overture describes US coverage as partial: the NAD plus county sources in a limited set of states. Per-state shortfall is measured in #23.",
-        "Allegan, Kent and Muskegon counties (MI) and the local sources with unread terms (CO, OR, Oakland County MI, MS, NYC, Carson City NV) are blocked and filtered out; those areas rely on the NAD where it has rows.",
+        "Allegan, Kent and Muskegon counties (MI) and the local sources with terms of their own that are not accepted (CO, OR, Oakland County MI, MS, NYC, Carson City NV) are blocked and filtered out; those areas rely on the NAD where it has rows.",
         "Where no address point exists, TIGER address ranges give interpolated numbers (#28); TIGER is not used for house points.",
         "NAD point placement varies (rooftop, parcel centroid, entrance); parcel centroids must not be reported as rooftop (#23)."
       ],
@@ -206,6 +209,7 @@
       "licences": [
         "CC-BY-4.0",
         "CDLA-Permissive-2.0",
+        "LicenseRef-CC-BY",
         "LicenseRef-MnGeo-Disclaimer",
         "LicenseRef-PublicDomain",
         "LicenseRef-US-State-PD-Judicial",
@@ -220,7 +224,8 @@
         "S30",
         "S33",
         "S34",
-        "S48"
+        "S48",
+        "S60"
       ]
     },
     {
@@ -2590,6 +2595,22 @@
       "licenseUrl": "https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer",
       "attributionText": "National Address Database (NAD) from the U.S. Department of Transportation",
       "notes": "For NAD rows Overture omits (#23). Same conditions as the Overture NAD row."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-wi-milwaukee",
+      "name": "City of Milwaukee: Master Address Index and parcel map",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S60",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-CC-BY",
+      "licenseName": "Creative Commons Attribution (version not stated)",
+      "licenseUrl": "https://data.milwaukee.gov/dataset/mai",
+      "attributionText": "City of Milwaukee, Master Address Index and Parcel Outlines, CC BY, modified by MapsHQ",
+      "region": "US-WI",
+      "notes": "The National Address Database has no address in the city (#305). An address lies on its parcel. The parcel file names owners: only its tax key and outline are read."
     },
     {
       "shareAlike": false,

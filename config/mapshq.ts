@@ -722,6 +722,12 @@ const mapshq = {
      */
     usNadVersion: env.MAPS_US_NAD_VERSION ?? '2026-09-30',
     /**
+     * The snapshot (`YYYY-MM-DD`) of the address files US cities publish
+     * themselves (#305). The first build that asks for one takes the cities'
+     * files as they are and keeps them; a changed list of cities needs a new one.
+     */
+    usCitiesVersion: env.MAPS_US_CITIES_VERSION ?? '2026-12-25',
+    /**
      * The week (`YYYY-MM-DD`) of Bavaria's landscape model its streets are
      * staged from (#25). The state serves only the latest, new every Sunday; the
      * first build of a week keeps its prepared copy (app/Data/KeptSources.ts),
