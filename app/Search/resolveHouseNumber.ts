@@ -48,6 +48,8 @@ export interface ResolveInput {
   houseNumber?: string | null
   /** The query names a unit of its own (`12a apt 3`), so the suffix is not read as one. */
   hasUnit?: boolean
+  /** The number after a hyphen is always a flat's (`UnitStyle` `flat`): `10-12` is no run of houses. */
+  hyphenedFlats?: boolean
   /** The street's own point (Tier 1 `location`), used when nothing better is found. */
   street?: LatLng | null
   /** Simplified street centreline polyline from Tier 2 `geometry` table (#146). */
@@ -114,15 +116,16 @@ function streetFallback(input: ResolveInput): Resolution {
  * The unit a typed suffix names. The registers of the Netherlands, Belgium,
  * Spain and Italy keep the `A` of `2A` and the `1` of `5-1` as a unit of 2 and
  * 5, and people write them as part of the number (#277). A larger number of
- * the same parity ends a run of houses instead (`12-14`), and is no unit.
+ * the same parity ends a run of houses instead (`12-14`), and is no unit,
+ * but where flats are always written that way (`hyphenedFlats`).
  */
-function unitOfSuffix(match: HouseNumberMatch, suffix: string): { entry: HouseNumberEntry, unit: UnitEntry } | undefined {
+function unitOfSuffix(match: HouseNumberMatch, suffix: string, hyphenedFlats = false): { entry: HouseNumberEntry, unit: UnitEntry } | undefined {
   const typed = suffix.replace(/^[\s/-]+/, '')
   const wanted = canonicalUnitValue(typed)
   if (!wanted)
     return undefined
   for (const entry of match.sameNumber) {
-    if (/^\d+$/.test(typed) && Number(typed) > entry.number && (Number(typed) - entry.number) % 2 === 0)
+    if (!hyphenedFlats && /^\d+$/.test(typed) && Number(typed) > entry.number && (Number(typed) - entry.number) % 2 === 0)
       continue
     const unit = entry.suffix === '' ? entry.units?.find(u => canonicalUnitValue(u.unit) === wanted) : undefined
     if (unit)
@@ -156,7 +159,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     return streetFallback(input)
 
   // 2. A suffix that is a unit of the plain number: that very address.
-  const named = suffix && !match.target && !input.hasUnit ? unitOfSuffix(match, suffix) : undefined
+  const named = suffix && !match.target && !input.hasUnit ? unitOfSuffix(match, suffix, input.hyphenedFlats) : undefined
   if (named) {
     const { entry, unit } = named
     return {

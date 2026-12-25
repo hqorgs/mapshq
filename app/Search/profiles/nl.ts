@@ -8,7 +8,7 @@ export default defineProfile({
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
   // The national address register writes 2A, 5-1, 101B-A and 113-BS.
-  unitJoinsNumber: true,
+  unitStyle: 'addition',
   // Its commonest additions in words: bis (Utrecht), rood and zwart (Haarlem), and the like.
   numberSuffixes: ['bis', 'bs', 'bsa', 'rd', 'zw', 'tr'],
   townNames: {

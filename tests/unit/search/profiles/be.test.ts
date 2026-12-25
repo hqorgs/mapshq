@@ -40,5 +40,7 @@ profileTable('BE', {
   formats: [
     [{ number: '16', street: 'Rue de la Loi', city: 'Bruxelles', postcode: '1000' }, 'Rue de la Loi 16, 1000 Bruxelles'],
     [{ number: '3', street: 'Veldstraat', unit: 'bus 2', city: 'Gent', postcode: '9000' }, 'Veldstraat 3 bus 2, 9000 Gent'],
+    [{ number: '3', street: 'Veldstraat', unit: '2', city: 'Gent', postcode: '9000' }, 'Veldstraat 3 bus 2, 9000 Gent'],
+    [{ number: '16', street: 'Rue de la Loi', unit: 'b003', city: 'Bruxelles', postcode: '1000' }, 'Rue de la Loi 16 bte b003, 1000 Bruxelles'],
   ],
 })

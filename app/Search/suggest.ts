@@ -29,6 +29,7 @@ import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { resolveLocation } from './location'
 import { foldText } from './normalize'
+import { profileFor } from './profiles'
 import { buildHypotheses } from './Query/hypotheses'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
@@ -559,6 +560,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
           hasUnit: !!h.unit,
+          hyphenedFlats: profileFor(hit.document.country)?.unitStyle === 'flat',
           street: hit.document.location,
           geometry: found?.geometry,
           streetBbox: hit.document.bbox,

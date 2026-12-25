@@ -116,7 +116,8 @@ export function matchUnit(units: readonly UnitEntry[], query: string): UnitMatch
   if (!needle && !fullNeedle)
     return { prefix: [...units] }
 
-  let exact: UnitEntry | undefined
+  // As written first: floor 1 door 11 (`1 11`) is not floor 11 door 1.
+  let exact = units.find(u => foldText(u.unit) === foldText(query))
   const prefix: UnitEntry[] = []
   for (const u of units) {
     const val = canonicalUnitValue(u.unit)

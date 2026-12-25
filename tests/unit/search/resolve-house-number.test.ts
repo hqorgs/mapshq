@@ -73,6 +73,8 @@ describe('house-number resolution (#50)', () => {
     // `12-14` is a run of houses, though 12 has a flat 14.
     const run = resolve(m({ sameNumber: [e(12, 'rooftop', 1, { units: [{ unit: '14', latE6: 9, lngE6: 0 }] as never })] }), '12-14')
     expect([run.houseNumber, run.unit]).toEqual(['12-14', undefined])
+    // Where a flat always follows a hyphen, it is that flat.
+    expect(resolveHouseNumber({ match: m({ sameNumber: [e(12, 'rooftop', 1, { units: [{ unit: '14', latE6: 9, lngE6: 0 }] as never })] }), houseNumber: '12-14', hyphenedFlats: true, maxInterpolationGapMeters: 300 }).unit?.unit).toBe('14')
     // A house registered as 5a wins, a parcel is never a rooftop, and a query with a unit of its own is left alone.
     expect(ask('5a', { exact: [e(5, 'rooftop', 7, { suffix: 'a', houseNumber: '5a' })] }).unit).toBeUndefined()
     expect(resolve(m({ sameNumber: [e(5, 'parcel', 1, { units: units as never })] }), '5a').confidence).toBe('interpolated')

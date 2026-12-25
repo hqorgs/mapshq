@@ -21,6 +21,7 @@ import { decodeFeatureId, decodePointId, encodeFeatureId, FeatureIdError } from 
 import { resolveLocation } from './location'
 import { formatResults } from './format'
 import { findUnitById, postcodeCandidate } from './postcodes'
+import { profileFor } from './profiles'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -89,7 +90,7 @@ export async function retrieve(id: string, deps: SuggestDeps, options: { maxInte
     const found = lookup.status === 'ok' ? lookup.streets[0] : undefined
     if (lookup.status === 'ok') release = lookup.release || release
     else degraded = true
-    const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, hasUnit: !!ref.unit, street: doc.location, geometry: found?.geometry, streetBbox: doc.bbox, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
+    const res = resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber: ref.number, hasUnit: !!ref.unit, hyphenedFlats: profileFor(doc.country)?.unitStyle === 'flat', street: doc.location, geometry: found?.geometry, streetBbox: doc.bbox, maxInterpolationGapMeters: options.maxInterpolationGapMeters })
     if (lookup.status === 'ok' && res.numberHit === 'none') {
       // The street merged into one without this number: the address is gone, not unknown.
       if (redirected) throw new ApiError('gone', `The address ${id} is not in the current data`)

@@ -7,6 +7,8 @@ export default defineProfile({
   languages: ['fr', 'nl', 'de'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  // bpost, "Tout sur les adresses": `Rue de la Senne 32 bte 20`, and `bus` in Dutch.
+  unitStyle: 'box',
   openingTypes: { r: 'rue' },
   townNames: {
     Antwerpen: ['Antwerp', 'Anvers'],

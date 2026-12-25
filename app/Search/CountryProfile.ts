@@ -108,12 +108,8 @@ export interface CountryProfile {
    * Publication 28, § 213: the pound sign when the designator is not known).
    */
   readonly unitMark?: string
-  /**
-   * A bare unit is written as part of the house number (#277): a register's
-   * letter straight after it, any other addition after a hyphen (`2A`, `5-1`,
-   * `101B-A`, `113-BS`).
-   */
-  readonly unitJoinsNumber: boolean
+  /** How a bare unit is written with the house number, where not simply after it (`UnitStyle`). */
+  readonly unitStyle?: UnitStyle
   /** Houses have a registry number and a street number, written `677/10` (#241, `registryNumber.ts`). */
   readonly registryNumbers: boolean
 }
@@ -160,8 +156,8 @@ export interface ProfileDefinition {
   codeFollowsCity?: boolean
   /** See `CountryProfile.unitMark`. */
   unitMark?: string
-  /** See `CountryProfile.unitJoinsNumber`. */
-  unitJoinsNumber?: boolean
+  /** See `CountryProfile.unitStyle`. */
+  unitStyle?: UnitStyle
   /** Words that extend a house number in this country only, folded. */
   numberSuffixes?: string[]
   /** See `CountryProfile.registryNumbers`. */
@@ -244,7 +240,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     template: def.template,
     ...(def.unitMark ? { unitMark: def.unitMark } : {}),
     codeFollowsCity: def.codeFollowsCity ?? false,
-    unitJoinsNumber: def.unitJoinsNumber ?? false,
+    ...(def.unitStyle ? { unitStyle: def.unitStyle } : {}),
     registryNumbers: def.registryNumbers ?? false,
   }
 }
@@ -413,17 +409,46 @@ export function hasUnitDesignator(unit: string, profile: CountryProfile): boolea
   return !(/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(v) && (/\d/.test(v) || [...v].length === 1))
 }
 
-/** The house number with a bare unit written into it, or null where the two stand apart. */
-function joinedNumber(parts: AddressParts, profile: CountryProfile): string | null {
+/**
+ * How a country writes a bare unit with the house number (#277, #280):
+ * - `addition`: part of the number, a register's letter straight after it and
+ *   anything else after a hyphen (`2A`, `5-1`, `101B-A`, `113-BS`).
+ * - `flat`: a flat's number after a hyphen (`10-1`).
+ * - `floor`: floor and door after a comma (`50, 1. tv`, `50, st.`).
+ * - `box`: after the word for a box in the street's language (`16 bte 3`, `2 bus 3`).
+ */
+export type UnitStyle = 'addition' | 'flat' | 'floor' | 'box'
+
+/** The house number with its unit as the country writes them together, or null where the template places them. */
+function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string | null {
   const number = parts.number?.trim()
   const unit = parts.unit?.trim()
-  if (!profile.unitJoinsNumber || !number || !unit || !/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(unit))
+  if (!profile.unitStyle || !number || !unit)
     return null
-  return /^\p{L}(?:-|$)/u.test(unit) && /\d$/.test(number) ? `${number}${unit}` : `${number}-${unit}`
+  switch (profile.unitStyle) {
+    case 'addition':
+      if (!/^[\p{L}\d]+(?:-[\p{L}\d]+)*$/u.test(unit))
+        return null
+      return /^\p{L}(?:-|$)/u.test(unit) && /\d$/.test(number) ? `${number}${unit}` : `${number}-${unit}`
+    case 'flat':
+      return /^\p{L}?\d\S*$/u.test(unit) ? `${number}-${unit}` : null
+    case 'floor': {
+      const [, floor, door] = /^(kl|k\d|st|\d{1,2})(?: (\S+))?$/i.exec(unit) ?? []
+      return `${number}, ${(floor ? `${floor}. ${door ?? ''}`.trim() : unit).toLowerCase()}`
+    }
+    case 'box':
+      return /^\S+$/.test(unit) ? `${number} ${opensWithFrenchType(parts.street ?? '') ? 'bte' : 'bus'} ${unit}` : null
+  }
+}
+
+/** Whether a Belgian street has a French name: it opens with its type (`Rue Neuve`), where a Dutch one ends in it (`Nieuwstraat`). */
+function opensWithFrenchType(street: string): boolean {
+  const first = foldText(street).split(' ')[0]!
+  return STREET_TYPES.some(type => type.forms.fr?.includes(first)) && /\s/.test(street.trim())
 }
 
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
-  const joined = joinedNumber(parts, profile)
+  const joined = writtenWithUnit(parts, profile)
   if (joined)
     return formatAddress({ ...parts, number: joined, unit: null }, profile)
   const value = (key: keyof AddressParts): string => {

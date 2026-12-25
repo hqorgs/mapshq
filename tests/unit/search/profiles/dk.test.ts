@@ -36,6 +36,6 @@ profileTable('DK', {
   ],
   formats: [
     [{ number: '1', street: 'Vesterbrogade', city: 'København V', postcode: '1620' }, 'Vesterbrogade 1, 1620 København V'],
-    [{ number: '3', street: 'Jagtvej', unit: '2. th', city: 'København N', postcode: '2200' }, 'Jagtvej 3 2. th, 2200 København N'],
+    [{ number: '3', street: 'Jagtvej', unit: '2. th', city: 'København N', postcode: '2200' }, 'Jagtvej 3, 2. th, 2200 København N'],
   ],
 })

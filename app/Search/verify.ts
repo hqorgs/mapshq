@@ -354,7 +354,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   const streets = inCity.length ? inCity : docs
 
   const houseNumber = reading.houseNumber ? reading.houseNumber.number + reading.houseNumber.suffix : undefined
-  const requestedUnitRaw = input.unit?.trim() || (reading.unit?.value ? `${reading.unit.designator} ${reading.unit.value}` : undefined)
+  const requestedUnitRaw = input.unit?.trim() || (reading.unit?.value ? `${reading.unit.designator} ${reading.unit.value}`.trim() : undefined)
   const unitText = requestedUnitRaw ? normalizeUnit(requestedUnitRaw) : undefined
   const release = hits.release || undefined
   const answer = (picked: KeyCandidate | null, degraded = false): KeyAttempt => {
@@ -407,7 +407,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
     const found = lookup.streets[i]
     return {
       doc,
-      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, hasUnit: !!requestedUnitRaw, street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
+      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, hasUnit: !!requestedUnitRaw, hyphenedFlats: profile.unitStyle === 'flat', street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
     }
   })
   // The number written on exactly one of the streets is the address; on two, it is ambiguous.

@@ -25,6 +25,7 @@ import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
 import { tokenize } from './tokenize'
+import { splitUnitTail } from './unitTail'
 
 /** Never more than this many hypotheses for one query. */
 export const MAX_HYPOTHESES = 2
@@ -594,17 +595,19 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(h)
   }
 
-  const joined = joinBlock(query, primary!.profile)
+  const { query: joined, unit } = splitUnitTail(joinBlock(query, primary!.profile), primary!.profile)
+  const withUnit = (h: Hypothesis, value: string | undefined): Hypothesis => value ? { ...h, unit: { designator: '', value } } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
-  add(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context))
+  add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))
 
   if (reading.alternative === 'postcode-not-number' && reading.houseNumber)
-    add(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context))
+    add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
 
   if (secondary) {
-    const other = classify(joinBlock(query, secondary.profile), secondary.profile)
-    add(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context))
+    const tail = splitUnitTail(joinBlock(query, secondary.profile), secondary.profile)
+    const other = classify(tail.query, secondary.profile)
+    add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context), tail.unit))
   }
   else if (
     out.length < MAX_HYPOTHESES
@@ -627,7 +630,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     const corrected = correctStreetType(classified, joined, primary!.profile)
     if (corrected) {
       const again = classify(corrected, primary!.profile)
-      add(hypothesisFrom(again, primary!.profile, read(again, primary!.profile), primary!, 'street-type-typo', context))
+      add(withUnit(hypothesisFrom(again, primary!.profile, read(again, primary!.profile), primary!, 'street-type-typo', context), unit))
     }
   }
 
