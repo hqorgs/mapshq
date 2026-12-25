@@ -114,6 +114,22 @@ export interface RecallRow extends RecallAddress {
   /** The first answer's text. */
   got: string | null
   gotWorldwide: string | null
+  /** The time the street index took, by the answer's `Server-Timing`; null for an answer from the cache. */
+  engineMs: number | null
+  engineMsWorldwide: number | null
+}
+
+/** The street index's share of an answer's `Server-Timing` header. */
+export function engineMs(header: string | null): number | null {
+  const found = /(?:^|,)\s*tier1;(?:[^,]*;)?dur=([\d.]+)/.exec(header ?? '')
+  return found ? Number(found[1]) : null
+}
+
+/** Median, p95 and p99 of the times there are. */
+export function engineTimes(times: ReadonlyArray<number | null>): string {
+  const sorted = times.filter(ms => ms !== null).sort((a, b) => a - b)
+  const at = (share: number): string => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(share * sorted.length) - 1)]!.toFixed(1) : 'n/a'
+  return `| ${sorted.length} | ${at(0.5)} | ${at(0.95)} | ${at(0.99)} |`
 }
 
 export interface RecallSummary {
@@ -156,5 +172,12 @@ Addresses businesses give of themselves (Overture places), asked of \`/v1/search
 | Country | Asked | House found | Street only | House found without the country | The open data has the house | Of those, found |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 ${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+
+Time in the street index, one search after another, in milliseconds:
+
+| | Searches | Median | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| With the country ${engineTimes(rows.map(r => r.engineMs))}
+| Without ${engineTimes(rows.map(r => r.engineMsWorldwide))}
 `
 }
