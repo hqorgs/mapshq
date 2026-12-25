@@ -9,7 +9,7 @@ import { MANIFEST_FILE_KINDS } from '../Data/ArtifactKinds'
 import { fetchRelease } from '../Data/Artifacts'
 import { releaseDir } from '../Search/release'
 
-interface Options { release?: string, dir?: string, kinds?: string }
+interface Options { release?: string, dir?: string, kinds?: string, refused?: boolean }
 
 /** The kinds named in a comma-separated list; every kind for an empty one. */
 export function releaseKinds(list?: string): ManifestFileKind[] {
@@ -26,12 +26,13 @@ export default defineCommand((cli) => {
     .option('--release <id>', 'Release id')
     .option('--dir <path>', 'Where to put it, when not under the artifacts path')
     .option('--kinds <list>', `Only these kinds of file: ${MANIFEST_FILE_KINDS.join(',')}`)
+    .option('--refused', 'Take a release the gate refused, kept for 30 days to look at', { default: false })
     .action(async (options: Options) => {
       try {
         if (!options.release)
           throw new Error('--release is required')
         const dir = options.dir ?? releaseDir(options.release)
-        const { fetched, kept } = await fetchRelease(options.release, dir, releaseKinds(options.kinds))
+        const { fetched, kept } = await fetchRelease(options.release, dir, releaseKinds(options.kinds), undefined, options.refused ? 'refused' : 'releases')
         log.success(`${options.release}: ${fetched.length} files downloaded to ${dir}, ${kept.length} already there`)
         process.exitCode = ExitCode.Success
       }

@@ -128,10 +128,30 @@ export interface PublishResult {
   uploaded: boolean
 }
 
+/**
+ * Keeps a release that will not be published in the bucket, apart from the
+ * published ones: the builder's disk goes with the machine, and a refused
+ * release is the one somebody has to look at. Failing to keep it changes
+ * nothing about the build's outcome.
+ */
+async function keepRefused(dir: string, manifest: ReleaseManifest, previous: ReleaseManifest | null, options: PublishOptions): Promise<void> {
+  if (options.upload === false || !config.mapshq.artifacts.bucket)
+    return
+  try {
+    const { bytes } = await uploadRelease(dir, manifest, { previous, area: 'refused' })
+    log.info(`[gate] ${manifest.release} is kept for 30 days to look at (${(bytes / 1e6).toFixed(1)} MB): buddy maps:fetch --refused --release ${manifest.release}`)
+  }
+  catch (error) {
+    log.warn(`[gate] ${manifest.release} could not be kept: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 /** Gate the release in `dir` and, when it is accepted and there is a bucket, publish it. */
 export async function gateAndPublish(buildId: number, options: PublishOptions): Promise<PublishResult> {
   let build = loadBuild(buildId)
   const dir = options.dir
+  // What to keep when the build fails before its release is on its way to the published ones.
+  let unpublished: { manifest: ReleaseManifest, previous: ReleaseManifest | null } | null = null
   try {
     await enterStatus(build, 'gating')
     // A rerun gates afresh: an earlier report is not part of the release being checked.
@@ -151,6 +171,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
     }
 
     const previous = await previousRelease(build)
+    unpublished = { manifest, previous: previous?.manifest ?? null }
     const baseline = existsSync(GOLDEN_BASELINE) ? JSON.parse(await Bun.file(GOLDEN_BASELINE).text()) : {}
     const index = createStreetIndex(config.mapshq.engine)
     const report = await runGate({
@@ -172,11 +193,13 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
     }
     manifest = await withFiles(dir, manifest, written)
     writeManifest(dir, manifest)
+    unpublished.manifest = manifest
     build = loadBuild(buildId)
     await build.update({ gate: JSON.stringify(report) })
 
     if (!gateAccepts(report)) {
       await failBuild(build, new Error(`Release gate failed: ${report.failures.slice(0, 3).join(' ')}${report.failures.length > 3 ? ` (and ${report.failures.length - 3} more, see gate.md)` : ''}`))
+      await keepRefused(dir, manifest, unpublished.previous, options)
       return { report, manifest, uploaded: false }
     }
     if (report.override)
@@ -186,6 +209,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
       log.info(`[gate] ${manifest.release} passed; not uploaded (${options.upload === false ? 'upload off' : 'MAPS_ARTIFACTS_BUCKET is not set'}), load it locally with buddy maps:load --release ${manifest.release}`)
       return { report, manifest, uploaded: false }
     }
+    unpublished = null
     const upload = await uploadRelease(dir, manifest, { previous: previous?.manifest ?? null })
     await recordArtifacts(buildId, manifest)
     build = loadBuild(buildId)
@@ -198,6 +222,8 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
   }
   catch (error) {
     await failBuild(loadBuild(buildId), error)
+    if (unpublished)
+      await keepRefused(dir, unpublished.manifest, unpublished.previous, options)
     throw error
   }
 }

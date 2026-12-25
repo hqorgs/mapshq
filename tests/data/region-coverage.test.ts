@@ -2,9 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bu
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import schema from '../../docs/api/coverage-qa.schema.json'
 import { measureRegions, parseRegions, regionCoverage } from '../../app/Coverage/regions'
 import { conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec } from '../../app/Data/duckdb'
+import { validateSchema } from '../../app/Support/jsonSchema'
 
 setDefaultTimeout(60_000)
 
@@ -49,5 +51,7 @@ describe('coverage by region (#23, #25)', () => {
     // Nothing is known of a Land without a row, so nothing is claimed.
     expect(laender.find(l => l.code === 'DE-BY')).toMatchObject({ streets: 0, streetsWithoutAddresses: 0 })
     expect(laender.find(l => l.code === 'DE-BY')!.level).toBeUndefined()
+    // Every figure measured here has a place in coverage.json: one the schema does not name fails the build.
+    expect(validateSchema(schema.properties.countries.items.properties.regions as never, laender)).toEqual([])
   })
 })

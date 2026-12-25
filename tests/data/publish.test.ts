@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
+import { MANIFEST_FILE_KINDS } from '../../app/Data/ArtifactKinds'
+import { ARTIFACT_DISK, fetchRelease, publishLatest, readLatest, readRemoteManifest } from '../../app/Data/Artifacts'
 import { shardOf } from '../../app/Data/Clustering'
 import { readManifest } from '../../app/Data/Manifest'
 import { canonicalStreet } from '../../app/Search/CountryProfile'
@@ -81,6 +82,23 @@ describe('gate and publish (#39, #40)', () => {
     expect(readFileSync(join(dir, 'gate.md'), 'utf8')).toContain('## What failed')
     expect(existsSync(join(bucket, config.mapshq.artifacts.prefix, '2026-12-01.0'))).toBe(false)
     expect((await readLatest())?.release).toBe('2026-11-01.0')
+
+    // Kept apart to look at, whole and with its gate report, where nothing publishes from.
+    const copy = join(root, 'refused-copy')
+    const { fetched } = await fetchRelease('2026-12-01.0', copy, MANIFEST_FILE_KINDS, undefined, 'refused')
+    expect(fetched).toContain('gate.md')
+    expect(readFileSync(join(copy, 'addr-lu.sqlite'))).toEqual(readFileSync(join(dir, 'addr-lu.sqlite')))
+    expect(await readRemoteManifest('2026-12-01.0')).toBeNull()
+    await expect(publishLatest(readManifest(copy), { passed: true, at: report.at })).rejects.toThrow('is not uploaded')
+  })
+
+  it('keeps the release of a build that breaks after it was assembled', async () => {
+    const { dir, build } = await assembled('2026-12-02.0', 1_000)
+    // No search can be loaded from its placeholder documents, so the coverage round trip throws.
+    await expect(gateAndPublish(build.id as number, { dir, countries: ['LU'], golden: false })).rejects.toThrow()
+    expect(IndexBuild.find(build.id as number)!.status).toBe('failed')
+    expect((await readRemoteManifest('2026-12-02.0', 'refused'))?.release).toBe('2026-12-02.0')
+    expect(await readRemoteManifest('2026-12-02.0')).toBeNull()
   })
 
   it('publishes the same release when accepted with a reason, and keeps the reason everywhere', async () => {

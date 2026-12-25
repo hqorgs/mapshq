@@ -75,7 +75,7 @@ beforeAll(async () => {
     { id: '102', name: 'rue de rivoli', lat: 48.8600, lng: 2.3400, numbers: ['10', '12'] },
     { id: '204', name: 'rue nouvelle', lat: 48.8650, lng: 2.3450, numbers: ['4'] },
   ])
-  expect(await buildRedirects(A, B, { release: 'b', previous: 'a' })).toEqual({ kept: 1, moved: 1, gone: 1, carried: 0, expired: 0, rows: 2 })
+  expect(await buildRedirects(A, B, { release: 'b', previous: 'a' })).toEqual({ kept: 1, moved: 1, corrected: 0, gone: 1, carried: 0, expired: 0, rows: 2, countries: { FR: { kept: 1, moved: 1, gone: 1 } } })
 
   index = new MemoryStreetIndex()
   await index.createRelease('b')

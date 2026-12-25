@@ -395,6 +395,23 @@
                 "ratio": {
                   "type": "number",
                   "minimum": 0
+                },
+                "streets": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Named streets. Absent on a build from before they were counted."
+                },
+                "streetsWithoutAddresses": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Of those, the streets no address names."
+                },
+                "level": {
+                  "enum": [
+                    "rooftop",
+                    "street"
+                  ],
+                  "description": "street where most streets have no address: a search there finds the street, not the house."
                 }
               }
             }

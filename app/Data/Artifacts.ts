@@ -39,13 +39,17 @@ export function artifactDisk(): StorageAdapter {
   return Storage.disk(ARTIFACT_DISK)
 }
 
-function prefix(): string {
-  return String(config.mapshq.artifacts.prefix ?? '').replace(/^\/+|\/+$/g, '')
+/** Published releases, or the ones the gate refused, which nothing publishes from. */
+export type ArtifactArea = 'releases' | 'refused'
+
+function prefix(area: ArtifactArea = 'releases'): string {
+  const { prefix: releases, refusedPrefix } = config.mapshq.artifacts
+  return String((area === 'refused' ? refusedPrefix : releases) ?? '').replace(/^\/+|\/+$/g, '')
 }
 
 /** The object key of `file` in `release`. */
-export function artifactKey(release: string, file: string): string {
-  return [prefix(), release, file].filter(Boolean).join('/')
+export function artifactKey(release: string, file: string, area: ArtifactArea = 'releases'): string {
+  return [prefix(area), release, file].filter(Boolean).join('/')
 }
 
 function latestKey(): string {
@@ -75,15 +79,15 @@ export interface UploadResult {
 /**
  * Upload the release in `dir`, described by `manifest`. `previous` is the
  * published release before it, whose unchanged files are copied rather than
- * uploaded again.
+ * uploaded again. `area` keeps a refused release apart from the published ones.
  */
-export async function uploadRelease(dir: string, manifest: ReleaseManifest, options: { previous?: ReleaseManifest | null, onFile?: (path: string, how: 'uploaded' | 'copied') => void } = {}): Promise<UploadResult> {
+export async function uploadRelease(dir: string, manifest: ReleaseManifest, options: { previous?: ReleaseManifest | null, area?: ArtifactArea, onFile?: (path: string, how: 'uploaded' | 'copied') => void } = {}): Promise<UploadResult> {
   parseManifest(manifest)
   const disk = artifactDisk()
   const result: UploadResult = { uploaded: [], copied: [], bytes: 0 }
   const previous = options.previous && options.previous.release !== manifest.release ? options.previous : null
   for (const file of manifest.files) {
-    const key = artifactKey(manifest.release, file.path)
+    const key = artifactKey(manifest.release, file.path, options.area)
     const same = previous?.files.find(p => p.path === file.path && p.sha256 === file.sha256)
     if (same && await disk.fileExists(artifactKey(previous!.release, file.path))) {
       await disk.copyFile(artifactKey(previous!.release, file.path), key)
@@ -102,14 +106,14 @@ export async function uploadRelease(dir: string, manifest: ReleaseManifest, opti
   // Last: a prefix with a manifest is a finished upload.
   const text = manifestText(manifest)
   const sha = new Bun.CryptoHasher('sha256').update(text).digest('hex')
-  await putVerified(disk, artifactKey(manifest.release, MANIFEST_FILE), new Blob([text]).stream(), sha)
+  await putVerified(disk, artifactKey(manifest.release, MANIFEST_FILE, options.area), new Blob([text]).stream(), sha)
   return result
 }
 
 /** The manifest of a published release, or null when the release has none (not uploaded, or not finished). */
-export async function readRemoteManifest(release: string): Promise<ReleaseManifest | null> {
+export async function readRemoteManifest(release: string, area: ArtifactArea = 'releases'): Promise<ReleaseManifest | null> {
   const disk = artifactDisk()
-  const key = artifactKey(release, MANIFEST_FILE)
+  const key = artifactKey(release, MANIFEST_FILE, area)
   if (!await disk.fileExists(key))
     return null
   return parseManifest(JSON.parse(await disk.readToString(key)))
@@ -216,11 +220,11 @@ export async function verifyRemoteRelease(release: string, options: { fast?: boo
  * table this way to carry its ids forward (#58) when the release is not on
  * the builder's disk.
  */
-export async function fetchRelease(release: string, dir: string, kinds: readonly ReleaseManifest['files'][number]['kind'][], only: (file: ReleaseManifest['files'][number]) => boolean = () => true): Promise<{ manifest: ReleaseManifest, fetched: string[], kept: string[] }> {
+export async function fetchRelease(release: string, dir: string, kinds: readonly ReleaseManifest['files'][number]['kind'][], only: (file: ReleaseManifest['files'][number]) => boolean = () => true, area: ArtifactArea = 'releases'): Promise<{ manifest: ReleaseManifest, fetched: string[], kept: string[] }> {
   const disk = artifactDisk()
-  const manifest = await readRemoteManifest(release)
+  const manifest = await readRemoteManifest(release, area)
   if (!manifest)
-    throw new ArtifactError(`release ${release} has no ${MANIFEST_FILE} in the bucket`)
+    throw new ArtifactError(`release ${release} has no ${MANIFEST_FILE} in the bucket${area === 'refused' ? ' among the refused ones' : ''}`)
   mkdirSync(dir, { recursive: true })
   const fetched: string[] = []
   const kept: string[] = []
@@ -230,7 +234,7 @@ export async function fetchRelease(release: string, dir: string, kinds: readonly
       kept.push(file.path)
       continue
     }
-    const key = artifactKey(release, file.path)
+    const key = artifactKey(release, file.path, area)
     const partial = `${local}.part`
     if (typeof disk.downloadTo === 'function') {
       const result = await disk.downloadTo(key, partial, { expectedChecksum: file.sha256, algorithm: 'sha256' })

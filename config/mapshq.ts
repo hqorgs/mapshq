@@ -59,6 +59,12 @@ const mapshq = {
     bucket: env.MAPS_ARTIFACTS_BUCKET ?? '',
     /** Key prefix of releases inside the bucket. */
     prefix: env.MAPS_ARTIFACTS_PREFIX ?? 'releases',
+    /**
+     * Where a release the gate refused is kept, to look at and measure
+     * (`maps:fetch --refused`): never published from here, and deleted after 30
+     * days with everything else under `jobs/` (config/cloud.ts).
+     */
+    refusedPrefix: 'jobs/refused',
     /** Region of the bucket. */
     region: env.MAPS_ARTIFACTS_REGION ?? 'us-east-1',
     /** S3-compatible endpoint; empty for AWS S3. */

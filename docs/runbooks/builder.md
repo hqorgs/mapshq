@@ -5,6 +5,10 @@ disk for DuckDB's spill. The serving host never builds. Each build rents one EC2
 (`config/cloud.ts`, `jobMachines['index-build']`, which runs `scripts/index-build.sh`), builds,
 gates and uploads the release to `s3://mapshq-artifacts/releases/`, then shuts itself down.
 
+A release the gate refused, or whose build broke after it was assembled, goes to
+`s3://mapshq-artifacts/jobs/refused/` instead and is deleted after 30 days. Nothing publishes from
+there. To look at one: `buddy maps:fetch --refused --release <id> --kinds streets,places,gate`.
+
 ## Start a build
 
 On the production host, from the API release directory (it has the keys and knows the commit it
