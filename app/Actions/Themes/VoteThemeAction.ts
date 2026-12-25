@@ -5,6 +5,7 @@ import { getTheme } from 'ts-maps'
 import MapTheme from '../../Models/MapTheme'
 import MapThemeVote from '../../Models/MapThemeVote'
 import { ApiError, problemResponse } from '../../Support/ApiError'
+import { checkInput } from '../../Support/actionInput'
 
 /** `POST /api/themes/{slug}/vote`: toggle the signed-in user's upvote on any theme. */
 export default new Action({
@@ -18,9 +19,10 @@ export default new Action({
       if (!user?.id)
         return response.json({ message: 'Unauthorized' }, { status: 401 })
 
-      const slug = String((request as any).params?.slug ?? '').trim().toLowerCase()
-      if (!slug)
-        throw new ApiError('not_found', 'Theme not found')
+      const input = await checkInput<{ slug: string }>({ slug: (request as any).params?.slug }, { slug: 'ThemeSlug' })
+      if (!input.ok)
+        throw new ApiError('not_found', input.message)
+      const { slug } = input.value
 
       const builtin = getTheme(slug)
       const community = builtin ? null : await MapTheme.where('slug', slug).where('status', 'published').first()

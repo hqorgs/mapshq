@@ -3,6 +3,7 @@ import { optionalRequestUser } from '@stacksjs/auth/middleware'
 import { getTraceId, response } from '@stacksjs/router'
 import { ApiError, problemResponse } from '../../Support/ApiError'
 import { findGalleryTheme } from '../../Themes/catalog'
+import { checkInput } from '../../Support/actionInput'
 
 /** `GET /api/themes/{slug}`: fetch one built-in or community theme with its snippet. */
 export default new Action({
@@ -12,9 +13,10 @@ export default new Action({
 
   async handle(request) {
     try {
-      const slug = String((request as any).params?.slug ?? '').trim().toLowerCase()
-      if (!slug)
-        throw new ApiError('not_found', 'Theme not found')
+      const input = await checkInput<{ slug: string }>({ slug: (request as any).params?.slug }, { slug: 'ThemeSlug' })
+      if (!input.ok)
+        throw new ApiError('not_found', input.message)
+      const { slug } = input.value
       const user = await optionalRequestUser(request as never).catch(() => null)
       const theme = await findGalleryTheme(slug, user?.id ? Number(user.id) : null)
       if (!theme)

@@ -13,6 +13,7 @@ import {
   parseSnazzyRules,
   sanitizePaletteInput,
 } from '../../Themes/catalog'
+import { checkInput } from '../../Support/actionInput'
 
 /** `PATCH /api/themes/{slug}`: update a community-submitted theme owned by the requester. */
 export default new Action({
@@ -26,9 +27,10 @@ export default new Action({
       if (!user?.id)
         return response.json({ message: 'Unauthorized' }, { status: 401 })
 
-      const slug = String((request as any).params?.slug ?? '').trim().toLowerCase()
-      if (!slug)
-        throw new ApiError('not_found', 'Theme not found')
+      const input = await checkInput<{ slug: string }>({ slug: (request as any).params?.slug }, { slug: 'ThemeSlug' })
+      if (!input.ok)
+        throw new ApiError('not_found', input.message)
+      const { slug } = input.value
 
       const row = await MapTheme.where('slug', slug).first()
       if (!row)
